@@ -1634,11 +1634,12 @@ diagnostics.
   Rationale: breaking surface retirement.
 - **LD-K3** — purpose-from-type endpoint; `purpose:` headers become
   migration cross-checks then retire. Rationale: breaking.
-- **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda):**
+- **Karda Phase-8 direction (user decisions 2026-11-13, lane l90-karda)
+  — DONE, flipped lane 90 r19 (`1ed6543bc`):**
   the locked module form — not canonical-array — is the one forward
   surface (FAM-1; narrowing, constr-case, script-argument, vector and
-  canonical refuse with located `KARD-SURFACE-RETIRED` once the parity
-  gate flips — until then they keep compiling as on main);
+  canonical refuse with located `KARD-SURFACE-RETIRED`, no artifact;
+  they kept compiling as on main only until the flip);
   payment key hashes are typed `0x` + 56 hex literals, strings/symbols
   refused in key slots (FAM-2); the supported q/K subset is published
   with bounds and prefix `|` refused by name (LD-K1); purpose comes from
@@ -1816,6 +1817,44 @@ diagnostics.
   credential as credential `""` and summed it, so FC05-port with an
   empty-bytes datum beneficiary accepted a payment to ANY script
   address under ledger-context off — BASE and HEAD reject.
+  **Lane 90 r19 THE FLIP (2026-11-22, flip commit `1ed6543bc`,
+  `src/karda/surface.ml:2630` `retirement_enabled` false→true):**
+  parity held at r18 — every tracked non-`lode/` Karda source on the
+  locked surface (r2 + r18 rewrites, verdict-preserved; ADDENDUM 7
+  38/38 PASS; no twin missing) — so the older routes are retired:
+  narrowing, constr-case, script-argument, vector and canonical
+  refuse located `KARD-SURFACE-RETIRED` naming the retired shape and
+  the locked forward form, and never produce an artifact. Only
+  `lode/` review artifacts and
+  `test/karda/array_showcase_malformed.karda` (which pins the
+  refusal) remain on retired routes. LD-K2/LD-K3 DONE for Karda:
+  canonical-array is not the endpoint (locked module form is),
+  `purpose:` headers are refused (`KARD-E2801` on the locked route,
+  `KARD-SURFACE-RETIRED` naming the combinator off it). FAM-2 DONE:
+  payment key hashes are typed `0x` + 56 hex literals.
+  Docs commit `0eb98cdb9` (USAGE, `examples/karda/README.md`,
+  `docs/family-site/karda.html`).
+  **Lane 90 r20 CORRECTION (review r18 B1+B2, 2026-11-22):** the r19
+  "verdict-preserved" claim for the r18 rewrites was wrong on two units.
+  CU-129 took a whole-mint census the source never takes — fixed r20 to
+  read only the own-policy map (`count_at(`script) = 1`, `n = own_total`);
+  **Lane 90 r21 CORRECTION (review r20 D2):** the r20 "all ==" claim for
+  the review's 40-row battery was wrong on one row — the replay is 39/40
+  == the source verdict at default and -O1 incl. all three SOURCE-ACCEPTS
+  rows; the 40th row CORNER/own-zero-qty-foreign-name(unreachable) accepts
+  on HEAD while the source rejects (exact singleton name equality,
+  Minting.hs:97-102), and is unreachable on chain (protocol version >= 9
+  rejects zero mint amounts; earlier decoders prune them;
+  [Mary Value decoder](https://github.com/IntersectMBO/cardano-ledger/blob/e236411501c5929fdbf88ce265a294e8a11d1c55/eras/mary/impl/src/Cardano/Ledger/Mary/Value.hs#L320-L348)).
+  CU-201 compared six ASCII
+  bytes where the source declares three bytes ab c1 23 — unspellable on
+  the locked surface, so the rewrite is WITHDRAWN to a recorded gap
+  (located `KARD-E2800` at 65:37, compile default/-O1 and check exit 1,
+  no artifact). B3 also restores all 21 listed forward assertions to run
+  in the shipped (ON) state per FAM-1 rule 4 (they ran only OFF before),
+  and corrects the r19 "switch-conditional registration" count story:
+  registration is switch-independent; 100/1693 vs 102/1722 is two unrerun
+  output suites (C01 agreement 16 + residual-operation origins 13).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

@@ -556,11 +556,10 @@ older route's `PASC-E2502`).
   views and their positions"); every other position is a located
   check-time refusal on `check` and `compile` alike.
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
-  script-argument, vector, canonical: compile as on main while the
-  parity switch is OFF; they refuse (located
-  `KARD-SURFACE-RETIRED ...`, naming the retired shape and the locked
-  rewrite direction; no artifact is written) only after the parity
-  gate flips.
+  script-argument, vector, canonical are retired (lane 90 r19): they
+  refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
+  and the locked rewrite direction; no artifact is written). The
+  locked module form is Karda's one forward surface.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
@@ -1968,11 +1967,25 @@ parse the program or an argument.
 
 ### Evaluate Karda programs with the reference evaluator and with pluc
 `karda eval FILE.karda` compiles the program and runs the in-tree reference
-evaluator against a teaching fixture. Retired vector sources use a fixture
-derived from the source itself: literal authorized keys become the
-signatories and a literal deadline bounds the validity range. Locked
-sources use the generic locked teaching fixture (fixed signatories and a
-fixed spending datum shape), which does not carry the source's own keys:
+evaluator against a teaching fixture. Retired sources (narrowing,
+constr-case, script-argument, vector, canonical) never reach fixture
+selection: they refuse at compile with the located `KARD-SURFACE-RETIRED`
+diagnostic (exit 1, no artifact). Exact compiler output for a retired
+vector source (lane 90 r21, `ASSERT "ben" IN SIGNERS`): `KARD-SURFACE-RETIRED
+line 1, column 1-line 1, column 1: this source uses the retired
+residual-vector route (datalog-style legs). Karda's one forward surface is
+the locked module form: an imports: header (imports:`PlutusV3 plus the
+datum module), a policy lambda over checked values ({[tx;datum]}), the
+purpose combinator for the script's purpose (PlutusV3.spendingValidator /
+mintingValidator / certifyingValidator / rewardingValidator /
+votingValidator / proposingValidator, or validator / anyValidator), and a
+PlutusV3.exportValidator entry. The locked FC01 fixture
+(test/family/locked_fc01/family_vesting_claim.karda) shows the shape.
+Rewrite the policy on the locked surface, keeping the accept/reject
+verdicts; a payment key hash spells 0x followed by 56 hex characters
+(FAM-2).` Locked sources use the generic locked teaching fixture (fixed
+signatories and a fixed spending datum shape), which does not carry the
+source's own keys:
 a locked program that checks source-specific credentials hits `error`
 under that fixture instead of deciding. Exit status 0 means the fixture
 accepts; 1 is a reject or compile error; 3 means there is no truthful
@@ -2003,23 +2016,23 @@ fixture via `pluc --costs-stdout`; it needs `pluc` on PATH (exit 3 without
 it) and reports `pluc`'s failure when the fixture rejects.
 
 `karda compile` also accepts `--beneficiary PKH --minimum INT --deadline INT`
-(the three must be supplied together), but on an FC01 compile they are
-accepted and have no effect on the artifact: the specialization feeds only
-the compile-time probe fixture, never the residual
-(`src/karda/fc01_live_core.ml`: "The optional specialization remains for
-probe/compatibility only: changing it must not change the emitted UPLC.
-Compile still probes the artifact against a context whose datum carries the
-stated specialization, so a self-inconsistent probe still refuses."). The
+(the three must be supplied together). On a locked-surface source the flags
+are accepted but ignored (lane 90 r21 probe, exit 0): `karda compile` prints
+one stderr warning naming the ignored flags (`warning:
+--beneficiary/--minimum/--deadline are not honored: this source does not
+take the FC01 live route, so the probe-only specialization does not affect
+the artifact`); the warning changes neither the exit code nor the UPLC. The
 family ports (FC01 claim/port) read beneficiary and deadline from the
 spending datum at run time, so the flags do not reach them either — a
 `--minimum 40` vs `--minimum 60` compile of the FC01 claim is byte-identical
-(GEN-8: the factory-flag overlay "stays probe-only on FC01/FC03"). When the
-flags are supplied but the source takes a route that ignores them, `karda
-compile` prints one stderr warning naming the ignored flags (e.g. `warning:
---beneficiary/--minimum/--deadline are not honored: ... does not affect the
-artifact`); the warning changes neither the exit code nor the UPLC. No
-warning is printed when the source takes the FC01 live route that consumes
-the specialization.
+(lane 90 r21 probes). The FC01 live route that once consumed the
+specialization is retired: compiling the legacy FC01 canonical-array source
+(test/karda/test_fc01_live.ml:17-26) with the flags refuses before any probe
+runs (`KARD-SURFACE-RETIRED line 1, column 1-line 1, column 44: this source
+uses the retired canonical array route (bindings, projections, reductions,
+require guards).`, then the locked-surface rewrite guidance — exit 1, no
+artifact, lane 90 r21 probe `T/l90-karda/r21/fc01live-retired.log`), so no
+compile-time probe runs and no self-inconsistent probe can refuse.
 
 ### Generate a CIP-57 Plutus blueprint
 ```bash

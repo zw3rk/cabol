@@ -24,7 +24,33 @@ product use of retired surfaces.
 | D-P | **PasCard** | Locked **`ep_*` surface** (user decision 2026-11-13, FAM-1 lane l88): `uses PlutusV3;`, `plutus v3;`, `params ctx: PlutusV3.ScriptContext;` with checked `as` casts; `SignedBy` / `StartsAtOrAfter` policy calls; `PaymentKeyHash('hex')` keys. Legacy line DSL refuses located (`PASC-CLI-LEGACY-RETIRE`) with no artifact. | v1 line DSL (`require-tx-signed-by`, `accept` lines), Wirth/teaching Pascal corpus, residual line-DSL `MODE` routes, RD-parser fallback as product path, implicit v1 default. **Menhir v2 / canonical v2** (`params Context`, `require Context.Tx.*`, script-record typing, `set of` thresholds, redeemer `case` dispatch): retirement DISARMED (Fable review r9 BL-1, lane 88 r10) — older routes compile again as twin references until every capability has a locked twin with preserved verdicts; no tracked source retires today. |
 | D-A | **AdaBasic** | Canonical **`CONTRACT` … `END CONTRACT`** grammar with typed validators, `TARGET Cardano.PlutusV3`, and the full `adabasic contract {compile,check,eval,cost,format,explain,parse}` namespace. `END IF` required on all structured conditionals. | Legacy `PROGRAM` line surface, terse IF without `END IF`, `adabasic compile` without contract routing, host-fold teaching paths as the default story, dead installed teaching wedges (`Basic_signer_runtime` and related). |
 | D-C | **CardaLog** | Typed Horn/Datalog (`pred` / `:-` / aggregates) with **no-flag default = native `bounded-auth` tooling surface** for compile/check/format/plan/explain/eval/cost/map; **family FC01/FC03/FC05** use the **flagship canonical** retained sources (`fc01_live.clog`, etc.) without legacy line sugar. | Legacy line `.clog` (`FACT`, `THRESHOLD`, `:- residual_sc`, bare `payment(5).` sugar), no-flag legacy compile/explain, legacy `--source-map` partial-write path, flagship/legacy selector ambiguity. |
-| D-K | **Karda** | Canonical **array** syntax (family FC ports: immutable bindings, `&/` reductions, typed legs) as the only public compile surface; **fixture-backed** eval/cost where ScriptContext is required; public API narrowed to the documented facade + `Compatibility` metadata. | Retired tabular dialect (already rejected — keep dead), vector-leg-only teaching shortcuts where canonical array is the FC authority, dummy-unit eval as the silent default, undocumented direct module exports beyond the facade. |
+| D-K | **Karda** | **Locked module form** (user decision 2026-11-13, landed lane 90 r19): `imports:` header, policy lambda over checked values, purpose combinator, `PlutusV3.exportValidator` entry; payment key hashes are typed `0x` + 56 hex literals (FAM-2). | Narrowing, constr-case, script-argument, vector and canonical routes (retired tabular dialect already rejected — keep dead): every non-locked source refuses located `KARD-SURFACE-RETIRED` and writes no artifact. |
+
+> **Karda FAM-1 flip record (lane 90 r19, `1ed6543bc`).** The locked
+> module form above is the only forward surface; the retired set is
+> exactly narrowing, constr-case, script-argument, vector, canonical
+> (including `purpose:` headers). A retired source refuses with the
+> located `KARD-SURFACE-RETIRED` diagnostic naming the retired shape
+> and the locked rewrite direction, e.g. a narrowing source refuses
+> `KARD-SURFACE-RETIRED line 2, column 1-line 2, column 1: this source
+> uses the retired narrowing surface (argument declaration with
+> narrowing lines). Karda's one forward surface is the locked module
+> form: an imports: header (imports:`PlutusV3 plus the datum module),
+> a policy lambda over checked values ({[tx;datum]}), the purpose
+> combinator for the script's purpose (PlutusV3.spendingValidator /
+> mintingValidator / certifyingValidator / rewardingValidator /
+> votingValidator / proposingValidator, or validator / anyValidator),
+> and a PlutusV3.exportValidator entry. The locked FC01 fixture
+> (test/family/locked_fc01/family_vesting_claim.karda) shows the shape.
+> Rewrite the policy on the locked surface, keeping the accept/reject
+> verdicts; a payment key hash spells 0x followed by 56 hex characters
+> (FAM-2).` (exit 1, no artifact; same on `check`, `compile`, default
+> and `-O1`; copied from real compiler output, lane 90 r20). Example:
+> the retired narrowing source `% retired narrowing probe` /
+> `plutus: v3` / `ctx: ScriptContext` / `s: Spending $ ctx`script` /
+> `ok: 1b` refuses with the text above at line 2 (the header line). The
+> full refusal is pinned by `test/karda/array_showcase_malformed.karda`
+> and the retirement tests against `Surface.retirement_enabled`.
 
 ## Non-negotiable rules
 

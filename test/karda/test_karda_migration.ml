@@ -727,18 +727,16 @@ let artifacts_of label src =
       | Some a -> a)
 
 let test_fc04_source_semantics _ =
-  if !Surface.retirement_enabled then (
-
-    assert_retired ~shape:"canonical array route" ~label:"FC04"
-      retired_fc04_canonical_sample
-  ) else (
-
-    let path =
-      Filename.concat project_root
-        "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda"
-    in
-    skip_if (not (Sys.file_exists path)) "FC04 karda source absent";
-    let a = artifacts_of "FC04" (read_text path) in
+  (* FAM-1 rule 4 (lane 90 r20): the forward FC04 source-semantics
+     assertions below run in both states against the real locked port;
+     the retirement diagnostic on the canonical-array sample is an
+     additional check when the switch is ON. *)
+  (let path =
+     Filename.concat project_root
+       "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda"
+   in
+   skip_if (not (Sys.file_exists path)) "FC04 karda source absent";
+   let a = artifacts_of "FC04" (read_text path) in
     let authority_txid =
       match
         Cabol_backend.Residual_line_dsl.decode_hex (String.make 64 '1')
@@ -772,7 +770,10 @@ let test_fc04_source_semantics _ =
          (eval a
             (ctx ~entries:[ ("a", [ ("x", 9) ]); ("pol", [ ("nft", 1) ]) ]
                ~input_refs:authority)))
-  )
+  );
+  if !Surface.retirement_enabled then
+    assert_retired ~shape:"canonical array route" ~label:"FC04"
+      retired_fc04_canonical_sample
 
 
 (** FAM-1: Minting legs are retired with the residual-vector route: mixing

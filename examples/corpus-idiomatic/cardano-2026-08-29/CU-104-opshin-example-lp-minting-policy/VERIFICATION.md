@@ -71,3 +71,7 @@ fixtures through the reference evaluator).
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-104-karda): locked rewrite — anyValidator with the Minting purpose cast (LP-PURPOSE as code). Route: `dune exec karda -- check` exit 1 with the located `KARD-E2827 line 92 ... unknown TxInfo view `tx[`mint;`names]`` (was exit 1, `karda vector: empty`). LP-POOL-NFT value access (E2827) and pool_nft_cs parameter (E2821) stand behind it. State stays recorded-gap.

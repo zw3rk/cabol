@@ -2612,22 +2612,19 @@ let resolve_vector_mode ~refuse ?residual_mode
           span = mode_conflict_span line;
           message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
-(* FAM-1 PARITY GATE (lane 90 r6): the retirement below is armed only
-   when the locked forward surface expresses every older-route capability.
-   Keep [false] until then; flipping it re-arms KARD-SURFACE-RETIRED on
-   every route at once. While [false], older routes compile exactly as on
-   main.
+(* FAM-1 PARITY GATE (lane 90 r6, flipped r19): parity held at r18 — every
+   tracked non-lode Karda source is on the locked surface — so the
+   retirement is now ARMED: KARD-SURFACE-RETIRED fires on every retired
+   route at once, and retired routes never produce an artifact.
    This stays a process-global [ref] (rather than a constant or a per-call
    flag) so the parity flip is exactly one line — the default below — with
-   no call-site or signature churn. Only the controller's parity commit
-   flips the default; no test or installed client may set it at runtime
-   (flipping it per-process would change what every other caller in the
-   process compiles). At re-arm, prefer an immutable constant if the flip
-   lands together with signature changes anyway. Tests pin both states
-   against this one switch: with the default [false] they assert the
-   older-route BASE behaviour; with the default flipped to [true] locally
-   they assert the KARD-SURFACE-RETIRED diagnostic. *)
-let retirement_enabled = ref false
+   no call-site or signature churn. No test or installed client may set it
+   at runtime (flipping it per-process would change what every other caller
+   in the process compiles). Tests pin both states against this one switch:
+   with the default [false] they assert the older-route BASE behaviour;
+   with the default [true] they assert the KARD-SURFACE-RETIRED
+   diagnostic. *)
+let retirement_enabled = ref true
 
 (** FAM-1 retirement: the locked module form is the one forward surface.
     Narrowing, constr-case, script-argument, vector and canonical routes

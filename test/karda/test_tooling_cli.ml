@@ -923,7 +923,15 @@ let test_fc00_always_accept_cli _ctx =
           stdout;
         assert_bool "fc00 locked: UPLC written"
           (Sys.file_exists output
-           && (Unix.stat output).Unix.st_size > 0));
+           && (Unix.stat output).Unix.st_size > 0);
+        (* FAM-1 rule 4 (lane 90 r20): the FC00 < 24,000-byte cap runs in
+           the shipped (ON) state too, against the same locked port. *)
+        assert_bool "fc00 artifact is the locked accept-all (< 24k)"
+          (Sys.file_exists output
+           && (let channel = open_in_bin output in
+               Fun.protect
+                 ~finally:(fun () -> close_in_noerr channel)
+                 (fun () -> in_channel_length channel) < 24_000)));
     let stray = "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n" in
     let stray_path = write_source stray "-fc00-stray" in
     let stray_output = stray_path ^ ".uplc" in

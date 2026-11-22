@@ -1,9 +1,10 @@
-(** FC05 Constr-dispatch and FC06 legacy refund — RETIREMENT pins (FAM-1
-    item 5). The shipped FC05/FC06 ports are locked rewrites (item 4);
-    the retired constr-case/array shapes pinned here survive only as the
-    embedded samples below (pre-item-4 port shape). Live dispatch
-    coverage is in locked_route + the item-4 twins; these tests pin that
-    the retired shapes refuse with KARD-SURFACE-RETIRED. *)
+(** FC05 Constr-dispatch and FC06 legacy refund (FAM-1 item 4/5; lane 90
+    r20). The shipped FC05/FC06 ports are locked rewrites (item 4): every
+    test below evaluates the real locked port in both states. The retired
+    constr-case/array shapes survive only as the embedded samples below
+    (pre-item-4 port shape), pinned by additional KARD-SURFACE-RETIRED
+    checks when the switch is ON. Live dispatch coverage is in
+    locked_route + the item-4 twins. *)
 
 open OUnit2
 open Cabol_karda
@@ -147,26 +148,24 @@ let artifacts_of (outcome : Compile.compile_outcome) =
    artifact, so a frontend that recompiled per case could not pass by
    constant-folding the branch it was asked about. *)
 
+(* FAM-1 rule 4 (lane 90 r20): the forward artifact is always the real
+   locked FC05 port in both states; the retired constr-case sample is
+   only what the additional ON-state refusal assertions pin. *)
 let fc05_artifact () =
-  if !Surface.retirement_enabled then (
-    artifacts_of (M.compile_located ~path fc05_port)
-  ) else (
-    artifacts_of (M.compile_located ~path fc05_port_base)
-  )
+  artifacts_of (M.compile_located ~path fc05_port_base)
 
 let test_artifact_is_residual _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward residual/stamp assertions run
+     in both states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc05_artifact () in
+   assert_bool "artifact stamped residual"
+     (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
+   assert_bool "uplc text present"
+     (String.length arts.Backend_artifacts.uplc_text > 0)
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc05-artifact-is-residual" ~path
       ~phrase:"retired constr-case surface" fc05_port
-  ) else (
-
-    let arts = fc05_artifact () in
-    assert_bool "artifact stamped residual"
-      (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
-    assert_bool "uplc text present"
-      (String.length arts.Backend_artifacts.uplc_text > 0)
-  )
 
 
 (** Regression: the migrated vectors drive Constr redeemers + Just datum, not
@@ -252,58 +251,56 @@ let fc05_ctx ~redeemer ~ben ~cust ~deadline ~minimum ~signatories ~lower ~output
 (** {1 FC05: the dispatched combined port} *)
 
 let test_canonical_constr_redeemer_not_integer_action _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): forward dispatch assertions run in both
+     states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc05_artifact () in
+   let ben = pkh_string "ben" in
+   let cust = pkh_string "cust" in
+   let outputs = [ output ~pkh:ben ~lovelace:50 ] in
+   accepts arts
+     (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:1000 ~outputs);
+   (* Teaching-era integer tags 1/2 must not be treated as Claim/Cancel. *)
+   rejects arts
+     (fc05_ctx ~redeemer:(data_i 1) ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:1000 ~outputs);
+   rejects arts
+     (fc05_ctx ~redeemer:(data_i 2) ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ cust ] ~lower:0 ~outputs:[])
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc05-canonical-constr-redeemer" ~path
       ~phrase:"retired constr-case surface" fc05_port
-  ) else (
-
-    let arts = fc05_artifact () in
-    let ben = pkh_string "ben" in
-    let cust = pkh_string "cust" in
-    let outputs = [ output ~pkh:ben ~lovelace:50 ] in
-    accepts arts
-      (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:1000 ~outputs);
-    (* Teaching-era integer tags 1/2 must not be treated as Claim/Cancel. *)
-    rejects arts
-      (fc05_ctx ~redeemer:(data_i 1) ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:1000 ~outputs);
-    rejects arts
-      (fc05_ctx ~redeemer:(data_i 2) ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ cust ] ~lower:0 ~outputs:[])
-  )
 
 
 (** The claim branch: all three frozen legs, each isolated by one vector, so
     a port that proves only two of the three fails. *)
 let test_claim_branch _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): forward dispatch assertions run in both
+     states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc05_artifact () in
+   let ben = pkh_string "ben" in
+   let cust = pkh_string "cust" in
+   accepts arts
+     (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:1000
+        ~outputs:[ output ~pkh:ben ~lovelace:50 ]);
+   rejects arts
+     (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:1000
+        ~outputs:[ output ~pkh:ben ~lovelace:5 ]);
+   rejects arts
+     (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:500
+        ~outputs:[ output ~pkh:ben ~lovelace:50 ]);
+   rejects arts
+     (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ pkh_string "other" ] ~lower:1000
+        ~outputs:[ output ~pkh:ben ~lovelace:50 ])
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc05-claim-branch" ~path
       ~phrase:"retired constr-case surface" fc05_port
-  ) else (
-
-    let arts = fc05_artifact () in
-    let ben = pkh_string "ben" in
-    let cust = pkh_string "cust" in
-    accepts arts
-      (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:1000
-         ~outputs:[ output ~pkh:ben ~lovelace:50 ]);
-    rejects arts
-      (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:1000
-         ~outputs:[ output ~pkh:ben ~lovelace:5 ]);
-    rejects arts
-      (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:500
-         ~outputs:[ output ~pkh:ben ~lovelace:50 ]);
-    rejects arts
-      (fc05_ctx ~redeemer:claim_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ pkh_string "other" ] ~lower:1000
-         ~outputs:[ output ~pkh:ben ~lovelace:50 ])
-  )
 
 
 (** The cancel branch: the custodian alone — no payment, no validity bound —
@@ -312,28 +309,27 @@ let test_claim_branch _ =
 let cancel_redeemer = data_constr 1 []
 
 let test_cancel_branch _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): forward dispatch assertions run in both
+     states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc05_artifact () in
+   let ben = pkh_string "ben" in
+   let cust = pkh_string "cust" in
+   accepts arts
+     (fc05_ctx ~redeemer:cancel_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ cust ] ~lower:0 ~outputs:[]);
+   rejects arts
+     (fc05_ctx ~redeemer:cancel_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:0 ~outputs:[]);
+   (* The claim policy fully satisfied but the cancel tag selected: the claim
+      legs must not leak across the dispatch. *)
+   rejects arts
+     (fc05_ctx ~redeemer:cancel_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben ] ~lower:1000
+        ~outputs:[ output ~pkh:ben ~lovelace:50 ])
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc05-cancel-branch" ~path
       ~phrase:"retired constr-case surface" fc05_port
-  ) else (
-
-    let arts = fc05_artifact () in
-    let ben = pkh_string "ben" in
-    let cust = pkh_string "cust" in
-    accepts arts
-      (fc05_ctx ~redeemer:cancel_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ cust ] ~lower:0 ~outputs:[]);
-    rejects arts
-      (fc05_ctx ~redeemer:cancel_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:0 ~outputs:[]);
-    (* The claim policy fully satisfied but the cancel tag selected: the claim
-       legs must not leak across the dispatch. *)
-    rejects arts
-      (fc05_ctx ~redeemer:cancel_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben ] ~lower:1000
-         ~outputs:[ output ~pkh:ben ~lovelace:50 ])
-  )
 
 
 (** Unknown actions reject even when BOTH branch policies hold, which is the
@@ -342,44 +338,42 @@ let test_cancel_branch _ =
 let unknown_redeemer = data_constr 99 []
 
 let test_unknown_action_rejects _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): forward dispatch assertions run in both
+     states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc05_artifact () in
+   let ben = pkh_string "ben" in
+   let cust = pkh_string "cust" in
+   rejects arts
+     (fc05_ctx ~redeemer:unknown_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
+        ~signatories:[ ben; cust ] ~lower:1000
+        ~outputs:[ output ~pkh:ben ~lovelace:50 ]);
+   rejects arts
+     (fc05_ctx
+        ~redeemer:(U.B (Bytes.of_string "CLAIM"))
+        ~ben ~cust ~deadline:1000 ~minimum:50 ~signatories:[ ben ] ~lower:1000
+        ~outputs:[ output ~pkh:ben ~lovelace:50 ])
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc05-unknown-action" ~path
       ~phrase:"retired constr-case surface" fc05_port
-  ) else (
-
-    let arts = fc05_artifact () in
-    let ben = pkh_string "ben" in
-    let cust = pkh_string "cust" in
-    rejects arts
-      (fc05_ctx ~redeemer:unknown_redeemer ~ben ~cust ~deadline:1000 ~minimum:50
-         ~signatories:[ ben; cust ] ~lower:1000
-         ~outputs:[ output ~pkh:ben ~lovelace:50 ]);
-    rejects arts
-      (fc05_ctx
-         ~redeemer:(U.B (Bytes.of_string "CLAIM"))
-         ~ben ~cust ~deadline:1000 ~minimum:50 ~signatories:[ ben ] ~lower:1000
-         ~outputs:[ output ~pkh:ben ~lovelace:50 ])
-  )
 
 
 (** The route is Spending-purpose-gated (S-02): a Minting context has no
     vault to spend and must reject through the shared boundary. *)
 let test_minting_context_rejects _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward purpose-gate assertion runs in
+     both states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc05_artifact () in
+   rejects arts
+     (Fixture.to_script_context_data ~signatories:[ pkh_string "ben" ]
+        ~validity_lower:1000
+        (Fixture.Minting
+           { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+             lovelace_need = 0 }))
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc05-minting-context" ~path
       ~phrase:"retired constr-case surface" fc05_port
-  ) else (
-
-    let arts = fc05_artifact () in
-    rejects arts
-      (Fixture.to_script_context_data ~signatories:[ pkh_string "ben" ]
-         ~validity_lower:1000
-         (Fixture.Minting
-            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
-              lovelace_need = 0 }))
-  )
 
 
 (** A selector that is not the enrolled CLAIM/CANCEL association is refused
@@ -473,55 +467,54 @@ let fc06_legacy_context ~deadline ~signatories ~validity_lower =
          datum_beneficiary = "ben" })
 
 let test_refund_legacy_after_datum_deadline _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward FC04 source-semantics
+     assertions run in both states; the retirement diagnostic is
+     additional when ON. *)
+  (let arts = fc06_refund_legacy_artifact () in
+   (* The seller, after the deadline the datum carries. *)
+   accepts arts
+     (fc06_legacy_context ~deadline:1000 ~signatories:[ "seller" ]
+        ~validity_lower:2000);
+   (* Too early: the same datum, an earlier transaction. *)
+   rejects arts
+     (fc06_legacy_context ~deadline:1000 ~signatories:[ "seller" ]
+        ~validity_lower:999);
+   (* The deadline is read from the datum, so raising it makes the same
+      transaction too early and a later one acceptable — one artifact, every
+      agreement, which a baked deadline could not do. *)
+   rejects arts
+     (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
+        ~validity_lower:2000);
+   accepts arts
+     (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
+        ~validity_lower:5000)
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc06-refund-legacy-deadline"
       ~path:"karda-fc06-refund-legacy.karda"
       ~phrase:"retired canonical array route" fc06_refund_legacy
-  ) else (
-
-    let arts = fc06_refund_legacy_artifact () in
-    (* The seller, after the deadline the datum carries. *)
-    accepts arts
-      (fc06_legacy_context ~deadline:1000 ~signatories:[ "seller" ]
-         ~validity_lower:2000);
-    (* Too early: the same datum, an earlier transaction. *)
-    rejects arts
-      (fc06_legacy_context ~deadline:1000 ~signatories:[ "seller" ]
-         ~validity_lower:999);
-    (* The deadline is read from the datum, so raising it makes the same
-       transaction too early and a later one acceptable — one artifact, every
-       agreement, which a baked deadline could not do. *)
-    rejects arts
-      (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
-         ~validity_lower:2000);
-    accepts arts
-      (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
-         ~validity_lower:5000)
-  )
 
 
 (** The refund is the seller's: the buyer (the claim path's signer) cannot
     take it, and a Minting context rejects through the purpose gate. *)
 let test_refund_legacy_is_the_sellers _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward seller/purpose assertions run
+     in both states; the retirement diagnostic is additional when ON. *)
+  (let arts = fc06_refund_legacy_artifact () in
+   rejects arts
+     (fc06_legacy_context ~deadline:1000 ~signatories:[ "buyer" ]
+        ~validity_lower:2000);
+   rejects arts
+     (Fixture.to_script_context_data ~signatories:[ "seller" ]
+        ~validity_lower:2000
+        (Fixture.Minting
+           { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
+             lovelace_need = 0 }))
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"fc06-refund-legacy-sellers"
       ~path:"karda-fc06-refund-legacy.karda"
       ~phrase:"retired canonical array route" fc06_refund_legacy
-  ) else (
-
-    let arts = fc06_refund_legacy_artifact () in
-    rejects arts
-      (fc06_legacy_context ~deadline:1000 ~signatories:[ "buyer" ]
-         ~validity_lower:2000);
-    rejects arts
-      (Fixture.to_script_context_data ~signatories:[ "seller" ]
-         ~validity_lower:2000
-         (Fixture.Minting
-            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
-              lovelace_need = 0 }))
-  )
 
 
 let suite =

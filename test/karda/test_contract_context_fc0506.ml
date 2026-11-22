@@ -43,8 +43,9 @@ let fc06_port =
 
 let read_file _path = retired_constr_case_sample
 
-(** FAM-1 note: the frozen-semantic path is gone with the retired
-    policy runner above. *)
+(** FAM-1 note (lane 90 r20): [read_file] serves the retired constr-case
+    sample for the additional ON-state retirement checks; the forward
+    assertions read the real locked ports via [read_file_base]. *)
 
 let contains_sub ~sub text =
   let rec find idx =
@@ -53,8 +54,9 @@ let contains_sub ~sub text =
   in
   find 0
 
-(** FAM-1: the FC05/FC06 ports below drive the retired constr-case route,
-    so each now refuses with KARD-SURFACE-RETIRED. *)
+(** FAM-1 (lane 90 r20): the retired constr-case sample below refuses with
+    KARD-SURFACE-RETIRED when the switch is ON; the forward assertions in
+    every test body compile the real locked FC05/FC06 ports in both states. *)
 let assert_retired ~label ~path ~phrase src =
   if !Surface.retirement_enabled then (
 
@@ -89,12 +91,9 @@ let assert_retired ~label ~path ~phrase src =
           diagnostics
   )
 
-(** FAM-1 note: the frozen-verdict tables and policy runner that drove
-    the retired ports are gone; the ports above are what the refusal
-    assertions pin. *)
-
-(** FAM-1 note: the verdict observer and policy runner are gone with
-    the retired ports. *)
+(** FAM-1 note (lane 90 r20): the frozen-verdict tables and policy runner
+    below drive the real locked ports in both states; the retired sample
+    above is what the additional ON-state refusal assertions pin. *)
 
 let read_file_base path = In_channel.with_open_text path In_channel.input_all
 
@@ -224,21 +223,21 @@ let run_policy ~label arts policy semantic_table abi_table
   (sem_ok, abi_ok)
 
 let test_fc05_one_artifact_frozen_exact _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC05 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc05_port_base in
+   let frozen = load_frozen () in
+   let sem, abi =
+     run_policy ~label:"FC05" arts "FC05" fc05_semantic_verdicts
+       fc05_abi_verdicts 13 6 frozen
+   in
+   assert_equal 13 sem;
+   assert_equal 6 abi
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"FC05-one-artifact" ~path:fc05_port
       ~phrase:"retired constr-case surface" (read_file fc05_port)
-  ) else (
-
-    let arts, _ = compile_path fc05_port_base in
-    let frozen = load_frozen () in
-    let sem, abi =
-      run_policy ~label:"FC05" arts "FC05" fc05_semantic_verdicts
-        fc05_abi_verdicts 13 6 frozen
-    in
-    assert_equal 13 sem;
-    assert_equal 6 abi
-  )
 
 
 let fc06_port_base =
@@ -273,25 +272,21 @@ let fc06_abi_verdicts : (string * verdict) list =
     ("abi-htlc-hashlock-wrong-known-purpose", Reject) ]
 
 let test_fc06_one_artifact_frozen_exact _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC06 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc06_port_base in
+   let frozen = load_frozen () in
+   let sem, abi =
+     run_policy ~label:"FC06" arts "FC06" fc06_semantic_verdicts
+       fc06_abi_verdicts 17 6 frozen
+   in
+   assert_equal 17 sem;
+   assert_equal 6 abi
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~label:"FC06-one-artifact" ~path:fc06_port
       ~phrase:"retired constr-case surface" (read_file fc06_port)
-
-  (* ---------- anti-specialization (retired with the ports above) ---------- *)
-  ) else (
-
-    let arts, _ = compile_path fc06_port_base in
-    let frozen = load_frozen () in
-    let sem, abi =
-      run_policy ~label:"FC06" arts "FC06" fc06_semantic_verdicts
-        fc06_abi_verdicts 17 6 frozen
-    in
-    assert_equal 17 sem;
-    assert_equal 6 abi
-
-  (* ---------- anti-specialization ---------- *)
-  )
 
 
 (** FAM-1 note: the per-vector ScriptContext fixtures that drove the
@@ -372,13 +367,10 @@ let assert_reject ~msg arts ctx =
        (Eval_reference.evaluate_validator_with_data arts ctx))
 
 let test_fc05_anti_specialization _ =
-  if !Surface.retirement_enabled then (
-
-    assert_retired ~label:"FC05-anti-specialization" ~path:fc05_port
-      ~phrase:"retired constr-case surface" (read_file fc05_port)
-  ) else (
-
-    let arts, _ = compile_path fc05_port_base in
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC05 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc05_port_base in
     let ben = pkh_string "fc05-anti-ben" in
     let cust = pkh_string "fc05-anti-cust" in
     let datum =
@@ -408,17 +400,17 @@ let test_fc05_anti_specialization _ =
          ~signatories:[ ben ] ~lower:4999);
     assert_reject ~msg:"FC05 anti-spec cancel rejects wrong custodian" arts
       (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ ben ] ~lower:0)
-  )
+  );
+  if !Surface.retirement_enabled then
+    assert_retired ~label:"FC05-anti-specialization" ~path:fc05_port
+      ~phrase:"retired constr-case surface" (read_file fc05_port)
 
 
 let test_fc06_anti_specialization _ =
-  if !Surface.retirement_enabled then (
-
-    assert_retired ~label:"FC06-anti-specialization" ~path:fc06_port
-      ~phrase:"retired constr-case surface" (read_file fc06_port)
-  ) else (
-
-    let arts, _ = compile_path fc06_port_base in
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC06 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc06_port_base in
     let seller = pkh_string "fc06-anti-seller" in
     let buyer = pkh_string "fc06-anti-buyer" in
     let preimage = Bytes.of_string "fc06-anti-preimage-bytes" in
@@ -443,17 +435,17 @@ let test_fc06_anti_specialization _ =
     assert_reject ~msg:"FC06 anti-spec refund rejects equality lower" arts
       (ctx ~redeemer:refund ~datum ~outputs:[]
          ~signatories:[ seller ] ~lower:deadline)
-  )
+  );
+  if !Surface.retirement_enabled then
+    assert_retired ~label:"FC06-anti-specialization" ~path:fc06_port
+      ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
 let test_fc06_strict_validity_after _ =
-  if !Surface.retirement_enabled then (
-
-    assert_retired ~label:"FC06-strict-validity-after" ~path:fc06_port
-      ~phrase:"retired constr-case surface" (read_file fc06_port)
-  ) else (
-
-    let arts, _ = compile_path fc06_port_base in
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC06 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc06_port_base in
     let seller = pkh_string "fc06-strict-seller" in
     let buyer = pkh_string "fc06-strict-buyer" in
     let preimage = Bytes.of_string "fc06-strict-preimage" in
@@ -474,7 +466,10 @@ let test_fc06_strict_validity_after _ =
     assert_reject ~msg:"FC06 STARTS_AFTER: below rejects" arts
       (ctx ~redeemer:refund ~datum ~outputs:[]
          ~signatories:[ seller ] ~lower:(deadline - 1))
-  )
+  );
+  if !Surface.retirement_enabled then
+    assert_retired ~label:"FC06-strict-validity-after" ~path:fc06_port
+      ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
 let test_malformed_source_located_diagnostic _ =
@@ -517,13 +512,10 @@ other: reject "unknown"
 (* Branch noninterference: a field used only by the other arm may be
    type-malformed without rejecting the selected arm. *)
 let test_fc05_branch_field_noninterference _ =
-  if !Surface.retirement_enabled then (
-
-    assert_retired ~label:"FC05-branch-field-noninterference" ~path:fc05_port
-      ~phrase:"retired constr-case surface" (read_file fc05_port)
-  ) else (
-
-    let arts, _ = compile_path fc05_port_base in
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC05 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc05_port_base in
     let ben = pkh_string "fc05-ni-ben" in
     let cust = pkh_string "fc05-ni-cust" in
     let claim = data_constr 0 [] in
@@ -553,17 +545,17 @@ let test_fc05_branch_field_noninterference _ =
       (ctx ~redeemer:claim ~datum:claim_bad_ben
          ~outputs:[ output ~pkh:ben ~lovelace:77 ]
          ~signatories:[ ben ] ~lower:5000)
-  )
+  );
+  if !Surface.retirement_enabled then
+    assert_retired ~label:"FC05-branch-field-noninterference" ~path:fc05_port
+      ~phrase:"retired constr-case surface" (read_file fc05_port)
 
 
 let test_fc06_branch_field_noninterference _ =
-  if !Surface.retirement_enabled then (
-
-    assert_retired ~label:"FC06-branch-field-noninterference" ~path:fc06_port
-      ~phrase:"retired constr-case surface" (read_file fc06_port)
-  ) else (
-
-    let arts, _ = compile_path fc06_port_base in
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC06 port; the retirement diagnostic
+     is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc06_port_base in
     let seller = pkh_string "fc06-ni-seller" in
     let buyer = pkh_string "fc06-ni-buyer" in
     let preimage = Bytes.of_string "fc06-ni-preimage-bytes" in
@@ -593,14 +585,57 @@ let test_fc06_branch_field_noninterference _ =
     assert_reject ~msg:"FC06 Claim rejects malformed buyer" arts
       (ctx ~redeemer:claim_redeemer ~datum:claim_bad_buyer ~outputs:[]
          ~signatories:[ buyer ] ~lower:0)
-  )
+  );
+  if !Surface.retirement_enabled then
+    assert_retired ~label:"FC06-branch-field-noninterference" ~path:fc06_port
+      ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
 let test_rename_local_bindings_still_dispatches _ =
+  (* FAM-1 rule 4 (lane 90 r20): the forward renaming/artifact-identity
+     assertions below run in both states against the real locked FC05
+     port; the retirement diagnostic on the retired sample is an
+     additional check when the switch is ON. *)
+  (* Structural routing: renaming Constr declaration identifiers must not
+     change Constr redeemer dispatch or datum-bound operands. *)
+  (let renamed =
+     let source = read_file_base fc05_port_base in
+     source
+     |> Str.global_replace (Str.regexp_string "VaultDatum") "RenamedDatum"
+     |> Str.global_replace (Str.regexp_string "Claim") "ArmZero"
+     |> Str.global_replace (Str.regexp_string "Cancel") "ArmOne"
+   in
+   let out = M.compile_located ~path:"renamed-vault.karda" renamed in
+   let arts =
+     match out.Compile.artifacts with
+     | None ->
+         assert_failure
+           (Printf.sprintf "renamed vault must compile: %s"
+              (String.concat "; "
+                 (List.map Diagnostic.to_string out.diagnostics)))
+     | Some a -> a
+   in
+   let ben = pkh_string "rename-ben" in
+   let cust = pkh_string "rename-cust" in
+   let datum =
+     data_constr 0
+       [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust); data_i 4000;
+         data_i 25 ]
+   in
+   let claim = data_constr 0 [] in
+   let cancel = data_constr 1 [] in
+   assert_accept ~msg:"renamed claim accepts" arts
+     (ctx ~redeemer:claim ~datum
+        ~outputs:[ output ~pkh:ben ~lovelace:25 ]
+        ~signatories:[ ben ] ~lower:4000);
+   assert_accept ~msg:"renamed cancel accepts" arts
+     (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ cust ] ~lower:0);
+   assert_reject ~msg:"renamed claim rejects wrong signer" arts
+     (ctx ~redeemer:claim ~datum
+        ~outputs:[ output ~pkh:ben ~lovelace:25 ]
+        ~signatories:[ cust ] ~lower:4000)
+  );
   if !Surface.retirement_enabled then (
-
-    (* Structural routing: renaming Constr declaration identifiers must not
-       change Constr redeemer dispatch or datum-bound operands. *)
     let renamed =
       let source = read_file fc05_port in
       source
@@ -610,46 +645,6 @@ let test_rename_local_bindings_still_dispatches _ =
     in
     assert_retired ~label:"renamed-vault-still-dispatches"
       ~path:"renamed-vault.karda" ~phrase:"retired constr-case surface" renamed
-  ) else (
-
-    (* Structural routing: renaming Constr declaration identifiers must not
-       change Constr redeemer dispatch or datum-bound operands. *)
-    let renamed =
-      let source = read_file_base fc05_port_base in
-      source
-      |> Str.global_replace (Str.regexp_string "VaultDatum") "RenamedDatum"
-      |> Str.global_replace (Str.regexp_string "Claim") "ArmZero"
-      |> Str.global_replace (Str.regexp_string "Cancel") "ArmOne"
-    in
-    let out = M.compile_located ~path:"renamed-vault.karda" renamed in
-    let arts =
-      match out.Compile.artifacts with
-      | None ->
-          assert_failure
-            (Printf.sprintf "renamed vault must compile: %s"
-               (String.concat "; "
-                  (List.map Diagnostic.to_string out.diagnostics)))
-      | Some a -> a
-    in
-    let ben = pkh_string "rename-ben" in
-    let cust = pkh_string "rename-cust" in
-    let datum =
-      data_constr 0
-        [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust); data_i 4000;
-          data_i 25 ]
-    in
-    let claim = data_constr 0 [] in
-    let cancel = data_constr 1 [] in
-    assert_accept ~msg:"renamed claim accepts" arts
-      (ctx ~redeemer:claim ~datum
-         ~outputs:[ output ~pkh:ben ~lovelace:25 ]
-         ~signatories:[ ben ] ~lower:4000);
-    assert_accept ~msg:"renamed cancel accepts" arts
-      (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ cust ] ~lower:0);
-    assert_reject ~msg:"renamed claim rejects wrong signer" arts
-      (ctx ~redeemer:claim ~datum
-         ~outputs:[ output ~pkh:ben ~lovelace:25 ]
-         ~signatories:[ cust ] ~lower:4000)
   )
 
 

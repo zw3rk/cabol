@@ -59,6 +59,13 @@ Lane uncertainties for the reviewer: Posture choice: I rendered REJECT-all with 
 
 Lane uncertainties for the reviewer: (1) Reviewer decision to confirm: I kept TRI-SIGNATURE as contract-in-comments (CU-084/CU-201/CU-108 minting-endpoint law) even though `(pkh) in tx`signatories` is sanctioned (KRD-10), because BUYER/SELLER/ADMIN are build-time-injected 28-byte hashes with no frozen literal spelling (KRD-15(1)) and no sanctioned parameter mechanism (datum-module relocation, KRD-19(3), is unavailable for a datum-less minting purpose). A reviewer could prefer a CU-084-style parameterized signer helper; I refused it because it states 'every member of a caller-chosen set signed', a rule the source does not make. (2) FUNDING-UTXO preserves the source's `any` (at-least-one), not FC04's exactly-once reading. (3) Route check not run (ask forbids parsers/compilers; controller owns `dune exec karda -- check`) — accepted-pending-route per A6; hash and header/comment-only checks were run by me and passed.
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-203-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired). The module is refused at the MINT-SHAPE name leg: a non-literal name slot is a parse-level refusal, so `karda check` exits 1 with the located `KARD-E2801 line 104 ... expected the token name string in the mint view` (the instance token name is user-supplied per mint; no literal can be pinned). The recorded gap stays a gap; nothing is fabricated.
+- Census halves are stated as code and pass the parser (single_name count_at, whole_singleton count); the FUNDING-UTXO per-input output-reference projection (ctx`tx[`inputs;`out_ref]) rides unchecked behind the refusal and would surface KARD-E2827 (the recorded-gap note's output-id unblocker; the funding pair is wallet-picked per mint).
+- TRI-SIGNATURE: the ADMIN subject is the source's one true constant (b9abcf68..c27682) and is now spellable as a FAM-2 0x key-hash literal in the membership slot (stated as code; unchecked behind the refusal). BUYER/SELLER are per-mint runtime values with no spelling (KRD-12/SUB-PARAM-1; would refuse KARD-E2821 once reached). No caller-parameterized helper (CU-084 law).
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule is contract prose. No weaker surrogate.
+
 ## cardalog
 
 - Purpose: minting-purpose narrowing (would-be minting_script/1) unattested on the locked surface -> _ScriptInfo named ignore matches every well-formed V3 purpose, strictly wider than the source's minting-only gate; purpose preserved, never swapped.
