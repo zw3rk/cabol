@@ -240,6 +240,9 @@ let ws_big = "       01 L PIC 9(18) VALUE 0."
 let ws_big_m = "       01 L PIC 9(18) VALUE 0.\n       01 M PIC 9(3) VALUE 0."
 let ws_big_k = "       01 L PIC 9(18) VALUE 0.\n       01 K PIC 9(3) VALUE 0."
 let ws_big_j = "       01 L PIC 9(18) VALUE 0.\n       01 J PIC 9(3) VALUE 0."
+let ws_big_qq = "       01 L PIC 9(18) VALUE 0.\n       01 QQ PIC 9(4) VALUE 0."
+let ws_big_qq_j =
+  "       01 L PIC 9(18) VALUE 0.\n       01 QQ PIC 9(4) VALUE 0.\n       01 J PIC 9(4) VALUE 0."
 
 (** Assert the exact COBOL value at default O3/O1/O0 and that the
     shared route (budget 0, O3 and O1) refuses with a located error:
@@ -1670,8 +1673,11 @@ let suite =
          (* Rule 2 (decided): the loop paragraph performed by a single
             PERFORM from a performed paragraph stays refused on the
             shared route. x08e's pasted routes give the COBOL value;
-            x08c's pasted routes give 3 (inherited r18 paste-route
-            value, reported not pinned). *)
+            x08c's pasted routes give 33 since lane 86 r20 (r18
+            wrongly gave 3 for COBOL 33 on def/-O1/-O0: the gate kept
+            the rest outside the loop's scope and the second copy's
+            QQ write was dropped; r19 misreported it as inherited).
+            The r20 value cell sits with the r20 block below. *)
          cell_b0_refusal_only "r19-x08c-thru-S-performs-P" ws_big
 "       MAIN-LOGIC.\n\
     \           COMPUTE QQ = 0.\n\
@@ -1760,6 +1766,430 @@ let suite =
     \           END-PERFORM.\n\
     \       S.\n\
     \           COMPUTE QQ = QQ * 10 + K.\n" (int 33);
+         (* Lane 86 r20 (B1+B4, review r19 REVISE): wrong values from
+            dropped pre-loop writes. The gate pushed the caller rest
+            into a loop's exits only when the rest read a variable the
+            loop itself binds; writes a pasted paragraph makes before
+            its final loop were then dropped (the paste is bound to an
+            ignore binder). The descent now records the dominating
+            spine binders and loop-tail sites consult the enclosing
+            spine's TLet bindings, so a rest reading a paste-path
+            write is threaded into the loop's exits where that write
+            is in scope. Non-counter reads push unconditionally;
+            counter-only matches keep the r18/r19 cover veto. *)
+         (* B1 (r18 regression, BLOCKING): x08c gave 3 for COBOL 33 on
+            def/-O1/-O0; variants q1c (34 for 334), q1e (3 for 33). *)
+         cell_def_value_b0_refusal "r20-x08c-pasted-value" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM P.\n" (int 33);
+         cell "r20-q1a-once" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM P.\n" (int 3);
+         cell_def_value_b0_refusal "r20-q1b-thrice" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM P.\n" (int 333);
+         cell_def_value_b0_refusal "r20-q1c-return-K" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ * 10 + K + 1.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM P.\n" (int 334);
+         cell_def_value_b0_refusal "r20-q1e-perform-Q" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM Q.\n\
+    \       Q.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 33);
+         (* B4 (inherited from main, same cause): a performed paragraph
+            ending in a loop lost its pre-loop writes on every route:
+            t01 gave 0 for COBOL 1; s11-s13, s19, s20, t02-t06 likewise.
+            t05 is the control (the loop body itself writes QQ). *)
+         cell "r20-t01-write-then-loop-once" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 1);
+         cell "r20-t02-twice" ws_big_qq
+"       MAIN-LOGIC.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-t03-declared-J-twice" ws_big_qq_j
+"       MAIN-LOGIC.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-t04-times-twice" ws_big_qq
+"       MAIN-LOGIC.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM 2 TIMES\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-t05-loop-body-write-control" ws_big_qq
+"       MAIN-LOGIC.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM 3 TIMES\n\
+    \           ADD 1 TO QQ\n\
+    \           END-PERFORM.\n" (int 8);
+         cell "r20-t06-read-between" ws_big_qq
+"       MAIN-LOGIC.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ * 10.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = L + QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 12);
+         cell "r20-s11-write-then-loop-para" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM Q.\n\
+    \       Q.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-s12-plain-write-then-loop-para" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM Q.\n\
+    \       Q.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-s13-plain-write-then-inline-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-s19-scale-then-J-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + 2.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 22);
+         cell "r20-s20-write-after-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \           COMPUTE QQ = QQ * 10 + 1.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + 2.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 1212);
+         cell_def_value_b0_refusal "r20-s15-read-K-then-times" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM 2 TIMES\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 33);
+         cell_def_value_b0_refusal "r20-s16-read-K-then-J-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 33);
+         cell_def_value_b0_refusal "r20-s18-three-ranges" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ * 10 + K.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 333);
+         (* 10 new shapes of the class (COBOL values hand-traced first):
+            a write before a final loop in a pasted/performed
+            paragraph — single and repeated PERFORM, THRU ranges
+            (two- and three-paragraph), nested loops, absolute and
+            accumulating stores, declared and undeclared receivers. *)
+         cell "r20-u01-single-absolute-store" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           COMPUTE QQ = 10.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 10);
+         cell "r20-u02-twice-add-times" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 2 TO QQ.\n\
+    \           PERFORM 2 TIMES\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 4);
+         cell "r20-u03-thru-add-then-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           ADD 3 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 6);
+         cell "r20-u04-thru-compute-then-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           COMPUTE QQ = QQ + 100.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 200);
+         cell "r20-u05-single-nested-loops" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM\n\
+    \           END-PERFORM.\n" (int 1);
+         cell "r20-u06-thrice-add-then-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 3);
+         cell "r20-u07-thru3-move-then-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM A THRU C.\n\
+    \           PERFORM A THRU C.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       A.\n\
+    \           MOVE 5 TO QQ.\n\
+    \       B.\n\
+    \           CONTINUE.\n\
+    \       C.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 5);
+         cell "r20-u08-thru-test-after" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J > 1\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 2);
+         cell "r20-u09-declared-move-then-loop" ws_big_qq
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           MOVE 42 TO QQ.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 42);
+         cell "r20-u10-two-writes-then-loop" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       S.\n\
+    \           ADD 1 TO QQ.\n\
+    \           COMPUTE QQ = QQ * 10.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n" (int 10);
        ]
 
 let () = run_test_tt_main suite
