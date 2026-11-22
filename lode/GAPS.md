@@ -1838,8 +1838,15 @@ diagnostics.
   "verdict-preserved" claim for the r18 rewrites was wrong on two units.
   CU-129 took a whole-mint census the source never takes — fixed r20 to
   read only the own-policy map (`count_at(`script) = 1`, `n = own_total`);
-  the review's 40-row battery is now all == the source verdict at default
-  and -O1 incl. all three SOURCE-ACCEPTS rows. CU-201 compared six ASCII
+  **Lane 90 r21 CORRECTION (review r20 D2):** the r20 "all ==" claim for
+  the review's 40-row battery was wrong on one row — the replay is 39/40
+  == the source verdict at default and -O1 incl. all three SOURCE-ACCEPTS
+  rows; the 40th row CORNER/own-zero-qty-foreign-name(unreachable) accepts
+  on HEAD while the source rejects (exact singleton name equality,
+  Minting.hs:97-102), and is unreachable on chain (protocol version >= 9
+  rejects zero mint amounts; earlier decoders prune them;
+  [Mary Value decoder](https://github.com/IntersectMBO/cardano-ledger/blob/e236411501c5929fdbf88ce265a294e8a11d1c55/eras/mary/impl/src/Cardano/Ledger/Mary/Value.hs#L320-L348)).
+  CU-201 compared six ASCII
   bytes where the source declares three bytes ab c1 23 — unspellable on
   the locked surface, so the rewrite is WITHDRAWN to a recorded gap
   (located `KARD-E2800` at 65:37, compile default/-O1 and check exit 1,

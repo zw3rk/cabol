@@ -96,8 +96,15 @@ backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
 
 Every tracked non-`lode/` Karda source is on the locked surface (lane
-90 r2 item 4 rewrites, lane 90 r18 corpus-idiomatic rewrites,
-verdict-preserved). The only remaining retired-route sources are
+90 r2 item 4 rewrites, lane 90 r18 corpus-idiomatic rewrites). Verdict
+status as shipped: CU-129 replays the review's 40-row battery 39/40 ==
+the source verdict at default and -O1 — the 40th row,
+CORNER/own-zero-qty-foreign-name, accepts on HEAD while the source
+rejects, and is unreachable on chain (protocol version >= 9 rejects zero
+mint amounts; earlier decoders prune them); CU-201 is a recorded gap
+(located `KARD-E2800` at 65:37, `only \" and \\ escapes are supported`,
+compile default/-O1 and check exit 1, no artifact). The only remaining
+retired-route sources are
 `lode/` review artifacts and
 `test/karda/array_showcase_malformed.karda`, which pins the
 `KARD-SURFACE-RETIRED` refusal. `karda compile` on a retired source
