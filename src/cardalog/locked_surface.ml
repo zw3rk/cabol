@@ -1460,6 +1460,25 @@ let check_head_range declared name arity head_args body =
         | _ -> true)
     | None -> true
   in
+  let rec vars_of_term acc term =
+    match term.node with
+    | Variable var -> (var, term.span) :: acc
+    | Compound { arguments; _ } -> List.fold_left vars_of_term acc arguments
+    | Integer_literal _ | String_literal _ | Atom _ -> acc
+  in
+  (* A variable occurring in any In-declared head argument is
+     caller-supplied under every occurrence, so it excuses the variable
+     everywhere (e.g. `Tx` in
+     `context_tx_info(script_context(Tx, _, _), Tx)`). *)
+  let exempt =
+    List.concat
+      (List.mapi
+         (fun position argument ->
+           if needs_producer position then []
+           else List.fold_left vars_of_term [] [ argument ])
+         head_args)
+    |> List.map fst |> StringSet.of_list
+  in
   let rec produced acc = function
     | [] -> acc
     | Locked_typed.G_call { args; kind; _ } :: rest -> (
@@ -1495,7 +1514,10 @@ let check_head_range declared name arity head_args body =
            produces like a call Out position. Two free variables bind
            nothing (check_equal refuses E3009 before this walk runs),
            and atoms bind nothing (no on-chain meaning: check_equal
-           pins no type for an atom side). *)
+           pins no type for an atom side). F13 (lane 94 r14): the walk
+           is seeded with the clause's In-declared head variables
+           (`exempt`), which are bound at clause entry, so `M = N`
+           with `N` In-declared produces `M`. *)
         let grounding = function
           | Locked_typed.A_int _ | Locked_typed.A_string _
           | Locked_typed.A_pkh _ ->
@@ -1517,26 +1539,12 @@ let check_head_range declared name arity head_args body =
     | Locked_typed.G_compare _ :: rest | Locked_typed.G_not _ :: rest ->
         produced acc rest
   in
-  let produced = produced StringSet.empty body in
-  let rec vars_of_term acc term =
-    match term.node with
-    | Variable var -> (var, term.span) :: acc
-    | Compound { arguments; _ } -> List.fold_left vars_of_term acc arguments
-    | Integer_literal _ | String_literal _ | Atom _ -> acc
-  in
-  (* A variable occurring in any In-declared head argument is
-     caller-supplied under every occurrence, so it excuses the variable
-     everywhere (e.g. `Tx` in
-     `context_tx_info(script_context(Tx, _, _), Tx)`). *)
-  let exempt =
-    List.concat
-      (List.mapi
-         (fun position argument ->
-           if needs_producer position then []
-           else List.fold_left vars_of_term [] [ argument ])
-         head_args)
-    |> List.map fst |> StringSet.of_list
-  in
+  (* F13 (lane 94 r14): seed the producer walk with the In-declared
+     head variables, which the clause walk binds at entry
+     (`env.bound`, with `CLOG-E3009` refusing unbound actuals at every
+     call site). `=` between two bound variables stays a test: only a
+     free side against a grounding side produces. *)
+  let produced = produced exempt body in
   let offenders =
     List.concat
       (List.mapi
