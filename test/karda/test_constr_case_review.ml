@@ -767,7 +767,7 @@ let test_rename_arm_locals_identical_bytes _ =
    assert_bool "rename changed the source" (original_src <> renamed_src);
    assert_equal ~msg:"identical line count after rename" ~printer:string_of_int
      (List.length (String.split_on_char '\n' original_src))
-     (List.length (String.split_on_char '\n' renamed_src)) in
+     (List.length (String.split_on_char '\n' renamed_src));
    let original =
      match (compile_source ~path original_src).Compile.artifacts with
      | None -> assert_failure "original FC05 must compile under synthetic path"
