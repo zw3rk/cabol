@@ -890,9 +890,11 @@ val with_redeemer_value :
   (fragment, error) result
 
 (** Bind field [index] of a record redeemer, decoded at [element].
-    When [~d2_checks] the tail walk, the head and the element kind are
-    proven/probed before their builtins (same contract as
-    {!with_datum_field_in_decoded_d2}); at default the raw steps stand. *)
+    When [~d2_checks] the element kind is probed before its unwrap; the
+    tail walk and the head need no proofs because the redeemer dispatch
+    that selects the arm already null-proved the exact arity walk of the
+    same redeemer value (same contract as
+    {!with_redeemer_field_in_context}); at default the raw steps stand. *)
 val with_redeemer_field :
   purpose:guard_purpose ->
   scope:scope ->

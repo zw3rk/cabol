@@ -5004,17 +5004,23 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
         error ~code:"A4G-E-REDEEMER-BINDER"
           "redeemer binder name disagreed with the reserved name"
     in
-    let* to_field =
-      if d2_checks then
-        tails_checked b site ~label:"redeemer_field" ~reject
-          ~from_var:r_fields ~n:index ~k:field_list_k
-      else tails b site ~from_var:r_fields ~n:index ~k:field_list_k
-    in
+    (* D2 (lane 99 r14, review r13 N2): no tail proofs here — the
+       dispatch that selects this arm
+       ({!dispatch_redeemer_constr_in_context_d2}, reached through
+       {!dispatch_redeemer_constr_d2}) has already null-proven the exact
+       arity walk of the same redeemer value when [d2_checks]
+       (expected = arity > index; binds range-checked at ABAS-E2254),
+       so re-walking [index] tails cannot fault. Same omission as
+       {!with_redeemer_field_in_context}; only the element kind unwrap
+       keeps its probe. *)
+    let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
     in
     (* D2: the field kind probe drops at default/O3 (the unwrap faults)
-       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4. *)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4. The
+       head needs no proof (see above): the dispatch already proved the
+       [index < arity] walk, so the retained list is non-empty. *)
     let want =
       match element with Datum_int -> 3 | Datum_bytes -> 4
     in
@@ -5033,12 +5039,7 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
            unwrap_checked)
         (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k)
     in
-    let* head_checked =
-      if d2_checks then
-        d2_nonempty b sp ~label:"redeemer_field" ~xs:field_list ~reject:reject
-          head
-      else Ok head
-    in
+    let head_checked = head in
     let body_term =
       wrap
         (Cps_builder.letcont sp r_uc_k [ r_pair ]
