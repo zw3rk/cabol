@@ -2150,8 +2150,9 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
          declarative at check time (the F15 fixpoint in check_head_range
          admits `M = N, N = 5` whatever the order); at lowering the body
          runs left to right, so a both-free `=` needs a caller-bound
-         side, and the aggregate/negation positional check names the
-         unbound grouping variable at the consumer. *)
+         side, and a free caller refuses located `CLOG-E3103` at the `=`
+         (F17: the r16 positional check at the consumer is deleted; it
+         refused bound callers that main compiles with correct values). *)
       match (is_free left, is_free right) with
       | true, _ -> (
           let* rep, term = ground right in
