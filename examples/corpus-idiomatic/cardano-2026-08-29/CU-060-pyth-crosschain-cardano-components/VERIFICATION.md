@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean (re-gated post w5-r1-revise 2026-09-30)
 - diagnostic: name: PythCrosschainCardanoComponents | params: [Context] | body: [accept]
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
 ## adabasic
 

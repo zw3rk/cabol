@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: The compiled marlowe-semantics validator is
 - Parse gate not run (ask forbids parsers/builds/compilers) — controller verifies per A5/A6; only static conformance checks run in this lane
 
 Lane uncertainties for the reviewer: Auth judgment: SignedBy on relocated datum keys substitutes role-token presentation (incommensurable, disclosed); a reviewer could prefer dropping SignedBy (strictly weaker) since the source has no key material — PAS-21(3) datum default chosen over the 56-zero-const alternative (relocation buys enforceable legs; consts would bind a phantom key). No time guard rendered: both Marlowe When fences are upper-bound requirements (Semantics.hs:620-630, grounded this session) and no upper-bound Validity predicate is evidenced — StartsAtOrAfter/StartsAfter would invert the fence; PAS-16 pins no helper here (CU-139 notLapsed precedent). Sibling-file grounding (Semantics.hs, Transaction.hs) is in-session, outside the row-pinned hash. Parse gate NOT run (ask forbids parsers/builds/compilers) — route-register shell 2 expected to parse; controller verifies per A5/A6. Reviewer token left queued per PAS-21(1).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(lender), SignedBy(borrower); 2-arm constr dispatch. Verdict battery pairs-4.json CU-169 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
 
 ## adabasic
 

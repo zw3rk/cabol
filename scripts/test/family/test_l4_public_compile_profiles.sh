@@ -179,9 +179,11 @@ run_language() {
   assert_no_artifacts "$language" "$invalid"
 }
 
+# FAM-1 rewrite (lane 88 r16): FC00 port is locked, so appended garbage
+# refuses at the locked lex gate (PASC-EP-E001 at the garbage line 16).
 run_language pascard .pascard \
   "$repo_root/examples/family/contracts/FC00-always-accept/pascard/port.pascard" \
-  PASC-P5-E010
+  PASC-EP-E001 16 1 16 2
 run_language adabasic .abas \
   "$repo_root/examples/family/contracts/FC00-always-accept/adabasic/port.abas" \
   ABAS-E-UNSUPPORTED-CHAR

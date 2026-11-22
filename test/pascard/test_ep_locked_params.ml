@@ -120,7 +120,8 @@ begin
 end.
 |}
 
-(* The register example: no cast, so R2 (any purpose, raw context). *)
+(* The register example: no cast, so a located purpose refusal (r13
+   ADDENDUM 8(1)); the spending form below is the compiling twin. *)
 let escrow_src =
   {|program EscrowGate;
 uses PlutusV3;
@@ -154,17 +155,24 @@ end.
 
 (* Parameters as values: routine arguments, comparisons, an unread Data
    parameter. *)
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the procedure legs carry the
+   Spending cast at the entry; no-cast SignedBy/StartsAtOrAfter is a
+   located refusal. *)
 let forms_src =
   {|program Forms;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; limit: Integer; blob: Data;
+var
+  Spend: PlutusV3.SpendingScript;
 procedure Need(who: PaymentKeyHash; t: PosixTime);
 begin
   require(SignedBy(ctx.TxInfo, who));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, t));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   Need(fee, limit);
   if limit > 100 then accept else reject
 end.
@@ -222,32 +230,33 @@ let test_locked_param_keeps_purpose_check _ =
   accept fee_other "both sign"
     (Ctx.spending_data ~signatories:[ ben28; other28 ] ())
 
-(* --- (b) No cast: R2, any purpose. --- *)
+(* --- (b) No cast: a located purpose refusal (r13 ADDENDUM 8(1)).
+   The r12 R2 rows accepted every purpose and are removed. --- *)
 
 let test_no_cast_is_r2_any_purpose _ =
   let bound = 1_790_000_000 in
-  let artifact =
-    applied ~label:"escrow"
-      ~entries:[ ("fee", cbor_pkh ben28); ("deadline", cbor_int bound) ]
+  let out =
+    compile_with
+      ~params_sidecar:
+        (sidecar [ ("fee", cbor_pkh ben28); ("deadline", cbor_int bound) ])
       escrow_src
   in
-  let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
-  List.iter
-    (fun purpose ->
-      let name = "purpose " ^ Ctx.purpose_name purpose in
-      accept artifact name (context_under ~base:good purpose);
-      reject artifact (name ^ ", wrong signer")
-        (context_under
-           ~base:
-             (Ctx.spending_data ~signatories:[ other28 ] ~validity_lower:bound ())
-           purpose);
-      reject artifact (name ^ ", bound not reached")
-        (context_under
-           ~base:
-             (Ctx.spending_data ~signatories:[ ben28 ]
-                ~validity_lower:(bound - 1) ())
-           purpose))
-    Ctx.known_purposes
+  assert_bool "no-cast escrow: no artifact" (out.Cabol_backend.Compile.artifacts = None);
+  (match
+     List.filter
+       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+       out.Cabol_backend.Compile.diagnostics
+   with
+  | [ d ] ->
+      assert_equal ~msg:"no-cast escrow: code" "PASC-EP-E008" d.Diag.code
+        ~printer:(fun s -> s);
+      assert_bool
+        ("no-cast escrow: names the Spending cast; got: " ^ d.Diag.message)
+        (contains d.Diag.message "(as PlutusV3.SpendingScript)")
+  | ds ->
+      assert_failure
+        ("no-cast escrow: want one error, got "
+        ^ string_of_int (List.length ds)))
 
 let test_spending_cast_without_datum_gates_purpose _ =
   let bound = 1_790_000_000 in
@@ -282,11 +291,19 @@ let test_parameters_as_values _ =
   in
   let artifact = applied ~label:"forms" ~entries:(entries 5000) forms_src in
   let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:5000 () in
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): the entry cast gates purpose —
+     only Spending accepts (the r12 rows accepted every purpose). *)
   List.iter
     (fun purpose ->
-      accept artifact
-        ("purpose " ^ Ctx.purpose_name purpose)
-        (context_under ~base:good purpose))
+      (match purpose with
+      | Purpose.Spending ->
+          accept artifact
+            ("purpose " ^ Ctx.purpose_name purpose)
+            (context_under ~base:good purpose)
+      | _ ->
+          reject artifact
+            ("purpose " ^ Ctx.purpose_name purpose)
+            (context_under ~base:good purpose)))
     Ctx.known_purposes;
   reject artifact "routine argument limit: validity below it"
     (Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:4999 ());
@@ -308,12 +325,16 @@ let test_malformed_values_refused _ =
   let bound = 1000 in
   let good = Ctx.spending_data ~signatories:[ ben28 ] ~validity_lower:bound () in
   let ok_fee = ("fee", cbor_pkh ben28) and ok_deadline = ("deadline", cbor_int bound) in
-  (* Baseline: the well-formed pair accepts. *)
+  (* Baseline: the well-formed pair accepts (spending form; the
+     no-cast form refuses per ADDENDUM 8(1)). *)
   accept
-    (applied ~label:"baseline" ~entries:[ ok_fee; ok_deadline ] escrow_src)
+    (applied ~label:"baseline" ~entries:[ ok_fee; ok_deadline ]
+       escrow_spending_src)
     "well-formed values" good;
   let refused ~label ~param entries =
-    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    let out =
+      compile_with ~params_sidecar:(sidecar entries) escrow_spending_src
+    in
     assert_bool (label ^ ": no artifact") (out.Cabol_backend.Compile.artifacts = None);
     match
       List.filter
@@ -350,7 +371,9 @@ let test_malformed_values_refused _ =
 (* The messages: parameter, declared type, what the value is. *)
 let test_param_type_messages _ =
   let message entries =
-    let out = compile_with ~params_sidecar:(sidecar entries) escrow_src in
+    let out =
+      compile_with ~params_sidecar:(sidecar entries) escrow_spending_src
+    in
     match out.Cabol_backend.Compile.diagnostics with
     | d :: _ -> d.Diag.message
     | [] -> assert_failure "no diagnostic"
@@ -442,6 +465,17 @@ let refusals =
      header ^ ctx ^ "fee: Integer;\nvar\n  fee: PlutusV3.SpendingScript;" ^ tail);
     ("compiler-generated name shape", "PASC-EP-E013", 4, 37,
      header ^ ctx ^ "cmp_3: Integer;" ^ tail);
+    (* BL-1 item 4 twin: the locked surface refuses duplicate in-file
+       type names (one namespace across records/variants/subranges/
+       arrays), mirroring the older route's PASC-E2502 refusal. *)
+    ("duplicate record type name", "PASC-EP-E013", 9, 3,
+     header ^ "params ctx: PlutusV3.ScriptContext;\ntype\n  D = record\n    \
+      beneficiary: PaymentKeyHash;\n  end;\n  D = record\n    \
+      beneficiary: PaymentKeyHash;\n  end;\nbegin\n  accept\nend.\n");
+    ("duplicate type name across record and variant", "PASC-EP-E013", 9, 3,
+     header ^ "params ctx: PlutusV3.ScriptContext;\ntype\n  D = record\n    \
+      beneficiary: PaymentKeyHash;\n  end;\n  D = variant\n    case Yes: \
+      constr 0 ();\n  end;\nbegin\n  accept\nend.\n");
     ("context parameter missing", "PASC-EP-E005", 4, 13,
      header ^ "params fee: PaymentKeyHash;" ^ tail);
     ("bare item before the context parameter", "PASC-EP-E002", 4, 13,
@@ -530,7 +564,7 @@ let test_cli_parse_check_compile _ =
       [ src; json; out_applied; out_audit ]
   in
   Fun.protect ~finally:cleanup (fun () ->
-      write_text src escrow_src;
+      write_text src escrow_spending_src;
       write_text json
         (snd
            (sidecar
@@ -617,8 +651,14 @@ let test_header_order_same_bytes _ =
   let entries =
     [ ("fee", cbor_pkh ben28); ("deadline", cbor_int 1000) ]
   in
-  same_bytes ~label:"parameters, no cast" ~params_sidecar:(sidecar entries)
-    escrow_src;
+  (* Lane 88 r13 (ADDENDUM 8(1)): the no-cast parameter program refuses
+     (PASC-EP-E008) instead of compiling, so only the cast form takes
+     both header orders. *)
+  let out =
+    compile_with ~params_sidecar:(sidecar entries) escrow_src
+  in
+  assert_bool "no-cast parameters: no artifact"
+    (out.Cabol_backend.Compile.artifacts = None);
   same_bytes ~label:"parameters, with a cast" ~params_sidecar:(sidecar entries)
     escrow_spending_src;
   (* The audit form (no sidecar) takes both orders too. *)
@@ -628,7 +668,7 @@ let () =
   let tests =
     [
       "cast keeps its purpose check" >:: test_locked_param_keeps_purpose_check;
-      "no cast is R2 (any purpose)" >:: test_no_cast_is_r2_any_purpose;
+      "no cast is a located purpose refusal" >:: test_no_cast_is_r2_any_purpose;
       "a spending cast without a datum cast gates the purpose"
       >:: test_spending_cast_without_datum_gates_purpose;
       "parameters as values" >:: test_parameters_as_values;

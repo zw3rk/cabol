@@ -26,7 +26,7 @@
    test_gen6_hashlock test_gen7_purposes test_flat_signer_datum_boundary
    test_n1_compositions)
  (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
-   cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+   cabol.backend cabol.kernel cabol.uplc ounit2 unix yojson)
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
@@ -135,7 +135,7 @@
 (test
  (name test_gen10_context_purpose)
  (modules test_gen10_context_purpose)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common cabol.uplc ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -155,7 +155,7 @@
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
-; Test-local bound accept vectors + FC04/FC05 public compile profile.
+; Locked-port bound accept vectors + FC04/FC05 public compile profile.
 (test
  (name test_family_public_blockers)
  (modules test_family_public_blockers family_frozen_data family_strict_json)
@@ -163,14 +163,26 @@
    ounit2 unix yojson)
  (deps
   ../../src/pascard/pascard_main.exe
-  ../../test/family/frozen_semantic_cases.json)
+  ../../test/family/frozen_semantic_cases.json
+  ../../examples/family/contracts/FC01-vesting/pascard/claim.pascard
+  ../../examples/family/contracts/FC01-vesting/pascard/port.pascard
+  ../../examples/family/contracts/FC01-vesting/pascard/refund.pascard
+  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard)
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
    (setenv PASCARD_FROZEN_SEMANTIC
     %{dep:../../test/family/frozen_semantic_cases.json}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv PASCARD_FC01_CLAIM
+     %{dep:../../examples/family/contracts/FC01-vesting/pascard/claim.pascard}
+     (setenv PASCARD_FC01_PORT
+      %{dep:../../examples/family/contracts/FC01-vesting/pascard/port.pascard}
+      (setenv PASCARD_FC01_REFUND
+       %{dep:../../examples/family/contracts/FC01-vesting/pascard/refund.pascard}
+       (setenv PASCARD_FC07_PORT
+        %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
+        (setenv OUNIT_RUNNER sequential
+         (run %{test}))))))))))
 
 ; Enrolled FC00 public compile vs exact frozen ABI bytes (regression).
 (test
@@ -324,17 +336,17 @@
  (libraries cabol.pascard cabol.backend ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
-  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard
-  ../../examples/pascard/shared_signer.pascard)
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard)
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
-   (setenv PASCARD_FC07_PORT
-    %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
-   (setenv PASCARD_CANONICAL_EXAMPLE
-    %{dep:../../examples/pascard/shared_signer.pascard}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test})))))))
+   (setenv PASCARD_LOCKED_FIXTURE
+    %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
+    (setenv PASCARD_FC07_PORT
+     %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
 
 ; OX-E01/E03/E09 v2-only public route consolidation (RED then GREEN).
 (test
@@ -471,11 +483,13 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; Forward set-type declarations (const before type) remain base-compatible.
+; FAM-1/LD-P2: set-of retired at the product route; locked FC03 threshold.
 (test
  (name test_forward_set_decl)
  (modules test_forward_set_decl)
  (libraries cabol.pascard cabol.backend str ounit2)
+ (deps
+  ../../examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -550,9 +564,21 @@
     (run %{test})))))
 
 ; RB-01 strict sealed bounds on all ten enrolled routes (RED then GREEN).
+; Binds the private Ep_* CMIs through the in-tree objs dir (locked direct
+; leg for locked enrolled ports; pascard_main pattern).
 (test
  (name test_rb01_enrolled_route_bounds)
  (modules test_rb01_enrolled_route_bounds)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ ; Recompile when a private interface changes (src/pascard/dune,
+ ; private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:../../src/pascard/private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
    ounit2 unix)
  (deps
@@ -974,6 +1000,210 @@
   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; Redeemer case dispatch on the locked route (capability 1).
+(test
+ (name test_ep_dispatch_case)
+ (modules test_ep_dispatch_case)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Integer-tag redeemer dispatch on the locked route (capability 12).
+(test
+ (name test_ep_int_dispatch)
+ (modules test_ep_int_dispatch)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/pascard/canonical_recovery_vault.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Bytes equality on the locked route (capability 2).
+(test
+ (name test_ep_bytes_equality)
+ (modules test_ep_bytes_equality)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/family/contracts/FC02-hello-owner/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Value views on the locked route (capability 3).
+(test
+ (name test_ep_value_paid)
+ (modules test_ep_value_paid)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Mint views on the locked route (capability 4).
+(test
+ (name test_ep_mint_views)
+ (modules test_ep_mint_views)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Redeemer sha256 on the locked route (capability 5).
+(test
+ (name test_ep_sha256)
+ (modules test_ep_sha256)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Open-bound StartsAfter on the locked route (capability 6).
+(test
+ (name test_ep_starts_after)
+ (modules test_ep_starts_after)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Integer datum reads and comparisons on the locked route (capability 7).
+(test
+ (name test_ep_int_datum)
+ (modules test_ep_int_datum)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; OutputDatum continuation reads on the locked route (capability 8).
+(test
+ (name test_ep_output_datum)
+ (modules test_ep_output_datum)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; RewardCredIs on the locked route (capability 9).
+(test
+ (name test_ep_rewarding)
+ (modules test_ep_rewarding)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Redeemer-field reads on the locked route (capability 10).
+(test
+ (name test_ep_redeemer_fields)
+ (modules test_ep_redeemer_fields)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Raw Bytes datum fields on the locked route (capability 11a).
+(test
+ (name test_ep_rawbytes)
+ (modules test_ep_rawbytes)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Explicit-preimage Sha256Of on the locked route (capability 11b) + FC06.
+(test
+ (name test_ep_sha256of)
+ (modules test_ep_sha256of)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.common cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
 
 ; Check-class directives on the locked route.
 (test

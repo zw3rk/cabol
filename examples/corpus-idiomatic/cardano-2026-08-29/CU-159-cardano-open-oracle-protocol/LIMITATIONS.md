@@ -29,6 +29,7 @@ Lane uncertainties for the reviewer: Provenance: shasum -a 256 on the pinned Plu
 - Parse gate (dune exec pascard -- parse) not run per ask; not a substitute-checked gate - reported as not run
 
 Lane uncertainties for the reviewer: Parse gate not run: the ask forbids parsers/compilers and lane law L-4 leaves verification to the controller; all body forms are route-register (FC00/FC01-claim/CU-117/CU-050/CU-084) so parse is expected. base-commit 2c2700dc... carried from every prior-wave artifact header (pilot through W4); git inspection was forbidden so not independently re-verified. Lane id spelled w5-cu-0159-pascard matching the accepted W1-W4 headers; PAS-21(2)'s literal template reads wave-<unit-slug>-pascard - controller may prefer that spelling. Subject choice (fsV over mkFsMp/certV/exampleConsumer) was made under PAS-20 with full disclosure; sibling karda/clog artifacts exist in the unit dir but were not read (L-1), so the controller should reconcile per-unit subject consistency. The declared-but-unread FsDatum record follows CU-117 shape preservation; a reviewer could prefer the record-less CU-084 shell.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-159-cardano-open-oracle-protocol agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

@@ -38,6 +38,7 @@ Lane uncertainties for the reviewer: 1) WHEN CONSTR bind arity strictness unveri
 - Parse gate not run by this lane (forbidden by the ask; controller-owned verification): shell-1 route-register forms expected to parse, unverified here
 
 Lane uncertainties for the reviewer: Parse gate not executed: the ask forbids parsers/builds (controller verifies); the artifact uses only PAS-17 shell-1 route-register forms the style guide expects to parse. Purpose choice disclosed: source has both purposes; kept spending following CU-005/CU-006 (same repo, same dual-purpose DataParameterizedValidator shape), and the parallel adabasic sibling artifact already in this unit directory also declares purpose: spending (read-only check). Program name derived mechanically from the unit slug per PAS-14/CU-006 precedent; the ask pinned no name. Revoke branches never touch Datum, so they impose no datum shape check — strictly fail-open, no accidental fail-closure. An .abas artifact from the sibling lane pre-exists in the directory; untouched per interlock I-6.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 3-arm constr dispatch. Verdict battery pairs-3.json CU-014 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

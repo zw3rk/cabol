@@ -40,6 +40,7 @@ Lane uncertainties for the reviewer: Parser/compile verification is controller-o
 - Net acceptance relation: the artifact is strictly stronger than the source on all three branches (fail-closed where the source accepts valid init/insert/remove mints); its only added strictness (tx-global MintsExactlyOne) is not comparable to any dropped leg.
 
 Lane uncertainties for the reviewer: assets.has_nft is aiken-lang/stdlib v3.0.0 (aiken.lock:6); the corpus body vendors only stdlib <= 2.2.0 (no has_nft found via grep), so its semantics were mapped from the source's own comments (blacklist_mint.ak:50, linked_list.ak:130) and the accepted CU-201 mapping, not from v3 source. The parse/decode route was not run (ask forbids it): whether the route accepts shell 2 with `purpose minting` and rejects an undeclared redeemer is controller-verified. PAS-17.2's DO instances show `purpose spending`; I kept the same clause order with `purpose minting` per PAS-03 purpose preservation and the FC04/CU-201 route evidence. Senior review queued; PAS-19 posture for the dropped legs is stated in the header (stronger, fail-closed on all three branches via the nobody signature), not self-accepted.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(manager); 3-arm constr dispatch. Verdict battery pairs-5.json CU-053 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
 
 ## adabasic
 

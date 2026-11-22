@@ -74,6 +74,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
 - Parse gate not run by this lane (ask forbids parsers/builds); expected to parse via route-register forms only — controller verifies.
 
 Lane uncertainties for the reviewer: The source is a library, so its 'actual script purpose' is a judgment call: spending follows the exports' documented use; a minting reading would require inventing the callback body, which is not in the file. The artifact uses only route-register forms (FC00 shell; clause order copied from gate-evidenced sibling CU-041) and is expected to parse, but the parse gate (dune exec pascard -- parse) was NOT run by this lane — the ask forbids running parsers; the controller verifies. Reviewer is queued; no self-acceptance.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-084-transaction-level-minting agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

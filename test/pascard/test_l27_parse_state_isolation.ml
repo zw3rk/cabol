@@ -1,19 +1,15 @@
-(* L27 (2026-09-12 defect campaign) — ambient parser refs stay leak-free.
-
-   The parse-time type/field table ([Parse_type_meta.current] and
-   [current_record_for_fields]) is ambient mutable state written from
-   Menhir semantic actions, so it cannot be threaded as a parameter
-   without rewriting the grammar. It is genuinely required; the lock/reset
-   discipline (reset before [Parser.main], take/reset after, owned by
-   [Parse_checked]) is the invariant, now documented in-code.
+(* L27 (2026-09-12 defect campaign) — ambient parser refs stay leak-free,
+   on the locked surface (FAM-1 forward form; the retired script-record
+   and canonical subjects retire at the product route, so the isolation
+   law is pinned on locked subjects here).
 
    Tests (test law +/−/R): two sequential parses must not leak state.
-   + l27_pos_second_parse_is_fresh — a rich script-record parse (types,
-     records, plutus header) followed by a minimal canonical parse leaves
-     the second parse exactly as fresh: it compiles with the same build
-     fingerprint as when compiled alone.
+   + l27_pos_second_parse_is_fresh — a rich locked parse (type section,
+     datum record, checked casts) followed by a minimal locked parse
+     leaves the second parse exactly as fresh: it compiles with the same
+     build fingerprint as when compiled alone.
    − l27_neg_leaked_type_would_show — if state leaked, the minimal
-     canonical source compiled after the rich source would change identity
+     locked source compiled after the rich source would change identity
      or gain diagnostics; the assertions above make that observable (same
      fingerprint, no error) instead of silently tolerating a leak.
    R reg_L27_sequential_parses_no_state_leak — the original repro in both
@@ -25,24 +21,46 @@ open OUnit2
 module P = Cabol_pascard.Pascard
 module Compile = Cabol_backend.Compile
 
-let rich_script_record =
+let rich_locked =
   {|program L27Rich;
-plutus v3
-purpose spending
-type GiftDatum record beneficiary:PubKeyHash custodian:PubKeyHash
-params Context: ScriptContext of GiftDatum
-redeemer _
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    custodian: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  Dd: D;
+
 begin
-  require Context.Tx.SignedBy(Context.Datum.beneficiary);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  Dd :=
+    SpendScript.Datum as D;
+
+  require(SignedBy(ctx.TxInfo, Dd.beneficiary));
   accept
 end.|}
 
-let minimal_canonical =
+let minimal_locked =
   {|program L27Minimal;
-params Context
-const ben: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(ben);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   accept
 end.|}
 
@@ -56,31 +74,31 @@ let fingerprint_of ~label outcome =
       arts.Cabol_backend.Backend_artifacts.build_fingerprint
 
 let test_l27_pos_second_parse_is_fresh _ =
-  let fp_alone = fingerprint_of ~label:"minimal alone" (P.compile_source minimal_canonical) in
-  ignore (P.compile_source rich_script_record);
-  let fp_after = fingerprint_of ~label:"minimal after rich" (P.compile_source minimal_canonical) in
+  let fp_alone = fingerprint_of ~label:"minimal alone" (P.compile_source minimal_locked) in
+  ignore (P.compile_source rich_locked);
+  let fp_after = fingerprint_of ~label:"minimal after rich" (P.compile_source minimal_locked) in
   assert_equal ~msg:"minimal parse unaffected by prior rich parse"
     ~printer:(fun s -> s) fp_alone fp_after
 
 let test_l27_neg_leaked_type_would_show _ =
-  (* Reverse direction: the rich script-record parse after the minimal
-     canonical parse must keep its own full identity (types, records and
-     plutus header all resolved from THIS parse, not inherited). *)
-  let fp_alone = fingerprint_of ~label:"rich alone" (P.compile_source rich_script_record) in
-  ignore (P.compile_source minimal_canonical);
-  let fp_after = fingerprint_of ~label:"rich after minimal" (P.compile_source rich_script_record) in
+  (* Reverse direction: the rich locked parse after the minimal locked
+     parse must keep its own full identity (type section, datum record
+     and checked casts all resolved from THIS parse, not inherited). *)
+  let fp_alone = fingerprint_of ~label:"rich alone" (P.compile_source rich_locked) in
+  ignore (P.compile_source minimal_locked);
+  let fp_after = fingerprint_of ~label:"rich after minimal" (P.compile_source rich_locked) in
   assert_equal ~msg:"rich parse unaffected by prior minimal parse"
     ~printer:(fun s -> s) fp_alone fp_after
 
 let test_reg_L27_sequential_parses_no_state_leak _ =
   (* Original repro: three interleaved parses — the second and third must
      each behave as if parsed alone. *)
-  let a = fingerprint_of ~label:"A alone" (P.compile_source rich_script_record) in
-  let b = fingerprint_of ~label:"B alone" (P.compile_source minimal_canonical) in
-  ignore (P.compile_source rich_script_record);
-  let b2 = fingerprint_of ~label:"B second" (P.compile_source minimal_canonical) in
-  ignore (P.compile_source rich_script_record);
-  let b3 = fingerprint_of ~label:"B third" (P.compile_source minimal_canonical) in
+  let a = fingerprint_of ~label:"A alone" (P.compile_source rich_locked) in
+  let b = fingerprint_of ~label:"B alone" (P.compile_source minimal_locked) in
+  ignore (P.compile_source rich_locked);
+  let b2 = fingerprint_of ~label:"B second" (P.compile_source minimal_locked) in
+  ignore (P.compile_source rich_locked);
+  let b3 = fingerprint_of ~label:"B third" (P.compile_source minimal_locked) in
   assert_equal ~printer:(fun s -> s) a a;
   assert_equal ~msg:"B stable across interleaving" ~printer:(fun s -> s) b b2;
   assert_equal ~msg:"B stable after third parse" ~printer:(fun s -> s) b b3

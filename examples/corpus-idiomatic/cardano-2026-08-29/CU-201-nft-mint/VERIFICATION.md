@@ -40,6 +40,8 @@
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard:37:37: error: [PASC-P5-E010] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes)
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-6.json CU-201: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts with 1 documented partial-twin flips (see pairs file allow_flip)).
 
 ## R1 C1 provenance
 

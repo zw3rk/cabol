@@ -29,6 +29,7 @@ Lane uncertainties for the reviewer: 1) VALIDATE SIGNATURE OF <WS-item> USING TX
 - Parse gate not run (lane forbids parsers/compilers); controller owns the A5/A6 verification.
 
 Lane uncertainties for the reviewer: 1) Parse gate (dune exec pascard -- parse) NOT run — lane law forbids parsers/compilers; shell 2 is route-register and expected to parse, controller owns A5/A6. 2) Source TX_ID/utxoIdx are per-mint runtime picks with no literal; I pinned a 64-zero txid and index 0 as disclosed placeholders. CU-201 kept a source literal; none exists here, so the placeholder convention is the CU-019/PAS-21(3) route — controller may prefer a different instantiation story. 3) MintsExactlyOne()'s exact semantics (one token total vs one of own policy) is taken from FC04/CU-201 usage, not from a route read; the header's net-relation statement assumes the CU-201 reading. 4) I treated the min-Ada 2000000 output and CIP-721 metadata as driver-only, not policy; a reviewer could weigh whether the 2_000_000 minimum deserves a guard (no expressible form exists on this surface).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(buyer), SignedBy(seller), SignedBy(admin). Verdict battery pairs-5.json CU-203 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 
 ## adabasic
 

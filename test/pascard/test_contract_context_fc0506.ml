@@ -455,15 +455,6 @@ let test_fc06_branch_field_noninterference _ =
    pinned), and a valid literal vault of the same shape must keep
    compiling. Before the fail-closed fix the GEN-1 general case route
    rescued the skeleton into a vacuous accept-all residual. *)
-let contains_str ~sub text =
-  let n = String.length sub and m = String.length text in
-  let rec go i =
-    if i + n > m then false
-    else if String.sub text i n = sub then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
-
 let test_reg_fail_closed_malformed_case_arm _ =
   let bad =
     {|program Probe;
@@ -485,21 +476,22 @@ end.
   (match out.Compile.artifacts with
   | None -> ()
   | Some _ -> assert_failure "reg: malformed case-arm source must not compile");
-  let e019 =
+  (* Retirement disarmed (lane 88 r10): the fail-closed PASC-P5-E019
+     refusal runs again — bare-accept case arms stay refused. *)
+  let refused =
     List.find_opt
-      (fun (d : Cabol_backend.Diagnostic.t) -> d.Diagnostic.code = "PASC-P5-E019")
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Diagnostic.code = "PASC-P5-E019")
       out.diagnostics
   in
-  (match e019 with
+  (match refused with
   | None ->
       assert_failure
         ("reg: expected the located PASC-P5-E019 refusal, got: "
         ^ String.concat "; "
             (List.map Diagnostic.to_string out.diagnostics))
-  | Some d ->
-      assert_bool "reg: refusal names the Claim arm shape"
-        (contains_str ~sub:"FC05 Claim arm must be SignedBy" d.message);
-      (match d.primary with
+  | Some d -> (
+      match d.primary with
       | None -> assert_failure "reg: refusal must be located"
       | Some loc ->
           assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 5

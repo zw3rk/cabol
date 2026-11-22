@@ -44,6 +44,7 @@ Lane uncertainties for the reviewer: License recorded AGPL-3.0-only exactly as t
 - Parse gate not run — prohibited for this lane (controller verifies); artifact replicates the accepted W7 CU-062 shell form
 
 Lane uncertainties for the reviewer: License: row is a user-ruling copyleft promotion (W7-makeup-selection.md:13,43 'AGPLv3 — exception'); header records AGPL-3.0-only exactly as the ask directs, but the pinned snapshot's aiken.toml itself declares license = "Apache-2.0" — provenance conflict disclosed here, header value untouched per instruction. Subject choice: oracle_manager (spend) rendered over oracle_nfts (mint) per the source's own 'main oracle validator' ranking (oracle.ak:4) and the CU-043/CU-062 multi-validator precedent; a reviewer could prefer the mint half (PAS-20 near-miss shape) — disclosed in header. Parse gate NOT run: the ask prohibits parsers/builds (controller verifies); the artifact copies the accepted W7 CU-062 shell form. ABI facts (redeemer/datum/config token names C3AS/C3CS/C3RA) grounded in dependency modules outside the pinned path/hash, cited for ABI facts only (CU-043 device).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 6-arm constr dispatch. Verdict battery pairs-3.json CU-059 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 21 contexts.
 
 ## adabasic
 

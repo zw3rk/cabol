@@ -95,6 +95,7 @@ Lane uncertainties for the reviewer: purpose token: source has no script purpose
 - Parse gate not executed by this lane (forbidden by the ask); controller to verify parsing.
 
 Lane uncertainties for the reviewer: 1) Header purpose token 'none (library module ...)' has no precedent spelling among accepted artifacts (CU-084's purpose-less-header alternative was a source-backed 'spending'); a senior reviewer may prefer a different canonical value. 2) The enum is declared but never dispatched on — no register precedent for a non-redeemer enum; header justifies it as the only declarable fragment of the module's public surface; a reviewer could prefer omission (file would then be FC00 renamed). 3) Parse gate NOT run (ask forbids parsers/compilers): shell 1 is route-register and expected to parse; controller verifies. 4) date used verbatim from the ask (2026-09-22) though today is 2026-09-23, matching W1 siblings. 5) lane id 'w1-cc-0089-pascard' taken verbatim from the ask despite PAS-21(2)'s unit-based preference; consistent with W1 sibling CU-021.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-089-validity-range-handling agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

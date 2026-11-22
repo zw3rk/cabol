@@ -1,5 +1,6 @@
-(* Approved post-L4 PasCard follow-up:
-   - shared_signer binds the exact PaymentKeyHash to the readable [ben] name;
+(* Approved post-L4 PasCard follow-up (FAM-1 forward surface):
+   - shared_signer binds the exact PaymentKeyHash to the readable [ben] name
+     through the locked FAM-2 typed constructor [PaymentKeyHash('hex')];
    - the public compile profile publishes five artifacts as one transaction. *)
 
 open OUnit2
@@ -48,6 +49,18 @@ let contains ~needle haystack =
   in
   loop 0
 
+let replace_first ~needle ~replacement haystack =
+  let needle_length = String.length needle in
+  let rec loop offset =
+    if offset + needle_length > String.length haystack then haystack
+    else if String.sub haystack offset needle_length = needle then
+      String.sub haystack 0 offset ^ replacement
+      ^ String.sub haystack (offset + needle_length)
+          (String.length haystack - offset - needle_length)
+    else loop (offset + 1)
+  in
+  loop 0
+
 let payment_key_hash =
   "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
@@ -70,18 +83,15 @@ let spending signatories =
 let test_shared_signer_exact_readable_binding _ =
   let source = read_text shared_signer_path in
   assert_bool "exact PaymentKeyHash is bound to ben"
+    (contains ~needle:"ben: PaymentKeyHash =" source);
+  assert_bool "key uses the locked typed constructor"
     (contains
-       ~needle:
-         (Printf.sprintf "const ben: PaymentKeyHash = \"%s\";" payment_key_hash)
+       ~needle:(Printf.sprintf "PaymentKeyHash('%s')" payment_key_hash)
        source);
   assert_bool "require remains readable"
-    (contains ~needle:"require Context.Tx.SignedBy(ben);" source);
+    (contains ~needle:"SignedBy(ctx.TxInfo, ben)" source);
   assert_bool "require does not inline the raw key"
-    (not
-       (contains
-          ~needle:
-            (Printf.sprintf "SignedBy(\"%s\")" payment_key_hash)
-          source));
+    (not (contains ~needle:(Printf.sprintf "SignedBy('%s" payment_key_hash) source));
   let outcome = Cabol_pascard.Pascard.compile_source source in
   assert_bool "shared signer compiles without errors"
     (not
@@ -194,7 +204,11 @@ let test_invalid_public_compile_is_closed_and_leaves_no_artifacts _ =
   with_temp_dir "public_invalid" (fun root ->
       let output = paths root in
       let invalid_source = Filename.concat root "invalid.pascard" in
-      write_text invalid_source (read_text fc00_path ^ "\n@@@\n");
+      (* Locked-surface syntax error (unlexable garbage such as "@@@"
+         never reaches the locked parser: the chooser retires it). *)
+      write_text invalid_source
+        (replace_first ~needle:"accept" ~replacement:"acceptt"
+           (read_text fc00_path));
       let status = run_compile ~source:invalid_source output in
       assert_equal ~printer:string_of_int ~msg:"invalid exit" 2 status;
       assert_equal ~msg:"invalid stdout is empty" "" (read_text output.stdout);
@@ -210,7 +224,7 @@ let test_invalid_public_compile_is_closed_and_leaves_no_artifacts _ =
             (List.map fst fields |> List.sort String.compare);
           assert_equal (Some (`String "cabol.family.diagnostic/v1"))
             (List.assoc_opt "schema" fields);
-          assert_equal (Some (`String "PASC-P5-E010"))
+          assert_equal (Some (`String "PASC-EP-E002"))
             (List.assoc_opt "code" fields)
       | _ -> assert_failure "family diagnostic root must be an object")
 

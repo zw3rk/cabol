@@ -41,6 +41,7 @@ Lane uncertainties for the reviewer: (1) LP-POLICY/LP-NAME are level-06 LINKAGE 
 
 Lane uncertainties for the reviewer: Posture: same-day W4 siblings (CU-056 swaps, CU-088 linked-list) chose bare-accept fail-open for wholly inexpressible policies, but they sit outside this ask's precedent set (pilot+W1-W3) and PAS-19(c) is restricted to no-op-ish source legs, so I followed PAS-19(b) with the reviewed CU-106 fail-closed mechanism; senior review owns the final posture call per PAS-19. The source's missing `assert` at :593-595 (upgrade value-non-decrease) was initially read as dead code - corrected in review round 1: the call is live and its callee's internal per-token asserts (source :30-32) enforce the check; moot here since the branch fails closed either way. The datum record was omitted rather than flattened to two Integer fields because no field feeds a guard and flattening would fabricate a datum ABI (CU-107 declares records only when fields feed guards). Parse gate NOT run (ask forbids parsers/builds): shell-2 route-register form is expected to parse; controller verifies.
 
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 4-arm constr dispatch. Verdict battery pairs-3.json CU-103 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
 
 ## adabasic
 

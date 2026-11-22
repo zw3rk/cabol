@@ -19,10 +19,21 @@ module Ep_lower = Cabol_pascard.Ep_lower
 module Ep_units = Cabol_pascard.Ep_units
 module Ep_compile = Cabol_pascard.Ep_compile
 
+(* Workspace root discovered from the executable location (rb01 pattern):
+   the PASCARD_WORKSPACE_ROOT stanza variable expands to a path relative
+   to the action directory, which resolves into the build tree under dune
+   (only materialized deps visible there); exe-relative discovery always
+   lands on the source tree that holds the corpus. *)
 let workspace_root =
-  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
-  | Some r when r <> "" -> r
-  | _ -> Sys.getcwd ()
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then
+        failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
 
 let repo_path rel = Filename.concat workspace_root rel
 
@@ -148,10 +159,177 @@ let test_dispatch_legacy_keeps_route _test_ctxt =
         (not (Ep_compile.is_locked_surface src)))
     legacy_sources
 
-let test_dispatch_no_corpus_file_routes_locked _test_ctxt =
+(* Lane l88 rewrite set: the corpus units ported to the locked surface
+   (batches b2a/b2b/b2c/b2d, plus r2 capability exemplars). Every other
+   census file keeps a retired route. Controller decisions extend this
+   set; update it with them. *)
+let lane_l88_locked_corpus =
+  [
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/CU-110-opshin-example-pool-validator.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-134-plutus-scaffold/CU-134-plutus-scaffold.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-172-marlowe-example-atomic-swap/CU-172-marlowe-example-atomic-swap.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-233-julc-java-examples/CU-233-julc-java-examples.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.pascard";
+  ]
+
+(* Lane l88 rewrite outside the census: CU-125 never compiled on any route
+   (PASC-P5-E010, self-documented in its header), so the 2026-10-12 baseline
+   census does not list it; its rewrite is the first compiling version and
+   routes locked. Asserted by direct read. *)
+let lane_l88_locked_uncensused =
+  [
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard";
+  ]
+
+let test_dispatch_corpus_locked_set _test_ctxt =
   (* The lane baseline is the corpus census: every listed file except
-     the locked fixture must keep its route. (Directory walking is
-     avoided: under dune the test sees declared deps only.) *)
+     the locked fixture is walked, and the locked-routed set must be
+     exactly the lane-88 rewrite set. (Directory walking is avoided:
+     under dune the test sees declared deps only.) *)
   let baseline = read_text (repo_path "test/pascard/ep_pascard_baseline.txt") in
   let files =
     String.split_on_char '\n' baseline
@@ -168,17 +346,22 @@ let test_dispatch_no_corpus_file_routes_locked _test_ctxt =
           | [] -> None)
   in
   assert_bool "baseline census is non-empty" (files <> []);
+  (* Census reads are loud: a missing baseline file is a guard failure,
+     not a silent non-locked vote (a silent "" once masked 152 files). *)
   let routed =
     List.filter
-      (fun path ->
-        let src =
-          try read_text (repo_path path) with Sys_error _ -> ""
-        in
-        Ep_compile.is_locked_surface src)
+      (fun path -> Ep_compile.is_locked_surface (read_text (repo_path path)))
       files
   in
-  assert_equal ~msg:"no corpus file routes to the locked compiler"
-    ~printer:(String.concat "; ") [] routed
+  let sort = List.sort String.compare in
+  assert_equal ~msg:"locked corpus set is exactly the lane-88 rewrite set"
+    ~printer:(String.concat "; ") (sort lane_l88_locked_corpus) (sort routed);
+  List.iter
+    (fun path ->
+      assert_bool
+        ("uncensused rewrite routes locked: " ^ path)
+        (Ep_compile.is_locked_surface (read_text (repo_path path))))
+    lane_l88_locked_uncensused
 
 (* ------------------------------------------------------------------ *)
 (* Checker refusals (each located, each coded).                       *)
@@ -358,12 +541,13 @@ begin
 end.
 |}
 
-(* P-1: StartsAfter is not on the locked surface (the closed-lower-bound
-   primitive made it mean StartsAtOrAfter); calling it is a located error
-   at the call. *)
-let test_check_starts_after_refused _test_ctxt =
-  assert_check_error_at ~label:"StartsAfter refused" ~code:"PASC-EP-E008"
-    ~line:6 ~col:11
+(* P-1 (closed by r2 capability 6): StartsAfter is on the locked
+   surface (the strict interval linkage compares strictly). Lane 88
+   r13 (ADDENDUM 8(1), audit): calling it without a purpose cast is a
+   located PASC-EP-E008 naming the Spending cast; the cast form below
+   checks clean. *)
+let test_check_starts_after_admitted _test_ctxt =
+  let src =
     {|program T;
 uses PlutusV3;
 plutus v3;
@@ -373,6 +557,28 @@ begin
   accept
 end.
 |}
+  in
+  assert_bool "StartsAfter routes to the locked compiler"
+    (Ep_compile.is_locked_surface src);
+  assert_check_error_at ~label:"StartsAfter needs the Spending cast"
+    ~code:"PASC-EP-E008" ~line:6 ~col:3 src;
+  let cast_src =
+    {|program T;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(StartsAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.
+|}
+  in
+  assert_equal ~msg:"StartsAfter with the cast checks clean" []
+    (check_errors cast_src)
 
 (* The retired one-line record spelling stays on the locked compiler,
    which refuses it at the [type] keyword (E002, line 5 col 1). *)
@@ -401,12 +607,19 @@ end.
     ~line:5 ~col:1 src
 
 (* An older-surface program (purpose line) with a [uses] line keeps its
-   route: it compiles to the same UPLC as without the line. *)
+   route: it compiles to the same UPLC as without the line. The source is
+   inline: the pre-lane-88 CU-001 body (that file now carries the locked
+   port, lane l88 b2a). *)
 let test_dispatch_uses_older_surface_same_uplc _test_ctxt =
   let plain =
-    read_text
-      (repo_path
-         "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard")
+    {|program CardanoFoundationTemplateAnonymousData;
+plutus v3
+purpose spending
+params Context
+begin
+  accept
+end.
+|}
   in
   let lines = String.split_on_char '\n' plain in
   let with_uses =
@@ -420,16 +633,26 @@ let test_dispatch_uses_older_surface_same_uplc _test_ctxt =
     String.concat "\n" (insert lines)
   in
   assert_bool "the uses line was inserted" (with_uses <> plain);
+  (* FAM-1 retirement disarmed (lane 88 r10): the older surface keeps
+     its (non-locked) classification with or without the uses line, and
+     both spellings admit and compile to the same UPLC. *)
+  assert_bool "older surface must not route locked"
+    (not (Ep_compile.is_locked_surface plain));
   assert_bool "older surface with uses must not route locked"
     (not (Ep_compile.is_locked_surface with_uses));
-  let uplc src =
-    match (Cabol_pascard.Pascard.compile_source src)
-            .Cabol_backend.Compile.artifacts with
-    | Some a -> a.Cabol_backend.Backend_artifacts.uplc_text
-    | None -> assert_failure "older-surface source did not compile"
+  let uplc_of label src =
+    let outcome = Cabol_pascard.Pascard.compile_source src in
+    assert_bool
+      (label ^ ": no errors")
+      (not (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics));
+    match outcome.Cabol_backend.Compile.artifacts with
+    | None -> assert_failure (label ^ ": no artifact")
+    | Some artifact -> artifact.Cabol_backend.Backend_artifacts.uplc_text
   in
-  assert_equal ~msg:"same UPLC with and without the uses line"
-    (uplc plain) (uplc with_uses)
+  let plain_uplc = uplc_of "plain older surface admits" plain in
+  let with_uses_uplc = uplc_of "older surface with uses admits" with_uses in
+  assert_equal ~msg:"uses line keeps the same UPLC" plain_uplc with_uses_uplc
 
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
@@ -584,14 +807,123 @@ END.
   assert_bool "upper-case routes to the locked compiler"
     (Ep_compile.is_locked_surface upper)
 
+(* ------------------------------------------------------------------ *)
+(* R16: locked-surface sources that fail the EP lexer.                *)
+(* ------------------------------------------------------------------ *)
+
+(* Controller ruling 2026-11-21, option B: a source that carries the
+   locked-surface markers but has an unlexable character still routes to
+   the locked compiler, so check and compile refuse with the located EP
+   lex error (PASC-EP-E001) at the offending character — default and
+   -O1, with no artifact. The mid-file probes straddle the [plutus]
+   line: the fault after it exercises the Menhir-prefix route, the fault
+   before it exercises the ownership predicate directly. A lexable
+   garbage word still fails at parse (PASC-EP-E002) at the word, and
+   garbage inside a comment is skipped: the source stays locked and
+   checks clean. *)
+
+let r16_shell =
+  {|program LockedLexProbe;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+begin
+  accept
+end.
+|}
+
+let r16_insert_after line text src =
+  let lines = String.split_on_char '\n' src in
+  let rec take n acc = function
+    | [] -> (List.rev acc, [])
+    | rest when n = 0 -> (List.rev acc, rest)
+    | x :: rest -> take (n - 1) (x :: acc) rest
+  in
+  let head, tail = take line [] lines in
+  String.concat "\n" (head @ (text :: tail))
+
+let r16_probes =
+  [
+    ("appended @@@", (fun s -> s ^ "\n@@@\n"), "PASC-EP-E001", 9, 1);
+    ("appended $", (fun s -> s ^ "\n$\n"), "PASC-EP-E001", 9, 1);
+    ("appended ~", (fun s -> s ^ "\n~\n"), "PASC-EP-E001", 9, 1);
+    ( "garbage after the plutus line",
+      (fun s -> r16_insert_after 6 "@@@" s),
+      "PASC-EP-E001", 7, 1 );
+    ( "garbage before the plutus line",
+      (fun s -> r16_insert_after 2 "@@@" s),
+      "PASC-EP-E001", 3, 1 );
+    ( "unterminated string",
+      (fun s -> s ^ "\n\"abc\n"),
+      "PASC-EP-E001", 10, 1 );
+    ( "unterminated brace comment",
+      (fun s -> s ^ "\n{ oops\n"),
+      "PASC-EP-E001", 10, 1 );
+    ( "unterminated paren comment",
+      (fun s -> s ^ "\n(* oops\n"),
+      "PASC-EP-E001", 10, 1 );
+    ( "lexable garbage word",
+      (fun s -> s ^ "\nGARBAGEWORD\n"),
+      "PASC-EP-E002", 9, 1 );
+  ]
+
+let first_error_diags label diags =
+  match
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      diags
+  with
+  | None -> assert_failure (label ^ ": expected an error diagnostic, got none")
+  | Some d -> d
+
+let assert_diag_at ~label ~code ~line ~col (d : Diag.t) =
+  assert_equal ~msg:(label ^ ": code") code d.Diag.code;
+  match d.Diag.primary with
+  | None -> assert_failure (label ^ ": error has no primary location")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
+
+let test_r16_lex_error_routing _test_ctxt =
+  List.iter
+    (fun (name, make, code, line, col) ->
+      let src = make r16_shell in
+      let label = "R16 " ^ name in
+      assert_bool
+        (label ^ ": routes to the locked compiler despite the lex error")
+        (Ep_compile.is_locked_surface src);
+      assert_diag_at ~label:(label ^ " check") ~code ~line ~col
+        (first_error_diags label (Ep_compile.check_source ~filename:"<r16>" src));
+      let compile_at level =
+        let out =
+          Cabol_pascard.Pascard.compile_source_with ?requested_optimization:level
+            src
+        in
+        assert_bool
+          (label ^ ": refusal leaves no artifact")
+          (out.Cabol_backend.Compile.artifacts = None);
+        assert_diag_at ~label:(label ^ " compile") ~code ~line ~col
+          (first_error_diags label out.Cabol_backend.Compile.diagnostics)
+      in
+      compile_at None;
+      compile_at (Some Cabol_common.Optimization_level.O1))
+    r16_probes
+
+let test_r16_comment_garbage_ignored _test_ctxt =
+  let src = r16_shell ^ "\n{ @@@ }\n" in
+  assert_bool "R16 comment garbage: stays on the locked route"
+    (Ep_compile.is_locked_surface src);
+  assert_equal ~msg:"R16 comment garbage: checks clean" []
+    (Ep_compile.check_source ~filename:"<r16>" src)
+
 let () =
   run_test_tt_main
     ("ep-locked-units"
     >::: [
            "dispatch: fixture is locked" >:: test_dispatch_fixture_is_locked;
            "dispatch: legacy keeps route" >:: test_dispatch_legacy_keeps_route;
-           "dispatch: no corpus file routes locked"
-           >:: test_dispatch_no_corpus_file_routes_locked;
+           "dispatch: corpus locked set is the lane-88 rewrite set"
+           >:: test_dispatch_corpus_locked_set;
            "check: unknown unit" >:: test_check_unknown_unit;
            "check: duplicate unit" >:: test_check_duplicate_unit;
            "check: old vocab refused" >:: test_check_old_vocab_refused;
@@ -606,7 +938,7 @@ let () =
            "check: plutus v2 refused" >:: test_check_plutus_v2_refused;
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
-          "check: StartsAfter refused (P-1)" >:: test_check_starts_after_refused;
+          "check: StartsAfter admitted (P-1)" >:: test_check_starts_after_admitted;
           "dispatch: older surface with uses keeps its route (same UPLC)"
           >:: test_dispatch_uses_older_surface_same_uplc;
           "dispatch: retired record spelling refused"
@@ -621,4 +953,8 @@ let () =
            "parse: isolation" >:: test_parse_isolation;
            "parse: case-insensitive keywords"
            >:: test_parse_case_insensitive_keywords;
+           "dispatch: lex-error source stays locked (R16)"
+           >:: test_r16_lex_error_routing;
+           "dispatch: comment garbage stays locked (R16)"
+           >:: test_r16_comment_garbage_ignored;
          ])

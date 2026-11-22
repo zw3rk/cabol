@@ -129,30 +129,39 @@
    date: 2026-09-28
    lane: w4-cu-0103-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program OpshinExampleLiquidityPool;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type PoolAction = (SwapAsset, AddLiquidity, RemoveLiquidity, PoolUpgrade);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  SwapAsset: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  AddLiquidity: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  RemoveLiquidity: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  PoolUpgrade: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

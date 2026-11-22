@@ -33,6 +33,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
 - Parse gate not run by this lane (ask forbids parsers/builds); shell-4 route-register forms only, expected to parse; controller verifies per A5/A6
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (GPL-3.0); this W7 row is a user-ruling promotion whose corpus license record may be empty or copyleft - I did not independently verify license provenance and disclose the promotion here per the ask. Parse gate NOT run by this lane (ask forbids parsers/builds/compilers): the shell is expected to parse as route-register shell 4, controller verifies per A5/A6. Reviewer left 'queued'; senior review pending; never self-accepted. Program name CardanoCtfBank derived from the source subject (validator 'bank', bank_10_transfer) per PAS-14; no work order pinned a name. Net acceptance relation: the artifact's bare accept is strictly more permissive than the source (fail-open); PAS-19 leaves the posture to review.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

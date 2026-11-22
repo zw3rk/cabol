@@ -32,6 +32,8 @@ Round-2 binaries, used for every command in the round-2 section:
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard:44:12: error: [PASC-P5-E010] expected a type name
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE at 44:12, self-documented in the artifact header), so the verdict rule is vacuous; the rewrite is the first compiling version. HEAD artifact evaluates the documented accept-all-under-spending on all 9 contexts at default and -O1 (pinned pluc): spending rows accept, other purposes reject.
 
 ## adabasic
 

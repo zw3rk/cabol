@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: No parser/build/parse was run - the ask for
 - Only headline payout floors are demanded; the collateral refunds at the EverythingIsAlright/ConfirmProblem closes are not demanded (disclosed).
 
 Lane uncertainties for the reviewer: Source hash verified: shasum -a 256 on the pinned YAML equals 4d704e58...809fe exactly. W6 sibling CU-170's in-flight pascard was consulted for family consistency but is not accepted precedent; every form here is grounded in accepted artifacts (CU-112, CU-139, CU-142, CU-205) and the style guide. Reconciliation point for the controller: CU-169 carried never-read amount/deadline datum fields, while this artifact follows the CU-142 no-zero-consumption-fields rule (minimal 3-key datum). A reviewer could prefer demanding the collateral refunds at EverythingIsAlright/ConfirmProblem in addition to the price headline floor; only headline floors are demanded, disclosed in the header. Parse gate not run (lane law L-4): the file is route-register shell 2 and expected to parse, but mechanical verification belongs to the controller.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(seller), SignedBy(buyer); 7-arm constr dispatch. Verdict battery pairs-6.json CU-174 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 36 contexts.
 
 ## adabasic
 

@@ -38,8 +38,9 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateHtlc | params: [Context] | body: [case]
+- mechanical state: parsed-clean (re-baselined 2026-11-14 for the locked-surface rewrite — see r2 capability-7 provenance below)
+- diagnostic: name: CardanoFoundationTemplateHtlc | params: [ctx] | body: [case]
+- compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_int_datum, enrolled rewrite vs verbatim original on Guess/Withdraw redeemers across the closed/open battery, default and -O1) all agree
 
 ## R4-P2 R4P2K provenance
 
@@ -52,3 +53,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-021-cardano-foundation-template-htlc-aiken.abas: lane `w1-cu-0021-adabasic` -> `w1-cu-021-adabasic`; CU-021-cardano-foundation-template-htlc-aiken.cabol: lane `w1-cu-0021-cabol` -> `w1-cu-021-cabol`; CU-021-cardano-foundation-template-htlc-aiken.clog: lane `w1-cu-0021-cardalog` -> `w1-cu-021-cardalog`; CU-021-cardano-foundation-template-htlc-aiken.karda: lane `w1-cu-0021-karda` -> `w1-cu-021-karda`; CU-021-cardano-foundation-template-htlc-aiken.pascard: lane `w1-cu-0021-pascard` -> `w1-cu-021-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## r2 capability-7 provenance
+
+- 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, placeholder-const Sha256, strict StartsAfter over the Integer expiration, SignedBy) with the same verdicts as the canonical original (Guess arm dead fail-closed as instantiated on both; Withdraw arm follows the strict bound over the Integer expiration and the owner signature on both; unmatched/non-Constr redeemers reject on both). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (placeholder instantiation, parameter relocation, GUESS payload binding) persist. Mechanical bullets above re-baselined from the route result.

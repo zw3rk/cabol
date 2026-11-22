@@ -1509,9 +1509,14 @@ commits de2c6d89c/a7664765d/96a8629b6): deeper-field residue CLOSED
   `outputs:kind_int` (N4); the locked_fc01 `range:kind_int` row is
   untouched by decision (never edit that directory);
 - review r11 N3 kept: the retained index runs the tail on the raw
-  step (the head proof covers it); measured on the r11 d2 matrix, 0
-  verdict changes and every changed -O1 artifact smaller in flat
-  bytes and fee.
+  step (the head proof covers it); measured on the before/after pair
+  r12/d2-HEAD-probes.json (MID de2c6d89c, probes before the N3
+  removal) vs d2-HEAD.json, 0 verdict changes and every changed -O1
+  artifact smaller in flat bytes and fee (17 -O1 + 2 -O1-off,
+  x0.9558-0.9937), confirmed by the reviewer's independent
+  MID(de2c6d89c)->HEAD isolation on 128 rows
+  (T/l99-adabasic/review-r12/compare-mid-head.txt: 0 verdict
+  changes, 22 changed -O1/-O1-off artifacts all smaller).
 Mechanism unchanged: opt-in `~d2_checks`, default and
 `--unchecked=ledger-context` default byte-identical. Evidence
 (`T/l99-adabasic/r12/`): d2-BASE.json (534307de5) vs d2-HEAD.json —
@@ -1525,6 +1530,60 @@ ADDENDUM 7 holds every FAM-1 twin row with ZERO allowance, off/old
 check==compile mismatches; family-sweep-88.json — 0 diffs;
 srcmap-check.txt — -O1 maps full (positions superset, default
 identical); whole test/adabasic green incl. new test_r12_d2_residue.
+
+Lane 99 r13 (2026-11-22, branch `family/adabasic-residuals-20261116`,
+commits bfd858ac4/f2f81aeed; THIS ROUND: review r12 N1-N3, one class):
+- N1 deeper residue CLOSED (all rows pre-existing and identical on
+  BASE 9259184a2): the lower-bound inner walk null-proves `lb_fields`
+  and kind-probes the extended bound (`Constr 0 []`, `Constr 0 [ext]`,
+  extended `I 3` name at -O1 on the 7 range routes), the extended
+  finite value is null-proven + kind-probed (`Constr 1 []`, finite `B`
+  name), the closure tail is null-proven (`Constr 0 [ext]` names);
+  the paid core null-proves `txout_fields`/`after_addr` and
+  kind-probes the address (`Constr 0 []`, non-Constr address name at
+  -O1 on paid, claim, fc05port); the retained redeemer field is
+  kind-probed in `with_redeemer_field_in_context` (the tail/head walk
+  needs no proofs — the dispatch already null-proved the exact arity
+  walk of the same redeemer value) and, with the full
+  tails/head/kind pattern, in the standalone `with_redeemer_field`
+  (the fc06port Claim arm reads its preimage through the standalone
+  helper because its hashlock REQUIRE precedes the signer leg, so
+  fc06port `Constr 0 [I 1]` names at -O1 too).
+  Mechanism unchanged: opt-in `~d2_checks` (now mandatory on both
+  redeemer-field helpers; pascard/karda/cardalog and the legacy
+  narrowing callers pass `false`), default and
+  `--unchecked=ledger-context` default byte-identical.
+- N2 (review r12 cost): the duplicated `valid_range_tail1` null proof
+  removed as a pure removal (the remaining `valid_range_head` proof
+  dominates it on the same variable); default identical, changed -O1
+  artifacts only smaller.
+- N3: the r12 N3 sentence now cites the before/after pair
+  (r12/d2-HEAD-probes.json at MID de2c6d89c vs d2-HEAD.json, plus the
+  reviewer's MID->HEAD isolation).
+Evidence (`T/l99-adabasic/r13/`, HEAD 012944b5d for code;
+tip 11f14564d adds only the FC01 ceiling re-pin):
+test_r13_d2_residue pins the 17 new rows plus the legacy-arm preimage
+row (named at -O1, fault class unchanged at default, 0 flips);
+d2-BASE.json (9259184a2) vs d2-HEAD.json — 84 fault->named at -O1 /
+-O1-off (35+35 range, 6+6 outputs, 1+1 redeemer), 0 flips, 0
+named->fault, 0 default/default-off byte or verdict changes, unread
+fields still accept; N2 isolation BASE vs d2-MID2.json (bfd858ac4):
+0 verdict changes, 8 changed -O1 artifacts all smaller, default
+identical; q4-sweep.json — 221 tracked .abas, 0 BAD (no BASE-ok ->
+HEAD-fail, no rc/diag change, no default byte diff), 7+7 -O1/-O1-off
+rises all verdict-identical with accept-cell fees (q4-fees.txt);
+twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row with ZERO
+allowance (off/old 0.43-0.96); matrix-compare.json — 1332 sources, 0
+same-flags check==compile mismatches (18/17 -O1/-O1-off sha diffs =
+the 7 tracked risers plus 11/10 generated review probes, 0 flips);
+family-sweep-88.json — 0 diffs (83 compile on both trees, 5 cardalog
+FC01/04/06/07 ports refuse identically, pre-existing E3013);
+srcmap-check.txt — -O1 maps full (positions superset, only private
+a4g0d2_* names added, only the removed N2 binder dropped); census.txt
+— deltas are chooseData/nullList/ifThenElse/error only; the FC01
+-O1 ceilings re-pinned per the files' convention (CPU 44,264,444 ->
+46,282,256, memory 175,837 -> 184,569); whole test/adabasic green
+(95 suites, 1367 cases); native-identity 5/5; parity-audit exit 0.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
@@ -4142,3 +4201,20 @@ but grows FC04 bytes against an already-missed default cap for no
 verdict gain, so it is deferred (r2 N7: the -O1 cap holds since the
 r7 ITEM 1(a) patch, 639 < 651; the gap itself is real). Close by
 adding the width assertion if a verdict case ever requires it.
+
+## PasCard lane 88 r11 (2026-11-18, branch family/pascard-fam1-20261113)
+
+### DEBT-L88-FINAL-OPT: FAM-1 final optimisation run (open)
+
+**OPEN (recorded lane 88 r11).** The ADDENDUM 7 fee classification leaves
+6 tolerance pairs and 8 fail pairs, all at -O1, all in one systematic
+residue class: the datum-stage decode walk unrolls ~+28-32 witness bytes
+(+160 for the twin-1 OutputDatum walk; +531/+528 for the CU-117/vault
+corpus programs). Verdicts and cpu/mem caps are unaffected (all agree/hold
+strictly). Closes when the final optimisation run shrinks each item below
+the cap (or the review accepts the residue): twin15b-dyn-{mul,div,mod}-O1,
+twin15b-leg-{pays,paid,spends}-O1 (tolerance); twin1-O1, twin9-datum-O1,
+twin14-upper-{strict,nonstrict}-O1, twin15b-leg-{exact,mints}-O1,
+CU-117-O1, vault-O1 (fail). Evidence: `T/l88-pascard/r11/fee_r11.tsv`,
+`T/l88-pascard/r11/stop_r11.tsv`; GAPS rows in `lode/GAPS.md` (2026-11-18
+lane 88 r11 section). Retirement stays disarmed until this closes.

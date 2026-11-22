@@ -65,32 +65,43 @@
    (transaction-global MintsExactlyOne versus the source per-token-name
    quantity checks) is not comparable to any dropped leg. A recorded
    deviation, never a silence.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
 *)
-
 program Cip113BlacklistMint;
-params Context
-purpose minting
-const manager: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type BlacklistAction = (BlacklistInit, BlacklistInsert, BlacklistRemove);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  manager: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Mint: PlutusV3.MintingScript;
+
 begin
-  case Context.Redeemer of
-  BlacklistInit: begin
-    require Context.Tx.AuthoritySpent("0000000000000000000000000000000000000000000000000000000000000000", 0);
-    require Context.Tx.MintsExactlyOne();
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+      require(MintsExactlyOne(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, manager));
+      require(MintsExactlyOne(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, manager));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  BlacklistInsert: begin
-    require Context.Tx.SignedBy(manager);
-    require Context.Tx.MintsExactlyOne();
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  BlacklistRemove: begin
-    require Context.Tx.SignedBy(manager);
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

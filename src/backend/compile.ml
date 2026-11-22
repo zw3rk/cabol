@@ -741,6 +741,14 @@ let compile_once ?requested_optimization (config : Backend_config.t)
               | Some locs -> List.map fst locs.loc_map
               | None -> []
             in
+            (* ADDENDUM 6(2) (user decision 2026-11-17): -O1 keeps
+               full source maps for every language. The former
+               pascard-only O1 reduction prepass (beta/fold/case/share,
+               72568a583 + 2b1de2dc7) is removed: O1 runs its native
+               identity+deadbind pipeline on the frontend term, so no
+               node the source map pins is absorbed before mapping. The
+               -O1 cost cap is met by lowering work in the frontend
+               instead of optimizer cleanup. *)
             (* Lane 91 r9b (R2-B2) + ruling 1 (lane 91 r10):
                nesting-depth guard. Sub-O2 levels run no depth
                compression, so a long goal chain can come out deeper

@@ -81,13 +81,20 @@ let lines_containing needle text =
       loop 0)
     lines
 
-(* A compiling program that emits backend structural warnings. *)
+(* A compiling locked program that emits backend structural warnings. *)
 let warning_source =
   {|program StructWarningProbe;
-params Context
-const owner: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(owner);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   accept
 end.|}
 

@@ -59,5 +59,30 @@ type
   end;
 function SignedBy(tx: TxInfo; key: PaymentKeyHash): Boolean; primitive signatories_member(signatories);
 function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);
+function StartsAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower_strict(validity, Closed);
+function ValuePaidToAtLeast(tx: TxInfo; beneficiary: PaymentKeyHash; minimum: Integer): Boolean; primitive value_paid_to_at_least(outputs);
+function MintsExactlyOne(tx: TxInfo): Boolean; primitive mints_exactly_one(mint);
+function AuthoritySpent(tx: TxInfo; id: Bytes; index: Integer): Boolean; primitive authority_spent(inputs);
+function Sha256(tx: TxInfo; digest: Bytes): Boolean; primitive sha256();
+function RewardCredIs(si: ScriptInfo; cred: PaymentKeyHash): Boolean; primitive reward_cred_is();
+function Sha256Of(tx: TxInfo; preimage: Bytes; digest: Bytes): Boolean; primitive sha256_of();
+function CountUniqueAtLeast(tx: TxInfo; bound: Integer; threshold: Integer; a: PaymentKeyHash; b: PaymentKeyHash; c: PaymentKeyHash): Boolean; primitive threshold_count(signatories);
+function MintsAssetAtLeast(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive mints_asset_at_least(mint);
+function MintsAssetExactly(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; qty: Integer): Boolean; primitive mints_asset_exactly(mint);
+function SpendsAssetAtLeast(tx: TxInfo; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive spends_asset_at_least(inputs);
+function OutputPaysAssetAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive output_pays_asset_at_least(outputs);
+function AssetPaidToAtLeast(tx: TxInfo; party: PaymentKeyHash; sym: PaymentKeyHash; tok: Bytes; bound: Integer): Boolean; primitive asset_paid_to_at_least(outputs);
+function OwnHashIs(tx: TxInfo; expected: PaymentKeyHash): Boolean; primitive own_hash_is(inputs);
+function WithdrawsFrom(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive withdraws_from(withdrawals);
+function WithdrawsAtLeast(tx: TxInfo; cred: PaymentKeyHash; minimum: Integer): Boolean; primitive withdraws_at_least(withdrawals);
+function EndsBefore(tx: TxInfo; bound: Integer): Boolean; primitive ends_before(validity);
+function EndsAtOrBefore(tx: TxInfo; bound: Integer): Boolean; primitive ends_at_or_before(validity);
+function OutputPaysLovelaceAtLeast(tx: TxInfo; party: PaymentKeyHash; minimum: Integer): Boolean; primitive output_pays_lovelace_at_least(outputs);
+function CertKindIs(tx: TxInfo; tag: Integer): Boolean; primitive cert_kind_is();
+function CertCredIs(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive cert_cred_is();
+function VoterKindIs(tx: TxInfo; tag: Integer): Boolean; primitive voter_kind_is();
+function VoterCredIs(tx: TxInfo; cred: PaymentKeyHash): Boolean; primitive voter_cred_is();
+function ProposalActionIs(tx: TxInfo; tag: Integer): Boolean; primitive proposal_action_is();
+function ProposalDepositAtLeast(tx: TxInfo; minimum: Integer): Boolean; primitive proposal_deposit_at_least();
 implementation
 end.

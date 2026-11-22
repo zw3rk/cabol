@@ -2541,6 +2541,7 @@ let compile_unwrapped_with ?requested_optimization ~path ?script_constr_span ?ou
              ~site:(site_of_leaf leaf)
              ~reject:
                (Printf.sprintf "karda: redeemer field `%s` is unreadable" f.name)
+             ~d2_checks:false
              ~body:(fun _ -> Ok inner))
     | Leaf_policy ->
         let purpose_span =

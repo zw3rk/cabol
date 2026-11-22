@@ -197,6 +197,14 @@ and parse_primary c =
   | K_int _ ->
       let value, tok_span = read_int c "integer" in
       Int { value; at = tok_span }
+  | K_string _ ->
+      let tok = advance c in
+      let value =
+        match tok.kind with
+        | K_string s -> s
+        | _ -> failwith "ep_parse: string token lost its text"
+      in
+      Str { value; at = tok.span }
   | K_ident _ ->
       let root = read_ident c "expression" in
       parse_path_or_call c root
@@ -249,7 +257,10 @@ and parse_call_args c =
       first :: !rest
 
 and expr_span = function
-  | Path p -> p.at | Int i -> i.at | Call c -> c.at
+  | Path p -> p.at
+  | Int i -> i.at
+  | Str s -> s.at
+  | Call c -> c.at
 
 and expr_end e = (expr_span e).end_p
 
@@ -295,6 +306,7 @@ let rec parse_stmt ~in_routine c =
       let t = advance c in
       ignore (accept_kind c K_semi);
       Reject t.span
+  | K_case -> parse_case ~in_routine c
   | K_require ->
       let req = advance c in
       (match (peek c).kind with
@@ -371,23 +383,46 @@ let rec parse_stmt ~in_routine c =
               ignore
                 (expect c "';'" (function K_semi -> true | _ -> false)
                   : token);
-              let subject, selector =
-                match rhs with
-                | Path { root; selectors = [ sel ]; _ } -> (root, sel)
-                | _ ->
-                    fail (peek c)
-                      "a checked cast narrows one dotted projection \
-                       (<subject>.<Selector> as <Module>.<Type>)"
-              in
-              Assign
-                {
-                  target;
-                  subject;
-                  selector;
-                  as_type;
-                  at =
-                    span target.at.file target.at.start_p as_type.at.end_p;
-                }
+              (match rhs with
+              | Path { root; selectors = [ sel ]; _ } ->
+                  Assign
+                    {
+                      target;
+                      subject = root;
+                      selector = sel;
+                      as_type;
+                      at =
+                        span target.at.file target.at.start_p as_type.at.end_p;
+                    }
+              | Call { name; args = [ subject; index ]; _ }
+                when String.lowercase_ascii name.text = "outputdatum" -> (
+                  let output, output_at =
+                    match (subject, index) with
+                    | ( Path { root; selectors = [ sel ]; _ },
+                        Int { value; at } )
+                      when String.lowercase_ascii root.text = "ctx"
+                           && String.lowercase_ascii sel.text = "txinfo" ->
+                        (value, at)
+                    | _ ->
+                        fail (peek c)
+                          "an output cast reads OutputDatum(ctx.TxInfo, \
+                           <non-negative integer literal>)"
+                  in
+                  Assign_output
+                    {
+                      target;
+                      output;
+                      output_at;
+                      as_type;
+                      at =
+                        span target.at.file target.at.start_p as_type.at.end_p;
+                    })
+              | _ ->
+                  fail (peek c)
+                    "a checked cast narrows one dotted projection \
+                     (<subject>.<Selector> as <Module>.<Type>) or one \
+                     output datum (X := OutputDatum(ctx.TxInfo, <output>) \
+                     as <Module>.<Type>)")
           | _ ->
               if not in_routine then
                 fail (peek c) "expected 'as' with the narrowed type"
@@ -407,17 +442,143 @@ let rec parse_stmt ~in_routine c =
       | _ -> fail (peek c) "expected ':=' or a call after the identifier")
   | _ ->
       fail (peek c)
-        "expected a statement ('require', 'if', 'accept', 'reject', \
-         assignment or call)"
+        "expected a statement ('require', 'if', 'case', 'accept', \
+         'reject', assignment or call)"
 
 and stmt_end : stmt -> span = function
   | Assign a -> a.at
+  | Assign_output a -> a.at
   | Require r -> r.at
   | If i -> i.at
   | Reject s -> s
   | Accept s -> s
+  | Case c -> c.at
   | CallStmt c -> c.at
   | ResultAssign r -> r.at
+
+(* Redeemer dispatch: [case ctx.Redeemer of constr <tag>: <stmts>; …
+   end;] or [case ctx.Redeemer of <tag>: <stmts>; … end;] (capability
+   12 integer tags, exactly two bare-int arms, no fields). Arm tags
+   are plain ints here; the checker places the located refusal for
+   negative or duplicate tags. *)
+and parse_case ~in_routine c =
+  let _ = in_routine in
+  let case_tok = advance c in
+  let scrutinee = parse_expr c in
+  (match (peek c).kind with
+  | K_of -> ignore (advance c)
+  | _ -> fail (peek c) "expected 'of' after the case scrutinee");
+  let arms = ref [] in
+  let rec arm_body () =
+    match (peek c).kind with
+    | K_constr | K_int _ | K_end | K_eof -> []
+    | _ ->
+        let s = parse_stmt ~in_routine c in
+        s :: arm_body ()
+  in
+  let rec arm_loop () =
+    match (peek c).kind with
+    | K_constr ->
+        let constr_tok = advance c in
+        let tag =
+          match (peek c).kind with
+          | K_int _ ->
+              let value, _ = read_int c "constructor tag" in
+              if not (Z.fits_int value) then
+                fail (peek c) "constructor tag out of range"
+              else Z.to_int value
+          | _ -> fail (peek c) "expected a constructor tag after 'constr'"
+        in
+        (* Capability 10: an arm may bind its constructor fields
+           positionally ([constr 0 (preimage: Bytes):] binds field 0;
+           the count is the arm's exact arity). *)
+        let fields =
+          match (peek c).kind with
+          | K_lparen -> (
+              ignore (advance c);
+              let one () =
+                let name =
+                  match (peek c).kind with
+                  | K_ident s ->
+                      let t = (peek c).span in
+                      ignore (advance c);
+                      { text = s; at = t }
+                  | _ -> fail (peek c) "expected a field name"
+                in
+                (match (peek c).kind with
+                | K_colon -> ignore (advance c)
+                | _ -> fail (peek c) "expected ':' after the field name");
+                let ty =
+                  match (peek c).kind with
+                  | K_ident s ->
+                      let t = (peek c).span in
+                      ignore (advance c);
+                      { text = s; at = t }
+                  | _ -> fail (peek c) "expected a field type (Bytes, Integer)"
+                in
+                (name, ty)
+              in
+              let rec loop acc =
+                let f = one () in
+                match (peek c).kind with
+                | K_comma ->
+                    ignore (advance c);
+                    loop (f :: acc)
+                | K_rparen ->
+                    ignore (advance c);
+                    List.rev (f :: acc)
+                | _ -> fail (peek c) "expected ',' or ')' in the field list"
+              in
+              loop [])
+          | _ -> []
+        in
+        (match (peek c).kind with
+        | K_colon -> ignore (advance c)
+        | _ -> fail (peek c) "expected ':' after the constr tag");
+        let body = arm_body () in
+        let at =
+          span constr_tok.span.file constr_tok.span.start_p
+            (match List.rev body with
+            | [] -> (peek c).span.end_p
+            | last :: _ -> (stmt_end last).end_p)
+        in
+        arms := !arms @ [ { arm_tag = tag; arm_kind = ConstrArm; arm_fields = fields; arm_body = body; at } ];
+        arm_loop ()
+    | K_int _ ->
+        let tag_tok_span = (peek c).span in
+        let value, _ = read_int c "integer tag" in
+        if not (Z.fits_int value) then
+          fail (peek c) "integer tag out of range"
+        else
+          let tag = Z.to_int value in
+          (match (peek c).kind with
+          | K_lparen ->
+              fail (peek c) "integer-tag arms bind no fields"
+          | _ -> ());
+          (match (peek c).kind with
+          | K_colon -> ignore (advance c)
+          | _ -> fail (peek c) "expected ':' after the integer tag");
+          let body = arm_body () in
+          let at =
+            span tag_tok_span.file tag_tok_span.start_p
+              (match List.rev body with
+              | [] -> (peek c).span.end_p
+              | last :: _ -> (stmt_end last).end_p)
+          in
+          arms := !arms @ [ { arm_tag = tag; arm_kind = IntArm; arm_fields = []; arm_body = body; at } ];
+          arm_loop ()
+    | _ -> ()
+  in
+  arm_loop ();
+  if !arms = [] then fail (peek c) "a case needs at least one arm";
+  let end_tok = expect c "'end' to close 'case'" (function K_end -> true | _ -> false) in
+  ignore (accept_kind c K_semi);
+  Case
+    {
+      scrutinee;
+      arms = !arms;
+      at = span case_tok.span.file case_tok.span.start_p end_tok.span.end_p;
+    }
 
 (* --- Headers. --- *)
 

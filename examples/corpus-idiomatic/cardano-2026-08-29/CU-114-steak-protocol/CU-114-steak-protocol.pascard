@@ -138,46 +138,56 @@
    branch accepts exactly what the source accepts, and genuine state datums with
    a ScriptCredential upgrade_approval are rejected here but accepted by the
    source (dropped arm). All other legs add no acceptance.
-
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program SteakProtocol;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type StakeChainDatum record
-  upgrade_approval: PaymentKeyHash;
-end;
-type StateRedeemer = (Reserved0, Reserved1, RegisterStake, DeregisterStake, UpdateStake, MineBlockUpdateStake, UpgradeProtocol);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  StakeChainDatum = record
+    upgrade_approval: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: StakeChainDatum;
+
 begin
-  case Context.Redeemer of
-  Reserved0: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as StakeChainDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 5:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 6:
+      require(SignedBy(ctx.TxInfo, D.upgrade_approval));
+      accept;
   end;
-  Reserved1: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  RegisterStake: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  DeregisterStake: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  UpdateStake: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  MineBlockUpdateStake: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  UpgradeProtocol: begin
-    require Context.Tx.SignedBy(Datum.upgrade_approval);
-    accept
-  end
-  end
 end.

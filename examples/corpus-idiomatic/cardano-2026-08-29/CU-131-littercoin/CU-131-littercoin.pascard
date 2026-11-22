@@ -67,29 +67,44 @@
    merchant-payment, and continuing-output legs. No constraint is added
    anywhere, so no branch is stronger than the source. Review sets the
    posture.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program Littercoin;
-params Context
-purpose spending
-const owner: PaymentKeyHash = "b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682";
-type LittercoinDatum record
-  adaAmount: Integer;
-  lcAmount: Integer;
-end;
-type LittercoinAction = (AddAda, Mint, Burn);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  LittercoinDatum = record
+    adaAmount: Integer;
+    lcAmount: Integer;
+  end;
+
+const
+  owner: PaymentKeyHash =
+    PaymentKeyHash('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: LittercoinDatum;
+
 begin
-  case Context.Redeemer of
-  AddAda: begin
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as LittercoinDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
   end;
-  Mint: begin
-    require Context.Tx.SignedBy(owner);
-    accept
-  end;
-  Burn: begin
-    require Context.Tx.SignedBy(owner);
-    accept
-  end
-  end
 end.

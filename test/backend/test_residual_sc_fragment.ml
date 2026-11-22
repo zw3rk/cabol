@@ -828,7 +828,9 @@ let one_token_fragment ~max_policies =
   let done_f = get (F.unit_success ~scope:sc ~site:(site "mint1-finish" 40)) in
   get
     (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies
-       ~site:(site "mint1" 41) ~reject:"not a one-token mint" ~success:done_f)
+       ?ti_fields_var:None
+       ~site:(site "mint1" 41) ~reject:"not a one-token mint" ?fail_term:None
+       ~success:done_f)
 
 (** W10-D003 / FC04 mint leg. The policy comes from ScriptInfo, so the check is
     about this script's own CurrencySymbol; unrelated policies are skipped. *)
@@ -903,13 +905,15 @@ let one_shot_fragment () =
   let mint_leg =
     get
       (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies:8
-         ~site:(site "oneshot-mint" 51) ~reject:"not a one-token mint"
+         ?ti_fields_var:None
+         ~site:(site "oneshot-mint" 51) ~reject:"not a one-token mint" ?fail_term:None
          ~success:done_f)
   in
   get
     (F.minting_authority_input_spent ~scope:sc ~context_var:"ctx"
        ~tx_id:(Bytes.of_string "auth-tx") ~index:1 ~max_inputs:8
-       ~site:(site "oneshot-authority" 52) ~reject:"authority not spent once"
+       ?ti_fields_var:None
+       ~site:(site "oneshot-authority" 52) ~reject:"authority not spent once" ?fail_term:None
        ~success:mint_leg)
 
 let test_s02_minting_one_shot _ =
@@ -1016,13 +1020,15 @@ let one_shot_exact_fragment () =
   let mint_leg =
     get
       (F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ~max_policies:8
-         ~site:(site "exact-mint" 71) ~reject:"not a one-token mint"
+         ?ti_fields_var:None
+         ~site:(site "exact-mint" 71) ~reject:"not a one-token mint" ?fail_term:None
          ~success:done_f)
   in
   get
     (F.minting_authority_input_spent ~scope:sc ~context_var:"ctx"
        ~tx_id:(Bytes.of_string fc04_authority_txid) ~index:0 ~max_inputs:8
-       ~site:(site "exact-authority" 72) ~reject:"authority not spent once"
+       ?ti_fields_var:None
+       ~site:(site "exact-authority" 72) ~reject:"authority not spent once" ?fail_term:None
        ~success:mint_leg)
 
 let test_fc04_exact_binding_substrate_only _ =
@@ -1663,8 +1669,9 @@ let test_mint_claims_derived_names _ =
          ~reject:"too early" ~success:done_f)
   in
   match
-    F.minting_exactly_one_token ?max_policies:None ~scope:sc
-      ~context_var:"ctx" ~site:mint_site ~reject:"mint shape"
+    F.minting_exactly_one_token ?max_policies:None ?ti_fields_var:None
+      ~scope:sc
+      ~context_var:"ctx" ~site:mint_site ~reject:"mint shape" ?fail_term:None
       ~success:downstream
   with
   | Error e -> assert_equal "A4G-E-DUPLICATE-NAME" (F.error_code e)
@@ -4566,8 +4573,9 @@ let test_minting_optional_bound _ =
   let done_f = get (F.unit_success ~scope:sc ~site:(site "mint-bound-done" 40)) in
   let call ?max_policies () =
     F.minting_exactly_one_token ~scope:sc ~context_var:"ctx" ?max_policies
+      ?ti_fields_var:None
       ~site:(site "mint-bound" 41) ~reject:"not a one-token mint"
-      ~success:done_f
+      ?fail_term:None ~success:done_f
   in
   let expect code result =
     match result with
@@ -5386,7 +5394,7 @@ let bound_paid_fragment () =
           in
           F.bounded_value_paid_to_at_least_bound ~scope:sc ~context_var:"ctx"
             ~beneficiary_var:beneficiary ~minimum_var:minimum
-            ?max_outputs:None
+            ?max_outputs:None ?ti_fields_var:None
             ~loop_site:(site "bound-paid-loop" 513)
             ~projection_site:(site "bound-paid-project" 514)
             ~filter_site:(site "bound-paid-filter" 515)
@@ -5394,7 +5402,7 @@ let bound_paid_fragment () =
             ~threshold_site:(site "bound-paid-threshold" 517)
             ~overflow_site:(site "bound-paid-overflow" 518)
             ~reject:"datum minimum was not paid"
-            ~overflow_reject:"too many outputs" ~success:done_f))
+            ~overflow_reject:"too many outputs" ?fail_term:None ~success:done_f))
 
 let test_bound_paid_operands_follow_datum _ =
   let arts, _ =
@@ -5430,6 +5438,7 @@ let bound_hash_fragment () =
         ~context_var:"ctx" ~index:0 ~element:F.Datum_bytes
         ~site:(site "bound-hash-preimage" 521)
         ~reject:"preimage is unreadable"
+        ~d2_checks:false
         ~body:(fun preimage ->
           let done_f =
             get
@@ -5440,7 +5449,7 @@ let bound_hash_fragment () =
             ~preimage_var:preimage ~digest_var:digest
             ~site:(site "bound-hash-compare" 523)
             ~reject:"preimage does not open the datum hashlock"
-            ~success:done_f))
+            ?fail_term:None ~success:done_f))
 
 let test_bound_hash_follows_datum _ =
   let arts, _ =
@@ -5762,6 +5771,7 @@ let vesting_body sc ~field_beneficiary ~field_deadline ~redeemer_site
           F.with_redeemer_field ~purpose:F.Guard_spending ~scope:sc
             ~context_var:"ctx" ~index:0 ~element:F.Datum_bytes
             ~site:redeemer_site ~reject:"preimage is unreadable"
+            ~d2_checks:false
             ~body:(fun preimage ->
               let compared =
                 get

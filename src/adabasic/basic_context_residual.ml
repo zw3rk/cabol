@@ -286,7 +286,8 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
                    ~preimage_var:(use "preimage" preimage_var preimage)
                    ~digest_var:(use "digest" digest_var digest)
                    ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed"
+                   ?fail_term:None ~success)
           | _ ->
               error_at span malformed_core
                 "SHA2_256_EQ does not name exact live field bindings")
@@ -493,7 +494,8 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
                 Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
                   ~preimage_var:preimage_use ~digest_var:digest_use
                   ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed"
+                  ?fail_term:None ~success)
           | _ ->
               error_at span malformed_core
                 "SHA2_256_EQ does not name exact live field bindings")
@@ -648,6 +650,7 @@ let lower_arm operands ~scope ?(d2_checks = false) ~datum_binders
                 (Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending
                    ~scope ~context_var:"ctx" ~index ~element ~site
                    ~reject:"AdaBasic CONTEXT redeemer field unreadable"
+                   ~d2_checks
                    ~body:(fun _ -> Ok inner)))
     in
     bind_fields datum_binders ordered
@@ -724,7 +727,7 @@ let lower_arm_in_context operands ~scope ?(d2_checks = false) ~datum_binders
             let* rest_fragment = wrap inner rest in
             Fragment.with_redeemer_field_in_context ~context ~index ~element
               ~site ~reject:"AdaBasic CONTEXT redeemer field unreadable"
-              ~body:(fun _ -> Ok rest_fragment)
+              ~d2_checks ~body:(fun _ -> Ok rest_fragment)
       in
       wrap legs_fragment field_specs)
 

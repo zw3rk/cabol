@@ -51,17 +51,39 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-30
     lane: w7-cu-0058-pascard
-    reviewer: queued *)
-
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-058-adasouls-cardano-evm-bridge
+    (pinned pluc, default and -O1).
+*)
 program AdasoulsCardanoEvmBridge;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type BridgeDatum record
-  owner: PaymentKeyHash;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BridgeDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: BridgeDatum;
+
 begin
-  require Context.Tx.SignedBy(Datum.owner);
-  require Context.Tx.SignedBy(nobody);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as BridgeDatum;
+
+  require(SignedBy(ctx.TxInfo, D.owner));
+  require(SignedBy(ctx.TxInfo, nobody));
   accept
 end.

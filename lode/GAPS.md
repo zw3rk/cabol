@@ -63,6 +63,146 @@
   byte-identical rows the option-A ruling requires. Left for the
   controller; the metric change itself is complete per the ruling.
 
+## 2026-11-22 PasCard lane 88 r18 — merge main 4733b2fe8 (review r16 N1/N3)
+
+Lane 88 merges main 4733b2fe8 (lane 99 r11-r12b AdaBasic D2, lane 91
+r16, lane 90 Karda FAM-1) with no history rewrite; the only hand-merge
+is `src/backend/residual_sc_fragment.ml` (lane 99 `~d2_checks` threading
+kept, lane 88 `?fail_term`/`?ti_fields_var` layered on top), the two
+generated manifests re-resolved by procedure. **N1 (ruling-B
+boundary):** a fault that swallows the locked header falls to the older
+route — an unterminated string/comment before the locked markers leaves
+the lenient scan with no markers, so dispatch picks the canonical route
+with BASE's diagnostic and no artifact either side. **N3:** the stale
+FC03 fee row below is refreshed with the reviewer's measured values
+(r16 `q3c_fee*.log`), corroborated on the merged tree (FC03 port flat
+1515/1303 B default, 4336/2860 B -O1): the twin's size over the
+older-route original is a correctness fix — main's locked compiler
+mis-lowers the 2-of-3 or-chain (448 B default, rejects the valid
+a2+a3/a1+a3 pairs) while the twin accepts every valid pair at default
+and -O1.
+
+## 2026-11-18 PasCard lane 88 r13 — ADDENDUM 8: purpose casts for value legs (D-1), policy-id key slot (D-3)
+
+Lane 88 r13 implements the two 2026-11-18 user decisions. (1) Value
+legs (MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast,
+OutputPaysAssetAtLeast, OutputPaysLovelaceAtLeast and every other
+OutputPays* leg, AssetPaidToAtLeast, EndsBefore, EndsAtOrBefore) and,
+by the r13 audit, SignedBy, StartsAtOrAfter and StartsAfter need a
+purpose cast; a program with no cast at all is a located PASC-EP-E008
+at the leg naming the Spending cast (the older Spending default).
+Correction in-round: the legs need ANY cast, not specifically
+Spending — their walks read purpose-free TxInfo fields, so a
+Minting/Certifying cast pins the purpose exactly like the older route
+(r11 pairs: all seven Minting-cast + SignedBy corpus rewrites
+CU-051/052/053/092/095/203/227 verdict-agree, incl. Minting
+flat_accept; the first r13 gate over-refused them and was narrowed,
+`src/pascard/ep_check.ml` `cast_need`). 6(3) legs keep their specific
+purpose. No-cast R2 battery rows become refusal cells (twin4 8:3,
+twin11-before 6:3, signedonly 8:3, def + O1); Spending-cast twins stay
+the parity twins (verdict sets match r11; sha/twin2 tag/arity rows now
+agree by r12 BL-1; twin2b non-Constr TxInfo faults at default per the
+sealed envelope). ValuePaidToAtLeast, Sha256, Sha256Of stay
+purpose-free (S-02 Spending guard). (2) The policy-id slot is a FAM-2
+key slot: validated 56-hex constructor or declared constant; quoted
+strings refuse PASC-P5-E005 at the leg (`check_policy_id_operand`;
+token slot keeps the asset-bytes rule; no empty-policy spelling on
+the locked surface — Ada reads through the lovelace legs; the
+PlutusV3.pasunit `PaymentKeyHash` slot spelling is already the
+declared-constant form, no change needed). Checks: build green; 102
+pairs all agree except the same 34 documented pairs-6 dropped-leg flips as
+r12 (CU-170 x10, CU-174 x8, CU-175 x8, CU-205 x4, CU-172 x2, CU-182 x2);
+refusals 10/10 REFUSE-OK;
+337-source sweep only decided survey-probe flips (locked_posixtime and
+locked_3arm refuse E008; vesting_claim DIFF byte-identical to r12);
+full test/pascard + test/family green; fee table stands with the r14 NB-1
+correction (24/24 fee_src compiler outputs byte-identical true-r12 vs r13 —
+no artifact moved; the 12 default OFF rows are reinstalled from the cast
+sources in r14, all PASS).
+
+## 2026-11-18 PasCard lane 88 r12 — Fable r11 blockers B1/B2/B3 fixed; fee rows re-measured (all still PASS)
+
+Lane 88 r12 closes the three r11 blockers. B1: the locked TxInfo
+envelope stage is now kept for the sha256 legs (`expr_reads_staged_tx`
+true arm, `src/pascard/ep_check.ml`): the sha walks never touch TxInfo,
+so skipping the stage dropped the default ledger-context envelope check
+the older route enforces (older route rejects tag/arity/kind mutants
+with a located check; the unstaged twin accepted them). Every other
+non-staged leg was audited old-route-vs-twin on tag/arity/kind mutants:
+the value/mint/outputs/validity/own/withdrawal/threshold/output-datum
+walks reject a mistagged TxInfo exactly like the older route, and the
+governance and reward-credential legs never touch TxInfo on either route
+— only the sha legs needed the stage. B2: the eight purpose-free value
+twins (4-8, 11-before/at-or-before, 12, 15b-flat) now carry the
+`Spending` cast the older flat value route defaults to, reaching parity
+on wrong-purpose (tags 0-5) and malformed-ScriptInfo (arity +-1,
+non-Constr) rows at default and -O1; the no-cast R2 twins (sha,
+StartsAtOrAfter tag, SignedBy rekey, mint tag-legs) keep documentary
+rows pinning the any-purpose acceptance pending D-1. No compiler change
+for B2. Every twin battery now carries TxInfo tag/arity/non-Constr rows
+at default and -O1 (TxInfo stage or own-walk checks agree with the older
+route; ledger-off agrees except where the degraded unwrap faults a
+non-Constr shape). Fee re-measure (ADDENDUM 7 driver over rebuilt
+off-artifacts): the 12 affected -O1 off cells move up (cast + stage bytes)
+and all stay PASS; the 12 default off cells were scored on stale pre-r12
+artifacts in r12 (the install wrote the new default compiles to unread
+`.off.def.uplc` names) and were reinstalled from the cast sources in r14
+(+8..10 B, all PASS); `fee_r11.tsv`/`fee_r12.tsv` corrected in place; STOP
+table byte-identical. The 12 -O1 CROSS-CHECK MISMATCH lines in fee_r12.log
+flag the genuine cast/stage program change versus the r11 driver FEEPROBE
+baseline, not a scoring error — the -O1 rows score the new artifacts
+correctly; 'cross-checked to the digit' holds only for the un-re-spelled
+rows.
+102-pair battery: pairs-3/4/5/7 ALL-AGREE, pairs-6 the same 34 documented
+dropped-leg flips as r11, refusals 10/10. 286-source sweep: zero unexpected
+DIFFs (locked-syntax lane evolution only). B3 + NB-3/NB-4/NB-6 docs done.
+
+## 2026-11-18 PasCard lane 88 r11 — ADDENDUM 7 fee classification: 6 tolerance + 8 fail pairs at -O1 (open, FAM-1 final optimisation run)
+
+**OPEN (recorded lane 88 r11, branch `family/pascard-fam1-20261113`).**
+The per-twin ADDENDUM 7 fee probe (temporary in-process driver reusing the
+twin batteries' exact compile calls, sources, contexts, and check policies;
+every (cpu,mem) reproduces the suites' prints to the digit; fees scored with
+`scripts/cost` on pluc-evaluated accept contexts) classifies every forward
+twin at default and -O1 against `twin_off_fee <= (old_fee + allowance) * 1.02`
+(old = lane-built older-route artifact, byte-identical to main's per the r10
+session-8 sweep and the r11 twin13-cert/voter/proposal -O1 exact matches).
+All verdict batteries agree old/twin-off/twin-on at both levels (malformed
+contexts included); all in-suite cpu/mem caps hold strictly. The fee
+dimension leaves one systematic residue class at -O1: the datum-stage decode
+walk (Spending cast + record projection + Tag/interval gates) unrolls
+~+28-32 witness bytes, and the larger corpus programs unroll more. No
+decided-check allowance covers it (both routes decode the same datum), so the
+cap outcome stands as measured. Full table:
+`T/l88-pascard/r11/fee_r11.tsv` (twins) + `T/l88-pascard/r11/stop_r11.tsv`
+(rewrite pairs).
+
+- **TOLERANCE (passes only by the 2% tolerance; tracked here, closable by
+  the final optimisation run):** twin15b-dyn-mul -O1 (+1.56%: fee 65320.78
+  vs 64317.27, +28 bytes); twin15b-dyn-div -O1 (+1.54%: 66103.86 vs
+  65100.34, +28 bytes); twin15b-dyn-mod -O1 (+1.54%, same figures);
+  twin15b-leg-pays -O1 (+1.45%: 70424.81 vs 69421.30, +28 bytes);
+  twin15b-leg-paid -O1 (+1.36%: 74586.38 vs 73582.87, +28 bytes);
+  twin15b-leg-spends -O1 (+1.40%: 75694.92 vs 74647.40, +29 bytes).
+- **FAIL (beyond tolerance; dedicated shrink work in the FAM-1 final
+  optimisation run; retirement stays disarmed):** twin1 -O1 (+13.64%:
+  45764.04 vs 40271.93, +160 bytes OutputDatum walk unroll);
+  twin9-datum -O1 (+2.61%: 47351.68 vs 46146.64, +32 bytes);
+  twin14-upper-strict -O1 (+2.66%: 38673.32 vs 37669.80, +28 bytes);
+  twin14-upper-nonstrict -O1 (+2.66%, same figures);
+  twin15b-leg-exact -O1 (+2.66%: 40448.48 vs 39400.96, +29 bytes);
+  twin15b-leg-mints -O1 (+2.57%: 41799.51 vs 40751.99, +29 bytes);
+  CU-117 -O1 (+29.12%: 108678.73 vs 84172.04, +531 bytes);
+  vault -O1 (+29.56%: 106894.97 vs 82507.11, +528 bytes).
+- **RewardCredIsPubKey variant gap (no locked spelling; not a fee row):**
+  the locked surface has `RewardCredIs` (payload equality, twin battery
+  `test_cred_agrees` green default + -O1) but no PubKey-variant leg, so the
+  older `RewardCredIsPubKey()` nullary check has no same-semantics locked
+  twin; the locked const twin accepts script credentials with equal bytes
+  where the older PubKey leg rejects. Forward path: locked `RewardCredIs`
+  with a pubkey const. Review to adjudicate: add a variant leg vs accept
+  the documented gap.
+
 ## 2026-11-18 CardaLog FAM-1 r12: review-r4 notes N1-N3 (lane 91, r12)
 
 - **N1 (dead `:- param` now type-gated; commits 5583e8131).** The r10
@@ -276,11 +416,21 @@
   pre-existing ctx_two_fields kind move. N10: the r7 ITEM 1(a) size
   patch also moves checks-ON bytes (FC04 848->808, FC06 1503->1451
   default) with identical verdicts.
-- **N3 FC03/FC05 fee rows (r2-measured old/base + fees on archived
-  builds with pinned pluc; twin bytes corroborated r8 on the merged
-  tree).** FC03 old 414/22700.54 and 820/45767.32; twin ON 1977 and
-  4708, OFF 696/32865.68 and 1290/60865.63 — OFF exceeds old by
-  282 B / 470 B. FC05 dispatch-claim old 1029/53398.14 and
+- **N3 FC03/FC05 fee rows (refreshed r18 with the r16 reviewer's
+  measured values, `T/l88-pascard/review-r16/logs/q3c_fee*.log`,
+  corroborated on the merged tree: FC03 port flat 1515/1303 B default,
+  4336/2860 B -O1).** FC03 old (older-route original, main binary)
+  408/22437 and 812/45395; twin ON 1515/70153-72053 and 4336/203855-208740,
+  OFF 1303/59624-61357 and 2860/130492-134497 — OFF exceeds old by
+  895 B / 2048 B. Main's locked compiler on the merged source is 448 B
+  default but mis-lowers the 2-of-3 or-chain (rejects the valid a2+a3 /
+  a1+a3 pairs), so its bytes are not a cost baseline; the twin agrees
+  with the older-route original on every accept/reject vector at default
+  and -O1. Single-signer cells stay cheaper than the original OFF
+  (shared_signer/FC05-cancel 148/7556 vs 310/15902 default, 267/13922 vs
+  674/35697 -O1; FC07 194/10065 vs 280/14800 default, 540/28292 vs
+  685/36570 -O1) and near-identical ON (331 vs 343 B / 1721 vs 1744 B
+  against main's binary on the same source). FC05 dispatch-claim old 1029/53398.14 and
   2311/121775.28; twin ON 2524/124665.71 and (-O1 unencodable),
   OFF 1441/73228.53 and 3240/161706.85 — OFF exceeds old by
   412 B / 929 B (cancel: old 50292.74/115127.94, ON 119784.85, OFF
@@ -1298,6 +1448,143 @@ diagnostics.
   one twin-less shape (paid-only legs with a constant key) is
   STOP-reported as a language decision. Other languages pending, so the
   row stays open.
+  AdaBasic lane l89: retirement implemented but GATED OFF
+  pending forward parity (FAM-1 parity rule, user decision 2026-11-13):
+  `Residual_sc_surface.retirement_enabled = ref false`
+  (src/adabasic/residual_sc_surface.ml:35), so the older routes compile
+  exactly as on main and no `ABAS-SURFACE-RETIRED` fires on any route;
+  re-arming is the controller's one-line parity flip. Rewrites, test
+  conversions and verdict-parity evidence done (LD-A3 below). Other
+  languages pending, so the row stays open.
+  PasCard status 2026-11-13 (lane l88): rule adopted — the locked surface
+  is the one forward form; all tracked older-route programs rewritten or
+  listed (below). 59/163 tracked older-route programs rewritten to the
+  locked surface with verdict-pair agreement in r1; the remaining ~102
+  wait on controller per-program picks (lane l88 report, DECISIONS NEEDED).
+  Row stays OPEN for the other languages and the PasCard rollout.
+  PasCard status 2026-11-14 (lane l88 r2, item 4 complete): the
+  remaining ~102 tracked older-route programs are rewritten on the
+  locked surface with verdict-pair agreement (BASE-vs-HEAD, pinned
+  pluc, default and -O1): pairs-3 55/55, pairs-4 24/24, pairs-5 12/12,
+  pairs-6 7/7 (with documented partial-twin allow_flip rows: value legs
+  the older teaching route refuses with PASC-P5-E022, and the non-64hex
+  authority txid the older route refuses with PASC-P5-E010 — the locked
+  rewrite enforces the full check), pairs-7 4/4. Six programs are
+  listed, not rewritten (no narrowing): CU-019 (mint observation under
+  a spending purpose — older E2330, locked fail-closed), CU-022/024/141/
+  142 (datum-held 32-byte sha digests — cap-5 fail-closed datum rule),
+  canonical_recovery_vault (integer-tag redeemer dispatch — frozen FC05
+  lit-vault path on the older route, locked `case` is constr-only).
+  PasCard status 2026-11-14 (lane l88 r3): retirement stays OFF on the
+  branch per Addendum 4 + UPDATE (no twin-less retirement; cost cap with
+  checks off) — older routes compile as on main; the 6 listed programs
+  are STOP rows under DECISIONS NEEDED in the lane r3 report.
+  PasCard status 2026-11-14 (lane l88 r4, controller rulings 2026-11-14):
+  STOP-1..5 (CU-019, CU-022, CU-024, CU-141, CU-142) are refused on the
+  older route at compile time (PASC-E2330 / PASC-P5-E022, no artifact),
+  so they need no twin and do not block retirement; the locked surface
+  keeps today's fail-closed behaviour (cap-4 mint-under-spending rejects
+  every context, cap-5 fail-closed datum digest — both pinned in
+  test/pascard; the cap-5 and E2330 rules are unchanged). STOP-6
+  (canonical_recovery_vault) is closed by capability 12 (integer-tag
+  case arms, same verdicts by construction): the vault is rewritten on
+  the locked surface with a 21-context verdict-kind battery agreeing at
+  default and -O1 (lane l88 r4 report). Retirement still OFF pending the
+  cost-cap round.
+  PasCard status 2026-11-15 (lane l88 r6, ADDENDUM 5 decided-check
+  allowance, user decision 2026-11-15): per-pair twin(ledger-context
+  off)-old breakdown measured in witness bytes and lovelace at default
+  and -O1, every byte attributed to a named decided check or `uncaused`
+  (table T/l88-pascard/r6/allowance.tsv; probes: same-program
+  check-class toggles, artifact-subterm FAM-2 surgery with accept-row
+  verification, leg drops; old-side verdict probes plus BASE refusal
+  probes). PASS (residue fully covered by the measured eligible cost):
+  CU-170 (+310/+4238B; enforced value legs x5, 607/5201B, old refuses
+  E022), CU-172 (+732/+1670B; legs x2, 918/2083B), CU-174 (+814/+3212B;
+  legs x4, 1059/4160B), CU-175 (+1286/+3407B; legs x4, 1531/4160B),
+  CU-182 (+732/+1670B; legs x2, 918/2083B), CU-205 (+830/+1693B; legs
+  x2, 976/2047B), CU-201 (+29B, O1 holds; authority leg as-spelled with
+  short txid, 183/372B, old refuses E010). Eligible rules: FAM-2 key
+  checks (old accepts short-key datum while the twin rejects —
+  verdict-proven skip; CU-117/vault 29B over 3 length-28 sites) and
+  enforced legs absent from the baseline (Class B; E022/E010-verified).
+  Purpose, datum/redeemer shape and overflow gates duplicate old-route
+  gates (old enforces each — verdict-proven on purpose-swap, tag-5
+  datum and fielded redeemer — so those twin costs are excluded). STOP
+  with uncaused residue (no safe shrink; the r5 lowering attempt
+  reverted byte-identical): CU-053 (+15B default, O1 holds; FAM-2
+  sites 0), canonical_claim_v2 (+38/+119B; const key, FAM-2 0), CU-117
+  (+103/+688B; FAM-2 29B eligible, U 74B), vault (+103/+684B; FAM-2 29B
+  eligible, U 74B). STOP-1..5 (CU-019, CU-022, CU-024, CU-141, CU-142)
+  stand as in r4: refused on the older route at compile time, no twin,
+  non-blocking per the controller ruling 2026-11-14. The cap-12 vault
+  (canonical_recovery_vault) stands rewritten with the 21-context
+  battery agreeing (r4); the FC05 vault pair row above is the
+  family-contract vault unit. Retirement stays OFF: 4 of 11 pairs carry
+  uncaused residue, so the item-3 conversion condition fails.
+  PasCard status 2026-11-15 (lane l88 r8, blockers B1+B2): the six
+  locked value legs honor the fail continuation under connectives
+  (verdict sites route to fail; malformed/overflow/negative-minimum/
+  duplicate entries stay located rejects; purpose-gate failure is
+  leg-false under connectives), and quoted strings are refused in key
+  slots (PASC-P5-E005 naming PaymentKeyHash('hex')). No-cast locked
+  programs are R2 (any purpose) while flat older-route programs
+  default to spending; the sha256 twin pair is purpose-faithful (the
+  flat twin declares `purpose spending`, matching the locked
+  SpendingScript casts). Malformed-key/arity rows are pinned in the
+  committed suites (m26 hex-const E002, B2 E005 refusal cells, leg
+  arity/kind E008 cells) rather than the shared pair files.
+  PasCard status 2026-11-17 (lane l88 r9, Fable review REVISE): the r9
+  retirement (gate + nongoal conformance, ~330 converted cases) is
+  twin-less for older-route capabilities with no locked spelling
+  (output-datum `.Tag` reads, `Redeemer.Tag` operand, two-sha256
+  conjunction, duplicate-type E2502, gov/rewarding guards, validity
+  upper bounds, asset/token legs, menhir narrowing/redeemer-key/infix
+  arithmetic) and deleted value assertions for four of them; the
+  two-sha256 shape crashed the locked compiler
+  (`A4G-E-UNGATED-CONTEXT`, fixed in r10). The r9 "all fees fall" claim
+  is corrected: at default with ledger-context OFF the twin fee rises
+  for CU-117/vault by the FAM-2 allowance (39370.29 -> 39611.84 and
+  38975.15 -> 39204.45 lovelace). Retirement DISARMED in r10
+  (re-arm only at full twin parity); rows 1/2/4 value assertions
+  restored on the older route; twins 1-6 landed (Tag, two-sha256,
+  CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly,
+  SpendsAssetAtLeast). OPEN: twins 7-15, ADDENDUM 6(3) purpose-cast
+  refusal, 6(2) -O1 prepass removal + map re-pin revert, 6(1) re-baseline
+  vs MAIN artifacts, remaining retire-pin conversions, final batteries
+  and family gates.
+  PasCard status 2026-11-18 (lane l88 r10): twins 7-15 landed with
+  verdict agreement default AND -O1 and cost caps (default all held;
+  -O1 OPEN for twins 3, 9, 13, 14-upper and 15b-dyn, pending the 6(1)
+  re-baseline). ADDENDUM 6(3) LANDED: purpose-bound legs without the
+  matching cast are located `PASC-EP-E008` (runtime leg-false path
+  removed; explicit-key mint legs stay purpose-free). ADDENDUM 6(2)
+  LANDED: PasCard-only -O1 prepass removed, nine map re-pins reverted
+  to full-map pins; caps met by lowering (unused-TxInfo skip, redundant
+  fragment-guard skip). MintLock fixed: the sha256 fragment declares
+  the envelope purpose (Minting under a Minting cast) instead of
+  hardcoded Spending. OPEN: 6(1) MAIN-baseline campaign for the -O1
+  caps, remaining retire-pin conversions (~50 cells), twin-9 datum -O1
+  mem (+21 words), final 102-pair/B1/B2/STOP/full test-pascard +
+  test-family gates, DONE report.
+  Update 2026-11-18 (lane l88 r10, HEAD 52a69f6e3):
+  retire-pin conversions COMPLETE (zero call sites; full `test/pascard`
+  gate DUNE-EXIT=0 over 96 suites, `test/family` gate DUNE-EXIT=0);
+  twin-9 -O1 cap HOLDS (SI-tag skip; exclusive re-measure
+  off=29599160/115660 vs MAIN 30563114/117973); MintLock twin battery
+  NEW — default and -O1 caps both HOLD (old numbers reproduce the
+  MAIN baseline to the digit; the session-8 default OPEN measured the
+  ledger-ON artifact); 102-pair battery ALL-AGREE (pairs-3/4/5/7,
+  refusals; pairs-6 flip set byte-identical to baseline); B1 33/33.
+  STOP re-measured on the final tree: def rows PASS (CU-53 much
+  better; CU-117/vault PASS caused-only as in r9; cc2 PASS), O1 rows
+  CU-53/cc2 PASS but CU-117 O1 (+531) and vault O1 (+528) OVER —
+  regression from the controller-ordered 6(2) prepass removal, not yet
+  offset by lowering on those corpus programs; binding 6(1) twin-vs-
+  MAIN caps all hold. Retirement still DISARMED. OPEN: STOP O1
+  lowering for CU-117/vault, BL-1 locked twins for the remaining
+  twin-less rows, family gate targets, DONE report.
+
 - **FAM-2** — shared identity-literal discipline: validated `pkh("hex")`
   everywhere; free identifiers/atoms never denote key hashes. Rationale:
   breaking (outlaws today's bare-identifier PKHs and teaching atoms).
@@ -1555,8 +1842,33 @@ diagnostics.
   Rationale: new forward-surface coverage, not a regression.
 - **LD-P2 / LD-P4** — merge PasCard type sections; promote OX-E10 subranges
   to canonical. Rationale: breaking grammar changes (same work).
+  PasCard status 2026-11-13 (lane l88): done on the locked surface, which
+  is the only forward form — one const/type/var section set, inclusive
+  subranges; the older routes that kept `set of` and one-line record forms
+  retire (FAM-1), and every rewritten program carries a single section set.
+  DONE (lane l88): the locked surface enforces a single section set and
+  inclusive subranges; `set of` sources retire at the product route with
+  PASC-SURFACE-RETIRED, pinned in test_forward_set_decl.ml (bridge E004
+  kept, product pins retired, forward threshold is the locked FC03 port)
+  and test_named_not_set.ml; docs in USAGE.md, examples/pascard/README.md
+  and docs/family-site/pascard.html describe only the locked form
+  (commits f416c3665, 518f9f3e4, 73bee6f71). Remaining older-route sources
+  are tracked by the FAM-1 rollout, not this row.
 - **LD-P3** — deprecate bare-label atoms (silent identity forgery).
   Rationale: breaking (FAM-2 prerequisite).
+  PasCard status 2026-11-13 (lane l88): done on the locked surface —
+  key slots take only `PaymentKeyHash('hex')` (bare labels, plain strings
+  and 56-hex-in-quotes are located errors); the older routes that honored
+  them retire (FAM-1). Verdict evidence: a 3-byte bare-label key accepted
+  by the old route is refused by the locked checked cast.
+  DONE (lane l88): locked key slots take only `PaymentKeyHash('hex')`,
+  declared consts, datum fields — bare labels refuse with PASC-EP-E008,
+  plain strings and bare hex with PASC-EP-E002, pinned in
+  test_undeclared_ident_atoms.ml (7 locked positions + 16 retired-route
+  retirement pins, 23/23) and test_approved_public_routes.ml (typed
+  constructor needle); FC07 pluc probe proves non-28-byte signatories are
+  malformed rejects with no length-cap change (commits c9798700b,
+  6f5b85740, 67e89cbe2).
 - **LD-A2** — move `ABAS-E2401`-class "no supported lowering" refusals to
   check time with a span. Rationale: behavioral (check-time contract).
   DONE (AdaBasic lane l89, `6fa7cf3b9`): `Basic_purpose_read.refuse_unlowered`

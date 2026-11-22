@@ -81,6 +81,7 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
 
 Lane uncertainties for the reviewer: Purpose: the lib module declares no validator, so "the source's actual script purpose" has no literal answer; spending follows the wrapper family's documented use and the CU-084 twin precedent; a minting reading (dependent script, :4-6) is defensible — sibling-language lanes may disagree; controller reconciles. Parse gate NOT run: the ask forbids parsers/builds/compilers; the body uses only PAS-17 shell-4 route forms, diff-verified byte-identical to accepted CU-084 (:48-54) modulo program name, so it is expected to parse — controller verifies per A5/A6. Whole policy inexpressible, so per PAS-19 review sets the posture; the recorded net relation is fail-open (see limitations). Reviewer stays queued; no self-acceptance.
 
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-086-parameter-validation agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

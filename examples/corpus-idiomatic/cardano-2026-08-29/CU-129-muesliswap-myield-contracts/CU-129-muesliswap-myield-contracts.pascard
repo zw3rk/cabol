@@ -97,14 +97,29 @@ Family CU-129 MuesliSwap mYield contracts: the MYIELD minting policy
 
     License: the corpus record for this row is empty; the work order
     pins license: unknown and the value is recorded exactly as given
-    (W7 user-ruling promotion, disclosed in the lane record). *)
-
-
+    (W7 user-ruling promotion, disclosed in the lane record).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-129-muesliswap-myield-contracts
+    (pinned pluc, default and -O1).
+*)
 program MuesliswapMyieldContracts;
-params Context
-purpose minting
-const owner: PaymentKeyHash = "a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  owner: PaymentKeyHash =
+    PaymentKeyHash('a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274');
+
+var
+  MintScript: PlutusV3.MintingScript;
+
 begin
-  require Context.Tx.SignedBy(owner);
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+
+  require(SignedBy(ctx.TxInfo, owner));
   accept
 end.
