@@ -1172,6 +1172,7 @@ type push_count = {
   mutable copies : int;
   mutable loops : int;
   veto_scope : Cps_ast.term option ref;
+  paste_writes : VarSet.t ref;
 }
 (** Per top-level push: [copies] counts [TValue VUnit] completion
     points where the continuation is spliced (one textual copy each);
@@ -1179,7 +1180,11 @@ type push_count = {
     [veto_scope] carries the nearest enclosing paste-level outer rest
     down the descent: inner loop gates vet against it (same-copy
     rests always observe their own loop's exit; only the outer rest
-    can leak). [None] outside any paste: gates vet their own rest. *)
+    can leak). [None] outside any paste: gates vet their own rest.
+    [paste_writes] carries the value binders dominating the current
+    descent point ([TLet] binders on the path, [TLetCont] parameters
+    around their continuation body; restored on exit): the writes
+    made on the paste path before the loop the gate guards. *)
 
 (** First source line in preorder with a real filename, or 0 for
     fully synthesized terms (e.g. a loop's recursive call). Used for
@@ -1205,7 +1210,7 @@ let rec cont_stats_line term =
 let inherited_scope count after =
   match !(count.veto_scope) with Some t -> t | None -> after
 
-let loop_push_needed ?veto_scope ?(site = "") fixapp after =
+let loop_push_needed ?veto_scope ?(site = "") ?(paste = VarSet.empty) fixapp after =
   contains_marker after
   ||
   (* B2 (lane 41 r7): a halt (GOBACK/ACCEPT) in a loop application's
@@ -1285,41 +1290,73 @@ let loop_push_needed ?veto_scope ?(site = "") fixapp after =
      subterm the cover is checked on: prefix sites (loop in the
      pasted head) check the outer rest (the same-copy rest is
      always safe); everywhere else the pushed term itself. *)
-  shared
-  &&
   let scope = match veto_scope with Some t -> t | None -> after in
   let counters = undeclared_drivers fixapp in
   let counter_base v =
     List.exists (fun c -> base_var_name c = base_var_name v) counters
   in
   let shared_noncounter = shared_by (fun b -> not (counter_base b)) in
-  (shared_noncounter
-  ||
-  (* Cover veto: a rest reading a loop-local counter unsafely for
-     this loop ([has_unsafe_counter_read]: uncovered, or covered
-     only by a non-copy loop) denotes the outer store or nothing,
-     not the exit value. Prefix/tail sites (the loop sits in the
-     pasted head [e], so the same-copy rest is always safe) check
-     the outer rest; everywhere else the pushed term itself. *)
-  (match counters with
-  | [] -> true
-  | _ ->
-      let unsafe = has_unsafe_counter_read fixapp counters scope in
-      (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
-      | Some "1" ->
-          let buf = Buffer.create 257 in
-          let fmt = Format.formatter_of_buffer buf in
-          (try Cps_pp.pp_term fmt scope
-           with _ -> Format.pp_print_string fmt "<pp-fail>");
-          Format.pp_print_flush fmt ();
-          let txt = Buffer.contents buf in
-          let head = String.sub txt 0 (min 250 (String.length txt)) in
-          Printf.eprintf "VETO site=%s counters=[%s] unsafe=%b scope=%s\n%!"
-            site
-            (String.concat "," counters)
-            unsafe head
-      | _ -> ());
-      not unsafe))
+  (* Lane 86 r20 (B1+B4): writes made on the paste path before the
+     loop — the enclosing spine's bindings above the loop application
+     (the caller's [~paste] set), not only variables the loop itself
+     binds. When the rest reads such a write, leaving the rest
+     outside drops it (the paste is bound to an ignore binder), so
+     the rest belongs in the loop's exits, where the spine bindings
+     are in scope. A rest reading such a write through a non-counter
+     name pushes unconditionally; a counter-only match goes through
+     the same cover veto as a loop-bound counter read. *)
+  let paste_shared =
+    VarSet.exists
+      (fun v ->
+        VarSet.exists
+          (fun b -> base_var_name b = base_var_name v)
+          paste)
+      free
+  in
+  let paste_shared_noncounter =
+    VarSet.exists
+      (fun v ->
+        VarSet.exists
+          (fun b ->
+            base_var_name b = base_var_name v && not (counter_base b))
+          paste)
+      free
+  in
+  let veto_ok =
+    lazy
+      (shared_noncounter
+      ||
+      (* Cover veto: a rest reading a loop-local counter unsafely for
+         this loop ([has_unsafe_counter_read]: uncovered, or covered
+         only by a non-copy loop) denotes the outer store or nothing,
+         not the exit value. Prefix/tail sites (the loop sits in the
+         pasted head [e], so the same-copy rest is always safe) check
+         the outer rest; everywhere else the pushed term itself. *)
+      (match counters with
+      | [] -> true
+      | _ ->
+          let unsafe = has_unsafe_counter_read fixapp counters scope in
+          (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
+          | Some "1" ->
+              let buf = Buffer.create 257 in
+              let fmt = Format.formatter_of_buffer buf in
+              (try Cps_pp.pp_term fmt scope
+               with _ -> Format.pp_print_string fmt "<pp-fail>");
+              Format.pp_print_flush fmt ();
+              let txt = Buffer.contents buf in
+              let head =
+                String.sub txt 0 (min 250 (String.length txt))
+              in
+              Printf.eprintf
+                "VETO site=%s counters=[%s] unsafe=%b scope=%s\n%!" site
+                (String.concat "," counters)
+                unsafe head
+          | _ -> ());
+          not unsafe))
+  in
+  (shared && Lazy.force veto_ok)
+  || paste_shared_noncounter
+  || (paste_shared && Lazy.force veto_ok)
 
 (** Lane 44: true iff [t] applies one of the listed loop-exit join
     continuations ([TContApp] head) anywhere — bound or not. EXIT
@@ -1498,6 +1535,7 @@ and splice_kernel count ?(force_gate = false) ?(push = false)
                 push
                 || loop_push_needed ~site:"nested"
                      ~veto_scope:(inherited_scope count after)
+                     ~paste:(!(count.paste_writes))
                      e after
               in
               if nested_push then (
@@ -1666,7 +1704,20 @@ and append_tracked count ?(force_gate = false) ?(push = false)
       Fun.protect
         ~finally:(fun () -> count.veto_scope := saved_veto)
         (fun () ->
-        match append_tracked count ~force_gate ~push ~exit_conts ~selfs body after with
+        match
+          ((* Lane 86 r20 (B1+B4): [x] is bound by [e], which runs
+             before [body] — so [x] dominates any loop inside [body]
+             and names a write made on the paste path before it.
+             Record it while descending (restored after, so each
+             gate sees exactly its dominators). *)
+           let saved_paste = !(count.paste_writes) in
+           count.paste_writes := VarSet.add x saved_paste;
+           Fun.protect
+             ~finally:(fun () -> count.paste_writes := saved_paste)
+             (fun () ->
+               append_tracked count ~force_gate ~push ~exit_conts
+                 ~selfs body after))
+        with
         | Some body' -> (
             (* Lane 86 r18 (N2): the descent above strands the exit
                state of a loop buried in [e] — the loop application
@@ -1689,7 +1740,9 @@ and append_tracked count ?(force_gate = false) ?(push = false)
               | Some (self, fixapp)
                 when (not (VarSet.mem x (free_vars VarSet.empty body')))
                      && (force_gate
-                        || loop_push_needed ~site:"tail" ~veto_scope:after fixapp body') -> (
+                        || loop_push_needed ~site:"tail" ~veto_scope:after
+                             ~paste:(tlet_bound e VarSet.empty)
+                             fixapp body') -> (
                   let selfs' = VarSet.add self selfs in
                   match
                     append_tracked count ~force_gate ~push:true ~exit_conts
@@ -1709,7 +1762,9 @@ and append_tracked count ?(force_gate = false) ?(push = false)
                   when (not (VarSet.mem x (free_vars VarSet.empty combined)))
                        && (not (VarSet.mem x1 (free_vars VarSet.empty combined)))
                        && (force_gate
-                          || loop_push_needed ~site:"prefix" ~veto_scope:after fixapp combined)
+                          || loop_push_needed ~site:"prefix" ~veto_scope:after
+                               ~paste:(tlet_bound e1 VarSet.empty)
+                               fixapp combined)
                        -> (
                     let selfs' = VarSet.add self selfs in
                     match
@@ -1744,6 +1799,7 @@ and append_tracked count ?(force_gate = false) ?(push = false)
                 force_gate
                 || loop_push_needed ~site:"looptail"
                      ~veto_scope:(inherited_scope count after)
+                     ~paste:(!(count.paste_writes))
                      e after
               then (
                   let selfs' = VarSet.add self selfs in
@@ -1760,8 +1816,21 @@ and append_tracked count ?(force_gate = false) ?(push = false)
         )
   | TLetCont (k, ps, cont_body, arg) -> (
       match
-        append_tracked count ~force_gate ~push ~exit_conts ~selfs cont_body
-          after
+        ((* Lane 86 r20 (B1+B4): the continuation parameters are bound
+           by the argument's invocation, which runs before the
+           continuation body — so they dominate any loop inside it.
+           Record them while descending (restored after). The argument
+           itself runs in the enclosing scope and sees no addition. *)
+         let saved_paste = !(count.paste_writes) in
+         count.paste_writes :=
+           List.fold_left
+             (fun s p -> VarSet.add p s)
+             saved_paste ps;
+         Fun.protect
+           ~finally:(fun () -> count.paste_writes := saved_paste)
+           (fun () ->
+             append_tracked count ~force_gate ~push ~exit_conts ~selfs
+               cont_body after))
       with
       | Some cont_body' ->
           let t = TLetCont (k, ps, cont_body', arg) in
@@ -1917,7 +1986,7 @@ let thread_rest_join ?(exit_conts = []) s rest =
   (* Merge (lane 42 r6): this sits before the public [append_after_loop_exits]
      wrapper in file order, so it drives the tracked worker directly with a
      fresh statistics count (same tree as the wrapper builds). *)
-  let count = { copies = 0; loops = 0; veto_scope = ref None } in
+  let count = { copies = 0; loops = 0; veto_scope = ref None; paste_writes = ref VarSet.empty } in
   match
     append_tracked count ~force_gate:true ~exit_conts s (TContApp (k, []))
   with
@@ -2566,7 +2635,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
     continuation. *)
 let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
     ?(exit_conts = []) term after =
-  let count = { copies = 0; loops = 0; veto_scope = ref None } in
+  let count = { copies = 0; loops = 0; veto_scope = ref None; paste_writes = ref VarSet.empty } in
   let result = append_tracked count ~force_gate ~exit_conts term after in
   (if cont_stats_enabled () then
      match result with
