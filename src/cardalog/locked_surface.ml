@@ -1589,8 +1589,116 @@ let check_head_range declared name arity head_args body =
            else [])
          head_args)
   in
+  (* F16 (lane 94 r16): positional grounding for aggregate grouping/input
+     variables and negated goals. The lowerer evaluates the body left to
+     right, so a variable the aggregate or negation reads must already be
+     produced by an EARLIER goal: an aggregate over a still-unbound
+     variable ranges over every key instead of the value a later goal
+     fixes, and a negation over one decides emptiness for the wrong
+     binding. The F15 fixpoint above is order-insensitive (it admits
+     `M = K` before its producer), so this walk replays the body in
+     order, grounding only through literals, already-produced variables
+     and call Out positions, exactly like the lowerer. A consumer variable
+     that is still unproduced here is refused ONLY when an earlier `=`
+     links it to another still-unproduced variable: the alias is what
+     would let it reach the consumer looking bound (a free variable with
+     no earlier alias is a fresh enumeration the consumer ranges over
+     correctly, e.g. `count(q(K, _), N), tx_output(K, _)`). Anonymous `_`
+     never counts. This refuses with the span of the aggregate or
+     negation that needs the variable. *)
+  let named_consumer_var = function
+    | Locked_typed.A_var name when not (String.equal name "_") -> Some name
+    | _ -> None
+  in
+  let grounding_before produced_before = function
+    | Locked_typed.A_int _ | Locked_typed.A_string _ | Locked_typed.A_pkh _ -> true
+    | Locked_typed.A_var name -> StringSet.mem name produced_before
+    | Locked_typed.A_atom _ -> false
+  in
+  let rec linked_before links seen name =
+    if List.exists (String.equal name) seen then seen
+    else
+      let seen = name :: seen in
+      List.fold_left
+        (fun seen (left, right) ->
+          if String.equal left name then linked_before links seen right
+          else if String.equal right name then linked_before links seen left
+          else seen)
+        seen links
+  in
+  let check_consumer span kind inner value links produced_before =
+    let inner_vars =
+      match inner with
+      | Locked_typed.G_call { args; _ } -> List.filter_map named_consumer_var args
+      | _ -> []
+    in
+    let inner_vars =
+      match value with
+      | Some (Locked_typed.A_var name) when not (String.equal name "_") ->
+          name :: inner_vars
+      | _ -> inner_vars
+    in
+    List.fold_left
+      (fun result var ->
+        let* () = result in
+        if StringSet.mem var produced_before then Ok ()
+        else
+          let partners =
+            List.filter
+              (fun other -> not (String.equal other var))
+              (linked_before links [] var)
+          in
+          match
+            List.find_opt
+              (fun other -> not (StringSet.mem other produced_before))
+              partners
+          with
+          | None -> Ok ()
+          | Some _ ->
+              Error
+                (err "CLOG-E3009" span
+                   (Printf.sprintf
+                      "%s variable `%s` is not bound before this goal (it is only `=`-aliased to a variable no earlier goal produces; the lowerer evaluates the body left to right, so this %s would run over the still-unbound variable — produce `%s` with a goal before it)"
+                      kind var kind var)))
+      (Ok ()) inner_vars
+  in
+  let rec walk_positional produced_before links = function
+    | [] -> Ok ()
+    | Locked_typed.G_equal { left; right; _ } :: rest ->
+        let produced_before =
+          match (left, right) with
+          | Locked_typed.A_var name, other
+            when name <> "_" && grounding_before produced_before other ->
+              StringSet.add name produced_before
+          | other, Locked_typed.A_var name
+            when name <> "_" && grounding_before produced_before other ->
+              StringSet.add name produced_before
+          | _ -> produced_before
+        in
+        let links =
+          match (left, right) with
+          | Locked_typed.A_var left_name, Locked_typed.A_var right_name
+            when left_name <> "_" && right_name <> "_" ->
+              (left_name, right_name) :: links
+          | _ -> links
+        in
+        walk_positional produced_before links rest
+    | (Locked_typed.G_call _ as goal) :: rest ->
+        walk_positional (base produced_before [ goal ]) links rest
+    | Locked_typed.G_aggregate { inner; value; result; span; _ } :: rest ->
+        let* () = check_consumer span "aggregate" inner value links produced_before in
+        let produced_before =
+          if String.equal result "_" then produced_before
+          else StringSet.add result produced_before
+        in
+        walk_positional produced_before links rest
+    | Locked_typed.G_not { inner; span } :: rest ->
+        let* () = check_consumer span "negation" inner None links produced_before in
+        walk_positional produced_before links rest
+    | Locked_typed.G_compare _ :: rest -> walk_positional produced_before links rest
+  in
   match offenders with
-  | [] -> Ok ()
+  | [] -> walk_positional exempt [] body
   | (var, span) :: _ ->
       let occurrences =
         List.fold_left

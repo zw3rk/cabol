@@ -2141,25 +2141,18 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
             match resolve_binding bound name with None -> true | Some _ -> false)
         | _ -> false
       in
+      (* F16 (lane 94 r16): a both-free `=` refuses here (r14 behaviour):
+         `ground` fails located (`CLOG-E3103`, naming the unbound side)
+         because neither side has a value yet. The r15 alias arm is gone:
+         aliasing let an aggregate or negation run over a still-unbound
+         variable and then read it back through the alias, assigning two
+         goal orders of one clause different verdicts. Goal order stays
+         declarative at check time (the F15 fixpoint in check_head_range
+         admits `M = N, N = 5` whatever the order); at lowering the body
+         runs left to right, so a both-free `=` needs a caller-bound
+         side, and the aggregate/negation positional check names the
+         unbound grouping variable at the consumer. *)
       match (is_free left, is_free right) with
-      | true, true -> (
-          (* F15 (lane 94 r15): two unbound variables alias instead of
-             refusing: record the second at the first's root (a no-op
-             when both already share a root, e.g. `M = K, K = M`), so a
-             later grounded goal grounds the shared slot through the
-             existing alias chase (`resolve_binding`/`root_of`). Goal
-             order stays declarative: `M = K, K = N, N = 5` lowers like
-             `N = 5, K = N, M = K`. Only fires where the old code
-             refused, so previously-compiling programs are unchanged;
-             a rep mismatch is still caught when the slot grounds
-             (`unify_var`). *)
-          match (left, right) with
-          | T.A_var left_name, T.A_var right_name -> (
-              let left_root = root_of bound left_name in
-              let right_root = root_of bound right_name in
-              if String.equal left_root right_root then k bound
-              else k (StringMap.add right_root (Alias left_root) bound))
-          | _ -> assert false)
       | true, _ -> (
           let* rep, term = ground right in
           out_unify scope ~mode span loc bound left rep term k)
