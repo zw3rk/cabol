@@ -287,6 +287,40 @@ h(X) :- tx_output(P, _), X = Y.
 |}
     ^ go_count "count(h(_), N), N >= 1")
 
+(* F13 (review r12, lane 94 r14): `=` grounds an Out head variable
+   against an In-declared head variable, which is bound at clause
+   entry (every call site must pass a bound value: `CLOG-E3009`
+   refuses `_` and unbound actuals). `alias(N, M) :- M = N.` with `N`
+   In compiles on HEAD as it does on main; the r13 `X = Y`
+   both-free refusal is unchanged. *)
+let in_alias_ok clause =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, in).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+|}
+    ^ clause ^ "\n"
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* p09: the In variable grounds the Out variable on the right. *)
+let test_in_head_alias_right_ok _ =
+  in_alias_ok "alias(N, M) :- M = N."
+
+(* p10: sides swapped — the In variable grounds on the left. *)
+let test_in_head_alias_left_ok _ =
+  in_alias_ok "alias(N, M) :- N = M."
+
+(* p20: the In variable grounds through a chain local. *)
+let test_in_head_alias_chain_ok _ =
+  in_alias_ok "alias(N, M) :- K = N, M = K."
+
+(* p15: the produced variable is tested afterwards. *)
+let test_in_head_alias_use_ok _ =
+  in_alias_ok "alias(N, M) :- M = N, M >= 0."
+
 (* F12 (user decision 6(6)): the bodyless-equality suggestion now
    compiles as suggested — the `=` goal it names shipped with lane 91.
    This is the `r3_repeat` shape with the suggestion applied: the
@@ -335,6 +369,10 @@ let suite =
       "aggregate binds ok" >:: test_aggregate_binds_ok;
       "equal binds ok" >:: test_equal_binds_ok;
       "equal both free refused" >:: test_equal_both_free_refused;
+      "in head alias right ok" >:: test_in_head_alias_right_ok;
+      "in head alias left ok" >:: test_in_head_alias_left_ok;
+      "in head alias chain ok" >:: test_in_head_alias_chain_ok;
+      "in head alias use ok" >:: test_in_head_alias_use_ok;
       "equal suggestion compiles" >:: test_equal_suggestion_compiles;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;

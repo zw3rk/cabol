@@ -988,6 +988,30 @@ let r4_big_le1_matrix =
     ("fail-first", ctx_big_fail_first, Reject);
     ("none-fail", ctx_two_payees, Reject) ]
 
+(* {2 Lane 94 r14 F13 cells} *)
+
+(* F13 (review r12): `=` grounds an Out head variable against an
+   In-declared (caller-supplied) head variable. p09 shape and three
+   variants (In on the left, In through a chain local, produced then
+   tested): accept on one 5-lovelace output, reject on the `B >= 6`
+   twin and on no outputs. Runs at default and -O1 with the pinned
+   pluc. *)
+let r14_in_head_alias clause test =
+  probe_module "r14_in_head_alias"
+    (":- predicate(alias/2).\n\
+      :- argument(alias/2, 1, integer, in).\n\
+      :- argument(alias/2, 2, integer, out).\n\
+      :- determinism(alias/2, semidet).\n\
+      " ^ clause ^ "\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(_, A), alias(A, B), "
+    ^ test ^ ".\n")
+
+let r14_in_head_alias_matrix =
+  [ ("one-output", ctx_one_output, Accept); ("no-outputs", ctx_outputs [], Reject) ]
+
+let r14_in_head_alias_reject6_matrix =
+  [ ("one-output", ctx_one_output, Reject); ("no-outputs", ctx_outputs [], Reject) ]
+
 (* F6 fact-only twin: t(W) and r(W, 1) are single-clause helpers; the
    int_add twin forces the runtime fold. With only r(3, 1) the failing
    rows come first, with only r(2, 1) a failing row comes after a
@@ -1559,6 +1583,14 @@ let () =
                run_cell_raw "r13-equal-callsite-exact-2" (r13_equal_callsite "N >= 2, N <= 2") (context_of_sigs []) Accept);
              ("r13/equal-callsite/reject-3") >:: (fun _ ->
                run_cell_raw "r13-equal-callsite-reject-3" (r13_equal_callsite "N >= 3") (context_of_sigs []) Reject);
+             ("r14/in-head-alias/matrix") >:: (fun _ ->
+               run_matrix_raw "r14-in-head-alias" (r14_in_head_alias "alias(N, M) :- M = N." "B >= 1") r14_in_head_alias_matrix);
+             ("r14/in-head-alias/reject-6-matrix") >:: (fun _ ->
+               run_matrix_raw "r14-in-head-alias-reject-6" (r14_in_head_alias "alias(N, M) :- M = N." "B >= 6") r14_in_head_alias_reject6_matrix);
+             ("r14/in-head-alias-left/matrix") >:: (fun _ ->
+               run_matrix_raw "r14-in-head-alias-left" (r14_in_head_alias "alias(N, M) :- N = M." "B >= 1") r14_in_head_alias_matrix);
+             ("r14/in-head-alias-chain/matrix") >:: (fun _ ->
+               run_matrix_raw "r14-in-head-alias-chain" (r14_in_head_alias "alias(N, M) :- K = N, M = K." "B >= 1") r14_in_head_alias_matrix);
              ("r3/derived-paid/exact-1-matrix") >:: (fun _ ->
                run_matrix_raw "r3-derived-paid-exact-1" (r3_derived_paid "N >= 1, N <= 1") r3_derived_paid_exact1_matrix);
              ("r3/derived-paid/ge-2-matrix") >:: (fun _ ->
