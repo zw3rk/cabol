@@ -67,3 +67,5 @@
 ## Lane 90 r18 provenance
 
 - 2026-11-22 (lane l90-r18-cu-201-karda): locked rewrite — anyValidator with the Minting purpose cast (FC04 one-shot port shape); both NFT1 and NFT2 legs as code. Route: `dune exec karda -- check` exit 0 (was exit 1, `karda vector: empty`). Pinned-pluc verdict table T/l90-karda/r18/verdict_cu201.py: 1 accept + 8 business rejects + 5 purpose rejects + 12 ScriptInfo mutants + 5 envelope rows, default and -O1, FAILS = 0. Placeholder `"abc123"` denotes ASCII bytes (measured); KARD-E2800 makes the hex reading unspellable.
+
+- 2026-11-22 (lane l90-r20, review r18 B2): r18 rewrite WITHDRAWN -- the ASCII literal denotes different bytes than the source `#abc123` (ab c1 23); paired contexts confirm the ASCII rewrite accepts where the source rejects and rejects where the source accepts. Unit is now a recorded gap: source bytes attempted as hex escapes, refused with located KARD-E2800 at 65:37 (compile default, -O1, and check all exit 1, no artifact). Corrected probe T/l90-karda/r20/verdict_cu201.py pins the refusal.
