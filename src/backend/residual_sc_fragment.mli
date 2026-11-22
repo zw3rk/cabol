@@ -889,7 +889,10 @@ val with_redeemer_value :
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
-(** Bind field [index] of a record redeemer, decoded at [element]. *)
+(** Bind field [index] of a record redeemer, decoded at [element].
+    When [~d2_checks] the tail walk, the head and the element kind are
+    proven/probed before their builtins (same contract as
+    {!with_datum_field_in_decoded_d2}); at default the raw steps stand. *)
 val with_redeemer_field :
   purpose:guard_purpose ->
   scope:scope ->
@@ -898,6 +901,7 @@ val with_redeemer_field :
   element:datum_element ->
   site:site ->
   reject:string ->
+  d2_checks:bool ->
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 
@@ -909,13 +913,17 @@ val with_redeemer_field :
     {!with_redeemer_field}'s at the same scope/site/index. This is the
     redeemer analogue of {!with_datum_field_in_decoded}: the element decode
     matches {!with_redeemer_field}, so moving a read here changes cost, not
-    checks. *)
+    checks. When [~d2_checks] the retained field's kind is probed before
+    its unwrap; the tail/head walk needs no proofs there because the
+    dispatch already null-proved the exact arity walk of the same redeemer
+    value. *)
 val with_redeemer_field_in_context :
   context:decoded_context ->
   index:int ->
   element:datum_element ->
   site:site ->
   reject:string ->
+  d2_checks:bool ->
   body:(string -> (fragment, error) result) ->
   (fragment, error) result
 

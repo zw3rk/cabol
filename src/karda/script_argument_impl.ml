@@ -1341,6 +1341,7 @@ and compile_after_checks_with ?requested_optimization ~path ~get:_ ~field_public
              ~element:(datum_element field.element)
              ~site:(field_site "redeemer" field)
              ~reject:(Printf.sprintf "karda: redeemer field `%s` is unreadable" field.name)
+             ~d2_checks:false
              ~body:(fun _ -> Ok (bind_redeemer (index + 1) inner)))
   in
   let fragment = bind_redeemer 0 (bind_datum 0 after_bound) in

@@ -650,6 +650,7 @@ let lower_arm operands ~scope ?(d2_checks = false) ~datum_binders
                 (Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending
                    ~scope ~context_var:"ctx" ~index ~element ~site
                    ~reject:"AdaBasic CONTEXT redeemer field unreadable"
+                   ~d2_checks
                    ~body:(fun _ -> Ok inner)))
     in
     bind_fields datum_binders ordered
@@ -726,7 +727,7 @@ let lower_arm_in_context operands ~scope ?(d2_checks = false) ~datum_binders
             let* rest_fragment = wrap inner rest in
             Fragment.with_redeemer_field_in_context ~context ~index ~element
               ~site ~reject:"AdaBasic CONTEXT redeemer field unreadable"
-              ~body:(fun _ -> Ok rest_fragment)
+              ~d2_checks ~body:(fun _ -> Ok rest_fragment)
       in
       wrap legs_fragment field_specs)
 

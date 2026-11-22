@@ -4965,9 +4965,13 @@ let with_redeemer_value ~purpose ~scope ~context_var ~element ~site ~reject
            guard_reject = reject; guard_purpose = purpose;
            map_generated_names = false })
 
-(** Bind field [index] of a record redeemer, decoded at [element]. *)
+(** Bind field [index] of a record redeemer, decoded at [element].
+    D2: like {!with_datum_field_in_decoded_d2}, the tail walk, the head
+    and the element kind are proven/probed when [d2_checks] (lane 99
+    r13, review r12 N1: the fc06port Claim arm reads its preimage
+    through this standalone helper, not the in-context one). *)
 let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
-    ~reject ~body =
+    ~reject ~d2_checks ~body =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -5000,20 +5004,46 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
         error ~code:"A4G-E-REDEEMER-BINDER"
           "redeemer binder name disagreed with the reserved name"
     in
-    let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
+    let* to_field =
+      if d2_checks then
+        tails_checked b site ~label:"redeemer_field" ~reject
+          ~from_var:r_fields ~n:index ~k:field_list_k
+      else tails b site ~from_var:r_fields ~n:index ~k:field_list_k
+    in
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
+    in
+    (* D2: the field kind probe drops at default/O3 (the unwrap faults)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4. *)
+    let want =
+      match element with Datum_int -> 3 | Datum_bytes -> 4
+    in
+    let unwrap =
+      Cps_builder.prim sp decode [ v sp field_data ] value_k
+    in
+    let* unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"redeemer_field" ~value:field_data ~want
+          ~reject unwrap
+      else Ok unwrap
+    in
+    let head =
+      Cps_builder.letcont sp field_data_k [ field_data ]
+        (Cps_builder.letcont sp value_k [ value_name ] success.body
+           unwrap_checked)
+        (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k)
+    in
+    let* head_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"redeemer_field" ~xs:field_list ~reject:reject
+          head
+      else Ok head
     in
     let body_term =
       wrap
         (Cps_builder.letcont sp r_uc_k [ r_pair ]
            (Cps_builder.letcont sp r_snd_k [ r_fields ]
-              (Cps_builder.letcont sp field_list_k [ field_list ]
-                 (Cps_builder.letcont sp field_data_k [ field_data ]
-                    (Cps_builder.letcont sp value_k [ value_name ] success.body
-                       (Cps_builder.prim sp decode [ v sp field_data ] value_k))
-                    (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
-                       field_data_k))
+              (Cps_builder.letcont sp field_list_k [ field_list ] head_checked
                  to_field)
               (Cps_builder.prim sp C.PSndPair [ v sp r_pair ] r_snd_k))
            (Cps_builder.prim sp C.PUnConstrData [ v sp raw ] r_uc_k))
@@ -5046,7 +5076,7 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
     [Datum_int]/[Datum_bytes] projection {!with_redeemer_field} performs,
     so moving a read to this entry point changes cost, not checks. *)
 let with_redeemer_field_in_context ~(context : decoded_context) ~index
-    ~element ~site ~reject ~body =
+    ~element ~site ~reject ~d2_checks ~body =
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
   if index < 0 then
@@ -5083,13 +5113,33 @@ let with_redeemer_field_in_context ~(context : decoded_context) ~index
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
     in
+    (* D2: the field kind probe drops at default/O3 (the unwrap faults)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4.
+       Lane 99 r13 (review r12 N1): no tail/head proofs here — the
+       dispatch that selects this arm
+       ({!dispatch_redeemer_constr_in_context_d2}) has already
+       null-proven the exact arity walk of the same redeemer value when
+       [d2_checks], so re-walking [index < arity] tails and the head
+       cannot fault; only the element kind unwrap needs its probe. *)
+    let want =
+      match element with Datum_int -> 3 | Datum_bytes -> 4
+    in
+    let unwrap =
+      Cps_builder.prim sp decode [ v sp field_data ] value_k
+    in
+    let* unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"redeemer_field" ~value:field_data ~want
+          ~reject unwrap
+      else Ok unwrap
+    in
     let project =
       Cps_builder.letcont sp r_uc_k [ r_pair ]
         (Cps_builder.letcont sp r_snd_k [ r_fields ]
            (Cps_builder.letcont sp field_list_k [ field_list ]
               (Cps_builder.letcont sp field_data_k [ field_data ]
                  (Cps_builder.letcont sp value_k [ value_name ] success.body
-                    (Cps_builder.prim sp decode [ v sp field_data ] value_k))
+                    unwrap_checked)
                  (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
                     field_data_k))
               to_field)
@@ -7020,12 +7070,6 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
      fields, tag 0 or tag 1. Any other shape is this walk's explicit
      reject. On a CBOR-decoded ledger context the tag is non-negative,
      so [tag < 2] is exactly those two. *)
-  let nested items leaf =
-    List.fold_right
-      (fun (k, xs, producer) body ->
-        Cps_builder.letcont sp k xs body producer)
-      items leaf
-  in
   (* Effective lower bound join.  Vesting-style policies accept when
      [deadline <= eff].  Refund policies that say "after" use the strict
      [deadline < eff] form.  Single deadline compare: the bound is chosen
@@ -7092,27 +7136,55 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
            i sp 0; i sp 1; i sp 2; i sp 3; i sp 4; i sp 5 ]
          closure_kind_k)
   in
-  (* after the Finite check: unwrap the POSIXTime and decode the closure. *)
+  (* after the Finite check: unwrap the POSIXTime and decode the closure.
+     Lane 99 r13 (review r12 N1): the closure tail and the finite value
+     are null-proven / kind-probed when [d2_checks], so a lower bound of
+     [Constr 0 [ext]] (no closure tail) or a non-integer finite value
+     rejects by name instead of faulting headList/unIData. At
+     default/O3 the raw steps stand. The [tailList] of [lb_fields] needs
+     no proof: the lower-bound null proof below already establishes
+     [lb_fields] non-empty on every path reaching it. *)
+  let closure_data_step =
+    Cps_builder.letcont sp closure_data_k [ closure_data ] closure_kind_check
+      (Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
+         closure_data_k)
+  in
+  let* closure_data_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_closure_tail" ~xs:closure_tail
+        ~reject closure_data_step
+    else Ok closure_data_step
+  in
+  let closure_tail_step =
+    Cps_builder.letcont sp closure_tail_k [ closure_tail ]
+      closure_data_checked
+      (Cps_builder.prim sp C.PTailList [ v sp lb_fields ] closure_tail_k)
+  in
+  let lower_step =
+    Cps_builder.letcont sp names.validity_lower_k [ lower ]
+      closure_tail_step
+      (Cps_builder.prim sp C.PUnIData [ v sp finite_val ]
+         names.validity_lower_k)
+  in
+  let* lower_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"valid_range_finite" ~value:finite_val
+        ~want:3 ~reject lower_step
+    else Ok lower_step
+  in
+  let finite_val_step =
+    Cps_builder.letcont sp finite_val_k [ finite_val ] lower_checked
+      (Cps_builder.prim sp C.PHeadList [ v sp ext_fields ] finite_val_k)
+  in
+  let* finite_val_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_ext_fields" ~xs:ext_fields
+        ~reject finite_val_step
+    else Ok finite_val_step
+  in
   let finite_body =
-    nested
-      [ ( ext_snd_k,
-          [ ext_fields ],
-          Cps_builder.prim sp C.PSndPair [ v sp ext_pair ] ext_snd_k );
-        ( finite_val_k,
-          [ finite_val ],
-          Cps_builder.prim sp C.PHeadList [ v sp ext_fields ] finite_val_k );
-        ( names.validity_lower_k,
-          [ lower ],
-          Cps_builder.prim sp C.PUnIData [ v sp finite_val ]
-            names.validity_lower_k );
-        ( closure_tail_k,
-          [ closure_tail ],
-          Cps_builder.prim sp C.PTailList [ v sp lb_fields ] closure_tail_k );
-        ( closure_data_k,
-          [ closure_data ],
-          Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
-            closure_data_k ) ]
-      closure_kind_check
+    Cps_builder.letcont sp ext_snd_k [ ext_fields ] finite_val_checked
+      (Cps_builder.prim sp C.PSndPair [ v sp ext_pair ] ext_snd_k)
   in
   let ext_check_body =
     Cps_builder.letcont sp ext_finite_k [ ext_finite ]
@@ -7120,26 +7192,40 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq [ v sp ext_tag; i sp 1 ] ext_finite_k)
   in
+  (* Lane 99 r13 (review r12 N1): the lower-bound fields are
+     null-proven and the extended bound is kind-probed when [d2_checks],
+     so [Constr 0 []] (no extended bound) and a non-Constr extended
+     bound reject by name instead of faulting headList/unConstrData.
+     At default/O3 the raw steps stand. *)
+  let ext_tag_step =
+    Cps_builder.letcont sp ext_tag_k [ ext_tag ] ext_check_body
+      (Cps_builder.prim sp C.PFstPair [ v sp ext_pair ] ext_tag_k)
+  in
+  let ext_uc_step =
+    Cps_builder.letcont sp ext_uc_k [ ext_pair ] ext_tag_step
+      (Cps_builder.prim sp C.PUnConstrData [ v sp ext_data ] ext_uc_k)
+  in
+  let* ext_uc_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"valid_range_ext" ~value:ext_data ~want:0
+        ~reject ext_uc_step
+    else Ok ext_uc_step
+  in
+  let ext_data_step =
+    Cps_builder.letcont sp ext_data_k [ ext_data ] ext_uc_checked
+      (Cps_builder.prim sp C.PHeadList [ v sp lb_fields ] ext_data_k)
+  in
+  let* ext_data_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_lb" ~xs:lb_fields ~reject
+        ext_data_step
+    else Ok ext_data_step
+  in
   let bound_check_body =
     Cps_builder.letcont sp lb_tag_equal_k [ lb_tag_equal ]
       (Cps_builder.if_ sp (v sp lb_tag_equal)
-         (nested
-            [ ( lb_snd_k,
-                [ lb_fields ],
-                Cps_builder.prim sp C.PSndPair [ v sp lb_pair ] lb_snd_k );
-              ( ext_data_k,
-                [ ext_data ],
-                Cps_builder.prim sp C.PHeadList [ v sp lb_fields ]
-                  ext_data_k );
-              ( ext_uc_k,
-                [ ext_pair ],
-                Cps_builder.prim sp C.PUnConstrData [ v sp ext_data ]
-                  ext_uc_k );
-              ( ext_tag_k,
-                [ ext_tag ],
-                Cps_builder.prim sp C.PFstPair [ v sp ext_pair ] ext_tag_k )
-              ]
-            ext_check_body)
+         (Cps_builder.letcont sp lb_snd_k [ lb_fields ] ext_data_checked
+            (Cps_builder.prim sp C.PSndPair [ v sp lb_pair ] lb_snd_k))
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq [ v sp lb_tag; i sp 0 ] lb_tag_equal_k)
   in
@@ -7182,14 +7268,14 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
     Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ] tail2_checked
       (Cps_builder.prim sp C.PTailList [ v sp range_fields ] arity_tail1_k)
   in
-  let* tail1_checked =
-    if d2_checks then
-      d2_nonempty b sp ~label:"valid_range_tail1" ~xs:range_fields
-        ~reject tail1_step
-    else Ok tail1_step
-  in
+  (* Lane 99 r13 (review r12 N2): the tail1 null proof duplicated the
+     head proof on the same variable ([range_fields]): the removed proof
+     ran only through the head proof's else branch, where [range_fields]
+     is already non-empty, so it could never fire and [tailList] on a
+     non-empty list cannot fault. The remaining head proof dominates the
+     removed one on every path; the raw step stands. *)
   let head_step =
-    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_checked
+    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_step
       (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k)
   in
   let* head_checked =
@@ -8353,32 +8439,62 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
          [ v sp addr_data ] addr_pair_k)
   in
   (* TxOut = Constr 0 [Address, Value, ...]: a wrong-tag TxOut Constr is
-     not a TxOut and errors (fail closed) before any field is projected. *)
-  let projection_unwrap =
+     not a TxOut and errors (fail closed) before any field is projected.
+     Lane 99 r13 (review r12 N1): the TxOut fields are null-proven and
+     the address is kind-probed when [d2_checks], so a field-less TxOut
+     ([Constr 0 []]) or a non-Constr address rejects by name instead of
+     faulting headList/unConstrData. The single [txout_fields] proof also
+     covers the [after_addr] tail step (same variable, head runs first);
+     [after_addr] itself is proven before the value head. At default/O3
+     the raw steps stand. *)
+  let* projection_unwrap =
     let sp = projection_sp in
-    Cps_builder.letcont sp txout_pair_k [ txout_pair ]
-      (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
-         (Cps_builder.letcont sp txout_tag_ok_k [ txout_tag_ok ]
-            (Cps_builder.if_ sp (v sp txout_tag_ok)
-               (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
-                  (Cps_builder.letcont sp addr_data_k [ addr_data ]
-                     (Cps_builder.letcont sp after_addr_k [ after_addr ]
-                        (Cps_builder.letcont sp value_data_k [ value_data ]
-                           address_branch
-                           (Cps_builder.prim sp C.PHeadList
-                              [ v sp after_addr ] value_data_k))
-                        (Cps_builder.prim sp C.PTailList
-                           [ v sp txout_fields ] after_addr_k))
-                     (Cps_builder.prim sp C.PHeadList
-                        [ v sp txout_fields ] addr_data_k))
-                  (Cps_builder.prim sp C.PSndPair
-                     [ v sp txout_pair ] txout_fields_k))
-               (Cps_builder.error sp reject))
-            (Cps_builder.prim sp C.PEq
-               [ v sp txout_tag; i sp P.TxOut.constr_tag ] txout_tag_ok_k))
-         (Cps_builder.prim sp C.PFstPair [ v sp txout_pair ] txout_tag_k))
-      (Cps_builder.prim sp C.PUnConstrData
-         [ v sp head ] txout_pair_k)
+    let* address_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"paid_addr" ~value:addr_data ~want:0
+          ~reject address_branch
+      else Ok address_branch
+    in
+    let value_step =
+      Cps_builder.letcont sp value_data_k [ value_data ] address_checked
+        (Cps_builder.prim sp C.PHeadList [ v sp after_addr ] value_data_k)
+    in
+    let* value_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"paid_after_addr" ~xs:after_addr ~reject
+          value_step
+      else Ok value_step
+    in
+    let after_step =
+      Cps_builder.letcont sp after_addr_k [ after_addr ] value_checked
+        (Cps_builder.prim sp C.PTailList [ v sp txout_fields ] after_addr_k)
+    in
+    let addr_step =
+      Cps_builder.letcont sp addr_data_k [ addr_data ] after_step
+        (Cps_builder.prim sp C.PHeadList [ v sp txout_fields ] addr_data_k)
+    in
+    let* addr_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"paid_txout_fields" ~xs:txout_fields ~reject
+          addr_step
+      else Ok addr_step
+    in
+    Ok
+      (Cps_builder.letcont sp txout_pair_k [ txout_pair ]
+         (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
+            (Cps_builder.letcont sp txout_tag_ok_k [ txout_tag_ok ]
+               (Cps_builder.if_ sp (v sp txout_tag_ok)
+                  (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
+                     addr_checked
+                     (Cps_builder.prim sp C.PSndPair
+                        [ v sp txout_pair ] txout_fields_k))
+                  (Cps_builder.error sp reject))
+               (Cps_builder.prim sp C.PEq
+                  [ v sp txout_tag; i sp P.TxOut.constr_tag ]
+                  txout_tag_ok_k))
+            (Cps_builder.prim sp C.PFstPair
+               [ v sp txout_pair ] txout_tag_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp head ] txout_pair_k))
   in
   (* D2: kind-probe the output element before its unConstrData, so a
      non-Constr output rejects by name instead of faulting. *)

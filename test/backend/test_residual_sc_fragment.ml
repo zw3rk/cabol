@@ -5438,6 +5438,7 @@ let bound_hash_fragment () =
         ~context_var:"ctx" ~index:0 ~element:F.Datum_bytes
         ~site:(site "bound-hash-preimage" 521)
         ~reject:"preimage is unreadable"
+        ~d2_checks:false
         ~body:(fun preimage ->
           let done_f =
             get
@@ -5770,6 +5771,7 @@ let vesting_body sc ~field_beneficiary ~field_deadline ~redeemer_site
           F.with_redeemer_field ~purpose:F.Guard_spending ~scope:sc
             ~context_var:"ctx" ~index:0 ~element:F.Datum_bytes
             ~site:redeemer_site ~reject:"preimage is unreadable"
+            ~d2_checks:false
             ~body:(fun preimage ->
               let compared =
                 get

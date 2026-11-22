@@ -2229,6 +2229,7 @@ let compile_record_view_with ?requested_optimization ?(residual_mode = Arts.Resi
                 ~reject:
                   ("cardalog: redeemer field " ^ f.field_label
                  ^ " is unreadable")
+                ~d2_checks:false
                 ~body:(fun binder ->
                   bind (idx + 1) rest ((f.field_var, binder) :: bound))
         in
