@@ -472,6 +472,52 @@ let run_e3103_refusal_raw label source ~var ~clause ~suggest =
             && start.Cabol_cardalog.Syntax.column >= 0))
     levels
 
+(* F16 (lane 94 r16): exact located-refusal pins for compile-route
+   refusals that name no stable variable (the lowering `CLOG-E3103`
+   names a freshened binder) or no clause: assert the code, an optional
+   backticked variable, a stable message fragment, and a located span,
+   at default and -O1. *)
+let run_located_refusal_raw label source ~code ~var ~fragment =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None ->
+            Cabol_cardalog.Locked_lower.compile
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (label ^ "/" ^ level ^ ": expected " ^ code ^ " refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(label ^ "/" ^ level ^ " code") code
+            error.Cabol_cardalog.Locked_lower.code;
+          let message = error.Cabol_cardalog.Locked_lower.message in
+          (match var with
+          | None -> ()
+          | Some var ->
+              assert_bool
+                (label ^ "/" ^ level ^ " names variable " ^ var ^ ": " ^ message)
+                (contains ("`" ^ var ^ "`") message));
+          assert_bool
+            (label ^ "/" ^ level ^ " message fragment: " ^ message)
+            (contains fragment message);
+          let start =
+            error.Cabol_cardalog.Locked_lower.span.Cabol_cardalog.Syntax
+              .start_pos
+          in
+          assert_bool
+            (label ^ "/" ^ level ^ " located")
+            (start.Cabol_cardalog.Syntax.line > 0
+            && start.Cabol_cardalog.Syntax.column >= 0))
+    levels
+
 let probe_module name body =
   ":- module(" ^ name ^ ", [go/1]).\n\
    :- use_module(cardano_plutus_v3).\n\
@@ -1062,8 +1108,10 @@ let r15_aggroot_matrix =
     ("two-payees", ctx_two_payees, Accept);
     ("no-outputs", ctx_outputs [], Reject) ]
 
-(* F15: an `=` goal before its producer (p08 shape; main accepts) counts
-   the walked rows exactly like the producer-first order. *)
+(* F15: an `=` goal before its producer (p08 shape; main REFUSES it at
+   lowering with `CLOG-E3103`, review r15 N2). The checker admits it, so
+   this cell pins the compile-time located refusal (r16 converts the
+   r15 value matrix, which needed the removed alias arm). *)
 let r15_p08 =
   probe_module "r15_p08"
     (":- predicate(h/1).\n\
@@ -1072,9 +1120,165 @@ let r15_p08 =
       h(X) :- X = P, tx_output(P, _).\n\
       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(h(_), N), N >= 1.\n")
 
-let r15_p08_matrix =
-  [ ("one-output", ctx_one_output, Accept);
-    ("no-outputs", ctx_outputs [], Reject) ]
+(* F16 (lane 94 r16, review r15): the F16 reproducer and its
+   count/sum/negation variants. Each forward alias-before-consumer order
+   refuses located (the aggregate/negation shapes at the checker with
+   `CLOG-E3009`, the comparison/In-call shapes at lowering with
+   `CLOG-E3103`, exactly like main); each reordered producer-first twin
+   keeps its declarative values at default and -O1 with the pinned pluc.
+   Expected twin verdicts come from the program text: the consumer sees
+   the producer's value, so per-key counts/sums and per-key negation
+   decide every row below. *)
+let r16_q =
+  ":- predicate(q/2).\n\
+   :- argument(q/2, 1, payment_key_hash, out).\n\
+   :- argument(q/2, 2, integer, out).\n\
+   :- determinism(q/2, nondet).\n\
+   q(P, A) :- tx_output(P, A).\n"
+
+let r16_signer_fwd =
+  probe_module "r16_signer_fwd"
+    (r16_q
+    ^ ":- predicate(p/3).\n\
+       :- argument(p/3, 1, tx_info, in).\n\
+       :- argument(p/3, 2, payment_key_hash, out).\n\
+       :- argument(p/3, 3, integer, out).\n\
+       :- determinism(p/3, nondet).\n\
+       p(Tx, M, N) :- M = K, count(q(K, _), N), tx_signer(Tx, K).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(Tx, _, N), N >= 2.\n")
+
+let r16_signer_rev =
+  probe_module "r16_signer_rev"
+    (r16_q
+    ^ ":- predicate(p/3).\n\
+       :- argument(p/3, 1, tx_info, in).\n\
+       :- argument(p/3, 2, payment_key_hash, out).\n\
+       :- argument(p/3, 3, integer, out).\n\
+       :- determinism(p/3, nondet).\n\
+       p(Tx, M, N) :- tx_signer(Tx, K), M = K, count(q(K, _), N).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(Tx, _, N), N >= 2.\n")
+
+(* Ledger contexts with outputs AND signatories (the review's
+   sa5b6/sb5a6 shapes): the signer holds exactly one output, two
+   outputs to itself, or nothing. *)
+let ctx_outputs_sigs outs sigs =
+  let rendered =
+    match sigs with
+    | [] -> "List []"
+    | keys -> "List [" ^ String.concat ", " (List.map (fun key -> "B #" ^ key) keys) ^ "]"
+  in
+  "(con data (Constr 0 [Constr 0 [List [], List [], List ["
+  ^ String.concat ", " outs
+  ^ "], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], "
+  ^ rendered
+  ^ ", Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
+let r16_signer_one = ctx_outputs_sigs [ output_row f1 5; output_row f2 6 ] [ f1 ]
+let r16_signer_two = ctx_outputs_sigs [ output_row f1 5; output_row f1 6 ] [ f1 ]
+let r16_signer_none = ctx_outputs_sigs [] [ f1 ]
+
+(* The signer holds one amount, so the per-signer output count is 1 and
+   the `N >= 2` gate rejects; with two outputs to itself it accepts. *)
+let r16_signer_matrix =
+  [ ("signer-one-output", r16_signer_one, Reject);
+    ("signer-two-outputs", r16_signer_two, Accept);
+    ("no-outputs", r16_signer_none, Reject) ]
+
+let r16_count_p =
+  ":- predicate(p/2).\n\
+   :- argument(p/2, 1, payment_key_hash, out).\n\
+   :- argument(p/2, 2, integer, out).\n\
+   :- determinism(p/2, nondet).\n"
+
+let r16_count_group_fwd =
+  probe_module "r16_count_group_fwd"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_, N), N >= 2.\n")
+
+let r16_count_group_named_fwd =
+  probe_module "r16_count_group_named_fwd"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(W, N), N >= 2.\n")
+
+let r16_count_group_rev =
+  probe_module "r16_count_group_rev"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- tx_output(K, _), M = K, count(q(K, _), N).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_, N), N >= 2.\n")
+
+(* The count is per key, so exact-2 accepts only the context where one
+   key holds two amounts. *)
+let r16_count_matrix =
+  [ ("two-amounts-one-key", ctx_two_5_6, Accept);
+    ("two-payees", ctx_two_payees, Reject);
+    ("one-output", ctx_one_output, Reject) ]
+
+let r16_sum_group_fwd =
+  probe_module "r16_sum_group_fwd"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- M = K, sum(q(K, A), A, N), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_, N), N >= 11.\n")
+
+let r16_sum_group_rev =
+  probe_module "r16_sum_group_rev"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- tx_output(K, _), M = K, sum(q(K, A), A, N).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_, N), N >= 11.\n")
+
+(* The sum is per key, so 5 + 6 accepts while a lone 5 rejects. *)
+let r16_sum_matrix =
+  [ ("two-amounts-one-key", ctx_two_5_6, Accept);
+    ("two-payees", ctx_two_payees, Reject);
+    ("one-output", ctx_one_output, Reject) ]
+
+let r16_bad_p =
+  ":- predicate(bad/1).\n\
+   :- argument(bad/1, 1, payment_key_hash, in).\n\
+   :- determinism(bad/1, semidet).\n\
+   bad(P) :- tx_output(P, 5).\n\
+   :- predicate(p/1).\n\
+   :- argument(p/1, 1, payment_key_hash, out).\n\
+   :- determinism(p/1, nondet).\n"
+
+let r16_neg_fwd =
+  probe_module "r16_neg_fwd"
+    (r16_bad_p
+    ^ "p(M) :- M = K, not(bad(K)), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_).\n")
+
+let r16_neg_rev =
+  probe_module "r16_neg_rev"
+    (r16_bad_p
+    ^ "p(M) :- tx_output(K, _), M = K, not(bad(K)).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_).\n")
+
+(* Some key avoids a 5-lovelace output only on the 1-lovelace context. *)
+let r16_neg_matrix =
+  [ ("one-lovelace", ctx_one_lovelace, Accept);
+    ("one-output", ctx_one_output, Reject);
+    ("two-payees", ctx_two_payees, Reject) ]
+
+let r16_cmp_fwd =
+  probe_module "r16_cmp_fwd"
+    (":- predicate(p/1).\n\
+      :- argument(p/1, 1, integer, out).\n\
+      :- determinism(p/1, nondet).\n\
+      p(M) :- M = K, K >= 5, tx_output(_, K).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_).\n")
+
+let r16_incall_fwd =
+  probe_module "r16_incall_fwd"
+    (":- predicate(big/1).\n\
+      :- argument(big/1, 1, integer, in).\n\
+      :- determinism(big/1, semidet).\n\
+      big(X) :- X >= 5.\n\
+      :- predicate(p/1).\n\
+      :- argument(p/1, 1, integer, out).\n\
+      :- determinism(p/1, nondet).\n\
+      p(M) :- M = K, big(K), tx_output(_, K).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(_).\n")
 
 (* F14 control: `_` nested in In compound patterns keeps compiling; the
    entry context's spending reference destructures with index 0, so the
@@ -1707,22 +1911,70 @@ let () =
                run_matrix_raw "r15-forward" (r15_alias_out "alias(N, M) :- M = N, N = 5." "B >= 1") r15_forward_matrix);
              ("r15/reverse/matrix") >:: (fun _ ->
                run_matrix_raw "r15-reverse" (r15_alias_out "alias(N, M) :- N = 5, M = N." "B >= 1") r15_forward_matrix);
+             (* F16 (lane 94 r16): the both-free-first-goal chain orders
+                refuse at lowering (`CLOG-E3103` at the `=` goal, exactly
+                like main): the checker admits them through the F15
+                fixpoint, but the lowerer runs left to right and the
+                first `=` has no bound side. *)
              ("r15/chain3/order-0") >:: (fun _ ->
-               run_matrix_raw "r15-chain3-0" (r15_alias_out "alias(N, M) :- M = K, K = N, N = 5." "B >= 5") r15_chain_matrix);
+               run_located_refusal_raw "r15-chain3-0"
+                 (r15_alias_out "alias(N, M) :- M = K, K = N, N = 5." "B >= 5")
+                 ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
              ("r15/chain3/order-1") >:: (fun _ ->
-               run_matrix_raw "r15-chain3-1" (r15_alias_out "alias(N, M) :- M = K, N = 5, K = N." "B >= 5") r15_chain_matrix);
+               run_located_refusal_raw "r15-chain3-1"
+                 (r15_alias_out "alias(N, M) :- M = K, N = 5, K = N." "B >= 5")
+                 ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
              ("r15/chain3/order-2") >:: (fun _ ->
                run_matrix_raw "r15-chain3-2" (r15_alias_out "alias(N, M) :- K = N, M = K, N = 5." "B >= 5") r15_chain_matrix);
              ("r15/chain3/order-3") >:: (fun _ ->
                run_matrix_raw "r15-chain3-3" (r15_alias_out "alias(N, M) :- K = N, N = 5, M = K." "B >= 5") r15_chain_matrix);
              ("r15/chain3/order-4") >:: (fun _ ->
-               run_matrix_raw "r15-chain3-4" (r15_alias_out "alias(N, M) :- N = 5, M = K, K = N." "B >= 5") r15_chain_matrix);
+               run_located_refusal_raw "r15-chain3-4"
+                 (r15_alias_out "alias(N, M) :- N = 5, M = K, K = N." "B >= 5")
+                 ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
              ("r15/chain3/order-5") >:: (fun _ ->
                run_matrix_raw "r15-chain3-5" (r15_alias_out "alias(N, M) :- N = 5, K = N, M = K." "B >= 5") r15_chain_matrix);
              ("r15/aggroot/matrix") >:: (fun _ ->
                run_matrix_raw "r15-aggroot" r15_aggroot r15_aggroot_matrix);
-             ("r15/p08/matrix") >:: (fun _ ->
-               run_matrix_raw "r15-p08" r15_p08 r15_p08_matrix);
+             (* F16 (lane 94 r16): p08 refuses at lowering (`CLOG-E3103`
+                at the `=` goal, exactly like main, review r15 N2): the
+                checker admits the equality-first order, but the free
+                caller leaves `X = P` with no bound side. *)
+             ("r15/p08/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r15-p08" r15_p08
+                 ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
+             (* F16 (lane 94 r16, review r15): the F16 reproducer and its
+                count/sum/negation variants refuse located; the reordered
+                producer-first twins keep their declarative values. *)
+             ("r16/signer-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-signer-fwd" r16_signer_fwd
+                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+             ("r16/signer-rev/matrix") >:: (fun _ ->
+               run_matrix_raw "r16-signer-rev" r16_signer_rev r16_signer_matrix);
+             ("r16/count-group-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-count-group-fwd" r16_count_group_fwd
+                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+             ("r16/count-group-named-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-count-group-named-fwd" r16_count_group_named_fwd
+                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+             ("r16/count-group-rev/matrix") >:: (fun _ ->
+               run_matrix_raw "r16-count-group-rev" r16_count_group_rev r16_count_matrix);
+             ("r16/sum-group-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-sum-group-fwd" r16_sum_group_fwd
+                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+             ("r16/sum-group-rev/matrix") >:: (fun _ ->
+               run_matrix_raw "r16-sum-group-rev" r16_sum_group_rev r16_sum_matrix);
+             ("r16/neg-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-neg-fwd" r16_neg_fwd
+                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+             ("r16/neg-rev/matrix") >:: (fun _ ->
+               run_matrix_raw "r16-neg-rev" r16_neg_rev r16_neg_matrix);
+             ("r16/cmp-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-cmp-fwd" r16_cmp_fwd
+                 ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
+             ("r16/incall-fwd/refusal") >:: (fun _ ->
+               run_located_refusal_raw "r16-incall-fwd" r16_incall_fwd
+                 ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
              ("r15/nested/accept") >:: (fun _ ->
                run_cell_raw "r15-nested-accept" (r15_nested "O >= 0") ctx_one_output Accept);
              ("r15/nested/reject") >:: (fun _ ->

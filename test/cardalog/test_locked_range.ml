@@ -451,8 +451,10 @@ alias(N, M) :- M = K, K = N.
     ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
 
 (* F15: an `=` goal before its producer grounds through the later call
-   (p08 shape; main accepts). The class `{X, P}` reaches the
-   `tx_output` producer regardless of order. *)
+   (p08 shape; main REFUSES it at lowering with `CLOG-E3103`, review r15
+   N2 — the checker admits it, so a free caller refuses at the `=`
+   while a bound caller grounds through). The class `{X, P}` reaches
+   the `tx_output` producer regardless of order. *)
 let test_equal_before_producer_ok _ =
   check_ok
     (skeleton "go/1"
@@ -489,6 +491,187 @@ let test_aggregate_root_eqfirst_refused _ =
 h(X) :- X = C, count(tx_output(P, A), C).
 go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 1.
 |})
+
+(* F16 (lane 94 r16, review r15): an aggregate grouping variable that is
+   only `=`-aliased to a still-unbound variable refuses at the checker
+   with the aggregate's span (`CLOG-E3009`): the lowerer runs the body
+   left to right, so the aggregate would range over every key instead of
+   the value the later goal fixes. The reordered twin (producer first)
+   stays accepted — see the `*_rev_ok` cells below. *)
+let test_signer_fwd_refused _ =
+  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/3).
+:- argument(p/3, 1, tx_info, in).
+:- argument(p/3, 2, payment_key_hash, out).
+:- argument(p/3, 3, integer, out).
+:- determinism(p/3, nondet).
+p(Tx, M, N) :- M = K, count(q(K, _), N), tx_signer(Tx, K).
+|}
+    ^ go_count "p(Tx, _, N), N >= 2")
+
+let test_signer_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/3).
+:- argument(p/3, 1, tx_info, in).
+:- argument(p/3, 2, payment_key_hash, out).
+:- argument(p/3, 3, integer, out).
+:- determinism(p/3, nondet).
+p(Tx, M, N) :- tx_signer(Tx, K), M = K, count(q(K, _), N).
+|}
+    ^ go_count "p(Tx, _, N), N >= 2")
+
+(* F16 count/sum twins: the forward alias-before-aggregate order refuses
+   with the aggregate's span; the producer-first order is accepted. *)
+let test_count_group_fwd_refused _ =
+  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).
+|}
+    ^ go_count "p(_, N), N >= 2")
+
+let test_count_group_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- tx_output(K, _), M = K, count(q(K, _), N).
+|}
+    ^ go_count "p(_, N), N >= 2")
+
+let test_sum_group_fwd_refused _ =
+  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- M = K, sum(q(K, A), A, N), tx_output(K, _).
+|}
+    ^ go_count "p(_, N), N >= 11")
+
+let test_sum_group_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- tx_output(K, _), M = K, sum(q(K, A), A, N).
+|}
+    ^ go_count "p(_, N), N >= 11")
+
+(* F16 negation twins: the alias-before-negation order refuses with the
+   negation's span; the producer-first order is accepted. *)
+let test_neg_fwd_refused _ =
+  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, out).
+:- determinism(p/1, nondet).
+p(M) :- M = K, not(bad(K)), tx_output(K, _).
+|}
+    ^ go_count "p(_)")
+
+let test_neg_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, out).
+:- determinism(p/1, nondet).
+p(M) :- tx_output(K, _), M = K, not(bad(K)).
+|}
+    ^ go_count "p(_)")
+
+(* F16 guards: a grouping variable with no earlier `=` alias is a fresh
+   enumeration the aggregate ranges over correctly, so the producer may
+   follow; an `=` after the aggregate is the p08 pattern (the checker
+   admits, a free caller refuses at the `=`). *)
+let test_count_fresh_enum_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, integer, out).
+:- determinism(p/1, nondet).
+p(N) :- count(q(K, _), N), tx_output(K, _).
+|}
+    ^ go_count "p(N), N >= 2")
+
+let test_count_alias_after_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- count(q(K, _), N), M = K, tx_output(K, _).
+|}
+    ^ go_count "p(_, N), N >= 2")
 
 (* F12 (user decision 6(6)): the bodyless-equality suggestion now
    compiles as suggested — the `=` goal it names shipped with lane 91.
@@ -554,6 +737,16 @@ let suite =
       "equal before producer ok" >:: test_equal_before_producer_ok;
       "aggregate root ok" >:: test_aggregate_root_ok;
       "aggregate root eqfirst refused" >:: test_aggregate_root_eqfirst_refused;
+      "signer fwd refused" >:: test_signer_fwd_refused;
+      "signer rev ok" >:: test_signer_rev_ok;
+      "count group fwd refused" >:: test_count_group_fwd_refused;
+      "count group rev ok" >:: test_count_group_rev_ok;
+      "sum group fwd refused" >:: test_sum_group_fwd_refused;
+      "sum group rev ok" >:: test_sum_group_rev_ok;
+      "neg fwd refused" >:: test_neg_fwd_refused;
+      "neg rev ok" >:: test_neg_rev_ok;
+      "count fresh enum ok" >:: test_count_fresh_enum_ok;
+      "count alias after ok" >:: test_count_alias_after_ok;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;
