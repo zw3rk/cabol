@@ -71,7 +71,9 @@
 /   100,000,000 MYIELD mint happened inside it), not a
 /   range-after-deadline reading. The locked fence reads the range's
 /   finite upper end (tx[`validity;`to], before_deadline below); an
-/   infinite upper bound makes the fence FALSE (T-K fail-closed law).
+/   infinite upper bound makes the fence FALSE, agreeing with the source
+/   (the deadline is not after an unbounded range, so the original
+/   `after` rejects positive infinity too -- lane 90 r21, review r20).
 / SIGNER (source line 105): signedByOwner is txSignedBy over the
 /   parameter key hash. Membership in tx`signatories is expressible
 /   on this surface, and the 28-byte subject has the sanctioned FAM-2
@@ -80,12 +82,14 @@
 / fence (T-K law) and the FAM-2 0x literal retired every blocker on
 / this row: each leg above is now spelled as code below.
 / Net acceptance: identical to the source on every ledger-shaped
-/ context except two disclosed degenerate corners (unbounded upper
-/ range, fail-closed by the T-K law; zero-quantity foreign-name mint
-/ entry under the own policy, fail-open -- both unreachable on chain:
-/ canonical mint maps carry no zero entries and the 2022 deadline is
-/ long past). Mint entries under any other policy are ignored, exactly
-/ as the source's Map.lookup ignores them (lane 90 r20 fix).
+/ context except one disclosed degenerate corner (a zero-quantity
+/ foreign-name mint entry under the own policy accepts here while the
+/ source errors, fail-open -- unreachable on chain: canonical mint maps
+/ carry no zero entries and the 2022 deadline is long past, so no mint
+/ accepts on chain today either way). A positive-infinity upper bound
+/ is not a divergence: the original `after` rejects it too (see the
+/ MINT note above). Mint entries under any other policy are ignored,
+/ exactly as the source's Map.lookup ignores them (lane 90 r20 fix).
 imports:`PlutusV3;
 myield:{[ctx]
   m: Minting $ ctx`scriptInfo;
