@@ -1560,8 +1560,9 @@ commits bfd858ac4/f2f81aeed; THIS ROUND: review r12 N1-N3, one class):
 - N3: the r12 N3 sentence now cites the before/after pair
   (r12/d2-HEAD-probes.json at MID de2c6d89c vs d2-HEAD.json, plus the
   reviewer's MID->HEAD isolation).
-Evidence (`T/l99-adabasic/r13/`, HEAD 012944b5d for code;
-tip 11f14564d adds only the FC01 ceiling re-pin):
+Evidence (`T/l99-adabasic/r13/`, HEAD 012944b5d for code; branch
+tip 8c081247d adds the FC01 ceiling re-pin and this DEBT-figures
+paragraph on top):
 test_r13_d2_residue pins the 17 new rows plus the legacy-arm preimage
 row (named at -O1, fault class unchanged at default, 0 flips);
 d2-BASE.json (9259184a2) vs d2-HEAD.json — 84 fault->named at -O1 /
@@ -1584,6 +1585,46 @@ a4g0d2_* names added, only the removed N2 binder dropped); census.txt
 -O1 ceilings re-pinned per the files' convention (CPU 44,264,444 ->
 46,282,256, memory 175,837 -> 184,569); whole test/adabasic green
 (95 suites, 1367 cases); native-identity 5/5; parity-audit exit 0.
+
+Lane 99 r14 (2026-11-22, branch `family/adabasic-residuals-20261116`,
+commits 37e980cf3/94bbb027d/9c9a3f09c; THIS ROUND: review r13 N1-N3,
+one class):
+- N1 paid-walk residue CLOSED (all rows pre-existing and identical on
+  BASE ed1d2a807): the paid core kind-probes the output Value (Map),
+  the currency symbol and token name (bytes), the ADA token map (Map)
+  and the amount (int) and the credential and its hash (Constr/bytes),
+  and null-proves the address and credential field lists, when
+  ~d2_checks — 14 fault classes x paid/claim/fc05port x -O1/-O1-off
+  close to named rejections (84 closures), 0 flips, 0 named->fault, 0
+  default/default-off byte or verdict changes, unread fields still
+  accept. Test `test_r14_d2_residue` pins the 14 new rows plus the
+  two-outputs credential row (named at -O1, exact fault text at
+  default, accept cells unchanged).
+- N2 (review r13 cost): the duplicated standalone redeemer tail/head
+  proofs removed as a pure removal (the dispatch's exact-arity walk
+  dominates them on the same redeemer value; binds range-checked at
+  ABAS-E2254); default identical, only fc06port -O1/-O1-off change
+  (flat 2825->2813 / 2095->2082, fee down), every other row identical.
+- N3: the r13 Evidence line now names the true branch tip 8c081247d.
+Evidence (`T/l99-adabasic/r14/`, BASE ed1d2a807, HEAD = N1+N2):
+d2-MAIN.json vs d2-N1c.json — 84 fault->named at -O1/-O1-off, 0 of
+anything else; d2-N1c.json vs d2-N2.json — 0 verdict changes, 1+1
+changed -O1/-O1-off artifacts, both smaller; q4-sweep.json — 221
+tracked .abas, 0 flips, 0 default/off byte diffs, 2+1 -O1/-O1-off
+risers all verdict-identical with accept-cell fees (q4-fees.txt);
+twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row (paid o1 needs
+the measured D2 allowance: off/old 1.1423, holds-a=D2; all other rows
+hold with zero allowance, off/old 0.43-0.96); matrix-compare.json —
+1332 sources, 0 same-flags check==compile mismatches; 88-source
+other-language sweep 0 diffs and all 286 tracked .pascard byte-identical
+at default and -O1 (BASE!=HEAD: 0; refusing fixtures refuse identically);
+srcmap-check.txt — -O1 maps full (positions superset, only private
+a4g0d2_* names added, only the removed N2 binder dropped); census.txt
+— deltas are chooseData/nullList/ifThenElse/error only; the FC05
+Claim -O1 ceilings re-pinned per the files' convention (pretty
+271,878 -> 284,593, flat 2,132 -> 2,288, double-CBOR 2,138 -> 2,294;
+Cancel pins unchanged); whole test/adabasic green; parity-audit exit
+0.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
