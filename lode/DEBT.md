@@ -1612,9 +1612,23 @@ anything else; d2-N1c.json vs d2-N2.json — 0 verdict changes, 1+1
 changed -O1/-O1-off artifacts, both smaller; q4-sweep.json — 221
 tracked .abas, 0 flips, 0 default/off byte diffs, 2+1 -O1/-O1-off
 risers all verdict-identical with accept-cell fees (q4-fees.txt);
-twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row (paid o1 needs
-the measured D2 allowance: off/old 1.1423, holds-a=D2; all other rows
-hold with zero allowance, off/old 0.43-0.96); matrix-compare.json —
+review r14 Q3 twin-cap (OLD = BASE ed1d2a807 older-lowering API via
+`Residual_sc_surface.parse_legs_lines` -> `compile_legs_with` /
+`compile_count_with`, OFF = forward `--unchecked=ledger-context`;
+replaces the r14 lane-96 pins from d1dab6f3c; evidence
+`T/l99-adabasic/r14/review-20261122-195952/cost/table.json` and
+`cost/NOTES.md`) — ADDENDUM 7 holds every FAM-1 twin row (paid -O1
+needs the measured D2 allowance, holds-a=D2; all other rows hold with
+zero allowance): signer default off/old 0.95145 (OLD 8561.28, HEAD-off
+8145.63), signer -O1 0.95913 (OLD 18877.86, HEAD-off 18106.33), count
+default 0.54831 (OLD 18452.44, HEAD-off 10117.69), count -O1 0.29646
+(OLD 59037.45, HEAD-off 17502.15), paid default 0.98948 (OLD 19306.06,
+HEAD-off 19102.93), paid -O1 1.29198 before allowance (OLD 40026.28,
+HEAD-off 51713.26, allowance 10797.58, cap `(OLD+allowance)*1.02 =
+51840.34`, passes by 127.08; residue 889.40 lovelace / 7 Flat bytes /
+1.74996%, registered per ADDENDUM 7 below), combo/FC05-Claim default
+0.81483 (OLD 31350.18, HEAD-off 25545.18), combo -O1 0.86038 (OLD
+92122.95, HEAD-off 79261.00); matrix-compare.json —
 1332 sources, 0 same-flags check==compile mismatches; 88-source
 other-language sweep 0 diffs and all 286 tracked .pascard byte-identical
 at default and -O1 (BASE!=HEAD: 0; refusing fixtures refuse identically);
