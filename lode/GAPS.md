@@ -1,3 +1,48 @@
+## 2026-11-22 AdaBasic lane 99 r15 — ADDENDUM 7 tolerance registration: paid -O1 (passes only by the tolerance)
+
+**OPEN (recorded lane 99 r15, branch `family/adabasic-residuals-20261116`).**
+Review r14 (codex gpt-6-astra standing in for Claude Fable) ruled the
+paid-leg D2 named checks a valid ADDENDUM 5 decided-check allowance and
+measured the paid -O1 twin passing with a 1.74996% residue (review
+`REVIEW.md` N1/Q3; evidence
+`T/l99-adabasic/r14/review-20261122-195952/cost/table.json`,
+`cost/ablation.json`, `cost/allowance-mutants.json`, `cost/NOTES.md`).
+OLD below is the exact BASE ed1d2a807 older-lowering API
+(`Residual_sc_surface.parse_legs_lines` -> `compile_legs_with` /
+`compile_count_with`, bypassing the pre-existing armed retirement
+router; not a current public-CLI compilation). OFF is the forward
+public CLI with `--unchecked=ledger-context`. Fee is
+`flat_bytes*44 + mem*0.0577 + cpu*0.0000721` on the pinned pluc. Cap per
+pair and level: `twin_off_fee <= (old_fee + allowance_fee) * 1.02`.
+
+- **TOLERANCE (passes only by the 2% tolerance; closable by the final
+  optimisation run):** AdaBasic paid -O1 (+1.74996%: fee 51713.26 vs
+  50823.86 old+allowance, +889.40 lovelace; +7 Flat bytes after the
+  207-byte allowance: OLD 769 B -> HEAD 983 B; zero-allowance cap
+  40826.81 FAILs vs HEAD 51713.26; allowance-assisted cap 51840.34
+  passes by 127.08). Every other FAM-1 twin row passes with ZERO
+  allowance (signer default 0.95145, signer -O1 0.95913, count default
+  0.54831, count -O1 0.29646, paid default 0.98948, combo/FC05-Claim
+  default 0.81483, combo -O1 0.86038; full Q3 table in
+  `lode/DEBT.md` lane 99 r14 as corrected r15).
+- **Per-check D2 allowance for paid -O1 OFF (207 bytes / 10797.58299
+  lovelace total; lines are `src/backend/residual_sc_fragment.ml` at
+  HEAD; sequential-removal attribution, total exact; removing all nine
+  yields byte-exactly the BASE OFF artifact, Flat 776 B, fee 40915.68,
+  SHA-256 `5a79c9e73bdcf411716f82a8ae48143dc524ea3c1d8f7997e4a98eaf1d310cf4`;
+  each counterfactual still accepts the valid context, and one
+  malformed input per check faults on OLD/BASE and names on HEAD, all
+  remaining rejections):** address field list nonempty (:8546, 12 B,
+  390482 CPU, 1533 mem, 644.60785); credential is Constr (:8534, 26 B,
+  618424, 2833, 1352.05247); credential field list nonempty (:8493, 12
+  B, 390482, 1533, 644.60785); payment-key hash is Bytes (:8480, 26 B,
+  618424, 2833, 1352.05247); Value is Map (:8438, 27 B, 618424, 2833,
+  1396.05247); currency symbol is Bytes (:8384, 26 B, 618424, 2833,
+  1352.05247); ADA token collection is Map (:8351, 25 B, 618424, 2833,
+  1308.05247); token name is Bytes (:8308, 27 B, 618424, 2833,
+  1396.05247); amount is Integer (:8278, 26 B, 618424, 2833,
+  1352.05247).
+
 ## 2026-11-21 CardaLog FAM-1 r14: depth metric recalibrated to flat-bracket counting (lane 91, r14; controller ruling option A)
 
 - **N2 recalibrated (commits 5fefa39ba, ad102a951).** `term_nesting_depth`

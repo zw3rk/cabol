@@ -4237,6 +4237,17 @@ pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
 r14 (no tracked program hits the B2 class); the 33-program battery
 shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
 rows where R14 was wrong. The row stays CLOSED.
+**Lane 99 r15 AdaBasic paid -O1 (2026-11-22, tolerance-only).**
+Measured with the pinned pluc (review r14 Q3,
+`T/l99-adabasic/r14/review-20261122-195952/cost/`): AdaBasic paid -O1
+passes ONLY by the tolerance — fee 51713.26 vs 50823.86 old+allowance
+(+889.40 lovelace, +1.74996%), +7 Flat bytes after the 207-byte D2
+allowance (OLD 769 B -> HEAD 983 B; allowance-assisted cap 51840.34
+passes by 127.08; zero-allowance cap 40826.81 fails). GAPS row:
+`lode/GAPS.md` 2026-11-22 AdaBasic lane 99 r15 (nine-guard D2 breakdown
+there). Every other AdaBasic twin row passes with zero allowance.
+Closes when the final optimisation run shrinks paid -O1 below the cap
+(or the review accepts the residue).
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`
