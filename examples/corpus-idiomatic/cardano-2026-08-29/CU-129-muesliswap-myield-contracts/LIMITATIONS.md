@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: The decisive semantic fact is a derivation,
 - License recorded verbatim as 'unknown' (corpus record empty; W7 user-ruling promotion disclosed in the header) — never invented or upgraded.
 
 Lane uncertainties for the reviewer: Decisive reading: Plutus `after t range` is an upper-bound fence (whole range strictly before t), grounded directly this session in the corpus-vendored plutus Interval.hs:430-431 (`after h (Interval _ t) = upperBound h > t`) and matching CU-138's mapping (.pascard:32-40); a reviewer reading `after` as 'range starts after t' would demand StartsAfter, which would invert the fence — the leg is recorded as a gap rather than guessed. Deadline 1661612400000 (ms) → 2022-08-27T15:00:00Z, computed this session. License is 'unknown' exactly as the work order pins (W7 user-ruling promotion, corpus record empty) — not inferred from the sibling MuesliSwap pool repo (GPL-3.0, different repo). Parse gate NOT run: lane law bars the parser/compiler; artifact is route-register shell 2, expected to parse per the guide's parse-gate note; controller verifies. Reviewer queued; never self-accepted.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(owner const) under minting purpose. Verdict battery pairs-2.json CU-129-muesliswap-myield-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

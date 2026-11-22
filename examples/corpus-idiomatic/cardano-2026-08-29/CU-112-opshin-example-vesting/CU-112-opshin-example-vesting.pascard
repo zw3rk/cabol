@@ -40,17 +40,36 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: pilot-cu-112-pascard
-    reviewer: queued *)
-
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-112-opshin-example-vesting
+    (pinned pluc, default and -O1).
+*)
 program OpshinExampleVesting;
-params Context
-purpose spending
-type VestingParams record
-  beneficiary: PaymentKeyHash;
-  deadline: Integer;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingParams = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: VestingParams;
+
 begin
-  require Context.Tx.SignedBy(Datum.beneficiary);
-  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as VestingParams;
+
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
   accept
 end.

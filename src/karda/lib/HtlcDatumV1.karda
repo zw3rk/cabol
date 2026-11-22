@@ -1,0 +1,16 @@
+/ HtlcDatumV1.q
+module HtlcDatumV1;
+imports:`PlutusV3;
+
+/ The Cardano Foundation HTLC-template datum (CU-021): the agreement
+/ expiry first, the owner second. This matches the Family_datums
+/ registry entry (expiration POSIXTime, owner PubKeyHash) so CU-021's
+/ BASE text compiles; the FC06-style hash-lock layout lives in
+/ HashlockDatumV1 (KRD-14: colliding names keep their own shapes).
+HtlcDatum:PlutusV3.constrType[
+  0;
+  `expiration`owner!(
+    PlutusV3.POSIXTime;
+    PlutusV3.PubKeyHash
+   )
+ ];

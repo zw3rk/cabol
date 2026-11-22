@@ -23,7 +23,20 @@ let source_path =
       Filename.concat project_root
         "examples/family/contracts/FC07-gift-simple/cardalog/port.clog"
 
-let source = read source_path
+(** Pre-rewrite FC07 port (m8 narrowing). The shipped port.clog is a locked
+    module since the FAM-1 rewrite; this older-route program keeps working
+    until parity and pins the canonical parser/checker/lowerer path. *)
+let legacy_port_source =
+  "% FC07 gift \xe2\x80\x94 m8 narrowing: one-field gift_datum, then member of signers.\n"
+  ^ ":- plutus(v3).\n" ^ ":- context(Ctx).\n" ^ "\n"
+  ^ "script(Ctx, spending(_Ref, just(D))),\n"
+  ^ "datum(D, gift_datum(Beneficiary)),\n" ^ "tx(Ctx, Tx),\n"
+  ^ "signatories(Tx, Signers), member(Beneficiary, Signers).\n"
+
+let source =
+  match Sys.getenv_opt "CARDALOG_FC07_PORT" with
+  | Some path -> read path
+  | None -> legacy_port_source
 
 let replace_once ~needle ~replacement text =
   let needle_length = String.length needle in

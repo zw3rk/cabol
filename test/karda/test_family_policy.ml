@@ -175,6 +175,43 @@ let decoy_then_required_paid =
   ^ paid_fold_bindings ~suffix:"2" ~addr:"ben" ~need:40 ~threshold_name:"paid_ok"
   ^ "require[\"x\"] paid_ok\n"
 
+let contains_sub ~sub text =
+  let rec find idx =
+    idx + String.length sub <= String.length text
+    && (String.sub text idx (String.length sub) = sub || find (idx + 1))
+  in
+  find 0
+
+(* FAM-1: the canonical array route is retired — Surface.compile_located
+   now reports KARD-SURFACE-RETIRED with no artifacts instead of compiling
+   the paid fold. *)
+let assert_retired_located ~label src =
+  let out = Cabol_karda.Surface.compile_located ~path:label src in
+  assert_equal ~msg:(label ^ ": retired route must not emit artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  (match errors with
+   | [ diag ] ->
+       assert_equal ~msg:(label ^ ": diagnostic code") "KARD-SURFACE-RETIRED"
+         diag.Cabol_backend.Diagnostic.code;
+       assert_bool
+         (label ^ ": expected canonical-array retirement, got: "
+         ^ Cabol_backend.Diagnostic.to_string diag)
+         (contains_sub ~sub:"retired canonical array route"
+            (Cabol_backend.Diagnostic.to_string diag))
+   | _ ->
+       assert_failure
+         (label ^ ": expected exactly one Error, got "
+         ^ string_of_int (List.length errors) ^ ": "
+         ^ String.concat "; "
+             (List.map Cabol_backend.Diagnostic.to_string
+                out.Cabol_backend.Compile.diagnostics)))
+
 let compile_arts ~label src =
   let out = Cabol_karda.Surface.compile_located ~path:label src in
   match out.Cabol_backend.Compile.artifacts with
@@ -192,21 +229,34 @@ let spending_paid ~output_addrs =
     (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
 
 let test_decoy_paid_fold_does_not_win _ =
-  match legs_of decoy_then_required_paid with
-  | None -> assert_failure "require paid_ok should still recognise the paid fold"
-  | Some legs ->
-      assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
-      let arts =
-        compile_arts ~label:"decoy-paid-fold" decoy_then_required_paid
-      in
-      let eval addrs =
-        Cabol_backend.Eval_reference.evaluate_validator_with_data arts
-          (spending_paid ~output_addrs:addrs)
-      in
-      assert_bool "1 lovelace to the decoy address must not satisfy need=40"
-        (Cabol_backend.Eval_reference.is_failure (eval [ ("ben", 1) ]));
-      assert_bool "40 lovelace to ben satisfies the selected paid_ok conjunct"
-        (Cabol_backend.Eval_reference.is_unit_success (eval [ ("ben", 40) ]))
+  if !Cabol_karda.Surface.retirement_enabled then (
+
+    match legs_of decoy_then_required_paid with
+    | None -> assert_failure "require paid_ok should still recognise the paid fold"
+    | Some legs ->
+        assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
+        (* FAM-1: the selected paid_ok conjunct now refuses through the
+           retired canonical array route. *)
+        assert_retired_located ~label:"decoy-paid-fold" decoy_then_required_paid
+  ) else (
+
+    match legs_of decoy_then_required_paid with
+    | None -> assert_failure "require paid_ok should still recognise the paid fold"
+    | Some legs ->
+        assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.FP.paid;
+        let arts =
+          compile_arts ~label:"decoy-paid-fold" decoy_then_required_paid
+        in
+        let eval addrs =
+          Cabol_backend.Eval_reference.evaluate_validator_with_data arts
+            (spending_paid ~output_addrs:addrs)
+        in
+        assert_bool "1 lovelace to the decoy address must not satisfy need=40"
+          (Cabol_backend.Eval_reference.is_failure (eval [ ("ben", 1) ]));
+        assert_bool "40 lovelace to ben satisfies the selected paid_ok conjunct"
+          (Cabol_backend.Eval_reference.is_unit_success (eval [ ("ben", 40) ]))
+  )
+
 
 (** + signer_ok is declared BEFORE paid_ok. A scan that aborts at the first
     non-paid Greater_equal would drop the paid fold; the require names both. *)

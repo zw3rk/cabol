@@ -9,16 +9,25 @@
 
 open OUnit2
 
+(** FAM-1: the publication-rollback scenarios compile a locked FC01 vesting
+    claim (mirrors examples/family/contracts/FC01-vesting/karda/claim.karda,
+    the forward surface) so compilation succeeds and the tests exercise the
+    publication path. The --beneficiary/--minimum/--deadline probe flags are
+    not honored on the locked route (stderr warning only). *)
 let fc01_source =
-  "credentials: credential' tx`outputs`address\n\
-   matches: credentials = datum`beneficiary\n\
-   selected: tx`outputs`value where matches\n\
-   paid: +/ selected\n\
-   paid_lovelace: lovelace' paid\n\
-   paid_enough: paid_lovelace >= datum`amount\n\
-   unlocked: tx`validity`from >= datum`deadline\n\
-   claim_ok: paid_enough & unlocked\n\
-   require[\"vesting claim failed\"] claim_ok"
+  "/ FC01 vesting claim — locked Karda module form (FAM-1 forward surface).\n\
+   imports:`PlutusV3`VestingDatumV1;\n\
+   claimLogic:{[tx;datum]\n\
+  \  signed:(datum`beneficiary) in tx`signatories;\n\
+  \  unlocked:tx[`validity;`from]>=datum`deadline;\n\
+  \  require[\"vesting claim failed\";signed & unlocked];\n\
+  \  1b\n\
+  \ };\n\
+   compiledValidator:PlutusV3.spendingValidator[\n\
+  \  VestingDatumV1.VestingDatum;\n\
+  \  claimLogic\n\
+   ];\n\
+   PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
 
 let karda_exe =
   let path = Ox_cli_path_review_blockers.path in

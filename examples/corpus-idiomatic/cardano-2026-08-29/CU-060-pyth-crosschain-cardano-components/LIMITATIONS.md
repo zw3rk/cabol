@@ -33,6 +33,7 @@ Lane uncertainties for the reviewer: 1) REWARDING-INFO TAG 2: ScriptInfo positio
 
 Lane uncertainties for the reviewer: 1) The corpus row (units.jsonl row 48, CC-0060) carries no explicit purpose field; the header purpose value 'certifying/rewarding + disclosure' follows the accepted CU-085 device — the controller may prefer different phrasing at integration. 2) Lane id w5-cu-060-pascard derived from PAS-21(2) and wave practice (w1-cu-0117-pascard, w4-cu-0085-pascard); grep found no pre-created W5 coverage row to match. 3) Program name PythCrosschainCardanoComponents is slug-derived per PAS-14; no WO file pins it (none exists for CU-060). 4) date 2026-09-29 self-pinned from the ask/W5-selection date. 5) Parse gate NOT run (ask + L-4 forbid); the identical-shape CU-085 artifact parsed clean per its r1 review — precedent, not a run. All source-line citations in the header were spot-verified at exact line numbers with awk during this ask.
 
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

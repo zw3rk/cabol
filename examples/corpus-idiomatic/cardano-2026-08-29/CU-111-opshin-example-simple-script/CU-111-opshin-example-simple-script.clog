@@ -110,12 +110,15 @@
 % (LD-D3). deployed_require_after/1 produces the deployed timestamp for
 % the comparison, so it is out; the parameter is a single value, so
 % semidet (LD-D3).
-:- predicate(deployed_require_signature/1).
+:- param(deployed_require_signature/1).
 :- argument(deployed_require_signature/1, 1, payment_key_hash, in).
-:- determinism(deployed_require_signature/1, semidet).
-:- predicate(deployed_require_after/1).
+:- param(deployed_require_after/1).
 :- argument(deployed_require_after/1, 1, integer, out).
-:- determinism(deployed_require_after/1, semidet).
+
+% r9 (lane 91, :- param): both deployment relations are bound at deployment;
+% their values arrive from the deployment sidecar (SUB-PARAM-1) — no
+% literals are fabricated in source (CLG-19.3). The guarded legs enforce
+% the applied key and timestamp.
 
 % RequireSignature(h) (source lines 60-61): the deployed key must sign.
 % tx_signer/2 binds Required first so the in-mode deployment test is

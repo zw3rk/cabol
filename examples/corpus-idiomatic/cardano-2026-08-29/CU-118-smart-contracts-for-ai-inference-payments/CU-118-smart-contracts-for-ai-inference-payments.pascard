@@ -104,35 +104,49 @@
    are rejected here too, so no class is loosened. The disclosed cost is
    the model owner's installment-withdrawal and pause/resume liveness on
    this artifact.
-
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program SmartContractsForAiInferencePayments;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type SubscriptionDatum record
-  owner_pubkeyhash: PaymentKeyHash;
-  model_owner_pubkeyhash: PaymentKeyHash;
-  next_payment_date: Integer;
-  payment_intervall: Integer;
-  payment_amount: Integer;
-  pause_start_time: Integer;
-end;
-type PaymentRedeemer = (UnlockPayment, UpdateSubscription, PauseResumeSubscription);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  SubscriptionDatum = record
+    owner_pubkeyhash: PaymentKeyHash;
+    model_owner_pubkeyhash: PaymentKeyHash;
+    next_payment_date: Integer;
+    payment_intervall: Integer;
+    payment_amount: Integer;
+    pause_start_time: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: SubscriptionDatum;
+
 begin
-  case Context.Redeemer of
-  UnlockPayment: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as SubscriptionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner_pubkeyhash));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  UpdateSubscription: begin
-    require Context.Tx.SignedBy(Datum.owner_pubkeyhash);
-    accept
-  end;
-  PauseResumeSubscription: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

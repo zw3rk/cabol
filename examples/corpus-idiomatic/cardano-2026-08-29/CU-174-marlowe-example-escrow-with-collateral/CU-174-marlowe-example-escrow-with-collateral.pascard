@@ -139,52 +139,58 @@
    each paying arm stronger than the source on that tx shape, and the
    DisputeProblem bound is the faithful recipient-level sum of the two
    source payments.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
 *)
-
 program MarloweExampleEscrowWithCollateral;
-params Context
-purpose spending
-const price: Integer = 50000000;
-const collateralForfeit: Integer = 20000000;
-type EscrowWithCollateralDatum record
-  buyer: PaymentKeyHash;
-  seller: PaymentKeyHash;
-  mediator: PaymentKeyHash;
-end;
-type EscrowWithCollateralInput = (DepositSellerCollateral, DepositBuyerCollateral, DepositPurchasePrice, EverythingIsAlright, ReportProblem, ConfirmProblem, DisputeProblem);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowWithCollateralDatum = record
+    buyer: PaymentKeyHash;
+    seller: PaymentKeyHash;
+    mediator: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowWithCollateralDatum;
+
 begin
-  case Context.Redeemer of
-  DepositSellerCollateral: begin
-    require Context.Tx.SignedBy(Datum.seller);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowWithCollateralDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, 50000000));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+    constr 5:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+    constr 6:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.mediator, 20000000));
+      accept;
   end;
-  DepositBuyerCollateral: begin
-    require Context.Tx.SignedBy(Datum.buyer);
-    accept
-  end;
-  DepositPurchasePrice: begin
-    require Context.Tx.SignedBy(Datum.buyer);
-    accept
-  end;
-  EverythingIsAlright: begin
-    require Context.Tx.SignedBy(Datum.buyer);
-    require Context.Tx.ValuePaidToAtLeast(Datum.seller, price);
-    accept
-  end;
-  ReportProblem: begin
-    require Context.Tx.SignedBy(Datum.buyer);
-    require Context.Tx.ValuePaidToAtLeast(Datum.buyer, price);
-    accept
-  end;
-  ConfirmProblem: begin
-    require Context.Tx.SignedBy(Datum.seller);
-    require Context.Tx.ValuePaidToAtLeast(Datum.buyer, price);
-    accept
-  end;
-  DisputeProblem: begin
-    require Context.Tx.SignedBy(Datum.seller);
-    require Context.Tx.ValuePaidToAtLeast(Datum.mediator, collateralForfeit);
-    accept
-  end
-  end
 end.

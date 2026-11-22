@@ -36,6 +36,9 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
   in
   let prefix = ref [] in
   let statetbl = ref [] in
+  (* Extension C: each policy check starts with no redeemer Constr variants,
+     like the fresh inlining table beside it. *)
+  reset_constr_decls ();
   let fixed =
     (match declared with
      | Some n -> [ AStatic (SType (n, n.nspelling)) ]
@@ -46,7 +49,16 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
     check_call ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
       ~stack:[] ~prefix ~statetbl ~callee ~fixed ~span:comb_span args
   in
-  let rawctx_env = [ (rawctx_name, TBytes, LName rawctx_name) ] in
+  let rawctx_env =
+    [
+      {
+        cname = rawctx_name;
+        cty = TBytes;
+        cexpr = LName rawctx_name;
+        cintern = rawctx_name;
+      };
+    ]
+  in
   let (lx, _, st) = call entry fixed [] rawctx_env in
   let final =
     match st with

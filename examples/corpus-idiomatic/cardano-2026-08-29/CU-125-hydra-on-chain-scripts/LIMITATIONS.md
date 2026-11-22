@@ -98,3 +98,4 @@ Whole-policy gap under PAS-19. The file declares the three-field record and no s
 - only_own_deposit_spent is not applied.
 - recover_outputs is not applied. `Context.Tx.Sha256(Datum.deadline)` is not a requirement (`r2/forms/pascard-sha-datum-parse.err`, PASC-P5-E010 unknown canonical Context requirement).
 - The trace codes are not emitted.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE; header-documents this), so the verdict rule is vacuous — HEAD-only evaluation agrees with the documented accept-all-under-spending at default and -O1 (pinned pluc) on 9 contexts.

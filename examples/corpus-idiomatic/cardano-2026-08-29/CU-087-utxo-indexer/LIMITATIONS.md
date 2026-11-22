@@ -36,6 +36,7 @@ Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/buil
 - No semantic-equivalence claim made or testable; fidelity limited to purpose preservation and documented policy.
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids builds/parsers; the controller owns `dune exec pascard -- parse`; the shell-4 clause order is byte-identical to parse-verified precedents CU-084:48-54 and CU-086:51-57. Purpose attribution: the module declares no validator; `purpose: spending` follows the helpers' documented use ("performing spending validation", Spend-redeemer traversal) and the CU-084/CU-086 precedent; the AdaBasic sibling artifact (landed mid-task, same subject and precedent) confirms PAS-20 cross-language consistency so far. A reviewer could instead read the row as contract-free under PAS-20, but the helpers' spending role is the module's only on-chain content. Reviewer queued; final posture (documented fail-open vs another rung) is the senior review's call per PAS-19.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-087-utxo-indexer agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

@@ -30,6 +30,7 @@ Lane uncertainties for the reviewer: Parser/build not run (lane-forbidden); lock
 - parse gate not run per ask (no builds/parsers); controller owns verification
 
 Lane uncertainties for the reviewer: The route's MintsExactlyOne quantity-+1 pinning is read from residual_sc_fragment.ml:1811-1818 ('Our policy: exactly one token name, quantity exactly one') plus the CU-020/CU-051 header attestation; if review reads it differently the net-acceptance wording needs adjustment. The ask pinned no shell; shell 2 was chosen over shell 4 (CU-201) solely because the admin leg needs the typed const shell 4's evidenced form lacks; a reviewer could prefer shell 4 and lose the signature leg. Parse gate NOT run (ask forbids builds/parsers; controller verifies) - shell 2 is route-register, so parse is expected but unverified here. Hash check WAS run and matched. Source license field is 'unknown' per the ask; scalus-starter may carry a license not visible to this lane.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(admin). Verdict battery pairs-5.json CU-227 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

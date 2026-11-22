@@ -158,7 +158,9 @@ let suite =
    DECLARED record width. A three-field record
    [beneficiary; deadline; memo] accepts [Constr 0 [B; I; I 7]] exactly
    as the baseline did (the width-2 pin false-rejected it); a short
-   datum the baseline rejected still rejects. Default and -O1. *)
+   datum the baseline rejected still rejects. Default and -O1.
+   Retirement disarmed (lane 88 r10): the flat spelling compiles again
+   and runs the same width battery as the locked record twin. *)
 let rec3_source =
   "program FamilyVesting3;\nparams Context;\ntype VestingDatum record\n\
    \  beneficiary: PaymentKeyHash;\n  deadline: Integer;\n  memo: Integer;\n\
@@ -167,7 +169,41 @@ let rec3_source =
    \  require Context.Validity.StartsAtOrAfter(Datum.deadline);\n  accept\n\
    end.\n"
 
+(* Locked twin of the rec3 width probe: the same three-field record
+   decoded through the locked spending-datum projection. *)
+let rec3_locked_source =
+  "program FamilyVesting3Locked;\nuses PlutusV3;\nplutus v3;\n\
+   params ctx: PlutusV3.ScriptContext;\ntype\n\
+   \  VestingDatum = record\n\
+   \    beneficiary: PaymentKeyHash;\n    deadline: Integer;\n    memo: Integer;\n\
+   \  end;\nvar\n  Spend: PlutusV3.SpendingScript;\n  D: VestingDatum;\n\
+   begin\n  Spend :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  D :=\n\
+   \    Spend.Datum as VestingDatum;\n\
+   \  require(SignedBy(ctx.TxInfo, D.beneficiary));\n\
+   \  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));\n  accept\nend."
+
 let compile_rec3 ?opt () =
+  let outcome =
+    match opt with
+    | None -> Cabol_pascard.Pascard.compile_source rec3_locked_source
+    | Some requested_optimization ->
+        Cabol_pascard.Pascard.compile_source_with ~requested_optimization
+          rec3_locked_source
+  in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics) ->
+      arts.Cabol_backend.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (Printf.sprintf "rec3 locked twin: compile failed: %s"
+           (String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 outcome.Cabol_backend.Compile.diagnostics)))
+
+let compile_rec3_flat ?opt () =
   let outcome =
     match opt with
     | None -> Cabol_pascard.Pascard.compile_source rec3_source
@@ -183,7 +219,7 @@ let compile_rec3 ?opt () =
       arts.Cabol_backend.Backend_artifacts.uplc_text
   | _ ->
       assert_failure
-        (Printf.sprintf "rec3: compile failed: %s"
+        (Printf.sprintf "rec3 flat spelling: compile failed: %s"
            (String.concat "; "
               (List.map Cabol_backend.Diagnostic.to_string
                  outcome.Cabol_backend.Compile.diagnostics)))
@@ -199,18 +235,26 @@ let rec3_cases =
     ("rec3-datum1", vesting_datum1, Reject) ]
 
 let rec3_suite =
-  "pascard datum-bound declared record width"
+  "pascard datum-bound declared record width (locked twin + flat spelling)"
   >::: List.concat_map
          (fun (opt_label, opt) ->
-           List.map
-             (fun (name, arg, expected) ->
-               (opt_label ^ "/" ^ name) >:: fun _ ->
-               let uplc = compile_rec3 ?opt () in
-               let actual = eval_arg uplc ("pascard/" ^ opt_label ^ "/" ^ name) arg in
-               assert_equal
-                 ~msg:("pascard/" ^ opt_label ^ "/" ^ name)
-                 ~printer:show expected actual)
-             rec3_cases)
+           List.concat_map
+             (fun (prefix, compile) ->
+               List.map
+                 (fun (name, arg, expected) ->
+                   (opt_label ^ "/" ^ prefix ^ name) >:: fun _ ->
+                   let uplc = compile () in
+                   let actual =
+                     eval_arg uplc
+                       ("pascard/" ^ opt_label ^ "/" ^ prefix ^ name)
+                       arg
+                   in
+                   assert_equal
+                     ~msg:("pascard/" ^ opt_label ^ "/" ^ prefix ^ name)
+                     ~printer:show expected actual)
+                 rec3_cases)
+             [ ("locked-", (fun () -> compile_rec3 ?opt ()));
+               ("flat-", (fun () -> compile_rec3_flat ?opt ())) ])
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
 let () = run_test_tt_main ("all" >::: [ suite; rec3_suite ])

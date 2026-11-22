@@ -201,15 +201,12 @@
 :- predicate(selected_settle/1).
 :- argument(selected_settle/1, 1, integer, out).
 :- determinism(selected_settle/1, semidet).
-:- predicate(escrow_buyer/1).
+:- param(escrow_buyer/1).
 :- argument(escrow_buyer/1, 1, payment_key_hash, in).
-:- determinism(escrow_buyer/1, semidet).
-:- predicate(escrow_seller/1).
+:- param(escrow_seller/1).
 :- argument(escrow_seller/1, 1, payment_key_hash, in).
-:- determinism(escrow_seller/1, semidet).
-:- predicate(escrow_price/1).
+:- param(escrow_price/1).
 :- argument(escrow_price/1, 1, integer, out).
-:- determinism(escrow_price/1, semidet).
 
 accept_tag(0).
 refund_tag(1).

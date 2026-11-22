@@ -37,9 +37,14 @@
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard:123:13: error: [PASC-P5-E010] unknown v2 requirement "Datum"
+- exit: 0
+- mechanical state: parsed-clean (re-baselined 2026-11-14 for the locked-surface rewrite — see r2 item-4 provenance below)
+- diagnostic: name: CardanoFoundationTemplateCrowdfundScal | params: [ctx] | body: [case]
+- compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc truth-table battery (test_ep_int_datum test_cu012_exemplar, enrolled rewrite vs partial older twin on goal-satisfied fixtures + locked goal-short row, default and -O1) all agree
+
+## r2 item-4 provenance
+
+- 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, Withdraw StartsAfter + totalSum >= goal + SignedBy, Reclaim deadline fence, Create/Donate accept) with the source verdicts preserved (Withdraw follows all three conjuncts; unmatched/non-Constr redeemers reject on both routes; Create/Donate/Reclaim rows agree with the partial older twin on every fixture). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (dropped legs, deviation rows, E010 pin on the older route) persist. Mechanical bullets above re-baselined from the route result.
 
 ## R4-P2 R4P2P provenance
 

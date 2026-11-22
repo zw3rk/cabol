@@ -41,6 +41,7 @@ Lane uncertainties for the reviewer: License recorded exactly as given ('unknown
 - Parse gate not run: the ask forbids running parsers/builds; controller verifies
 
 Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: this is a W7 user-ruling promotion row whose corpus license record is empty - disclosed per the ask, never upgraded or invented. Purpose selection is grounded in the pinned checkout's build/uada/blueprint.json (validators[0] datum purpose 'spend', parameter purpose 'spend'); a reviewer could prefer the minting leg (the other spellable purpose) - the rewarding leg, the source's invariant core, is unspellable per PAS-15(13). Nothing's CONSTR_ID=6 comes from the pinned build/uada/blueprint.json redeemer anyOf (the pinned uada.py imports Nothing from opshin.prelude without an explicit CONSTR_ID), not from the pinned file itself. Posture PAS-19(c) is lane-proposed; senior review sets it. Parse gate NOT run: the ask forbids running parsers/builds; the controller verifies. Shell 2 is a parse-expected route-register arrangement per PAS-17.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-115 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 
 ## adabasic
 

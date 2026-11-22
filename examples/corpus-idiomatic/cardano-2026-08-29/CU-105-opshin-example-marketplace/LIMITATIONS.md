@@ -65,6 +65,7 @@ Lane uncertainties for the reviewer: ListingDatumV1 is described in the header a
 - check_integrity(datum)/check_integrity(redeemer) are expressed as the surface's typed record/enum decoding rather than separate statements (CU-112 precedent).
 
 Lane uncertainties for the reviewer: ValuePaidToAtLeast's pinned aggregation (per-output vs summed) versus the source's per-output lovelace-bucket scan is the one semantic seam; the mapping follows accepted CU-094 and is flagged for senior review. vendor-as-PaymentKeyHash matches only the payment credential of the source Address; no full-Address form exists on this surface. Parse gate not run (forbidden here — controller verifies per A5/A6); conformance rests on form-equivalence with accepted shell-2 case-dispatch artifacts (CU-012:89-119, CU-204:68-89) and FC05 vault:15-26. A sibling .cabol artifact exists in the unit directory from the parallel cabol lane; untouched by this lane.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 2-arm constr dispatch. Verdict battery pairs-4.json CU-105 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

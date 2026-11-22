@@ -29,6 +29,7 @@ Lane uncertainties for the reviewer: Parse NOT run - the work order forbids lane
 - Parse gate NOT run — the ask forbids running parsers/builds; controller verifies. Mechanical textual checks (shell-2 clause order, branch punctuation, 9 requires, forbidden-construct scan, header fields) all executed and passing this session; shell 2 is the CU-169/170/171/172/174 wave arrangement expected to parse.
 
 Lane uncertainties for the reviewer: Sibling divergence on dead datum fields: CU-169 (closest contract sibling) carries deadlines in the datum; the wave majority CU-171/172/174 uncarrries them — I followed the majority (fence values quoted in header only); a reviewer preferring CU-169's fidelity choice would add five dead Integer fields with no policy change. Same for amounts (consts per CU-170/172/174 vs datum fields per CU-169). The wallet-math reading (deposits funded from party wallets; escrow remainder to lender at close) is grounded in the driver's own CheckBalance trajectory (72->22, 42->92, 22->84, 24->86), not in running Marlowe. coverage.jsonl has no W6 rows yet; lane id w6-cu-175-pascard mirrors the same-wave sibling header form.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(guarantor), SignedBy(lender), SignedBy(borrower); 5-arm constr dispatch. Verdict battery pairs-6.json CU-175 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 32 contexts.
 
 ## adabasic
 

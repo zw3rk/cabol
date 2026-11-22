@@ -169,7 +169,8 @@ let r3_sibling_spending_combinator _ =
   let route = Cabol_karda.Karda_cli_honesty.classify_route ~dir src in
   (try Sys.remove lib_path; Unix.rmdir dir with _ -> ());
   match route with
-  | Cabol_karda.Karda_cli_honesty.Teaching_locked _ -> ()
+  | Cabol_karda.Karda_cli_honesty.Teaching_locked _
+  | Cabol_karda.Karda_cli_honesty.Teaching_locked_source _ -> ()
   | _ -> assert_failure "sibling spending combinator must classify as locked"
 
 let r3_comment_does_not_classify _ =

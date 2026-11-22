@@ -100,6 +100,26 @@ they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
 `--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
 `audit-normalize --flagship ...` (other `plan` forms take no level).
+CardaLog on the forward surface is a bounded typed policy Horn subset of
+Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
+`:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
+heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
+(`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
+declarations), `:- traversal_bound/2` bounded traversals, and fail-closed
+rejection. A called relation with no clauses is the located `CLOG-E3013`
+error, which names the sanctioned deployment-parameter form `:- param(p/n)`
+(CLG-28): declare each deployment value (deadline, threshold, price)
+as `:- param(name/1).` with its `:- argument/4` mode, and supply the value
+only from the deployment sidecar (`cardalog compile FILE --params
+deployment.json`, SUB-PARAM-1 — values never appear in source). Without a
+sidecar the compile serves the curried audit form with a `BE-PARAM-AUDIT`
+warning (not deployable); with one, the applied instance is the deployable
+artifact (hash-after-apply). Every artifact at default and `-O1` loads in
+the pinned evaluator. Plan and compile share one checked canonical plan
+(LD-D2): `cardalog plan FILE` shares compile ownership, so on a locked
+module it refuses with CLOG-LOCKED-ROUTE (the locked route is `check`,
+`compile`, `cost`, `map`); the rendered plan carries only artifact metadata
+(route, stamp, byte sizes, fingerprint) and never atoms.
 O3 compiles are slower than O1 (about 8x total compiler time on the example
 corpus, excluding CU-229; worst cases CU-132 32.3 s -> 490.4 s and CU-181
 3.6 s -> 47.5 s) while the emitted code is cheaper on-chain; the latency is
@@ -223,6 +243,12 @@ by design, and `--unchecked=ledger-context` restores the old raw bind.
 CardaLog proves the `TxInfo` envelope (tag 0, exactly 16 fields) in the
 variable head itself when no body read decodes the transaction; a body
 read keeps the lane-71 skip so the walk runs once.
+With `ledger-context` off, the lowering additionally accepts three
+shapes the base route faulted or rejected (rulings 02/09/18): ledger
+lists shorter than the walked prefix (evaluator fault), one-bound
+validity intervals, and `ScriptContext` tag 1. All three stay inside
+the opted-out class; the checks-on rows keep the full shape (GAPS F1
+checks-off disclosure).
 
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and
@@ -286,23 +312,28 @@ classes left off (all are located `file:line:col`). `--checked=all` leaves every
 on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The CardaLog FC05 and FC06 dispatch routes
-(`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
-`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
-thread the effective policy into the shared purpose-shape gate:
+The CardaLog FC06 dispatch leg lives in a locked module
+(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`;
+r2 N8); the FC05 dispatch leg is the older-route program again (R2-B1,
+lane 91 r9: main's verdicts hold until lane 94's every-output fold —
+the locked rewrite lives on as
+`test/cardalog/fixtures/fc05_locked_dispatch.clog`). Both thread the
+effective policy into the shared purpose-shape gate:
 `--unchecked=ledger-context` drops the envelope kind/arity checks and
 `--unchecked=fault-guards` drops the structural guards, exactly as on
 the purpose-gated path (the purpose tag and the arms' own exact-shape
 reads stay, so those rows still reject by name). Checked-default D2
 exception: the dispatch gate strips D2 to reproduce the checked
 baseline, so the dispatch default keeps its named guards — unlike the
-blanket default-D2 rule elsewhere. Dispatch and locked ledger-off
-semantics differ, so no route-equivalence is claimed: `ctx:tag1`,
-`ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name on dispatch
-but accept on locked, while surplus ScriptInfo fields
+blanket default-D2 rule elsewhere. Dispatch-leg and generic-locked
+ledger-off semantics differ, so no route-equivalence is claimed:
+`ctx:tag1`, `ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name
+on the dispatch legs' exact-shape gates (checks on) but accept on the
+generic locked route, while surplus ScriptInfo fields
 (`payload.root.2:extra_field`, `si:arity_plus1`, `si:arity_plus1_dup`)
 accept on dispatch but reject by name on locked; valid contexts accept
-and user-data verdicts never change on either.
+and user-data verdicts never change on either. The FC06 `ctx:tag1`
+unchecked-accept is the generic ruling-18 disclosure below (r2 N8/N10).
 
 The other typed exact ports thread no policy, so a class they cannot
 drop is refused with located `CLOG-E2840` (`route typed refuses ...`)
@@ -321,9 +352,26 @@ name the route; all refusals are located `file:line:col` diagnostics):
   compiles under every flag with identical output (no ledger shape to
   read). Midnight: refuses (`[CABOL-CHECK-ROUTE] route midnight`).
 - PasCard locked surface: honours (all three; `fault-guards` at default
-  O3 is a no-op by the D2 rule, changes output at `-O1`). Canonical,
-  menhir, legacy, nongoal: refuse (`[PASC-CHECK-ROUTE] route ...`).
-  Legacy is retired and fails without the flag too.
+  O3 is a no-op by the D2 rule, changes output at `-O1`). The locked
+  surface (`uses PlutusV3;`, `plutus v3;`,
+  `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
+  `test/family/locked_fc01/family_vesting_claim.pascard`) is the
+  forward form. The older-route retirement is DISARMED (Fable review r9
+  BL-1, lane 88 r10): canonical v2 and menhir script-record/narrowing
+  compile again until every older-route capability has a locked twin
+  with preserved verdicts (re-arm reinstates the located 1:1
+  `[PASC-SURFACE-RETIRED]` refusal, naming the locked form with no
+  artifact, for sources that parse on a retired older route). A source
+  that is neither valid locked nor parses on an older route —
+  unlexable bytes, nongoal exclusions (`PASC-E24xx`), and any other
+  lex/parse/resolve failure — refuses with its precise located
+  lex/parse diagnostic (code, `file:line:col`) instead; the retired
+  diagnostic never masks it. The
+  legacy line-DSL surface refuses with `[PASC-CLI-LEGACY-RETIRE]`
+  (archived samples under `examples/pascard/legacy/` are not compiled).
+  `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
+  route ...` names the retired route), so the classes cannot be turned
+  off there.
 - AdaBasic general route (locked fixture, general programs, R2):
   honours (same D2 note). `contract compile` / `compile-contract`:
   refuses a command-line `--unchecked` class with a located error
@@ -409,8 +457,10 @@ name the route; all refusals are located `file:line:col` diagnostics):
 PasCard datum decoding (the rec3 accepted class, lane 82): a validator
 with a declared datum record reads its fields by index from a `Constr`
 whose tag and arity must match the declared record — a datum with any
-other tag or arity rejects at the B1 boundary, on every route that
-decodes a datum (the canonical and teaching routes pin tag 0).
+other tag or arity rejects at the B1 boundary. The locked surface is
+the forward decoding form (older-route retirement is DISARMED, lane 88
+r10, so canonical, menhir and teaching routes decode again until twin
+parity).
 Fields the body never
 reads are never decoded: a datum of the declared width accepts
 regardless of unread-field kinds or values (for example a
@@ -421,14 +471,96 @@ either way — so this is an accepted decoding class under the
 decoding-strictness decision, not a dropped check. Corpus units whose
 translations read a subset of a wider declared record record this in
 their `LIMITATIONS.md`.
+
+PasCard locked capabilities 1–12 (EP-PASCARD FAM-1; all through the
+pinned `pluc`): redeemer `case` dispatch (1, integer tags at 12),
+bytes equality (2), value views `ValuePaidToAtLeast` (3), mint views
+`MintsExactlyOne` + `AuthoritySpent` (4), redeemer `Sha256` (5),
+open-bound `StartsAtOrAfter` (6), integer datum reads + comparisons
+(7), `OutputDatum` continuation reads (8), `RewardCredIs` (9),
+redeemer-field reads (10), raw `Bytes` datum fields (11a),
+explicit-preimage `Sha256Of` (11b). Boolean connectives compose legs
+(`and`/`or`/`not`/`if`-`then`-`else`): a false leg runs the other
+branch, while malformed shapes, overflow and duplicate mint/authority
+entries stay located rejects. Key slots (`SignedBy` signer,
+`ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take a
+`PaymentKeyHash('<56 hex digits>')` const, a declared key constant, a
+`PaymentKeyHash` parameter, or a typed bytes read (datum field,
+redeemer field, the whole redeemer); a quoted string is refused with
+located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
+Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
+value level (fail-closed), never a forgery vector. A program that uses
+a purpose-gated leg without a purpose cast is a located compile
+error (`PASC-EP-E008`): any purpose cast satisfies the requirement. The
+ADDENDUM 6(3) legs (`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`,
+and any other purpose-bound leg; user decision 2026-11-17) need their own
+specific purpose, while the ADDENDUM 8(1) value legs (`MintsAssetAtLeast`,
+`MintsAssetExactly`, `SpendsAssetAtLeast`, `OutputPaysAssetAtLeast` and
+every other `OutputPays*` leg, `AssetPaidToAtLeast`, `EndsBefore`,
+`EndsAtOrBefore`) and, by the r13 audit, `SignedBy`, `StartsAtOrAfter` and
+`StartsAfter` (user decisions 2026-11-18 and 2026-11-21) accept any cast.
+The `E008` text names the `Spending` cast as the usual fix (`'<leg>' needs
+a purpose cast: cast the context first (as PlutusV3.SpendingScript)`); the
+runtime leg-false-under-wrong-purpose path is removed.
+Minting-cast value programs are new documented capability (user decision
+2026-11-21, ADDENDUM 9): a value leg under a non-`Spending` cast has no
+older-route counterpart (the older route refuses value legs under any
+non-`Spending` purpose) and is sound — the cast rejects every foreign
+purpose, so a minting policy can demand a payment or a deadline. The
+program below compiles at default and `-O1`:
+
+```
+program MintPolicyGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsAssetAtLeast(ctx.TxInfo, sym, "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc", 4));
+  accept
+end.
+```
+
+`pluc --costs-stdout` on the `--unchecked=ledger-context` default artifact
+accepts under a `Minting` `ScriptInfo` (`(con unit ())`, cpu 7323009 / mem
+28873) and rejects the same transaction under a `Spending` `ScriptInfo`
+(`Encountered error term`); the `-O1` artifact pairs the same way (accept
+cpu 11893680 / mem 48603, reject `Encountered error term`) — the cast pins
+the purpose. The plain-route artifacts pair the same verdicts (default
+accept cpu 7445987 / mem 31510).
+`ValuePaidToAtLeast`, `Sha256` and `Sha256Of` stay purpose-free: their
+walks keep the S-02 `Spending` guard and reject foreign purposes
+exactly like the older route. The policy-id slot is a key slot: a declared
+`PaymentKeyHash('<56 hex>')` constant or a `PaymentKeyHash` parameter;
+anything else at the operand is refused (a quoted string with the located
+`PASC-P5-E005`). The token-name slot keeps the asset-bytes rule; Ada is
+read through the lovelace legs, which take no symbol slot.
+`RewardCredIs` compares credential payload bytes only (the
+`PubKey`/`Script` variant is ignored). A locked program without a
+cast is R2 (no purpose check; only `ValuePaidToAtLeast`, `Sha256`,
+`Sha256Of` and comparisons keep it, each with its own S-02 `Spending`
+guard); every other leg needs its purpose cast. The flat older-route
+form defaults to spending. In-file type names share one namespace across records,
+variants, subranges and arrays: a second declaration of the same
+name is a located `PASC-EP-E013` refusal (BL-1 item 4 twin of the
+older route's `PASC-E2502`).
   and fails identically with and without the flag.
 - AdaBasic `Ctx` value views: the supported view positions (ordering
   comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
   `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
   views and their positions"); every other position is a located
   check-time refusal on `check` and `compile` alike.
-- Karda locked route: honours (same D2 note). Canonical, constr,
-  narrowing, script-argument: refuse (`KARD-E2840 route ...`).
+- Karda locked route: honours (same D2 note). Narrowing, constr-case,
+  script-argument, vector, canonical: compile as on main while the
+  parity switch is OFF; they refuse (located
+  `KARD-SURFACE-RETIRED ...`, naming the retired shape and the locked
+  rewrite direction; no artifact is written) only after the parity
+  gate flips.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
@@ -1836,18 +1968,24 @@ parse the program or an argument.
 
 ### Evaluate Karda programs with the reference evaluator and with pluc
 `karda eval FILE.karda` compiles the program and runs the in-tree reference
-evaluator against a teaching fixture derived from the source itself: literal
-authorized keys become the signatories and a literal deadline bounds the
-validity range. Exit status 0 means the fixture accepts; 1 is a reject or
-compile error; 3 means there is no truthful fixture (a datum-bound program
-such as the FC01 claim/port, declared script parameters, an unsupported
-residual, or a residual that hits `error` under the fixture instead of
-deciding).
+evaluator against a teaching fixture. Retired vector sources use a fixture
+derived from the source itself: literal authorized keys become the
+signatories and a literal deadline bounds the validity range. Locked
+sources use the generic locked teaching fixture (fixed signatories and a
+fixed spending datum shape), which does not carry the source's own keys:
+a locked program that checks source-specific credentials hits `error`
+under that fixture instead of deciding. Exit status 0 means the fixture
+accepts; 1 is a reject or compile error; 3 means there is no truthful
+fixture (declared script parameters, an unsupported residual, or a
+residual that hits `error` under the fixture instead of deciding).
 ```bash
 karda eval examples/karda/shared_signer.karda
-# exit 0, Success(unit) under [FIXTURE-FROM-SOURCE]
+# exit 3: locked rewrites run under the generic locked teaching fixture,
+# which does not establish the source's own keys, so the residual hits
+# `error` instead of deciding (FAM-1 eval note below)
 karda eval examples/family/contracts/FC01-vesting/karda/claim.karda
-# exit 3: datum-bound programs have no teaching fixture
+# exit 0: the generic locked fixture carries the datum key as a signatory
+# with a satisfied validity bound, so the claim decides truthfully
 ```
 The fixture is friendly by design: it satisfies the source's own legs, so a
 rejecting vector (missing signer, early validity) needs an explicit hostile

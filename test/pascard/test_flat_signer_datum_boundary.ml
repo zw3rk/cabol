@@ -5,7 +5,15 @@
    missing field, and extra field reject. A wrong-kind UNREAD field at
    the declared arity is accepted — the case path's existing rule (the
    arity gate passes and the unread field is never decoded), a disclosed
-   accepted class under the decoding-strictness decision. *)
+   accepted class under the decoding-strictness decision.
+
+   FAM-1 retirement disarmed (lane 88 r10): the older-route spelling
+   below ([program FlatSigner; params Context / purpose spending /
+   type X record ... end;]) admits on the live older route and keeps
+   every verdict of the locked twin: like the case path, the datum
+   read only decodes the fields the body reads, so a wrong-kind unread
+   field still accepts. The beneficiary key length is enforced (28
+   bytes), so the battery carries decoded keys. *)
 
 open OUnit2
 
@@ -72,7 +80,9 @@ let reject artifact label data =
       assert_failure (label ^ " unsupported: " ^ message)
   | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
 
-let flat_signer_source =
+(* Older-route spelling: admits (retirement disarmed). Every verdict
+   below runs on the locked twin and on this older spelling. *)
+let retired_flat_signer_source =
   {|program FlatSigner;
 params Context
 purpose spending
@@ -85,56 +95,118 @@ begin
   accept
 end.|}
 
-let good_datum = data_constr 0 [ data_b "owner"; data_i 2000 ]
-let wrong_tag_datum = data_constr 99 [ data_b "owner"; data_i 2000 ]
-let missing_field_datum = data_constr 0 [ data_b "owner" ]
-let extra_field_datum = data_constr 0 [ data_b "owner"; data_i 2000; data_i 7 ]
-let wrong_kind_unread_datum = data_constr 0 [ data_b "owner"; data_b "junk" ]
+(* Locked twin: Pascal record + SpendingScript/Datum casts. Field types
+   are validated eagerly by the cast: the beneficiary must be 28 bytes,
+   the deadline an int. *)
+let flat_signer_source =
+  {|program FlatSigner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: Integer;
+  end;
+var
+  SpendScript: PlutusV3.SpendingScript;
+  ClaimDatum: VestingDatum;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  ClaimDatum :=
+    SpendScript.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  accept
+end.|}
+
+(* 28-byte owner/other keys: the locked cast enforces key length, so the
+   battery carries decoded keys rather than the short teaching names. *)
+let decode_hex hex =
+  let n = String.length hex in
+  Bytes.init (n / 2) (fun i ->
+      Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2)))
+
+let owner_key =
+  Bytes.to_string
+    (decode_hex
+       "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b")
+let other_key =
+  Bytes.to_string
+    (decode_hex
+       "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3")
+
+let good_datum = data_constr 0 [ data_b owner_key; data_i 2000 ]
+let wrong_tag_datum = data_constr 99 [ data_b owner_key; data_i 2000 ]
+let missing_field_datum = data_constr 0 [ data_b owner_key ]
+let extra_field_datum = data_constr 0 [ data_b owner_key; data_i 2000; data_i 7 ]
+let wrong_kind_unread_datum = data_constr 0 [ data_b owner_key; data_b "junk" ]
 let wrong_kind_read_datum = data_constr 0 [ data_i 7; data_i 2000 ]
 
 (* + well-formed datum with the signer present accepts. *)
 let test_well_formed_accepts _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   accept compiled "well-formed datum, signer present"
-    (ctx ~datum:good_datum ~signatories:[ "owner" ])
+    (ctx ~datum:good_datum ~signatories:[ owner_key ])
 
 (* + well-formed datum without the signer rejects. *)
 let test_wrong_signer_rejects _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   reject compiled "well-formed datum, wrong signer"
-    (ctx ~datum:good_datum ~signatories:[ "other" ])
+    (ctx ~datum:good_datum ~signatories:[ other_key ])
 
 (* + wrong constructor tag rejects even when field 0 reads. *)
 let test_wrong_tag_rejects _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   reject compiled "wrong datum tag"
-    (ctx ~datum:wrong_tag_datum ~signatories:[ "owner" ])
+    (ctx ~datum:wrong_tag_datum ~signatories:[ owner_key ])
 
 (* + missing deadline field rejects. *)
 let test_missing_field_rejects _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   reject compiled "missing deadline field"
-    (ctx ~datum:missing_field_datum ~signatories:[ "owner" ])
+    (ctx ~datum:missing_field_datum ~signatories:[ owner_key ])
 
 (* + extra trailing field rejects (exact-arity gate, like the case path). *)
 let test_extra_field_rejects _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   reject compiled "extra trailing field"
-    (ctx ~datum:extra_field_datum ~signatories:[ "owner" ])
+    (ctx ~datum:extra_field_datum ~signatories:[ owner_key ])
 
 (* + wrong-kind UNREAD field at the declared arity accepts: the arity
-   gate passes and the flat body never decodes the deadline (case-path
-   rule; disclosed accepted class). *)
+   gate passes and the locked body never decodes the deadline (lazy
+   field decode, same rule as the case path). *)
 let test_wrong_kind_unread_accepts _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   accept compiled "wrong-kind unread deadline"
-    (ctx ~datum:wrong_kind_unread_datum ~signatories:[ "owner" ])
+    (ctx ~datum:wrong_kind_unread_datum ~signatories:[ owner_key ])
 
 (* + wrong-kind READ field (signer slot) rejects. *)
 let test_wrong_kind_read_rejects _ =
   let compiled = compile_ok "flat signer" flat_signer_source in
   reject compiled "wrong-kind signer field"
-    (ctx ~datum:wrong_kind_read_datum ~signatories:[ "owner" ])
+    (ctx ~datum:wrong_kind_read_datum ~signatories:[ owner_key ])
+
+(* Retirement disarmed: the older-route spelling admits and keeps
+   the boundary verdicts of the locked twin. *)
+let test_older_route_retired _ =
+  let compiled = compile_ok "older flat signer" retired_flat_signer_source in
+  assert_equal ~msg:"older flat signer residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "older well-formed datum, signer present"
+    (ctx ~datum:good_datum ~signatories:[ owner_key ]);
+  reject compiled "older well-formed datum, wrong signer"
+    (ctx ~datum:good_datum ~signatories:[ other_key ]);
+  reject compiled "older wrong datum tag"
+    (ctx ~datum:wrong_tag_datum ~signatories:[ owner_key ]);
+  reject compiled "older missing deadline field"
+    (ctx ~datum:missing_field_datum ~signatories:[ owner_key ]);
+  reject compiled "older extra trailing field"
+    (ctx ~datum:extra_field_datum ~signatories:[ owner_key ]);
+  accept compiled "older wrong-kind unread deadline"
+    (ctx ~datum:wrong_kind_unread_datum ~signatories:[ owner_key ]);
+  reject compiled "older wrong-kind signer field"
+    (ctx ~datum:wrong_kind_read_datum ~signatories:[ owner_key ])
 
 let suite =
   "flat-signer-datum-boundary"
@@ -146,6 +218,8 @@ let suite =
          "extra trailing field rejects" >:: test_extra_field_rejects;
          "wrong-kind unread field accepts (case-path rule)"
          >:: test_wrong_kind_unread_accepts;
-         "wrong-kind read field rejects" >:: test_wrong_kind_read_rejects ]
+         "wrong-kind read field rejects" >:: test_wrong_kind_read_rejects;
+         "older route keeps the boundary verdicts"
+         >:: test_older_route_retired ]
 
 let () = run_test_tt_main suite

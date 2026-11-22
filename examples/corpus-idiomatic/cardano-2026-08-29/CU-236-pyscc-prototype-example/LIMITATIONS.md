@@ -23,6 +23,7 @@ Lane uncertainties for the reviewer: License recorded exactly as given (`unknown
 - PubKeyHash unwrapping (`s.value`) is folded into SignedBy semantics; no separate byte-equality form exists on this surface (no equality operator evidenced, PAS-15(11)) — no behavioral deviation.
 
 Lane uncertainties for the reviewer: License recorded `unknown` exactly as the work order pins it (never invented/upgraded); I additionally verified no LICENSE/COPYING file exists anywhere in the pinned pyscc tree (find over 252a1e091b03 returned nothing), so the value is also factually accurate. Disclosed per work order: CU-236 is a user-ruling promotion row of the W7 makeup wave (2026-09-30 license rulings); I did not independently verify the promotion itself. Purpose grounding: pyscc's prototype compiler has no purpose switch — it applies the module's `validator` as the script entry (compiler.py:613-636); `purpose: spending` follows from the datum/redeemer/context arity (the opshin-family spending shape) and purpose preservation. Parse gate NOT run: the work order forbids running parsers/builds; the controller verifies (`dune exec pascard -- parse` per the style-guide parse-gate note).
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.pubkeyhash). Verdict battery pairs-2.json CU-236-pyscc-prototype-example agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

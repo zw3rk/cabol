@@ -114,27 +114,43 @@
 
    License: the corpus record for this row is empty; the work order pins
    license: unknown and the value is recorded exactly as given (W7
-   user-ruling promotion, disclosed in the lane record). *)
-
-
+   user-ruling promotion, disclosed in the lane record).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
 program SundaeswapV3Contracts;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type PoolDatum record
-  market_open: Integer;
-end;
-type PoolRedeemer = (PoolScoop, Manage);
-begin
-  case Context.Redeemer of
-  PoolScoop: begin
-    require Context.Tx.SignedBy(nobody);
-    require Context.Validity.StartsAfter(Datum.market_open);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PoolDatum = record
+    market_open: Integer;
   end;
-  Manage: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PoolDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PoolDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      require(StartsAfter(ctx.TxInfo.Validity, D.market_open));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
 end.

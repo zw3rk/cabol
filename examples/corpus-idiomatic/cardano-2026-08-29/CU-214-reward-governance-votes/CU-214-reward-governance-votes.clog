@@ -175,12 +175,15 @@
 :- predicate(selected_recover_expired/1).
 :- argument(selected_recover_expired/1, 1, integer, out).
 :- determinism(selected_recover_expired/1, semidet).
-:- predicate(expiry/1).
+:- param(expiry/1).
 :- argument(expiry/1, 1, integer, out).
-:- determinism(expiry/1, semidet).
-:- predicate(owner_pkh/1).
+:- param(owner_pkh/1).
 :- argument(owner_pkh/1, 1, payment_key_hash, out).
-:- determinism(owner_pkh/1, semidet).
+
+% r9 (lane 91, :- param): expiry and owner are contract parameters; their
+% values arrive from the deployment sidecar (SUB-PARAM-1) — no literals are
+% fabricated in source (CLG-19.3). The guarded legs enforce the applied
+% timestamp and key.
 
 % Redeemer tags in source declaration order, pinned by the README "Spend
 % endpoints" table and the repo's own drivers: rewardVote = Constr 0 [],

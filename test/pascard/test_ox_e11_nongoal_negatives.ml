@@ -1,12 +1,21 @@
 (** OX-E11 — PasCard general-purpose non-goal negatives.
 
-    Pointers, [file of], [type … = object|class], exception/[raise], and
-    direct unrestricted recursion fail with one located [PASC-E24xx] through
-    Canonical V2 routes, public V1/Wirth [Smoke]/[Pascard]
-    [compile_source]/[compile_file], and the [pascard check]/[compile
-    --source-map] CLI. Multiple hits report the earliest source span.
+    FAM-1 retirement disarmed (lane 88 r10) + precise-error rule
+    (lane 88 r10 item 4): canonical-shaped WELL-FORMED sources admit at
+    the product route (bridge + internal + public all accept).
+    Non-goal sources parse nowhere, so every leg —
+    including the product route ([Pascard.compile_source],
+    [Pascard.compile_file], [pascard check], [pascard compile
+    --source-map]) — reports the precise located [PASC-E24xx]: pointers,
+    [file of], [type … = object|class], exception/[raise], and direct
+    unrestricted recursion fail with one located [PASC-E24xx] through the
+    internal [Surface_bridge.of_v2_string], [Canonical_v2.compile_source],
+    [Canonical_v2.compile_file], the V1 host, and the product route alike.
+    Multiple hits report the earliest source span (bridge leg).
     Adjacent accepted Wirth (V1) fixtures cover each lexical neighborhood;
-    exact-word binders/callees prove syntax-context detection. *)
+    exact-word binders/callees prove syntax-context detection. Canonical
+    accept-neighborhoods still bridge-accept through the internals and
+    admit at the product route. *)
 
 open OUnit2
 
@@ -134,25 +143,25 @@ let assert_canonical_reject ~msg expect source =
   assert_compile_reject ~msg ~route:"Canonical_v2.compile_source" expect
     outcome
 
-let assert_smoke_reject ~msg expect source =
-  (* Smoke's public [compile_source] stamps locations as [<input>]. *)
-  let expect = { expect with filename = "<input>" } in
-  let outcome = Smoke.compile_source source in
-  assert_compile_reject ~msg ~route:"Smoke.compile_source" expect outcome
-
+(** FAM-1 retirement disarmed (lane 88 r10): the product route admits
+    canonical neighborhoods instead of retiring them; the precise-error
+    pins below cover sources that parse nowhere.
+    Non-goal inputs belong to no route and keep their precise E24xx. *)
 let assert_v1_source_reject ~msg expect source =
   let expect = { expect with filename = "<input>" } in
   assert_compile_reject ~msg ~route:"host Parse.of_string" expect
     (compile_host source)
 
-(** Located public [compile_file] routes on a fresh temp path. *)
-let assert_compile_file_reject ~msg expect source =
+(** Located [compile_file] routes on a fresh temp path: the internal
+    canonical route and the public route keep the same precise E24xx pin
+    (r10 item 4: the source parses nowhere, so nothing retires). *)
+let assert_compile_file_reject ~msg expect ~route_label:_ source =
   with_temp_source ~prefix:"ox_e11_lib_" source (fun path ->
       let expect = { expect with filename = path } in
-      assert_compile_reject ~msg ~route:"Pascard.compile_file" expect
-        (Pascard.compile_file path);
       assert_compile_reject ~msg ~route:"Canonical_v2.compile_file" expect
-        (V2.compile_file path))
+        (V2.compile_file path);
+      assert_compile_reject ~msg ~route:"Pascard.compile_file" expect
+        (Pascard.compile_file path))
 
 type cli_result = { status : int; stdout : string; stderr : string }
 
@@ -250,12 +259,26 @@ let assert_cli_compile_no_artifact ~msg expect source =
                stderr);
           assert_no_artifacts ~msg [ uplc; map ]))
 
+(** Product-route expectation for a source that parses nowhere (r10
+    item 4): the product route reports the same precise located
+    exclusion diagnostic as the internal legs (Smoke stamps [<input>];
+    the file/CLI legs name the temp path). No retirement: the source
+    never parsed on a retired older route. *)
+let assert_smoke_reject ~msg expect source =
+  let expect = { expect with filename = "<input>" } in
+  assert_compile_reject ~msg ~route:"Smoke.compile_source" expect
+    (Smoke.compile_source source)
+
 let assert_reject_all_routes ~msg expect source =
+  (* Non-goal inputs belong to no route and parse nowhere: every leg,
+     including the product route and the CLI, reports the precise
+     located exclusion diagnostic. *)
   assert_bridge_reject ~msg expect source;
   assert_canonical_reject ~msg expect source;
   assert_smoke_reject ~msg expect source;
   assert_v1_source_reject ~msg expect source;
-  assert_compile_file_reject ~msg expect source;
+  assert_compile_file_reject ~msg expect
+    ~route_label:"nongoal surface is retired" source;
   assert_cli_check_reject ~msg expect source;
   assert_cli_compile_no_artifact ~msg expect source
 
@@ -298,9 +321,11 @@ let assert_not_codes ~msg ~codes source =
 
 type accept_surface = Canonical_v2 | Wirth_v1
 
-(** Public library accept. [Canonical_v2] uses bridge + default compile routes;
-    [Wirth_v1] uses the accepted Menhir/[function combine…] surface via V1
-    [compile_source]/[compile_file]. Both exercise located [compile_file]. *)
+(** Public library accept. [Canonical_v2] uses bridge + internal canonical
+    compile routes; the public [Smoke]/[Pascard] routes retire
+    canonical-shaped sources (FAM-1). [Wirth_v1] uses the accepted
+    Menhir/[function combine…] surface via V1 [compile_source]/[compile_file].
+    Both exercise located [compile_file]. *)
 let assert_library_accept ?(surface = Canonical_v2) ~msg source =
   match surface with
   | Canonical_v2 ->
@@ -309,6 +334,9 @@ let assert_library_accept ?(surface = Canonical_v2) ~msg source =
        | Error e ->
            assert_failure
              (msg ^ ": bridge reject " ^ B.error_to_string e));
+      (* FAM-1 retirement disarmed: the public routes admit instead of
+         retiring. Well-formed canonical neighborhoods keep the
+         canonical v2 surface. *)
       assert_outcome_accept ~msg ~route:"Smoke.compile_source"
         (Smoke.compile_source source);
       assert_outcome_accept ~msg ~route:"Canonical_v2.compile_source"

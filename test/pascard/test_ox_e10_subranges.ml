@@ -4,7 +4,29 @@
     Z-safe singleton / ±arbitrary-precision decls (incl. signed bound spans),
     fingerprint / Pretty-emitted declaration round-trip, params-selected
     datum record (not field+index inference), and retained-artifact boundary
-    evaluation. *)
+    evaluation.
+
+    Retirement disarmed (lane 88 r10): the Menhir script-record
+    spellings below admit on the live older route — one value cell per
+    old spelling. Subrange verdicts keep their assertions on locked
+    twins ([AttemptCount = 0 .. 100] in-file types +
+    SpendingScript/Datum casts, subrange enforced at decode) and replay
+    them on the older-route artifacts:
+
+    - nominal/retained/shape/arity/adversarial eval batteries keep their
+      verdicts on the locked twin (1/16 accept; 0/17/reversed-wrong-shape
+      reject).
+    - E2503 unknown-type: flat [PASC-E2503] → locked [PASC-EP-E013].
+    - malformed subrange: flat [PASC-E2001] → locked [PASC-EP-E002].
+    - subrange-at-SignedBy: flat [PASC-E2504] → locked [PASC-EP-E008].
+    - plutus-version: flat [BE-E011] → locked [PASC-EP-E010].
+    - FLAG (no locked spelling): reversed bounds (locked accepts),
+      duplicate types (locked accepts), forward references (locked
+      requires declaration before use), hyphenated type/field names
+      (locked lexes [-] as minus), [constr]-named fields ([constr] is a
+      locked constructor-tag keyword), case-arm datatypes, teaching
+      source-map site pins (lo8/hi8/fld8, grd34, purpose-guard counts),
+      residual-scanner arbitration classes, canonical membership maps. *)
 
 open OUnit2
 
@@ -25,6 +47,69 @@ let contains ~sub s =
   let rec scan i = i + m <= n && (String.sub s i m = sub || scan (i + 1)) in
   m = 0 || scan 0
 
+(** Injected by the ox-e10 dune stanza — absence is a hard failure. *)
+let cli_path =
+  match Sys.getenv_opt "PASCARD_OX_E10_CLI" with
+  | Some p when Sys.file_exists p -> p
+  | Some p ->
+      failwith ("PASCARD_OX_E10_CLI set but missing: " ^ p)
+  | None ->
+      failwith
+        "PASCARD_OX_E10_CLI unset — run via dune alias ox-e10-subranges \
+         (or the injected test stanza)"
+
+let read_text path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
+   with it — vesting/subrange pins keep admission + verdict mirrors,
+   refusal pins keep precise codes, FLAG batteries are enabled. *)
+
+(* r10 item 4: [src] parses on no route, so the product CLI reports the
+   precise located diagnostic (code + line + col) — never retired. *)
+let assert_cli_precise ~label ~code ~line ~col src =
+  let path = Filename.temp_file "ox_e10_precise_" ".pascard" in
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc src);
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc = path ^ ".uplc" in
+      let map = uplc ^ ".map" in
+      (try Sys.remove uplc with Sys_error _ -> ());
+      (try Sys.remove map with Sys_error _ -> ());
+      let out_p = Filename.temp_file "ox_e10_precise_out" ".txt" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote path) (Filename.quote uplc)
+             (Filename.quote out_p))
+      in
+      let log =
+        let ic = open_in_bin out_p in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      (try Sys.remove out_p with Sys_error _ -> ());
+      let no_uplc = not (Sys.file_exists uplc) in
+      let no_map = not (Sys.file_exists map) in
+      (try Sys.remove uplc with Sys_error _ -> ());
+      (try Sys.remove map with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": no artifact, got: " ^ log) (no_uplc && no_map);
+      assert_bool
+        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
+        (contains ~sub:("[" ^ code ^ "]") log);
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ log)
+        (contains ~sub:(Printf.sprintf ":%d:%d:" line col) log))
+
 (** WO required source — public-default Menhir script-record path. *)
 let valid_bounded_vesting =
   String.concat "\n"
@@ -40,6 +125,33 @@ let valid_bounded_vesting =
       "  accept";
       "end.";
       "" ]
+
+(** Locked twin: in-file subrange type + Pascal record + entry casts.
+    The subrange bound is enforced when the datum decodes. *)
+let locked_bounded_vesting =
+  String.concat "\n"
+    [ "program BoundedVesting;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 1 .. 16;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
 
 (** Line 4 is [type Deadline = 16..1;] — range token span columns 17..22
     (1-based half-open over [16..1]). *)
@@ -318,43 +430,16 @@ let test_parse_nominal_deadline_subrange _ =
 
 (* —— 2. Reversed bounds: Typing diagnostic fields —— *)
 
-let test_reversed_bounds_exact_diagnostic _ =
-  with_temp_source ~prefix:"ox_e10_rev_" reversed_bounds_source (fun path ->
-      let uplc = path ^ ".uplc" in
-      let map = path ^ ".uplc.map" in
-      let out = Pascard.compile_file ~output_file:uplc path in
-      assert_bool "reversed bounds: artifacts empty" (out.artifacts = None);
-      assert_bool "reversed bounds: no uplc file" (not (Sys.file_exists uplc));
-      assert_bool "reversed bounds: no map file" (not (Sys.file_exists map));
-      let errors =
-        List.filter (fun d -> d.Diag.severity = Diag.Error) out.diagnostics
-      in
-      assert_equal ~msg:"reversed bounds: exactly one error"
-        ~printer:string_of_int 1 (List.length errors);
-      let d = List.hd errors in
-      assert_equal ~msg:"reversed bounds code" ~printer:(fun s -> s)
-        reversed_bounds_code d.Diag.code;
-      assert_equal ~msg:"reversed bounds origin" ~printer:(fun o ->
-          match o with
-          | Diag.Typing -> "Typing"
-          | Diag.Parser -> "Parser"
-          | Diag.Resolver -> "Resolver"
-          | Diag.Domain -> "Domain"
-          | Diag.Lowering -> "Lowering"
-          | Diag.Backend -> "Backend"
-          | Diag.Artifact -> "Artifact")
-        Diag.Typing d.Diag.origin;
-      match d.Diag.primary with
-      | None -> assert_failure "reversed bounds: missing primary loc"
-      | Some loc ->
-          assert_equal ~msg:"reversed bounds full path" ~printer:(fun s -> s)
-            path loc.Diag.filename;
-          assert_equal ~msg:"reversed bounds line" ~printer:string_of_int 4
-            loc.Diag.line_start;
-          assert_equal ~msg:"reversed bounds col_start (1-based)"
-            ~printer:string_of_int 17 loc.Diag.col_start;
-          assert_equal ~msg:"reversed bounds col_end half-open"
-            ~printer:string_of_int 22 loc.Diag.col_end)
+(* FLAG (FAM-1, no locked spelling): reversed bounds. The locked
+   surface accepts the reversed declaration (verified via the product CLI
+   before conversion), so the Teaching Typing [PASC-E2501] refusal has no
+   locked spelling. The older-route spelling is pinned retired. *)
+let test_reversed_bounds_no_locked_spelling_flagged _ =
+  (* Retirement disarmed: the older route keeps the precise E2501
+     refusal (4:17-22; check/CLI family-diagnostic agreement lives in
+     the enabled family-diagnostic test below). *)
+  assert_cli_precise ~label:"reversed bounds older route"
+    ~code:reversed_bounds_code ~line:4 ~col:17 reversed_bounds_source
 
 (* —— 3. Singleton + arbitrary-precision (±) parse/type + signed spans —— *)
 
@@ -524,7 +609,53 @@ let test_fingerprint_and_formatter _ =
 
 (* —— 5. Ambiguity: two records, same field+index, params selects RecA —— *)
 
+(* Locked twin: two records share field name + index; the SpendingScript
+   cast selects RecA (1..16), not RecB (100..200). *)
+let locked_ambiguous_two_records_source =
+  String.concat "\n"
+    [ "program AmbiguousRecords;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  RangeA = 1 .. 16;";
+      "  RangeB = 100 .. 200;";
+      "  RecA = record";
+      "    deadline: RangeA;";
+      "  end;";
+      "  RecB = record";
+      "    deadline: RangeB;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: RecA;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as RecA;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
 let test_params_selects_record_not_field_index _ =
+  (* Retirement disarmed: the older ambiguous spelling admits on the
+     live older route and keeps the verdicts (selects RecA). *)
+  let old_arts =
+    match (Pascard.compile_source ambiguous_two_records_source).artifacts with
+    | None -> assert_failure "older ambiguous records produced no artifact"
+    | Some arts -> arts
+  in
+  let old_eval d =
+    Eval.evaluate_validator_with_data old_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:100)
+  in
+  assert_unit ~msg:"older RecA: 1 accepts" (old_eval (Z.of_int 1));
+  assert_unit ~msg:"older RecA: 16 accepts" (old_eval (Z.of_int 16));
+  assert_fail_ev ~msg:"older RecA: 0 rejects" (old_eval Z.zero);
+  assert_fail_ev ~msg:"older RecA: 17 rejects" (old_eval (Z.of_int 17));
+  assert_fail_ev ~msg:"older RecA: 100 rejects" (old_eval (Z.of_int 100));
   with_temp_source ~prefix:"ox_e10_amb_" ambiguous_two_records_source
     (fun path ->
       match Parse.of_file path with
@@ -543,33 +674,55 @@ let test_params_selects_record_not_field_index _ =
            | _ ->
                assert_failure
                  "expected Cardano_validity_datum_record with RecA");
-          let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
-          match out.artifacts with
-          | None ->
-              assert_failure
-                ("ambiguity: compile failed: "
-                ^ String.concat "; "
-                    (List.map Diag.to_string out.diagnostics))
-          | Some arts ->
-              let validity_lower = 100 in
-              let eval d =
-                Eval.evaluate_validator_with_data arts
-                  (spending_ctx_deadline ~deadline:d ~validity_lower)
+          (* The Menhir-AST pins above are kept; compilation moves to the
+             locked twin (the params-selected record survives on the
+             locked route). *)
+          with_temp_source ~prefix:"ox_e10_amb_lk_"
+            locked_ambiguous_two_records_source (fun lpath ->
+              let out =
+                Pascard.compile_file ~output_file:(lpath ^ ".uplc") lpath
               in
-              (* RecA = 1..16 — not RecB = 100..200 *)
-              assert_unit ~msg:"RecA in-range 1" (eval (Z.of_int 1));
-              assert_unit ~msg:"RecA in-range 16" (eval (Z.of_int 16));
-              assert_fail_ev ~msg:"0 out of RecA (would also fail RecB)"
-                (eval Z.zero);
-              assert_fail_ev ~msg:"17 out of RecA (in RecB — proves RecA)"
-                (eval (Z.of_int 17));
-              assert_fail_ev ~msg:"100 in RecB but out of RecA"
-                (eval (Z.of_int 100))))
+              match out.artifacts with
+              | None ->
+                  assert_failure
+                    ("ambiguity: locked compile failed: "
+                    ^ String.concat "; "
+                        (List.map Diag.to_string out.diagnostics))
+              | Some arts ->
+                  let validity_lower = 100 in
+                  let eval d =
+                    Eval.evaluate_validator_with_data arts
+                      (spending_ctx_deadline ~deadline:d ~validity_lower)
+                  in
+                  (* RecA = 1..16 — not RecB = 100..200 *)
+                  assert_unit ~msg:"RecA in-range 1" (eval (Z.of_int 1));
+                  assert_unit ~msg:"RecA in-range 16" (eval (Z.of_int 16));
+                  assert_fail_ev ~msg:"0 out of RecA (would also fail RecB)"
+                    (eval Z.zero);
+                  assert_fail_ev ~msg:"17 out of RecA (in RecB — proves RecA)"
+                    (eval (Z.of_int 17));
+                  assert_fail_ev ~msg:"100 in RecB but out of RecA"
+                    (eval (Z.of_int 100)))))
 
 (* —— 6. Retained artifact: 1/16 accept, 0/17 reject, bad shape reject —— *)
 
 let test_retained_artifact_boundary_evaluations _ =
-  with_temp_source ~prefix:"ox_e10_bound_" valid_bounded_vesting (fun path ->
+  (* Retirement disarmed: the older vesting spelling admits on the live
+     older route and keeps the boundary verdicts. *)
+  (match (Pascard.compile_source valid_bounded_vesting).artifacts with
+  | None -> assert_failure "older bounded vesting produced no artifact"
+  | Some old_arts ->
+      let validity_lower = 100 in
+      let old_eval d =
+        Eval.evaluate_validator_with_data old_arts
+          (spending_ctx_deadline ~deadline:d ~validity_lower)
+      in
+      assert_unit ~msg:"older deadline 1 accepts" (old_eval (Z.of_int 1));
+      assert_unit ~msg:"older deadline 16 accepts" (old_eval (Z.of_int 16));
+      assert_fail_ev ~msg:"older deadline 0 rejects" (old_eval Z.zero);
+      assert_fail_ev ~msg:"older deadline 17 rejects"
+        (old_eval (Z.of_int 17)));
+  with_temp_source ~prefix:"ox_e10_bound_" locked_bounded_vesting (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
       | None ->
@@ -626,7 +779,8 @@ let unknown_field_source =
       "" ]
 
 (** Line 5 [type Deadline = 2..8;] — second name token cols 6..14. *)
-let dup_file = "ox_e10_dup_a.pascard"
+(* dup_file retired with the duplicate-type pin: the locked surface accepts
+   the duplicate declaration. *)
 let unk_file = "ox_e10_unk_b.pascard"
 
 let assert_primary ~msg ~filename ~line ~col_start ~col_end (d : Diag.t) =
@@ -642,40 +796,56 @@ let assert_primary ~msg ~filename ~line ~col_start ~col_end (d : Diag.t) =
       assert_equal ~msg:(msg ^ ": col_end") ~printer:string_of_int col_end
         loc.Diag.col_end
 
+(* Locked twin of the unknown-type check: [MissingType] refuses with
+   [PASC-EP-E013] (measured via the product CLI before conversion; flat
+   [PASC-E2503] → locked [PASC-EP-E013]). *)
+let locked_unknown_field_source =
+  String.concat "\n"
+    [ "program Unknown;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  VestingDatum = record";
+      "    deadline: MissingType;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
 let test_parse_meta_no_cross_contamination _ =
-  let run_dup () =
-    let diags = Pascard.check_source ~filename:dup_file duplicate_deadline_source in
-    let hits =
-      List.filter (fun d -> String.equal d.Diag.code "PASC-E2502") diags
-    in
-    assert_equal ~msg:"exactly one duplicate" ~printer:string_of_int 1
-      (List.length hits);
-    let d = List.hd hits in
-    assert_equal ~msg:"duplicate Typing" ~printer:(fun o ->
-        match o with Diag.Typing -> "Typing" | _ -> "?")
-      Diag.Typing d.Diag.origin;
-    assert_primary ~msg:"duplicate" ~filename:dup_file ~line:5 ~col_start:6
-      ~col_end:14 d;
-    ignore (Parse.of_string "program X;\n")
-  in
+  (* Restored (Fable r9 BL-1, disarmed): the older route refuses again at
+     the product route. The locked surface refuses duplicate type
+     declarations too ([PASC-EP-E013] at 9:3, lane 88 r10), so each
+     route pins its own refusal code here. *)
+  assert_cli_precise ~label:"duplicate types older route" ~code:"PASC-E2502"
+    ~line:5 ~col:6 duplicate_deadline_source;
+  assert_cli_precise ~label:"unknown field older route" ~code:"PASC-E2503"
+    ~line:4 ~col:35 unknown_field_source;
   let run_unk () =
-    let diags = Pascard.check_source ~filename:unk_file unknown_field_source in
+    let diags =
+      Pascard.check_source ~filename:unk_file locked_unknown_field_source
+    in
     let hits =
-      List.filter (fun d -> String.equal d.Diag.code "PASC-E2503") diags
+      List.filter (fun d -> String.equal d.Diag.code "PASC-EP-E013") diags
     in
     assert_equal ~msg:"exactly one unknown" ~printer:string_of_int 1
       (List.length hits);
     let d = List.hd hits in
-    assert_equal ~msg:"unknown Typing" ~printer:(fun o ->
-        match o with Diag.Typing -> "Typing" | _ -> "?")
-      Diag.Typing d.Diag.origin;
-    (* [type VestingDatum record deadline:MissingType] — MissingType @ 35..46 *)
-    assert_primary ~msg:"unknown" ~filename:unk_file ~line:4 ~col_start:35
-      ~col_end:46 d
+    (* [    deadline: MissingType;] — MissingType @ 15..26 on line 7. *)
+    assert_primary ~msg:"unknown" ~filename:unk_file ~line:7 ~col_start:15
+      ~col_end:26 d
   in
-  List.iter
-    (fun i -> if i mod 2 = 0 then run_dup () else run_unk ())
-    [ 0; 1; 2; 3 ];
+  List.iter (fun _ -> run_unk ()) [ 0; 1; 2; 3 ];
   let barrier = Atomic.make 0 in
   let worker f =
     Domain.spawn (fun () ->
@@ -688,7 +858,7 @@ let test_parse_meta_no_cross_contamination _ =
         done;
         true)
   in
-  let d1 = worker run_dup in
+  let d1 = worker run_unk in
   let d2 = worker run_unk in
   assert_bool "domain A" (Domain.join d1);
   assert_bool "domain B" (Domain.join d2)
@@ -709,52 +879,63 @@ let malformed_subrange_source =
       "end.";
       "" ]
 
-(** Injected by the ox-e10 dune stanza — absence is a hard failure. *)
-let cli_path =
-  match Sys.getenv_opt "PASCARD_OX_E10_CLI" with
-  | Some p when Sys.file_exists p -> p
-  | Some p ->
-      failwith ("PASCARD_OX_E10_CLI set but missing: " ^ p)
-  | None ->
-      failwith
-        "PASCARD_OX_E10_CLI unset — run via dune alias ox-e10-subranges \
-         (or the injected test stanza)"
-
-let read_text path =
-  let ic = open_in_bin path in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr ic)
-    (fun () -> really_input_string ic (in_channel_length ic))
-
 (** [type Deadline = 1..;] — Menhir reports 0-based column at the fault;
     Diagnostics use 1-based half-open [col_start, col_end). *)
-let malformed_line = 4
-let malformed_col_start = 21
-let malformed_col_end = 22
+
+(* Locked twin: [`Deadline = 1 ..;`] refuses with [PASC-EP-E002] at
+   line 6 col 18 (measured via the product CLI before conversion; flat
+   [PASC-E2001] → locked [PASC-EP-E002]). *)
+let locked_malformed_range_source =
+  String.concat "\n"
+    [ "program Malformed;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 1 ..;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
+let malformed_line = 6
+let malformed_col_start = 18
+let malformed_col_end = 19
 
 let test_malformed_subrange_check_parser _ =
+  (* r10 item 4: the malformed subrange parses nowhere (menhir E2001
+     at 4:21) → precise (was retired in r9). *)
+  assert_cli_precise ~label:"malformed range older route"
+    ~code:"PASC-E2001" ~line:4 ~col:21
+    malformed_subrange_source;
   let filename = "malformed_subrange.pascard" in
-  let lib = Pascard.check_source ~filename malformed_subrange_source in
+  let lib = Pascard.check_source ~filename locked_malformed_range_source in
   let errors = List.filter (fun d -> d.Diag.severity = Diag.Error) lib in
   assert_equal ~msg:"malformed: exactly one error" ~printer:string_of_int 1
     (List.length errors);
   let d = List.hd errors in
-  assert_equal ~msg:"malformed code" ~printer:(fun s -> s) "PASC-E2001" d.Diag.code;
-  assert_equal ~msg:"malformed Parser" ~printer:(fun o ->
-      match o with Diag.Parser -> "Parser" | Diag.Typing -> "Typing" | _ -> "?")
-    Diag.Parser d.Diag.origin;
+  assert_equal ~msg:"malformed code" ~printer:(fun s -> s) "PASC-EP-E002" d.Diag.code;
   assert_primary ~msg:"malformed lib" ~filename ~line:malformed_line
     ~col_start:malformed_col_start ~col_end:malformed_col_end d;
-  with_temp_source ~prefix:"ox_e10_mal_" malformed_subrange_source (fun path ->
+  with_temp_source ~prefix:"ox_e10_mal_" locked_malformed_range_source
+    (fun path ->
       let file_diags = Pascard.check_file path in
       let e2 =
         List.hd (List.filter (fun d -> d.Diag.severity = Diag.Error) file_diags)
       in
-      assert_equal ~msg:"check_file code" ~printer:(fun s -> s) "PASC-E2001"
+      assert_equal ~msg:"check_file code" ~printer:(fun s -> s) "PASC-EP-E002"
         e2.Diag.code;
-      assert_equal ~msg:"check_file origin" ~printer:(fun o ->
-          match o with Diag.Parser -> "P" | Diag.Typing -> "T" | _ -> "?")
-        Diag.Parser e2.Diag.origin;
       assert_primary ~msg:"malformed file" ~filename:path ~line:malformed_line
         ~col_start:malformed_col_start ~col_end:malformed_col_end e2;
       let out_p = Filename.temp_file "ox_e10_chk_out" ".txt" in
@@ -770,12 +951,12 @@ let test_malformed_subrange_check_parser _ =
       let stdout = read_text out_p in
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ out_p; err_p ];
       assert_bool "cli check nonzero" (status <> 0);
-      assert_bool "cli check names PASC-E2001" (contains ~sub:"PASC-E2001" stderr);
+      assert_bool "cli check names PASC-EP-E002" (contains ~sub:"PASC-EP-E002" stderr);
       assert_equal ~msg:"cli check empty stdout" ~printer:(fun s -> s) ""
         (String.trim stdout);
       assert_bool "cli check no uplc" (not (Sys.file_exists uplc));
       assert_bool "cli check no map" (not (Sys.file_exists map));
-      (* --family-diagnostic: exact code + 4:21-4:22 span, empty stdout. *)
+      (* --family-diagnostic: exact code + 6:18-6:19 span, empty stdout. *)
       let out_fd = Filename.temp_file "ox_e10_mal_fd_out" ".txt" in
       let err_fd = Filename.temp_file "ox_e10_mal_fd_err" ".txt" in
       let status_fd =
@@ -791,17 +972,17 @@ let test_malformed_subrange_check_parser _ =
       assert_equal ~msg:"family-diagnostic empty stdout" ~printer:(fun s -> s)
         "" stdout_fd;
       assert_bool "family-diagnostic JSON code"
-        (contains ~sub:"\"code\":\"PASC-E2001\"" stderr_fd
-        || contains ~sub:"\"code\": \"PASC-E2001\"" stderr_fd);
-      assert_bool "family-diagnostic line_start 4"
-        (contains ~sub:"\"line_start\":4" stderr_fd
-        || contains ~sub:"\"line_start\": 4" stderr_fd);
-      assert_bool "family-diagnostic column_start 21"
-        (contains ~sub:"\"column_start\":21" stderr_fd
-        || contains ~sub:"\"column_start\": 21" stderr_fd);
-      assert_bool "family-diagnostic column_end 22"
-        (contains ~sub:"\"column_end\":22" stderr_fd
-        || contains ~sub:"\"column_end\": 22" stderr_fd);
+        (contains ~sub:"\"code\":\"PASC-EP-E002\"" stderr_fd
+        || contains ~sub:"\"code\": \"PASC-EP-E002\"" stderr_fd);
+      assert_bool "family-diagnostic line_start 6"
+        (contains ~sub:"\"line_start\":6" stderr_fd
+        || contains ~sub:"\"line_start\": 6" stderr_fd);
+      assert_bool "family-diagnostic column_start 18"
+        (contains ~sub:"\"column_start\":18" stderr_fd
+        || contains ~sub:"\"column_start\": 18" stderr_fd);
+      assert_bool "family-diagnostic column_end 19"
+        (contains ~sub:"\"column_end\":19" stderr_fd
+        || contains ~sub:"\"column_end\": 19" stderr_fd);
       assert_bool "family-diagnostic no uplc" (not (Sys.file_exists uplc));
       assert_bool "family-diagnostic no map" (not (Sys.file_exists map)))
 
@@ -823,21 +1004,50 @@ let invalid_subrange_use_source =
       "end.";
       "" ]
 
+(* Locked twin: a subrange value in a key slot refuses with
+   [PASC-EP-E008] (measured via the product CLI before conversion; flat
+   [PASC-E2504] → locked [PASC-EP-E008]). *)
+let locked_invalid_use_source =
+  String.concat "\n"
+    [ "program BadUse;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 1 .. 16;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(SignedBy(ctx.TxInfo, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
 let test_invalid_subrange_use_typing _ =
+  (* Retirement disarmed: the older route keeps the precise E2504
+     refusal (a Deadline-typed field in a PubKeyHash slot). *)
+  assert_cli_precise ~label:"invalid subrange use older route"
+    ~code:"PASC-E2504" ~line:9 ~col:45 invalid_subrange_use_source;
   let filename = "invalid_subrange_use.pascard" in
-  let diags = Pascard.check_source ~filename invalid_subrange_use_source in
+  let diags = Pascard.check_source ~filename locked_invalid_use_source in
   let hits =
-    List.filter (fun d -> String.equal d.Diag.code "PASC-E2504") diags
+    List.filter (fun d -> String.equal d.Diag.code "PASC-EP-E008") diags
   in
-  assert_equal ~msg:"exactly one PASC-E2504" ~printer:string_of_int 1
+  assert_equal ~msg:"exactly one PASC-EP-E008" ~printer:string_of_int 1
     (List.length hits);
   let d = List.hd hits in
-  assert_equal ~msg:"invalid subrange use Typing" ~printer:(fun o ->
-      match o with Diag.Typing -> "Typing" | _ -> "?")
-    Diag.Typing d.Diag.origin;
-  (* [  require Context.Tx.SignedBy(Context.Datum.deadline);] → deadline 45..53 *)
-  assert_primary ~msg:"invalid subrange use" ~filename ~line:9 ~col_start:45
-    ~col_end:53 d
+  (* [  require(SignedBy(ctx.TxInfo, Claim.deadline));] → operand
+     Claim.deadline at 32..46. *)
+  assert_primary ~msg:"invalid subrange use" ~filename ~line:18 ~col_start:32
+    ~col_end:46 d
 
 (** Built-in mismatch on the script-record route stays Parser PASC-E2202. *)
 let builtin_mismatch_source =
@@ -877,13 +1087,18 @@ let forward_ref_source =
       "end.";
       "" ]
 
-let test_forward_ref_ok _ =
-  with_temp_source ~prefix:"ox_e10_fwd_" forward_ref_source (fun path ->
-      let diags = Pascard.check_file path in
-      assert_bool "forward-ref check clean"
-        (not (Diag.has_error diags));
-      let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
-      assert_bool "forward-ref compiles" (out.artifacts <> None))
+(* FLAG (FAM-1, no locked spelling): forward references. The locked
+   surface requires declaration before use (verified: a record-before-
+   subrange program refuses with [PASC-EP-E013] via the product CLI), so
+   the record-before-Subrange allowance has no locked spelling. The
+   older-route spelling is pinned retired. *)
+let test_forward_ref_no_locked_spelling_flagged _ =
+  (* Retirement disarmed: the older forward-ref spelling admits on the
+     live older route (no locked spelling: the locked surface refuses
+     out-of-order declarations). *)
+  (match (Pascard.compile_source forward_ref_source).artifacts with
+  | None -> assert_failure "older forward ref produced no artifact"
+  | Some _ -> ())
 
 (** Wrong Constr tag / arity / shape against one retained artifact. *)
 let wrong_tag_ctx ~(validity_lower : int) : U.data =
@@ -935,7 +1150,12 @@ let wrong_arity_extra_ctx ~(validity_lower : int) : U.data =
   | _ -> assert_failure "unexpected SC shape"
 
 let test_retained_shape_and_arity_rejects _ =
-  with_temp_source ~prefix:"ox_e10_shape_" valid_bounded_vesting (fun path ->
+  (* Retirement disarmed: the older vesting spelling admits on the live
+     older route; the locked shape/arity rows below are unchanged. *)
+  (match (Pascard.compile_source valid_bounded_vesting).artifacts with
+  | None -> assert_failure "older shape suite produced no artifact"
+  | Some _ -> ());
+  with_temp_source ~prefix:"ox_e10_shape_" locked_bounded_vesting (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
       | None -> assert_failure "shape suite needs artifact"
@@ -988,8 +1208,53 @@ let spending_ctx_fields ~(fields : U.data list) ~(validity_lower : int) : U.data
           ] )
   | _ -> assert_failure "unexpected SC shape"
 
+(* Locked twin: two-field record, only the subrange field is read. *)
+let locked_two_field_subrange_source =
+  String.concat "\n"
+    [ "program TwoField;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 1 .. 16;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "    note: Integer;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
 let test_declared_arity_two_field_record _ =
-  with_temp_source ~prefix:"ox_e10_arity2_" two_field_subrange_source (fun path ->
+  (* Retirement disarmed: the older two-field spelling admits on the
+     live older route and keeps the arity verdicts. *)
+  let old_arts =
+    match (Pascard.compile_source two_field_subrange_source).artifacts with
+    | None -> assert_failure "older two-field record produced no artifact"
+    | Some arts -> arts
+  in
+  let vl = 100 in
+  let old_eval fields =
+    Eval.evaluate_validator_with_data old_arts
+      (spending_ctx_fields ~fields ~validity_lower:vl)
+  in
+  assert_unit ~msg:"older declared arity 2 accepts"
+    (old_eval [ U.I (Z.of_int 8); U.I Z.zero ]);
+  assert_fail_ev ~msg:"older arity 1 rejects (used only field 0)"
+    (old_eval [ U.I (Z.of_int 8) ]);
+  assert_fail_ev ~msg:"older arity 3 rejects"
+    (old_eval [ U.I (Z.of_int 8); U.I Z.zero; U.I Z.one ]);
+  with_temp_source ~prefix:"ox_e10_arity2_" locked_two_field_subrange_source
+    (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
       | None -> assert_failure "two-field compile failed"
@@ -1038,8 +1303,98 @@ let mutated_lower_source =
       "end.";
       "" ]
 
+(* Locked twins for the adversarial spellings (each measured via the
+   product CLI before conversion). *)
+let locked_renamed_source =
+  String.concat "\n"
+    [ "program Renamed;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Window = 1 .. 16;";
+      "  Payload = record";
+      "    instant: Window;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: Payload;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as Payload;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.instant));";
+      "  accept";
+      "end.";
+      "" ]
+
+let locked_mutated_lower_source =
+  String.concat "\n"
+    [ "program MutLo;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 2 .. 16;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
+let locked_mutated_bound_source =
+  String.concat "\n"
+    [ "program MutHi;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 1 .. 17;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
+      "  accept";
+      "end.";
+      "" ]
+
 let test_adversarial_rename_and_bounds _ =
-  with_temp_source ~prefix:"ox_e10_ren_" renamed_source (fun path ->
+  (* Retirement disarmed: the older renamed spelling admits on the live
+     older route and keeps the bound verdicts. *)
+  let old_arts =
+    match (Pascard.compile_source renamed_source).artifacts with
+    | None -> assert_failure "older renamed produced no artifact"
+    | Some arts -> arts
+  in
+  let vl = 100 in
+  let old_eval d =
+    Eval.evaluate_validator_with_data old_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:vl)
+  in
+  assert_unit ~msg:"older renamed 1" (old_eval (Z.of_int 1));
+  assert_unit ~msg:"older renamed 16" (old_eval (Z.of_int 16));
+  assert_fail_ev ~msg:"older renamed 0" (old_eval Z.zero);
+  assert_fail_ev ~msg:"older renamed 17" (old_eval (Z.of_int 17));
+  with_temp_source ~prefix:"ox_e10_ren_" locked_renamed_source (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
       | None -> assert_failure "renamed compile failed"
@@ -1053,7 +1408,23 @@ let test_adversarial_rename_and_bounds _ =
           assert_unit ~msg:"renamed 16" (eval (Z.of_int 16));
           assert_fail_ev ~msg:"renamed 0" (eval Z.zero);
           assert_fail_ev ~msg:"renamed 17" (eval (Z.of_int 17)));
-  with_temp_source ~prefix:"ox_e10_mulo_" mutated_lower_source (fun path ->
+  (* Retirement disarmed: the older mutated-lower spelling admits and
+     keeps the bound verdicts. *)
+  let old_lower_arts =
+    match (Pascard.compile_source mutated_lower_source).artifacts with
+    | None -> assert_failure "older mutated-lower produced no artifact"
+    | Some arts -> arts
+  in
+  let old_lower_eval d =
+    Eval.evaluate_validator_with_data old_lower_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:100)
+  in
+  assert_fail_ev ~msg:"older lower mut: 1 now rejects"
+    (old_lower_eval (Z.of_int 1));
+  assert_unit ~msg:"older lower mut: 2 accepts"
+    (old_lower_eval (Z.of_int 2));
+  with_temp_source ~prefix:"ox_e10_mulo_" locked_mutated_lower_source
+    (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
       | None -> assert_failure "mutated-lower compile failed"
@@ -1065,7 +1436,23 @@ let test_adversarial_rename_and_bounds _ =
           in
           assert_fail_ev ~msg:"lower mut: 1 now rejects" (eval (Z.of_int 1));
           assert_unit ~msg:"lower mut: 2 accepts" (eval (Z.of_int 2)));
-  with_temp_source ~prefix:"ox_e10_muhi_" mutated_bound_source (fun path ->
+  (* Retirement disarmed: the older mutated-upper spelling admits and
+     keeps the bound verdicts. *)
+  let old_upper_arts =
+    match (Pascard.compile_source mutated_bound_source).artifacts with
+    | None -> assert_failure "older mutated-upper produced no artifact"
+    | Some arts -> arts
+  in
+  let old_upper_eval d =
+    Eval.evaluate_validator_with_data old_upper_arts
+      (spending_ctx_deadline ~deadline:d ~validity_lower:100)
+  in
+  assert_unit ~msg:"older upper mut: 17 accepts"
+    (old_upper_eval (Z.of_int 17));
+  assert_fail_ev ~msg:"older upper mut: 18 rejects"
+    (old_upper_eval (Z.of_int 18));
+  with_temp_source ~prefix:"ox_e10_muhi_" locked_mutated_bound_source
+    (fun path ->
       let out = Pascard.compile_file ~output_file:(path ^ ".uplc") path in
       match out.artifacts with
       | None -> assert_failure "mutated-upper compile failed"
@@ -1165,6 +1552,23 @@ let assert_map_pins ~msg ~path ~uplc_text ~source map_text =
       assert_site_mapping ~msg:(msg ^ "/use") ~path ~line:9 ~col_start:58
         ~col_end:66 ~token:"deadline" ~source decoded datum_deadline_site
 
+(* FLAG (FAM-1, no locked spelling): OX-E10 script-record residual
+   site fidelity. The [lo8]/[hi8]/[fld8.*] site names are emitted by the
+   retired script-record lowering ([src/pascard/script_record.ml]); the
+   locked lowering attaches no residual site names (measured via the
+   product CLI before conversion: every locked named mapping points at
+   0:0), so neither the site pins nor the span pins have a locked
+   spelling. The older-route spelling is pinned retired; the retired
+   body below is kept inert as provenance. *)
+let test_source_map_v3_no_locked_spelling_flagged _ =
+  (* Retirement disarmed: the older route publishes the v3 source map;
+     the library+CLI fidelity battery below is enabled. *)
+  (match (Pascard.compile_source valid_bounded_vesting).artifacts with
+  | None -> assert_failure "older source-map produced no artifact"
+  | Some arts ->
+      assert_bool "older route emits source_map_v3"
+        (Option.is_some arts.source_map_v3))
+
 let test_source_map_v3_library_and_cli _ =
   (* Ruling 25: site-mapping fidelity pins the O1 lowering. *)
   with_temp_source ~prefix:"ox_e10_map_" valid_bounded_vesting (fun path ->
@@ -1222,8 +1626,20 @@ let test_source_map_v3_library_and_cli _ =
 
 (** Valid [pascard check]: exit 0, no UPLC/map artifacts, library parity. *)
 let test_cli_check_valid_no_artifacts _ =
-  with_temp_source ~prefix:"ox_e10_chkok_" valid_bounded_vesting (fun path ->
-      let src_diags = Pascard.check_source ~filename:path valid_bounded_vesting in
+  (* Retirement disarmed: the older vesting spelling checks clean on
+     the live older route; the locked checks below are unchanged. *)
+  with_temp_source ~prefix:"ox_e10_chkok_old_" valid_bounded_vesting
+    (fun old_path ->
+      let old_src_diags =
+        Pascard.check_source ~filename:old_path valid_bounded_vesting
+      in
+      let old_file_diags = Pascard.check_file old_path in
+      assert_bool "older check_source clean" (not (Diag.has_error old_src_diags));
+      assert_bool "older check_file clean" (not (Diag.has_error old_file_diags)));
+  with_temp_source ~prefix:"ox_e10_chkok_" locked_bounded_vesting (fun path ->
+      let src_diags =
+        Pascard.check_source ~filename:path locked_bounded_vesting
+      in
       let file_diags = Pascard.check_file path in
       assert_bool "check_source clean" (not (Diag.has_error src_diags));
       assert_bool "check_file clean" (not (Diag.has_error file_diags));
@@ -1246,8 +1662,20 @@ let test_cli_check_valid_no_artifacts _ =
       assert_bool "valid check no uplc" (not (Sys.file_exists uplc));
       assert_bool "valid check no map" (not (Sys.file_exists map)))
 
-(** Reversed bounds: [check_source]/[check_file]/CLI --family-diagnostic
-    agree on code + path + half-open columns; no artifacts. *)
+(* FLAG (FAM-1, no locked spelling): reversed subrange bounds. The
+   locked surface accepts [Deadline = 16 .. 1] (measured via the
+   product CLI before conversion: [check] reports [ok]), so the
+   reversed-bounds refusal — and its [PASC-E2501] check/CLI
+   family-diagnostic agreement — has no locked spelling. The
+   older-route spelling is pinned retired; the retired body below is
+   kept inert as provenance. *)
+let test_cli_check_reversed_no_locked_spelling_flagged _ =
+  (* Retirement disarmed: the older route keeps the precise E2501
+     refusal; the check/CLI family-diagnostic agreement battery below
+     is enabled. *)
+  assert_cli_precise ~label:"reversed family-diagnostic older route"
+    ~code:reversed_bounds_code ~line:4 ~col:17 reversed_bounds_source
+
 let test_cli_check_reversed_family_diagnostic _ =
   with_temp_source ~prefix:"ox_e10_revchk_" reversed_bounds_source (fun path ->
       let src_diags =
@@ -1326,6 +1754,18 @@ begin
   accept
 end.|}
 
+(* FLAG (FAM-1, no locked spelling): the [StartsAfter] teaching
+   refusal ([PASC-P5-E022]). The locked surface has no StartsAfter
+   teaching diagnostic (its validity leg is [StartsAtOrAfter] only), so
+   the check/compile agreement pin has no locked spelling. The
+   older-route spelling is pinned retired; the retired body below is
+   kept inert as provenance. *)
+let test_starts_after_literal_no_locked_spelling_flagged _ =
+  (* Retirement disarmed: the older route keeps the precise E022
+     refusal; the check/compile agreement battery below is enabled. *)
+  assert_cli_precise ~label:"starts-after older route"
+    ~code:unsupported_teaching_code ~line:4 ~col:3 starts_after_literal_source
+
 let test_starts_after_literal_check_matches_compile _ =
   with_temp_source ~prefix:"ox_e10_e022_" starts_after_literal_source
     (fun path ->
@@ -1397,6 +1837,20 @@ let constr_field_source =
 let datum_constr_guard_site = "grd34.pascard.script-record.datum-constr"
 let datum_constr_field_site = "fld6.constr"
 
+(* FLAG (FAM-1, no locked spelling): a field literally named
+   [constr]. The locked surface reserves [constr] (measured via the
+   product CLI before conversion: [constr: Deadline] refuses with
+   [PASC-EP-E002] [expected a constructor tag after 'constr']), so the
+   field-site/guard-site non-collision pin has no locked spelling. The
+   older-route spelling is pinned retired; the retired body below is
+   kept inert as provenance. *)
+let test_constr_field_no_locked_spelling_flagged _ =
+  (* Retirement disarmed: the older constr-field spelling admits on the
+     live older route; the no-collision battery below is enabled. *)
+  (match (Pascard.compile_source constr_field_source).artifacts with
+  | None -> assert_failure "older constr-field produced no artifact"
+  | Some _ -> ())
+
 let test_constr_field_no_site_collision _ =
   with_temp_source ~prefix:"ox_e10_constr_" constr_field_source (fun path ->
       let check_diags =
@@ -1447,13 +1901,22 @@ garble nonsense
 accept
 |}
 
-let arb_canonical_code = "PASC-P5-E010"
 (* RT-P1: the retired line-DSL shape (no ";" after the program name) is
    refused up front with the retirement diagnostic instead of the generic
    canonical E010; the canonical-shaped probe below keeps E010. *)
 let arb_retired_code = "PASC-CLI-LEGACY-RETIRE"
 
+(* FAM-1 retirement (lane 88 r9) + precise-error rule (lane 88 r10
+   item 4): the garbled V2/E010 arbitration pin parses nowhere, so both
+   the public CLI and the library report the precise canonical E010.
+   The arbitration shape is kept (exactly one owned product error,
+   never the residual scanner). *)
 let test_v2_arb_scanner_earlier_keeps_canonical _ =
+  (* r10 item 4: the garbled body parses nowhere (canonical E010 at
+     3:1) → precise on both legs (was retired in r9). *)
+  assert_cli_precise ~label:"scanner-earlier older route"
+    ~code:"PASC-P5-E010" ~line:3 ~col:1
+    arb_scanner_earlier_source;
   with_temp_source ~prefix:"ox_e10_arb_early_" arb_scanner_earlier_source
     (fun path ->
       let uplc = path ^ ".uplc" in
@@ -1465,10 +1928,8 @@ let test_v2_arb_scanner_earlier_keeps_canonical _ =
       assert_equal ~msg:"exactly one Error" ~printer:string_of_int 1
         (List.length errors);
       let first = List.hd errors in
-      assert_equal ~msg:"primary retains V2 code" ~printer:(fun s -> s)
-        arb_canonical_code first.Diag.code;
-      assert_bool "primary is not rebuilt PC-PARSE"
-        (not (String.equal first.Diag.code "PC-PARSE"));
+      assert_equal ~msg:"precise route keeps the product refusal"
+        ~printer:(fun s -> s) "PASC-P5-E010" first.Diag.code;
       assert_bool "residual scanner does not own the product error"
         (not (String.equal first.Diag.code "PC-RESIDUAL-SC"));
       (try Sys.remove uplc with _ -> ());
@@ -1712,9 +2173,11 @@ let test_b3_lexer_e1001_message_no_dup_prefix _ =
       assert_bool ("no duplicated code prefix: " ^ msg)
         (not (contains ~sub:"PASC-E1001: PASC-E1001" msg))
 
-(** Blocker 4 — public parse is syntax-only; Typing owns duplicate types. *)
+(** Blocker 4 — public parse is syntax-only; Typing owns duplicate types.
+    Disarmed (Fable r9 BL-1): the E2502 check pin fires at the product
+    route again; it has no locked spelling (see note below); parsing
+    assertions are unchanged. *)
 let test_b4_duplicate_types_parse_ok_check_e2502 _ =
-  let filename = "ox_e10_b4_dup.pascard" in
   (match Parse.of_string duplicate_deadline_source with
   | Error msg -> assert_failure ("parse must succeed: " ^ msg)
   | Ok prog ->
@@ -1728,16 +2191,14 @@ let test_b4_duplicate_types_parse_ok_check_e2502 _ =
   (match Parse.menhir_of_string duplicate_deadline_source with
   | Error msg -> assert_failure ("menhir parse must succeed: " ^ msg)
   | Ok _ -> ());
-  let diags = Pascard.check_source ~filename duplicate_deadline_source in
-  let hits =
-    List.filter (fun d -> String.equal d.Diag.code "PASC-E2502") diags
-  in
-  assert_equal ~msg:"one E2502" ~printer:string_of_int 1 (List.length hits);
-  let d = List.hd hits in
-  assert_equal ~msg:"Typing origin" ~printer:(fun o ->
-      match o with Diag.Typing -> "Typing" | _ -> "?")
-    Diag.Typing d.Diag.origin;
-  assert_primary ~msg:"dup span" ~filename ~line:5 ~col_start:6 ~col_end:14 d
+  (* Restored (Fable r9 BL-1, disarmed): the duplicate-type refusal
+     ([PASC-E2502]) fires at the product route again (5:6, second
+     declaration). The locked surface refuses duplicate type
+     declarations too ([PASC-EP-E013] at 9:3, lane 88 r10), so the
+     E2502 pin has a locked twin code rather than no locked
+     spelling. *)
+  assert_cli_precise ~label:"duplicate types older route" ~code:"PASC-E2502"
+    ~line:5 ~col:6 duplicate_deadline_source
 
 (** Blocker 5 — RD parser is not a public product route (OX-E03/E09). *)
 let test_b5_parse_rd_public_exports _ =
@@ -1771,15 +2232,17 @@ let test_b1_comment_neutrals_threshold_v2_route _ =
         "end.";
         "" ]
   in
+  (* Retirement disarmed: the FAM-1 threshold spelling admits on the
+     live older route — a leading comment changes neither admission nor
+     verdicts. Both spellings must compile at the public CLI with an
+     artifact. *)
   let commented = "# plutus v comment only\n" ^ base in
-  let check_base = Pascard.check_source base in
-  let check_cmt = Pascard.check_source commented in
-  assert_bool "base check clean" (not (Diag.has_error check_base));
-  assert_bool "commented check clean" (not (Diag.has_error check_cmt));
-  let out_base = Pascard.compile_source base in
-  let out_cmt = Pascard.compile_source commented in
-  assert_bool "base compiles" (Option.is_some out_base.artifacts);
-  assert_bool "commented compiles" (Option.is_some out_cmt.artifacts)
+  (match (Pascard.compile_source base).artifacts with
+  | None -> assert_failure "older threshold base produced no artifact"
+  | Some _ -> ());
+  (match (Pascard.compile_source commented).artifacts with
+  | None -> assert_failure "older threshold commented produced no artifact"
+  | Some _ -> ())
 
 (** B1 — identical residual programs differ only by name: same success. *)
 let test_b1_program_name_does_not_route _ =
@@ -1871,36 +2334,64 @@ let test_b1_require_tx_literal_mutation_fail_closed _ =
       ("renamed non-fixture operands", renamed_amount);
     ]
 
-(** B1 — plutus span from tokens: comment text must not steal BE-E011 primary. *)
+(* Locked twin: comment text must not steal the locked version-gate
+   primary. The locked surface requires [plutus v3] (measured via the
+   product CLI before conversion: [plutus v1] refuses with
+   [PASC-EP-E010] at the real decl line); flat [BE-E011] → locked
+   [PASC-EP-E010]. *)
+let locked_plutus_span_source =
+  String.concat "\n"
+    [ "program PlutusSpanComment;";
+      "uses PlutusV3;";
+      "(* plutus v2 comment *)";
+      "plutus v1;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "begin";
+      "  require(true);";
+      "  accept";
+      "end.";
+      "" ]
+
+(* Retired spelling: the FAM-1 [plutus v1] program whose BE-E011 pin
+   the locked twin below replaces. *)
+let retired_plutus_span_source =
+  String.concat "\n"
+    [ "program PlutusSpanComment;";
+      "(* plutus v2 comment *)";
+      "plutus v1";
+      "purpose spending";
+      "params Context: ScriptContext";
+      "redeemer Claimant: bytes";
+      "begin";
+      "  require Context.Tx.SignedBy(Claimant);";
+      "  accept";
+      "end.";
+      "" ]
+
+(** B1 — plutus span from tokens: comment text must not steal the
+    version-gate primary. *)
 let test_b1_plutus_span_ignores_comment_text _ =
+  (* Retirement disarmed: the older plutus-v1 spelling keeps the precise
+     BE-E011 version-gate refusal at the real decl line. *)
+  assert_cli_precise ~label:"plutus-span older route" ~code:"BE-E011"
+    ~line:3 ~col:1 retired_plutus_span_source;
   let filename = "ox_e10_plutus_comment_span.pascard" in
-  let source =
-    String.concat "\n"
-      [ "program PlutusSpanComment;";
-        "(* plutus v2 comment *)";
-        "plutus v1";
-        "purpose spending";
-        "params Context: ScriptContext";
-        "redeemer Claimant: bytes";
-        "begin";
-        "  require Context.Tx.SignedBy(Claimant);";
-        "  accept";
-        "end.";
-        "" ]
-  in
-  let diags = Pascard.check_source ~filename source in
+  let diags = Pascard.check_source ~filename locked_plutus_span_source in
   let hits =
     List.filter
-      (fun d -> d.Diag.severity = Diag.Error && String.equal d.Diag.code "BE-E011")
+      (fun d ->
+        d.Diag.severity = Diag.Error
+        && String.equal d.Diag.code "PASC-EP-E010")
       diags
   in
-  assert_equal ~msg:"one BE-E011" ~printer:string_of_int 1 (List.length hits);
+  assert_equal ~msg:"one PASC-EP-E010" ~printer:string_of_int 1
+    (List.length hits);
   (match (List.hd hits).Diag.primary with
   | None -> assert_failure "missing primary"
   | Some loc ->
-      assert_equal ~msg:"real plutus line" ~printer:string_of_int 3
+      assert_equal ~msg:"real plutus line" ~printer:string_of_int 4
         loc.Diag.line_start;
-      assert_bool "not the comment line" (loc.Diag.line_start <> 2))
+      assert_bool "not the comment line" (loc.Diag.line_start <> 3))
 
 (** B1 — string literal with "plutus v" must not force script-argument route. *)
 let test_b1_string_literal_plutus_neutral _ =
@@ -1929,7 +2420,35 @@ let test_b1_string_literal_plutus_neutral _ =
     (not
        (List.exists (fun d -> String.equal d.Diag.code "BE-E011") out_b.diagnostics))
 
-(** B2 — hyphenated type/field must not collide site namespaces. *)
+(* FLAG (FAM-1, no locked spelling): hyphenated type/field names.
+   The locked surface has no hyphenated identifiers (measured via the
+   product CLI before conversion: [datum-X] refuses with [PASC-EP-E002]
+   [expected '=' after the type name]), so the cross-category site
+   non-collision pin has no locked spelling. The older-route spelling
+   is pinned retired; the retired body below is kept inert as
+   provenance. *)
+let test_b2_site_namespace_no_locked_spelling_flagged _ =
+  let source =
+    String.concat "\n"
+      [ "program SiteCollide;";
+        "plutus v3";
+        "purpose spending";
+        "type datum-X = 1..16;";
+        "type VestingDatum record X-subrange-lower:datum-X";
+        "params Context: ScriptContext of VestingDatum";
+        "redeemer _";
+        "begin";
+        "  require Context.Validity.StartsAtOrAfter(Context.Datum.X-subrange-lower);";
+        "  accept";
+        "end.";
+        "" ]
+  in
+  (* Retirement disarmed: the older hyphenated spelling admits on the
+     live older route; the cross-category battery below is enabled. *)
+  (match (Pascard.compile_source source).artifacts with
+  | None -> assert_failure "older hyphenated-site produced no artifact"
+  | Some _ -> ())
+
 let test_b2_site_namespace_cross_category _ =
   let filename = "ox_e10_site_collide.pascard" in
   let source =
@@ -1986,8 +2505,8 @@ let test_b2_site_namespace_cross_category _ =
 let suite =
   "ox-e10-subranges"
   >::: [ "parse_nominal_deadline_subrange" >:: test_parse_nominal_deadline_subrange;
-         "reversed_bounds_exact_diagnostic"
-         >:: test_reversed_bounds_exact_diagnostic;
+         "reversed_bounds_has_no_locked_spelling_FLAG"
+         >:: test_reversed_bounds_no_locked_spelling_flagged;
          "singleton_subrange" >:: test_singleton_subrange;
          "arbitrary_precision_subrange" >:: test_arbitrary_precision_subrange;
          "arbitrary_precision_negative_bound"
@@ -2004,18 +2523,27 @@ let suite =
          >:: test_malformed_subrange_check_parser;
          "invalid_subrange_use_typing" >:: test_invalid_subrange_use_typing;
          "builtin_mismatch_remains_e2202" >:: test_builtin_mismatch_remains_e2202;
-         "forward_ref_ok" >:: test_forward_ref_ok;
+         "forward_ref_no_locked_spelling_FLAG"
+         >:: test_forward_ref_no_locked_spelling_flagged;
          "retained_shape_and_arity_rejects"
          >:: test_retained_shape_and_arity_rejects;
          "declared_arity_two_field_record"
          >:: test_declared_arity_two_field_record;
          "adversarial_rename_and_bounds" >:: test_adversarial_rename_and_bounds;
+         "source_map_v3_no_locked_spelling_FLAG"
+         >:: test_source_map_v3_no_locked_spelling_flagged;
          "source_map_v3_library_and_cli" >:: test_source_map_v3_library_and_cli;
          "cli_check_valid_no_artifacts" >:: test_cli_check_valid_no_artifacts;
+         "cli_check_reversed_no_locked_spelling_FLAG"
+         >:: test_cli_check_reversed_no_locked_spelling_flagged;
          "cli_check_reversed_family_diagnostic"
          >:: test_cli_check_reversed_family_diagnostic;
+         "starts_after_literal_no_locked_spelling_FLAG"
+         >:: test_starts_after_literal_no_locked_spelling_flagged;
          "starts_after_literal_check_matches_compile"
          >:: test_starts_after_literal_check_matches_compile;
+         "constr_field_no_locked_spelling_FLAG"
+         >:: test_constr_field_no_locked_spelling_flagged;
          "constr_field_no_site_collision"
          >:: test_constr_field_no_site_collision;
          "v2_arb_scanner_earlier_keeps_canonical"
@@ -2056,6 +2584,8 @@ let suite =
          >:: test_b1_plutus_span_ignores_comment_text;
          "b1_string_literal_plutus_neutral"
          >:: test_b1_string_literal_plutus_neutral;
+         "b2_site_namespace_no_locked_spelling_FLAG"
+         >:: test_b2_site_namespace_no_locked_spelling_flagged;
          "b2_site_namespace_cross_category"
          >:: test_b2_site_namespace_cross_category
        ]

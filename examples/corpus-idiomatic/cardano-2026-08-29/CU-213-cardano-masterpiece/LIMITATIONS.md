@@ -42,6 +42,7 @@ Lane uncertainties for the reviewer: Wire tag numbering is pinned by the repo's 
 - bmpHeader parameter (~1078-byte immutable BMP header) is unconsumed: its only source use is the inexpressible CID computation.
 
 Lane uncertainties for the reviewer: Stale source comments (1024x1024 canvas, 128 leaves, 8 rows/leaf, 8192 B) contradict the code constants (84 leaves, 12 rows/leaf, 1008 px, 12096 B); I followed the code constants - the true geometry is the author's to confirm. Pebble entry-dispatch semantics (how four entries share one script address; how redeemers select them) are not derivable from the pinned file; treated as four independent entries. Imported helpers lib/ipfs.pebble and lib/rect.pebble are outside the pinned path; cidV1Raw/cidToIpfsUri/wholeImageCid/rectName behavior inferred from usage and comments only. AuthoritySpent pins the genesis reference by membership, not input position; placeholder index 0 assumes the deployer's genesisUtxo carries output index 0. Parse gate NOT run - the ask forbids running parsers; the controller verifies. Hash check WAS run and matched.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all). Verdict battery pairs-5.json CU-213 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

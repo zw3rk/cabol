@@ -413,6 +413,62 @@ let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
 let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
   expect_data_tag ~unwraps:true b ~d ~want:2 ~reject k
 
+module P3 = Cabol_common.Plutus_v3
+
+(** Shared prefix of the output-datum walks: project output [output]'s
+    inline datum Data from a raw ScriptContext: [k datum_d]. TxOut must
+    be a Constr, its datum must be inline ([Constr 2 [Data]] — a
+    missing or hash-only datum runs [reject_missing]). A short outputs
+    list faults the list builtin (fail-closed). Ledger slot numbers
+    come from [Plutus_v3]. *)
+let with_output_datum_data b ~ctx_var ~output ~reject_missing
+    (k : string -> C.term) : C.term =
+  let reject = reject_missing in
+  un_constr b ~scrut:ctx_var (fun _ctx_tag ctx_fields ->
+      proj_field b ~fields:ctx_fields ~index:0 (fun txinfo_d ->
+          un_constr b ~scrut:txinfo_d (fun _ti_tag ti_fields ->
+              proj_field b ~fields:ti_fields ~index:P3.TxInfo.outputs
+                (fun outputs_d ->
+                un_list_data b ~d:outputs_d (fun outs ->
+                    proj_field b ~fields:outs ~index:output (fun out_d ->
+                        expect_constr_exact b ~d:out_d
+                          ~tag:P3.TxOut.constr_tag ~arity:4 ~reject
+                          (fun out_fields ->
+                            proj_field b ~fields:out_fields
+                              ~index:P3.TxOut.datum (fun datum_opt_d ->
+                                expect_constr_exact b ~d:datum_opt_d
+                                  ~tag:
+                                    P3.OutputDatum.inline_datum_tag ~arity:1
+                                  ~reject (fun od_fields ->
+                                    proj_field b ~fields:od_fields
+                                      ~index:
+                                        P3.OutputDatum.datum_value_idx
+                                      k)))))))))
+
+(** Capability 8: project output [output]'s inline datum fields from a
+    raw ScriptContext: [k datum_fields]. The datum Data must be [Constr
+    tag] with exactly [arity] fields (the declared record ABI, like
+    the spending datum cast — a misshapen datum runs [reject_shape]).
+    The walk above mirrors the older route's output-datum residual. *)
+let with_output_datum_fields b ~ctx_var ~output ~tag ~arity ~reject_missing
+    ~reject_shape (k : string -> C.term) : C.term =
+  with_output_datum_data b ~ctx_var ~output ~reject_missing (fun datum_d ->
+      expect_constr_exact b ~d:datum_d ~tag ~arity ~reject:reject_shape k)
+
+(** Capability 8 Tag twin (lane 88 r10): read output [output]'s inline
+    datum Constr tag as an integer: [k tag]. The tag is never pinned
+    (the older route's Tag read accepts any constructor tag — the tag
+    IS the value); the field list must hold exactly [arity] fields
+    (the bound record's arity, like the field reads — a misshapen
+    datum runs [reject_shape]). A Tag-only read binds the empty record,
+    so [arity] is 0, exactly the older route's arity-zero Tag gate. *)
+let with_output_datum_tag b ~ctx_var ~output ~arity ~reject_missing
+    ~reject_shape (k : string -> C.term) : C.term =
+  with_output_datum_data b ~ctx_var ~output ~reject_missing (fun datum_d ->
+      un_constr b ~scrut:datum_d (fun tag fields ->
+          check_list_len b ~xs:fields ~n:arity ~reject:reject_shape
+            (fun () -> k tag)))
+
 (** ScriptContext shape: [Constr tag] with the transaction value at
     [tx_idx] and the script-info value at [si_idx]: [k txinfo_d
     scriptinfo_d]. Every other field is accepted as any Data. All
@@ -746,20 +802,23 @@ let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
                       (fun head_bs ->
                         equals_bytes b ~left:head_bs ~right:key
                           (fun equal ->
-                            (* found' = found || equal. *)
+                            (* Lane 88 r9: found' = found || equal in one
+                               test. Case split on (found, equal): (T,T)
+                               and (F,T) recurse true; (T,F) recurses the
+                               true [found]; (F,F) recurses false. The old
+                               outer [if found] shortcut saved nothing (the
+                               head projection and validation above already
+                               ran) and cost an extra branch plus a third
+                               self-call. Validation still runs on every
+                               element, including after a match. *)
                             C.TIf
-                              ( v b found,
+                              ( v b equal,
                                 C.TApp
                                   ( C.TVar self,
                                     [ v b tail; bool b true ] ),
-                                C.TIf
-                                  ( v b equal,
-                                    C.TApp
-                                      ( C.TVar self,
-                                        [ v b tail; bool b true ] ),
-                                    C.TApp
-                                      ( C.TVar self,
-                                        [ v b tail; bool b false ] ) )))),
+                                C.TApp
+                                  ( C.TVar self,
+                                    [ v b tail; v b found ] ) ))),
                     C.TPrimApp (C.PTailList, [ v b xs ], tk) ),
                 C.TPrimApp (C.PHeadList, [ v b xs ], hk) ) ),
         C.TPrimApp (C.PNullList, [ v b xs ], nk) )

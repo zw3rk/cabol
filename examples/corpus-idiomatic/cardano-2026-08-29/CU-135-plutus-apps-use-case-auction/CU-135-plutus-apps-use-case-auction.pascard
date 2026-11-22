@@ -41,27 +41,41 @@
    leg it gates. Net relation: the artifact is strictly weaker than the
    source (fail-open residuals on Bid and on the asset payout) on its
    own datum ABI (see lane limitations).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
 *)
-
 program PlutusAppsUseCaseAuction;
-params Context
-type AuctionDatum record
-  owner: PaymentKeyHash;
-  end_time: Integer;
-  highest_bid: Integer;
-  highest_bidder: PaymentKeyHash;
-end;
-type AuctionAction = (Bid, Payout);
-begin
-  case Context.Redeemer of
-  Bid: begin
-    require Context.Tx.ValuePaidToAtLeast(Datum.highest_bidder, Datum.highest_bid);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AuctionDatum = record
+    owner: PaymentKeyHash;
+    end_time: Integer;
+    highest_bid: Integer;
+    highest_bidder: PaymentKeyHash;
   end;
-  Payout: begin
-    require Context.Validity.StartsAtOrAfter(Datum.end_time);
-    require Context.Tx.ValuePaidToAtLeast(Datum.owner, Datum.highest_bid);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AuctionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AuctionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.highest_bidder, D.highest_bid));
+      accept;
+    constr 1:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.highest_bid));
+      accept;
+  end;
 end.

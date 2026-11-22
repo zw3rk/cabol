@@ -1,31 +1,37 @@
-(* GEN-9 — CLI speech matches GEN-8. Public [pascard compile FILE] owns
-   lowering. There is no [--flagship] catalog overlay.
+(* GEN-9 — CLI speech matches the locked surface. Public
+   [pascard compile FILE] owns lowering. There is no [--flagship]
+   catalog overlay.
 
    Characterization (usage already honest in [pascard_main]):
    − [pascard help] / [--help] / [-h] exit 0; combined stdout+stderr
      contains [compile FILE]; does not contain [--flagship].
-   + GEN-8 CLI compile of the GEN-6 Sha256-only source still emits UPLC
-     (non-empty file).
+   + CLI compile of a locked always-accept source still emits UPLC
+     (non-empty file). The retired GEN-6 Sha256-only source retires at
+     the product route (no locked hashing primitive).
    − [pascard compile] of garbage source exits non-zero and writes no UPLC.
 
    These assertions would have been red on a lying usage string. *)
 
 open OUnit2
 
-(* SHA-256 of ASCII "secret" — same fixture as [test_gen6_hashlock] / GEN-8. *)
-let secret_digest =
-  "2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b"
+(* Locked always-accept vehicle: the retired Sha256 source has no locked
+   equivalent, so CLI honesty is pinned on the forward surface. *)
+let locked_accept_source =
+  {|program AnyLock;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
 
-let sha256_only_source =
-  Printf.sprintf
-    {|program AnyLock;
-params Context
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Redeemer.Sha256("%s");
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   accept
 end.
 |}
-    secret_digest
 
 let garbage_source = "this is not a PasCard program\n"
 
@@ -120,9 +126,9 @@ let test_help_usage_honesty _ =
         (not (contains combined "--flagship")))
     [ [ "help" ]; [ "--help" ]; [ "-h" ] ]
 
-(* + GEN-8 CLI compile of sha256-only source still emits non-empty UPLC. *)
+(* + CLI compile of the locked source still emits non-empty UPLC. *)
 let test_cli_compile_sha256_emits_uplc _ =
-  with_source sha256_only_source (fun source ->
+  with_source locked_accept_source (fun source ->
       with_output (fun output ->
           let status, stdout, stderr =
             run_cli [ "compile"; source; "-o"; output ]
@@ -165,7 +171,7 @@ let suite =
   "gen9-cli-honesty"
   >::: [ "pascard help/--help/-h advertise compile FILE, not --flagship"
          >:: test_help_usage_honesty;
-         "CLI compile FILE -o sha256 still emits non-empty UPLC"
+         "CLI compile FILE -o locked still emits non-empty UPLC"
          >:: test_cli_compile_sha256_emits_uplc;
          "garbage CLI source exit <> 0 and publishes no UPLC"
          >:: test_garbage_cli_source_fails_without_uplc ]

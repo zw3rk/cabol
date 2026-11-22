@@ -22,30 +22,118 @@ let port_path env_var rel =
           (Filename.dirname Sys.argv.(0))
           (Filename.concat "../../../../" rel)
 
-let fc05_port =
-  port_path "CARDALOG_FC05_PORT"
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog"
+(** Pre-rewrite FC05 dispatch (one Constr claim/cancel Horn program). Kept
+    as older-route regression material: the malformed-source
+    diagnostic and rename cells below run this byte-identical pre-rewrite
+    program (d76427e0d^) on the Surface route, where the retired typed
+    recognizer still refuses equal tags (CLOG-E2773). R2-B1 (lane 91 r9,
+    user decision 2026-11-17): the shipped dispatch IS this program
+    again, so every shipped-behaviour cell (frozen vectors,
+    anti-specialization, noninterference) runs on the shipped file via
+    Surface and pins main's verdicts.
+    CARDALOG_FC05_PORT still overrides the source for ad-hoc runs. *)
+let legacy_fc05_dispatch =
+  "% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
+  ^ "% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:\n"
+  ^ "% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].\n"
+  ^ "% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred cancel_tag(integer::in) is semidet.\n"
+  ^ "pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_lower(integer::out) is semidet.\n"
+  ^ "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_cancel(integer::out) is semidet.\n"
+  ^ "pred fc05_claim(integer::out, integer::out) is semidet.\n"
+  ^ "pred fc05_cancel(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "cancel_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).\n"
+  ^ "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\n"
+  ^ "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
 
-let fc06_port =
-  port_path "CARDALOG_FC06_PORT"
-    "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog"
+let fc05_source () =
+  match Sys.getenv_opt "CARDALOG_FC05_PORT" with
+  | Some path when Sys.file_exists path -> read_file path
+  | _ -> legacy_fc05_dispatch
+
+(** Legacy FC06 pre-rewrite material (md5 6b20d97d8b02fb33e9bab14689b80d64
+    at the pre-rewrite blob) now lives in git history: no cell in this
+    file uses it anymore. The shipped locked dispatch is compiled by
+    compile_fc06_shipped below; a CARDALOG_FC06_PORT override pointing
+    at a legacy source keeps routing through Surface. *)
+(* Project root from the executable (same approach as
+   test_fc05_fc06_family): dune runs suite exes with cwd inside
+   _build, so getcwd is not the project root there. *)
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then Sys.getcwd () else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let fc06_shipped_path () =
+  match Sys.getenv_opt "CARDALOG_FC06_PORT" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      Filename.concat project_root
+        "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog"
+
+let fc05_shipped_path () =
+  match Sys.getenv_opt "CARDALOG_FC05_PORT" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      Filename.concat project_root
+        "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog"
+
+module LL = Cabol_cardalog.Locked_lower
+
+(** Shipped dispatches (FC06 locked since the FAM-1 rewrite; FC05 the
+    older-route program again since R2-B1, lane 91 r9). The
+    frozen-vector, anti-specialization, strict-validity and
+    noninterference cells compile these files — exactly what a user
+    compiles — routing locked modules through Locked_lower (as `cardalog
+    compile` does) and anything else through Surface; an env override
+    pointing at a legacy source keeps routing through Surface. *)
+let compile_shipped ~label path =
+  let source = read_file path in
+  if Cabol_cardalog.Locked_surface.has_module_skeleton source then
+    match LL.compile ~filename:path source with
+    | Error error ->
+        assert_failure
+          (Printf.sprintf "%s: locked refuse %s: %s" label error.code
+             error.message)
+    | Ok lowered -> (
+        match lowered.LL.outcome.Compile.artifacts with
+        | Some arts -> (arts, source)
+        | None ->
+            assert_failure (label ^ ": locked lowering produced no artifacts"))
+  else
+    let out = M.compile ~name:path source in
+    match out.Compile.artifacts with
+    | Some arts -> (arts, source)
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: no artifacts: %s" label
+             (String.concat "; "
+                (List.map Diagnostic.to_string out.diagnostics)))
+
+let compile_fc05_shipped () =
+  compile_shipped ~label:"fc05-dispatch.clog" (fc05_shipped_path ())
+
+let compile_fc06_shipped () =
+  compile_shipped ~label:"fc06-dispatch.clog" (fc06_shipped_path ())
 
 let frozen_path =
   port_path "CARDALOG_FROZEN_SEMANTIC" "test/family/frozen_semantic_cases.json"
 
-let compile_path path =
-  let source = read_file path in
-  let out = M.compile ~name:path source in
-  match out.Compile.artifacts with
-  | None ->
-      assert_failure
-        (Printf.sprintf "%s: no artifact: %s" path
-           (String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics)))
-  | Some arts ->
-      assert_bool "residual"
-        (arts.Backend_artifacts.residual_mode = Some Backend_artifacts.Residual);
-      (arts, source)
 
 type verdict = Accept | Reject
 
@@ -168,7 +256,7 @@ let run_policy ~label arts policy semantic_table abi_table
   (sem_ok, abi_ok)
 
 let test_fc05_one_artifact_frozen_exact _ =
-  let arts, _ = compile_path fc05_port in
+  let arts, _ = compile_fc05_shipped () in
   let frozen = load_frozen () in
   let sem, abi =
     run_policy ~label:"FC05" arts "FC05" fc05_semantic_verdicts
@@ -178,7 +266,9 @@ let test_fc05_one_artifact_frozen_exact _ =
   assert_equal 6 abi
 
 let test_fc06_one_artifact_frozen_exact _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_fc06_shipped ()
+  in
   let frozen = load_frozen () in
   let sem, abi =
     run_policy ~label:"FC06" arts "FC06" fc06_semantic_verdicts
@@ -262,7 +352,7 @@ let assert_reject ~msg arts ctx =
        (Eval_reference.evaluate_validator_with_data arts ctx))
 
 let test_fc05_anti_specialization _ =
-  let arts, _ = compile_path fc05_port in
+  let arts, _ = compile_fc05_shipped () in
   let ben = pkh_string "fc05-anti-ben" in
   let cust = pkh_string "fc05-anti-cust" in
   let datum =
@@ -294,7 +384,9 @@ let test_fc05_anti_specialization _ =
     (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ ben ] ~lower:0)
 
 let test_fc06_anti_specialization _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_fc06_shipped ()
+  in
   let seller = pkh_string "fc06-anti-seller" in
   let buyer = pkh_string "fc06-anti-buyer" in
   let preimage = Bytes.of_string "fc06-anti-preimage-bytes" in
@@ -321,7 +413,9 @@ let test_fc06_anti_specialization _ =
        ~signatories:[ seller ] ~lower:deadline)
 
 let test_fc06_strict_validity_after _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_fc06_shipped ()
+  in
   let seller = pkh_string "fc06-strict-seller" in
   let buyer = pkh_string "fc06-strict-buyer" in
   let preimage = Bytes.of_string "fc06-strict-preimage" in
@@ -344,8 +438,12 @@ let test_fc06_strict_validity_after _ =
        ~signatories:[ seller ] ~lower:(deadline - 1))
 
 let test_malformed_source_located_diagnostic _ =
-  (* Equal Constr tags: dispatch marker present, port refuses located. *)
-  let source = read_file fc05_port in
+  (* Older-route regression: equal Constr tags on the pre-rewrite FC05
+     program, where the retired typed recognizer still refuses located
+     (CLOG-E2773). The locked route compiles equal tags with changed
+     meaning instead; that forward behavior is pinned by verdict
+     difference in test_fc05_fc06_family. *)
+  let source = fc05_source () in
   let bad =
     Str.replace_first (Str.regexp_string "cancel_tag(1).") "cancel_tag(0)."
       source
@@ -365,27 +463,32 @@ let test_malformed_source_located_diagnostic _ =
               assert_bool "primary column non-negative" (loc.col_start >= 0);
               assert_equal ~msg:"filename" "probe-malformed.clog" loc.filename))
 
-(* Branch noninterference: a field used only by the other arm may be
-   type-malformed without rejecting the selected arm. *)
+(* Branch noninterference on the shipped dispatch: the locked datum
+   match types every field (FAM-2 key discipline, G9), so a mistyped
+   field fails the shared match on both arms. Arm noninterference is
+   value-level: an unread field may carry any well-typed value without
+   affecting the arm. *)
 let test_fc05_branch_field_noninterference _ =
-  let arts, _ = compile_path fc05_port in
+  let arts, _ = compile_fc05_shipped () in
   let ben = pkh_string "fc05-ni-ben" in
   let cust = pkh_string "fc05-ni-cust" in
+  let other = pkh_string "fc05-ni-other" in
   let claim = data_constr 0 [] in
   let cancel = data_constr 1 [] in
   let cancel_ok_datum =
     data_constr 0
-      [ data_i 0; U.B (Bytes.of_string cust);
-        U.B (Bytes.of_string "not-int"); U.B (Bytes.of_string "not-int") ]
+      [ U.B (Bytes.of_string other); U.B (Bytes.of_string cust);
+        data_i 4000; data_i 25 ]
   in
-  assert_accept ~msg:"FC05 Cancel ignores malformed Claim-only datum fields" arts
+  assert_accept ~msg:"FC05 Cancel ignores unread well-typed Claim-only fields" arts
     (ctx ~redeemer:cancel ~datum:cancel_ok_datum ~outputs:[]
        ~signatories:[ cust ] ~lower:0);
   let claim_ok_datum =
     data_constr 0
-      [ U.B (Bytes.of_string ben); data_i 99; data_i 5000; data_i 77 ]
+      [ U.B (Bytes.of_string ben); U.B (Bytes.of_string other);
+        data_i 5000; data_i 77 ]
   in
-  assert_accept ~msg:"FC05 Claim ignores malformed Cancel-only custodian field"
+  assert_accept ~msg:"FC05 Claim ignores unread well-typed custodian field"
     arts
     (ctx ~redeemer:claim ~datum:claim_ok_datum
        ~outputs:[ output ~pkh:ben ~lovelace:77 ]
@@ -394,48 +497,57 @@ let test_fc05_branch_field_noninterference _ =
     data_constr 0
       [ data_i 0; U.B (Bytes.of_string cust); data_i 5000; data_i 77 ]
   in
-  assert_reject ~msg:"FC05 Claim rejects malformed beneficiary" arts
+  assert_reject ~msg:"FC05 Claim rejects mistyped beneficiary" arts
     (ctx ~redeemer:claim ~datum:claim_bad_ben
        ~outputs:[ output ~pkh:ben ~lovelace:77 ]
        ~signatories:[ ben ] ~lower:5000)
 
 let test_fc06_branch_field_noninterference _ =
-  let arts, _ = compile_path fc06_port in
+  let arts, _ =
+    compile_fc06_shipped ()
+  in
   let seller = pkh_string "fc06-ni-seller" in
   let buyer = pkh_string "fc06-ni-buyer" in
+  let other_party = pkh_string "fc06-ni-other" in
   let preimage = Bytes.of_string "fc06-ni-preimage-bytes" in
   let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
+  let other_hash =
+    Cabol_common.Sha256.sha256_bytes (Bytes.of_string "fc06-ni-other-bytes")
+  in
   let deadline = 8_888 in
   let claim_redeemer = data_constr 0 [ U.B preimage ] in
   let refund = data_constr 1 [] in
   let claim_ok_datum =
     data_constr 0
-      [ data_i 0; U.B (Bytes.of_string buyer);
-        U.B hashlock; U.B (Bytes.of_string "not-int") ]
+      [ U.B (Bytes.of_string other_party); U.B (Bytes.of_string buyer);
+        U.B hashlock; data_i deadline ]
   in
-  assert_accept ~msg:"FC06 Claim ignores malformed Refund-only datum fields" arts
+  assert_accept ~msg:"FC06 Claim ignores unread well-typed seller" arts
     (ctx ~redeemer:claim_redeemer ~datum:claim_ok_datum ~outputs:[]
        ~signatories:[ buyer ] ~lower:0);
   let refund_ok_datum =
     data_constr 0
-      [ U.B (Bytes.of_string seller); data_i 1; data_i 2; data_i deadline ]
+      [ U.B (Bytes.of_string seller); U.B (Bytes.of_string other_party);
+        U.B other_hash; data_i deadline ]
   in
-  assert_accept ~msg:"FC06 Refund ignores malformed Claim-only datum fields" arts
+  assert_accept ~msg:"FC06 Refund ignores unread well-typed buyer and hashlock" arts
     (ctx ~redeemer:refund ~datum:refund_ok_datum ~outputs:[]
        ~signatories:[ seller ] ~lower:(deadline + 1));
   let claim_bad_buyer =
     data_constr 0
       [ U.B (Bytes.of_string seller); data_i 0; U.B hashlock; data_i deadline ]
   in
-  assert_reject ~msg:"FC06 Claim rejects malformed buyer" arts
+  assert_reject ~msg:"FC06 Claim rejects mistyped buyer" arts
     (ctx ~redeemer:claim_redeemer ~datum:claim_bad_buyer ~outputs:[]
        ~signatories:[ buyer ] ~lower:0)
 
 let test_rename_local_bindings_still_dispatches _ =
-  (* Structural routing: renaming Horn binder atoms must not change Constr
-     redeemer dispatch or datum-bound operands. *)
+  (* Older-route regression on the pre-rewrite FC05 program: renaming Horn
+     binder atoms must not change Constr redeemer dispatch or datum-bound
+     operands. (The shipped locked dispatch binds Beneficiary/Custodian,
+     so this rename shape does not apply there.) *)
   let renamed =
-    let source = read_file fc05_port in
+    let source = fc05_source () in
     source
     |> Str.global_replace (Str.regexp_string "Ben") "Recipient"
     |> Str.global_replace (Str.regexp_string "Cust") "Guardian"

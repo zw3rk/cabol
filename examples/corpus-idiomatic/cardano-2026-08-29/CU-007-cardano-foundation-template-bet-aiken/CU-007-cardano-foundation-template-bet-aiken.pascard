@@ -93,29 +93,45 @@
    choices are for the queued senior review. The three Aiken test blocks
    and the mocktail/vodka/cocktail harness imports are not translated
    (no host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program CardanoFoundationTemplateBet;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type BetDatum record
-  player1: PaymentKeyHash;
-  player2: PaymentKeyHash;
-  oracle: PaymentKeyHash;
-  expiration: Integer;
-end;
-type BetAction = (Join, AnnounceWinner);
-begin
-  case Context.Redeemer of
-  Join: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BetDatum = record
+    player1: PaymentKeyHash;
+    player2: PaymentKeyHash;
+    oracle: PaymentKeyHash;
+    expiration: Integer;
   end;
-  AnnounceWinner: begin
-    require Context.Tx.SignedBy(Datum.oracle);
-    require Context.Validity.StartsAfter(Datum.expiration);
-    accept
-  end
-  end
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BetDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as BetDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
+      accept;
+  end;
 end.

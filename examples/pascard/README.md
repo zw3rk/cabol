@@ -1,76 +1,128 @@
-# PasCard examples (v2 product surface)
+# PasCard examples (locked product surface)
 
 > **Scope — recognizer, not a Pascal (LD-P1).** PasCard is a *closed-world
 > recognizer* for a small Pascal-shaped Cardano contract surface, not a
-> Pascal implementation. Only the exact v2 constructs shown in this
+> Pascal implementation. Only the exact locked constructs shown in this
 > directory are recognized; anything else — including mainstream Pascal
 > features (bitwise integer operators, pointers, files, objects, general
 > recursion) — is deliberately refused with a located diagnostic. There is
 > no intent to grow toward general Pascal.
 
-Minimal **v2 Pascal** fixtures for the PasCard frontend (`cabol.pascard` /
-`src/pascard/`). These are the only files compiled by `make examples-pascard`.
+Minimal **locked-surface** fixtures for the PasCard frontend
+(`src/pascard/`). These are the only files compiled by `make examples-pascard`.
 
 ## Status
 
 | Piece | State |
 |-------|--------|
-| Menhir v2 Pascal surface | **Live** — implicit default on `pascard compile|check|parse` |
-| FC01 claim / FC03 threshold / FC05 recovery vault | **Live** — canonical examples below |
-| v1 line DSL, Wirth teaching, residual line-DSL | **Retired** — archived under `legacy/` (non-build) |
+| Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the product route on `pascard compile\|check\|parse` |
+| Canonical v2, Menhir script-record/narrowing, nongoal | **Disarmed** — the older-route retirement is DISARMED (Fable review r9 BL-1, lane 88 r10): older routes compile again until every older-route capability has a locked twin with preserved verdicts; twin-reference use only, see Family status below |
+| Legacy line DSL | **Retired** — refuses with `PASC-CLI-LEGACY-RETIRE`; archived under `legacy/` (non-build) |
+| Family ports (FC00/FC01/FC03/FC05-cancel/FC07) + shared examples | **Live** — locked ports below |
 
-## v2 surface sketch
+## Locked surface sketch
 
 ```pascal
-program CanonicalClaimV2;
-params Context
+program SharedSigner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(1000);
-  require Context.Tx.ValuePaidToAtLeast(ben, 40);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, ben));
   accept
 end.
 ```
 
-Product examples must use `params Context`, `require Context.Tx.*` /
-`Context.Validity.*` (or bounded-set thresholds / FC05 case arms). There is
-**no** `--language-version` flag — v2 is the only CLI path.
+Product examples use `uses PlutusV3`, `plutus v3`,
+`params ctx: PlutusV3.ScriptContext`, one `const`/`type`/`var` section
+set, and checked `as` casts. Key hashes are declared 28-byte values via
+the `PaymentKeyHash('hex')` constructor (FAM-2); bare labels and plain
+strings are refused in key slots with located `[PASC-P5-E005]`. Datum
+records admit `PaymentKeyHash` and `PosixTime` fields. There is **no**
+`--language-version` flag — locked is the only CLI path.
 
-### Canonical context bounds
+## Locked capabilities 1–12
 
-Every source compiled by the shared canonical threshold or paid-walk compiler
-uses the same fixed ledger bounds: at most eight signatories and eight outputs
-for the lists it reads. This includes authored sources with symbolic keys, not
-only the enrolled example files. Program names and filenames do not select a
-different bound.
+(EP-PASCARD FAM-1; every cell through the pinned `pluc`.)
 
-`CountUnique(Context.Tx.Signatories bounded 8 in Authorizers)` asserts the
-canonical signatory bound. A positive `bounded 9` still parses, but canonical
-compilation rejects it with `PASC-P5-E010` at the bound token. The authorizer
-set's declared capacity is separate; a valid `max 4` set remains supported.
+| # | Capability | Policy call / construct |
+|---|------------|-------------------------|
+| 1, 12 | Redeemer `case` dispatch (constr and integer tags) | `case ctx.Redeemer of …` |
+| 2 | Bytes equality | byte-string `=` operands |
+| 3 | Value views | `ValuePaidToAtLeast(ctx.TxInfo, key, min)` |
+| 4 | Mint views | `MintsExactlyOne(ctx.TxInfo)`, `AuthoritySpent(ctx.TxInfo, txid, index)` |
+| 5 | Redeemer sha256 | `Sha256(ctx.TxInfo, digest)` |
+| 6 | Open-bound time | `StartsAtOrAfter(ctx.TxInfo.Validity, deadline)`, `SignedBy(ctx.TxInfo, key)` |
+| 7 | Integer datum reads + comparisons | `Int` datum fields, comparison operands |
+| 8 | `OutputDatum` continuation reads | datum reads off outputs |
+| 9 | Reward credential | `RewardCredIs(ctx.ScriptInfo, key)` — payload bytes only |
+| 10 | Redeemer-field reads | typed `ctx.Redeemer` field projections |
+| 11a | Raw `Bytes` datum fields | `Bytes` datum fields as operands |
+| 11b | Explicit-preimage sha256 | `Sha256Of(ctx.TxInfo, preimage, digest)` |
 
-A canonical payment check reads the complete output list before it can
-succeed. Eight valid outputs can succeed; nine reject even when the first
-output already pays enough. A branch that does not read outputs, such as FC05
-Cancel, does not reject merely because nine outputs exist.
+Boolean connectives compose legs (`and`/`or`/`not`/`if`-`then`-`else`):
+a false leg runs the other branch, while malformed shapes, overflow and
+duplicate mint/authority entries stay located rejects. A locked program
+without a cast is R2 (no purpose check; only `ValuePaidToAtLeast`,
+`Sha256`, `Sha256Of` and comparisons keep it); every other leg needs a
+purpose cast — any cast satisfies, and the `PASC-EP-E008` error names the
+`Spending` cast as the usual fix — and the flat older-route form defaults
+to spending. Minting-cast value programs (e.g. `MintsAssetAtLeast` under
+`ctx.ScriptInfo as PlutusV3.MintingScript`) are new documented capability
+(user decision 2026-11-21): the cast rejects every foreign purpose; the
+full compiling example with its `pluc` accept/reject pair is in `USAGE.md`.
 
-These rules describe the shared canonical source compiler. Existing separate
-source-free library and teaching helpers keep their own documented behavior.
+Decoding-strictness posture (Fable review r11 NB-3, pinned by the twin
+batteries): walks read only the fields they need, so unread fields
+accept on both routes — `TxCert` with 1 or 3 fields where 2 are
+expected accepts on the governance twins, and a `Credential` with an
+extra field accepts on `OwnHashIs` on both routes (a two-field
+`Credential` payload rejects on the `RewardCredIs` leg on both routes).
+The value/Ends twins re-spelled with the `Spending` cast (lane 88 r12)
+reject wrong-purpose `ScriptInfo` exactly like the older
+Spending-default programs; lane 88 r13 (user decision 2026-11-18)
+extends the cast rule to every value leg, `EndsBefore`/`EndsAtOrBefore`
+and, by audit, `SignedBy`/`StartsAtOrAfter`/`StartsAfter` (any cast
+satisfies, user decision 2026-11-21), and makes the policy-id slot a key
+slot: a declared `PaymentKeyHash('<56 hex>')` constant or a `PaymentKeyHash`
+parameter (quoted strings refuse `PASC-P5-E005`).
 
 ## Product examples
 
 | File | Shape |
 |------|--------|
-| `canonical_claim_v2.pascard` | FC01 vesting claim (signer + validity + paid-to) |
-| `canonical_threshold_v2.pascard` | FC03 multisig threshold (`CountUnique` bounded set) |
-| `canonical_recovery_vault.pascard` | FC05 Claim/Cancel case on `Context.Redeemer` |
+| `shared_signer.pascard` | Single-key gate (`SignedBy` const) |
+| `shared_signer_count.pascard` | Fixed 2-of-3 as pairwise `SignedBy` and/or |
+| `shared_valid_from.pascard` | Validity lower bound (`StartsAtOrAfter`) |
+| `canonical_threshold_v2.pascard` | FC03 multisig threshold (same pairwise shape) |
+| `../family/contracts/*/pascard/` | Family ports: FC00 accept-all, FC01 vesting (claim/port/refund), FC03 threshold, FC05 cancel, FC07 gift |
+
+`canonical_claim_v2.pascard`, `canonical_recovery_vault.pascard` and
+`shared_paid_to.pascard` are locked-surface programs and compile (they
+are the STOP pairs, with verdict agreement on the 33-context battery);
+the FC02/FC04/FC05-vault+claim/FC06 family ports are likewise locked
+and compile. The older-route retirement is DISARMED (Fable review r9
+BL-1, lane 88 r10): older routes compile again until every older-route
+capability has a locked twin with preserved verdicts, so no tracked
+source retires today.
 
 ## CLI
 
 ```bash
 make pascard
-dune exec -- pascard compile examples/pascard/canonical_claim_v2.pascard -o /tmp/a.uplc
-dune exec -- pascard parse examples/pascard/canonical_threshold_v2.pascard
+dune exec -- pascard compile examples/pascard/shared_signer.pascard -o /tmp/a.uplc
+dune exec -- pascard parse examples/pascard/shared_signer.pascard
 ```
 
 ### Compile all product examples
@@ -96,7 +148,7 @@ make test-pascard
 open Cabol_pascard
 
 let out =
-  Pascard.compile_file "examples/pascard/canonical_claim_v2.pascard"
+  Pascard.compile_file "examples/pascard/shared_signer.pascard"
 in
 match out.artifacts with
 | Some arts -> print_endline arts.uplc_text
@@ -107,6 +159,6 @@ match out.artifacts with
 
 ## Related docs
 
-- `examples/pascard/legacy/README.md` — retired surfaces
+- `examples/pascard/legacy/README.md` — retired surfaces (non-build archive)
 - `lode/language-family/SURFACE-RETIREMENT-POLICY.md`
 - `lode/language-family/m3/PASCARD-C01-ROADMAP.md`

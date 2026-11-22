@@ -4132,3 +4132,89 @@ granularity from `named-language` (name_count 228) to
 `test_tooling_cli` granularity pin records the downgrade, not an
 improvement. Closes with DEBT-L97-MATCHES-NAME: restoring a stable
 language-row name at the matches site restores the granularity.
+
+## FAM-1 final optimisation run (2026-11-17, CLOSED r10b ITEM 2;
+  verified r11 with the pinned pluc)
+
+The FAM-1 cost cap carries the ADDENDUM 7 2% fee tolerance: a twin
+passes iff, with ledger-context off, `twin_off_fee <= (old_fee +
+decided-check allowance) * 1.02` at default and -O1 (evidence
+`T/l90-karda/r10/tol_table_r10.md`, refreshed
+`T/l90-karda/r11/q4_pairs.json`).
+**CLOSED (lane 90 r10b ITEM 2, 2026-11-17).** The d2-gated exact
+small-count fuse closed every remaining default gap; the refreshed
+`tols` show 15/15 contracts PASS with every default row STRICT
+(FC05-port -2.16%/-1.58%, FC06-port -1.23%/-0.60%). No remaining size
+work.
+**Lane 90 r11 correction (2026-11-18).** Measured with the pinned pluc,
+there are NO tolerance-only pairs on this tree — the r10b
+"Tolerance-only rows remaining (allowance-assisted o1)" line is
+superseded, not kept: FC05-port o1 and FC06-port o1 pass on the
+decided-check allowance alone (margins vs old + allowance: FC05-port
+claim -7.25%, cancel -5.79%; FC06-port claim -9.09%, refund -8.95%).
+Without the allowance FC05-port o1 cancel would fail at +2.72% > 2%,
+so its pass rests on the per-mutant decided rows. The row stays CLOSED.
+Historical
+pre-close snapshot: the tolerance-only rows at opening were FC06-port
+o1 claim +967.9 (+1.70%, -19 B), FC06-port o1 refund +889.1 (+1.51%,
+-19 B), FC06-refund o1 +362.4 (+0.81%, +11 B); the post-tolerance OVER
+set then was FC02-default, FC05-claim both, FC05-port all 4,
+FC06-port/refund default, vector o1 — all closed by the exact fuse
+(default rows) and the single-needle/paid_to fuses. ITEM 3 retirement
+criterion met (every pair passes both levels with ledger-context
+off); the switch itself stays OFF per the ADDENDUM 7 process (the
+flip lands as its own small change).
+**Lane 90 r14 B1 (2026-11-21).** Measured with the pinned pluc
+(`T/l90-karda/r14/q4_pairs.r14.json`): still NO tolerance-only pairs
+— FC05-port o1 (claim +0.07%, cancel +2.28%) and FC06-port o1 (claim
++1.16%, refund +0.95%) pass on the decided-check allowance alone
+(margins -7.60% / -6.20% / -9.58% / -9.45%, unchanged from r13). The
+B1 denotation-key fix moved FC04-port mint_one DOWN (lock 545->537 B
+default / 1245->1232 B -O1; off fees -21.75% / -39.86% vs old, strict
+pass); every other pair byte- and fee-identical. The row stays
+CLOSED.
+**Lane 90 r15 B2 (2026-11-21, review r15 N1).** The B2 alias-capture fix
+freshens every binder a stored expression can mention (SBind, lambda
+parameter, dispatch arm field) to a unique `$bN` internal at check time
+and rewrites every later reference to it, so a stored lexpr is closed
+under later rebinding and substitutes anywhere. Measured with the
+pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
+r14 (no tracked program hits the B2 class); the 33-program battery
+shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
+rows where R14 was wrong. The row stays CLOSED.
+### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
+
+**OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`
+(`src/cardalog/locked_lower_common.ml`) unwraps each mint entry key
+with bare `PUnBData` and compares it to the policy, but never applies
+the declared 28-byte width the way the signatory-element walk does
+(`decode_to` + `with_width` via `list_element_width`: every element
+checked, no short-circuit). Verdict-neutral in practice while the
+compared policy is ledger-bound (28 bytes: a non-28-byte mint key can
+never equal it, so the comparison already fails closed), and the
+39-vector FC04 battery shows identical old-vs-twin verdicts (r8:
+twin ON-vs-OFF identical except the three documented checks-OFF
+disclosure rows; old row verified via the residual `--source`
+profile: 360 B, mint_one accept, zero/two/no-input reject/check).
+The fix is small in code (wrap the key with the 28-length assertion)
+but grows FC04 bytes against an already-missed default cap for no
+verdict gain, so it is deferred (r2 N7: the -O1 cap holds since the
+r7 ITEM 1(a) patch, 639 < 651; the gap itself is real). Close by
+adding the width assertion if a verdict case ever requires it.
+
+## PasCard lane 88 r11 (2026-11-18, branch family/pascard-fam1-20261113)
+
+### DEBT-L88-FINAL-OPT: FAM-1 final optimisation run (open)
+
+**OPEN (recorded lane 88 r11).** The ADDENDUM 7 fee classification leaves
+6 tolerance pairs and 8 fail pairs, all at -O1, all in one systematic
+residue class: the datum-stage decode walk unrolls ~+28-32 witness bytes
+(+160 for the twin-1 OutputDatum walk; +531/+528 for the CU-117/vault
+corpus programs). Verdicts and cpu/mem caps are unaffected (all agree/hold
+strictly). Closes when the final optimisation run shrinks each item below
+the cap (or the review accepts the residue): twin15b-dyn-{mul,div,mod}-O1,
+twin15b-leg-{pays,paid,spends}-O1 (tolerance); twin1-O1, twin9-datum-O1,
+twin14-upper-{strict,nonstrict}-O1, twin15b-leg-{exact,mints}-O1,
+CU-117-O1, vault-O1 (fail). Evidence: `T/l88-pascard/r11/fee_r11.tsv`,
+`T/l88-pascard/r11/stop_r11.tsv`; GAPS rows in `lode/GAPS.md` (2026-11-18
+lane 88 r11 section). Retirement stays disarmed until this closes.

@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: License is recorded verbatim as `unknown`; 
 - No validity-interval, mint, or deadline constraint exists in the source and none was added
 
 Lane uncertainties for the reviewer: License recorded exactly `unknown` as the ask pins; this row is a W7 user-ruling promotion whose corpus license record is empty — nothing invented, upgraded, or omitted. Reviewer stays `queued`; no self-acceptance. The parse gate (`dune exec pascard -- parse`) was NOT run: the ask bars this lane from parsers/builds, so route acceptance is unverified here and rests with the controller. During this ask a sibling `CU-127-...-.abas` artifact (AdaBasic lane, same unit tokens) appeared in the shared unit directory; I did not create or touch it. `ValuePaidToAtLeast` was deliberately NOT used for FullMatch: its Integer operand is a lovelace amount while the source demands an asset-class singleton plus lovelace floor — a lovelace-only fragment would have authorized consuming orders for a 1.5-ADA pittance, so the branch is held fail-closed instead (CU-128 sibling posture).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(creator), SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-3.json CU-127 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

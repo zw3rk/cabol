@@ -158,7 +158,9 @@ let test_blueprint_refusal _ =
    Lane 71r4 (review r3 N1): CU-125 is now the thinnest tracked locked
    program, so it is covered as a third source with its own floor row
    (default: 327, O0: 11, O1: 19, O2: 171) instead of lowering the
-   shared floors. *)
+   shared floors. Lane 91 r7 re-pins the CU-125 row to (327, 6, 14,
+   171): the E3013 explicit-empty clauses cost wrap headroom at -O0
+   and -O1. *)
 
 let pluc_dir = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin"
 let pluc_fixed = Filename.concat pluc_dir "pluc"
@@ -182,11 +184,14 @@ let envelope_levels =
    lane-71 re-pin: minima over both sources after the gate-walk skip;
    lane-71r4: CU-125 carries its own floor row, measured with the r3
    reviewer's wrap probe; the shared floors still cover the fixture
-   and owner_wins). *)
+   and owner_wins. Lane 91 r7 (B4/E3013): CU-125's two intentional
+   empty helpers carry explicit `1 = 0` clauses, so the unoptimized
+   levels lose wrap headroom (O0: 11 -> 6, O1: 19 -> 14, measured with
+   the same probe 2026-11-16); default and O2 absorb the clauses. *)
 let headroom_floor source = function
   | "default" -> if source = "CU-125" then 327 else 371
-  | "-O0" -> if source = "CU-125" then 11 else 85
-  | "-O1" -> if source = "CU-125" then 19 else 96
+  | "-O0" -> if source = "CU-125" then 6 else 85
+  | "-O1" -> if source = "CU-125" then 14 else 96
   | "-O2" -> if source = "CU-125" then 171 else 232
   | level -> assert_failure ("unknown level " ^ level)
 

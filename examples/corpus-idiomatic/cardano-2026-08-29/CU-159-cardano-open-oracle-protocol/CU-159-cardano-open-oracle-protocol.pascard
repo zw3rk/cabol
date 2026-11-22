@@ -144,15 +144,23 @@
    plumbing, not policy, and are not translated. No signer, policy id,
    currency symbol, address or time literal appears in the source
    entry; none is fabricated (PAS-21(3)).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-159-cardano-open-oracle-protocol
+    (pinned pluc, default and -O1).
 *)
-
 program CardanoOpenOracleProtocol;
-params Context
-purpose spending
-type FsDatum record
-  gcAfter: Integer;
-  submitter: PaymentKeyHash;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   accept
 end.

@@ -84,9 +84,12 @@
 :- predicate(selected_withdraw/1).
 :- argument(selected_withdraw/1, 1, integer, out).
 :- determinism(selected_withdraw/1, semidet).
-:- predicate(funds_owner/1).
+:- param(funds_owner/1).
 :- argument(funds_owner/1, 1, payment_key_hash, in).
-:- determinism(funds_owner/1, semidet).
+
+% r9 (lane 91, :- param): the owner key is fixed at deployment; its value
+% arrives from the deployment sidecar (SUB-PARAM-1) — no literal is
+% fabricated in source (CLG-19.3). Owner-gated legs enforce the applied key.
 
 execute_tx_tag(0).
 withdraw_tag(1).

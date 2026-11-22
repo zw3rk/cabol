@@ -10,7 +10,22 @@ module T = Cabol_kernel.Types
 
 let signatory_decl = "pred tx_signatory(payment_key_hash::out) is nondet."
 
-let pkh value = T.Pub_key_hash.of_string value
+(* FAM-2 (lane 91): typed key positions take 56-hex string literals,
+   never free atoms. Short fixture names are zero-padded to 28 bytes. *)
+let pad28 name =
+  let length = String.length name in
+  if length = 0 || length >= 28 then failwith "fixture key must be 1-27 bytes";
+  name ^ String.make (28 - length) '\000'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let pkh name = T.Pub_key_hash.of_string (pad28 name)
+let key_lit name = "\"" ^ hex_of_bytes (pad28 name) ^ "\""
 
 let parse_ok source =
   match S.parse ~filename:"sum-focused.clog" source with
@@ -222,15 +237,15 @@ let test_c4g_paid_to_sum_and_external_proofs _ =
         "pred tx_output(payment_key_hash::out, integer::out) is nondet.";
         "pred beneficiary(payment_key_hash::out) is nondet.";
         "pred paid(payment_key_hash::out, integer::out) is nondet.";
-        "beneficiary(aa).";
-        "beneficiary(bb).";
+        "beneficiary(" ^ key_lit "aa" ^ ").";
+        "beneficiary(" ^ key_lit "bb" ^ ").";
         "paid(P, Total) :- beneficiary(P), sum(tx_output(P, Amount), Amount, Total)." ]
   in
   let result =
     execute ~outputs:[ (pkh "aa", Z.of_int 5); (pkh "aa", Z.of_int 7);
                        (pkh "bb", Z.of_int 7); (pkh "cc", Z.of_int 7) ] source
   in
-  assert_equal [ ("aa", Z.of_int 12); ("bb", Z.of_int 7) ]
+  assert_equal [ (pad28 "aa", Z.of_int 12); (pad28 "bb", Z.of_int 7) ]
     (named_integer_rows result "paid");
   (match result.aggregate_checks with
    | [ _first; check ] ->

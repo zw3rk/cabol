@@ -53,7 +53,11 @@ let signer_source =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, fee));
   accept
 end.
@@ -64,7 +68,11 @@ let validity_source =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; deadline: Integer;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
   accept
 end.
@@ -75,7 +83,11 @@ let both_source =
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; fee: PaymentKeyHash; deadline: Integer;
+var
+  Spend: PlutusV3.SpendingScript;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   require(SignedBy(ctx.TxInfo, fee));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, deadline));
   accept
@@ -132,9 +144,11 @@ let cbor_one_key = cbor_key "1-key"
 (* CBOR 0x19 0x1388 = 5000. *)
 let cbor_int_5000 = "191388"
 
-(* The pretty UPLC spelling of an applied byte-string Data constant. *)
+(* The pretty UPLC spelling of an applied byte-string Data constant
+   (lane 91 r9b: the printer spells Data constructors uppercase, which
+   is what the pinned evaluator parses). *)
 let data_bytes_constant name =
-  "(con data (b #" ^ hex_of_string (key28 name) ^ "))"
+  "(con data (B #" ^ hex_of_string (key28 name) ^ "))"
 
 let sidecar_text entries =
   let entry (name, data) =

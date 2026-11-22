@@ -24,6 +24,8 @@
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
   canonical order and the comment terminator relocated to the prose end — comment-position edit only,
   values verified against units.jsonl (coverage controller_fix).
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2d-20261113.txt).
 
 ## adabasic
 

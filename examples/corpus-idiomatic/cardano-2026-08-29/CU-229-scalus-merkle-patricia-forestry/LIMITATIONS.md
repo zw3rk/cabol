@@ -29,6 +29,7 @@ Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller 
 - Merkling.scala dependency (NullHash/combine/nibble/nibbles/suffix/merkle16/sparseMerkle16) lies outside the pinned path and is not translated (CU-085 utils.ak precedent)
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids parsers/builds; the controller verifies at the wave gate. Shell 1 is the route-register shape expected to parse (PAS-17(1) parse-gate note; same shell as accepted CU-228). Merkling.scala was read only for header-prose accuracy; it is not the pinned source of this row and its bytes were not hash-verified. No per-lane work order was provided in the ask: base-commit (2c2700dc…) was taken from the campaign coverage baseline rows, and the lane id wave-cu-0229-pascard from PAS-21(2) plus the same-wave sibling CU-228 header — both consistent, but controller should confirm at reconciliation.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 

@@ -38,6 +38,7 @@ Lane uncertainties for the reviewer: Subject selection: the row pins one file co
 - Parse gate not run by this lane (lane law: no parsers/builds — controller verifies); artifact is PAS-17 shell 2 route-register shape.
 
 Lane uncertainties for the reviewer: Row-subject selection is the main judgment call: the pinned path holds four validators spanning spending/minting/staking; I rendered options_script (the hub whose hash the other three take as parameter, the file's namesake, the only validator with in-file approval policy) and disclosed the rest per the CU-051 dual-purpose precedent; a reviewer could prefer the active-beacon mint subject (W3 token precedent) — controller reconciles per unit (PAS-20 consistency). The parse gate was NOT run by this lane (ask forbids parsers/builds); shell 2 is a route-register shape expected to parse, controller verifies. Helper modules off the pinned path were read for ABI facts/citations only, never translated.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-055 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

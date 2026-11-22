@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: Datum encoding assumption: the stored datum
 - Only StateMachine.hs translated per unit scope; sibling Credential.hs mint policy (validateMint: authority signature over mint/destroy, Credential.hs:52-63) is out of this unit's pinned source path and was not rendered.
 
 Lane uncertainties for the reviewer: Purpose attribution: the unit's file is the state-machine spending validator, so purpose: spending; the Prism system's minting policy lives in sibling Credential.hs — if the controller's row intent covers that file too, it needs its own lane/unit, not a purpose swap here. Shell 1 (CU-005-accepted precedent) chosen over shell 2 because no work order pinned one; both are sanctioned. The parse gate was not run — the ask forbids lanes from running parsers/builds; the controller must verify parsing. The signers being datum-configured means a misconfigured output datum could name an arbitrary holder/authority; that trust-model shift is inherent to the sanctioned parameter relocation and is disclosed in the header.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(address), SignedBy(authority); 2-arm constr dispatch. Verdict battery pairs-3.json CU-147 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

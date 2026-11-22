@@ -585,7 +585,7 @@ let build_dispatch ?output_file
                                 ~digest_var:hashlock
                                 ~site:(site "fc06_claim_hash" claim.hash_goal.span)
                                 ~reject:"FC06 claim: hashlock mismatch"
-                                ~success:claim_done
+                                ?fail_term:None ~success:claim_done
                             in
                             Enrolled.signer_present_bound_in_context
                               ~bounds:Enrolled.bounds ~context

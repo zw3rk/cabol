@@ -150,9 +150,8 @@
 :- predicate(selected_refund/1).
 :- argument(selected_refund/1, 1, integer, out).
 :- determinism(selected_refund/1, semidet).
-:- predicate(escrow_deadline/1).
+:- param(escrow_deadline/1).
 :- argument(escrow_deadline/1, 1, integer, out).
-:- determinism(escrow_deadline/1, semidet).
 :- predicate(redeem_window_before_deadline_honoured/2).
 :- argument(redeem_window_before_deadline_honoured/2, 1, tx_info, in).
 :- argument(redeem_window_before_deadline_honoured/2, 2, integer, in).

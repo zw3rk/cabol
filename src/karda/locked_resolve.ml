@@ -195,6 +195,15 @@ let tx_view ~(lib : Locked_lib.library) ~(code : string) ~(span : S.span)
             (Printf.sprintf
                "the view `%s` reads the whole mint map, as in \
                 tx[`mint;`count]" spelling)
+      | Some Locked_prim.V_paid_to ->
+          refuse code span
+            (Printf.sprintf
+               "the view `%s` takes the filter key, as in \
+                tx[`outputs;`paid_to(KEY)]" spelling)
+      | Some Locked_prim.V_inputs_txid -> (LInputsTxid, TBytesList BERow)
+      | Some Locked_prim.V_inputs_index -> (LInputsIndex, TIntList)
+      | Some Locked_prim.V_mint_policy -> (LMintPolicy, TBytesList BERow)
+      | Some Locked_prim.V_mint_quantity -> (LMintQuantity, TIntList)
       | None ->
           refuse code span
             (Printf.sprintf

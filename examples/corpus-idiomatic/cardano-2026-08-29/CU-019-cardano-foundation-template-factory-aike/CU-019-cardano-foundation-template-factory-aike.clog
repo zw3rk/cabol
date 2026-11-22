@@ -67,9 +67,8 @@
 :- predicate(selected_create_product/1).
 :- argument(selected_create_product/1, 1, integer, out).
 :- determinism(selected_create_product/1, semidet).
-:- predicate(factory_owner/1).
+:- param(factory_owner/1).
 :- argument(factory_owner/1, 1, payment_key_hash, in).
-:- determinism(factory_owner/1, semidet).
 
 create_product_tag(0).
 

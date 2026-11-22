@@ -11,8 +11,13 @@
    Tests (test law +/−/R):
    + m28_pos_parse_errors_stay_e010_true_location — real parse and lex
      faults still surface as [PASC-P5-E010] located at the true source
-     position (via the public [Surface_bridge.of_v2_string] and the
-     canonical compile route).
+     position via the public [Surface_bridge.of_v2_string]; a locked
+     syntax error surfaces as the locked [PASC-EP-E002] (never
+     EOF-pinned). FAM-1 retirement (lane 88 r9): the canonical compile
+     route no longer reports [PASC-P5-E010] for genuine syntax errors —
+     canonical-shaped sources retire with located 1:1
+     [PASC-SURFACE-RETIRED] naming the canonical v2 surface and no
+     artifact.
    − m28_neg_internal_code_not_laundered — the exception handler no
      longer reports internal faults under [PASC-P5-E010]; the handler
      carries the distinct internal code (census over the injected bridge
@@ -102,26 +107,79 @@ let test_m28_pos_parse_errors_stay_e010_true_location _ =
     "PASC-P5-E010" d2.S.code;
   assert_equal ~msg:"lex error at true line" ~printer:string_of_int 5
     d2.S.primary.S.start_pos.S.line;
-  (* The canonical compile route keeps the located E010 too. *)
+  (* r10 item 4: the broken canonical-shaped source parses nowhere, so
+     the canonical compile route reports the precise located [PASC-P5-E010]
+     (missing ';' at 6:3) — no artifact, never the retired diagnostic. *)
   let outcome = P.compile_source syntax_error_source in
   assert_bool "canonical route refuses the broken source"
     (match outcome.Cabol_backend.Compile.artifacts with
     | None -> true
     | Some _ -> false);
-  let located =
+  let precise =
     List.find_opt
       (fun (d : Diag.t) -> d.Diag.code = "PASC-P5-E010")
       outcome.Cabol_backend.Compile.diagnostics
   in
-  (match located with
-  | None -> assert_failure "canonical route lost the located E010"
+  (match precise with
+  | None -> assert_failure "canonical route lost the precise E010 diagnostic"
   | Some d ->
-      let line =
-        match d.Diag.primary with Some loc -> loc.Diag.line_start | None -> 0
+      let line, col =
+        match d.Diag.primary with
+        | Some loc -> (loc.Diag.line_start, loc.Diag.col_start)
+        | None -> (0, 0)
       in
-      assert_bool
-        (Printf.sprintf "canonical E010 located (line %d)" line)
-        (line >= 4))
+      assert_equal ~msg:"precise E010 located at 6:3"
+        ~printer:(fun (l, c) -> Printf.sprintf "%d:%d" l c)
+        (6, 3) (line, col);
+      let msg = d.Diag.message in
+      let has sub =
+        let n = String.length sub and m = String.length msg in
+        let rec go i =
+          if i + n > m then false
+          else if String.sub msg i n = sub then true
+          else go (i + 1)
+        in
+        go 0
+      in
+      assert_bool "precise error names the missing separator"
+        (has "expected ';'"));
+  (* A locked syntax error surfaces as the locked parse error, located. *)
+  let locked_typo =
+    {|program M28LockedTypo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  acceptt
+end.|}
+  in
+  let locked_out = P.compile_source locked_typo in
+  assert_bool "locked route refuses the typo source"
+    (match locked_out.Cabol_backend.Compile.artifacts with
+    | None -> true
+    | Some _ -> false);
+  let e002 =
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-EP-E002")
+      locked_out.Cabol_backend.Compile.diagnostics
+  in
+  match e002 with
+  | None -> assert_failure "locked route lost the located E002"
+  | Some d -> (
+      match d.Diag.primary with
+      | None -> assert_failure "locked E002 has no span"
+      | Some loc ->
+          assert_bool
+            (Printf.sprintf "locked E002 located (line %d, never EOF-pinned)"
+               loc.Diag.line_start)
+            (loc.Diag.line_start >= 1 && loc.Diag.line_start <= 14))
 
 let test_m28_neg_internal_code_not_laundered _ =
   (* The laundering arm is gone: no Failure/Invalid_argument handler may

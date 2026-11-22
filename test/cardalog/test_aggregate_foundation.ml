@@ -69,12 +69,29 @@ let contains text fragment =
     true
   with Not_found -> false
 
+(* FAM-2 (lane 91): the payment_key_hash fact position takes a 56-hex
+   string literal, never a free atom. *)
+let pad28 name =
+  let length = String.length name in
+  if length = 0 || length >= 28 then failwith "fixture key must be 1-27 bytes";
+  name ^ String.make (28 - length) '\000'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let alice_hex_lit = "\"" ^ hex_of_bytes (pad28 "alice") ^ "\""
+
 let aggregate_source =
   "pred role(role::out) is nondet.\n\
    pred authorized(role::in, payment_key_hash::out) is nondet.\n\
    pred role_count(role::out, integer::out) is nondet.\n\
    role(admin).\n\
-   authorized(admin, alice).\n\
+   authorized(admin, "
+  ^ alice_hex_lit ^ ").\n\
    role_count(Role, Count) :- role(Role), count(authorized(Role, _), Count).\n"
 
 let test_parse_pretty_round_trip _ =

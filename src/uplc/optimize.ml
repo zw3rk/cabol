@@ -5852,6 +5852,111 @@ let optimize_o3_term ~factor term =
 (** O3 with the factoring pass disabled (paired factoring control). *)
 let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
 
+(** Nesting-depth guard (lane 91 r9b, R2-B2): the pinned evaluator
+    refuses terms nested past 1024 AST levels. The count covers the
+    program wrapper plus every term node including leaves, and
+    [TLocated] is transparent (omitted from serialization) — calibrated
+    against pluc (1022 nested lambdas around a constant parse, 1023 do
+    not; each flat [...] application bracket counts one level however
+    wide, lane 91 r14, since the printer spells a left-nested Apply
+    spine as one bracket).
+
+    Sub-O2 levels run no depth compression (O1 is identity plus dead
+    bindings only), so a long goal chain — a deployed CardaLog clause
+    spine, the FC05 fold spine — can exceed the limit while its O2/O3
+    twin compresses below it. The guard is level-agnostic: a term at or
+    under the limit returns physically unchanged (zero byte impact on
+    every encodable program in every language); a term over the limit
+    climbs a semantics-preserving ladder (beta plus dead bindings, then
+    constant folding, then the full O3 UPLC shaping) until it fits.
+    Spans ride the rewritten nodes exactly as in the named passes, and
+    the backend emits source maps after this step, so maps stay
+    consistent. *)
+let max_encodable_program_depth = 1024
+
+(* Ruling 1 (lane 91 r10): the pinned evaluator counts type nesting in
+   list/pair constants against the same 1024 budget. Calibrated
+   2026-11-17 against pluc: `(con (list integer) …)` under 1021 lambdas
+   fails "Type nesting too deep" (1020 loads); list-of-pair under 1019
+   (1018 loads); pair under 1020 (1021 fails); atoms (unit, integer,
+   bytestring, bool, string) and Data add nothing (1022 loads, 1023
+   fails on term depth alone). A constant therefore contributes its
+   full type-tree count with a list node counting 2 (list-of-int: 3;
+   pair: 3; list-of-pair: 5; atoms: 1, the node itself). *)
+let rec type_tree_nodes = function
+  | TyList element -> 2 + type_tree_nodes element
+  | TyPair (left, right) -> 1 + type_tree_nodes left + type_tree_nodes right
+  | _ -> 1
+
+let constant_depth = function
+  | List (element_type, _) -> type_tree_nodes (TyList element_type)
+  | Pair (left_type, right_type, _, _) ->
+      type_tree_nodes (TyPair (left_type, right_type))
+  | _ -> 1
+
+(* Lane 91 r12 (N2): variables, builtins and error count 0, exactly
+   as the pinned evaluator counts them (calibrated 2026-11-18: a
+   var/builtin/error leaf under 1023 lambdas loads, under 1024 it
+   fails "Term nesting too deep"). Constants keep their full
+   type-tree count above.
+   Lane 91 r14 (controller ruling 2026-11-21, option A): an Apply
+   spine counts ONE level, exactly as the pinned evaluator counts
+   the printed artifact — pluc counts each flat [...] application
+   bracket once, however wide (a 1022-wide flat bracket loads;
+   nested binary brackets refuse at 1023), and the text printer
+   (uplc_pp [collect_args]) spells a left-nested Apply spine as one
+   bracket. The walk below mirrors the printer's spine walk,
+   including its TLocated transparency, so the metric measures what
+   pluc parses: 1 plus the head and every spine argument. *)
+let rec term_nesting_depth = function
+  | TLocated (_, t) -> term_nesting_depth t
+  | Var _ | Error | Builtin _ -> 0
+  | Constant constant -> constant_depth constant
+  | Delay t | Force t | Lambda (_, t) -> 1 + term_nesting_depth t
+  | Apply _ as app ->
+      let rec spine acc = function
+        | TLocated (_, t) -> spine acc t
+        | Apply (f, x) -> spine (x :: acc) f
+        | head -> (head, acc)
+      in
+      let head, args = spine [] app in
+      1
+      + List.fold_left
+          (fun m t -> max m (term_nesting_depth t))
+          (term_nesting_depth head) args
+  | Case (scrutinee, branches) ->
+      1
+      + List.fold_left
+          (fun m b -> max m (term_nesting_depth b))
+          (term_nesting_depth scrutinee)
+          branches
+
+let program_nesting_depth term = 1 + term_nesting_depth term
+
+let depth_fits term =
+  program_nesting_depth term <= max_encodable_program_depth
+
+(* Ruling 1 (lane 91 r10): the rescue ladder may rewrite a term ONLY
+   when the unguarded term cannot load in the evaluator (it then is not
+   deployable at all); everywhere else the term returns physically
+   unchanged. When the ladder ends still over the limit (e.g. CABOL
+   CU-229), there is no artifact: [None] tells the backend to refuse
+   with a located compile diagnostic instead of returning an unloadable
+   term silently. *)
+let ensure_encodable_depth term =
+  if depth_fits term then Some term
+  else
+    let rung1 = term |> beta_reduce |> eliminate_dead_bindings_fixpoint in
+    if depth_fits rung1 then Some rung1
+    else
+      let rung2 =
+        rung1 |> constant_fold |> eliminate_dead_bindings_fixpoint
+      in
+      if depth_fits rung2 then Some rung2
+      else
+        let rung3 = optimize_o3_term ~factor:true rung2 in
+        if depth_fits rung3 then Some rung3 else None
+
 (** Apply optimizations based on level *)
 let optimize_at_level level term =
   match level with

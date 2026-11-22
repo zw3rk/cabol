@@ -39,11 +39,69 @@ type interval = {
 
 type leg =
   | Signed_by of { sigs_field : int; sigs_field_name : string }
+  | Threshold_count of { sigs_field : int; sigs_field_name : string }
   | Starts_after of {
       range_field : int;
       range_field_name : string;
       interval : interval;
+      strict : bool;
     }
+  | Value_paid of { outputs_field : int; outputs_field_name : string }
+  | Mints_one of { mint_field : int; mint_field_name : string }
+  | Mints_asset_at_least of {
+      mint_field : int;
+      mint_field_name : string;
+    }
+  | Mints_asset_exactly of {
+      mint_field : int;
+      mint_field_name : string;
+    }
+  | Spends_asset_at_least of {
+      inputs_field : int;
+      inputs_field_name : string;
+    }
+  | Output_pays_asset_at_least of {
+      outputs_field : int;
+      outputs_field_name : string;
+    }
+  | Asset_paid_to_at_least of {
+      outputs_field : int;
+      outputs_field_name : string;
+    }
+  | Own_hash_is of {
+      inputs_field : int;
+      inputs_field_name : string;
+    }
+  | Withdraws_from of {
+      wdrl_field : int;
+      wdrl_field_name : string;
+    }
+  | Withdraws_at_least of {
+      wdrl_field : int;
+      wdrl_field_name : string;
+    }
+  | Ends_before of {
+      validity_field : int;
+      validity_field_name : string;
+    }
+  | Ends_at_or_before of {
+      validity_field : int;
+      validity_field_name : string;
+    }
+  | Output_pays_lovelace_at_least of {
+      outputs_field : int;
+      outputs_field_name : string;
+    }
+  | Cert_kind_is
+  | Cert_cred_is
+  | Voter_kind_is
+  | Voter_cred_is
+  | Proposal_action_is
+  | Proposal_deposit_at_least
+  | Authority_spent of { inputs_field : int; inputs_field_name : string }
+  | Sha256_preimage
+  | Reward_cred_is
+  | Sha256_of
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -54,6 +112,8 @@ type t = {
   ctx_tag : int;
   tx_field : int;
   tx_field_name : string;
+  re_field : int;
+  re_field_name : string;
   si_field : int;
   si_field_name : string;
   tx_name : string;
@@ -276,8 +336,11 @@ let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
   | None -> not_context "it names no record here"
   | Some ctx -> (
       match ctx.fields with
-      | [ (tx_name, Ep_units.F_record tx); _; (si_name, Ep_units.F_variant si) ]
-        -> (
+      | [
+          (tx_name, Ep_units.F_record tx);
+          (re_name, Ep_units.F_scalar Ep_units.Data);
+          (si_name, Ep_units.F_variant si);
+        ] -> (
           match check_routines ~params_at ~unit ~tx with
           | Error _ as e -> e
           | Ok predicates -> (
@@ -292,6 +355,8 @@ let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
                       ctx_tag = ctx.constr_tag;
                       tx_field = 0;
                       tx_field_name = tx_name;
+                      re_field = 1;
+                      re_field_name = re_name;
                       si_field = 2;
                       si_field_name = si_name;
                       tx_name = tx.record_name;
@@ -401,7 +466,367 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                "unit '%s' routine '%s': '%s' must be a list of \
                 PaymentKeyHash"
                unit.unit_name routine.routine_name field))
-  | Ep_prim.Interval_lower, [ (field, _); (closed, _) ] -> (
+  | Ep_prim.Value_paid_to_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.outputs ->
+          Ok (Value_paid { outputs_field = index; outputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data outputs field \
+                at TxInfo index %d (the shared value walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.outputs))
+  | Ep_prim.Mints_exactly_one, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.mint ->
+          Ok (Mints_one { mint_field = index; mint_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data mint field at \
+                TxInfo index %d (the shared mint walk projects that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.mint))
+  | Ep_prim.Mints_asset_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.mint ->
+          (* Lane 88 r10 (twin 4): the asset-mint leg reads the mint
+             Value (the shared asset walk projects that slot, like the
+             exactly-one mint walk). *)
+          Ok
+            (Mints_asset_at_least
+               { mint_field = index; mint_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data mint field at \
+                TxInfo index %d (the shared asset walk projects that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.mint))
+  | Ep_prim.Mints_asset_exactly, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.mint ->
+          (* Lane 88 r10 (twin 5): the exact asset-mint read projects
+             the same mint-Value slot as the at-least leg. *)
+          Ok
+            (Mints_asset_exactly
+               { mint_field = index; mint_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data mint field at \
+                TxInfo index %d (the shared asset walk projects that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.mint))
+  | Ep_prim.Spends_asset_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.inputs ->
+          (* Lane 88 r10 (twin 6): the input-side asset walk scans the
+             inputs list (the shared input-sum walk projects that
+             slot). *)
+          Ok
+            (Spends_asset_at_least
+               { inputs_field = index; inputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data inputs field \
+                at TxInfo index %d (the shared input-sum walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.inputs))
+  | Ep_prim.Output_pays_asset_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.outputs ->
+          (* Lane 88 r10 (twin 7): the per-output existence walk scans
+             the outputs list (the shared existence walk projects that
+             slot). *)
+          Ok
+            (Output_pays_asset_at_least
+               { outputs_field = index; outputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data outputs field \
+                at TxInfo index %d (the shared existence walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.outputs))
+  | Ep_prim.Asset_paid_to_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.outputs ->
+          (* Lane 88 r10 (twin 8): the every-output sum walk scans the
+             outputs list (the shared sum walk projects that slot). *)
+          Ok
+            (Asset_paid_to_at_least
+               { outputs_field = index; outputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data outputs field \
+                at TxInfo index %d (the shared sum walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.outputs))
+  | Ep_prim.Own_hash_is, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.inputs ->
+          (* Lane 88 r10 (twin 9): the own-credential walk resolves the
+             ScriptInfo reference against the inputs list (the shared
+             own-hash walk projects that slot). *)
+          Ok (Own_hash_is { inputs_field = index; inputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data inputs field \
+                at TxInfo index %d (the shared own-hash walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.inputs))
+  | Ep_prim.Withdraws_from, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.wdrl ->
+          (* Lane 88 r10 (twin 10): the withdrawals walks scan the
+             withdrawals map (the shared withdrawals walks project that
+             slot). *)
+          Ok
+            (Withdraws_from { wdrl_field = index; wdrl_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data withdrawals \
+                field at TxInfo index %d (the shared withdrawals walks \
+                project that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.wdrl))
+  | Ep_prim.Withdraws_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.wdrl ->
+          (* Lane 88 r10 (twin 10): the withdrawals walks scan the
+             withdrawals map (the shared withdrawals walks project that
+             slot). *)
+          Ok
+            (Withdraws_at_least
+               { wdrl_field = index; wdrl_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data withdrawals \
+                field at TxInfo index %d (the shared withdrawals walks \
+                project that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.wdrl))
+  | Ep_prim.Ends_before, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_record _)
+        when index = Cabol_common.Plutus_v3.TxInfo.valid_range ->
+          (* Lane 88 r10 (twin 11): the upper-bound fence walks project
+             the validity range record (the shared fence walks project
+             that slot; the walk decodes by fixed V3 indices). *)
+          Ok (Ends_before { validity_field = index; validity_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the validity range \
+                record at TxInfo index %d (the shared fence walks project \
+                that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.valid_range))
+  | Ep_prim.Ends_at_or_before, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_record _)
+        when index = Cabol_common.Plutus_v3.TxInfo.valid_range ->
+          (* Lane 88 r10 (twin 11): the upper-bound fence walks project
+             the validity range record (the shared fence walks project
+             that slot; the walk decodes by fixed V3 indices). *)
+          Ok
+            (Ends_at_or_before
+               { validity_field = index; validity_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the validity range \
+                record at TxInfo index %d (the shared fence walks project \
+                that slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.valid_range))
+  | Ep_prim.Output_pays_lovelace_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.outputs ->
+          (* Lane 88 r10 (twin 12): the lovelace existence walk scans
+             the outputs list (the shared existence walk projects that
+             slot). *)
+          Ok
+            (Output_pays_lovelace_at_least
+               { outputs_field = index; outputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data outputs field \
+                at TxInfo index %d (the shared existence walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.outputs))
+  | Ep_prim.Authority_spent, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.inputs ->
+          Ok
+            (Authority_spent
+               { inputs_field = index; inputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data inputs field \
+                at TxInfo index %d (the shared authority walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.inputs))
+  | Ep_prim.Sha256_preimage, [] ->
+      (* Capability 5: the sha256 walk projects only the redeemer out
+         of the context (the slot is fixed by schema resolution), so
+         the empty linkage validates by arity alone. *)
+      Ok Sha256_preimage
+  | Ep_prim.Reward_cred_is, [] ->
+      (* Capability 9: the reward-credential walk projects only the
+         ScriptInfo credential out of the context (the slot is fixed
+         by schema resolution), so the empty linkage validates by
+         arity alone. *)
+      Ok Reward_cred_is
+  | Ep_prim.Sha256_of, [] ->
+      (* Capability 11b: the explicit-preimage sha256 walk takes the
+         preimage and digest as call-site operands (bound through the
+         bytes-operand walk, like the whole-redeemer digest), so the
+         empty linkage validates by arity alone. *)
+      Ok Sha256_of
+  | Ep_prim.Cert_kind_is, [] ->
+      (* Lane 88 r10 (twin 13): the certificate-kind walk projects
+         only the Certifying ScriptInfo certificate out of the
+         context (the slot is fixed by schema resolution), so the
+         empty linkage validates by arity alone. *)
+      Ok Cert_kind_is
+  | Ep_prim.Cert_cred_is, [] ->
+      (* Lane 88 r10 (twin 13): the certificate-credential walk takes
+         the expected governing key as a call-site operand (bound
+         through the bytes-operand walk, like the stake credential),
+         so the empty linkage validates by arity alone. *)
+      Ok Cert_cred_is
+  | Ep_prim.Voter_kind_is, [] ->
+      (* Lane 88 r10 (twin 13): the voter-kind walk projects only the
+         Voting ScriptInfo voter out of the context, so the empty
+         linkage validates by arity alone. *)
+      Ok Voter_kind_is
+  | Ep_prim.Voter_cred_is, [] ->
+      (* Lane 88 r10 (twin 13): the voter-credential walk takes the
+         expected governing key as a call-site operand, so the empty
+         linkage validates by arity alone. *)
+      Ok Voter_cred_is
+  | Ep_prim.Proposal_action_is, [] ->
+      (* Lane 88 r10 (twin 13): the governance-action walk projects
+         only the Proposing ScriptInfo procedure out of the context,
+         so the empty linkage validates by arity alone. *)
+      Ok Proposal_action_is
+  | Ep_prim.Proposal_deposit_at_least, [] ->
+      (* Lane 88 r10 (twin 13): the proposal-deposit walk takes the
+         minimum as a call-site integer literal, so the empty linkage
+         validates by arity alone. *)
+      Ok Proposal_deposit_at_least
+  | Ep_prim.Threshold_count, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_list (Ep_units.F_scalar Ep_units.Bytes28)) ->
+          (* Lane 88 r10 (twin 3): the bounded threshold-count leg
+             scans the signatory list (the shared bounded
+             authorized-signer walk reads that slot). *)
+          Ok (Threshold_count { sigs_field = index; sigs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be a list of \
+                PaymentKeyHash"
+               unit.unit_name routine.routine_name field))
+  | (Ep_prim.Interval_lower | Ep_prim.Interval_lower_strict),
+    [ (field, _); (closed, _) ] -> (
+      (* Capability 6: the strict linkage resolves the same range and
+         closed-bound case; only the comparison differs (strict), like
+         the backend's own [~strict] flag on one validity walk. *)
+      let strict =
+        match prim with
+        | Ep_prim.Interval_lower_strict -> true
+        | _ -> false
+      in
       match tx_field_index field with
       | None ->
           unit_error (field_at field)
@@ -458,6 +883,7 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                                            finite_tag = finite.case_tag;
                                            closed_tag = closed_case.case_tag;
                                          };
+                                       strict;
                                      }))
                       | _ ->
                           unit_error routine.at

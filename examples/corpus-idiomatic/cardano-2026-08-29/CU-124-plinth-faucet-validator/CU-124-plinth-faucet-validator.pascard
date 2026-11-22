@@ -95,12 +95,23 @@
    every source-accepted spending transaction is accepted and every
    source-rejected one is accepted too. Review sets the posture
    (PAS-19).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-124-plinth-faucet-validator
+    (pinned pluc, default and -O1).
 *)
-
 program PlinthFaucetValidator;
-plutus v3
-purpose spending
-params Context
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   accept
 end.

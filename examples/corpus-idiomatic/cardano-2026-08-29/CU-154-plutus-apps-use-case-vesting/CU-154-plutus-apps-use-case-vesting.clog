@@ -119,9 +119,13 @@
 % lines 93-99, 152-155); values are fixed at deployment and no key
 % literal is fabricated here (CLG-19.3). It consumes a key, so in and
 % semidet (LD-D3).
-:- predicate(vesting_owner/1).
+:- param(vesting_owner/1).
 :- argument(vesting_owner/1, 1, payment_key_hash, in).
-:- determinism(vesting_owner/1, semidet).
+
+% r9 (lane 91, :- param): the vesting owner key is fixed off-chain
+% (mustBeSignedBy, see the header); its value arrives from the deployment
+% sidecar (SUB-PARAM-1) — no literal is fabricated in source (CLG-19.3).
+% The guarded leg enforces the applied key.
 
 % The expressible conjunct: the deployed owner's key signs the spending
 % transaction (source line 145). The signer enumeration is the imported,

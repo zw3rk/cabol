@@ -66,17 +66,31 @@ let extra_signatory_mutant_source source =
   Str.global_replace (Str.regexp "not blocked_member(Key).")
     "not blocked_member(Key), tx_signatory(Key)." wrong
 
+(** Printable 28-byte padded names, as validated 56-hex (see fixture header). *)
+let alice_hex =
+  "616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
+
+let bob_hex =
+  "626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
+
+let carol_hex =
+  "6361726f6c5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
+
 let renamed_near_misses source =
   let wrong = renamed_wrong_derived_head_source source in
   [
     ( "extra declaration",
       wrong ^ "\npred audit_key(payment_key_hash::out) is semidet.\n" );
-    ("extra query", wrong ^ "\n?- candidate_pool(alice).\n");
-    ("unused intended-derived fact", wrong ^ "\naccepted_key(alice).\n");
+    ("extra query", wrong ^ "\n?- candidate_pool(\"" ^ alice_hex ^ "\").\n");
+    ( "unused intended-derived fact",
+      wrong ^ "\naccepted_key(\"" ^ alice_hex ^ "\").\n" );
     ( "missing self-head facts",
       remove_all
-        [ "candidate_pool(alice)."; "candidate_pool(bob).";
-          "candidate_pool(carol)." ]
+        [
+          "candidate_pool(\"" ^ alice_hex ^ "\").";
+          "candidate_pool(\"" ^ bob_hex ^ "\").";
+          "candidate_pool(\"" ^ carol_hex ^ "\").";
+        ]
         wrong );
     ( "wrong intended-derived signature",
       replace_all
@@ -124,7 +138,7 @@ let test_intended_wrong_derived_head_still_derived _ =
       assert_equal ~msg:"phase Bounded_auth" B.Bounded_auth err.phase;
       assert_equal ~msg:"origin Lowering" Diag.Lowering
         (origin_of_structured err);
-      assert_span ~label:"derived" ~line:4 ~column:1 ~end_line:4 ~end_column:52
+      assert_span ~label:"derived" ~line:13 ~column:1 ~end_line:13 ~end_column:52
         err.span;
       let stripped = B.error_of_structured err in
       assert_equal ~printer:Fun.id err.code stripped.code;
@@ -139,7 +153,7 @@ let test_extra_signatory_mutant_is_e2815 _ =
       assert_equal ~printer:Fun.id "CLOG-E2815" err.code;
       assert_equal ~msg:"phase Recursion" B.Recursion err.phase;
       assert_equal ~msg:"origin Domain" Diag.Domain (origin_of_structured err);
-      assert_span ~label:"e2815" ~line:4 ~column:1 ~end_line:4 ~end_column:52
+      assert_span ~label:"e2815" ~line:13 ~column:1 ~end_line:13 ~end_column:52
         err.span
 
 let test_renamed_wrong_derived_head_still_derived _ =

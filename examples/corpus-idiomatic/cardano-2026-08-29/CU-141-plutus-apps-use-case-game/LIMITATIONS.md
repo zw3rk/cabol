@@ -64,7 +64,7 @@ Lane uncertainties for the reviewer: Reviewer is queued; the reject-all posture 
 - Datum (HashedString) is a bare newtype bytestring with no compound schema form; datum slot rides as named ignore _Datum, no datum module imported (CU-148 convention).
 - Whole-policy fail-closed posture (CLG-17b, CU-137 same-repo direction): the entry rejects every context — net acceptance strictly stronger than the source, which conditionally accepts correct guesses.
 - GameParam (payeePkh, startTime) untranslated: the source validator ignores it (address parameterization only, :115-121); no deployment fact or literal fabricated; no datum fields added (would alter the bare-bytestring datum ABI).
-- guess_verified/1 is a declared-without-clauses fail-closed carrier (CU-135/CU-123 pattern) — a named marker of the gapped check, not an implementation.
+- guess_verified/1 is a fail-closed carrier (CU-135/CU-123 pattern) — a named marker of the gapped check, not an implementation; declared as documented with an explicitly empty clause since r7 (lane 91, B4/CLOG-E3013: clauseless-called now refuses).
 - Off-chain endpoints/clients (lock/guess, hashString/clearString, findSecretWordValue/secretWordValue, contract loop, covIdx, address/instance helpers) not translated — PAB client logic with no on-chain locked-surface counterpart (CU-148 convention).
 - The secret's sha2_256 runs off-chain at lock time (:135-136); the datum carries the precomputed digest — only the on-chain check is owed by the validator.
 - accepted-pending-route (A6): locked forms; this lane ran no parser/build per the work order (controller verifies); today's check route rejects the locked surface (HARNESS.md baseline 2026-09-22).

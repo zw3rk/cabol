@@ -88,6 +88,7 @@ type type_decl =
 type expr =
   | Path of { root : ident; selectors : ident list; at : span }
   | Int of { value : Z.t; at : span }
+  | Str of { value : string; at : span }
   | Call of { name : ident; args : expr list; at : span }
 
 type stmt =
@@ -95,6 +96,13 @@ type stmt =
       target : ident;
       subject : ident;
       selector : ident;
+      as_type : dotted;
+      at : span;
+    }
+  | Assign_output of {
+      target : ident;
+      output : Z.t;
+      output_at : span;
       as_type : dotted;
       at : span;
     }
@@ -107,8 +115,25 @@ type stmt =
     }
   | Reject of span
   | Accept of span
+  | Case of { scrutinee : expr; arms : case_arm list; at : span }
   | CallStmt of { name : ident; args : expr list; at : span }
   | ResultAssign of { target : ident; value : expr; at : span }
+
+and case_arm = {
+  arm_tag : int;
+  arm_kind : case_arm_kind;
+  arm_fields : (ident * ident) list;
+  arm_body : stmt list;
+  at : span;
+}
+
+(* Capability 12: a [case] over the context redeemer dispatches either
+   on Constr tags ([constr <tag>] arms, capabilities 1/10) or on bare
+   integer tags ([<tag>] arms, exactly two, no fields). The parser
+   records which form each arm used; the checker refuses mixed forms. *)
+and case_arm_kind =
+  | ConstrArm
+  | IntArm
 
 (* M3 routines: inlined at AST level before checking ([Ep_routine]).
    Procedures hold policy statements; functions hold exactly one

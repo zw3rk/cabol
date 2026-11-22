@@ -138,27 +138,37 @@ Family CU-045 Minswap StableSwap: the parameterized stableswap pool
     WithdrawOneCoin do, and withdraw-one-coin's out_amount rounds down via an
     explicit - 1 (:1082-1091); (d) the license record above follows the
     campaign row verbatim; the checkout's own LICENSE.md/aiken.toml
-    disagreement is disclosed, not resolved. *)
-
-
+    disagreement is disclosed, not resolved.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
 program MinswapStableswap;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type PoolRedeemer = (ApplyPool, WithdrawAdminFee, UpdateAmpOrStakeCredential);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  ApplyPool: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  WithdrawAdminFee: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  UpdateAmpOrStakeCredential: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

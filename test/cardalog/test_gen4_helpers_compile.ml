@@ -29,6 +29,10 @@ let decode_hex hex =
 
 let a1 = decode_hex a1_hex
 
+(** Printable 28-byte padded payee key (FAM-2): the go-paid source spells it
+    as validated 56-hex; the contexts carry the same decoded bytes. *)
+let ben_key = "ben" ^ String.make 25 '_'
+
 let hex_of_ascii label =
   let buf = Buffer.create (String.length label * 2) in
   String.iter
@@ -101,7 +105,7 @@ let helper_source =
 let go_paid_source =
   "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred go(integer::out) is semidet.\n\
-   go(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= 40.\n"
+   go(Paid) :- sum(tx_output(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid >= 40.\n"
 
 let recursive_helper_source =
   Printf.sprintf
@@ -242,11 +246,11 @@ let test_go_paid_sum_without_helper_still_compiles _ =
   assert_bool "40 lovelace to ben accepts"
     (Eval_reference.is_unit_success
        (Eval_reference.evaluate_validator_with_data arts
-          (paid_ctx ~outputs:[ ("ben", 40) ])));
+          (paid_ctx ~outputs:[ (ben_key, 40) ])));
   assert_bool "39 lovelace to ben is below the paid threshold"
     (Eval_reference.is_failure
        (Eval_reference.evaluate_validator_with_data arts
-          (paid_ctx ~outputs:[ ("ben", 39) ])))
+          (paid_ctx ~outputs:[ (ben_key, 39) ])))
 
 let test_recursive_helper_and_extra_ghost_fail_close _ =
   assert_refused ~label:"recursive-helper" recursive_helper_source;

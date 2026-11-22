@@ -10,6 +10,22 @@ executable unknown-action route:
 - Karda: `karda/port.karda`
 - CardaLog: `cardalog/dispatch.clog`
 
+CardaLog uses the forward locked module (FAM-1 Item-4 rewrite,
+fee-hunt reshape 2026-11-15): entry `htlc/1` destructures the
+`script_context` head over the `htlc_datum_v1` Just-datum once,
+reads the redeemer tag explicitly, and selects a semidet
+`dispatch/7` leg over disjoint literal tag heads (0 claim: G9b
+preimage read + G5 sha256 against the datum hashlock, buyer signs;
+1 refund: seller signs, validity lower bound strictly after the
+datum deadline). Keys come from the datum; no enrolled keys.
+Verdicts are preserved against the pre-rewrite combined dispatch.
+The parity cap (twin-off <= old, both levels, both legs; r7 with
+exact-arity gates: default OFF 682/1780B vs old 808/1893B, re-measured
+r8 after the ITEM 1(a) size patch, r2 N4) holds,
+so the FC06 fee leg is closed. Retirement stays OFF on the FC04
+residue and the lane-94 identical-row fold. The separate claim/port
+files remain support material on the older typed route.
+
 The controller topology binds each source as `action-dispatch`. Separate
 claim/refund files remain support or historical showcase material. They are
 not promotion evidence for the frozen combined policy.

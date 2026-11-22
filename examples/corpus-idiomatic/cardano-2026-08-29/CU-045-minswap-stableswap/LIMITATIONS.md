@@ -43,6 +43,7 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row (copy
 - Assert/expect message strings dropped — no reject channel (PAS-07).
 
 Lane uncertainties for the reviewer: License recorded verbatim as the row states (GPL-3.0-only) per the W7 caveat; this is a user-ruling promotion row, disclosed in the header. Note the pinned checkout itself is split: LICENSE.md is GPLv3 while aiken.toml:3 declares Apache-2.0 — disclosed, not resolved. Reviewer stays `queued`; no self-acceptance. Sibling files of the pinned commit (lib/stableswap/types.ak, utils.ak, pool_utils.ak, plutus.json) were read for ABI ground truth only (CU-115/CU-128 practice); the translated subject is pool_validator.ak alone; lp_minting_policy.ak and order_validator.ak are separate validators and not rendered (single-subject row). Parse gate NOT run — the ask forbids running parsers; the controller owns verification. Shell 2 form matches accepted route-register precedents (CU-103/CU-110/CU-128/CU-043) and is expected to parse.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 3-arm constr dispatch. Verdict battery pairs-3.json CU-045 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
 
 ## adabasic
 

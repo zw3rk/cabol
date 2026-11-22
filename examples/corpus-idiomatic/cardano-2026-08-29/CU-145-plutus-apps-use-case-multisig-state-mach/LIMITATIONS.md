@@ -39,6 +39,7 @@ Lane uncertainties for the reviewer: Four surface compositions are flagged in th
 - Parse gate not run per the ask (controller verifies); artifact is shell-2 route-register matching accepted CU-061/CU-144, expected to parse on today's route.
 
 Lane uncertainties for the reviewer: (1) mustValidateInTimeRange has an on-chain containment reading (r within tx validity, TxConstraints.hs:344-345) versus the client emitting validity = r; I follow the accepted CU-136 family precedent for this exact helper (from-bound renders as StartsAtOrAfter; upper edge recorded as gap). Under the containment reading the Cancel fence would be incomparable at the lower edge rather than matching — a reviewer could prefer that framing. (2) ProposePayment's fail-closed posture applies the CU-061 bar (bare accept admits unverified machine-UTxO consumption) to a leg whose own demanded evidence is a value comparison; CU-061's review pinned that posture for threshold legs specifically. (3) Parse gate not run (ask reserves verification for the controller); the shell-2 form matches accepted CU-061/CU-144 and is expected to parse.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(signatory), StartsAtOrAfter(deadline); 4-arm constr dispatch. Verdict battery pairs-4.json CU-145 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 21 contexts.
 
 ## adabasic
 

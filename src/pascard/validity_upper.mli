@@ -43,3 +43,19 @@ val compile_program_with :
   source:string ->
   Pascore.v2_program ->
   Cabol_backend.Compile.compile_outcome
+
+(** The shared upper-bound fence walk (the upper-bound mirror of the
+    backend's validity walks), exposed for the locked forward spellings
+    (lane 88 twin 11) so the twin shares the exact walk instead of
+    duplicating it: [strict] selects [eff < bound] vs [eff <= bound];
+    a missed fence runs [leg_false] (the B1 verdict site) while
+    malformed shapes stay located rejects. *)
+val ends_upper_core :
+  Value_predicates.builder ->
+  strict:bool ->
+  context_var:string ->
+  bound_term:Cabol_cps.Cps_ast.term ->
+  reject:Cabol_cps.Cps_ast.term ->
+  leg_false:Cabol_cps.Cps_ast.term ->
+  success:Cabol_cps.Cps_ast.term ->
+  Cabol_cps.Cps_ast.term

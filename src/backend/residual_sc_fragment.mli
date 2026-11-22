@@ -215,13 +215,31 @@ val minting_policy_is :
 
     This is the mint half of a one-shot policy: it does not require the
     authority TxOutRef to be consumed, so it does not by itself make a policy
-    one-shot. *)
+    one-shot.
+
+    [fail_term], when [Some t], runs [t] on the leg-false verdicts (wrong
+    quantity, wrong token count, policy absent) instead of the located
+    [reject], so the leg honors [or]/[not]/[if] exactly like the signer
+    leg; the duplicate-policy entry stays a located reject (a second entry
+    for our policy is a malformed Value), and bound overflow and builtin
+    faults are unchanged. [None] keeps every site bit-identical.
+
+    When [~ti_fields_var] names a variable already bound to the TxInfo
+    fields list decoded from the same context upstream, the mint tail
+    walks off that variable instead of decoding the ScriptContext and
+    TxInfo envelopes a second time (same tag, arity and length the
+    upstream decode proves with the ledger checks on; with ledger-context
+    off the skipped checks are the ledger-envelope checks the flag drops).
+    The ScriptInfo policy projection is per-leg and unchanged. Omitted,
+    the envelopes decode as before. *)
 val minting_exactly_one_token :
   scope:scope ->
   context_var:string ->
   ?max_policies:int ->
+  ?ti_fields_var:string ->
   site:site ->
   reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -230,9 +248,11 @@ val minting_exactly_one_token_d2 :
   scope:scope ->
   context_var:string ->
   ?max_policies:int ->
+  ?ti_fields_var:string ->
   d2_checks:bool ->
   site:site ->
   reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -254,15 +274,30 @@ val minting_exactly_one_token_d2 :
     [TxOutRef = Constr 0 [TxId ByteString, Integer]] — not the DEF-011
     teaching flat form [Constr 0 [B; I; TxOut]]. A non-Constr
     TxInInfo/TxOutRef fails the [PUnConstrData] builtin and the validator
-    fails closed. *)
+    fails closed.
+
+    [fail_term], when [Some t], runs [t] on the leg-false verdict (the
+    reference is absent) instead of the located [reject], so the leg
+    honors [or]/[not]/[if]; the exactly-once duplicate stays a located
+    reject. [None] keeps every site bit-identical.
+
+    When [~ti_fields_var] names a variable already bound to the TxInfo
+    fields list decoded from the same context upstream, the inputs tail
+    walks off that variable instead of decoding the ScriptContext and
+    TxInfo envelopes a second time (same tag, arity and length the
+    upstream decode proves with the ledger checks on; with ledger-context
+    off the skipped checks are the ledger-envelope checks the flag drops).
+    Omitted, the envelopes decode as before. *)
 val minting_authority_input_spent :
   scope:scope ->
   context_var:string ->
   tx_id:bytes ->
   index:int ->
   ?max_inputs:int ->
+  ?ti_fields_var:string ->
   site:site ->
   reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -273,9 +308,11 @@ val minting_authority_input_spent_d2 :
   tx_id:bytes ->
   index:int ->
   ?max_inputs:int ->
+  ?ti_fields_var:string ->
   d2_checks:bool ->
   site:site ->
   reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -748,7 +785,10 @@ val bound_int_inclusive_range :
   (fragment, error) result
 
 (** Compute [sha2_256] over a bound byte string and compare the result with a
-    second bound byte string. Neither operand is embedded in the artifact. *)
+    second bound byte string. Neither operand is embedded in the artifact.
+
+    [fail_term], when [Some t], runs [t] on a digest mismatch instead of
+    the located [reject]. [None] keeps the site bit-identical. *)
 val sha2_256_bound_equals :
   scope:scope ->
   context_var:string ->
@@ -756,6 +796,7 @@ val sha2_256_bound_equals :
   digest_var:string ->
   site:site ->
   reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -1503,13 +1544,27 @@ val bounded_value_paid_to_at_least_d2 :
   (fragment, error) result
 
 (** {!bounded_value_paid_to_at_least} with both policy operands read from
-    bound variables. A negative live minimum rejects. *)
+    bound variables. A negative live minimum rejects.
+
+    When [~ti_fields_var] names a variable already bound to the TxInfo
+    fields list decoded from the same context upstream, the walk projects
+    outputs off that variable instead of decoding the ScriptContext and
+    TxInfo envelopes a second time (same tag, arity and length the
+    upstream decode proves with the ledger checks on; with ledger-context
+    off the skipped checks are the ledger-envelope checks the flag drops).
+    Omitted, the envelopes decode as before.
+
+    [fail_term], when [Some t], runs [t] on the leg-false verdict (paid
+    below the minimum) instead of the located [reject]; the per-output
+    shape checks, the overflow and the negative-minimum guards stay
+    located rejects. [None] keeps every site bit-identical. *)
 val bounded_value_paid_to_at_least_bound :
   scope:scope ->
   context_var:string ->
   beneficiary_var:string ->
   minimum_var:string ->
   ?max_outputs:int ->
+  ?ti_fields_var:string ->
   loop_site:site ->
   projection_site:site ->
   filter_site:site ->
@@ -1518,6 +1573,7 @@ val bounded_value_paid_to_at_least_bound :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -1528,6 +1584,7 @@ val bounded_value_paid_to_at_least_bound_d2 :
   beneficiary_var:string ->
   minimum_var:string ->
   ?max_outputs:int ->
+  ?ti_fields_var:string ->
   d2_checks:bool ->
   loop_site:site ->
   projection_site:site ->
@@ -1537,6 +1594,7 @@ val bounded_value_paid_to_at_least_bound_d2 :
   overflow_site:site ->
   reject:string ->
   overflow_reject:string ->
+  ?fail_term:Cabol_cps.Cps_ast.term ->
   success:fragment ->
   (fragment, error) result
 
@@ -1626,11 +1684,17 @@ type ledger_checks = Purpose_gate.ledger_checks
     whose outer policy gate already covers tag, arity and payload. Lane
     96 r4: [~ledger_checks:`Purpose_tag_only] (default [`All])
     discharges the recorded guard with only the purpose tag proven;
-    [~payload:true] with [`Purpose_tag_only] is a programming error. *)
+    [~payload:true] with [`Purpose_tag_only] is a programming error. Lane 88:
+    [?guard_reject_term:(Some t)] runs [t] on every purpose-guard failure
+    instead of the located error (a guard failure means the leg cannot hold
+    in this purpose); [None] (the default) discharges the guard exactly as
+    before. [guard_reject_term] with [`Purpose_tag_only] is a programming
+    error. *)
 val term :
   ?payload:bool ->
   ?skip_guard:bool ->
   ?ledger_checks:ledger_checks ->
+  ?guard_reject_term:Cabol_cps.Cps_ast.term ->
   fragment ->
   Cabol_cps.Cps_ast.term
 

@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the as
 - License recorded exactly as given (GPL-3.0); row is a user-ruling W7 promotion - disclosed here and in uncertainties, never upgraded or omitted.
 
 Lane uncertainties for the reviewer: The UnlockPayment datum check is absent in the pinned source itself (contract.py:103-116: new_subscription_datum and output_datum are dead bindings with no equality assert); I preserved the absent check as a disclosed source-side no-op rather than repairing the apparent intent flagged by the comment at contract.py:102 - a reviewer could read that comment as demanding the check. after_ext is grounded in the pinned sibling onchain/utils.py (same commit; the CU-112 precedent of grounding helper semantics in pinned sibling files) since contract.py imports it via 'from onchain.utils import *'. License recorded verbatim as GPL-3.0 per the ask; the row is a user-ruling W7 promotion whose corpus license record is empty or copyleft - promotion disclosed here per the license caveat. Parse gate not run: the ask forbids running parsers/builds; the controller verifies.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(owner_pubkeyhash); 3-arm constr dispatch. Verdict battery pairs-3.json CU-118 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 ## adabasic
 

@@ -150,6 +150,7 @@ type token_kind =
   | Question
   | Greater_equal_token
   | Less_equal_token
+  | Equals_token
   | Eof
 
 type token = {

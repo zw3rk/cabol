@@ -1,0 +1,6 @@
+% gift_datum_v1 — the datum schema for the locked FC07 gift validator.
+%
+% Bare directive file: one closed type. Index and field types come from
+% the family's FC07 contract: the gift datum is Constr 0 holding the
+% beneficiary payment key hash (a single 28-byte credential).
+:- constructor(gift_datum, 0, gift_datum(payment_key_hash)).

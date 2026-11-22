@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: License: row record empty, user ruling 2026
 - The source's pguardC failure messages ('UTxO not consumed', 'Wrong NFT mint amount', 'Incorrect password', and mkSimpleMP's two messages) are dropped: no reject channel exists (PAS-15(4)).
 
 Lane uncertainties for the reviewer: License recorded exactly as the controller gave ('unknown'); this W7 row is a user-ruling promotion whose corpus license record is empty — the controller should confirm the ruling covers CU-134. The parse gate (dune exec pascard -- parse) was NOT run: the ask forbids running parsers/compilers; the artifact uses only route-register forms (PAS-17 shell 2; the FC04/CU-108 mint leg), so it is expected to parse, but that is expectation, not an executed check. Subject selection among the file's four exports (nftMp, strongest on-chain policy, PAS-20 discipline) needs reconciliation against sibling-language lanes for this unit (controller-owned). Header date is pinned to 2026-09-30 by the ask although the session date is 2026-10-02.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all). Verdict battery pairs-5.json CU-134 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
 
 ## adabasic
 

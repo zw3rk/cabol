@@ -58,11 +58,11 @@ let test_language_and_reference _ =
                 { predicate = "tx_output"; maximum = Z.of_int 8 };
                 { predicate = "fc05_claim"; maximum = Z.one } ]
       ~signatories:[ Cabol_kernel.Types.Pub_key_hash.of_string "other";
-                     Cabol_kernel.Types.Pub_key_hash.of_string "ben" ]
+                     Cabol_kernel.Types.Pub_key_hash.of_string Plan.beneficiary_key ]
       ~validity_lower:(Z.of_int 100)
       ~outputs:[ (Cabol_kernel.Types.Pub_key_hash.of_string "other", Z.of_int 9);
-                 (Cabol_kernel.Types.Pub_key_hash.of_string "ben", Z.of_int 2);
-                 (Cabol_kernel.Types.Pub_key_hash.of_string "ben", Z.of_int 3) ]
+                 (Cabol_kernel.Types.Pub_key_hash.of_string Plan.beneficiary_key, Z.of_int 2);
+                 (Cabol_kernel.Types.Pub_key_hash.of_string Plan.beneficiary_key, Z.of_int 3) ]
       Plan.canonical_source with
     | Ok analysis -> analysis
     | Error error -> assert_failure (CR.format_error error)
@@ -125,7 +125,7 @@ let test_language_and_reference _ =
                  [ "Ben"; "Lower"; "Paid" ]; [ "Ben"; "Lower"; "Paid" ] ]
     (List.map (fun (goal : P.scheduled_goal) -> goal.binding_after)
        plan.rule_plan.goals);
-  assert_equal "ben" plan.beneficiary_atom;
+  assert_equal Plan.beneficiary_key plan.beneficiary_atom;
   assert_equal (Z.of_int 5) plan.minimum;
   assert_equal (Z.of_int 100) plan.deadline;
   assert_equal (Z.of_int 8) plan.max_outputs;
@@ -140,7 +140,7 @@ let test_language_and_reference _ =
       ("tx_validity_lower", Z.one, Z.zero, Z.zero);
       ("tx_output", Z.of_int 8, Z.zero, Z.zero);
       ("fc05_claim", Z.one, Z.zero, Z.zero) ];
-  assert_equal [ "other"; "ben" ]
+  assert_equal [ "other"; Plan.beneficiary_key ]
     (List.map (fun (row : CR.external_row) ->
        match row.value with
        | FC.Named { atom; _ } -> atom
@@ -290,7 +290,7 @@ let test_forgery_matrix _ =
    | Error error ->
        assert_equal Plan.canonical_filename error.span.start_pos.filename;
        assert_equal plan.spans.finish error.span);
-  assert_equal "ben" (get_plan ()).beneficiary_atom
+  assert_equal Plan.beneficiary_key (get_plan ()).beneficiary_atom
 
 let context ~signatories ~outputs ~lower =
   F.to_script_context_data ~signatories ~output_addrs:outputs ~validity_lower:lower
@@ -346,48 +346,48 @@ let append_malformed_trailing_signer ~authorized data =
 
 let test_same_compiled_artifact_live_matrix _ =
   let compiled = get_compiled () in
-  let positive = live_context ~signers:[ "other"; "ben" ]
-      [ output "other" 9; output "ben" 2; output "ben" 3 ] 100 in
+  let positive = live_context ~signers:[ "other"; Plan.beneficiary_key ]
+      [ output "other" 9; output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100 in
   let authorized_first_malformed_later =
-    append_malformed_trailing_signer ~authorized:"ben"
-      (live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100)
+    append_malformed_trailing_signer ~authorized:Plan.beneficiary_key
+      (live_context ~signers:[ Plan.beneficiary_key ] [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100)
   in
   let cases =
     [ ("positive", positive, true);
       ("missing signer",
-       live_context ~signers:[ "other" ] [ output "ben" 2; output "ben" 3 ] 100, false);
+       live_context ~signers:[ "other" ] [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100, false);
       ("underpay",
-       live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 2 ] 100, false);
+       live_context ~signers:[ Plan.beneficiary_key ] [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 2 ] 100, false);
       ("wrong recipient",
-       live_context ~signers:[ "ben" ] [ output "other" 9 ] 100, false);
+       live_context ~signers:[ Plan.beneficiary_key ] [ output "other" 9 ] 100, false);
       ("early validity",
-       live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 99, false);
+       live_context ~signers:[ Plan.beneficiary_key ] [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 99, false);
       ("wrong validity-range tag",
        wrong_validity_tag positive, false);
       ("equality validity",
-       live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100, true);
+       live_context ~signers:[ Plan.beneficiary_key ] [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100, true);
       ("authorized-first malformed-later signer", authorized_first_malformed_later, true);
       (* Lane 97: every output counts, so these in-bounds rows need not
          be pairwise distinct anymore; they stay distinct (harmless) and
          still sum past the minimum. *)
       ("eight outputs",
-       live_context ~signers:[ "ben" ]
-         [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;
-           output "ben" 5; output "ben" 6; output "ben" 7; output "ben" 8 ] 100, true);
+       live_context ~signers:[ Plan.beneficiary_key ]
+         [ output Plan.beneficiary_key 1; output Plan.beneficiary_key 2; output Plan.beneficiary_key 3; output Plan.beneficiary_key 4;
+           output Plan.beneficiary_key 5; output Plan.beneficiary_key 6; output Plan.beneficiary_key 7; output Plan.beneficiary_key 8 ] 100, true);
       (* Limit removal, 2026-10-14: the ninth row is not an overflow. *)
       ("ninth output",
-       live_context ~signers:[ "ben" ]
-         [ output "ben" 1; output "ben" 2; output "ben" 3; output "ben" 4;
-           output "ben" 5; output "ben" 6; output "ben" 7; output "ben" 8;
+       live_context ~signers:[ Plan.beneficiary_key ]
+         [ output Plan.beneficiary_key 1; output Plan.beneficiary_key 2; output Plan.beneficiary_key 3; output Plan.beneficiary_key 4;
+           output Plan.beneficiary_key 5; output Plan.beneficiary_key 6; output Plan.beneficiary_key 7; output Plan.beneficiary_key 8;
            output "other" 9 ] 100, true);
       ("eight signers needed last",
        live_context
-         ~signers:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "ben" ]
-         [ output "ben" 2; output "ben" 3 ] 100, true);
+         ~signers:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; Plan.beneficiary_key ]
+         [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100, true);
       ("nine signers needed last",
        live_context
-         ~signers:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8"; "ben" ]
-         [ output "ben" 2; output "ben" 3 ] 100, true) ]
+         ~signers:[ "s1"; "s2"; "s3"; "s4"; "s5"; "s6"; "s7"; "s8"; Plan.beneficiary_key ]
+         [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100, true) ]
   in
   List.iter
     (fun (label, data, expected) ->
@@ -787,11 +787,11 @@ let test_association_sizes_and_cost _ =
   (match Cps.compile { plan with beneficiary_atom = "attacker" } with
    | Ok _ -> assert_failure "forged associated plan compiled"
    | Error _ -> ());
-  assert_equal "ben" (Cps.plan compiled).beneficiary_atom;
+  assert_equal Plan.beneficiary_key (Cps.plan compiled).beneficiary_atom;
   if not (Cabol_cardalog.Relcore.pluc_on_path ()) then
     Printf.printf "C5 pluc cost: skipped (pluc absent)\n%!"
   else
-    let data = live_context ~signers:[ "ben" ] [ output "ben" 2; output "ben" 3 ] 100 in
+    let data = live_context ~signers:[ Plan.beneficiary_key ] [ output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] 100 in
     let apply =
       Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
       |> fun text ->

@@ -22,6 +22,7 @@ let canon s = String.lowercase_ascii s
 let expr_at : expr -> span = function
   | Path p -> p.at
   | Int i -> i.at
+  | Str s -> s.at
   | Call c -> c.at
 
 type kind = K_bool | K_value
@@ -60,7 +61,7 @@ let no_calls_here name =
 
 let rec expr_has_routine_call table : expr -> (ident * span) option =
   function
-  | Path _ | Int _ -> None
+  | Path _ | Int _ | Str _ -> None
   | Call { name; args; at } -> (
       match find_routine table name.text with
       | Some _ -> Some (name, at)
@@ -87,8 +88,26 @@ let rec stmt_has_routine_call table : stmt -> (ident * span) option =
               match i.else_branch with
               | None -> None
               | Some s -> stmt_has_routine_call table s)))
-  | Assign _ | Accept _ | Reject _ -> None
+  | Assign _ | Assign_output _ | Accept _ | Reject _ -> None
   | ResultAssign r -> expr_has_routine_call table r.value
+  | Case c -> (
+      match expr_has_routine_call table c.scrutinee with
+      | Some _ as found -> found
+      | None ->
+          let rec arms = function
+            | [] -> None
+            | (arm : case_arm) :: rest -> (
+                match stmts_have_routine_call table arm.arm_body with
+                | Some _ as found -> found
+                | None -> arms rest)
+          and stmts_have_routine_call table = function
+            | [] -> None
+            | s :: rest -> (
+                match stmt_has_routine_call table s with
+                | Some _ as found -> found
+                | None -> stmts_have_routine_call table rest)
+          in
+          arms c.arms)
 
 (* A parameter is a value: [limit.field] is meaningless. *)
 let param_path_with_selectors params =
@@ -100,7 +119,7 @@ let param_path_with_selectors params =
   let rec in_expr : expr -> (ident * span) option = function
     | Path { root; selectors = _ :: _; at } when is_param root.text ->
         Some (root, at)
-    | Path _ | Int _ -> None
+    | Path _ | Int _ | Str _ -> None
     | Call { args; _ } -> in_args args
   and in_args = function
     | [] -> None
@@ -121,7 +140,25 @@ let param_path_with_selectors params =
                 | None -> None
                 | Some s -> in_stmt s)))
     | ResultAssign r -> in_expr r.value
-    | Assign _ | Accept _ | Reject _ | CallStmt _ -> None
+    | Assign _ | Assign_output _ | Accept _ | Reject _ | CallStmt _ -> None
+    | Case c -> (
+        match in_expr c.scrutinee with
+        | Some _ as found -> found
+        | None ->
+            let rec arm_list = function
+              | [] -> None
+              | (arm : case_arm) :: rest -> (
+                  match stmt_list arm.arm_body with
+                  | Some _ as found -> found
+                  | None -> arm_list rest)
+            and stmt_list = function
+              | [] -> None
+              | s :: rest -> (
+                  match in_stmt s with
+                  | Some _ as found -> found
+                  | None -> stmt_list rest)
+            in
+            arm_list c.arms)
   in
   in_stmt
 
@@ -131,7 +168,7 @@ let is_predicate predicates name =
     predicates
 
 let expr_kind predicates table : expr -> kind option = function
-  | Path _ | Int _ -> Some K_value
+  | Path _ | Int _ | Str _ -> Some K_value
   | Call { name; args = _; _ } -> (
       match find_routine table name.text with
       | Some (Func f) -> Some f.return_kind
@@ -177,6 +214,10 @@ let check_proc_body table params body : (unit, error) result =
         err "PASC-EP-E014" a.at
           "a checked cast never sits in a routine body; casts precede \
            the policy"
+    | Assign_output a ->
+        err "PASC-EP-E014" a.at
+          "a checked cast never sits in a routine body; casts precede \
+           the policy"
     | CallStmt { name; _ } ->
         err "PASC-EP-E014" name.at (no_calls_here name.text)
     | ResultAssign r ->
@@ -203,6 +244,16 @@ let check_proc_body table params body : (unit, error) result =
                 | None -> Ok ()
                 | Some s -> check_one s)))
     | Accept _ | Reject _ -> Ok ()
+    | Case c -> (
+        match expr_has_routine_call table c.scrutinee with
+        | Some (n, a) -> err "PASC-EP-E014" a (no_calls_here n.text)
+        | None -> check_arm_list c.arms)
+  and check_arm_list = function
+    | [] -> Ok ()
+    | (arm : case_arm) :: rest -> (
+        match check arm.arm_body with
+        | Error _ as e -> e
+        | Ok () -> check_arm_list rest)
   in
   check body
 
@@ -320,6 +371,7 @@ let rec subst_expr (args : (string * expr) list) : expr -> expr = function
       | None -> e)
   | Path _ as e -> e
   | Int _ as e -> e
+  | Str _ as e -> e
   | Call c -> Call { c with args = List.map (subst_expr args) c.args }
 
 let rec subst_stmt (args : (string * expr) list) : stmt -> stmt = function
@@ -333,7 +385,20 @@ let rec subst_stmt (args : (string * expr) list) : stmt -> stmt = function
           then_branch = subst_stmt args i.then_branch;
           else_branch = Option.map (subst_stmt args) i.else_branch;
         }
-  | (Assign _ | Accept _ | Reject _ | CallStmt _ | ResultAssign _) as s -> s
+  | (Assign _ | Assign_output _ | Accept _ | Reject _ | CallStmt _
+    | ResultAssign _) as s ->
+      s
+  | Case c ->
+      Case
+        {
+          c with
+          scrutinee = subst_expr args c.scrutinee;
+          arms =
+            List.map
+              (fun (arm : case_arm) ->
+                { arm with arm_body = List.map (subst_stmt args) arm.arm_body })
+              c.arms;
+        }
 
 let bind_args name params (args : expr list) at :
     ((string * expr) list, error) result =
@@ -348,7 +413,7 @@ let bind_args name params (args : expr list) at :
          params args)
 
 let rec expand_expr table : expr -> (expr, error) result = function
-  | (Path _ | Int _) as e -> Ok e
+  | (Path _ | Int _ | Str _) as e -> Ok e
   | Call { name; args; at } -> (
       match expand_args table args with
       | Error _ as e -> e
@@ -409,7 +474,35 @@ and expand_branch table : stmt -> (stmt, error) result = function
                              then_branch;
                              else_branch = Some else_branch;
                            })))))
-  | (Assign _ | Accept _ | Reject _ | ResultAssign _) as s -> Ok s
+  | (Assign _ | Assign_output _ | Accept _ | Reject _ | ResultAssign _) as s ->
+      Ok s
+  | Case c -> (
+      match expand_expr table c.scrutinee with
+      | Error _ as e -> e
+      | Ok scrutinee -> (
+          match expand_arms table c.arms with
+          | Error _ as e -> e
+          | Ok arms -> Ok (Case { c with scrutinee; arms })))
+
+and expand_arms table = function
+  | [] -> Ok []
+  | (arm : case_arm) :: rest -> (
+      match expand_arm_body table arm.arm_body with
+      | Error _ as e -> e
+      | Ok arm_body -> (
+          match expand_arms table rest with
+          | Error _ as e -> e
+          | Ok rest -> Ok ({ arm with arm_body } :: rest)))
+
+and expand_arm_body table = function
+  | [] -> Ok []
+  | s :: rest -> (
+      match expand_branch table s with
+      | Error _ as e -> e
+      | Ok s -> (
+          match expand_arm_body table rest with
+          | Error _ as e -> e
+          | Ok rest -> Ok (s :: rest)))
 
 and expand_top table : stmt -> (stmt list, error) result = function
   | CallStmt { name; args; at } -> (
@@ -436,7 +529,12 @@ and expand_top table : stmt -> (stmt list, error) result = function
       match expand_branch table (If i) with
       | Error _ as e -> e
       | Ok s -> Ok [ s ])
-  | (Assign _ | Accept _ | Reject _ | ResultAssign _) as s -> Ok [ s ]
+  | Case c -> (
+      match expand_branch table (Case c) with
+      | Error _ as e -> e
+      | Ok s -> Ok [ s ])
+  | (Assign _ | Assign_output _ | Accept _ | Reject _ | ResultAssign _) as s ->
+      Ok [ s ]
 
 let expand ~predicates (prog : program) : (program, error) result =
   match validate_routines predicates prog.routines with
