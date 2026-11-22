@@ -744,8 +744,11 @@ let test_evidence_and_determinism _ =
      Strict Bool closure on the shared lower walk: pretty 275,894 ->
      287,391.
      Limit removal, 2026-10-14: the signer walk has no remaining-counter.
-     Measured Claim pretty 287,391 -> 271,878. *)
-  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 271878)
+     Measured Claim pretty 287,391 -> 271,878.
+     Lane 99 r14 (paid-walk D2 residue at -O1: address/credential/value
+     kind gates and address/credential null proofs on the FC05 paid
+     legs): measured Claim pretty 271,878 -> 284,593. *)
+  assert_bool "pretty ceiling" (a.sizes.pretty_uplc_bytes <= 284593)
 
 let test_negative_parameters _ =
   match F.compile_claim_source ~filename:"recovery_vault_fc05.abas" ~source
@@ -787,9 +790,11 @@ let test_measure_accepting_context _ =
          Strict Bool closure: flat 2,138 -> 2,207, double 2,144 -> 2,213
          (the new measured values). *)
       (* Limit removal, 2026-10-14: measured Claim flat 2,207 -> 2,132,
-         double-CBOR 2,213 -> 2,138. *)
-      assert_available_under "Claim flat" 2132 sizes.flat_uplc_bytes;
-      assert_available_under "Claim double-CBOR" 2138 sizes.double_cbor_bytes;
+         double-CBOR 2,213 -> 2,138.
+         Lane 99 r14 (paid-walk D2 residue at -O1): measured Claim flat
+         2,132 -> 2,288, double-CBOR 2,138 -> 2,294. *)
+      assert_available_under "Claim flat" 2288 sizes.flat_uplc_bytes;
+      assert_available_under "Claim double-CBOR" 2294 sizes.double_cbor_bytes;
       assert_measured_cost "Claim cost" measurement.execution_cost
 
 let test_measure_cancel _ =
@@ -1409,8 +1414,10 @@ let test_all_size_ceilings _ =
      flat/double below (the new measured values).
      Strict Bool closure: Claim pretty 287,391.
      Limit removal, 2026-10-14: measured Claim pretty 271,878; Cancel
-     pretty 35,060. *)
-  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 271878);
+     pretty 35,060.
+     Lane 99 r14 (paid-walk D2 residue at -O1): measured Claim pretty
+     271,878 -> 284,593. *)
+  assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 284593);
   assert_available_under "Claim compact" 110000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
   (* Enrolled S=8 remaining-counter: measured pretty 29,434.
@@ -1450,8 +1457,10 @@ let test_all_size_ceilings _ =
        Lane 99 r11 (D2 residue checks at -O1): Cancel flat/double
        864/870 -> 1063/1069.
        Lane 99 r12 (deeper-field D2 residue at -O1): Cancel flat/double
-       1063/1069 -> 1077/1083. *)
-    [ ("Claim", claim, 2132, 2138, spending_context [10]);
+       1063/1069 -> 1077/1083.
+       Lane 99 r14 (paid-walk D2 residue at -O1): Claim flat/double
+       2132/2138 -> 2288/2294. *)
+    [ ("Claim", claim, 2288, 2294, spending_context [10]);
       ("Cancel", cancel, 1077, 1083,
        spending_context ~signatories:["custodian"] []) ]
 

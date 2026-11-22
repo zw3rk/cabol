@@ -888,6 +888,108 @@ let test_r13_d2_residue _ =
         (r13_mutants program accepting))
     programs
 
+(* ------------------------------------------------------------------ *)
+(* Lane l99 r14 (deeper D2 residue, review r13 N1): the paid walk      *)
+(* reads address -> credential -> hash and the ADA value fold. An      *)
+(* empty address, a non-Constr/empty credential, a non-bytes hash,     *)
+(* and a non-Map/non-bytes/non-integer value shape are named           *)
+(* rejections at -O1 on every paid-reader route; at default the same  *)
+(* rows fault, with zero byte change. Each program below reads the    *)
+(* paid field through the routes the review-r13 d2 matrix faulted on. *)
+(* The accept cell keeps accepting at both levels.                     *)
+
+let unm_fault = "Failure(\"unMapData: expected Data (Map _)\")"
+let unc_fault = "Failure(\"unConstrData: expected Constr Data\")"
+
+(* Navigate Constr fields and Data lists by index; read one node. *)
+let rec get path node =
+  match path, node with
+  | [], _ -> node
+  | i :: rest, U.Constr (_, fields) -> get rest (List.nth fields i)
+  | i :: rest, U.DataList items -> get rest (List.nth items i)
+  | _ -> failwith "get: bad path"
+
+let r14_paid_mutants accepting =
+  let good = get [ 0; 2; 0 ] accepting in
+  let bad_first = set [ 0; 0 ] (int 1) good in
+  [ ( "output address has no fields",
+      set [ 0; 2; 0; 0 ] (constr 0 []) accepting );
+    ( "output credential is an integer",
+      set [ 0; 2; 0; 0; 0 ] (int 1) accepting );
+    ( "output credential is bytes",
+      set [ 0; 2; 0; 0; 0 ] (bytes "xx") accepting );
+    ( "output credential has no fields",
+      set [ 0; 2; 0; 0; 0 ] (constr 0 []) accepting );
+    ( "output credential hash is an integer",
+      set [ 0; 2; 0; 0; 0; 0 ] (int 1) accepting );
+    ( "first of two outputs has an integer credential",
+      set [ 0; 2 ] (U.DataList [ bad_first; good ]) accepting );
+    ( "output value is an integer",
+      set [ 0; 2; 0; 1 ] (int 1) accepting );
+    ( "output value is a list",
+      set [ 0; 2; 0; 1 ] (U.DataList []) accepting );
+    ( "output value is Constr",
+      set [ 0; 2; 0; 1 ] (constr 0 []) accepting );
+    ( "output value key is an integer",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (int 1, U.Map [ (bytes "", int 50) ]) ])
+        accepting );
+    ( "output ADA token map is an integer",
+      set [ 0; 2; 0; 1 ] (U.Map [ (bytes "", int 50) ]) accepting );
+    ( "output token name is an integer",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (bytes "", U.Map [ (int 1, int 50) ]) ])
+        accepting );
+    ( "output amount is bytes",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (bytes "", U.Map [ (bytes "", bytes "x") ]) ])
+        accepting );
+    ( "output amount is Constr",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (bytes "", U.Map [ (bytes "", constr 0 []) ]) ])
+        accepting )
+  ]
+
+let r14_default label =
+  match label with
+  | "output address has no fields" -> head_fault
+  | "output credential is an integer" -> unc_fault
+  | "output credential is bytes" -> unc_fault
+  | "output credential has no fields" -> head_fault
+  | "output credential hash is an integer" -> unb_fault
+  | "first of two outputs has an integer credential" -> unc_fault
+  | "output value is an integer" -> unm_fault
+  | "output value is a list" -> unm_fault
+  | "output value is Constr" -> unm_fault
+  | "output value key is an integer" -> unb_fault
+  | "output ADA token map is an integer" -> unm_fault
+  | "output token name is an integer" -> unb_fault
+  | "output amount is bytes" -> uni_fault
+  | "output amount is Constr" -> uni_fault
+  | _ -> named_reject
+
+let test_r14_d2_residue _ =
+  let programs = [ (`Paid, "r14-paid"); (`Nested, "r14-nested") ] in
+  List.iter
+    (fun (program, name) ->
+      let source =
+        match program with
+        | `Paid -> r11_paid_flat
+        | `Nested -> r11_nested
+        | _ -> assert_failure (name ^ ": no r14 source")
+      in
+      let arts = compile_abas name source in
+      let arts_o1 = compile_abas_o1 name ~filename:(name ^ ".abas") source in
+      let accepting = r11_accepting program in
+      Ctx.accept arts (name ^ " accepts the accepting context") accepting;
+      Ctx.accept arts_o1 (name ^ " accepts at -O1 too") accepting;
+      List.iter
+        (fun (label, ctx) ->
+          assert_reject_d2 arts arts_o1 (name ^ ": " ^ label) ctx
+            ~default:(r14_default label))
+        (r14_paid_mutants accepting))
+    programs
+
 let test_r12_d2_residue _ =
   let programs =
     [ (`Deadline, "r12-deadline"); (`Paid, "r12-paid");
@@ -933,6 +1035,7 @@ let suite =
          "r12 D2 residue rows reject by name at -O1" >:: test_r12_d2_residue;
          "r13 D2 residue rows reject by name at -O1" >:: test_r13_d2_residue;
          "r13 legacy-arm preimage kind rejects by name at -O1"
-         >:: test_r13_legacy_redeemer ]
+         >:: test_r13_legacy_redeemer;
+         "r14 D2 residue rows reject by name at -O1" >:: test_r14_d2_residue ]
 
 let () = run_test_tt_main suite
