@@ -863,7 +863,7 @@
 (test
  (name test_locked_range)
  (modules test_locked_range)
- (libraries cabol.cardalog ounit2)
+ (libraries cabol.cardalog cabol.common ounit2)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 ; EP-F1 follow-up: the purpose matrix of the locked surface.
 (test

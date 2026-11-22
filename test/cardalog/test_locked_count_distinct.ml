@@ -518,6 +518,47 @@ let run_located_refusal_raw label source ~code ~var ~fragment =
             && start.Cabol_cardalog.Syntax.column >= 0))
     levels
 
+(* F17 (lane 94 r17, review r16): exact-span pin for the converted
+   forward-alias refusals: `CLOG-E3103` at the `=` goal's span, as main
+   reports it, at default and -O1. *)
+let run_equal_refusal_raw label source ~line ~col ~end_col =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None ->
+            Cabol_cardalog.Locked_lower.compile
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (label ^ "/" ^ level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(label ^ "/" ^ level ^ " code") "CLOG-E3103"
+            error.Cabol_cardalog.Locked_lower.code;
+          let message = error.Cabol_cardalog.Locked_lower.message in
+          assert_bool
+            (label ^ "/" ^ level ^ " message fragment: " ^ message)
+            (contains "not bound before this goal" message);
+          let span = error.Cabol_cardalog.Locked_lower.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(label ^ "/" ^ level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(label ^ "/" ^ level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(label ^ "/" ^ level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(label ^ "/" ^ level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    levels
+
 let probe_module name body =
   ":- module(" ^ name ^ ", [go/1]).\n\
    :- use_module(cardano_plutus_v3).\n\
@@ -1120,15 +1161,17 @@ let r15_p08 =
       h(X) :- X = P, tx_output(P, _).\n\
       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(h(_), N), N >= 1.\n")
 
-(* F16 (lane 94 r16, review r15): the F16 reproducer and its
-   count/sum/negation variants. Each forward alias-before-consumer order
-   refuses located (the aggregate/negation shapes at the checker with
-   `CLOG-E3009`, the comparison/In-call shapes at lowering with
-   `CLOG-E3103`, exactly like main); each reordered producer-first twin
-   keeps its declarative values at default and -O1 with the pinned pluc.
-   Expected twin verdicts come from the program text: the consumer sees
-   the producer's value, so per-key counts/sums and per-key negation
-   decide every row below. *)
+(* F17 (lane 94 r17, review r16): the r16 positional `CLOG-E3009`
+   refusal is deleted — it fired for bound callers too. Each forward
+   alias-before-consumer order now refuses at lowering with located
+   `CLOG-E3103` at the `=` span for a free caller, exactly like main
+   (the comparison/In-call shapes already refused there); a bound caller
+   into the same clause compiles with main's values (the `r17_*_bound`
+   matrices below). Each reordered producer-first twin keeps its
+   declarative values at default and -O1 with the pinned pluc. Expected
+   twin verdicts come from the program text: the consumer sees the
+   producer's value, so per-key counts/sums and per-key negation decide
+   every row below. *)
 let r16_q =
   ":- predicate(q/2).\n\
    :- argument(q/2, 1, payment_key_hash, out).\n\
@@ -1259,6 +1302,36 @@ let r16_neg_matrix =
   [ ("one-lovelace", ctx_one_lovelace, Accept);
     ("one-output", ctx_one_output, Reject);
     ("two-payees", ctx_two_payees, Reject) ]
+
+(* F17 (lane 94 r17, review r16): bound callers into the forward
+   alias-before-consumer clauses compile with main's values — the r16
+   positional `CLOG-E3009` refusal fired on these programs and is
+   deleted. Each matrix pins the declarative verdicts from the program
+   text at default and -O1: `tx_output(W, _)` binds the Out position to
+   each output key in turn, `tx_signer(Tx, W)` to each signer. *)
+let r17_count_outcaller_bound =
+  probe_module "r17_count_outcaller_bound"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(W, _), p(W, N), N >= 2.\n")
+
+let r17_sum_outcaller_bound =
+  probe_module "r17_sum_outcaller_bound"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- M = K, sum(q(K, A), A, N), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(W, _), p(W, N), N >= 11.\n")
+
+let r17_neg_outcaller_bound =
+  probe_module "r17_neg_outcaller_bound"
+    (r16_bad_p
+    ^ "p(M) :- M = K, not(bad(K)), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(W, _), p(W).\n")
+
+let r17_count_signercaller_bound =
+  probe_module "r17_count_signercaller_bound"
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_signer(Tx, W), p(W, N), N >= 2.\n")
 
 let r16_cmp_fwd =
   probe_module "r16_cmp_fwd"
@@ -1943,32 +2016,48 @@ let () =
              ("r15/p08/refusal") >:: (fun _ ->
                run_located_refusal_raw "r15-p08" r15_p08
                  ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");
-             (* F16 (lane 94 r16, review r15): the F16 reproducer and its
-                count/sum/negation variants refuse located; the reordered
-                producer-first twins keep their declarative values. *)
+             (* F17 (lane 94 r17, review r16): the F16 reproducer and its
+                count/sum/negation variants refuse located `CLOG-E3103`
+                at the `=` for a free caller; the reordered
+                producer-first twins and the bound-caller forward twins
+                keep their declarative values. *)
              ("r16/signer-fwd/refusal") >:: (fun _ ->
-               run_located_refusal_raw "r16-signer-fwd" r16_signer_fwd
-                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+               run_equal_refusal_raw "r16-signer-fwd" r16_signer_fwd ~line:15
+                 ~col:16 ~end_col:21);
              ("r16/signer-rev/matrix") >:: (fun _ ->
                run_matrix_raw "r16-signer-rev" r16_signer_rev r16_signer_matrix);
              ("r16/count-group-fwd/refusal") >:: (fun _ ->
-               run_located_refusal_raw "r16-count-group-fwd" r16_count_group_fwd
-                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+               run_equal_refusal_raw "r16-count-group-fwd" r16_count_group_fwd
+                 ~line:14 ~col:12 ~end_col:17);
              ("r16/count-group-named-fwd/refusal") >:: (fun _ ->
-               run_located_refusal_raw "r16-count-group-named-fwd" r16_count_group_named_fwd
-                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+               run_equal_refusal_raw "r16-count-group-named-fwd"
+                 r16_count_group_named_fwd ~line:14 ~col:12 ~end_col:17);
              ("r16/count-group-rev/matrix") >:: (fun _ ->
                run_matrix_raw "r16-count-group-rev" r16_count_group_rev r16_count_matrix);
              ("r16/sum-group-fwd/refusal") >:: (fun _ ->
-               run_located_refusal_raw "r16-sum-group-fwd" r16_sum_group_fwd
-                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+               run_equal_refusal_raw "r16-sum-group-fwd" r16_sum_group_fwd
+                 ~line:14 ~col:12 ~end_col:17);
              ("r16/sum-group-rev/matrix") >:: (fun _ ->
                run_matrix_raw "r16-sum-group-rev" r16_sum_group_rev r16_sum_matrix);
              ("r16/neg-fwd/refusal") >:: (fun _ ->
-               run_located_refusal_raw "r16-neg-fwd" r16_neg_fwd
-                 ~code:"CLOG-E3009" ~var:(Some "K") ~fragment:"with a goal before");
+               run_equal_refusal_raw "r16-neg-fwd" r16_neg_fwd ~line:12 ~col:9
+                 ~end_col:14);
              ("r16/neg-rev/matrix") >:: (fun _ ->
                run_matrix_raw "r16-neg-rev" r16_neg_rev r16_neg_matrix);
+             (* F17 (lane 94 r17, review r16): the same forward clauses
+                with bound callers compute main's values. *)
+             ("r17/count-outcaller-bound/matrix") >:: (fun _ ->
+               run_matrix_raw "r17-count-outcaller-bound"
+                 r17_count_outcaller_bound r16_count_matrix);
+             ("r17/sum-outcaller-bound/matrix") >:: (fun _ ->
+               run_matrix_raw "r17-sum-outcaller-bound"
+                 r17_sum_outcaller_bound r16_sum_matrix);
+             ("r17/neg-outcaller-bound/matrix") >:: (fun _ ->
+               run_matrix_raw "r17-neg-outcaller-bound"
+                 r17_neg_outcaller_bound r16_neg_matrix);
+             ("r17/count-signercaller-bound/matrix") >:: (fun _ ->
+               run_matrix_raw "r17-count-signercaller-bound"
+                 r17_count_signercaller_bound r16_signer_matrix);
              ("r16/cmp-fwd/refusal") >:: (fun _ ->
                run_located_refusal_raw "r16-cmp-fwd" r16_cmp_fwd
                  ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");

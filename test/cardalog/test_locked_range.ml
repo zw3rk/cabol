@@ -76,6 +76,47 @@ let go_count body =
   Printf.sprintf
     "\ngo(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n    %s.\n" body
 
+module LL = Cabol_cardalog.Locked_lower
+
+(* F17 (lane 94 r17, review r16): the r16 positional `CLOG-E3009` refusal
+   is deleted, so the checker admits the forward alias-before-consumer
+   order and a free caller refuses at lowering with located `CLOG-E3103`
+   at the `=` goal's span, exactly like main. Pin the code, a stable
+   message fragment, and the exact `=` span at default and -O1. (The
+   message names a freshened binder, so no variable is pinned.) *)
+let expect_lower_equal_refusal ~line ~col ~end_col source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s message fragment: %s" level text)
+            (contains text "is not bound before this goal");
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
 (* A single-clause helper whose Out head variable occurs nowhere in the
    body (review r9 `unbound_head.clog`, accepted by main). *)
 let test_unbound_single_out _ =
@@ -492,14 +533,16 @@ h(X) :- X = C, count(tx_output(P, A), C).
 go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 1.
 |})
 
-(* F16 (lane 94 r16, review r15): an aggregate grouping variable that is
-   only `=`-aliased to a still-unbound variable refuses at the checker
-   with the aggregate's span (`CLOG-E3009`): the lowerer runs the body
-   left to right, so the aggregate would range over every key instead of
-   the value the later goal fixes. The reordered twin (producer first)
+(* F17 (lane 94 r17, review r16): the r16 positional `CLOG-E3009`
+   refusal is deleted — it fired for bound callers too. The forward
+   alias-before-consumer order still refuses for a free caller, at
+   lowering with located `CLOG-E3103` at the `=` span, exactly like main
+   (the r16 alias-arm removal stays, so a both-free `=` refuses here);
+   a bound caller compiles (see the `*_bound` value matrices in
+   test_locked_count_distinct.ml). The reordered twin (producer first)
    stays accepted — see the `*_rev_ok` cells below. *)
 let test_signer_fwd_refused _ =
-  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+  expect_lower_equal_refusal ~line:18 ~col:16 ~end_col:21
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -534,10 +577,11 @@ p(Tx, M, N) :- tx_signer(Tx, K), M = K, count(q(K, _), N).
 |}
     ^ go_count "p(Tx, _, N), N >= 2")
 
-(* F16 count/sum twins: the forward alias-before-aggregate order refuses
-   with the aggregate's span; the producer-first order is accepted. *)
+(* F17 count/sum twins: the forward alias-before-aggregate order refuses
+   for a free caller with `CLOG-E3103` at the `=` span; the
+   producer-first order is accepted. *)
 let test_count_group_fwd_refused _ =
-  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+  expect_lower_equal_refusal ~line:17 ~col:12 ~end_col:17
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -571,7 +615,7 @@ p(M, N) :- tx_output(K, _), M = K, count(q(K, _), N).
     ^ go_count "p(_, N), N >= 2")
 
 let test_sum_group_fwd_refused _ =
-  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+  expect_lower_equal_refusal ~line:17 ~col:12 ~end_col:17
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -604,10 +648,11 @@ p(M, N) :- tx_output(K, _), M = K, sum(q(K, A), A, N).
 |}
     ^ go_count "p(_, N), N >= 11")
 
-(* F16 negation twins: the alias-before-negation order refuses with the
-   negation's span; the producer-first order is accepted. *)
+(* F17 negation twins: the alias-before-negation order refuses for a
+   free caller with `CLOG-E3103` at the `=` span; the producer-first
+   order is accepted. *)
 let test_neg_fwd_refused _ =
-  expect_code_refusal ~code:"CLOG-E3009" ~var:"K" ~suggest:"with a goal before"
+  expect_lower_equal_refusal ~line:15 ~col:9 ~end_col:14
     (skeleton "go/1"
     ^ {|
 :- predicate(bad/1).
