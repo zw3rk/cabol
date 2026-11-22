@@ -46,13 +46,17 @@
 /   burns. The mint value's entry for the own symbol must exist and
 /   equal exactly the singleton map {MYIELD -> n}; an absent symbol,
 /   a second token name under it, or a different single name errors.
-/   Every acceptance below stands on this gate. The locked code pins
-/   the name exactly (lane 90 r18 fix): the MYIELD quantity n must
-/   equal the summed quantity under the own policy (own_total), so a
-/   lone foreign name with nonzero quantity rejects; only a
-/   zero-quantity foreign entry (non-canonical, unreachable on chain)
-/   stays indistinguishable from the zero MYIELD entry -- disclosed
-/   degenerate corner.
+/   Every acceptance below stands on this gate. The source reads
+/   ONLY the map under its own policy (Map.lookup ownSymbol), so
+/   entries under any other policy are invisible to validateMint.
+/   The locked code pins the name exactly within the own-policy map
+/   (lane 90 r20 fix): the MYIELD quantity n must equal the summed
+/   quantity under the own policy (own_total), so a lone foreign name
+/   under the own policy with nonzero quantity rejects; no whole-mint
+/   census is taken, so other-policy entries never affect the verdict.
+/   Only a zero-quantity foreign entry under the own policy
+/   (non-canonical, unreachable on chain) stays indistinguishable
+/   from the zero MYIELD entry -- disclosed degenerate corner.
 / BURN (source line 86): when n < 0 the transaction is valid iff the
 /   owner key hash signed it -- no time condition.
 / MINT (source lines 87-90): when n >= 0 (minting or a zero-quantity
@@ -78,20 +82,21 @@
 / Net acceptance: identical to the source on every ledger-shaped
 / context except two disclosed degenerate corners (unbounded upper
 / range, fail-closed by the T-K law; zero-quantity foreign-name mint
-/ entry, fail-open -- both unreachable on chain: canonical mint maps
-/ carry no zero entries and the 2022 deadline is long past).
+/ entry under the own policy, fail-open -- both unreachable on chain:
+/ canonical mint maps carry no zero entries and the 2022 deadline is
+/ long past). Mint entries under any other policy are ignored, exactly
+/ as the source's Map.lookup ignores them (lane 90 r20 fix).
 imports:`PlutusV3;
 myield:{[ctx]
   m: Minting $ ctx`scriptInfo;
   own: m`currencySymbol;
   n: ctx`tx[`mint;`asset(`script;"4d5949454c44")];
   one_name: ctx`tx[`mint;`count_at(`script)] = 1;
-  whole_singleton: ctx`tx[`mint;`count] = 1;
   under_own: ctx`tx[`mint;`policy] = own;
   own_qty: ctx`tx[`mint;`quantity] where under_own;
   own_total: +/ own_qty;
   name_exact: n = own_total;
-  shape_ok: one_name & whole_singleton & name_exact;
+  shape_ok: one_name & name_exact;
   owner_signed: 0xa3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 in ctx`tx`signatories;
   before_deadline: ctx`tx[`validity;`to] < 1661612400000;
   burn_ok: (n < 0) & owner_signed;
