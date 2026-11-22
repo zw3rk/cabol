@@ -376,6 +376,12 @@ let levels = [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1
 let ctx_one_output =
   "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
 
+(* Lane 94 r15: a single 1-lovelace output (same shape as ctx_one_output
+   with the amount lowered): the F15 forward/literal chains force the
+   value to 5, so this context rejects by contradiction. *)
+let ctx_one_lovelace =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+
 let ctx_two_payees =
   "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
 
@@ -1012,6 +1018,107 @@ let r14_in_head_alias_matrix =
 let r14_in_head_alias_reject6_matrix =
   [ ("one-output", ctx_one_output, Reject); ("no-outputs", ctx_outputs [], Reject) ]
 
+(* {2 Lane 94 r15 F14/F15 cells} *)
+
+(* F15 (review r13): the forward chain `M = N, N = 5` compiles exactly
+   like the reverse order (main compiles both): Accept on a 5-lovelace
+   output, Reject on a 1-lovelace output (the `N = 5` test fails) and on
+   no outputs. Runs at default and -O1 with the pinned pluc. *)
+let r15_alias_out clause test =
+  probe_module "r15_alias_out"
+    (":- predicate(alias/2).\n\
+      :- argument(alias/2, 1, integer, out).\n\
+      :- argument(alias/2, 2, integer, out).\n\
+      :- determinism(alias/2, semidet).\n\
+      " ^ clause ^ "\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(_, A), alias(A, B), "
+    ^ test ^ ".\n")
+
+let r15_forward_matrix =
+  [ ("five-lovelace", ctx_one_output, Accept);
+    ("one-lovelace", ctx_one_lovelace, Reject);
+    ("no-outputs", ctx_outputs [], Reject) ]
+
+(* F15: three-goal literal chains in every goal order share one matrix:
+   the chain forces the value to 5 whatever the order. *)
+let r15_chain_matrix =
+  [ ("five-lovelace", ctx_one_output, Accept);
+    ("one-lovelace", ctx_one_lovelace, Reject);
+    ("no-outputs", ctx_outputs [], Reject) ]
+
+(* F15: the aggregate result grounds the head variable. The count is
+   the number of outputs, so exact-2 accepts only the two-payee
+   context. *)
+let r15_aggroot =
+  probe_module "r15_aggroot"
+    (":- predicate(h/1).\n\
+      :- argument(h/1, 1, integer, out).\n\
+      :- determinism(h/1, nondet).\n\
+      h(X) :- count(tx_output(P, A), C), X = C.\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 2, N <= 2.\n")
+
+let r15_aggroot_matrix =
+  [ ("one-output", ctx_one_output, Reject);
+    ("two-payees", ctx_two_payees, Accept);
+    ("no-outputs", ctx_outputs [], Reject) ]
+
+(* F15: an `=` goal before its producer (p08 shape; main accepts) counts
+   the walked rows exactly like the producer-first order. *)
+let r15_p08 =
+  probe_module "r15_p08"
+    (":- predicate(h/1).\n\
+      :- argument(h/1, 1, payment_key_hash, out).\n\
+      :- determinism(h/1, nondet).\n\
+      h(X) :- X = P, tx_output(P, _).\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- count(h(_), N), N >= 1.\n")
+
+let r15_p08_matrix =
+  [ ("one-output", ctx_one_output, Accept);
+    ("no-outputs", ctx_outputs [], Reject) ]
+
+(* F14 control: `_` nested in In compound patterns keeps compiling; the
+   entry context's spending reference destructures with index 0, so the
+   `O = 0` grounding accepts and the `O >= 1` twin rejects. *)
+let r15_nested test =
+  probe_module "r15_nested"
+    (":- predicate(deep/2).\n\
+      :- argument(deep/2, 1, script_context, in).\n\
+      :- argument(deep/2, 2, integer, out).\n\
+      :- determinism(deep/2, det).\n\
+      deep(script_context(_, _, spending_script(_, _)), O) :- O = 0.\n\
+      go(Ctx) :- deep(Ctx, O), "
+    ^ test ^ ".\n")
+
+(* F14 control: named compound input destructuring evaluates. The entry
+   context's spending reference has index 0, so `I = 0` holds and the
+   Out value is 0. *)
+let r15_extract_named test =
+  probe_module "r15_extract_named"
+    (":- predicate(extract/2).\n\
+      :- argument(extract/2, 1, tx_out_ref, in).\n\
+      :- argument(extract/2, 2, integer, out).\n\
+      :- determinism(extract/2, semidet).\n\
+      extract(tx_out_ref(H, I), O) :- I = 0, O = I.\n\
+      go(script_context(Tx, R, spending_script(Ref, Datum))) :- extract(Ref, O), "
+    ^ test ^ ".\n")
+
+(* F14 control: an In variable repeated in two head positions evaluates
+   to the caller-supplied value. *)
+let r15_dup test =
+  probe_module "r15_dup"
+    (":- predicate(dup/2).\n\
+      :- argument(dup/2, 1, integer, in).\n\
+      :- argument(dup/2, 2, integer, out).\n\
+      :- determinism(dup/2, semidet).\n\
+      dup(N, N) :- 1 = 1.\n\
+      go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(_, A), dup(A, B), "
+    ^ test ^ ".\n")
+
+let r15_dup_matrix =
+  [ ("five-lovelace", ctx_one_output, Accept);
+    ("one-lovelace", ctx_one_lovelace, Reject);
+    ("no-outputs", ctx_outputs [], Reject) ]
+
 (* F6 fact-only twin: t(W) and r(W, 1) are single-clause helpers; the
    int_add twin forces the runtime fold. With only r(3, 1) the failing
    rows come first, with only r(2, 1) a failing row comes after a
@@ -1591,6 +1698,41 @@ let () =
                run_matrix_raw "r14-in-head-alias-left" (r14_in_head_alias "alias(N, M) :- N = M." "B >= 1") r14_in_head_alias_matrix);
              ("r14/in-head-alias-chain/matrix") >:: (fun _ ->
                run_matrix_raw "r14-in-head-alias-chain" (r14_in_head_alias "alias(N, M) :- K = N, M = K." "B >= 1") r14_in_head_alias_matrix);
+             (* N1 follow-up (review r13): the produced-then-tested
+                `M = N, M >= 0` shape was checker-only in r14; it now
+                also runs its value matrix (same oracles as p09). *)
+             ("r14/in-head-alias-use/matrix") >:: (fun _ ->
+               run_matrix_raw "r14-in-head-alias-use" (r14_in_head_alias "alias(N, M) :- M = N, M >= 0." "B >= 1") r14_in_head_alias_matrix);
+             ("r15/forward/matrix") >:: (fun _ ->
+               run_matrix_raw "r15-forward" (r15_alias_out "alias(N, M) :- M = N, N = 5." "B >= 1") r15_forward_matrix);
+             ("r15/reverse/matrix") >:: (fun _ ->
+               run_matrix_raw "r15-reverse" (r15_alias_out "alias(N, M) :- N = 5, M = N." "B >= 1") r15_forward_matrix);
+             ("r15/chain3/order-0") >:: (fun _ ->
+               run_matrix_raw "r15-chain3-0" (r15_alias_out "alias(N, M) :- M = K, K = N, N = 5." "B >= 5") r15_chain_matrix);
+             ("r15/chain3/order-1") >:: (fun _ ->
+               run_matrix_raw "r15-chain3-1" (r15_alias_out "alias(N, M) :- M = K, N = 5, K = N." "B >= 5") r15_chain_matrix);
+             ("r15/chain3/order-2") >:: (fun _ ->
+               run_matrix_raw "r15-chain3-2" (r15_alias_out "alias(N, M) :- K = N, M = K, N = 5." "B >= 5") r15_chain_matrix);
+             ("r15/chain3/order-3") >:: (fun _ ->
+               run_matrix_raw "r15-chain3-3" (r15_alias_out "alias(N, M) :- K = N, N = 5, M = K." "B >= 5") r15_chain_matrix);
+             ("r15/chain3/order-4") >:: (fun _ ->
+               run_matrix_raw "r15-chain3-4" (r15_alias_out "alias(N, M) :- N = 5, M = K, K = N." "B >= 5") r15_chain_matrix);
+             ("r15/chain3/order-5") >:: (fun _ ->
+               run_matrix_raw "r15-chain3-5" (r15_alias_out "alias(N, M) :- N = 5, K = N, M = K." "B >= 5") r15_chain_matrix);
+             ("r15/aggroot/matrix") >:: (fun _ ->
+               run_matrix_raw "r15-aggroot" r15_aggroot r15_aggroot_matrix);
+             ("r15/p08/matrix") >:: (fun _ ->
+               run_matrix_raw "r15-p08" r15_p08 r15_p08_matrix);
+             ("r15/nested/accept") >:: (fun _ ->
+               run_cell_raw "r15-nested-accept" (r15_nested "O >= 0") ctx_one_output Accept);
+             ("r15/nested/reject") >:: (fun _ ->
+               run_cell_raw "r15-nested-reject" (r15_nested "O >= 1") ctx_one_output Reject);
+             ("r15/extract-named/accept") >:: (fun _ ->
+               run_cell_raw "r15-extract-named-accept" (r15_extract_named "O >= 0") ctx_one_output Accept);
+             ("r15/extract-named/reject") >:: (fun _ ->
+               run_cell_raw "r15-extract-named-reject" (r15_extract_named "O >= 1") ctx_one_output Reject);
+             ("r15/dup/matrix") >:: (fun _ ->
+               run_matrix_raw "r15-dup" (r15_dup "B >= 5") r15_dup_matrix);
              ("r3/derived-paid/exact-1-matrix") >:: (fun _ ->
                run_matrix_raw "r3-derived-paid-exact-1" (r3_derived_paid "N >= 1, N <= 1") r3_derived_paid_exact1_matrix);
              ("r3/derived-paid/ge-2-matrix") >:: (fun _ ->

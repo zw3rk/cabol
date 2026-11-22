@@ -45,24 +45,32 @@ let contains haystack needle =
   in
   n > 0 && loop 0
 
-(* The refusal is `CLOG-E3103` naming the variable and the `name/arity`
-   clause; the rendered diagnostic carries the variable's `line:col`. *)
-let expect_range_refusal ?suggest ~var ~clause source =
+(* A refusal with an exact code naming the variable and the `name/arity`
+   clause (for non-range codes like the aggregate-freshness `CLOG-E3019`). *)
+let expect_code_refusal ~code ?suggest ?clause ~var source =
   let error = check_refusal source in
-  assert_equal ~msg:"refusal code" "CLOG-E3103" error.LC.code;
+  assert_equal ~msg:"refusal code" code error.LC.code;
   let text = LS.format_error error in
   assert_bool
     (Printf.sprintf "message names variable %s: %s" var text)
     (contains text ("`" ^ var ^ "`"));
-  assert_bool
-    (Printf.sprintf "message names clause %s: %s" clause text)
-    (contains text clause);
+  (match clause with
+  | None -> ()
+  | Some clause ->
+      assert_bool
+        (Printf.sprintf "message names clause %s: %s" clause text)
+        (contains text clause));
   (match suggest with
   | None -> ()
   | Some hint ->
       assert_bool
         (Printf.sprintf "message suggests fix: %s" text)
         (contains text hint))
+
+(* The refusal is `CLOG-E3103` naming the variable and the `name/arity`
+   clause; the rendered diagnostic carries the variable's `line:col`. *)
+let expect_range_refusal ?suggest ~var ~clause source =
+  expect_code_refusal ~code:"CLOG-E3103" ?suggest ~var ~clause source
 
 let go_count body =
   Printf.sprintf
@@ -321,6 +329,167 @@ let test_in_head_alias_chain_ok _ =
 let test_in_head_alias_use_ok _ =
   in_alias_ok "alias(N, M) :- M = N, M >= 0."
 
+(* F14 (review r13, lane 94 r15): anonymous `_` occurrences are each a
+   DISTINCT variable. An anonymous In occurrence never excuses a
+   distinct anonymous Out occurrence: `alias(_, _) :- 1 = 1.` refuses,
+   naming the Out `_` (main accepts it; the rule in USAGE.md and the
+   `test_anonymous_head_refused` cell above require the refusal). *)
+let test_anon_in_never_excuses_out _ =
+  expect_range_refusal ~var:"_" ~clause:"alias/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, in).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(_, _) :- 1 = 1.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F14: the named-In twin of the same clause keeps its refusal for the
+   Out `_` (HEAD already refused it before r15; main accepts). *)
+let test_named_in_out_anon_refused _ =
+  expect_range_refusal ~var:"_" ~clause:"alias/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, in).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(N, _) :- N = 5.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F14 compound: `_` inside an In-declared compound head pattern is
+   still anonymous, so `extract(tx_out_ref(_, I), _) :- I = 0.` refuses
+   for the Out `_` (main accepts through the same leak). *)
+let test_anon_in_compound_refused _ =
+  expect_range_refusal ~var:"_" ~clause:"extract/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(extract/2).
+:- argument(extract/2, 1, tx_out_ref, in).
+:- argument(extract/2, 2, integer, out).
+:- determinism(extract/2, semidet).
+extract(tx_out_ref(_, I), _) :- I = 0.
+go(script_context(Tx, R, spending_script(Ref, Datum))) :- extract(Ref, _).
+|})
+
+(* F14 control: named-variable sharing and compound input destructuring
+   are kept. The named In head variable grounds the Out head variable
+   through `=` (F13), and `_` nested in In patterns binds nothing but
+   needs nothing. *)
+let test_named_compound_destructuring_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(extract/2).
+:- argument(extract/2, 1, tx_out_ref, in).
+:- argument(extract/2, 2, integer, out).
+:- determinism(extract/2, semidet).
+extract(tx_out_ref(H, I), O) :- I = 0, O = I.
+go(script_context(Tx, R, spending_script(Ref, Datum))) :- extract(Ref, O), O >= 0.
+|})
+
+(* F14 control: `_` nested in In compound patterns keeps compiling
+   when every Out head variable is otherwise grounded. *)
+let test_nested_anon_in_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(deep/2).
+:- argument(deep/2, 1, script_context, in).
+:- argument(deep/2, 2, integer, out).
+:- determinism(deep/2, det).
+deep(script_context(_, _, spending_script(_, _)), O) :- O = 0.
+go(Ctx) :- deep(Ctx, O), O >= 0.
+|})
+
+(* F14 control: an In variable repeated in two head positions shares
+   one caller-supplied value, so the Out occurrence needs no producer. *)
+let test_in_repeated_head_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(dup/2).
+:- argument(dup/2, 1, integer, in).
+:- argument(dup/2, 2, integer, out).
+:- determinism(dup/2, semidet).
+dup(N, N) :- 1 = 1.
+|}
+    ^ go_count "tx_output(_, A), dup(A, B), B >= 5")
+
+(* F15 (review r13, lane 94 r15): grounding through `=` is a fixpoint
+   over all positive equalities, independent of goal order. The
+   forward chain `M = N, N = 5` grounds exactly like `N = 5, M = N`
+   (main compiles both with the same values). *)
+let test_forward_chain_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, out).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(N, M) :- M = N, N = 5.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F15: a pure free/free alias cycle has no ground root, so it still
+   produces nothing (`CLOG-E3103` with the bind suggestion). *)
+let test_pure_cycle_refused _ =
+  expect_range_refusal ~var:"N" ~clause:"alias/2"
+    ~suggest:"bind the variable with a positive body literal"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, out).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(N, M) :- M = K, K = N.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F15: an `=` goal before its producer grounds through the later call
+   (p08 shape; main accepts). The class `{X, P}` reaches the
+   `tx_output` producer regardless of order. *)
+let test_equal_before_producer_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(X) :- X = P, tx_output(P, _).
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* F15 boundary: the aggregate-first order grounds the head variable
+   through the aggregate result. The equality-first order stays
+   `CLOG-E3019`: the aggregate result must be fresh (CLG-11/LD-D3), a
+   deliberate rule independent of range. *)
+let test_aggregate_root_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, integer, out).
+:- determinism(h/1, nondet).
+h(X) :- count(tx_output(P, A), C), X = C.
+go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 1.
+|})
+
+let test_aggregate_root_eqfirst_refused _ =
+  expect_code_refusal ~code:"CLOG-E3019" ~var:"C"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, integer, out).
+:- determinism(h/1, nondet).
+h(X) :- X = C, count(tx_output(P, A), C).
+go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 1.
+|})
+
 (* F12 (user decision 6(6)): the bodyless-equality suggestion now
    compiles as suggested — the `=` goal it names shipped with lane 91.
    This is the `r3_repeat` shape with the suggestion applied: the
@@ -374,6 +543,17 @@ let suite =
       "in head alias chain ok" >:: test_in_head_alias_chain_ok;
       "in head alias use ok" >:: test_in_head_alias_use_ok;
       "equal suggestion compiles" >:: test_equal_suggestion_compiles;
+      "anon in never excuses out" >:: test_anon_in_never_excuses_out;
+      "named in out anon refused" >:: test_named_in_out_anon_refused;
+      "anon in compound refused" >:: test_anon_in_compound_refused;
+      "named compound destructuring ok" >:: test_named_compound_destructuring_ok;
+      "nested anon in ok" >:: test_nested_anon_in_ok;
+      "in repeated head ok" >:: test_in_repeated_head_ok;
+      "forward chain ok" >:: test_forward_chain_ok;
+      "pure cycle refused" >:: test_pure_cycle_refused;
+      "equal before producer ok" >:: test_equal_before_producer_ok;
+      "aggregate root ok" >:: test_aggregate_root_ok;
+      "aggregate root eqfirst refused" >:: test_aggregate_root_eqfirst_refused;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;

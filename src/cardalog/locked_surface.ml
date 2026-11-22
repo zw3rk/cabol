@@ -1436,7 +1436,10 @@ let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.locate
    walk that defaults undeclared columns to Out), an aggregate's
    result, and an `=` goal (G6, lane 91) whose other side is a bound
    variable or a ground literal (Out discipline: the free side takes
-   the other side's type). Negated goals, comparisons, and the aggregate/callee-inner
+   the other side's type; F15: grounding runs to a fixpoint over all
+   positive equalities, so goal order never matters). Anonymous `_`
+   is never a variable here: it neither excuses (F14) nor grounds.
+   Negated goals, comparisons, and the aggregate/callee-inner
    scopes bind nothing outward (the clause walk checks those in a child
    environment), so they do not count. A variable occurring in an
    In-declared top-level head argument is caller-supplied instead: every
@@ -1469,7 +1472,10 @@ let check_head_range declared name arity head_args body =
   (* A variable occurring in any In-declared head argument is
      caller-supplied under every occurrence, so it excuses the variable
      everywhere (e.g. `Tx` in
-     `context_tx_info(script_context(Tx, _, _), Tx)`). *)
+     `context_tx_info(script_context(Tx, _, _), Tx)`). F14: anonymous
+     `_` occurrences are each a DISTINCT variable, so `_` never enters
+     this set: an anonymous In occurrence excuses nothing, and an Out
+     `_` is always an offender below. *)
   let exempt =
     List.concat
       (List.mapi
@@ -1477,9 +1483,17 @@ let check_head_range declared name arity head_args body =
            if needs_producer position then []
            else List.fold_left vars_of_term [] [ argument ])
          head_args)
-    |> List.map fst |> StringSet.of_list
+    |> List.map fst
+    |> List.filter (fun var -> not (String.equal var "_"))
+    |> StringSet.of_list
   in
-  let rec produced acc = function
+  (* Non-equality producers: an Out call position (imported and
+     declared calls per their signatures; defined/param helpers bind
+     every position, matching the call walk) and an aggregate's
+     result. F14: `_` never grounds anything, so a (provably
+     non-`_` by E3019, checked before this walk runs) aggregate
+     result is added only when named. *)
+  let rec base acc = function
     | [] -> acc
     | Locked_typed.G_call { args; kind; _ } :: rest -> (
         let modes =
@@ -1504,47 +1518,63 @@ let check_head_range declared name arity head_args body =
           | _ :: args, _ :: modes -> zip acc args modes
           | [], _ | _, [] -> acc
         in
-        produced (zip acc args modes) rest)
+        base (zip acc args modes) rest)
     | Locked_typed.G_aggregate { result; _ } :: rest ->
-        produced (StringSet.add result acc) rest
-    | Locked_typed.G_equal { left; right; _ } :: rest ->
-        (* G6 (lane 91, merged r13): `=` binds a free side against a
-           bound variable or a ground literal (Out discipline in
-           check_equal: a free side takes the other side's type), so it
-           produces like a call Out position. Two free variables bind
-           nothing (check_equal refuses E3009 before this walk runs),
-           and atoms bind nothing (no on-chain meaning: check_equal
-           pins no type for an atom side). F13 (lane 94 r14): the walk
-           is seeded with the clause's In-declared head variables
-           (`exempt`), which are bound at clause entry, so `M = N`
-           with `N` In-declared produces `M`. *)
-        let grounding = function
-          | Locked_typed.A_int _ | Locked_typed.A_string _
-          | Locked_typed.A_pkh _ ->
-              true
-          | Locked_typed.A_var name -> StringSet.mem name acc
-          | Locked_typed.A_atom _ -> false
-        in
-        let acc =
-          match (left, right) with
-          | Locked_typed.A_var name, other
-            when name <> "_" && grounding other ->
-              StringSet.add name acc
-          | other, Locked_typed.A_var name
-            when name <> "_" && grounding other ->
-              StringSet.add name acc
-          | _ -> acc
-        in
-        produced acc rest
+        base
+          (if String.equal result "_" then acc else StringSet.add result acc)
+          rest
+    | Locked_typed.G_equal _ :: rest -> base acc rest
     | Locked_typed.G_compare _ :: rest | Locked_typed.G_not _ :: rest ->
-        produced acc rest
+        base acc rest
+  in
+  (* F15: grounding through `=` is a FIXPOINT over all positive
+     equalities of the body (G6, lane 91, merged r13: `=` binds a free
+     side against a bound variable or a ground literal, Out discipline
+     in check_equal). A variable is grounded when its equality class
+     reaches a ground root: an In-declared head variable, a ground
+     literal, or a variable produced by another positive body literal.
+     Iterating to stability makes goal order declarative: `M = N, N = 5`
+     grounds exactly like `N = 5, M = N`. A class with no ground root
+     (a pure free/free alias cycle) still produces nothing. Two free
+     variables bind nothing (check_equal refuses E3009 before this walk
+     runs), atoms bind nothing (check_equal pins no type for an atom
+     side), and `_` never grounds (check_equal refuses `_` as an
+     equality operand, and both arms below skip it). *)
+  let equalities =
+    List.filter_map
+      (function
+        | Locked_typed.G_equal { left; right; _ } -> Some (left, right)
+        | _ -> None)
+      body
+  in
+  let grounding acc = function
+    | Locked_typed.A_int _ | Locked_typed.A_string _ | Locked_typed.A_pkh _ -> true
+    | Locked_typed.A_var name -> StringSet.mem name acc
+    | Locked_typed.A_atom _ -> false
+  in
+  let step acc =
+    List.fold_left
+      (fun acc (left, right) ->
+        match (left, right) with
+        | Locked_typed.A_var name, other
+          when name <> "_" && grounding acc other ->
+            StringSet.add name acc
+        | other, Locked_typed.A_var name
+          when name <> "_" && grounding acc other ->
+            StringSet.add name acc
+        | _ -> acc)
+      acc equalities
+  in
+  let rec fixpoint acc =
+    let next = step acc in
+    if StringSet.equal acc next then acc else fixpoint next
   in
   (* F13 (lane 94 r14): seed the producer walk with the In-declared
      head variables, which the clause walk binds at entry
      (`env.bound`, with `CLOG-E3009` refusing unbound actuals at every
      call site). `=` between two bound variables stays a test: only a
      free side against a grounding side produces. *)
-  let produced = produced exempt body in
+  let produced = fixpoint (base exempt body) in
   let offenders =
     List.concat
       (List.mapi
