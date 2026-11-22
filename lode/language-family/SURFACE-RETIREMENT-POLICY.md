@@ -37,14 +37,20 @@ product use of retired surfaces.
 > narrowing lines). Karda's one forward surface is the locked module
 > form: an imports: header (imports:`PlutusV3 plus the datum module),
 > a policy lambda over checked values ({[tx;datum]}), the purpose
-> combinator for the script's purpose, and a PlutusV3.exportValidator
-> entry. ...` (exit non-zero, no artifact; same on `check`, `compile`,
-> default and `-O1`). Example: the retired narrowing source
-> `% retired narrowing probe` / `plutus: v3` / `ctx: ScriptContext` /
-> `s: Spending $ ctx`script` / `ok: 1b` refuses with the text above at
-> the header line. The full refusal is pinned by
-> `test/karda/array_showcase_malformed.karda` and the retirement tests
-> against `Surface.retirement_enabled`.
+> combinator for the script's purpose (PlutusV3.spendingValidator /
+> mintingValidator / certifyingValidator / rewardingValidator /
+> votingValidator / proposingValidator, or validator / anyValidator),
+> and a PlutusV3.exportValidator entry. The locked FC01 fixture
+> (test/family/locked_fc01/family_vesting_claim.karda) shows the shape.
+> Rewrite the policy on the locked surface, keeping the accept/reject
+> verdicts; a payment key hash spells 0x followed by 56 hex characters
+> (FAM-2).` (exit 1, no artifact; same on `check`, `compile`, default
+> and `-O1`; copied from real compiler output, lane 90 r20). Example:
+> the retired narrowing source `% retired narrowing probe` /
+> `plutus: v3` / `ctx: ScriptContext` / `s: Spending $ ctx`script` /
+> `ok: 1b` refuses with the text above at line 2 (the header line). The
+> full refusal is pinned by `test/karda/array_showcase_malformed.karda`
+> and the retirement tests against `Surface.retirement_enabled`.
 
 ## Non-negotiable rules
 

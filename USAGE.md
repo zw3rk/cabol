@@ -1967,11 +1967,25 @@ parse the program or an argument.
 
 ### Evaluate Karda programs with the reference evaluator and with pluc
 `karda eval FILE.karda` compiles the program and runs the in-tree reference
-evaluator against a teaching fixture. Retired vector sources use a fixture
-derived from the source itself: literal authorized keys become the
-signatories and a literal deadline bounds the validity range. Locked
-sources use the generic locked teaching fixture (fixed signatories and a
-fixed spending datum shape), which does not carry the source's own keys:
+evaluator against a teaching fixture. Retired sources (narrowing,
+constr-case, script-argument, vector, canonical) never reach fixture
+selection: they refuse at compile with the located `KARD-SURFACE-RETIRED`
+diagnostic (exit 1, no artifact). Exact compiler output for a retired
+vector source (lane 90 r20): `KARD-SURFACE-RETIRED line 1, column 1-line 1,
+column 13: this source uses the retired canonical array route (bindings,
+projections, reductions, require guards). Karda's one forward surface is
+the locked module form: an imports: header (imports:`PlutusV3 plus the
+datum module), a policy lambda over checked values ({[tx;datum]}), the
+purpose combinator for the script's purpose (PlutusV3.spendingValidator /
+mintingValidator / certifyingValidator / rewardingValidator /
+votingValidator / proposingValidator, or validator / anyValidator), and a
+PlutusV3.exportValidator entry. The locked FC01 fixture
+(test/family/locked_fc01/family_vesting_claim.karda) shows the shape.
+Rewrite the policy on the locked surface, keeping the accept/reject
+verdicts; a payment key hash spells 0x followed by 56 hex characters
+(FAM-2).` Locked sources use the generic locked teaching fixture (fixed
+signatories and a fixed spending datum shape), which does not carry the
+source's own keys:
 a locked program that checks source-specific credentials hits `error`
 under that fixture instead of deciding. Exit status 0 means the fixture
 accepts; 1 is a reject or compile error; 3 means there is no truthful

@@ -1834,6 +1834,20 @@ diagnostics.
   payment key hashes are typed `0x` + 56 hex literals.
   Docs commit `0eb98cdb9` (USAGE, `examples/karda/README.md`,
   `docs/family-site/karda.html`).
+  **Lane 90 r20 CORRECTION (review r18 B1+B2, 2026-11-22):** the r19
+  "verdict-preserved" claim for the r18 rewrites was wrong on two units.
+  CU-129 took a whole-mint census the source never takes — fixed r20 to
+  read only the own-policy map (`count_at(`script) = 1`, `n = own_total`);
+  the review's 40-row battery is now all == the source verdict at default
+  and -O1 incl. all three SOURCE-ACCEPTS rows. CU-201 compared six ASCII
+  bytes where the source declares three bytes ab c1 23 — unspellable on
+  the locked surface, so the rewrite is WITHDRAWN to a recorded gap
+  (located `KARD-E2800` at 65:37, compile default/-O1 and check exit 1,
+  no artifact). B3 also restores all 21 listed forward assertions to run
+  in the shipped (ON) state per FAM-1 rule 4 (they ran only OFF before),
+  and corrects the r19 "switch-conditional registration" count story:
+  registration is switch-independent; 100/1693 vs 102/1722 is two unrerun
+  output suites (C01 agreement 16 + residual-operation origins 13).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in
