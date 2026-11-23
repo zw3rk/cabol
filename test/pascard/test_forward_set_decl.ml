@@ -1,9 +1,8 @@
 (* Forward set-type declarations remain base-compatible: a Named set const
    may appear before its [type … = set of …] header. Action / unknown Named
    set(...) still refuse at the public bridge with exact PASC-P5-E004.
-   Retirement disarmed (lane 88 r10): canonical-shaped sources compile
-   at the product route; sources that parse nowhere report the precise
-   per-construct codes. *)
+   Lane 88 r22: every non-locked shape retires at the product route
+   (no artifact, the single located retirement diagnostic). *)
 
 open OUnit2
 
@@ -90,29 +89,10 @@ let contains_substring hay needle =
     true
   with Not_found -> false
 
-(* Retirement disarmed (lane 88 r10): a canonical-shaped source
-   compiles at the product route with an artifact and no error. *)
-let assert_compile_admits ~label src =
-  let out =
-    try Cabol_pascard.Pascard.compile_source src
-    with exn ->
-      assert_failure
-        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
-  in
-  assert_bool (label ^ ": compile has an artifact")
-    (Option.is_some out.Cabol_backend.Compile.artifacts);
-  assert_bool
-    (label ^ ": compile reports no error, got: "
-    ^ String.concat "; "
-        (List.map Cabol_backend.Diagnostic.to_string
-           out.Cabol_backend.Compile.diagnostics))
-    (not
-       (Cabol_backend.Diagnostic.has_error
-          out.Cabol_backend.Compile.diagnostics))
-
-(* r10 item 4: the source parses nowhere, so the product route reports
-   the precise PASC-P5-E004 (never the retired diagnostic). *)
-let assert_compile_e004 ~label src =
+(* Lane 88 r22: a non-locked source refuses at [Pascard.compile_source]
+   with exactly the single located retirement diagnostic and no
+   artifact. *)
+let assert_source_retires ~label src =
   let out =
     try Cabol_pascard.Pascard.compile_source src
     with exn ->
@@ -121,14 +101,17 @@ let assert_compile_e004 ~label src =
   in
   assert_equal ~msg:(label ^ ": artifacts=None") None
     out.Cabol_backend.Compile.artifacts;
-  let codes =
-    List.map
-      (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.code)
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool
-    (label ^ ": compile carries PASC-P5-E004, got: " ^ String.concat ", " codes)
-    (List.mem "PASC-P5-E004" codes)
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+    (List.hd errors).Cabol_backend.Diagnostic.code
 
 let test_forward_set_parse_pretty_resolve_compile _ =
   let filename = "forward-authorizer-set.pascard" in
@@ -158,9 +141,9 @@ let test_forward_set_parse_pretty_resolve_compile _ =
   | Ok parsed ->
       assert_equal ~msg:"typed set constants" 1
         (List.length parsed.V2.typed.Cabol_pascard.Pascore.constants));
-  (* Retirement disarmed: the canonical-shaped positive compiles at
-     the product route (bridge legs above still pin the surface shape). *)
-  assert_compile_admits ~label:"forward set compile" forward_set_source
+  (* Lane 88 r22: the canonical-shaped positive retires at the
+     product route (bridge legs above still pin the surface shape). *)
+  assert_source_retires ~label:"forward set compile" forward_set_source
 
 let test_forward_action_still_e004 _ =
   let label = "forward RecoveryAction as set" in
@@ -172,9 +155,9 @@ let test_forward_action_still_e004 _ =
   | Error err ->
       assert_bridge_e004 ~label ~prefix:const_c_type_prefix
         ~type_name:"RecoveryAction" ~line:3 err);
-  (* r10 item 4: public compile reports the precise E004 (the source
-     parses nowhere) instead of retiring. *)
-  assert_compile_e004 ~label forward_action_as_set_source
+  (* Lane 88 r22: the non-locked source retires at the product route
+     (was precise E004 while disarmed). *)
+  assert_source_retires ~label forward_action_as_set_source
 
 let test_unknown_named_still_e004 _ =
   let label = "FutureNominal as set" in
@@ -186,9 +169,9 @@ let test_unknown_named_still_e004 _ =
   | Error err ->
       assert_bridge_e004 ~label ~prefix:const_c_type_prefix
         ~type_name:"FutureNominal" ~line:3 err);
-  (* r10 item 4: public compile reports the precise E004 (the source
-     parses nowhere) instead of retiring. *)
-  assert_compile_e004 ~label unknown_named_as_set_source
+  (* Lane 88 r22: the non-locked source retires at the product route
+     (was precise E004 while disarmed). *)
+  assert_source_retires ~label unknown_named_as_set_source
 
 let suite =
   "pascard-forward-set-decl"

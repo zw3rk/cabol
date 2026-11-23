@@ -1,8 +1,9 @@
 (* OX-E01 / OX-E03 / OX-E09 — v2-only public route consolidation.
 
-   FAM-1 retirement (lane 88 r9): the Menhir script-record, canonical v2,
-   and nongoal routes fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] naming the locked form, and produce no artifact.
+   Lane 88 r22: every non-locked surface — the Menhir script-record,
+   canonical v2, and nongoal routes — fails at the product route with
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked form, and
+   produces no artifact.
    Canonical/menhir accept sources (six purposes, payload-gate shapes, the
    recovery-vault adapter shape) retire instead of compiling; purpose and
    payload-gate evaluation now lives on the locked route (the enrolled
@@ -831,23 +832,31 @@ let test_private_retired_clients_cannot_compile_or_link _ =
 
 (* —— D. Purpose ledger —— *)
 
-(** FAM-1 retirement disarmed (lane 88 r10): an older-route accept
-    source admits at the product route — it compiles with no errors and
-    produces an artifact. *)
-let assert_product_admits ~label source =
+(** Lane 88 r22: an older-route accept source retires at the product
+    route — no artifact, exactly the single located retirement
+    diagnostic. *)
+let assert_product_retires ~label source =
   let outcome = P.compile_source source in
-  assert_bool (label ^ ": compiles clean")
-    (not (Diag.has_error outcome.Compile.diagnostics));
-  assert_bool (label ^ ": produces an artifact")
-    (Option.is_some outcome.Compile.artifacts)
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+    (List.hd errors).Diag.code
 
 let test_v2_parses_all_six_purposes _ =
-  (* FAM-1 retirement disarmed (lane 88 r10): the six canonical purpose
-     shapes keep their classification and admit at the product route.
-     Purpose-gated evaluation now lives on the locked route. *)
+  (* Lane 88 r22: the six canonical purpose shapes retire at the
+     product route (were admissions while disarmed). Purpose-gated
+     evaluation now lives on the locked route. *)
   List.iter
     (fun (label, source) ->
-      assert_product_admits ~label source)
+      assert_product_retires ~label source)
     [ "spending", spending_accept_source; "minting", minting_accept_source;
       "rewarding", rewarding_source; "certifying", certifying_accept_source;
       "voting", voting_accept_source; "proposing", proposing_accept_source ]
@@ -861,12 +870,12 @@ let test_enrolled_routes_exist _ =
     (List.length enrolled_routes)
 
 let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
-  (* Retirement disarmed: the six canonical purpose shapes admit at the
+  (* Lane 88 r22: the six canonical purpose shapes retire at the
      product route. The purpose matrix now lives on the locked route
      (see the enrolled-purpose test below). *)
   List.iter
     (fun (label, source) ->
-      assert_product_admits ~label source)
+      assert_product_retires ~label source)
     [ "spending-accept", spending_accept_source;
       "minting-accept", minting_accept_source;
       "rewarding-accept", rewarding_source;
@@ -875,11 +884,11 @@ let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
       "proposing-accept", proposing_accept_source ]
 
 let test_canonical_payload_gate_error_term _ =
-  (* Retirement disarmed: the canonical accept shapes admit at the
-     product route. The payload gate now lives on the locked route. *)
+  (* Lane 88 r22: the canonical accept shapes retire at the product
+     route. The payload gate now lives on the locked route. *)
   List.iter
     (fun (label, source) ->
-      assert_product_admits ~label source)
+      assert_product_retires ~label source)
     [ "spend-accept", spending_accept_source;
       "mint-accept", minting_accept_source;
       "reward-accept", rewarding_source;
@@ -907,14 +916,14 @@ end.
     program_name purpose_name
 
 let test_menhir_payload_gate_error_term _ =
-  (* Retirement disarmed: the menhir accept shapes admit at the product
+  (* Lane 88 r22: the menhir accept shapes retire at the product
      route. The payload gate now lives on the locked route. *)
   let accept_source purpose_name program_name =
     menhir_accept_source ~purpose_name program_name
   in
   List.iter
     (fun (purpose_name, program_name) ->
-      assert_product_admits
+      assert_product_retires
         ~label:("menhir-own-ok-" ^ purpose_name)
         (accept_source purpose_name program_name))
     [ ("spending", "GateSpending");
@@ -1008,9 +1017,10 @@ let test_recovery_vault_is_current_v2_adapter _ =
   | Ok compiled ->
       assert_equal ~msg:"adapter retains specialization" canonical
         compiled.Vault.plan.specialization;
-      (* Retirement disarmed: the adapter still emits the canonical v2
-         shape, which admits at the direct public route. *)
-      assert_product_admits ~label:"adapter source direct public route"
+      (* Lane 88 r22: the adapter still emits the canonical v2 shape,
+         which now retires at the product route (was an admission while
+         disarmed). *)
+      assert_product_retires ~label:"adapter source direct public route"
         compiled.Vault.plan.source
 
 let test_capability_ledger_is_exported _ =

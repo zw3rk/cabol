@@ -2,7 +2,7 @@
    non-fitting [Z.t] (no [Z.Overflow]). True int boundaries are
    [max_int+1] / [min_int-1]; huge literals are additional probes.
 
-   FAM-1 retirement (lane 88 r9): the older-route spelling
+   Lane 88 r22: the older-route spelling
    ([program X; params Context / purpose minting /
    require Context.Tx.AuthoritySpent(...)]) retires at the product route
    with located 1:1 [PASC-SURFACE-RETIRED] and no artifact. The locked
@@ -205,11 +205,11 @@ let assert_cli_refusal ~label ~index =
         (label ^ ": stderr carries " ^ overflow_code)
         (contains stderr overflow_code))
 
-(* r10 item 4: the older-route spelling parses nowhere (the authority
-   index must be finite), so the product route reports the precise
-   PASC-P5-E010 at the index start (line 5, col 105 for both overflow
-   spellings) — never the retired diagnostic. *)
-let assert_cli_precise_overflow ~label ~index =
+(* Lane 88 r22: the older-route spelling is non-locked, so the product
+   route retires it with the single located 1:1 [PASC-SURFACE-RETIRED]
+   naming the locked form (was precise PASC-P5-E010 at 5:105 while
+   disarmed) — no artifact, never the precise diagnostic. *)
+let assert_cli_retired_overflow ~label ~index =
   if not (Sys.file_exists pascard_exe) then
     assert_failure
       "pascard_main.exe not built — the lane suite builds this dependency
@@ -227,12 +227,17 @@ let assert_cli_precise_overflow ~label ~index =
       try Unix.rmdir dir with _ -> ())
     (fun () ->
       write_file path (retired_authority_program index);
-      let code, _stdout, stderr = run_cli [ "compile"; path; "-o"; uplc ] in
+      let code, stdout, stderr = run_cli [ "compile"; path; "-o"; uplc ] in
       assert_equal ~msg:(label ^ ": exit") 1 code;
+      assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
       assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc));
-      assert_bool (label ^ ": stderr carries PASC-P5-E010")
-        (contains stderr "PASC-P5-E010");
-      assert_bool (label ^ ": located at 5:105") (contains stderr ":5:105:"))
+      assert_bool (label ^ ": no map artifact")
+        (not (Sys.file_exists (uplc ^ ".map")));
+      assert_bool (label ^ ": stderr carries [PASC-SURFACE-RETIRED]")
+        (contains stderr "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": located at 1:1") (contains stderr ":1:1:");
+      assert_bool (label ^ ": names the locked surface")
+        (contains stderr "locked surface"))
 
 let test_boundary_max_int_plus_one_api _ =
   assert_no_overflow_compile ~label:"max_int+1 api" ~index:max_int_plus_one
@@ -253,8 +258,8 @@ let test_boundary_min_int_minus_one_cli _ =
   assert_cli_refusal ~label:"min_int-1 cli" ~index:min_int_minus_one
 
 let test_older_route_retired _ =
-  assert_cli_precise_overflow ~label:"max_int+1 older route" ~index:max_int_plus_one;
-  assert_cli_precise_overflow ~label:"huge +index older route" ~index:huge_positive
+  assert_cli_retired_overflow ~label:"max_int+1 older route" ~index:max_int_plus_one;
+  assert_cli_retired_overflow ~label:"huge +index older route" ~index:huge_positive
 
 let suite =
   "pascard-authority-index-overflow"
@@ -265,7 +270,7 @@ let suite =
          "huge negative index API" >:: test_huge_negative_api;
          "boundary max_int+1 CLI" >:: test_boundary_max_int_plus_one_cli;
          "boundary min_int-1 CLI" >:: test_boundary_min_int_minus_one_cli;
-         "older route overflows stay PASC-P5-E010 at 5:105"
+         "older route overflows retire at 1:1"
          >:: test_older_route_retired;
        ]
 

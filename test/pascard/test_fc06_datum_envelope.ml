@@ -10,29 +10,21 @@
      builtin fault ([evaluator]). The envelope runs before any TxInfo
      decode, so "datum tag 99 + TxInfo I 0" is an explicit rejection. A
      reordered decoder would fault on the TxInfo integer first.
-   - F1 (restored, retirement disarmed lane 88 r10):
-     the shared envelope keeps exactly one explicit [Maybe tag ==
-     Nothing] (integer 1) comparison on the shared Maybe wrapper, in
-     the prefix before dispatch, covering both arms (both project
-     datum fields), with no second envelope walk on any path. The
-     frozen verbatim older source below compiles on the admitted
-     older route, so the UPLC token pin runs on it.
+   - F1 (deleted lane 88 r22): the shared-prefix UPLC token pin ran
+     on the frozen verbatim older source through the admitted older
+     route (exactly one Nothing test on the shared tag before
+     dispatch, no second envelope walk). The older route is retired,
+     so the pin went with it. The locked port's envelope behavior is
+     covered by the sha256of suite's missing-datum rows on the locked
+     route.
 
    Every verdict is pluc executing compiled UPLC bytes (the guard-flags
    pattern: pluc on PATH, bounded, temp files removed).
 
    Lane-88 item-4 rewrite note: the port file is now the LOCKED port, so
-   the two properties split by subject. F2 (behavioral: the dual-invalid
-   input rejects by explicit check) runs on the enrolled port through
-   PASCARD_FC06_DECODE_PORT — the verdict is route-agnostic. F1 (the
-   older fragment's shared-prefix token pin: exactly one Nothing test
-   on the shared tag before dispatch, no second envelope walk) keeps
-   pinning the frozen verbatim older source below: the older route
-   still compiles it, and the pin stays valid until the older routes
-   retire (lane-88 item 5) — that retirement has now happened. The
-   locked port's envelope behavior is covered by the sha256of suite's
-   missing-datum rows on the locked route. F1 runs on the frozen older
-   source through the admitted older route. *)
+   only F2 remains here. F2 (behavioral: the dual-invalid input rejects
+   by explicit check) runs on the enrolled port through
+   PASCARD_FC06_DECODE_PORT — the verdict is route-agnostic. *)
 
 open OUnit2
 
@@ -78,41 +70,6 @@ let port_uplc label =
         ^ String.concat "\n"
             (List.map Cabol_backend.Diagnostic.to_string
                outcome.Cabol_backend.Compile.diagnostics))
-
-(* Verbatim pre-rewrite FC06 port (older route): the frozen F1 subject.
-   Must stay byte-identical to the pre-rewrite port file; the F1 token
-   pin below is retired with the older route (FAM-1), which no longer
-   compiles this source. *)
-let older_port_source =
-  {|(** Family FC06 HTLC: one artifact, Constr Claim(preimage)/Refund redeemer
-    dispatch, operands from Spending Just-datum
-    [Constr 0 [seller, buyer, hashlock, deadline]]. Refund requires
-    validity lower strictly after the datum deadline. *)
-
-program FamilyHashlockPort;
-params Context
-type HashlockDatum record
-  seller: PaymentKeyHash;
-  buyer: PaymentKeyHash;
-  hashlock: PaymentKeyHash;
-  deadline: Integer;
-end;
-type HashlockAction = (Claim, Refund);
-begin
-  case Context.Redeemer of
-  Claim: begin
-    require Context.Redeemer.Sha256(Datum.hashlock);
-    require Context.Tx.SignedBy(Datum.buyer);
-    accept
-  end;
-  Refund: begin
-    require Context.Validity.StartsAfter(Datum.deadline);
-    require Context.Tx.SignedBy(Datum.seller);
-    accept
-  end
-  end
-end.
-|}
 
 (* Reviewer probe "datum_bad_tag_and_txinfo_integer": datum Constr 99 with
    the claim fields, TxInfo replaced by (I 0). Rendered by
@@ -219,121 +176,14 @@ let test_dual_invalid_explicit _ =
   assert_verdict "f2/refund/datum-99+txinfo-int" (Reject "check")
     (evaluate "f2/refund/datum-99+txinfo-int" uplc arg_refund_dual)
 
-(* F1 (restored: retirement disarmed, lane 88 r10): exactly one
-   integer-1 comparison on the shared Maybe wrapper tag — the checked
-   envelope's [maybe_tag] binder — in the shared prefix before the
-   redeemer dispatch, covering both projecting arms. Runs on the frozen
-   verbatim older source through the admitted older route. *)
-(* Backend binder names encode the scope, site and role of every check
-   (see Residual_sc_fragment.binder_name): each byte becomes x%02x, so a
-   site name maps to one stable token regardless of the numeric suffix
-   dune assigns per compile. *)
-let encode_token text =
-  let buf = Buffer.create (String.length text * 3) in
-  String.iter
-    (fun c -> Buffer.add_string buf (Printf.sprintf "x%02x" (Char.code c)))
-    text;
-  Buffer.contents buf
-
-(* Every [(builtin equalsInteger) VAR (con integer N)] with a bare-variable
-   operand, as (offset, variable) pairs: the tag comparisons in the emitted
-   program. Refund's per-walker predicates and the purpose gate compare
-   fstPair applications, never bare variables, so the filter admits only
-   checks on already-bound tag variables. *)
-let bare_var_equals uplc int =
-  let head = "[(builtin equalsInteger) " in
-  let tail = Printf.sprintf " (con integer %d)]" int in
-  let n = String.length uplc
-  and h = String.length head
-  and t = String.length tail in
-  let is_var_char = function
-    | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' -> true
-    | _ -> false
-  in
-  let rec go i acc =
-    if i + h > n then List.rev acc
-    else if String.sub uplc i h = head then
-      let j = ref (i + h) in
-      while !j < n && is_var_char uplc.[!j] do
-        incr j
-      done;
-      let var = String.sub uplc (i + h) (!j - i - h) in
-      let acc =
-        if var <> "" && !j + t <= n && String.sub uplc !j t = tail then
-          (i, var) :: acc
-        else acc
-      in
-      go !j acc
-    else go (i + 1) acc
-  in
-  go 0 []
-
-(* F1: exactly one integer-1 comparison on the shared Maybe wrapper tag —
-   the checked envelope's [maybe_tag] binder — in the shared prefix before
-   the redeemer dispatch, covering both projecting arms. Every Just check
-   compares against integer 0, so the integer-1 filter admits only Nothing
-   predicates; the dispatch's own tag tests compare redeemer tag binders,
-   never the shared Maybe tag. *)
-let test_shared_nothing_prefix _ =
-  let outcome = Cabol_pascard.Pascard.compile_source older_port_source in
-  let uplc =
-    match outcome.Cabol_backend.Compile.artifacts with
-    | Some arts
-      when not
-             (Cabol_backend.Diagnostic.has_error
-                outcome.Cabol_backend.Compile.diagnostics) ->
-        arts.Cabol_backend.Backend_artifacts.uplc_text
-    | _ ->
-        assert_failure
-          ("f1/older: older source failed to compile: "
-          ^ String.concat "\n"
-              (List.map Cabol_backend.Diagnostic.to_string
-                 outcome.Cabol_backend.Compile.diagnostics))
-  in
-  let shared_tag =
-    "_" ^ encode_token "fc06.datum.constr" ^ "_"
-    ^ encode_token "datum_scope_maybe_tag"
-    ^ "_0_"
-  in
-  let on_shared =
-    List.filter
-      (fun (_, var) -> contains var shared_tag)
-      (bare_var_equals uplc 1)
-  in
-  let check_offset =
-    match on_shared with
-    | [ (offset, _) ] -> offset
-    | found ->
-        assert_failure
-          (Printf.sprintf
-             "f1/envelope keeps one Nothing test on the shared tag: found %d"
-             (List.length found))
-  in
-  let dispatch_tag = encode_token "redeemer_constr_tag" in
-  let dispatch_zero =
-    List.filter
-      (fun (_, var) -> contains var dispatch_tag)
-      (bare_var_equals uplc 0)
-  in
-  let dispatch_offset =
-    match dispatch_zero with
-    | [ (offset, _) ] -> offset
-    | found ->
-        assert_failure
-          (Printf.sprintf "f1/order/single claim dispatch: found %d"
-             (List.length found))
-  in
-  assert_bool "f1/envelope/nothing test sits before the redeemer dispatch"
-    (check_offset < dispatch_offset);
-  assert_bool "f2/order/single envelope guard recorded"
-    (contains uplc (encode_token "fc06.datum.constr"));
-  assert_bool "f2/order/no second envelope walk"
-    (not (contains uplc (encode_token "fc06.datum.reuse")))
+(* Deleted lane 88 r22: test_shared_nothing_prefix pinned the retired
+   older route's emitted UPLC (shared Maybe-tag comparison placement);
+   the older route no longer compiles, so the pin went with the route.
+   The F1 helpers (older_port_source, encode_token, bare_var_equals)
+   are removed with it. *)
 
 let suite =
   "fc06 datum envelope"
-  >::: [ "dual-invalid rejects by explicit check" >:: test_dual_invalid_explicit;
-         "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix
-       ]
+  >::: [ "dual-invalid rejects by explicit check" >:: test_dual_invalid_explicit ]
 
 let () = run_test_tt_main suite

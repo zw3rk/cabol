@@ -2,10 +2,9 @@
    set constants at the surface bridge. Action types and unknown/future
    nominal names refuse with exactly one located PASC-P5-E004 on the named
    type token — no SURFACE_OK and no pretty rewrite-as-scalar.
-   FAM-1 retirement (lane 88 r9): canonical-shaped sources retire at the
-   product route, so public compile pins located 1:1 [PASC-SURFACE-RETIRED]
-   naming the canonical v2 surface with artifacts=None instead of the old
-   code/message/span. *)
+   Lane 88 r22: every non-locked shape retires at the product route, so
+   public compile pins located 1:1 [PASC-SURFACE-RETIRED] with
+   artifacts=None instead of the old code/message/span. *)
 
 open OUnit2
 
@@ -72,9 +71,10 @@ let assert_bridge_e004 ~label ~type_name ~line err =
       assert_equal ~msg:(label ^ ": bridge end column") col_end
         p.S.end_pos.S.column
 
-(* r10 item 4: the source parses nowhere, so the product route reports
-   the precise PASC-P5-E004 (never the retired diagnostic). *)
-let assert_compile_precise_e004 ~label src =
+(* Lane 88 r22: a non-locked source refuses at [Pascard.compile_source]
+   with exactly the single located retirement diagnostic and no
+   artifact. *)
+let assert_source_retires ~label src =
   let out =
     try Cabol_pascard.Pascard.compile_source src
     with exn ->
@@ -83,14 +83,17 @@ let assert_compile_precise_e004 ~label src =
   in
   assert_equal ~msg:(label ^ ": artifacts=None") None
     out.Cabol_backend.Compile.artifacts;
-  let codes =
-    List.map
-      (fun (d : Cabol_backend.Diagnostic.t) -> d.Cabol_backend.Diagnostic.code)
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool
-    (label ^ ": compile carries PASC-P5-E004, got: " ^ String.concat ", " codes)
-    (List.mem "PASC-P5-E004" codes)
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+    (List.hd errors).Cabol_backend.Diagnostic.code
 
 let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
   (match B.of_v2_string ~filename src with
@@ -101,9 +104,9 @@ let assert_named_not_set_refusal ~label ~filename ~type_name ~line src =
            "%s: SURFACE_OK (named non-set must refuse at bridge); pretty=%S"
            label pretty)
   | Error err -> assert_bridge_e004 ~label ~type_name ~line err);
-  (* r10 item 4: public compile reports the precise E004 (the source
-     parses nowhere) instead of retiring. *)
-  assert_compile_precise_e004 ~label src
+  (* Lane 88 r22: the non-locked source retires at the product route
+     (was precise E004 while disarmed). *)
+  assert_source_retires ~label src
 
 let test_action_type_not_bounded_set _ =
   assert_named_not_set_refusal ~label:"RecoveryAction as set"

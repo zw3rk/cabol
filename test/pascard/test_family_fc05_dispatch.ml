@@ -584,9 +584,9 @@ let minting_ctx_policy ~policy ~entries ~input_refs =
          lovelace_need = 0;
        })
 
-(* r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostic (code + line + col) — never retired. *)
-let assert_precise_refusal ~label ~code ~line ~col src =
+(* Lane 88 r22: a non-locked source refuses at the product route with
+   exactly the single located retirement diagnostic and no artifact. *)
+let assert_source_retires ~label src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -596,29 +596,11 @@ let assert_precise_refusal ~label ~code ~line ~col src =
         d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool (label ^ ": reports an error") (errors <> []);
-  let matching =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        String.equal d.Cabol_backend.Diagnostic.code code)
-      errors
-  in
-  assert_bool
-    (label ^ ": missing " ^ code ^ " among "
-    ^ String.concat "; "
-        (List.map Cabol_backend.Diagnostic.to_string
-           out.Cabol_backend.Compile.diagnostics))
-    (matching <> []);
-  List.iter
-    (fun (d : Cabol_backend.Diagnostic.t) ->
-      match d.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": line") line
-            loc.Cabol_backend.Diagnostic.line_start;
-          assert_equal ~msg:(label ^ ": column") col
-            loc.Cabol_backend.Diagnostic.col_start)
-    matching
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+    (List.hd errors).Cabol_backend.Diagnostic.code
 
 let fc03_set_program quoted_member =
   Printf.sprintf
@@ -733,33 +715,28 @@ let test_fc04_exact_hex_public_route _ =
           (spending_ctx [ a1 ])))
 
 let test_quoted_keyhash_wrong_length_located _ =
-  (* r10 item 4: the malformed literal parses nowhere (E005 at 4:40) →
-     precise, not retired. *)
+  (* Lane 88 r22: the malformed older literal retires (was precise
+     E005 at 4:40 while disarmed). *)
   let bad = String.make 55 '0' in
-  assert_precise_refusal ~label:"pkh wrong length" ~code:"PASC-P5-E005"
-    ~line:4 ~col:40 (fc03_set_program bad)
+  assert_source_retires ~label:"pkh wrong length" (fc03_set_program bad)
 
 let test_quoted_keyhash_nonhex_located _ =
-  (* r10 item 4: the malformed literal parses nowhere (E005 at 4:40) →
-     precise, not retired. *)
+  (* Lane 88 r22: the malformed older literal retires (was precise
+     E005 at 4:40 while disarmed). *)
   let bad = String.make 55 '0' ^ "g" in
-  assert_precise_refusal ~label:"pkh nonhex" ~code:"PASC-P5-E005" ~line:4
-    ~col:40 (fc03_set_program bad)
+  assert_source_retires ~label:"pkh nonhex" (fc03_set_program bad)
 
 let test_quoted_txid_wrong_length_located _ =
-  (* r10 item 4: the malformed literal parses nowhere (E010 at 5:35) →
-     precise, not retired. *)
+  (* Lane 88 r22: the malformed older literal retires (was precise
+     E010 at 5:35 while disarmed). *)
   let bad = String.make 63 '1' in
-  assert_precise_refusal ~label:"txid wrong length" ~code:"PASC-P5-E010"
-    ~line:5 ~col:35
-    (fc04_authority_program bad)
+  assert_source_retires ~label:"txid wrong length" (fc04_authority_program bad)
 
 let test_quoted_txid_nonhex_located _ =
-  (* r10 item 4: the malformed literal parses nowhere (E010 at 5:35) →
-     precise, not retired. *)
+  (* Lane 88 r22: the malformed older literal retires (was precise
+     E010 at 5:35 while disarmed). *)
   let bad = String.make 63 '1' ^ "g" in
-  assert_precise_refusal ~label:"txid nonhex" ~code:"PASC-P5-E010" ~line:5
-    ~col:35 (fc04_authority_program bad)
+  assert_source_retires ~label:"txid nonhex" (fc04_authority_program bad)
 
 let suite =
   "family-fc05-dispatch" >:::

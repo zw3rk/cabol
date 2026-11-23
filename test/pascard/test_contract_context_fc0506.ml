@@ -476,28 +476,19 @@ end.
   (match out.Compile.artifacts with
   | None -> ()
   | Some _ -> assert_failure "reg: malformed case-arm source must not compile");
-  (* Retirement disarmed (lane 88 r10): the fail-closed PASC-P5-E019
-     refusal runs again — bare-accept case arms stay refused. *)
-  let refused =
-    List.find_opt
+  (* Lane 88 r22: the malformed older-route case-arm source retires
+     (was the fail-closed precise PASC-P5-E019 at 5:3 while disarmed) —
+     no artifact, exactly the single retirement diagnostic. *)
+  let errors =
+    List.filter
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Diagnostic.code = "PASC-P5-E019")
+        d.Diagnostic.severity = Diagnostic.Error)
       out.diagnostics
   in
-  (match refused with
-  | None ->
-      assert_failure
-        ("reg: expected the located PASC-P5-E019 refusal, got: "
-        ^ String.concat "; "
-            (List.map Diagnostic.to_string out.diagnostics))
-  | Some d -> (
-      match d.primary with
-      | None -> assert_failure "reg: refusal must be located"
-      | Some loc ->
-          assert_equal ~msg:"reg: refusal line" ~printer:string_of_int 5
-            loc.line_start;
-          assert_equal ~msg:"reg: refusal column" ~printer:string_of_int 3
-            loc.col_start));
+  assert_equal ~msg:"reg: exactly one Error" ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:"reg: the retirement diagnostic" ~printer:(fun s -> s)
+    "PASC-SURFACE-RETIRED" (List.hd errors).Diagnostic.code;
   (* Positive control: the shipped literal vault of the same skeleton still
      compiles. *)
   let vault = read_file (port_path "PASCARD_FC05_PORT"

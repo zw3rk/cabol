@@ -1517,12 +1517,14 @@ end.|}
 (* ------------------------------------------------------------------ *)
 
 (* ------------------------------------------------------------------ *)
-(* 15c. Twin 15 (lane 88 r10): narrowing parity (survey row 13). The *)
-(* older menhir `with...as...do` + let-bound predicates + `if not ... *)
-(* then reject` shape has a flattened locked twin: spending/datum     *)
-(* casts, an inlined `if not ... then reject`, and plain requires     *)
-(* (locked `:=` is cast-only, so the let-bound predicate inlines;     *)
-(* the dead `unused` let has no twin and no verdict effect).          *)
+(* 15c. Twin 15 (lane 88 r10 twin, r22 dispatch): narrowing parity   *)
+(* (survey row 13). The older menhir `with...as...do` + let-bound     *)
+(* predicates + `if not ... then reject` shape has a flattened locked *)
+(* twin: spending/datum casts, an inlined `if not ... then reject`,    *)
+(* and plain requires (locked `:=` is cast-only, so the let-bound      *)
+(* predicate inlines; the dead `unused` let has no twin and no        *)
+(* verdict effect). Lane 88 r22: the older shape retires at the       *)
+(* product route; the parity battery below is twin-off/twin-on.       *)
 (* ------------------------------------------------------------------ *)
 
 let narrow_key = String.make 28 'n'
@@ -1616,8 +1618,9 @@ begin
 end.|}
 
 (** The survey menhir shell (`with...as...do`) is not a canonical-v2
-    shell: the older program compiles through the singular product
-    route (the same entry the CLI binds), like the survey artifacts. *)
+    shell: the older program goes through the singular product route
+    (the same entry the CLI binds) — where lane 88 r22 retires it with
+    the single located retirement diagnostic and no artifact. *)
 let twin15c_compile_old ~opt src =
   match opt with
   | None -> Twin11_Pc.compile_source src
@@ -1626,11 +1629,21 @@ let twin15c_compile_old ~opt src =
 
 let test_twin15_narrow _ =
   let run_narrow ~label ~opt =
-    let old_arts =
-      twin11_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin15c_compile_old ~opt src)
-        twin15_old_narrow
+    (* Lane 88 r22: the older narrow program retires at the product
+       route — no artifact, exactly the single retirement diagnostic. *)
+    let old_outcome = twin15c_compile_old ~opt twin15_old_narrow in
+    assert_equal ~msg:"old: no artifacts" None
+      old_outcome.Cabol_backend.Compile.artifacts;
+    let old_errors =
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        old_outcome.Cabol_backend.Compile.diagnostics
     in
+    assert_equal ~msg:"old: exactly one Error" ~printer:string_of_int 1
+      (List.length old_errors);
+    assert_equal ~msg:"old: the retirement diagnostic"
+      ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+      (List.hd old_errors).Diag.code;
     let off_arts =
       twin11_arts ~label:"off" ~opt ~ledger:false twin11_compile_new
         twin15_new_narrow
@@ -1639,21 +1652,19 @@ let test_twin15_narrow _ =
       twin11_arts ~label:"on" ~opt ~ledger:true twin11_compile_new
         twin15_new_narrow
     in
+    let verdict ~what ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else
+        assert_failure
+          (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+    in
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
     let check ~what wants ctx =
-      let verdict ev =
-        if Eval.is_unit_success ev then `Accept
-        else if Eval.is_failure ev then `Reject
-        else
-          assert_failure
-            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
-      in
-      let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
-        (verdict (eval off_arts ctx));
+        (verdict ~what (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
-        (verdict (eval on_arts ctx))
+        (verdict ~what (eval on_arts ctx))
     in
     (* The c01 datum carries deadline 1000; the accept context sets a
        closed lower of 1000, the beneficiary key, and its signature. *)
@@ -1687,18 +1698,23 @@ let test_twin15_narrow _ =
             (set_datum_beneficiary narrow_key
                (ctx_with_lower 0 (Finite (5000, true)))) );
       ];
-    (* Lane 88 r12 (BL-1/B2): envelope rows on the narrow accept
-       context. The narrow twin stages the envelope (signer/starts
-       legs) while the menhir older route rejects a mistagged or
-       resized TxInfo (audit) — the checked twin is
-       stricter-by-envelope on arity; the Spending+datum cast gates
+    (* Lane 88 r22: envelope rows on the narrow accept context. The
+       narrow twin stages the envelope (signer/starts legs); the older
+       route has no verdicts (pinned retired above), so only the
+       twin-off/twin-on expectations apply — the checked twin stays
+       stricter-by-envelope on arity, and the Spending+datum cast gates
        ScriptInfo on every artifact. *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        assert_equal ~msg:("twin-off/" ^ name) ~printer:show off
+          (verdict ~what:("twin-off/" ^ name) (eval off_arts ctx));
+        assert_equal ~msg:("twin-on/" ^ name) ~printer:show on
+          (verdict ~what:("twin-on/" ^ name) (eval on_arts ctx)))
       (tp_cast_envelope_rows ~staged:true ~datum:true ~old_tag:`Reject
          ~old_ar:`Reject accept_ctx);
-    (* Cost cap on the accept path. *)
+    (* Cost on the accept path. Lane 88 r22: the older route has no
+       artifact, so the old-baseline cap is gone with it; both twin
+       costs are still measured and printed. *)
     let cost_of ~what arts =
       match
         Twin11_Env.cost_with_data
@@ -1711,19 +1727,11 @@ let test_twin15_narrow _ =
       | Twin11_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
     let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin15c-narrow %s accept: old=%s off=%s\n%!" label
-      (show old_cost) (show off_cost);
-    assert_bool
-      (Printf.sprintf "twin15c-narrow %s: twin CPU %d <= old CPU %d" label
-         (fst off_cost) (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin15c-narrow %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin15c-narrow %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_narrow ~label:"default" ~opt:None;
   run_narrow ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)

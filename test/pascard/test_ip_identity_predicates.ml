@@ -1075,8 +1075,10 @@ let with_redeemer_bytes bytes ctx =
   | _ -> assert_failure "ip15d: ScriptContext not Constr"
 
 (** The survey menhir shell (`redeemer key: bytes`) is not a
-    canonical-v2 shell: the older program compiles through the
-    singular product route (the same entry the CLI binds). *)
+    canonical-v2 shell: the older program goes through the singular
+    product route (the same entry the CLI binds) — where lane 88 r22
+    retires it with the single located retirement diagnostic and no
+    artifact. *)
 let twin15d_compile_old ~opt src =
   match opt with
   | None -> Twin9_Pc.compile_source src
@@ -1117,11 +1119,21 @@ let test_twin15_rekey _ =
   let short_key = "abc" in
   let narrow19 = String.make 19 'q' in
   let run_rekey ~label ~opt =
-    let old_arts =
-      twin9_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin15d_compile_old ~opt src)
-        twin15d_old_rekey
+    (* Lane 88 r22: the older rekey program retires at the product
+       route — no artifact, exactly the single retirement diagnostic. *)
+    let old_outcome = twin15d_compile_old ~opt twin15d_old_rekey in
+    assert_equal ~msg:"old: no artifacts" None
+      old_outcome.Cabol_backend.Compile.artifacts;
+    let old_errors =
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        old_outcome.Cabol_backend.Compile.diagnostics
     in
+    assert_equal ~msg:"old: exactly one Error" ~printer:string_of_int 1
+      (List.length old_errors);
+    assert_equal ~msg:"old: the retirement diagnostic"
+      ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+      (List.hd old_errors).Diag.code;
     let off_arts =
       twin9_arts ~label:"off" ~opt ~ledger:false twin9_compile_new
         twin15d_new_rekey
@@ -1130,21 +1142,19 @@ let test_twin15_rekey _ =
       twin9_arts ~label:"on" ~opt ~ledger:true twin9_compile_new
         twin15d_new_rekey
     in
+    let verdict ~what ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else
+        assert_failure
+          (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+    in
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
     let check ~what wants ctx =
-      let verdict ev =
-        if Eval.is_unit_success ev then `Accept
-        else if Eval.is_failure ev then `Reject
-        else
-          assert_failure
-            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
-      in
-      let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
-        (verdict (eval off_arts ctx));
+        (verdict ~what (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
-        (verdict (eval on_arts ctx))
+        (verdict ~what (eval on_arts ctx))
     in
     let ctx_with redeemer signatories =
       Fix.to_script_context_data ~signatories
@@ -1173,30 +1183,33 @@ let test_twin15_rekey _ =
       ];
     (* FAM-2 strictness (twin-9 quoted-row precedent): a listed
        non-28-byte key authorizes off-product but the ledger-context
-       checks refuse it on-product; the older route has no such check.
-       Pinned per-route, not agreed. *)
-    let narrow_ctx = ctx_with narrow19 [ narrow19 ] in
-    let verdict ev =
-      if Eval.is_unit_success ev then `Accept
-      else if Eval.is_failure ev then `Reject
-      else assert_failure "non28: unsupported outcome"
-    in
-    let show = function `Accept -> "accept" | `Reject -> "reject" in
-    assert_equal ~msg:"older/non28" ~printer:show `Accept
-      (verdict (eval old_arts narrow_ctx));
-    assert_equal ~msg:"twin-off/non28" ~printer:show `Accept
-      (verdict (eval off_arts narrow_ctx));
-    assert_equal ~msg:"twin-on/non28" ~printer:show `Reject
-      (verdict (eval on_arts narrow_ctx));
+       checks refuse it on-product. Lane 88 r22: the older route
+       retires (pinned above), so only the twin legs pin per-route
+       verdicts here. *)
+    (let narrow_ctx = ctx_with narrow19 [ narrow19 ] in
+     let verdict ev =
+       if Eval.is_unit_success ev then `Accept
+       else if Eval.is_failure ev then `Reject
+       else assert_failure "non28: unsupported outcome"
+     in
+     let show = function `Accept -> "accept" | `Reject -> "reject" in
+     assert_equal ~msg:"twin-off/non28" ~printer:show `Accept
+       (verdict (eval off_arts narrow_ctx));
+     assert_equal ~msg:"twin-on/non28" ~printer:show `Reject
+       (verdict (eval on_arts narrow_ctx)));
     (* Cost cap on the accept path. *)
     let accept_ctx = ctx_with own_ascii [ own_ascii ] in
-    (* Lane 88 r13 (ADDENDUM 8(1), audit): envelope rows on the
-       rekey accept shape (twin-only Spending-cast signer twin; the
-       cast gates ScriptInfo exactly like the older Spending
-       program). *)
+    (* Lane 88 r22: envelope rows on the rekey accept shape
+       (twin-only Spending-cast signer twin; the cast gates ScriptInfo
+       exactly like the retired older Spending program — whose
+       verdicts are pinned retired above, so only the twin-off/twin-on
+       expectations apply). *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        ip_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        assert_equal ~msg:("twin-off/" ^ name) ~printer:show off
+          (verdict ~what:("twin-off/" ^ name) (eval off_arts ctx));
+        assert_equal ~msg:("twin-on/" ^ name) ~printer:show on
+          (verdict ~what:("twin-on/" ^ name) (eval on_arts ctx)))
       (ip_cast_signer_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
@@ -1209,19 +1222,14 @@ let test_twin15_rekey _ =
       | Twin9_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the
+       old-baseline cap is gone with it; both twin costs are still
+       measured and printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin15d-rekey %s accept: old=%s off=%s\n%!" label
-      (show old_cost) (show off_cost);
-    assert_bool
-      (Printf.sprintf "twin15d-rekey %s: twin CPU %d <= old CPU %d" label
-         (fst off_cost) (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin15d-rekey %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin15d-rekey %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_rekey ~label:"default" ~opt:None;
   run_rekey ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
