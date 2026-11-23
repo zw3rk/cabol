@@ -501,7 +501,24 @@ entries stay located rejects. Key slots (`SignedBy` signer,
 redeemer field, the whole redeemer); a quoted string is refused with
 located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
 Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
-value level (fail-closed), never a forgery vector. A program that uses
+value level (fail-closed), never a forgery vector. The authority-txid
+slot (`AuthoritySpent` second operand; user decision 2026-11-23,
+ADDENDUM 12 (8)) is an allow-list by origin: a quoted 64-hex literal
+(decoded to 32 bytes; upper/mixed case accepted) or a 32-byte declared
+constant; any other compile-time-known byte value — a quoted literal
+of another width, a 64-character non-hex string, a 28-byte key const —
+refuses located `[PASC-EP-E015]`, through direct requires, routine
+substitution, `if` branches, `case` arms and `not`/`and`/`or`, at
+default and `-O1`. Ledger reads, script parameters, integers, unbound
+names and calls keep the existing `[PASC-EP-E008]` (the lowering bakes
+static bytes only). Real compiler output (exit 1, no artifact):
+
+```
+authority_txid_short.pascard:10:38: error: [PASC-EP-E015] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters
+authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must be exactly 64 hexadecimal characters (32 bytes): declared constant 'ben' holds 28 bytes (a PaymentKeyHash key), not a 32-byte TxId
+```
+
+A program that uses
 a purpose-gated leg without a purpose cast is a located compile
 error (`PASC-EP-E008`): any purpose cast satisfies the requirement. The
 ADDENDUM 6(3) legs (`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`,

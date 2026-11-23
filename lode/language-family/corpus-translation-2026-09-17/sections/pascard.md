@@ -1267,6 +1267,35 @@ the purpose line dropped) refuse `PASC-E2330` at the leg; a short
 source TxId (`AuthoritySpent("abc123", 0)`) refuses `PASC-P5-E010` at
 the literal — both recorded, never written around.
 
+### PAS-11 (amended — locked EP txid allow-list; lane 88 r21, user decision 2026-11-23 ADDENDUM 12 (8))
+
+On the locked EP surface the `AuthoritySpent` TxId slot
+(`src/pascard/ep_check.ml:2044`, `decode_authority_txid :800`) is an
+allow-list by origin: a quoted 64-hex literal (decoded to 32 bytes;
+upper/mixed case accepted) or a 32-byte declared constant. Any other
+compile-time-known byte value — a quoted literal of another width, a
+64-character non-hex string, a 28-byte `PaymentKeyHash` key const —
+refuses located `PASC-EP-E015` (wording modelled on Karda's
+KARD-E2823), through direct requires, routine substitution, `if`
+branches, `case` arms and `not`/`and`/`or`, at default and `-O1`: a
+dead check can no longer compile. Ledger reads, script parameters,
+integers, unbound names and calls keep the existing `PASC-EP-E008`
+(the lowering bakes static bytes only).
+
+**DO** — spell the pinned input with the source's 32-byte TxId as 64
+hex (`require(AuthoritySpent(ctx.TxInfo, '<64-hex>', 0));`); a short
+source TxId stays refused (CU-201 `'abc123'`), never padded.
+
+**DON'T** — pad or fabricate the TxId to satisfy the decode, and never
+read a short literal as raw bytes: the pre-r21 raw passthrough is gone.
+
+Real compiler output (exit 1, no artifact):
+
+```
+authority_txid_short.pascard:10:38: error: [PASC-EP-E015] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters
+authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must be exactly 64 hexadecimal characters (32 bytes): declared constant 'ben' holds 28 bytes (a PaymentKeyHash key), not a 32-byte TxId
+```
+
 residual-closure R3 wave-2 lane XP (2026-10-08), reviewed ACCEPT, merged; PAS-25 as drafted, with the reviewer's application-time correction folded into the applied text: kind spellings resolve case-insensitively (both sides lowercased, `gov_boundary.ml:125-131`), so the "exact spellings" claims state the case-insensitive law.
 
 ### PAS-25 — Governance boundaries: certifying, voting, proposing (sanctioned forms; kind spellings resolve case-insensitively)
