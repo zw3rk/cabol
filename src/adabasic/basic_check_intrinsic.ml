@@ -37,6 +37,42 @@ let transaction_redeemer_message_type = "ABAS-E2243"
 let transaction_authority_spent_arity = "ABAS-E2244"
 let transaction_authority_spent_txid_type = "ABAS-E2245"
 let transaction_authority_spent_index_type = "ABAS-E2246"
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule): every txid
+   comparison or membership accepts only a 64-hex literal (decoded to
+   32 bytes), a txid-typed declared constant or script parameter, or a
+   value read from the ledger context. Any other compile-time-known
+   byte value is this located refusal. Wording modelled on Karda's
+   KARD-E2823. Shared with basic_check.ml, which gates the equality
+   slot, TxId call arguments and TxId RETURNs. *)
+let txid_slot_code = "ABAS-E2317"
+let txid_slot_suffix =
+  "a txid slot takes a 64-hex literal (32 bytes), a declared TxId \
+   constant or script parameter, or a value read from the ledger context"
+let txid_slot_literal_message hex =
+  if String.length hex <> 64 then
+    Printf.sprintf
+      "quoted TxId must be exactly 64 hexadecimal characters (32 bytes), \
+       got %d characters"
+      (String.length hex)
+  else "quoted TxId must contain only hexadecimal characters"
+let txid_slot_bytes_message name bytes =
+  Printf.sprintf "%s holds %d known bytes, not a decoded 32-byte TxId; %s"
+    name bytes txid_slot_suffix
+let txid_slot_key_message name =
+  Printf.sprintf
+    "%s holds a 28-byte PaymentKeyHash, not a 32-byte TxId; %s" name
+    txid_slot_suffix
+let txid_slot_inline_key_message =
+  Printf.sprintf
+    "a PaymentKeyHash value is 28 bytes, not a 32-byte TxId; %s"
+    txid_slot_suffix
+let txid_slot_call_bytes_message bytes =
+  Printf.sprintf
+    "a helper returns %d known bytes, not a decoded 32-byte TxId; %s" bytes
+    txid_slot_suffix
+let txid_slot_anonymous_bytes_message bytes =
+  Printf.sprintf
+    "%d known bytes, not a decoded 32-byte TxId; %s" bytes txid_slot_suffix
 let transaction_mints_exactly_one_arity = "ABAS-E2247"
 let sha2_256_eq_arity = "ABAS-E2249"
 let sha2_256_eq_preimage_type = "ABAS-E2250"
@@ -1576,20 +1612,54 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
           "TRANSACTION_REDEEMER_MESSAGE expects exactly 1 argument"
   else if is_transaction_authority_spent callee then
     match arguments with
-    | [ tx_id_source; index_source ] ->
-        (match check tx_id_source, check index_source with
-         | Error error, _ | _, Error error -> Error error
-         | Ok tx_id, Ok _index when tx_id.Core.typ <> Core.TxId ->
-             error_at tx_id_source.span transaction_authority_spent_txid_type
-               "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
-         | Ok _tx_id, Ok index when index.Core.typ <> Core.Integer ->
-             error_at index_source.span transaction_authority_spent_index_type
-               "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
-         | Ok tx_id, Ok index ->
-             Ok
-               ({ Core.node =
-                    Core.Transaction_authority_spent { tx_id; index };
-                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | [ tx_id_source; index_source ] -> (
+        (* Lane 99 r18 (ADDENDUM 12(8)): a quoted literal in the
+           authority/spent-ref txid slot. A 64-hex literal decodes to the
+           32-byte TxId (origin (i)); any other quoted literal is the
+           located ABAS-E2317 refusal. Non-literal sources keep the
+           existing path below. *)
+        let rec unwrap_string (source : Syntax_ast.expr) =
+          match source.node with
+          | String hex -> Some hex
+          | Parenthesized inner -> unwrap_string inner
+          | _ -> None
+        in
+        match unwrap_string tx_id_source with
+        | Some hex -> (
+            match check index_source with
+            | Error error -> Error error
+            | Ok index when index.Core.typ <> Core.Integer ->
+                error_at index_source.span transaction_authority_spent_index_type
+                  "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
+            | Ok index -> (
+                match Cabol_backend.Residual_line_dsl.decode_hex hex with
+                | Some bytes when Bytes.length bytes = 32 ->
+                    let tx_id =
+                      { Core.node = Core.Bytes_literal bytes; typ = Core.TxId;
+                        span = tx_id_source.span }
+                    in
+                    Ok
+                      ({ Core.node =
+                           Core.Transaction_authority_spent { tx_id; index };
+                         typ = Core.Boolean; span = source.span } : Core.expr)
+                | _ ->
+                    error_at tx_id_source.span txid_slot_code
+                      (txid_slot_literal_message hex)))
+        | None -> (
+            match check tx_id_source, check index_source with
+            | Error error, _ | _, Error error -> Error error
+            | Ok tx_id, Ok _index when tx_id.Core.typ <> Core.TxId ->
+                error_at tx_id_source.span transaction_authority_spent_txid_type
+                  "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
+            | Ok _tx_id, Ok index when index.Core.typ <> Core.Integer ->
+                error_at index_source.span
+                  transaction_authority_spent_index_type
+                  "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
+            | Ok tx_id, Ok index ->
+                Ok
+                  ({ Core.node =
+                       Core.Transaction_authority_spent { tx_id; index };
+                     typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span transaction_authority_spent_arity
           "TRANSACTION_AUTHORITY_SPENT expects exactly 2 arguments"

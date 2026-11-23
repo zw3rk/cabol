@@ -182,7 +182,7 @@ let expr typ node : Basic_core.expr = { Basic_core.node; typ; span }
 let statement id node : Basic_core.statement = { id; span; node }
 
 let binding name typ kind : Basic_core.binding =
-  { declared_name = name; typ; kind; span }
+  { declared_name = name; typ; kind; span; origin = Basic_core.Origin_dynamic }
 
 let signer_contract expression =
   let declaration =

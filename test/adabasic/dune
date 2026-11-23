@@ -1024,6 +1024,17 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (deps ../../src/adabasic/adabasic_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.abas))
 
+; Lane 99 r18 (ADDENDUM 12(8)): the family-wide txid slot rule on the
+; forward surface (ABAS-E2317 allow-list gate + 64-hex literal accept).
+(test
+ (name test_r18_txid_slot)
+ (modules test_r18_txid_slot)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Lane 89 r2 (FAM-1 parity): forward CONTRACT redeemer/script-field views.
 (test
  (name test_cap_forward_views)

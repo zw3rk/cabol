@@ -133,11 +133,24 @@ type binding_kind =
   | Const
   | Loop_variable
 
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule): the
+   compile-time provenance of a bound value, for the allow-list gate at
+   every txid comparison slot. Only [Known_bytes]/[Known_key] mark a value
+   the slot must refuse with ABAS-E2317; every other origin is either an
+   allowed txid origin (gated 64-hex const, txid param, ledger read) or a
+   dynamic value the existing diagnostics keep. The lowering ignores this
+   field. *)
+type binding_origin =
+  | Origin_dynamic
+  | Origin_known_bytes of int
+  | Origin_known_key
+
 type binding = {
   declared_name : string;
   typ : typ;
   kind : binding_kind;
   span : Syntax.span;
+  origin : binding_origin;
 }
 
 type function_parameter = {
@@ -151,6 +164,10 @@ type function_signature = {
   parameters : function_parameter list;
   return_type : typ;
   span : Syntax.span;
+  (* Lane 99 r18: the compile-time provenance of the RETURN value, so a
+     known byte literal laundered through a helper still reaches the
+     txid slot gate (ABAS-E2317). The lowering ignores this field. *)
+  return_origin : binding_origin;
 }
 
 type unary_operator =

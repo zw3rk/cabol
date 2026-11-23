@@ -14,8 +14,49 @@ let error_at span code message = Error { code; message; span }
 let parse_type resolver (name : Syntax_ast.type_name) =
   Basic_type_check.resolve_ordinary_type resolver name
 
+(* Lane 99 r18 (ADDENDUM 12(8)): the compile-time provenance of each
+   FUNCTION's RETURN value, so a known byte literal laundered through a
+   helper still reaches the txid slot gate. Computed from RETURN sources
+   alone (no checking): a literal is known, a name in a helper body can
+   only be a parameter (dynamic), a call resolves to the callee's origin
+   (a cycle, refused later as recursive, resolves dynamic here). *)
+let compute_return_origins
+    (declarations : Syntax_ast.function_declaration list) =
+  let returns =
+    List.fold_left
+      (fun acc (declaration : Syntax_ast.function_declaration) ->
+        String_map.add (key declaration.name.spelling)
+          declaration.return_expression acc)
+      String_map.empty declarations
+  in
+  let rec origin_of seen (source : Syntax_ast.expr) =
+    match source.node with
+    | String value ->
+        Basic_core.Origin_known_bytes (String.length value)
+    | Call (callee, _) when String.equal (key callee.spelling) "paymentkeyhash" ->
+        Basic_core.Origin_known_key
+    | Call (callee, _) -> (
+        let callee_key = key callee.spelling in
+        if String_set.mem callee_key seen then Basic_core.Origin_dynamic
+        else
+          match String_map.find_opt callee_key returns with
+          | None -> Basic_core.Origin_dynamic
+          | Some body ->
+              origin_of (String_set.add callee_key seen) body)
+    | Parenthesized inner -> origin_of seen inner
+    | _ -> Basic_core.Origin_dynamic
+  in
+  String_map.mapi
+    (fun name body -> origin_of (String_set.singleton name) body)
+    returns
+
 let collect_function_signatures resolver ~envelope_name ~type_names
     ~validator_names ~builtin_type_names functions =
+  let return_origins = compute_return_origins functions in
+  let return_origin_of name_key =
+    Option.value ~default:Basic_core.Origin_dynamic
+      (String_map.find_opt name_key return_origins)
+  in
   let rec parameter_signatures seen reversed = function
     | [] -> Ok (List.rev reversed)
     | (parameter : Syntax_ast.function_parameter) :: rest ->
@@ -65,7 +106,8 @@ let collect_function_signatures resolver ~envelope_name ~type_names
                 | Ok return_type ->
                     let signature =
                       { Basic_core.name = declaration.name.spelling;
-                        parameters; return_type; span = declaration.span }
+                        parameters; return_type; span = declaration.span;
+                        return_origin = return_origin_of name_key }
                     in
                     loop (String_set.add name_key seen)
                       (String_map.add name_key signature signatures)

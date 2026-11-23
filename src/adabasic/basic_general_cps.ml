@@ -138,7 +138,7 @@ let make_reader taken base (sample : Core.expr) =
   let declared_name = pick_name taken base in
   ( String_set.add (key declared_name) taken,
     { Core.declared_name; typ = sample.Core.typ; kind = Core.Parameter;
-      span = sample.Core.span } )
+      span = sample.Core.span; origin = Core.Origin_dynamic } )
 
 (* Rewrite one body: splice DATUM blocks, point context reads at the
    generated reader names, and record which decoders must run. Raises
