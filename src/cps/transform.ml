@@ -2153,8 +2153,12 @@ type size_bound = {
     (COBOL PICTURE scaling: [PP9] and [P(2)9] hold values below 1),
     so the whole intpart is fractional and contributes zero integer
     positions. With V the point is explicit and the positional count
-    below stands. *)
+    below stands.
+    Lane 86 r24 (review r22 B1): the caller expands repeats and
+    splits the picture at V (or at the editing decimal point [.]);
+    floating insertion runs contribute via [Transform_perf.pic_float_digits]. *)
 let size_int_digits ~has_v intpart =
+  let intpart = Transform_perf.pic_expand_repeats intpart in
   let n = String.length intpart in
   let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
   let first_dig = ref n in
@@ -2220,6 +2224,9 @@ let size_int_digits ~has_v intpart =
       else scan (i + 1) acc
   in
   let digits = scan 0 0 in
+  (* Lane 86 r24 (review r22 B1): floating insertion runs stand in
+     for digits alongside the 9/Z/* and P positions. *)
+  let digits = digits + Transform_perf.pic_float_digits intpart in
   if !last_dig < 0 then digits
   else
     let rec count_p i pacc =
@@ -2250,8 +2257,11 @@ let size_int_digits ~has_v intpart =
     part: P positions after the last digit (a repeat counts its P,
     e.g. [P(2)] is two). Mirrors the trailing loop of
     [size_int_digits] above, so [size_digits - trailing] is the digit
-    count that receives digits. *)
+    count that receives digits.
+    Lane 86 r24 (review r22 B1): repeats are expanded first (see
+    [Transform_perf.pic_expand_repeats]), so [P(2)] arrives as [PP]. *)
 let size_trailing_p intpart =
+  let intpart = Transform_perf.pic_expand_repeats intpart in
   let n = String.length intpart in
   let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
   let last_dig = ref (-1) in
@@ -2292,25 +2302,59 @@ let int_pow10 n =
   let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
   go n 1
 
-(** Lane 86 r3 (review r2 F1): the integer capacity of a numeric
-    picture string: [Some bound] for 9-bearing pictures without X/A
-    (P scaling via [size_int_digits]), [None] otherwise. Shared by
-    the receiver check ([size_bound_of_dest]) and the with-clause
-    group conversion (member pictures). *)
+(** Lane 86 r24 (review r22 B1/B2): the integer capacity of a
+    numeric picture string, from the full COBOL picture-editing
+    rules (user decision 2026-11-13): [Some bound] for pictures
+    without X/A that carry at least one digit position, [None]
+    otherwise. Digit positions are the [9]/[Z]/[*] positions plus
+    the floating insertion strings ([$$$], [---], [+++], each
+    counting its positions minus one); [B], [0], [/] and [,] are
+    insertion characters, not digits. The integer part ends at [V],
+    or — for numeric-edited pictures — at the editing decimal point
+    [.], so [ZZ9.99] has three integer digits. A picture is signed
+    when it carries [S], a [-]/[+] sign symbol, or the [CR]/[DB]
+    debit symbols (all of which make a negative result fit, as in
+    COBOL); anything else is unsigned, so a negative result is a
+    size error per the 2026-11-13 decision. Shared by the receiver
+    check ([size_bound_of_dest]) and the with-clause group
+    conversion (member pictures). *)
+let size_has_sub sub s =
+  let ls = String.length s and ln = String.length sub in
+  let rec go i =
+    if i + ln > ls then false
+    else if String.sub s i ln = sub then true
+    else go (i + 1)
+  in
+  ln > 0 && go 0
+
 let size_bound_of_pic pic =
   let upper = String.uppercase_ascii pic in
   let has c = String.contains upper c in
-  if (not (has '9')) || has 'X' || has 'A' then None
+  if has 'X' || has 'A' then None
+  else if not (Transform_perf.pic_has_digit_positions upper) then
+    (* A picture with no digit position at all carries no numeric
+       capacity: no bound (a checked statement into it is refused by
+       the B2 rule). The test runs on the whole picture, so a
+       fraction-only picture ([.99]) still gets its zero-digit
+       bound: 0 fits and every nonzero value is a size error. *)
+    None
   else
-    let has_v, intpart =
-      match String.index_opt upper 'V' with
-      | Some i -> (true, String.sub upper 0 i)
-      | None -> (false, upper)
+    let v_at = String.index_opt upper 'V' in
+    let has_v = Option.is_some v_at in
+    let intpart =
+      match v_at with
+      | Some i -> String.sub upper 0 i
+      | None -> (
+          match String.index_opt upper '.' with
+          | Some i -> String.sub upper 0 i
+          | None -> upper)
     in
+    let intpart = Transform_perf.pic_expand_repeats intpart in
     Some
       {
         size_digits = size_int_digits ~has_v intpart;
-        size_signed = has 'S';
+        size_signed = has 'S' || has '-' || has '+' || size_has_sub "CR" upper
+          || size_has_sub "DB" upper;
         size_tp = size_trailing_p intpart;
       }
 
@@ -3044,7 +3088,72 @@ let lane86_guarded_zero_test ctx ztest on_zero rest =
     TLet (ck, ztest, TIf (mk_var ck, on_zero, rest))
   else TIf (ztest, on_zero, rest)
 
-let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
+(** Lane 86 r24 (review r22 B2): describe the declared shape of a
+    receiving name for the unresolvable-bound refusal: its PIC, its
+    USAGE DATA kind, its group membership, or the lack of a
+    declaration — the same scope ([working_storage], then linkage)
+    as [size_bound_of_dest], so the description and the bound agree
+    on what the name denotes. *)
+let size_describe_dest ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    match entries with
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription d when same d.name -> Some d
+        | DataDescription d -> (
+            match scan d.subordinates with
+            | Some _ as found -> found
+            | None -> scan rest)
+        | ConditionName _ -> scan rest)
+  in
+  let found =
+    match scan ctx.working_storage_entries with
+    | Some _ as f -> f
+    | None ->
+        List.find_map
+          (fun (_, _, entries) -> scan entries)
+          ctx.linkage_records
+  in
+  match found with
+  | None -> Printf.sprintf "undeclared name %s" name
+  | Some d -> (
+      match d.usage with
+      | Some Data -> Printf.sprintf "USAGE DATA item %s" d.name
+      | _ -> (
+          match d.picture with
+          | None -> Printf.sprintf "group item %s (no PIC)" d.name
+          | Some pic -> Printf.sprintf "%s (declared PIC %s)" d.name pic))
+
+(** Lane 86 r24 (review r22 B2): refuse a checked statement whose
+    receiver has no derivable numeric bound. Silently dropping the
+    ON body is release-blocking (ADDENDUM 12(1)), so when no bound
+    can be derived the statement is refused with a located error
+    naming the receiver and its declared shape — never lowered
+    through the historical path. *)
+let lane86_refuse_unbounded_receiver ctx statement name =
+  Error.raise_located !Utils.current_stmt_loc
+    (Printf.sprintf
+       "error: [CBL-86] %s with ON SIZE ERROR has no numeric bound for \
+        receiver %s; the ON SIZE ERROR body must never be silently \
+        dropped, so the statement is refused. Give the receiver a \
+        numeric PIC or remove the SIZE ERROR clause."
+       statement (size_describe_dest ctx name))
+
+let rec wrap_size_error_handlers ctx body not_on_size_error on_size_error =
+  (* Lane 86 r24 (review r22 B2): the historical lowering never runs
+     an ON body. Every checked statement with an unresolvable bound
+     is refused in the size plan instead, so reaching this wrapper
+     with an ON body present would silently drop the clause — fail
+     loudly rather than miscompile. *)
+  (match on_size_error with
+  | Some _ ->
+      Error.raise_located !Utils.current_stmt_loc
+        "error: [CBL-86] internal error: ON SIZE ERROR body reached the \
+         historical lowering; the checked statement should have been \
+         refused instead."
+  | None -> ());
   match not_on_size_error with
   | Some stmts ->
       (* Sequence: execute main body, then NOT ON SIZE ERROR handler *)
@@ -3075,12 +3184,16 @@ and size_finish_checked ctx entry s_on s_not =
     lowering); core diagnostics keep firing from the same lowering —
     only multi-error precedence can differ, which no tracked test
     pins. *)
-and single_size_plan ctx name on_size_error not_on_size_error =
+and single_size_plan ctx ~statement name on_size_error not_on_size_error =
   match on_size_error, not_on_size_error with
   | None, None -> None
   | _ -> (
+      (* Lane 86 r24 (review r22 B2): a checked statement whose
+         receiver has no derivable bound is refused — falling back
+         to the historical lowering would silently drop the ON
+         body. *)
       match size_bound_of_dest ctx name with
-      | None -> None
+      | None -> lane86_refuse_unbounded_receiver ctx statement name
       | Some bound ->
           let entry = Transform_context.lane76_snapshot_repr ctx in
           let on_body =
@@ -3886,7 +3999,7 @@ and transform_stmt_body ctx stmt =
       let size_plan =
         match size_dest_name dest with
         | None -> None
-        | Some name -> single_size_plan ctx name on_size_error not_on_size_error
+        | Some name -> single_size_plan ctx ~statement:"ADD" name on_size_error not_on_size_error
       in
       (* Lane 86 r3 (review r2 F7): incoming operand representations
          for the checked scalar unwrap, captured before the arm body
@@ -4237,7 +4350,7 @@ and transform_stmt_body ctx stmt =
       let size_plan =
         match size_dest_name dest with
         | None -> None
-        | Some name -> single_size_plan ctx name on_size_error not_on_size_error
+        | Some name -> single_size_plan ctx ~statement:"SUBTRACT" name on_size_error not_on_size_error
       in
       (* Lane 86 r3 (review r2 F7): incoming operand representations
          for the checked scalar unwrap, captured before the arm body
@@ -4602,7 +4715,14 @@ and transform_stmt_body ctx stmt =
         | _ ->
             let bounds = List.map (size_bound_of_dest ctx) (dest :: extra_dests) in
             if List.for_all Option.is_none bounds
-               && size_divisors [] expr = [] then None
+               && size_divisors [] expr = [] then
+              (* Lane 86 r24 (review r22 B2): no derivable bound on
+                 any receiver and no divisor guard to run — the
+                 historical lowering would silently drop the ON body,
+                 so the checked statement is refused instead. A
+                 zero divisor keeps the guards-only plan (the ON
+                 body runs on divide-by-zero). *)
+              lane86_refuse_unbounded_receiver ctx "COMPUTE" dest
             else
               (* Lane 86 r2 (review r1 B5): no PIC-bounded receiver
                  exempts the capacity comparison, but a zero divisor
