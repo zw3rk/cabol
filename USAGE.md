@@ -562,27 +562,37 @@ older route's `PASC-E2502`).
   locked module form is Karda's one forward surface. The txid slot
   (the spent inputs' txids and the script's own TxOutRef txid — read
   positionally, via `cast[PlutusV3.TxOutRef; ...]`, or via
-  `PlutusV3.TxOutRef $ ...`) is an
-  allow-list by origin (ADDENDUM 12 (8), user decisions 2026-11-23;
-  closed over every route lane 90 r25 — direct `=`/`<>` in either
-  order, the `in` needle and any haystack element, bound names, helper
-  arguments at any nesting depth, dispatch arms including nested
-  dispatch and helpers called from arms, computed slices/concats/
-  sha256/`first` of known bytes): only (i) a 64-hex literal (decoded
-  to 32 bytes — directly, bound, as a `first` head, or as an `in`
-  element) or (iii) a value read from the ledger context (some
-  ledger/datum/redeemer leaf) is accepted; (ii) a txid-typed declared
-  constant or script parameter has no Karda spelling today. Any other
-  compile-time-known byte value is a located `KARD-E2823` (a quoted
-  literal of another width keeps `quoted authority TxId must be exactly
-  64 hexadecimal characters (32 bytes), got 6 characters`, e.g.
-  `"abc123"`; a 28-byte 0x key gives `a payment-key literal (0x followed
-  by 56 hex characters, 28 bytes) is not a transaction id: the txid
-  slot accepts only a 64-hex literal (32 bytes) or a value read from
-  the ledger context (Karda has no txid-typed constant or
-  script-parameter spelling)`; a concat of known bytes gives
-  `a compile-time-known bytes[`concat] result (3 bytes) is not a
-  transaction id: ...` with the same tail).
+  `PlutusV3.TxOutRef $ ...`) is a strict allow-list by origin
+  (ADDENDUM 12 (8), user decisions 2026-11-23; closed over every route
+  lane 90 r27 — direct `=`/`<>` in either order, the `in` needle
+  and every haystack element, bound names, helper arguments at any
+  nesting depth, dispatch arms including nested dispatch and helpers
+  called from arms, and every alias of the own txid behind `first[[o]]`,
+  `[first[l]]` or `concat(o;"")`): a comparison or membership is a
+  txid comparison when either side, or any haystack element, derives
+  from a txid source through ANY operation or binding, and then EACH
+  side must be exactly (i) a 64-hex literal (decoded to 32 bytes —
+  directly, bound, as a `first` head, or as an `in` element) or
+  (iii) a ledger read path (a ledger, datum or redeemer cell reached
+  only by bindings, field projections, indexing, first/element
+  selection and casts). There is no (ii): a txid-typed declared
+  constant or script parameter has no Karda spelling today. Anything
+  else refuses located `KARD-E2823`, including computed bytes with
+  ledger leaves and computed forms of the own txid (real output: a
+  short literal keeps `KARD-E2823 line 5, column 27-line 5, column 28:
+  quoted authority TxId must be exactly 64 hexadecimal characters
+  (32 bytes), got 6 characters`; a 28-byte 0x key gives `KARD-E2823
+  line 3, column 28-line 3, column 29: a payment-key literal (0x
+  followed by 56 hex characters, 28 bytes) is not a transaction id: a
+  txid comparison takes a 64-hex literal (32 bytes) or a value read
+  from the ledger (Karda has no txid-typed constant or
+  script-parameter spelling); computed bytes (concat, slice, sha256,
+  arithmetic-dependent widths) are not allowed`; a zero-width-slice mix
+  gives the same tail after `a compile-time-known value is not a
+  transaction id`). A `$` cast over a datum or redeemer subject keeps
+  the `Just` unwrap, exactly as on BASE (`PlutusV3.TxOutRef $ s`datum`
+  with datum `Just(TxOutRef(T,7))` accepts); only the spending outref
+  (`PlutusV3.TxOutRef $ sp`txOutRef`) casts the ledger cell directly.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared

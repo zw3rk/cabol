@@ -1958,6 +1958,42 @@ diagnostics.
   the unused-`r` program accepts on every txid, `r`id` against the
   input txid accepts exactly on match, a short literal refuses located
   `KARD-E2823`, a 64-hex literal decodes.
+  **Lane 90 r27 (review r25 REVISE B1-B4, 2026-11-24; closes the
+  gameable leaf test):** the controller's strict reading of ADDENDUM
+  12(8) replaces `txid_has_ledger_leaf` with a trigger-plus-gate split
+  (`src/karda/locked_check.ml:425` `expr_derives_from_txid`, `470`
+  `is_ledger_read_path`, `511` `gate_txid_candidate`, both-sides gating
+  in the membership/scalar arms). B1 FIXED: a ledger leaf that
+  contributes no bytes no longer passes — `concat("abc";
+  slice(t;0;0))`, zero-width-slice mixes in bindings/`in`-elements,
+  slices with ledger bounds and sha256 of ledger bytes all refuse
+  located `KARD-E2823` (`a compile-time-known value is not a
+  transaction id: a txid comparison takes a 64-hex literal (32 bytes)
+  or a value read from the ledger (Karda has no txid-typed constant or
+  script-parameter spelling); computed bytes (concat, slice, sha256,
+  arithmetic-dependent widths) are not allowed`; line 6/7, exit 1, no
+  artifact). B2 FIXED: the own txid behind `first[[o]]`, `[first[l]]`
+  or `concat(o;"")` triggers the gate — `first[l] = "abc123"` and
+  `concat(o;"") = "abc123"` refuse (`got 6 characters`), while
+  `first[[o]] = <64hex>` still decodes to the same 32 bytes (one
+  literal, one meaning) and ledger-read-path comparisons stay
+  byte-identical to BASE. B3 FIXED: the r25 N1 direct cast applied to
+  every `PlutusV3` ledger-typed `$` target, but a ledger-typed datum
+  is Maybe-wrapped — `PlutusV3.TxOutRef $ s`datum` rejected every
+  well-formed transaction where BASE accepts. The `$` cast now keeps
+  the Just unwrap for every datum/redeemer subject and casts directly
+  only for the ledger-built non-Maybe spending outref
+  (`is_spending_outref`); OUnit value cells prove
+  `Just(TxOutRef(T,7))` accepts and idx 8 rejects, and redeemer
+  `Constr 0 [TxOutRef(T,7)]` accepts while the raw TxOutRef rejects,
+  at default and -O1. B4: `examples/karda/README.md`, `USAGE.md` and
+  the register state the strict rule and the `$` behaviour with the
+  real compiler wording above. Survey: no tracked source, corpus unit,
+  example or test that compiles on BASE uses a computed value in a
+  txid comparison (all txid-touching units either refuse on BASE
+  already — CU-053/108/125/203/201 — or use a 64-hex literal/parameter),
+  so the strict rule moves no shipped program; the tracked sweep
+  confirms (CU-201 line move only).
   **Lane 90 r26 ADDENDUM 12(3)(7) (2026-11-23, this round): the older-route
   code is deleted.** `retirement_enabled` is gone (no switch, env var,
   flag, or test hook can re-enable an older route); the narrowing,
