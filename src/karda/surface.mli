@@ -35,36 +35,6 @@ val public_fc05_signer_guard_id : string
 val parse_vector_sc_legs : string -> (vector_sc_legs, string) result
 val parse_vector_sc : string -> (vector_sc, string) result
 
-val compile_vector_sc :
-  ?name:string ->
-  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_vector_sc] with an explicit optimization request for this call. *)
-val compile_vector_sc_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?name:string ->
-  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc ->
-  Cabol_backend.Compile.compile_outcome
-
-val compile_vector_sc_legs :
-  ?name:string ->
-  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  ?path:string ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_vector_sc_legs] with an explicit optimization request for this call. *)
-val compile_vector_sc_legs_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?name:string ->
-  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  ?path:string ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
 (** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r26): the older routes are
     deleted. Narrowing, constr-case, script-argument, vector and canonical
     routes (including [purpose:] headers) never produce an artifact and no
@@ -154,10 +124,11 @@ val compile_located_for_output_with :
 
 type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
 
-(** Additive one-pass entry for an explicitly owned flagship route. Parses,
-    checks, enforces [expected_route], and lowers exactly once. Raises
-    [Invalid_argument] like {!compile_auto}. Owned Expected routes do not
-    consume [name] or [residual_mode] (vector-only); those options are omitted. *)
+(** Additive flagship entry (FAM-1 retired): the flagship expected route
+    refuses every non-locked source with the located KARD-SURFACE-RETIRED
+    diagnostic, like {!compile_auto}. Tabular sources still report the
+    migration diagnostic first. [expected_route] and the specializations
+    are accepted by the installed signature and ignored. *)
 val compile_expected_route :
   expected_route:expected_route ->
   ?path:string ->
@@ -184,8 +155,6 @@ val canonical_route : Syntax.program -> canonical_route
 val decode_hex : string -> bytes option
 
 val vector_shape_error : string
-
-val family_policy_of : Syntax.program -> Family_policy.legs option
 
 val compile_without_header :
   ?name:string ->
@@ -216,34 +185,6 @@ val compile_without_header_with :
     its normal route. *)
 val source_declares_params : string -> bool
 
-val compile_minting_legs :
-  path:string ->
-  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_minting_legs] with an explicit optimization request for this call. *)
-val compile_minting_legs_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  path:string ->
-  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
-val compile_redeemer_legs :
-  path:string ->
-  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_redeemer_legs] with an explicit optimization request for this call. *)
-val compile_redeemer_legs_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  path:string ->
-  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
 (** Scan ``unchecked:`` and merge it with the command line. [Error] is a
     located unknown-class diagnostic. [Some message] is another route
     refusing a class that stays off. *)
@@ -261,31 +202,3 @@ val with_check_policy : Cabol_common.Check_policy.t -> (unit -> 'a) -> 'a
     or at the input file point for a command-line-only suppression. *)
 val refusal_text :
   filename:string -> Cabol_common.Check_policy.t -> string -> string
-
-val compile_datum_deadline_legs :
-  path:string ->
-  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_datum_deadline_legs] with an explicit optimization request for this call. *)
-val compile_datum_deadline_legs_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  path:string ->
-  residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  vector_sc_legs ->
-  Cabol_backend.Compile.compile_outcome
-
-val compile_family_datum_bound :
-  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  path:string ->
-  Family_policy.legs ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_family_datum_bound] with an explicit optimization request for this call. *)
-val compile_family_datum_bound_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
-  path:string ->
-  Family_policy.legs ->
-  Cabol_backend.Compile.compile_outcome
