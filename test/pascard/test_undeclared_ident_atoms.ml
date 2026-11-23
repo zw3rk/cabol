@@ -633,11 +633,11 @@ begin
 end.|}
     "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 
-(* A declared PaymentKeyHash const resolves to 28 bytes, so it still
-   refuses the quoted-TxId law (flat 32-byte-law message detail has no
-   locked equivalent — the locked rule is quoted-literal-only). *)
+(* A declared PaymentKeyHash const resolves to 28 known bytes, so lane
+   88 r21 (ADDENDUM 12 (8)) refuses it with the new PASC-EP-E015 naming
+   the const (was PASC-EP-E008 under the quoted-literal-only rule). *)
 let test_txid_declared_const_refuses _ =
-  refuses_at_both_levels ~label:"TxId(const)" ~code:"PASC-EP-E008" ~line:13
+  refuses_at_both_levels ~label:"TxId(const)" ~code:"PASC-EP-E015" ~line:13
     locked_txid_const_src
 
 let test_txid_declared_const_retired _ =

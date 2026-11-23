@@ -2108,7 +2108,18 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                        (operand_why index_operand)))
                         in
                         match check_value_operand scope a1 with
-                        | Error _ as e -> e
+                        | Error _ ->
+                            (* An unresolvable txid path — an unbound
+                               name, a const or param with selectors, a
+                               bad datum field, a call — names the
+                               quoted-literal law, as before: the slot
+                               admits no name that fails to resolve to
+                               a known byte value. *)
+                            err "PASC-EP-E008" (expr_at a1)
+                              (Printf.sprintf
+                                 "'%s' needs a quoted authority TxId \
+                                  literal (64 hex characters)"
+                                 name.text)
                         | Ok operand -> (
                             match operand with
                             | O_bytes_lit value -> (
