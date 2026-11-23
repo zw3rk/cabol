@@ -2125,7 +2125,9 @@ let term_of_literal _scope (span : Builder.span) (loc : Syntax.span)
    unwraps with unBData first — a non-bytes Data faults in the builtin
    fail-closed, the same fault the older route raises (G1: straight
    unBData, no kind probe). Atoms and impossible shapes were refused at
-   check time (E3009/E3010) or defer here (E3103, as in G5). *)
+   check time (E3009/E3010) or defer here (E3103, as in G5). A pkh
+   literal side lowers to its key bytes: a literal actual is a bound
+   value, so `K = <key>` binds K to that key (r21 N4). *)
 let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     (left : T.call_arg) (right : T.call_arg) k =
   let atom arg =
@@ -2146,8 +2148,13 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
             | None ->
                 lower_error loc
                   (Printf.sprintf "cannot lower: `%s` is not bound before this goal" name))
-        | T.A_int _ | T.A_string _ -> term_of_literal scope span loc arg
-        | T.A_atom _ | T.A_pkh _ -> assert false
+        | T.A_int _ | T.A_string _ | T.A_pkh _ -> term_of_literal scope span loc arg
+        | T.A_atom value ->
+            (* Unreachable: the atom arm above refuses atoms before
+               [ground] runs. A located error keeps the shape
+               crash-free under future callers (r21 N4). *)
+            lower_error loc
+              (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
       in
       let is_free arg =
         match arg with
