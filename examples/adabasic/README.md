@@ -178,6 +178,32 @@ check-time refusal:
   id), not a key: `IN Ctx.Signers` and `= PaymentKeyHash(...)` on it are
   located type errors. The older narrowing route keeps comparing `REF.ID`
   raw bytes.
+
+### `TxId` slot rule (`ABAS-E2317`)
+
+Every `TxId` comparison or membership — a spent input's or the
+authority/spent-ref `TxId` (`TRANSACTION_AUTHORITY_SPENT(tx, …)`), and the
+script's own `TxOutRef` `TxId` (`Ctx.Script.Ref.Id = …` / `<> …`) —
+accepts only a 64-hex literal (decoded to the 32 bytes), a `TxId`-typed
+declared constant or script parameter, or a value read from the ledger
+context (`Ctx.Script.Ref.Id` itself, `CASE … (x AS TxId)` binds, `TxId`
+helpers called with allowed values). Any other compile-time-known byte
+value is a located refusal; dynamic values keep their existing type
+errors. There is no `TxId` membership (`IN` is `PaymentKeyHash`-only)
+and no forward-surface read of arbitrary spent-input `TxId`s.
+
+Refusals (real compiler output, `check` and `compile` agree, default and
+`-O1`):
+
+```text
+doc_eq.abas:5:29: error: [ABAS-E2317] quoted TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters
+doc_key.abas:6:29: error: [ABAS-E2317] K holds a 28-byte PaymentKeyHash, not a 32-byte TxId; a txid slot takes a 64-hex literal (32 bytes), a declared TxId constant or script parameter, or a value read from the ledger context
+doc_auth.abas:5:37: error: [ABAS-E2317] R holds 6 known bytes, not a decoded 32-byte TxId; a txid slot takes a 64-hex literal (32 bytes), a declared TxId constant or script parameter, or a value read from the ledger context
+```
+
+A 64-hex literal in the slot compiles and lowers byte-identically to the
+same value declared as `CONST T AS TxId` (the decoded 32 bytes, not the
+64 ASCII characters — a context carrying the 64 ASCII bytes rejects).
 - `Ctx.Script.Policy` is the minting `PaymentKeyHash` (MINTING only);
   `Ctx.Script.Ref` bare is a namespace, not a value.
 

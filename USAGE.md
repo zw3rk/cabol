@@ -566,7 +566,11 @@ older route's `PASC-E2502`).
   comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
   `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
   views and their positions"); every other position is a located
-  check-time refusal on `check` and `compile` alike.
+  check-time refusal on `check` and `compile` alike. The `TxId` slot
+  rule (only a 64-hex literal, a `TxId`-typed declared constant or
+  script parameter, or a ledger-context value; anything else
+  compile-time-known is `ABAS-E2317`) is documented in
+  `examples/adabasic/README.md` ("``TxId`` slot rule").
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
