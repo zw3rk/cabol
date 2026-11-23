@@ -180,17 +180,29 @@ let (_ : Pascard.Ast.cardano_predicate) =
   Pascard.Ast.Cardano_signed_by_name_located
     { name = "z"; start_p = Lexing.dummy_pos; end_p = Lexing.dummy_pos }
 
+(* Lane 88 r22: the public route serves the locked surface only, so the
+   install client checks a locked source (twin of the retired v1
+   bounded-vesting battery in test_ox_e10_subranges.ml). *)
 let src =
   String.concat "\n"
     [ "program BoundedVesting;";
-      "plutus v3";
-      "purpose spending";
-      "type Deadline = 1..16;";
-      "type VestingDatum record deadline:Deadline";
-      "params Context: ScriptContext of VestingDatum";
-      "redeemer _";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  Deadline = 1 .. 16;";
+      "  VestingDatum = record";
+      "    deadline: Deadline;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "  Claim: VestingDatum;";
       "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  Claim :=";
+      "    SpendScript.Datum as VestingDatum;";
+      "  require(StartsAtOrAfter(ctx.TxInfo.Validity, Claim.deadline));";
       "  accept";
       "end.";
       "" ]
