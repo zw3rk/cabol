@@ -1873,19 +1873,45 @@ diagnostics.
   (`examples/karda/README.md`, `USAGE.md`, register `karda.md`) state the
   closed rule with the real compiler wording; CU-201's stale "six ASCII
   bytes" note now states the slot refuses `KARD-E2823`.
-  Open questions (NOT this round, controller ruling needed — each ships
-  today, unchanged from BASE, with a replay probe under
-  `T/l90-karda/review-r22/probes/`):
-  N3a non-quoted 28-byte key against a txid
-  (`x_key_vs_txid.karda`: `ctx`tx[`inputs;`txid] = 0xab..(56 hex)`
-  compiles, exit 0);
-  N3b quoted bytes laundered through a byte view
-  (`x_concat_vs_txid.karda` `bytes[`concat("abc";"123")]`,
-  `x_slice_vs_txid.karda` `bytes[`slice(...)]` against a txid compile,
-  exit 0);
-  N4 the own spent `txOutRef` txid read as raw data
-  (`y_txoutref_field1.karda`: `field[sp`txOutRef; 0] = "abc123"`
-  compiles, exit 0 — not the `tx[`inputs;`txid]` slot of ADDENDUM 10).
+  **Lane 90 r24 (ADDENDUM 12 (8), user decisions 2026-11-23) decides
+  the open questions above — the txid slot is now an allow-list by
+  origin** (`src/karda/locked_check.ml:171-420`, arm chain `2770`;
+  replay probes under `T/l90-karda/r24/probes/`, OUnit
+  `test/karda/test_karda_locked_route.ml` "txid-key-slot",
+  "txid-known-views", "txid-own-ref", "txid-dispatch-arm",
+  "txid-ownref-verdicts"):
+  N3a DECIDED — a non-quoted 28-byte key against a txid refuses located
+  `KARD-E2823` (`a payment-key literal (0x followed by 56 hex
+  characters, 28 bytes) is not a transaction id: the txid slot accepts
+  only ...`; `k0x_eq/k0x_in/k0x_bound/k0x_arm/k0x_own`, default/-O1 and
+  check, exit 1, no artifact). A 0x key of another width cannot reach
+  the slot: the parser refuses it (`KARD-E2801`, `k0x_short_parse`).
+  N3b DECIDED — a concat/slice/sha256 result of known bytes against a
+  txid refuses located `KARD-E2823` (`a compile-time-known
+  bytes[`concat] result (6 bytes) is not a transaction id: the txid
+  slot accepts only ...`; `xc_concat_eq/xc_slice_eq/xc_sha_eq` and the
+  `in`/bound/arm/own routes, default/-O1 and check, exit 1, no
+  artifact). A concat with a ledger-read input is not known and still
+  compares (`xc_unknown_ok`, pluc: accepts exactly the crafted live
+  input).
+  N4 DECIDED — the own spent `txOutRef` txid IS a txid slot: a short
+  quoted literal against `field[sp`txOutRef; 0]` (or the bytes below
+  it) refuses located `KARD-E2823` (`quoted authority TxId must be
+  exactly 64 hexadecimal characters (32 bytes), got 6 characters`;
+  `yo_eq_short/yo_deep_short/yo_ne_short/yo_left_short/yo_in_short/yo_arm`,
+  default/-O1 and check, exit 1, no artifact). A 64-hex literal
+  decodes and compares by value, and input-txid against own-TxOutRef
+  (both ledger reads) compiles and accepts exactly on match
+  (`yo_eq_64/yo_in_64/yo_vs_in/yo_bound`, pluc accept/reject pairs at
+  default and -O1).
+  Review r23 B1 is closed by the arm prefix chain (every route reachable
+  inside dispatch arms — nested dispatch, helpers called from arms —
+  resolves origins; the 8 dispatch-arm probe families refuse every
+  non-64-hex width and accept 64-hex). Review r23 B2 is closed by
+  keeping the original term when no element is decoded or refused, so
+  programs untouched by the rule stay byte-identical to BASE (the old
+  concat-of-literals reproducers now refuse by the decided N3b rule;
+  ledger-read multi-use lists are byte-identical to BASE).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

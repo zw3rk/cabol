@@ -559,16 +559,22 @@ older route's `PASC-E2502`).
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
   and the locked rewrite direction; no artifact is written). The
-  locked module form is Karda's one forward surface. The input-txid
-  slot (`tx[`inputs;`txid]`) is a strict key slot (ADDENDUM 10, user
-  decision 2026-11-23; closed over every route lane 90 r23 — direct
-  `=`/`<>` in either order, the `in` haystack, bound names, and helper
-  arguments at any nesting depth): only a quoted 64-hex literal
-  (32 bytes) or a declared constant / script parameter of txid type is
-  accepted; any other quoted literal is a located `KARD-E2823`
-  (`quoted authority TxId must be exactly 64 hexadecimal characters
-  (32 bytes), got 6 characters`, e.g. `"abc123"`; `got 0 characters`
-  for `""`).
+  locked module form is Karda's one forward surface. The txid slot
+  (the spent inputs' txids and the script's own TxOutRef txid) is an
+  allow-list by origin (ADDENDUM 12 (8), user decisions 2026-11-23;
+  closed over every route lane 90 r24 — direct `=`/`<>` in either
+  order, the `in` haystack, bound names, helper arguments at any
+  nesting depth, dispatch arms including nested dispatch and helpers
+  called from arms): only (i) a 64-hex literal (decoded to 32 bytes),
+  (ii) a txid-typed declared constant or script parameter, or
+  (iii) a value read from the ledger context is accepted; any other
+  compile-time-known byte value is a located `KARD-E2823` (a quoted
+  literal of another width keeps `quoted authority TxId must be exactly
+  64 hexadecimal characters (32 bytes), got 6 characters`, e.g.
+  `"abc123"`; a 28-byte 0x key gives `a payment-key literal (0x followed
+  by 56 hex characters, 28 bytes) is not a transaction id: ...`; a
+  concat of known bytes gives `a compile-time-known bytes[`concat]
+  result (3 bytes) is not a transaction id: ...`).
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
