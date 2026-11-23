@@ -1270,21 +1270,29 @@ the literal — both recorded, never written around.
 ### PAS-11 (amended — locked EP txid allow-list; lane 88 r21, user decision 2026-11-23 ADDENDUM 12 (8))
 
 On the locked EP surface the `AuthoritySpent` TxId slot
-(`src/pascard/ep_check.ml:2044`, `decode_authority_txid :800`) is an
-allow-list by origin: a quoted 64-hex literal (decoded to 32 bytes;
-upper/mixed case accepted) or a 32-byte declared constant. Any other
-compile-time-known byte value — a quoted literal of another width, a
-64-character non-hex string, a 28-byte `PaymentKeyHash` key const —
-refuses located `PASC-EP-E015` (wording modelled on Karda's
-KARD-E2823), through direct requires, routine substitution, `if`
-branches, `case` arms and `not`/`and`/`or`, at default and `-O1`: a
-dead check can no longer compile. Ledger reads, script parameters,
+(`src/pascard/ep_check.ml:2056`, `decode_authority_txid :808`) is an
+allow-list by origin: only a quoted 64-hex literal (decoded to 32
+bytes; upper/mixed case accepted) compiles — at runtime the baked
+bytes are compared against the ledger inputs. A 32-byte declared
+constant or parameter (ADDENDUM 12 (8) origin (ii)) has no PasCard
+spelling today: the only byte constant is the 28-byte
+`PaymentKeyHash('<56 hex digits>')`, and the r21 32-byte-const
+accepting arm was unreachable, so lane 88 r23 deleted it (no behaviour
+change). Any other compile-time-known byte value — a quoted literal of
+another width, a 64-character non-hex string, a 28-byte
+`PaymentKeyHash` key const — refuses located `PASC-EP-E015` (wording
+modelled on Karda's KARD-E2823; the width count is post-''-unescaping),
+through direct requires, routine substitution, `if` branches, `case`
+arms and `not`/`and`/`or`, at default and `-O1`: a dead check can no
+longer compile. Ledger reads (origin (iii)), script parameters,
 integers, unbound names and calls keep the existing `PASC-EP-E008`
 (the lowering bakes static bytes only).
 
 **DO** — spell the pinned input with the source's 32-byte TxId as 64
 hex (`require(AuthoritySpent(ctx.TxInfo, '<64-hex>', 0));`); a short
-source TxId stays refused (CU-201 `'abc123'`), never padded.
+source TxId stays refused (CU-201 `'abc123'`), never padded. A 64-hex
+literal that carries an escaped quote (`''`) counts post-unescaping:
+62 hex digits plus `''` reads as 63 characters.
 
 **DON'T** — pad or fabricate the TxId to satisfy the decode, and never
 read a short literal as raw bytes: the pre-r21 raw passthrough is gone.
@@ -1292,7 +1300,7 @@ read a short literal as raw bytes: the pre-r21 raw passthrough is gone.
 Real compiler output (exit 1, no artifact):
 
 ```
-authority_txid_short.pascard:10:38: error: [PASC-EP-E015] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters
+authority_txid_short.pascard:10:38: error: [PASC-EP-E015] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters after unescaping
 authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must be exactly 64 hexadecimal characters (32 bytes): declared constant 'ben' holds 28 bytes (a PaymentKeyHash key), not a 32-byte TxId
 ```
 
