@@ -1206,7 +1206,7 @@
       "examples/pascard/canonical_recovery_vault.pascard"
      ],
      "test_only_paths": [
-      "test/pascard/test_recovery_vault.ml"
+      "test/pascard/test_ep_int_dispatch.ml"
      ],
      "selector": "compile",
      "language_version": "0.1.0-rc1 / default-v1 parser route",
@@ -1322,7 +1322,7 @@
       },
       {
        "command": "make test-pascard",
-       "path": "test/pascard/test_recovery_vault.ml"
+       "path": "test/pascard/test_ep_int_dispatch.ml"
       }
      ]
     }
