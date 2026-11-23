@@ -4853,15 +4853,15 @@ let test_menhir_only_examples_and_fixtures _ =
           ~label:("locked example " ^ Filename.basename path)
           (Pascard.compile_file path)
       else
-        (match Pascard.Canonical_v2.parse ~filename:path src with
-        | Error error ->
-            assert_failure
-              (Printf.sprintf "canonical v2 parse fail %s: %s" path
-                 (Cabol_pascard.Surface_bridge.error_to_string error))
-        | Ok _ ->
-            assert_artifacts_ok
-              ~label:("canonical v2 example " ^ Filename.basename path)
-              (Pascard.compile_file path)))
+        (* Lane 88 r22 pass-2: every product example is locked surface;
+           a non-locked example would refuse at the product route
+           (retired) instead of compiling, so the walk fails loud here.
+           The retired parse legs went with the retired route. *)
+        assert_failure
+          (Printf.sprintf
+             "non-locked product example %s: the retired route is gone; \
+              rewrite to locked surface"
+             path))
     examples;
   List.iter
     (fun path ->
@@ -5030,27 +5030,38 @@ let test_defect_r1_case_da_arm_intersection _ =
            assert_bool "lower surfaces the DA diagnostic, not a lower error"
              (contains_substr msg "definite-assignment"))
 
-(* DEF-H-03: duplicate-declaration diagnostics no longer stop after the
-   first hit — every duplicate occurrence is reported (sets, records,
-   action constructors, case arms). *)
-let test_defect_r1_duplicate_diagnostics_recurse _ =
-  let errors_matching ~needle diags =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && contains_substr d.Cabol_backend.Diagnostic.message needle)
-      diags
+(* DEF-H-03 (lane 88 r22 pass-2): the duplicate-declaration sources are
+   non-locked, so each refuses at the product route with the single
+   located 1:1 [PASC-SURFACE-RETIRED] diagnostic and no artifact. The
+   retired per-occurrence diagnostics (PASC-P5-E001/E015/E021) went with
+   the retired route; the locked surface has no duplicate-decl spelling
+   (first-wins silently accepts — the forward shape). *)
+let test_defect_r1_duplicate_sources_retire _ =
+  let check_retires ~label src =
+    let diags = Pascard.check_source src in
+    let errors =
+      List.filter
+        (fun (d : Cabol_backend.Diagnostic.t) ->
+          d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+        diags
+    in
+    assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+      (List.length errors);
+    let diag = List.hd errors in
+    assert_equal ~msg:(label ^ ": the retirement diagnostic")
+      ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+      diag.Cabol_backend.Diagnostic.code;
+    (match diag.Cabol_backend.Diagnostic.primary with
+    | None -> assert_failure (label ^ ": retirement diagnostic unlocated")
+    | Some loc ->
+        assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+          loc.Cabol_backend.Diagnostic.line_start;
+        assert_equal ~msg:(label ^ ": primary column") ~printer:string_of_int 1
+          loc.Cabol_backend.Diagnostic.col_start)
   in
-  let check ~label ~needle ~expected diags =
-    assert_equal
-      ~msg:(label ^ ": every duplicate occurrence reported")
-      ~printer:string_of_int expected
-      (List.length (errors_matching ~needle diags))
-  in
-  (* Duplicate bounded-set type (PASC-P5-E001). *)
-  let dup_sets =
-    Cabol_pascard.Canonical_v2.check_source
-      {|program DupSets;
+  (* Duplicate bounded-set type (was PASC-P5-E001 × 2). *)
+  check_retires ~label:"duplicate bounded-set type"
+    {|program DupSets;
 params Context
 type ASet = set of PaymentKeyHash max 1;
 type ASet = set of PaymentKeyHash max 1;
@@ -5058,14 +5069,10 @@ type ASet = set of PaymentKeyHash max 1;
 const a: ASet = set("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3");
 begin
   accept
-end.|}
-  in
-  check dup_sets ~label:"duplicate bounded-set type"
-    ~needle:"duplicate bounded-set type" ~expected:2;
-  (* Duplicate record type (PASC-P5-E001). *)
-  let dup_records =
-    Cabol_pascard.Canonical_v2.check_source
-      {|program DupRecords;
+end.|};
+  (* Duplicate record type (was PASC-P5-E001 × 2). *)
+  check_retires ~label:"duplicate record type"
+    {|program DupRecords;
 params Context
 type D record
   x: Integer;
@@ -5078,28 +5085,19 @@ type D record
 end;
 begin
   accept
-end.|}
-  in
-  check dup_records ~label:"duplicate record type" ~needle:"duplicate record type"
-    ~expected:2;
-  (* Duplicate action constructors (PASC-P5-E015): three [Claim] spell two
-     duplicate occurrences. *)
-  let dup_constructors =
-    Cabol_pascard.Canonical_v2.check_source
-      {|program DupConstructors;
+end.|};
+  (* Duplicate action constructors (was PASC-P5-E015 × 2). *)
+  check_retires ~label:"duplicate action constructor"
+    {|program DupConstructors;
 params Context
 purpose minting
 type RecoveryAction = (Claim, Claim, Claim, Cancel);
 begin
   accept
-end.|}
-  in
-  check dup_constructors ~label:"duplicate action constructor"
-    ~needle:"duplicate action constructor" ~expected:2;
-  (* Duplicate case arms (PASC-P5-E021): three [Claim] arms. *)
-  let dup_arms =
-    Cabol_pascard.Canonical_v2.check_source
-      {|program DupArms;
+end.|};
+  (* Duplicate case arms (was PASC-P5-E021 × 2). *)
+  check_retires ~label:"duplicate case arm"
+    {|program DupArms;
 params Context
 purpose spending
 type RecoveryAction = (Claim, Cancel);
@@ -5111,9 +5109,6 @@ begin
   Cancel: begin accept end
   end
 end.|}
-  in
-  check dup_arms ~label:"duplicate case arm" ~needle:"duplicate case arm"
-    ~expected:2
 
 (* DEF-H-04: resolve_tag_patterns rewrites tag operands symmetrically —
    [Ne] comparisons and a tag literal on either side both rewrite to the
@@ -11961,7 +11956,7 @@ let suite =
          >:: test_narrowing_all_six_purposes;
          "PASC-2: DA unbound Var" >:: test_definite_assignment_unbound;
          "DEF-H-02 case arm DA intersection" >:: test_defect_r1_case_da_arm_intersection;
-         "DEF-H-03 duplicate diagnostics recurse" >:: test_defect_r1_duplicate_diagnostics_recurse;
+         "DEF-H-03 duplicate sources retire" >:: test_defect_r1_duplicate_sources_retire;
          "DEF-H-04 tag patterns Ne/left-Var symmetric" >:: test_defect_r1_tag_pattern_ne_and_left_var;
          "PASC-2: DA let binds" >:: test_definite_assignment_let_ok;
          "PASC-2: DA if branch use" >:: test_definite_assignment_if_both_branches;

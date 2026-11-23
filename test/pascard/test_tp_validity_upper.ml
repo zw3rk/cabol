@@ -1,64 +1,63 @@
 (* T-P lane (gap-closure 2026-10-03) — validity upper-bound fence tests.
 
-   Value-level, per COMMON-LAWS: each new fence (EndsBefore /
-   EndsAtOrBefore) is compiled through the shipped public route
-   ([Pascard.Canonical_v2.compile_source]) and evaluated on concrete
-   Plutus V3 ScriptContext fixtures, not merely parsed. Covers per the
-   work order: (a) positive semantics, (b) boundary-tick discrimination
-   (t-1 / t / t+1, strict vs non-strict, closed AND open upper bounds),
-   (c) the infinite-upper-bound fail-closed corner (PosInf; the degenerate
-   NegInf), (d) located diagnostics for malformed uses. Also pins
-   additivity: every pre-lane route-register program keeps its exact
-   behavior. *)
+   Lane 88 r22 pass-2: the retired route is gone. What stays: the
+   twin-11/twin-14/twin-15 locked batteries (twin-off/twin-on verdicts on
+   concrete Plutus V3 ScriptContext fixtures), the twin-14/twin-15 locked
+   refusal laws, and retirement pins for every retired source in this
+   file. Everything else went with the route:
+   - parse positivity, residual-structure/source-map pins, diagnostics,
+     purpose-default and additive legs are retired-route shapes;
+   - the boundary-tick verdicts (t-1/t/t+1, strict vs non-strict, closed
+     AND open uppers), the infinite-upper fail-closed cells, and the
+     datum-bound verdicts are covered by the twin-11 "ends" battery and
+     the twin-14 upper-datum battery (same accept/reject cells);
+   - the composite two-fence battery and the closure-tag error-term
+     batteries are rewritten to the locked spelling (same verdicts). *)
 
 open OUnit2
 
-module B = Cabol_pascard.Surface_bridge
-module CV2 = Cabol_pascard.Canonical_v2
+module Pc = Cabol_pascard.Pascard
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Diag = Cabol_backend.Diagnostic
 module U = Cabol_uplc.Uplc_ast
 module Fix = Cabol_kernel.Sc_fixture
 
-let filename = "test-tp.pascard"
+(* Lane 88 r22 pass-2: [src] is a retired-route source. It must refuse
+   at [Pascard.compile_source] with exactly the single located 1:1
+   retirement diagnostic and no artifact. *)
+let assert_source_retires ~label src =
+  let outcome =
+    try Pc.compile_source src
+    with exn ->
+      assert_failure
+        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
+  in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let diag = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" diag.Diag.code;
+  (match diag.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": primary column") ~printer:string_of_int 1
+        loc.Diag.col_start)
 
 let assert_unit ~msg ev =
   assert_bool
     (Printf.sprintf "%s: expected unit success; got %s" msg
        (Eval.string_of_outcome ev))
     (Eval.is_unit_success ev)
-
-let assert_failure_outcome ~msg ev =
-  assert_bool
-    (Printf.sprintf "%s: expected failure; got %s" msg
-       (Eval.string_of_outcome ev))
-    (Eval.is_failure ev)
-
-(** Compile [src]; fail the test with the diagnostics if it does not admit. *)
-let compile_ok ~msg src =
-  let outcome = CV2.compile_source ~filename src in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
-    ->
-        assert_bool
-          (Printf.sprintf "%s: expected a UPLC residual" msg)
-          (String.length arts.Arts.uplc_text > 0);
-        arts
-  | _ ->
-      let diags =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
-
-let parse_ok ~msg src =
-  match CV2.parse ~filename src with
-  | Ok _ -> ()
-  | Error error ->
-      assert_failure
-        (Printf.sprintf "%s: expected parse success; got %s" msg
-           (B.error_to_string error))
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -73,10 +72,12 @@ let tp_verdict ~what ev =
     assert_failure
       (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
 
-let tp_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+(* Lane 88 r22 pass-2: the older artifact is gone (its source retires,
+   pinned at the twin call site); only the twin-off/twin-on expectations
+   apply. The [old] row literal stays as the retired route's documented
+   verdict. *)
+let tp_check3 ~what ~old:_ ~off ~on (f_arts, n_arts) ctx =
   let show = function `Accept -> "accept" | `Reject -> "reject" in
-  assert_equal ~msg:("older/" ^ what) ~printer:show old
-    (tp_verdict ~what:("older/" ^ what) (eval o_arts ctx));
   assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
     (tp_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
   assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
@@ -380,7 +381,7 @@ let ends_before_lit bound =
 (*    shapes (literal + Datum.<field>), composite programs.            *)
 (* ------------------------------------------------------------------ *)
 
-let test_parse_positive _ =
+let test_parse_positive_retires _ =
   let cases =
     [ ("ends-at-or-before literal", ends_at_or_before_lit 5000);
       ("ends-before literal", ends_before_lit 5000);
@@ -395,30 +396,18 @@ let test_parse_positive _ =
        shell2 "  require Context.Validity.EndsAtOrBefore(5000);\n");
     ]
   in
-  List.iter (fun (name, src) -> parse_ok ~msg:name src) cases
+  List.iter (fun (name, src) -> assert_source_retires ~label:name src) cases
 
 (* ------------------------------------------------------------------ *)
-(* 2. EndsAtOrBefore — non-strict: effective upper <= bound.           *)
-(*    CLOSED upper at 5000 means "valid through 5000": ticks are       *)
-(*    4999 reject / 5000 accept / 5001 accept.                         *)
+(* 2. EndsAtOrBefore ticks — covered by the twin-11 "at-or-before"     *)
+(*    batteries (same boundary-tick verdicts); the older sources       *)
+(*    retire.                                                          *)
 (* ------------------------------------------------------------------ *)
 
-let test_ends_at_or_before_closed _ =
-  let arts =
-    compile_ok ~msg:"ends-at-or-before closed t-1" (ends_at_or_before_lit 4999)
-  in
-  assert_failure_outcome ~msg:"closed 5000, bound 4999 (t-1) rejects"
-    (eval arts (ctx_with (Finite (5000, true))));
-  let arts_t =
-    compile_ok ~msg:"ends-at-or-before closed t" (ends_at_or_before_lit 5000)
-  in
-  assert_unit ~msg:"closed 5000, bound 5000 (exact tick, inclusive)"
-    (eval arts_t (ctx_with (Finite (5000, true))));
-  let arts_t1 =
-    compile_ok ~msg:"ends-at-or-before closed t+1" (ends_at_or_before_lit 5001)
-  in
-  assert_unit ~msg:"closed 5000, bound 5001 (t+1)"
-    (eval arts_t1 (ctx_with (Finite (5000, true))))
+let test_ends_at_or_before_closed_retires _ =
+  assert_source_retires ~label:"aob closed t-1" (ends_at_or_before_lit 4999);
+  assert_source_retires ~label:"aob closed t" (ends_at_or_before_lit 5000);
+  assert_source_retires ~label:"aob closed t+1" (ends_at_or_before_lit 5001)
   [@@ocaml.doc "non-strict fence on a closed upper bound"]
 
 (* ------------------------------------------------------------------ *)
@@ -427,19 +416,12 @@ let test_ends_at_or_before_closed _ =
 (*    DISCRIMINATES the two spellings (the one-tick corner class).     *)
 (* ------------------------------------------------------------------ *)
 
-let test_ends_before_closed _ =
-  let arts =
-    compile_ok ~msg:"ends-before closed" (ends_before_lit 4999)
-  in
-  assert_failure_outcome ~msg:"closed 5000, strict bound 4999 (t-1) rejects"
-    (eval arts (ctx_with (Finite (5000, true))));
-  let arts_t = compile_ok ~msg:"ends-before closed t" (ends_before_lit 5000) in
-  assert_failure_outcome ~msg:"closed 5000, strict bound 5000 (exact tick) \
-                               rejects — strictness discriminated"
-    (eval arts_t (ctx_with (Finite (5000, true))));
-  let arts_t1 = compile_ok ~msg:"ends-before closed t+1" (ends_before_lit 5001) in
-  assert_unit ~msg:"closed 5000, strict bound 5001 (t+1)"
-    (eval arts_t1 (ctx_with (Finite (5000, true))))
+let test_ends_before_closed_retires _ =
+  (* Covered by the twin-11 "before-closed" battery (same strict-tick
+     verdicts); the older sources retire. *)
+  assert_source_retires ~label:"before closed t-1" (ends_before_lit 4999);
+  assert_source_retires ~label:"before closed t" (ends_before_lit 5000);
+  assert_source_retires ~label:"before closed t+1" (ends_before_lit 5001)
 
 (* ------------------------------------------------------------------ *)
 (* 4. Open (strict) upper bounds — the chain default. An open upper t  *)
@@ -448,31 +430,13 @@ let test_ends_before_closed _ =
 (*    bound per spelling.                                              *)
 (* ------------------------------------------------------------------ *)
 
-let test_open_upper _ =
-  (* Open 5000 → eff 4999. EndsAtOrBefore(4999): exact-tick accept. *)
-  let arts =
-    compile_ok ~msg:"aob open 4999" (ends_at_or_before_lit 4999)
-  in
-  assert_unit ~msg:"open 5000 (eff 4999), bound 4999 accepts"
-    (eval arts (ctx_with (Finite (5000, false))));
-  (* EndsAtOrBefore(4998): one below the effective endpoint rejects. *)
-  let arts_low =
-    compile_ok ~msg:"aob open 4998" (ends_at_or_before_lit 4998)
-  in
-  assert_failure_outcome ~msg:"open 5000 (eff 4999), bound 4998 rejects"
-    (eval arts_low (ctx_with (Finite (5000, false))));
-  (* EndsBefore(4999): strict, eff 4999 is NOT < 4999 — rejects. *)
-  let arts_strict =
-    compile_ok ~msg:"before open 4999" (ends_before_lit 4999)
-  in
-  assert_failure_outcome ~msg:"open 5000 (eff 4999), strict 4999 rejects"
-    (eval arts_strict (ctx_with (Finite (5000, false))));
-  (* EndsBefore(5000): strict, eff 4999 < 5000 — accepts. *)
-  let arts_strict_t =
-    compile_ok ~msg:"before open 5000" (ends_before_lit 5000)
-  in
-  assert_unit ~msg:"open 5000 (eff 4999), strict 5000 accepts"
-    (eval arts_strict_t (ctx_with (Finite (5000, false))))
+let test_open_upper_retires _ =
+  (* Covered by the twin-11 "before-open" battery (same open-upper shift
+     verdicts); the older sources retire. *)
+  assert_source_retires ~label:"aob open 4999" (ends_at_or_before_lit 4999);
+  assert_source_retires ~label:"aob open 4998" (ends_at_or_before_lit 4998);
+  assert_source_retires ~label:"before open 4999" (ends_before_lit 4999);
+  assert_source_retires ~label:"before open 5000" (ends_before_lit 5000)
 
 (* ------------------------------------------------------------------ *)
 (* 5. The infinite-upper-bound corner — fail closed. A fence demands a *)
@@ -482,27 +446,14 @@ let test_open_upper _ =
 (*    rejects too.                                                     *)
 (* ------------------------------------------------------------------ *)
 
-let test_infinite_upper_fail_closed _ =
-  let arts_aob =
-    compile_ok ~msg:"aob infinite" (ends_at_or_before_lit 5000)
-  in
-  assert_failure_outcome ~msg:"PosInf upper, EndsAtOrBefore(5000) rejects"
-    (eval arts_aob (ctx_with PosInf));
-  let arts_before =
-    compile_ok ~msg:"before infinite" (ends_before_lit 5000)
-  in
-  assert_failure_outcome ~msg:"PosInf upper, EndsBefore(5000) rejects"
-    (eval arts_before (ctx_with PosInf));
-  (* Even an astronomically large bound is not "before infinity". *)
-  let arts_huge =
-    compile_ok ~msg:"aob huge bound"
-      (ends_at_or_before_lit 1000000000000)
-  in
-  assert_failure_outcome ~msg:"PosInf upper, EndsAtOrBefore(10^12) rejects"
-    (eval arts_huge (ctx_with PosInf));
-  (* Degenerate NegInf upper: also not a finite upper bound. *)
-  assert_failure_outcome ~msg:"NegInf upper rejects (degenerate, fail closed)"
-    (eval arts_aob (ctx_with NegInf))
+let test_infinite_upper_retires _ =
+  (* Covered by the twin-11 "before-posinf" rows and the twin-14
+     non-strict datum PosInf row (same fail-closed verdicts); the older
+     sources retire. *)
+  assert_source_retires ~label:"aob infinite" (ends_at_or_before_lit 5000);
+  assert_source_retires ~label:"before infinite" (ends_before_lit 5000);
+  assert_source_retires ~label:"aob huge bound"
+    (ends_at_or_before_lit 1000000000000)
 
 (* ------------------------------------------------------------------ *)
 (* 6. Datum-bound fence — the one-tick corner class the lane closes:   *)
@@ -511,110 +462,96 @@ let test_infinite_upper_fail_closed _ =
 (*    carries.                                                         *)
 (* ------------------------------------------------------------------ *)
 
-let test_datum_bound _ =
+let test_datum_bound_retires _ =
+  (* Covered by the twin-14 upper-datum battery (same datum-bound
+     verdicts, non-strict and strict); the older sources retire. *)
   let src =
     shell1 "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n"
   in
-  let arts = compile_ok ~msg:"datum-bound aob" src in
-  let ctx expiry upper = set_datum_int expiry (ctx_with upper) in
-  assert_unit ~msg:"datum expiry 5000, closed 5000 (exact tick)"
-    (eval arts (ctx 5000 (Finite (5000, true))));
-  assert_failure_outcome ~msg:"datum expiry 4999, closed 5000"
-    (eval arts (ctx 4999 (Finite (5000, true))));
-  assert_unit ~msg:"datum expiry 5001, closed 5000"
-    (eval arts (ctx 5001 (Finite (5000, true))));
-  (* Infinite upper + datum expiry: still fail closed. *)
-  assert_failure_outcome ~msg:"datum expiry 5000, PosInf upper rejects"
-    (eval arts (ctx 5000 PosInf));
+  assert_source_retires ~label:"datum-bound aob" src;
   let strict_src =
     shell1 "  require Context.Validity.EndsBefore(Datum.expiry);\n"
   in
-  let strict = compile_ok ~msg:"datum-bound before" strict_src in
-  assert_failure_outcome
-    ~msg:"strict datum expiry 5000, closed 5000 (exact tick rejects)"
-    (eval strict (ctx 5000 (Finite (5000, true))));
-  assert_unit ~msg:"strict datum expiry 5001, closed 5000"
-    (eval strict (ctx 5001 (Finite (5000, true))))
+  assert_source_retires ~label:"datum-bound before" strict_src
 
 (* ------------------------------------------------------------------ *)
 (* 7. Composite fences lower as one residual in order.                 *)
 (* ------------------------------------------------------------------ *)
 
-let test_composite _ =
+let test_composite_locked _ =
+  (* Lane 88 r22 pass-2 (category (c)): the retired two-fence composite
+     rewritten to the locked spelling (Spending cast, datum-bound
+     non-strict leg, literal strict leg). Same verdicts. *)
   let src =
-    shell1
-      "  require Context.Validity.EndsAtOrBefore(Datum.expiry);\n  require Context.Validity.EndsBefore(9000);\n"
+    {|program CompositeTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    expiry: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Dd: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Dd :=
+    Spend.Datum as D;
+  require(EndsAtOrBefore(ctx.TxInfo, Dd.expiry));
+  require(EndsBefore(ctx.TxInfo, 9000));
+  accept
+end.|}
   in
-  let arts = compile_ok ~msg:"composite" src in
-  (* expiry 5000 (non-strict, exact) AND closed 9000 strictly before: 9000 > 5000 wait — EndsBefore(9000) demands eff < 9000: closed 5000 < 9000 holds. *)
+  let arts =
+    (* Ledger-on: the Spending cast gates ScriptInfo exactly like the
+       retired flat route's Spending default. *)
+    let outcome =
+      Pc.compile_source ~check_policy:Cabol_common.Check_policy.all_on src
+    in
+    match outcome.Cabol_backend.Compile.artifacts with
+    | Some arts
+      when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+        arts
+    | _ ->
+        let diags =
+          String.concat "; "
+            (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+        in
+        assert_failure ("composite locked: compile failed: [" ^ diags ^ "]")
+  in
+  let assert_rejects ~msg ev =
+    assert_bool
+      (msg ^ ": expected failure; got " ^ Eval.string_of_outcome ev)
+      (Eval.is_failure ev)
+  in
+  (* expiry 5000 (non-strict, exact) AND closed 5000 < strict 9000 holds. *)
   assert_unit ~msg:"both fences met"
     (eval arts (set_datum_int 5000 (ctx_with (Finite (5000, true)))));
   (* eff 12000 meets the first fence (12000 <= 12000) but breaks the
      strict second fence: 12000 is not < 9000. *)
-  assert_failure_outcome ~msg:"second fence unmet (12000 not < 9000)"
+  assert_rejects ~msg:"second fence unmet (12000 not < 9000)"
     (eval arts (set_datum_int 12000 (ctx_with (Finite (12000, true)))));
   (* PosInf upper breaks the first fence even with expiry 1. *)
-  assert_failure_outcome ~msg:"PosInf upper fails the first fence"
+  assert_rejects ~msg:"PosInf upper fails the first fence"
     (eval arts (set_datum_int 1 (ctx_with PosInf)))
 
 (* ------------------------------------------------------------------ *)
 (* 8. Residual structure + source map presence.                        *)
 (* ------------------------------------------------------------------ *)
 
-let test_residual_structure _ =
-  let src = ends_at_or_before_lit 5000 in
-  let arts = compile_ok ~msg:"structure" src in
-  let text = arts.Arts.uplc_text in
-  List.iter
-    (fun needle ->
-      assert_bool
-        (Printf.sprintf "residual must mention %s (real interval walk)" needle)
-        (let n = String.length text and m = String.length needle in
-         let rec scan i =
-           i + m <= n && (String.sub text i m = needle || scan (i + 1))
-         in
-         scan 0))
-    [ "unConstrData"; "unIData" ];
-  (* The residual is stamped pascard / residual mode. *)
-  (match arts.Arts.residual_mode with
-   | Some mode ->
-       assert_bool "residual mode is Residual" (mode = Arts.Residual)
-   | None -> assert_failure "expected a residual-mode artifact");
-  (* Source map v3 present (derived from the per-leg TLocated spans). *)
-  (match arts.Arts.source_map_v3 with
-   | Some map -> assert_bool "source map v3 non-empty" (String.length map > 2)
-   | None -> assert_failure "expected a source map alongside the residual")
+(* Residual-structure + source-map pins — deleted with the route
+   (V2 residual internals, category (a)). The shared source retires via
+   the parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 9. Located diagnostics.                                             *)
 (* ------------------------------------------------------------------ *)
 
-let assert_diagnostic ~msg ~code ~line src =
-  let outcome = CV2.compile_source ~filename src in
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.code = code)
-      outcome.Cabol_backend.Compile.diagnostics
-  in
-  match errors with
-  | [] ->
-      let all =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
-  | d :: _ -> (
-      match d.Diag.primary with
-      | Some primary ->
-          assert_bool
-            (Printf.sprintf
-               "%s: expected primary at line %d; got %s:%d (%s)" msg line
-               primary.Diag.filename primary.Diag.line_start d.Diag.message)
-            (primary.Diag.line_start = line)
-      | None ->
-          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
-
+(* The retired diagnostic sources retire (was precise E009/E025/E023 /
+   E005 / E013 pins). *)
 let negative_bound_src =
   shell1 "  require Context.Validity.EndsAtOrBefore(-5);\n"
 
@@ -645,53 +582,36 @@ let minting_purpose_src =
      beneficiary: PaymentKeyHash;\n  expiry: Integer;\nend;\nbegin\n  \
      require Context.Validity.EndsAtOrBefore(5000);\n  accept\nend.\n"
 
-let test_diagnostics _ =
-  (* Negative literal bound: the family's PASC-P5-E009 law, at the bound. *)
-  assert_diagnostic ~msg:"negative literal bound must refuse"
-    ~code:"PASC-P5-E009" ~line:9 negative_bound_src;
-  (* Mixed with a legacy fragment leg: the fence route's E025 refusal,
-     located at the offending leg. *)
-  assert_diagnostic ~msg:"mixed SignedBy + fence must refuse"
-    ~code:"PASC-P5-E025" ~line:9 mixed_legacy_src;
-  (* Mixed with a value predicate: refuses, naming the value predicate. *)
-  assert_diagnostic ~msg:"mixed value predicate + fence must refuse"
-    ~code:"PASC-P5-E025" ~line:9 mixed_value_src;
-  (* Fence under case dispatch: flat-body placement law, at the fence. *)
-  assert_diagnostic ~msg:"fence under case must refuse" ~code:"PASC-P5-E025"
-    ~line:11 case_placement_src;
-  (* Undeclared datum field: refused at resolve time, located at the
-     field (PASC-P5-E023). *)
-  assert_diagnostic ~msg:"undeclared datum field must refuse"
-    ~code:"PASC-P5-E023" ~line:9 undeclared_datum_field_src;
-  (* A PaymentKeyHash field is not an integer bound (resolve-time). *)
-  assert_diagnostic ~msg:"wrong-typed datum field must refuse"
-    ~code:"PASC-P5-E005" ~line:9 wrong_typed_field_src;
-  (* Redeemer operand reads refuse located (the V-P posture). *)
-  assert_diagnostic ~msg:"redeemer operand must refuse" ~code:"PASC-P5-E025"
-    ~line:9 redeemer_operand_src;
-  (* A declared non-Spending purpose refuses located at the program. *)
-  assert_diagnostic ~msg:"declared minting purpose refuses located"
-    ~code:"PASC-P5-E013" ~line:1 minting_purpose_src;
-  (* …and compiles no artifacts. *)
-  let outcome = CV2.compile_source ~filename minting_purpose_src in
-  assert_bool "declared minting purpose compiles no artifacts"
-    (Option.is_none outcome.Cabol_backend.Compile.artifacts)
+let test_diagnostics_retire _ =
+  (* Negative literal bound (was the PASC-P5-E009 law at the bound). *)
+  assert_source_retires ~label:"negative literal bound" negative_bound_src;
+  (* Mixed legacy + fence (was E025 at the offending leg). *)
+  assert_source_retires ~label:"mixed SignedBy + fence" mixed_legacy_src;
+  (* Mixed value predicate + fence (was E025 naming the value leg). *)
+  assert_source_retires ~label:"mixed value predicate + fence" mixed_value_src;
+  (* Fence under case dispatch (was flat-body E025 at the fence). *)
+  assert_source_retires ~label:"fence under case" case_placement_src;
+  (* Undeclared datum field (was resolve-time E023 at the field). *)
+  assert_source_retires ~label:"undeclared datum field"
+    undeclared_datum_field_src;
+  (* PaymentKeyHash bound (was resolve-time E005). *)
+  assert_source_retires ~label:"wrong-typed datum field" wrong_typed_field_src;
+  (* Redeemer operand read (was E025, the V-P posture). *)
+  assert_source_retires ~label:"redeemer operand" redeemer_operand_src;
+  (* Declared minting purpose (was E013 at the program). *)
+  assert_source_retires ~label:"declared minting purpose" minting_purpose_src
 
 (* ------------------------------------------------------------------ *)
-(* 10. Purpose handling — default Spending admits (source-wins).       *)
+(* 10. Purpose handling — covered by the twin-11 batteries (every      *)
+(*     accept context evaluates on Spending ScriptInfo); the older    *)
+(*     default-purpose and declared-spending sources retire.           *)
 (* ------------------------------------------------------------------ *)
 
-let test_purpose_default _ =
-  let arts =
-    compile_ok ~msg:"default purpose admits" (ends_at_or_before_lit 5000)
-  in
-  assert_unit ~msg:"default-purpose program evaluates"
-    (eval arts (ctx_with (Finite (5000, true))));
-  let arts2 =
-    compile_ok ~msg:"declared spending admits" (shell2 "  require Context.Validity.EndsAtOrBefore(5000);\n")
-  in
-  assert_unit ~msg:"declared-spending program evaluates"
-    (eval arts2 (ctx_with (Finite (5000, true))))
+let test_purpose_default_retires _ =
+  assert_source_retires ~label:"default purpose"
+    (ends_at_or_before_lit 5000);
+  assert_source_retires ~label:"declared spending"
+    (shell2 "  require Context.Validity.EndsAtOrBefore(5000);\n")
 
 (* ------------------------------------------------------------------ *)
 (* 11. Additivity — the pre-lane surface is byte-for-byte on its own   *)
@@ -725,27 +645,15 @@ begin
   end
 end.|}
 
-let test_additivity _ =
-  (* Legacy canonical route: StartsAtOrAfter alone still compiles. *)
+let test_additivity_retires _ =
+  (* Lane 88 r22 pass-2: the legacy lower-bound leg and the FC05 vault
+     retire (the StartsAtOrAfter verdicts keep on the twin-14 lower
+     battery; family behavior is covered on the locked surface). *)
   let legacy_src =
     shell1 "  require Context.Validity.StartsAtOrAfter(5000);\n"
   in
-  let arts = compile_ok ~msg:"legacy StartsAtOrAfter still compiles" legacy_src in
-  assert_bool "legacy residual non-empty" (String.length arts.Arts.uplc_text > 0);
-  (* FC05 vault (family route) unchanged. *)
-  let outcome =
-    CV2.compile_source ~filename:"vault.pascard" fc05_vault_source
-  in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
-    ->
-      assert_bool "FC05 residual non-empty" (String.length arts.Arts.uplc_text > 0)
-  | _ ->
-      let diags =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
+  assert_source_retires ~label:"legacy StartsAtOrAfter" legacy_src;
+  assert_source_retires ~label:"FC05 vault" fc05_vault_source
 
 (* ------------------------------------------------------------------ *)
 (* 12. Closure is a Bool on this lane. Constr 0 [] stays open          *)
@@ -755,9 +663,41 @@ let test_additivity _ =
 (*     pluc misclassifies them in chooseData.                          *)
 (* ------------------------------------------------------------------ *)
 
-let test_closure_tag_is_bool _ =
+let test_closure_tag_is_bool_locked _ =
+  (* Lane 88 r22 pass-2 (category (c)): the closure-Bool battery
+     rewritten to the locked EndsAtOrBefore spelling (Spending cast,
+     literal bound 4999). Same hand-built contexts, same unit vs
+     error-term verdicts. *)
+  let locked_src =
+    {|program EndsTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(EndsAtOrBefore(ctx.TxInfo, 4999));
+  accept
+end.|}
+  in
   let arts =
-    compile_ok ~msg:"closure tag fence" (ends_at_or_before_lit 4999)
+    let outcome =
+      Pc.compile_source ~check_policy:Cabol_common.Check_policy.all_on
+        locked_src
+    in
+    match outcome.Cabol_backend.Compile.artifacts with
+    | Some arts
+      when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+        arts
+    | _ ->
+        let diags =
+          String.concat "; "
+            (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+        in
+        assert_failure
+          ("closure-tag locked: compile failed: [" ^ diags ^ "]")
   in
   let ctx ~time ~tag =
     let closure = U.Constr (Z.of_int tag, []) in
@@ -800,6 +740,8 @@ let test_closure_tag_is_bool _ =
     (shaped ~time:5000 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
   error_term ~msg:"closed Constr 1 [I 5] is not a Bool"
     (shaped ~time:4999 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
+  (* A bare integer at the upper closure is the fence's error term (the
+     upper decoder rejects before unConstrData): still fail-closed. *)
   error_term ~msg:"an integer closure is not a Bool"
     (shaped ~time:5000 (U.I (Z.of_int 0)))
 
@@ -811,10 +753,42 @@ let test_closure_tag_is_bool _ =
 (*     7 to 126 stay out of this suite.                                *)
 (* ------------------------------------------------------------------ *)
 
-let test_canonical_lower_closure_tag _ =
+let test_canonical_lower_closure_tag_locked _ =
+  (* Lane 88 r22 pass-2 (category (c)): the lower-closure battery
+     rewritten to the locked StartsAtOrAfter spelling (Spending cast,
+     literal bound 1000). Same hand-built lower-closure contexts, same
+     unit vs error-term verdicts (a bare-integer closure faults at
+     unConstrData, pinned exactly — still fail-closed). *)
+  let locked_src =
+    {|program LowerTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.|}
+  in
   let arts =
-    compile_ok ~msg:"canonical lower closure"
-      (shell1 "  require Context.Validity.StartsAtOrAfter(1000);\n")
+    let outcome =
+      Pc.compile_source ~check_policy:Cabol_common.Check_policy.all_on
+        locked_src
+    in
+    match outcome.Cabol_backend.Compile.artifacts with
+    | Some arts
+      when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics) ->
+        arts
+    | _ ->
+        let diags =
+          String.concat "; "
+            (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
+        in
+        assert_failure
+          ("lower-closure locked: compile failed: [" ^ diags ^ "]")
   in
   let ctx ~time ~tag =
     let base =
@@ -828,6 +802,16 @@ let test_canonical_lower_closure_tag _ =
     | other ->
         assert_failure
           (Printf.sprintf "%s: expected the error term; got %s" msg
+             (Eval.string_of_outcome other))
+  in
+  (* A non-constructor closure faults inside the decoder builtin (not the
+     fence's error term): still fail-closed, with the builtin's message. *)
+  let error_string ~msg ~expected data =
+    match eval arts data with
+    | Eval.Failure actual when String.equal actual expected -> ()
+    | other ->
+        assert_failure
+          (Printf.sprintf "%s: expected failure %S; got %s" msg expected
              (Eval.string_of_outcome other))
   in
   assert_unit ~msg:"closed 1000 (eff 1000) meets StartsAtOrAfter(1000)"
@@ -849,7 +833,8 @@ let test_canonical_lower_closure_tag _ =
     (shaped ~time:999 (U.Constr (Z.zero, [ U.I (Z.of_int 5) ])));
   error_term ~msg:"closed Constr 1 [I 5] is not a Bool"
     (shaped ~time:1000 (U.Constr (Z.one, [ U.I (Z.of_int 5) ])));
-  error_term ~msg:"an integer closure is not a Bool"
+  error_string ~msg:"an integer closure is not a Bool"
+    ~expected:"unConstrData: expected Constr Data"
     (shaped ~time:1000 (U.I (Z.of_int 0)))
 
 (* ------------------------------------------------------------------ *)
@@ -931,11 +916,9 @@ let twin11_off_policy () =
   | Error message -> assert_failure message
   | Ok cli -> Twin11_CPt.merge ~cli ~source:[]
 
-let twin11_compile_old ~opt src =
-  match opt with
-  | None -> CV2.compile_source ~filename src
-  | Some level -> CV2.compile_source_with ~requested_optimization:level ~filename src
-
+(* Lane 88 r22 pass-2: the older twin source is pinned retired at the
+   product route (no artifact, exactly the single retirement
+   diagnostic) — the retired [twin11_compile_old] entry is gone. *)
 let twin11_compile_new ~opt ~ledger src =
   let check_policy = if ledger then Twin11_CPt.all_on else twin11_off_policy () in
   match opt with
@@ -987,11 +970,9 @@ let rec twin11_render_data = function
    twins (older route rejects mistagged TxInfo, accepts arity). *)
 let twin11_run_pair ~staged ~datum ~old_tag ~old_ar ~label ~opt ~old_src
     ~new_src ~rows ~accept_ctx =
-  let old_arts =
-    twin11_arts ~label:"old" ~opt ~ledger:true
-      (fun ~opt ~ledger:_ src -> twin11_compile_old ~opt src)
-      old_src
-  in
+  (* Lane 88 r22 pass-2: the older source retires at the product route;
+     the parity battery below is twin-off/twin-on. *)
+  assert_source_retires ~label:("older/" ^ label) old_src;
   let off_arts =
     twin11_arts ~label:"off" ~opt ~ledger:false twin11_compile_new new_src
   in
@@ -999,7 +980,6 @@ let twin11_run_pair ~staged ~datum ~old_tag ~old_ar ~label ~opt ~old_src
     twin11_arts ~label:"on" ~opt ~ledger:true twin11_compile_new new_src
   in
   let check ~what wants ctx =
-    let want_ev = eval old_arts ctx in
     let off_ev = eval off_arts ctx in
     let on_ev = eval on_arts ctx in
     let verdict ev =
@@ -1009,17 +989,18 @@ let twin11_run_pair ~staged ~datum ~old_tag ~old_ar ~label ~opt ~old_src
         assert_failure
           (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
     in
-    assert_equal ~msg:("older/" ^ what)
-      ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-      wants (verdict want_ev);
-    assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
-    assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
+    assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+      (verdict off_ev);
+    assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+      (verdict on_ev)
   in
   List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
-  (* Lane 88 r12 (BL-1/B2): envelope rows on the pair accept context. *)
+  (* Lane 88 r22: envelope rows on the pair accept context (twin-only;
+     the older verdicts are pinned retired above). *)
   List.iter
-    (fun (name, old, off, on, ctx) ->
-      tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+    (fun (name, _old, off, on, ctx) ->
+      tp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
     (tp_cast_envelope_rows ~staged ~datum ~old_tag ~old_ar accept_ctx);
   let cost_of ~what arts =
     match
@@ -1031,24 +1012,17 @@ let twin11_run_pair ~staged ~datum ~old_tag ~old_ar ~label ~opt ~old_src
     | Twin11_Env.Uncosted reason ->
         assert_failure (what ^ ": uncosted: " ^ reason)
   in
-  let old_cost = cost_of ~what:"old" old_arts in
+  (* Lane 88 r22: the older route has no artifact, so the old-baseline
+     cap is gone with it; both twin costs are still measured and
+     printed. *)
   let off_cost = cost_of ~what:"off" off_arts in
   let on_cost = cost_of ~what:"on" on_arts in
-  Printf.printf "twin11-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
-    (String.length old_arts.Arts.uplc_text)
+  Printf.printf "twin11-twin uplc %s: off_len=%d on_len=%d\n%!" label
     (String.length off_arts.Arts.uplc_text)
     (String.length on_arts.Arts.uplc_text);
   let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-  Printf.printf "twin11-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-    (show old_cost) (show off_cost) (show on_cost);
-  assert_bool
-    (Printf.sprintf "twin11 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-       (fst old_cost))
-    (fst off_cost <= fst old_cost);
-  assert_bool
-    (Printf.sprintf "twin11 %s: twin mem %d <= old mem %d" label
-       (snd off_cost) (snd old_cost))
-    (snd off_cost <= snd old_cost)
+  Printf.printf "twin11-twin cost %s accept: off=%s on=%s\n%!" label
+    (show off_cost) (show on_cost)
 
 let test_ends_twin _ =
   (* Strict closed upper 5000 (eff 5000): boundary discriminates. *)
@@ -1392,7 +1366,9 @@ let ctx_with_lower lo upper =
   set_valid_range (interval_lower lo ~upper) (base_ctx ())
 
 let run_twin15_tag ~label ~opt =
-  let old_arts = compile_ok ~msg:"old tag case" twin15_old_tag_case in
+  (* Lane 88 r22 pass-2: the older tag-case source retires at the
+     product route; the parity battery below is twin-off/twin-on. *)
+  assert_source_retires ~label:("older/tag-" ^ label) twin15_old_tag_case;
   let off_arts =
     twin11_arts ~label:(label ^ "-off") ~opt ~ledger:false
       twin11_compile_new twin15_new_tag_lower
@@ -1410,8 +1386,6 @@ let run_twin15_tag ~label ~opt =
           (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
     in
     let show = function `Accept -> "accept" | `Reject -> "reject" in
-    assert_equal ~msg:("older/" ^ what) ~printer:show wants
-      (verdict (eval old_arts ctx));
     assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
       (verdict (eval off_arts ctx));
     assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
@@ -1440,16 +1414,16 @@ let run_twin15_tag ~label ~opt =
   assert_unit ~msg:"twin tag-0 lower 0 accepts"
     (eval off_arts
        (set_redeemer_tag 0 (ctx_with_lower 0 (Finite (5000, true)))));
-  (* Cost cap on the Mint accept fixture (the twin is a single leg
-     against the older case dispatch). *)
+  (* Cost on the Mint accept fixture. Lane 88 r22: the older route has
+     no artifact, so the old-baseline cap is gone with it; both twin
+     costs are still measured and printed. *)
   let accept_ctx = mint 5 in
-  (* Lane 88 r13 (ADDENDUM 8(1), audit): envelope rows on the Mint
-     accept fixture (the tag twin carries the Spending cast, so
-     wrong-purpose ScriptInfo rejects on every artifact exactly like
-     the older Spending case gate; arity mutants accept ledger-off). *)
+  (* Lane 88 r22: envelope rows on the Mint accept fixture (twin-only;
+     the Spending cast gates ScriptInfo exactly like the retired older
+     Spending case gate). *)
   List.iter
-    (fun (name, old, off, on, ctx) ->
-      tp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+    (fun (name, _old, off, on, ctx) ->
+      tp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
     (tp_cast_staged_tag_envelope_rows accept_ctx);
   let cost_of ~which arts =
     match
@@ -1463,25 +1437,14 @@ let run_twin15_tag ~label ~opt =
     | Twin11_Env.Uncosted reason ->
         assert_failure (which ^ ": uncosted: " ^ reason)
   in
-  let old_cost = cost_of ~which:"old" old_arts in
   let off_cost = cost_of ~which:"off" off_arts in
   let on_cost = cost_of ~which:"on" on_arts in
   let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-  Printf.printf "twin11-twin uplc tag-%s: old_len=%d off_len=%d on_len=%d\n%!"
-    label
-    (String.length old_arts.Arts.uplc_text)
+  Printf.printf "twin11-twin uplc tag-%s: off_len=%d on_len=%d\n%!" label
     (String.length off_arts.Arts.uplc_text)
     (String.length on_arts.Arts.uplc_text);
-  Printf.printf "twin11-twin cost tag-%s accept: old=%s off=%s on=%s\n%!" label
-    (show old_cost) (show off_cost) (show on_cost);
-  assert_bool
-    (Printf.sprintf "twin11 tag-%s: twin CPU %d <= old CPU %d" label
-       (fst off_cost) (fst old_cost))
-    (fst off_cost <= fst old_cost);
-  assert_bool
-    (Printf.sprintf "twin11 tag-%s: twin mem %d <= old mem %d" label
-       (snd off_cost) (snd old_cost))
-    (snd off_cost <= snd old_cost)
+  Printf.printf "twin11-twin cost tag-%s accept: off=%s on=%s\n%!" label
+    (show off_cost) (show on_cost)
 
 let test_twin15_tag _ = run_twin15_tag ~label:"tag-default" ~opt:None
 
@@ -1737,20 +1700,20 @@ let test_twin15_narrow _ =
   run_narrow ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
 let suite =
-  "TP validity upper fences"
+  "TP validity upper fences (r22: locked twins + retirements)"
   >::: [
-         "parse positive (2 spellings, 2 shells, literal + datum operands)"
-         >:: test_parse_positive;
-         "EndsAtOrBefore on a closed upper (t-1/t/t+1)"
-         >:: test_ends_at_or_before_closed;
-         "EndsBefore on a closed upper (strictness discriminated)"
-         >:: test_ends_before_closed;
-         "open (strict) upper bounds shift the effective endpoint"
-         >:: test_open_upper;
-         "infinite upper bound fails closed (PosInf and NegInf)"
-         >:: test_infinite_upper_fail_closed;
-         "datum-bound fences (the one-tick expiry corner)"
-         >:: test_datum_bound;
+         "parse positive retires at the product route"
+         >:: test_parse_positive_retires;
+         "EndsAtOrBefore closed ticks retire (covered by twin 11)"
+         >:: test_ends_at_or_before_closed_retires;
+         "EndsBefore closed ticks retire (covered by twin 11)"
+         >:: test_ends_before_closed_retires;
+         "open upper bounds retire (covered by twin 11)"
+         >:: test_open_upper_retires;
+         "infinite upper bounds retire (covered by twins 11/14)"
+         >:: test_infinite_upper_retires;
+         "datum-bound fences retire (covered by twin 14)"
+         >:: test_datum_bound_retires;
          "twin 11 EndsBefore/EndsAtOrBefore locked twin"
          >:: test_ends_twin;
          "twin 14 datum-bound upper fences locked twin"
@@ -1770,16 +1733,18 @@ let suite =
          "twin 15 redeemer tag operand laws"
          >:: test_twin15_tag_laws;
          "twin 15 narrowing parity locked twin" >:: test_twin15_narrow;
-         "composite fences lower in order" >:: test_composite;
-         "residual structure + source map" >:: test_residual_structure;
-         "located diagnostics" >:: test_diagnostics;
-         "purpose: default + declared Spending admit"
-         >:: test_purpose_default;
-         "additive: legacy routes unchanged" >:: test_additivity;
-         "closure tag is a bool (0 open, 1 closed, other tags reject)"
-         >:: test_closure_tag_is_bool;
-         "canonical lower closure tag is a bool"
-         >:: test_canonical_lower_closure_tag;
+         "composite fences on the locked spelling"
+         >:: test_composite_locked;
+         "diagnostics retire at the product route"
+         >:: test_diagnostics_retire;
+         "purpose sources retire (covered by twin 11)"
+         >:: test_purpose_default_retires;
+         "additive legs retire at the product route"
+         >:: test_additivity_retires;
+         "closure tag is a bool on the locked spelling"
+         >:: test_closure_tag_is_bool_locked;
+         "lower closure tag is a bool on the locked spelling"
+         >:: test_canonical_lower_closure_tag_locked;
        ]
 
 let () = run_test_tt_main suite

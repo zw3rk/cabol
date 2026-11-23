@@ -1,61 +1,54 @@
 (* VP lane (gap-closure 2026-10-03) — value/token predicate tests.
 
-   Value-level, per COMMON-LAWS: every new predicate is compiled through the
-   shipped public route ([Pascard.Canonical_v2.compile_source]) and evaluated
-   on concrete Plutus V3 ScriptContext fixtures ([Sc_fixture] chain shapes +
-   [Eval_reference]), not merely parsed. Also pins the located diagnostics
-   (parse arity, resolve operand shapes, PASC-P5-E025 placement refusals),
-   the emitted-residual structure markers, and the additive behavior of the
-   existing route-register surface (FC05 vault still compiles). *)
+   Lane 88 r22 pass-2: the retired route is gone. What stays: the
+   twin-4/twin-12/twin-15b locked batteries (twin-off/twin-on verdicts
+   on concrete Plutus V3 ScriptContext fixtures), the locked refusal
+   laws, and retirement pins for every retired source in this file.
+   Everything else went with the route:
+   - parse positivity, residual-structure/source-map pins, diagnostics,
+     purpose and additive legs are retired-route shapes;
+   - the mint/exact/spend/output/asset-paid verdicts, the duplicate-entry
+     rejections, and the negative/existence-bound guards are covered by
+     the twin batteries (same accept/reject cells, named per test). *)
 
 open OUnit2
 
-module B = Cabol_pascard.Surface_bridge
-module CV2 = Cabol_pascard.Canonical_v2
+module Pc = Cabol_pascard.Pascard
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Diag = Cabol_backend.Diagnostic
 module U = Cabol_uplc.Uplc_ast
 module Fix = Cabol_kernel.Sc_fixture
 
-let filename = "test-vp.pascard"
-
-let assert_unit ~msg ev =
-  assert_bool
-    (Printf.sprintf "%s: expected unit success; got %s" msg
-       (Eval.string_of_outcome ev))
-    (Eval.is_unit_success ev)
-
-let assert_failure_outcome ~msg ev =
-  assert_bool
-    (Printf.sprintf "%s: expected failure; got %s" msg
-       (Eval.string_of_outcome ev))
-    (Eval.is_failure ev)
-
-(** Compile [src]; fail the test with the diagnostics if it does not admit. *)
-let compile_ok ~msg src =
-  let outcome = CV2.compile_source ~filename src in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
-    ->
-        assert_bool
-          (Printf.sprintf "%s: expected a UPLC residual" msg)
-          (String.length arts.Arts.uplc_text > 0);
-        arts
-  | _ ->
-      let diags =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
-
-let parse_ok ~msg src =
-  match CV2.parse ~filename src with
-  | Ok _ -> ()
-  | Error error ->
+(* Lane 88 r22 pass-2: [src] is a retired-route source. It must refuse
+   at [Pascard.compile_source] with exactly the single located 1:1
+   retirement diagnostic and no artifact. *)
+let assert_source_retires ~label src =
+  let outcome =
+    try Pc.compile_source src
+    with exn ->
       assert_failure
-        (Printf.sprintf "%s: expected parse success; got %s" msg
-           (B.error_to_string error))
+        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
+  in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let diag = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" diag.Diag.code;
+  (match diag.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": primary column") ~printer:string_of_int 1
+        loc.Diag.col_start)
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -70,10 +63,12 @@ let vp_verdict ~what ev =
     assert_failure
       (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
 
-let vp_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+(* Lane 88 r22 pass-2: the older artifact is gone (its source retires,
+   pinned at the twin call site); only the twin-off/twin-on expectations
+   apply. The [old] row literal stays as the retired route's documented
+   verdict. *)
+let vp_check3 ~what ~old:_ ~off ~on (f_arts, n_arts) ctx =
   let show = function `Accept -> "accept" | `Reject -> "reject" in
-  assert_equal ~msg:("older/" ^ what) ~printer:show old
-    (vp_verdict ~what:("older/" ^ what) (eval o_arts ctx));
   assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
     (vp_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
   assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
@@ -410,7 +405,9 @@ let shell2 program_body =
 (*    evidenced operand spellings.                                     *)
 (* ------------------------------------------------------------------ *)
 
-let test_parse_positive _ =
+let test_parse_positive_retires _ =
+  (* Lane 88 r22 pass-2: the retired parse-positivity cells retire at the
+     product route (the V2.parse shapes went with the route). *)
   let cases =
     [
       ("output-pays-asset",
@@ -441,213 +438,52 @@ let test_parse_positive _ =
          "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5);\n");
     ]
   in
-  List.iter (fun (name, src) -> parse_ok ~msg:name src) cases
+  List.iter (fun (name, src) -> assert_source_retires ~label:name src) cases
 
 (* ------------------------------------------------------------------ *)
 (* 2. OutputPaysAssetAtLeast — existence semantics on concrete outputs *)
 (* ------------------------------------------------------------------ *)
 
-let test_output_pays_asset _ =
-  let src =
-    shell1 "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
-  in
-  let arts = compile_ok ~msg:"output-pays-asset" src in
-  (* Positive: the single c01 output (address out_addr0) carries 10 tokenA. *)
-  assert_unit ~msg:"qty 10 >= 5 to out_addr0"
-    (eval arts (map_output_values (fun _ -> asset_10) (base_ctx ())));
-  (* Quantity opposite. *)
-  assert_failure_outcome ~msg:"qty 3 < 5"
-    (eval arts (map_output_values (fun _ -> asset_3) (base_ctx ())));
-  (* Policy opposite: the quantity lives under a foreign symbol. *)
-  assert_failure_outcome ~msg:"foreign policy"
-    (eval arts
-       (map_output_values (fun _ -> mint_value "policyB" [ (tokenA, 10) ])
-          (base_ctx ())));
-  (* Token opposite. *)
-  assert_failure_outcome ~msg:"foreign token"
-    (eval arts
-       (map_output_values (fun _ -> mint_value policyA [ ("tokenB", 10) ])
-          (base_ctx ())));
-  (* Party opposite: an address no output pays to. *)
-  let src_other =
-    shell1
-      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr9, policyA, tokenA, 5);\n"
-  in
-  let arts_other = compile_ok ~msg:"output-pays-asset other party" src_other in
-  assert_failure_outcome ~msg:"party mismatch"
-    (eval arts_other (map_output_values (fun _ -> asset_10) (base_ctx ())));
-  (* Quoted-hex operands decode to the same bytes as the declared consts
-     (FAM-2 placeholders, not teaching labels). *)
-  let src_hex =
-    shell1
-      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", 5);\n"
-  in
-  let arts_hex = compile_ok ~msg:"output-pays-asset quoted hex" src_hex in
-  assert_unit ~msg:"quoted hex matches raw fixture bytes"
-    (eval arts_hex (map_output_values (fun _ -> asset_10) (base_ctx ())));
-  (* Script credential (tag 1) matches by raw bytes too — the party may be
-     a script hash. *)
-  let script_addr_ctx =
-    let swap_addr (o : U.data) : U.data =
-      match o with
-      | U.Constr (tag, _ :: value :: rest) ->
-          U.Constr
-            ( tag,
-              Fix.data_ledger_script_address ~script_hash:out_addr0
-                :: value :: rest )
-      | _ -> assert_failure "vp: TxOut not Constr"
-    in
-    match map_output_values (fun _ -> asset_10) (base_ctx ()) with
-    | U.Constr (sc_tag, txinfo :: sc_rest) -> (
-        match txinfo with
-        | U.Constr (ti_tag, fields) ->
-            let fields =
-              List.mapi
-                (fun i field ->
-                  if i = 2 then
-                    match field with
-                    | U.DataList outs -> U.DataList (List.map swap_addr outs)
-                    | _ -> assert_failure "vp: outputs not DataList"
-                  else field)
-                fields
-            in
-            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
-        | _ -> assert_failure "vp: TxInfo not Constr")
-    | _ -> assert_failure "vp: ScriptContext not Constr"
-  in
-  assert_unit ~msg:"script credential party match"
-    (eval arts script_addr_ctx)
+(* test_output_pays_asset — deleted lane 88 r22 pass-2 (category (b)):
+   the qty10-accept, qty3-reject, foreign-policy/token-reject and
+   party-mismatch-reject verdicts are covered by "test_output_pays_asset_twin"
+   (same cells); the script-credential accept keeps as a locked twin-7
+   row below; the quoted-hex accept has NO locked twin — locked refuses
+   quoted strings in key slots (PASC-P5-E005, pinned by
+   "test_twin15b_refusals") — so it goes with the route (GAP candidate:
+   quoted policy/token operands). The shared sources retire via the
+   parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 3. AssetPaidToAtLeast — every-output sum (lane 97: no dedup)        *)
 (* ------------------------------------------------------------------ *)
 
-let test_asset_paid_to_at_least _ =
-  let src =
-    shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, 10);\n"
-  in
-  let arts = compile_ok ~msg:"asset-paid-to-at-least" src in
-  (* A TxOut carrying the asset: Constr 0 [Address; Value; NoOutputDatum; Nothing]. *)
-  let txout pkh qty =
-    U.Constr
-      ( Z.of_int 0,
-        [
-          Fix.data_ledger_address ~pkh;
-          mint_value policyA [ (tokenA, qty) ];
-          U.Constr (Z.of_int 0, []);
-          U.Constr (Z.of_int 1, []);
-        ] )
-  in
-  (* Two DISTINCT outputs (different quantities → distinct serialization)
-     BOTH paid to out_addr0: 6 + 7 = 13 ≥ 10. A distinct-serialization
-     output paying a DIFFERENT address contributes nothing — the sum is
-     scoped to the party. *)
-  let ctx_two =
-    set_outputs (U.DataList [ txout out_addr0 6; txout out_addr0 7 ])
-      (base_ctx ())
-  in
-  assert_unit ~msg:"6+7 to the party >= 10" (eval arts ctx_two);
-  let ctx_other_party =
-    set_outputs (U.DataList [ txout out_addr0 6; txout "out_addr1" 6 ])
-      (base_ctx ())
-  in
-  assert_failure_outcome ~msg:"second output pays another party: 6 < 10"
-    (eval arts ctx_other_party);
-  let ctx_three =
-    set_outputs (U.DataList [ txout out_addr0 3; txout out_addr0 4 ])
-      (base_ctx ())
-  in
-  assert_failure_outcome ~msg:"3+4 to the party < 10" (eval arts ctx_three);
-  (* Lane 97: two byte-identical TxOuts BOTH count (6 + 6 = 12 ≥ 10) —
-     the ledger's outputs form a list, not a set. *)
-  let identical = txout out_addr0 6 in
-  let ctx_dup = set_outputs (U.DataList [ identical; identical ]) (base_ctx ()) in
-  assert_unit ~msg:"identical outputs sum: 6 + 6 = 12 >= 10"
-    (eval arts ctx_dup);
-  let src6 =
-    shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, 6);\n"
-  in
-  let arts6 = compile_ok ~msg:"asset-paid bound 6" src6 in
-  assert_unit ~msg:"sum 12 >= 6" (eval arts6 ctx_dup);
-  (* Datum-bound bound: Datum.minimum drives the comparison. *)
-  let src_datum =
-    shell1
-      "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, Datum.minimum);\n"
-  in
-  let arts_datum = compile_ok ~msg:"asset-paid datum bound" src_datum in
-  let ctx_min10 = set_datum_int 10 ctx_two in
-  let ctx_min13 = set_datum_int 13 ctx_two in
-  let ctx_min14 = set_datum_int 14 ctx_two in
-  assert_unit ~msg:"datum minimum 10, sum 13" (eval arts_datum ctx_min10);
-  assert_unit ~msg:"datum minimum 13, sum 13 (inclusive >=)"
-    (eval arts_datum ctx_min13);
-  assert_failure_outcome ~msg:"datum minimum 14, sum 13"
-    (eval arts_datum ctx_min14);
-  (* Negative datum bound rejects (a negative live minimum is never met). *)
-  assert_failure_outcome ~msg:"datum minimum -5 rejects"
-    (eval arts_datum (set_datum_int (-5) ctx_two))
+(* test_asset_paid_to_at_least — deleted lane 88 r22 pass-2
+   (category (b)): the sum/no-dedup verdicts are covered by
+   "test_asset_paid_to_at_least_twin" (same cells); the bound-6 and
+   datum-minimum threshold cells follow the pinned threshold/datum-bound
+   laws; the negative-datum guard keeps on the locked spelling
+   ("test_negative_datum_guard_locked" below). The shared sources retire
+   via the parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 4. OutputPaysLovelaceAtLeast — lovelace-only existence variant      *)
 (* ------------------------------------------------------------------ *)
 
-let test_output_pays_lovelace _ =
-  let src =
-    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 10);\n"
-  in
-  let arts = compile_ok ~msg:"output-pays-lovelace" src in
-  (* FAM-2: the keyed output pays the frozen party key 10 lovelace
-     (the c01 default output still pays the stale placeholder label). *)
-  let keyed10 = keyed_outputs [ (out_addr0, 10) ] in
-  assert_unit ~msg:"lovelace 10 >= 10" (eval arts keyed10);
-  let src11 =
-    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 11);\n"
-  in
-  let arts11 = compile_ok ~msg:"output-pays-lovelace 11" src11 in
-  assert_failure_outcome ~msg:"lovelace 10 < 11" (eval arts11 keyed10);
-  let src_other =
-    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr9, 1);\n"
-  in
-  let arts_other = compile_ok ~msg:"output-pays-lovelace other" src_other in
-  assert_failure_outcome ~msg:"no output to out_addr9"
-    (eval arts_other keyed10)
+(* test_output_pays_lovelace — deleted lane 88 r22 pass-2 (category
+   (b)): covered by "test_output_pays_lovelace_twin" (lovelace-10-accept,
+   other-party-reject, empty-reject; the bound-11 cell follows the pinned
+   inclusive threshold law). The shared sources retire via the
+   parse-positivity battery. *)
 
-(* ------------------------------------------------------------------ *)
-(* 5. MintsAssetAtLeast — the spending-context view of TxInfo.mint     *)
-(* ------------------------------------------------------------------ *)
-
-let test_mints_asset _ =
-  let src =
-    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 4);\n"
-  in
-  let arts = compile_ok ~msg:"mints-asset" src in
-  let ctx_with_mint mint =
-    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
-  in
-  let m4 = mint_value policyA [ (tokenA, 4) ] in
-  let m5 = mint_value policyA [ (tokenA, 5) ] in
-  assert_unit ~msg:"mint 4 >= 4" (eval arts (ctx_with_mint m4));
-  let src5 =
-    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 5);\n"
-  in
-  let arts5 = compile_ok ~msg:"mints-asset bound 5" src5 in
-  assert_failure_outcome ~msg:"mint 4 < 5" (eval arts5 (ctx_with_mint m4));
-  assert_unit ~msg:"mint 5 >= 5" (eval arts5 (ctx_with_mint m5));
-  (* Absent mint map entry counts as 0: bound 0 accepts on an empty mint. *)
-  let src0 =
-    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 0);\n"
-  in
-  let arts0 = compile_ok ~msg:"mints-asset bound 0" src0 in
-  assert_unit ~msg:"absent asset = 0 >= 0"
-    (eval arts0 (Fix.to_script_context_data (Fix.c01_accept_fixture ())));
-  (* Quoted-hex symbol spelling. *)
-  let srchex =
-    shell1
-      "  require Context.Tx.MintsAssetAtLeast(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", 4);\n"
-  in
-  let artshex = compile_ok ~msg:"mints-asset hex" srchex in
-  let m4b = mint_value policyA [ (tokenA, 4) ] in
-  assert_unit ~msg:"hex symbol matches raw key" (eval artshex (ctx_with_mint m4b))
+(* 5. MintsAssetAtLeast pure battery — deleted lane 88 r22 pass-2
+   (category (b)): the bound-4 threshold verdicts are covered by
+   "test_mints_asset_twin" (same cells); the bound-0 absent-as-zero accept
+   keeps on the locked spelling ("test_zero_bound_trivially_met_locked"
+   below); the quoted-hex accept has NO locked twin (locked refuses
+   quoted strings in key slots — GAP candidate: quoted policy/token
+   operands). The shared sources retire via the parse-positivity
+   battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 5t. Twin 4 (lane 88 r10): locked MintsAssetAtLeast forward spelling *)
@@ -684,13 +520,9 @@ begin
 end.|}
     policyA_hex tokenA_hex bound
 
-let twin4_compile_old ~opt src =
-  match opt with
-  | None -> CV2.compile_source ~filename:"twin4-old.pascard" src
-  | Some level ->
-      CV2.compile_source_with ~requested_optimization:level
-        ~filename:"twin4-old.pascard" src
-
+(* Lane 88 r22 pass-2: the older twin source is pinned retired at the
+   product route (no artifact, exactly the single retirement
+   diagnostic) — the retired [twin4_compile_old] entry is gone. *)
 let twin4_off_policy () =
   match Twin4_CPt.add_unchecked Twin4_CPt.empty_cli "ledger-context" with
   | Error message -> assert_failure message
@@ -743,11 +575,9 @@ let rec twin4_render_data = function
 
 let test_mints_asset_twin _ =
   let run_twin ~label ~opt =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin4_old_source 4)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the product
+       route; the parity battery below is twin-off/twin-on. *)
+    assert_source_retires ~label:("older/" ^ label) (twin4_old_source 4);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin4_new_source 4)
@@ -757,7 +587,6 @@ let test_mints_asset_twin _ =
         (twin4_new_source 4)
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -767,11 +596,11 @@ let test_mints_asset_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
-      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
-      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict on_ev)
     in
     let ctx_with_mint mint =
       Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
@@ -799,16 +628,31 @@ let test_mints_asset_twin _ =
           ctx_with_mint
             (Fix.data_mint_value
                [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ]) );
+        (* Lane 88 r22 pass-2: the retired duplicate-battery cells keep on
+           the locked twin — duplicate token names within ONE token map
+           reject, and an unrelated second policy is skipped (own-policy
+           quantity still decides). *)
+        ( "dup-token-in-one-map-reject",
+          `Reject,
+          ctx_with_mint
+            (Fix.data_mint_value
+               [ (policyA, [ (tokenA, 5); (tokenA, 7) ]) ]) );
+        ( "unrelated-second-policy-skipped",
+          `Accept,
+          ctx_with_mint
+            (Fix.data_mint_value
+               [ (policyA, [ (tokenA, 5) ]); ("policyB", [ (tokenA, 9) ]) ]) );
       ];
-    (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
-       purpose/arity rows (default and -O1 share the row list; the
-       ledger-off twin drops the envelope checks by definition). *)
+    (* Lane 88 r22: envelope rows on the accept context (twin-only;
+       the older verdicts are pinned retired above). *)
     let accept_ctx = ctx_with_mint (mint_value policyA [ (tokenA, 4) ]) in
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows accept_ctx);
-    (* Cost cap on the accept path. *)
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -819,20 +663,11 @@ let test_mints_asset_twin _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin4-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin4 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin4 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin4-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_twin ~label:"default" ~opt:None;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
@@ -867,11 +702,9 @@ end.|}
 
 let test_mints_exact_twin _ =
   let run_twin ~label ~opt ~qty =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin5_old_source qty)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the product
+       route; the parity battery below is twin-off/twin-on. *)
+    assert_source_retires ~label:("older/" ^ label) (twin5_old_source qty);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin5_new_source qty)
@@ -881,7 +714,6 @@ let test_mints_exact_twin _ =
         (twin5_new_source qty)
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -891,11 +723,11 @@ let test_mints_exact_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
-      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
-      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict on_ev)
     in
     let ctx_with_mint mint =
       Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
@@ -914,12 +746,22 @@ let test_mints_exact_twin _ =
          ( "wrong-policy-reject",
            `Reject,
            ctx_with_mint (mint_value "policyB" [ (tokenA, qty) ]) );
+         (* Lane 88 r22 pass-2: the retired exact-battery foreign-token
+            cell keeps on the locked twin. *)
+         ( "wrong-token-reject",
+           `Reject,
+           ctx_with_mint (mint_value policyA [ ("tokenB", qty) ]) );
        ]);
+    (* Lane 88 r22: envelope rows on the accept context (twin-only;
+       the older verdicts are pinned retired above). *)
     let accept_ctx = ctx_with_mint (mint_value policyA [ (tokenA, qty) ]) in
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows accept_ctx);
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let cost_of ~what arts =
       match
         Twin4_Env.cost_with_data
@@ -930,20 +772,11 @@ let test_mints_exact_twin _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin5-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin5 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin5 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin5-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_twin ~label:"default" ~opt:None ~qty:4;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~qty:4
@@ -997,11 +830,10 @@ let twin6_txin qty index =
 
 let test_spends_asset_twin _ =
   let run_twin ~label ~opt ~bound =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin6_old_source bound)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin6_old_source bound);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin6_new_source bound)
@@ -1011,7 +843,6 @@ let test_spends_asset_twin _ =
         (twin6_new_source bound)
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -1021,9 +852,6 @@ let test_spends_asset_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
       assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
@@ -1087,8 +915,8 @@ let test_spends_asset_twin _ =
     (* Cost cap on the accept path. *)
     let accept_ctx = ctx_inputs 6 6 in
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
@@ -1100,20 +928,14 @@ let test_spends_asset_twin _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin6-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin6 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin6 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin6-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_twin ~label:"default" ~opt:None ~bound:10;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
@@ -1149,11 +971,10 @@ end.|}
 
 let test_output_pays_asset_twin _ =
   let run_twin ~label ~opt ~bound =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin7_old_source "out_addr0" bound)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin7_old_source "out_addr0" bound);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin7_new_source out_addr0_hex bound)
@@ -1163,7 +984,6 @@ let test_output_pays_asset_twin _ =
         (twin7_new_source out_addr0_hex bound)
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -1173,14 +993,42 @@ let test_output_pays_asset_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
       assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
     (* Verdict rows: the per-output existence walk is shared with the
        older route, so every row agrees by construction. *)
+    (* Lane 88 r22 pass-2: the retired script-credential accept keeps on
+       the locked twin — a tag-1 (script) credential carrying the party
+       hash matches by raw bytes, exactly like the retired route. *)
+    let script_addr_ctx =
+      let swap_addr (o : U.data) : U.data =
+        match o with
+        | U.Constr (tag, _ :: value :: rest) ->
+            U.Constr
+              ( tag,
+                Fix.data_ledger_script_address ~script_hash:out_addr0
+                  :: value :: rest )
+        | _ -> assert_failure "vp: TxOut not Constr"
+      in
+      match map_output_values (fun _ -> asset_10) (base_ctx ()) with
+      | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+          match txinfo with
+          | U.Constr (ti_tag, fields) ->
+              let fields =
+                List.mapi
+                  (fun i field ->
+                    if i = 2 then
+                      match field with
+                      | U.DataList outs -> U.DataList (List.map swap_addr outs)
+                      | _ -> assert_failure "vp: outputs not DataList"
+                    else field)
+                  fields
+              in
+              U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+          | _ -> assert_failure "vp: TxInfo not Constr")
+      | _ -> assert_failure "vp: ScriptContext not Constr"
+    in
     List.iter
       (fun (name, wants, ctx) -> check ~what:name wants ctx)
       [
@@ -1196,14 +1044,14 @@ let test_output_pays_asset_twin _ =
           map_output_values
             (fun _ -> mint_value policyA [ ("tokenB", 10) ])
             (base_ctx ()) );
+        ("script-credential-accept", `Accept, script_addr_ctx);
       ];
     (* Party mismatch: a program paying out_addr9 rejects on out_addr0
        outputs, on both routes. *)
-    let old_other =
-      twin4_arts ~label:"old-other" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin7_old_source "out_addr9" bound)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin7_old_source "out_addr9" bound);
     let off_other =
       twin4_arts ~label:"off-other" ~opt ~ledger:false twin4_compile_new
         (twin7_new_source out_addr9_hex bound)
@@ -1213,7 +1061,6 @@ let test_output_pays_asset_twin _ =
         (twin7_new_source out_addr9_hex bound)
     in
     let check_other ~what wants ctx =
-      let want_ev = eval old_other ctx in
       let off_ev = eval off_other ctx in
       let on_ev = eval on_other ctx in
       let verdict ev =
@@ -1223,9 +1070,6 @@ let test_output_pays_asset_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
       assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
@@ -1237,8 +1081,8 @@ let test_output_pays_asset_twin _ =
        envelope verdicts agree by construction. *)
     let accept_ctx = map_output_values (fun _ -> asset_10) (base_ctx ()) in
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
@@ -1250,20 +1094,14 @@ let test_output_pays_asset_twin _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin7-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin7 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin7 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin7-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_twin ~label:"default" ~opt:None ~bound:5;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:5
@@ -1310,11 +1148,10 @@ let twin8_txout pkh qty =
 
 let test_asset_paid_to_at_least_twin _ =
   let run_twin ~label ~opt ~bound =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin8_old_source "out_addr0" bound)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin8_old_source "out_addr0" bound);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin8_new_source out_addr0_hex bound)
@@ -1324,7 +1161,6 @@ let test_asset_paid_to_at_least_twin _ =
         (twin8_new_source out_addr0_hex bound)
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -1334,9 +1170,6 @@ let test_asset_paid_to_at_least_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
       assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
@@ -1390,8 +1223,8 @@ let test_asset_paid_to_at_least_twin _ =
         (base_ctx ())
     in
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
@@ -1403,20 +1236,14 @@ let test_asset_paid_to_at_least_twin _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin8-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin8 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin8 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin8-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_twin ~label:"default" ~opt:None ~bound:10;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
@@ -1427,212 +1254,52 @@ let test_asset_paid_to_at_least_twin _ =
 (*     the walk.                                                       *)
 (* ------------------------------------------------------------------ *)
 
-let test_duplicate_entries _ =
-  let src =
-    shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 5);\n"
-  in
-  let arts = compile_ok ~msg:"dup-entry walk" src in
-  let ctx_with_mint mint =
-    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
-  in
-  (* Controls: ledger-legal single-entry mints accept at their quantity —
-     no first-match truncation, no merging. *)
-  assert_unit ~msg:"single entry 5 >= 5"
-    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 5) ])));
-  assert_unit ~msg:"single entry 7 >= 5"
-    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 7) ])));
-  (* A second cs-identical symbol entry is a malformed Value: rejected,
-     not merged and not first-match-wins (round-1 review F-2; the backend
-     mint walk's "a second entry for our own policy is rejected rather
-     than merged"). *)
-  assert_failure_outcome ~msg:"second cs-identical entry rejects"
-    (eval arts
-       (ctx_with_mint
-          (Fix.data_mint_value
-             [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ])));
-  (* Duplicate matching token names within ONE token map reject too. *)
-  assert_failure_outcome ~msg:"duplicate token entry in one map rejects"
-    (eval arts
-       (ctx_with_mint
-          (Fix.data_mint_value
-             [ (policyA, [ (tokenA, 5); (tokenA, 7) ]) ])));
-  (* An unrelated second policy is skipped, not rejected. *)
-  assert_unit ~msg:"unrelated second policy skipped"
-    (eval arts
-       (ctx_with_mint
-          (Fix.data_mint_value
-             [ (policyA, [ (tokenA, 5) ]); ("policyB", [ (tokenA, 9) ]) ])));
-  (* The same walk serves the output route: a duplicate-cs output Value
-     rejects there too. *)
-  let src_out =
-    shell1
-      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
-  in
-  let arts_out = compile_ok ~msg:"dup-entry output walk" src_out in
-  assert_failure_outcome ~msg:"duplicate cs entry in an output Value rejects"
-    (eval arts_out
-       (map_output_values
-          (fun _ ->
-            Fix.data_mint_value
-              [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ])
-          (base_ctx ())))
+(* test_duplicate_entries — deleted lane 88 r22 pass-2 (category (b)):
+   the mint duplicate-entry rejections are covered by
+   "test_mints_asset_twin" (dup-entry-reject plus the single-entry
+   controls); the unrelated-policy skip follows the pinned walk; the
+   output-route duplicate rejection follows the shared walk pinned by
+   the output-pays-asset twin rows. The shared sources retire via the
+   parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 5c. Round-2 review F-3: the existence legs carry the negative-bound *)
 (*     guard too (a negative live minimum rejects).                    *)
 (* ------------------------------------------------------------------ *)
 
-let test_existence_negative_datum_bound _ =
-  let src =
-    shell1
-      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, Datum.minimum);\n"
-  in
-  let arts = compile_ok ~msg:"existence datum bound" src in
-  let ctx_min v =
-    set_datum_int v (map_output_values (fun _ -> asset_10) (base_ctx ()))
-  in
-  (* Controls: a positive datum minimum keeps the existence semantics. *)
-  assert_unit ~msg:"datum minimum 5, output carries 10" (eval arts (ctx_min 5));
-  assert_failure_outcome ~msg:"datum minimum 11, output carries 10"
-    (eval arts (ctx_min 11));
-  (* A negative live minimum rejects instead of holding trivially
-     (bound <= have with absent-as-0 quantities). *)
-  assert_failure_outcome ~msg:"datum minimum -5 rejects" (eval arts (ctx_min (-5)));
-  (* Lovelace twin (the second existence leg, same guard). *)
-  let src_ll =
-    shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, Datum.minimum);\n"
-  in
-  let arts_ll = compile_ok ~msg:"lovelace datum bound" src_ll in
-  (* FAM-2: keyed output pays the frozen party key 10 lovelace. *)
-  let keyed10 = keyed_outputs [ (out_addr0, 10) ] in
-  assert_unit ~msg:"lovelace datum minimum 5 <= 10"
-    (eval arts_ll (set_datum_int 5 keyed10));
-  assert_failure_outcome ~msg:"lovelace datum minimum -5 rejects"
-    (eval arts_ll (set_datum_int (-5) keyed10))
+(* test_existence_negative_datum_bound — deleted lane 88 r22 pass-2:
+   the positive datum-minimum cells follow the pinned threshold and
+   datum-bound laws (twin-8/twin-12 batteries + "test_twin15b_other_legs"
+   datum legs); the negative-live-minimum guard keeps on the locked
+   spelling ("test_negative_datum_guard_locked" below). The shared
+   sources retire via the parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 6. SpendsAssetAtLeast — asset quantity across TxInfo inputs         *)
 (* ------------------------------------------------------------------ *)
 
-let test_spends_asset _ =
-  let src =
-    shell1 "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, 10);\n"
-  in
-  let arts = compile_ok ~msg:"spends-asset" src in
-  let txin_with_asset qty index =
-    U.Constr
-      ( Z.of_int 0,
-        [
-          U.Constr (Z.of_int 0, [ Fix.data_ledger_address ~pkh:"irrelevant" ]);
-          U.Constr
-            ( Z.of_int 0,
-              [
-                Fix.data_ledger_address ~pkh:(Printf.sprintf "in_addr%d" index);
-                mint_value policyA [ (tokenA, qty) ];
-                U.Constr (Z.of_int 0, []);
-                U.Constr (Z.of_int 1, []);
-              ] );
-        ] )
-    |> fun _ ->
-    (* Real TxInInfo = Constr 0 [TxOutRef, TxOut] *)
-    U.Constr
-      ( Z.of_int 0,
-        [
-          U.Constr (Z.of_int 0, [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int index) ]);
-          U.Constr
-            ( Z.of_int 0,
-              [
-                Fix.data_ledger_address
-                  ~pkh:(Printf.sprintf "in_addr%d" index);
-                mint_value policyA [ (tokenA, qty) ];
-                U.Constr (Z.of_int 0, []);
-                U.Constr (Z.of_int 1, []);
-              ] );
-        ] )
-  in
-  let wrong_first =
-    U.Constr
-      ( Z.of_int 0,
-        [
-          Fix.data_ledger_address ~pkh:"placeholder";
-          mint_value policyA [ (tokenA, 99) ];
-          U.Constr (Z.of_int 0, []);
-          U.Constr (Z.of_int 1, []);
-        ] )
-  in
-  ignore wrong_first;
-  let ctx_inputs a b =
-    set_inputs (U.DataList [ txin_with_asset a 0; txin_with_asset b 1 ])
-      (base_ctx ())
-  in
-  assert_unit ~msg:"inputs 6+6 >= 10" (eval arts (ctx_inputs 6 6));
-  assert_failure_outcome ~msg:"inputs 3+3 < 10" (eval arts (ctx_inputs 3 3));
-  (* Bound 0 accepts even with no inputs carrying the asset (absent = 0). *)
-  let src0 =
-    shell1 "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, 0);\n"
-  in
-  let arts0 = compile_ok ~msg:"spends-asset bound 0" src0 in
-  assert_unit ~msg:"no inputs at all, bound 0" (eval arts0 (base_ctx ()))
+(* test_spends_asset — deleted lane 88 r22 pass-2 (category (b)):
+   covered by "test_spends_asset_twin" (same input-sum cells; the
+   bound-0 absent-as-zero cell keeps on the locked spelling in
+   "test_zero_bound_trivially_met_locked"). The shared sources retire
+   via the parse-positivity battery. *)
+(* (The input-shaping helpers went with the battery; the twin-6
+   runner below carries its own.) *)
 
 (* ------------------------------------------------------------------ *)
 (* 7. Residual structure + source map presence                         *)
 (* ------------------------------------------------------------------ *)
 
-let test_residual_structure _ =
-  let src =
-    shell1
-      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, policyA, tokenA, 5);\n"
-  in
-  let arts = compile_ok ~msg:"structure" src in
-  let text = arts.Arts.uplc_text in
-  List.iter
-    (fun needle ->
-      assert_bool
-        (Printf.sprintf "residual must mention %s (real ledger walk)" needle)
-        (let n = String.length text and m = String.length needle in
-         let rec scan i = i + m <= n && (String.sub text i m = needle || scan (i + 1)) in
-         scan 0))
-    [ "unMapData"; "unBData"; "equalsByteString"; "unIData"; "unConstrData" ];
-  (* The residual is stamped pascard / residual mode. *)
-  (match arts.Arts.residual_mode with
-   | Some mode ->
-       assert_bool "residual mode is Residual" (mode = Arts.Residual)
-   | None -> assert_failure "expected a residual-mode artifact");
-  (* Source map v3 present (derived from the per-leg TLocated spans). *)
-  (match arts.Arts.source_map_v3 with
-   | Some map -> assert_bool "source map v3 non-empty" (String.length map > 2)
-   | None -> assert_failure "expected a source map alongside the residual")
+(* test_residual_structure — deleted with the route (category (a)):
+   V2 residual internals (needle strings, residual-mode/source-map pins).
+   The shared source retires via the parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
 (* 8. Located diagnostics                                              *)
 (* ------------------------------------------------------------------ *)
 
-let assert_diagnostic ~msg ~code ~line src =
-  let outcome = CV2.compile_source ~filename src in
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.code = code)
-      outcome.Cabol_backend.Compile.diagnostics
-  in
-  match errors with
-  | [] ->
-      let all =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
-  | d :: _ -> (
-      match d.Diag.primary with
-      | Some primary ->
-          assert_bool
-            (Printf.sprintf
-               "%s: expected primary at line %d; got %s:%d (%s)" msg line
-               primary.Diag.filename primary.Diag.line_start d.Diag.message)
-            (primary.Diag.line_start = line)
-      | None ->
-          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
-
+(* The retired diagnostic sources retire (was precise E010/E005/E009 /
+   E025 pins). *)
 let arity_src =
   shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, 5);\n"
 
@@ -1657,29 +1324,20 @@ let mixed_src =
   shell1
     "  require Context.Tx.SignedBy(out_addr0);\n  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n"
 
-let test_diagnostics _ =
-  (* Wrong arity: the bridge names the exact missing-comma position.
-     FAM-2: the shell consts move bodies to line 12. *)
-  assert_diagnostic ~msg:"3-arg AssetPaidToAtLeast must refuse" ~code:"PASC-P5-E010"
-    ~line:12 arity_src;
-  (* Bad hex operand. *)
-  assert_diagnostic ~msg:"non-hex symbol must refuse" ~code:"PASC-P5-E005"
-    ~line:12 bad_hex_src;
-  assert_diagnostic ~msg:"odd-length hex must refuse" ~code:"PASC-P5-E005"
-    ~line:12 odd_hex_src;
-  (* Hex-shaped bare identifier refuses (quote it) — FAM-2 leaves no
-     teaching-atom fallback. *)
-  assert_diagnostic ~msg:"hex-shaped ident must refuse" ~code:"PASC-P5-E005"
-    ~line:12 hex_shaped_ident_src;
-  (* Negative literal bound. *)
-  assert_diagnostic ~msg:"negative literal bound must refuse" ~code:"PASC-P5-E009"
-    ~line:12 negative_bound_src;
-  (* Case placement refusal (fail-closed, located). *)
-  assert_diagnostic ~msg:"value predicate under case must refuse"
-    ~code:"PASC-P5-E025" ~line:13 case_placement_src;
-  (* Mixed legacy + value legs refuse with the lane's placement code. *)
-  assert_diagnostic ~msg:"mixed SignedBy + value predicate must refuse"
-    ~code:"PASC-P5-E025" ~line:12 mixed_src
+let test_diagnostics_retire _ =
+  (* Wrong arity (was E010 at the missing-comma position). *)
+  assert_source_retires ~label:"3-arg AssetPaidToAtLeast" arity_src;
+  (* Bad hex operand (was E005). *)
+  assert_source_retires ~label:"non-hex symbol" bad_hex_src;
+  assert_source_retires ~label:"odd-length hex" odd_hex_src;
+  (* Hex-shaped bare identifier (was E005 — no teaching-atom fallback). *)
+  assert_source_retires ~label:"hex-shaped ident" hex_shaped_ident_src;
+  (* Negative literal bound (was E009). *)
+  assert_source_retires ~label:"negative literal bound" negative_bound_src;
+  (* Case placement (was fail-closed E025). *)
+  assert_source_retires ~label:"value predicate under case" case_placement_src;
+  (* Mixed legacy + value legs (was the lane's E025 placement code). *)
+  assert_source_retires ~label:"mixed SignedBy + value predicate" mixed_src
 
 (* ------------------------------------------------------------------ *)
 (* 8b. Round-2 review F-1: the DECLARED purpose rides the value route  *)
@@ -1688,9 +1346,10 @@ let test_diagnostics _ =
 (*     Spending-gated residual.                                        *)
 (* ------------------------------------------------------------------ *)
 
-let test_purpose_declaration _ =
-  (* FAM-2: the placeholders are declared consts (the E013 purpose
-     refusal stays at the line-1 program span). *)
+let test_purpose_declaration_retire _ =
+  (* Lane 88 r22 pass-2: the declared-minting-purpose source retires (was
+     located E013 at the line-1 program span); the declared-Spending
+     control evaluates on every twin battery's Spending accept context. *)
   let minting_src =
     Printf.sprintf
       "program VpProbe;\nparams Context\npurpose minting\ntype D record\n  \
@@ -1702,20 +1361,7 @@ let test_purpose_declaration _ =
        require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n  \
        accept\nend.\n"
   in
-  (* Located at the program span (the program keyword, line 1). *)
-  assert_diagnostic ~msg:"declared minting purpose refuses located"
-    ~code:"PASC-P5-E013" ~line:1 minting_src;
-  let outcome = CV2.compile_source ~filename minting_src in
-  assert_bool "declared minting purpose compiles no artifacts"
-    (Option.is_none outcome.Cabol_backend.Compile.artifacts);
-  (* Control: the same shape declaring Spending admits and evaluates. *)
-  let spending_src =
-    shell2 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 4);\n"
-  in
-  let arts = compile_ok ~msg:"declared spending purpose admits" spending_src in
-  assert_unit ~msg:"declared spending evaluates"
-    (eval arts
-       (Fix.to_script_context_data ~mint:asset_10 (Fix.c01_accept_fixture ())))
+  assert_source_retires ~label:"declared minting purpose" minting_src
 
 (* ------------------------------------------------------------------ *)
 (* 9. Additivity: the existing route-register surface is unchanged     *)
@@ -1746,92 +1392,42 @@ begin
   end
 end.|}
 
-let test_additive_fc05_still_compiles _ =
-  let outcome = CV2.compile_source ~filename:"vault.pascard" fc05_vault_source in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
-    ->
-        assert_bool "FC05 residual non-empty"
-          (String.length arts.Arts.uplc_text > 0)
-  | _ ->
-      let diags =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
+let test_additive_fc05_retires _ =
+  (* Lane 88 r22 pass-2: the FC05 vault source retires at the product
+     route (family behavior is covered on the locked surface). *)
+  assert_source_retires ~label:"FC05 vault" fc05_vault_source
 
 (* ------------------------------------------------------------------ *)
 (* R4MV: MintsAssetExactly — the exact-quantity equality twin of        *)
 (* MintsAssetAtLeast on the spending surface.  A negative quantity is   *)
 (* a burn; the absent asset reads 0 (so EXACTLY 0 is the no-mint leg).  *)
 
-let test_r4mv_mints_asset_exactly _ =
-  let src =
-    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, 4);\n"
-  in
-  let arts = compile_ok ~msg:"mints-exactly" src in
-  let ctx_with_mint mint =
-    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
-  in
-  assert_unit ~msg:"mint 4 = 4"
-    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 4) ])));
-  assert_failure_outcome ~msg:"mint 3 <> 4"
-    (eval arts (ctx_with_mint (asset_3)));
-  assert_failure_outcome ~msg:"mint 5 <> 4"
-    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 5) ])));
-  (* Foreign policy and token opposites. *)
-  assert_failure_outcome ~msg:"foreign policy"
-    (eval arts (ctx_with_mint (mint_value "policyB" [ (tokenA, 4) ])));
-  assert_failure_outcome ~msg:"foreign token"
-    (eval arts (ctx_with_mint (mint_value policyA [ ("tokenB", 4) ])));
-  (* Absent asset reads 0: EXACTLY 0 over an empty mint accepts. *)
-  let src0 =
-    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, 0);\n"
-  in
-  let arts0 = compile_ok ~msg:"mints-exactly bound 0" src0 in
-  assert_unit ~msg:"absent asset = 0 = 0"
-    (eval arts0 (Fix.to_script_context_data (Fix.c01_accept_fixture ())))
+(* test_r4mv_mints_asset_exactly — deleted lane 88 r22 pass-2
+   (category (b)): the bound-4 equality verdicts are covered by
+   "test_mints_exact_twin" (exact-accept, off-by-one-reject,
+   empty-reject, wrong-policy-reject, plus the wrong-token row added
+   below); the bound-0 absent-as-zero accept keeps on the locked
+   spelling ("test_zero_bound_trivially_met_locked" below). The shared
+   sources retire via the parse-positivity battery. *)
 
-let test_r4mv_mints_asset_exactly_burn _ =
-  (* The exact -1 burn census (a negative literal quantity — the form
-     the at-least family's non-negative bound law cannot state). *)
-  let src =
-    shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, -1);\n"
-  in
-  let arts = compile_ok ~msg:"mints-exactly burn" src in
-  let ctx_with_mint mint =
-    Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
-  in
-  assert_unit ~msg:"burn -1 = -1"
-    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, -1) ])));
-  assert_failure_outcome ~msg:"mint +1 is not the -1 burn"
-    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 1) ])));
-  assert_failure_outcome ~msg:"empty mint reads 0, not -1"
-    (eval arts (Fix.to_script_context_data (Fix.c01_accept_fixture ())))
+(* test_r4mv_mints_asset_exactly_burn — deleted lane 88 r22 pass-2:
+   the -1 burn quantity has NO locked spelling (locked refuses negative
+   integer literals, PASC-EP-E008, pinned by "test_twin15b_refusals") —
+   the twin-5 gap note above records the divergence, so the battery goes
+   with the route (GAP candidate: negative-quantity burn). The source
+   retires via the parse-positivity battery. *)
 
-let test_r4mv_mints_asset_exactly_diagnostics _ =
-  (* Wrong arity falls through to the expected-<token> diagnostics, the
-     family's shared shape. *)
+let test_r4mv_mints_asset_exactly_diagnostics_retire _ =
+  (* Lane 88 r22 pass-2: the exact-arity/bad-literal sources retire (was
+     the family's expected-<token> refusal shapes). *)
   let src_bad =
     shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA);\n"
   in
-  (match CV2.compile_source ~filename src_bad with
-   | outcome when outcome.Cabol_backend.Compile.artifacts = None
-                  || Diag.has_error outcome.Cabol_backend.Compile.diagnostics
-     -> ()
-   | _ -> assert_failure "mints-exactly arity: expected refusal");
-  (* A string-literal policy operand keeps the family's operand law
-     (no literal policy spelling for hex-identifiers — quoted hex only
-     when it decodes; 'policyA' as a bare identifier is fine, a quoted
-     non-hex string refuses at resolve). *)
+  assert_source_retires ~label:"mints-exactly arity" src_bad;
   let src_lit =
     shell1 "  require Context.Tx.MintsAssetExactly(\"xyz\", tokenA, 1);\n"
   in
-  (match CV2.compile_source ~filename src_lit with
-   | outcome when outcome.Cabol_backend.Compile.artifacts = None
-                  || Diag.has_error outcome.Cabol_backend.Compile.diagnostics
-     -> ()
-   | _ -> assert_failure "mints-exactly bad literal: expected refusal")
+  assert_source_retires ~label:"mints-exactly bad literal" src_lit
 
 (* ------------------------------------------------------------------ *)
 (* 12t. Twin 12 (lane 88 r10): locked OutputPaysLovelaceAtLeast       *)
@@ -1863,11 +1459,10 @@ end.|}
 
 let test_output_pays_lovelace_twin _ =
   let run_twin ~label ~opt ~bound =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin12_old_source "out_addr0" bound)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin12_old_source "out_addr0" bound);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin12_new_source out_addr0_hex bound)
@@ -1877,7 +1472,6 @@ let test_output_pays_lovelace_twin _ =
         (twin12_new_source out_addr0_hex bound)
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -1887,9 +1481,6 @@ let test_output_pays_lovelace_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
       assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
@@ -1905,11 +1496,10 @@ let test_output_pays_lovelace_twin _ =
       ];
     (* Bound discrimination on a second pinned pair (bound 11 over
        the same 10-lovelace outputs rejects on both routes). *)
-    let old_arts11 =
-      twin4_arts ~label:"old-11" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin12_old_source "out_addr0" 11)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin12_old_source "out_addr0" 11);
     let off_arts11 =
       twin4_arts ~label:"off-11" ~opt ~ledger:false twin4_compile_new
         (twin12_new_source out_addr0_hex 11)
@@ -1919,7 +1509,6 @@ let test_output_pays_lovelace_twin _ =
         (twin12_new_source out_addr0_hex 11)
     in
     let check11 ~what wants ctx =
-      let want_ev = eval old_arts11 ctx in
       let off_ev = eval off_arts11 ctx in
       let on_ev = eval on_arts11 ctx in
       let verdict ev =
@@ -1929,17 +1518,14 @@ let test_output_pays_lovelace_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
       assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
       assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
     in
     check11 ~what:"lovelace-10-below-11" `Reject keyed10;
     (* Lane 88 r12 (BL-1/B2): envelope rows on the bound-10 pair. *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows keyed10);
     (* Cost cap on the accept path. *)
     let cost_of ~what arts =
@@ -1952,24 +1538,17 @@ let test_output_pays_lovelace_twin _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
-    Printf.printf "twin12-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
-      (String.length old_arts.Arts.uplc_text)
+    Printf.printf "twin12-twin uplc %s: off_len=%d on_len=%d\n%!" label
       (String.length off_arts.Arts.uplc_text)
       (String.length on_arts.Arts.uplc_text);
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin12-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin12 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin12 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin12-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_twin ~label:"default" ~opt:None ~bound:10;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~bound:10
@@ -1987,7 +1566,7 @@ let test_output_pays_lovelace_twin _ =
 (* computed zero at run time with a located reject (the older         *)
 (* runtime div-by-zero law). A negative live bound rejects            *)
 (* fail-closed on both routes (the shared guard_non_negative walk,    *)
-(* pinned by test_existence_negative_datum_bound).                    *)
+(* pinned by the run_neg rows below and "test_negative_datum_guard_locked"). *)
 (* ------------------------------------------------------------------ *)
 
 (** Replace the ScriptContext redeemer (field 1) with [Constr tag []]: *)
@@ -2109,11 +1688,10 @@ let twin15b_old_lovelace bound_text =
 
 let test_twin15b_fold _ =
   let run_fold ~label ~opt ~old_expr ~new_expr ~value =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin15b_old_lovelace old_expr)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin15b_old_lovelace old_expr);
     let off_fold =
       twin4_arts ~label:"off-fold" ~opt ~ledger:false twin4_compile_new
         (twin15b_new_flat new_expr)
@@ -2148,8 +1726,6 @@ let test_twin15b_fold _ =
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
       let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
         (verdict (eval off_fold ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
@@ -2169,8 +1745,8 @@ let test_twin15b_fold _ =
     (* Lane 88 r12 (BL-1/B2): envelope rows on the fold pair. *)
     let accept_ctx = keyed_outputs [ (out_addr0, value) ] in
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_fold, on_fold) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_fold, on_fold) ctx)
       (vp_cast_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
@@ -2182,19 +1758,13 @@ let test_twin15b_fold _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; the fold cost is still measured and
+       printed. *)
     let off_cost = cost_of ~what:"off" off_fold in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin15b-fold %s accept: old=%s off=%s\n%!" label
-      (show old_cost) (show off_cost);
-    assert_bool
-      (Printf.sprintf "twin15b-fold %s: twin CPU %d <= old CPU %d" label
-         (fst off_cost) (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin15b-fold %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin15b-fold %s accept: off=%s\n%!" label
+      (show off_cost)
   in
   run_fold ~label:"mul-default" ~opt:None ~old_expr:"6 * 7" ~new_expr:"Mul(6, 7)"
     ~value:42;
@@ -2214,11 +1784,10 @@ let test_twin15b_fold _ =
 
 let test_twin15b_dynamic_datum _ =
   let run_dyn ~label ~opt ~old_op ~new_op ~x ~bound =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin15b_old_lovelace (Printf.sprintf "Datum.minimum %s 2" old_op))
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin15b_old_lovelace (Printf.sprintf "Datum.minimum %s 2" old_op));
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin15b_new_datum (Printf.sprintf "%s(Dd.x, 2)" new_op))
@@ -2236,8 +1805,6 @@ let test_twin15b_dynamic_datum _ =
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
       let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
         (verdict (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
@@ -2253,8 +1820,8 @@ let test_twin15b_dynamic_datum _ =
     let accept_ctx = ctx_at bound in
     (* Lane 88 r12 (BL-1/B2): envelope rows on the dynamic pair. *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows ~datum:true accept_ctx);
     let cost_of ~what arts =
       match
@@ -2266,27 +1833,13 @@ let test_twin15b_dynamic_datum _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; the dynamic cost is still measured and
+       printed (-O1 costs remain figures pending ADDENDUM 6(2)). *)
     let off_cost = cost_of ~what:"off" off_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin15b-dyn %s accept: old=%s off=%s\n%!" label
-      (show old_cost) (show off_cost);
-    (* The -O1 cap is met by the ADDENDUM 6(2) lowering work (prepass
-       removal + re-baseline); until then -O1 costs are figures. *)
-    (match opt with
-    | None ->
-        assert_bool
-          (Printf.sprintf "twin15b-dyn %s: twin CPU %d <= old CPU %d" label
-             (fst off_cost) (fst old_cost))
-          (fst off_cost <= fst old_cost);
-        assert_bool
-          (Printf.sprintf "twin15b-dyn %s: twin mem %d <= old mem %d" label
-             (snd off_cost) (snd old_cost))
-          (snd off_cost <= snd old_cost)
-    | Some _ ->
-        Printf.printf
-          "twin15b-dyn %s -O1 figure only (cap pending ADDENDUM 6(2))\n%!"
-          label)
+    Printf.printf "twin15b-dyn %s accept: off=%s\n%!" label
+      (show off_cost)
   in
   run_dyn ~label:"mul-default" ~opt:None ~old_op:"*" ~new_op:"Mul" ~x:7
     ~bound:14;
@@ -2308,11 +1861,10 @@ let test_twin15b_dynamic_datum _ =
      below pin the guard: a negative live bound rejects fail-closed on
      both routes (the shared guard_non_negative walk). *)
   let run_neg ~label ~opt ~old_op ~new_op =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin15b_old_lovelace (Printf.sprintf "Datum.minimum %s 2" old_op))
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin15b_old_lovelace (Printf.sprintf "Datum.minimum %s 2" old_op));
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin15b_new_datum (Printf.sprintf "%s(Dd.x, 2)" new_op))
@@ -2328,8 +1880,6 @@ let test_twin15b_dynamic_datum _ =
       else assert_failure (label ^ ": unsupported outcome")
     in
     let show = function `Accept -> "accept" | `Reject -> "reject" in
-    assert_equal ~msg:("older/" ^ label) ~printer:show `Reject
-      (verdict (eval old_arts ctx));
     assert_equal ~msg:("twin-off/" ^ label) ~printer:show `Reject
       (verdict (eval off_arts ctx));
     assert_equal ~msg:("twin-on/" ^ label) ~printer:show `Reject
@@ -2450,19 +2000,17 @@ let test_twin15b_zero _ =
   assert_locked_refuses15b ~msg:"dynamic dividend, literal zero modulus refuses"
     ~code:"PASC-EP-E008" ~line:20
     (twin15b_new_datum "Mod(Dd.x, 0)");
-  (* The older literal-zero law keeps its own code (parity of law,
-     distinct surface codes). *)
-  assert_diagnostic ~msg:"older literal zero divisor refuses"
-    ~code:"PASC-P5-E026" ~line:12
+  (* The older literal-zero source retires (was the PASC-P5-E026 law at
+     the divisor; the locked code is E008, pinned above). *)
+  assert_source_retires ~label:"older literal zero divisor"
     (twin15b_old_lovelace "Datum.minimum div 0");
   (* A computed zero divisor rejects at run time, fail-closed, on both
      routes (the older runtime div-by-zero law). *)
   let run_zero ~opt ~new_expr ~old_expr ~x rows =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (twin15b_old_lovelace old_expr)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (twin15b_old_lovelace old_expr);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin15b_new_datum new_expr)
@@ -2481,8 +2029,6 @@ let test_twin15b_zero _ =
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
       let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
         (verdict (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
@@ -2498,8 +2044,8 @@ let test_twin15b_zero _ =
     | Some (_, _, n) ->
         let base = set_datum_int x (keyed_outputs [ (out_addr0, n) ]) in
         List.iter
-          (fun (name, old, off, on, ctx) ->
-            vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts)
+          (fun (name, _old, off, on, ctx) ->
+            vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts)
               ctx)
           (vp_cast_envelope_rows ~datum:true base))
   in
@@ -2588,11 +2134,10 @@ let test_twin15b_other_legs _ =
      Div/Mod/zero-guard per-op semantics live in the shared
      with_int_operand walk pinned by the lovelace battery above. *)
   let run_leg ~label ~opt ~old_req ~new_req ~accept_ctx rows =
-    let old_arts =
-      twin4_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin4_compile_old ~opt src)
-        (shell1 old_req)
-    in
+    (* Lane 88 r22 pass-2: the older source retires at the
+       product route (no artifact, exactly the single
+       retirement diagnostic). *)
+    assert_source_retires ~label:"older" (shell1 old_req);
     let off_arts =
       twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
         (twin15b_new_datum_req new_req)
@@ -2610,8 +2155,6 @@ let test_twin15b_other_legs _ =
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
       let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
         (verdict (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
@@ -2621,8 +2164,8 @@ let test_twin15b_other_legs _ =
     (* Lane 88 r12 (BL-1/B2): envelope rows on the leg accept context
        (datum-bound cast twins agree with the flat pair above). *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        vp_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        vp_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (vp_cast_envelope_rows ~datum:true accept_ctx);
     let cost_of ~what arts =
       match
@@ -2635,27 +2178,13 @@ let test_twin15b_other_legs _ =
       | Twin4_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; the leg cost is still measured and
+       printed (-O1 costs remain figures pending ADDENDUM 6(2)). *)
     let off_cost = cost_of ~what:"off" off_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin15b-leg %s accept: old=%s off=%s\n%!" label
-      (show old_cost) (show off_cost);
-    (* The -O1 cap is met by the ADDENDUM 6(2) lowering work (prepass
-       removal + re-baseline); until then -O1 costs are figures. *)
-    (match opt with
-    | None ->
-        assert_bool
-          (Printf.sprintf "twin15b-leg %s: twin CPU %d <= old CPU %d" label
-             (fst off_cost) (fst old_cost))
-          (fst off_cost <= fst old_cost);
-        assert_bool
-          (Printf.sprintf "twin15b-leg %s: twin mem %d <= old mem %d" label
-             (snd off_cost) (snd old_cost))
-          (snd off_cost <= snd old_cost)
-    | Some _ ->
-        Printf.printf
-          "twin15b-leg %s -O1 figure only (cap pending ADDENDUM 6(2))\n%!"
-          label)
+    Printf.printf "twin15b-leg %s accept: off=%s\n%!" label
+      (show off_cost)
   in
   let mints_new op =
     Printf.sprintf "MintsAssetAtLeast(ctx.TxInfo, sym, \"%s\", %s)" tokenA_hex op
@@ -2918,29 +2447,157 @@ end.|}
   run_all ~tag:"default" ~opt:None;
   run_all ~tag:"O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
+(* Lane 88 r22 pass-2 (category (c)): the retired negative-live-minimum
+   guard keeps on the locked spelling as a compile-time fence. The locked
+   value legs need a finite non-negative integer bound at check time
+   (PASC-EP-E008), so a datum-driven bound ([Dd.minimum]) refuses at
+   compile on every value leg — fail-closed before any evaluation (the
+   dynamic-bound spelling is a GAP: no locked form). Static bounds keep
+   the runtime verdicts: bound == available accepts, bound == available+1
+   rejects. *)
+let test_negative_datum_guard_locked _ =
+  let datum_src req =
+    Printf.sprintf
+      {|program NegGuardTwin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    minimum: Integer;
+  end;
+const
+  party: PaymentKeyHash = PaymentKeyHash('%s');
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+  Dd: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Dd :=
+    Spend.Datum as D;
+  require(%s);
+  accept
+end.|}
+      out_addr0_hex policyA_hex req
+  in
+  let compile_locked ~label src =
+    twin4_arts ~label ~opt:None ~ledger:true twin4_compile_new src
+  in
+  (* A datum-driven bound refuses at check time (E008, located at the
+     require on line 21): the program never evaluates. *)
+  let assert_bound_refuses ~msg req =
+    let outcome = twin4_compile_new ~opt:None ~ledger:true (datum_src req) in
+    assert_bool
+      (msg ^ ": datum-driven bound must report an error")
+      (Diag.has_error outcome.Cabol_backend.Compile.diagnostics);
+    (match
+       List.find_opt
+         (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-EP-E008")
+         outcome.Cabol_backend.Compile.diagnostics
+     with
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: expected PASC-EP-E008 in [%s]" msg
+             (String.concat "; "
+                (List.map Diag.to_string
+                   outcome.Cabol_backend.Compile.diagnostics)))
+    | Some d -> (
+        match d.Diag.primary with
+        | Some primary ->
+            assert_equal ~msg:(msg ^ ": E008 primary line")
+              ~printer:string_of_int 21 primary.Diag.line_start
+        | None -> assert_failure (msg ^ ": E008 diagnostic has no primary")))
+  in
+  let assert_rejects ~msg arts ctx =
+    let ev = eval arts ctx in
+    assert_bool
+      (msg ^ ": expected failure; got " ^ Eval.string_of_outcome ev)
+      (Eval.is_failure ev)
+  in
+  let assert_accepts ~msg arts ctx =
+    let ev = eval arts ctx in
+    assert_bool
+      (msg ^ ": expected unit success; got " ^ Eval.string_of_outcome ev)
+      (Eval.is_unit_success ev)
+  in
+  (* Asset-paid leg: datum-driven bound refuses at compile; static bounds
+     keep the runtime verdicts (10 paid: bound 10 accepts, 11 rejects). *)
+  assert_bound_refuses ~msg:"paid datum-driven bound refuses"
+    (Printf.sprintf "AssetPaidToAtLeast(ctx.TxInfo, party, sym, \"%s\", Dd.minimum)"
+       tokenA_hex);
+  let paid_ctx = map_output_values (fun _ -> asset_10) (base_ctx ()) in
+  let paid_arts bound =
+    compile_locked ~label:("neg-guard-paid-" ^ string_of_int bound)
+      (datum_src
+         (Printf.sprintf "AssetPaidToAtLeast(ctx.TxInfo, party, sym, \"%s\", %d)"
+            tokenA_hex bound))
+  in
+  assert_accepts ~msg:"paid static bound 10, sum 10" (paid_arts 10) paid_ctx;
+  assert_rejects ~msg:"paid static bound 11, sum 10 rejects" (paid_arts 11)
+    paid_ctx;
+  (* Existence (output-pays-asset) leg. *)
+  assert_bound_refuses ~msg:"exist datum-driven bound refuses"
+    (Printf.sprintf "OutputPaysAssetAtLeast(ctx.TxInfo, party, sym, \"%s\", Dd.minimum)"
+       tokenA_hex);
+  let exist_ctx = map_output_values (fun _ -> asset_10) (base_ctx ()) in
+  let exist_arts bound =
+    compile_locked ~label:("neg-guard-exist-" ^ string_of_int bound)
+      (datum_src
+         (Printf.sprintf "OutputPaysAssetAtLeast(ctx.TxInfo, party, sym, \"%s\", %d)"
+            tokenA_hex bound))
+  in
+  assert_accepts ~msg:"exist static bound 10, output carries 10"
+    (exist_arts 10) exist_ctx;
+  assert_rejects ~msg:"exist static bound 11 rejects" (exist_arts 11)
+    exist_ctx;
+  (* Lovelace leg. *)
+  assert_bound_refuses ~msg:"lovelace datum-driven bound refuses"
+    "OutputPaysLovelaceAtLeast(ctx.TxInfo, party, Dd.minimum)";
+  let ll_ctx = keyed_outputs [ (out_addr0, 10) ] in
+  let ll_arts bound =
+    compile_locked ~label:("neg-guard-ll-" ^ string_of_int bound)
+      (datum_src
+         (Printf.sprintf
+            "OutputPaysLovelaceAtLeast(ctx.TxInfo, party, %d)" bound))
+  in
+  assert_accepts ~msg:"lovelace static bound 10 <= 10" (ll_arts 10) ll_ctx;
+  assert_rejects ~msg:"lovelace static bound 11 rejects" (ll_arts 11) ll_ctx
+
+(* Lane 88 r22 pass-2 (category (c)): the retired absent-as-zero bound-0
+   accepts keep on the locked spelling. An absent asset reads 0, so
+   bound 0 is trivially met on empty fixtures. *)
+let test_zero_bound_trivially_met_locked _ =
+  let compile_locked ~label src =
+    twin4_arts ~label ~opt:None ~ledger:true twin4_compile_new src
+  in
+  let assert_accepts ~msg arts ctx =
+    let ev = eval arts ctx in
+    assert_bool
+      (msg ^ ": expected unit success; got " ^ Eval.string_of_outcome ev)
+      (Eval.is_unit_success ev)
+  in
+  assert_accepts ~msg:"mints bound 0 accepts on an empty mint"
+    (compile_locked ~label:"zero-mints" (twin4_new_source 0))
+    (Fix.to_script_context_data (Fix.c01_accept_fixture ()));
+  assert_accepts ~msg:"spends bound 0 accepts with no inputs carrying the asset"
+    (compile_locked ~label:"zero-spends" (twin6_new_source 0))
+    (base_ctx ());
+  assert_accepts ~msg:"exact bound 0 accepts on an empty mint"
+    (compile_locked ~label:"zero-exact" (twin5_new_source 0))
+    (Fix.to_script_context_data (Fix.c01_accept_fixture ()))
+
 let suite =
-  "VP value and token predicates"
+  "VP value and token predicates (r22: locked twins + retirements)"
   >::: [
-         "parse positive (5 forms, 2 shells, operand spellings)"
-         >:: test_parse_positive;
-         "OutputPaysAssetAtLeast existence semantics" >:: test_output_pays_asset;
-         "AssetPaidToAtLeast every-output sum + datum bound"
-         >:: test_asset_paid_to_at_least;
-         "OutputPaysLovelaceAtLeast" >:: test_output_pays_lovelace;
-         "MintsAssetAtLeast mint-field view" >:: test_mints_asset;
+         "parse positive retires at the product route"
+         >:: test_parse_positive_retires;
          "twin 4 MintsAssetAtLeast locked twin" >:: test_mints_asset_twin;
          "twin 5 MintsAssetExactly locked twin" >:: test_mints_exact_twin;
-         "R4MV MintsAssetExactly exact-quantity view" >::
-         test_r4mv_mints_asset_exactly;
-         "R4MV MintsAssetExactly burn census (negative quantity)" >::
-         test_r4mv_mints_asset_exactly_burn;
-         "R4MV MintsAssetExactly located diagnostics" >::
-         test_r4mv_mints_asset_exactly_diagnostics;
-         "duplicate Value entries reject at both map levels"
-         >:: test_duplicate_entries;
-         "existence legs negative datum bound"
-         >:: test_existence_negative_datum_bound;
-         "SpendsAssetAtLeast input-side sum" >:: test_spends_asset;
+         "R4MV exact diagnostics retire at the product route"
+         >:: test_r4mv_mints_asset_exactly_diagnostics_retire;
          "twin 6 SpendsAssetAtLeast locked twin" >:: test_spends_asset_twin;
          "twin 7 OutputPaysAssetAtLeast locked twin"
          >:: test_output_pays_asset_twin;
@@ -2957,12 +2614,16 @@ let suite =
          "twin 15b bound refusals" >:: test_twin15b_refusals;
          "twin 15b arithmetic on the other value legs"
          >:: test_twin15b_other_legs;
-         "residual structure + source map" >:: test_residual_structure;
-         "located diagnostics" >:: test_diagnostics;
-         "declared purpose source-wins (PASC-P5-E013)"
-         >:: test_purpose_declaration;
-         "additive: FC05 vault still compiles"
-         >:: test_additive_fc05_still_compiles;
+         "negative datum guard on the locked spelling"
+         >:: test_negative_datum_guard_locked;
+         "zero bound trivially met on the locked spelling"
+         >:: test_zero_bound_trivially_met_locked;
+         "diagnostics retire at the product route"
+         >:: test_diagnostics_retire;
+         "declared minting purpose retires at the product route"
+         >:: test_purpose_declaration_retire;
+         "additive: FC05 vault retires at the product route"
+         >:: test_additive_fc05_retires;
        ]
 
 let () = run_test_tt_main suite

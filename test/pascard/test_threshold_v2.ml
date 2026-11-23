@@ -1,16 +1,10 @@
 open OUnit2
 
-module V2 = Cabol_pascard.Canonical_v2
 module Pc = Cabol_pascard.Pascard
-module Opt = Cabol_common.Optimization_level
-module S = Cabol_pascard.Surface_ast
-module P = Cabol_pascard.Pascore
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
-module Source_map = Cabol_backend.Source_map_v3
 module Fixture = Cabol_kernel.Sc_fixture
 module Envelope = Cabol_pascard.Flagship_envelope
-module U = Cabol_uplc.Uplc_ast
 
 type cli_process_status =
   | Cli_process_exited of int
@@ -165,16 +159,6 @@ let cli_process_run ~command argv =
           !child_pid;
         unavailable (exception_message exn))
 
-type v2_envelope_limits = {
-  pretty : int;
-  compact : int;
-  map : int;
-  flat : int;
-  double_cbor : int;
-  cpu : int;
-  memory : int;
-}
-
 (* FAM-2 (user decision 2026-11-03): a1/a2/a3 are declared as the
    family's frozen FC03 authorizer credentials (the FC03 port's quoted
    set members). The inline source keeps bounded 8. *)
@@ -204,11 +188,8 @@ begin
   accept
 end.|}
 
-let parsed ?(filename = "canonical-v2.pascard") source =
-  match V2.parse ~filename source with
-  | Ok value -> value
-  | Error error -> assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
-
+(* parsed — deleted lane 88 r22 pass-2 (V2.parse shape of the retired
+   route). *)
 let artifact label outcome =
   assert_bool (label ^ " has no error")
     (not (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics));
@@ -220,16 +201,8 @@ let data ?(outputs = []) signatories =
   Fixture.to_script_context_data ~signatories ~validity_lower:1000
     ~output_addrs:outputs (Fixture.c01_accept_fixture ())
 
-let replace_nth index replacement values =
-  List.mapi (fun current value -> if current = index then replacement else value) values
-
-let with_txinfo_field index replacement context =
-  match context with
-  | U.Constr (context_tag, U.Constr (txinfo_tag, fields) :: rest) ->
-      U.Constr
-        (context_tag,
-         U.Constr (txinfo_tag, replace_nth index replacement fields) :: rest)
-  | _ -> assert_failure "fixture did not have ScriptContext/TxInfo shape"
+(* with_txinfo_field / replace_nth — deleted lane 88 r22 pass-2 (the
+   malformed-context shapers went with the retired eval batteries). *)
 
 (** FAM-2 (user decision 2026-11-03): the family's frozen FC03
     authorizer / ben credentials (the keys the re-spelled sources and
@@ -242,25 +215,10 @@ let decode_frozen_hex hex =
 
 let a1_key = decode_frozen_hex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 let a2_key = decode_frozen_hex "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
-let a3_key = decode_frozen_hex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+let _a3_key = decode_frozen_hex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
 let ben_key = decode_frozen_hex "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 
-let malformed_signatory_element signatories =
-  with_txinfo_field 8
-    (U.DataList (U.I Z.zero
-                 :: List.map (fun name -> U.B (Bytes.of_string name)) signatories))
-    (data signatories)
-
-let malformed_signatory_tail signatories =
-  with_txinfo_field 8
-    (U.DataList
-       (List.map (fun name -> U.B (Bytes.of_string name)) signatories
-        @ [ Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum ~tx_id:"s02-fixture" ~index:0 ]))
-    (data signatories)
-
-let malformed_fc01_field index replacement =
-  with_txinfo_field index replacement (data ~outputs:[(ben_key, 40)] [ben_key])
-
+(* malformed_* — deleted lane 88 r22 pass-2 (see above). *)
 let assert_eval label expected artifact fixture_data =
   let outcome = Eval.evaluate_validator_with_data artifact fixture_data in
   assert_bool
@@ -292,79 +250,12 @@ let source_with ~needle ~replacement source =
     assert_failure ("test source did not contain " ^ String.escaped needle)
   else value
 
-let assert_diag_location ~label ~code ~filename (diagnostic : S.diagnostic) =
-  assert_equal ~msg:(label ^ ": diagnostic code") code diagnostic.S.code;
-  assert_equal ~msg:(label ^ ": diagnostic filename") filename
-    diagnostic.S.primary.S.filename;
-  assert_bool (label ^ ": diagnostic line is one-based")
-    (diagnostic.S.primary.S.start_pos.line > 0);
-  assert_bool (label ^ ": diagnostic column is one-based")
-    (diagnostic.S.primary.S.start_pos.column > 0)
+(* assert_diag_location / expect_parse_diag / expect_compile_diag —
+   deleted lane 88 r22 pass-2 (V2 diagnostic shapes of the retired
+   route). *)
 
-let expect_parse_diag ~label ~filename ~codes source =
-  match V2.parse ~filename source with
-  | Ok _ -> assert_failure (label ^ ": invalid source was accepted")
-  | Error (Cabol_pascard.Surface_bridge.Diagnostics diagnostics) ->
-      (match List.find_opt (fun (d : S.diagnostic) -> List.mem d.S.code codes)
-         diagnostics with
-       | Some diagnostic ->
-           assert_diag_location ~label ~code:diagnostic.S.code ~filename diagnostic
-       | None ->
-           assert_failure
-             (Printf.sprintf "%s: expected one of [%s], got %s" label
-                (String.concat "," codes)
-                (String.concat "; " (List.map S.diagnostic_to_string diagnostics))))
-  | Error (Cabol_pascard.Surface_bridge.Parse_error { filename = actual; _ }) ->
-      assert_failure
-        (Printf.sprintf "%s: unlocated parse error for %s (expected %s)" label
-           actual filename)
-
-let expect_compile_diag ~label ~filename ~codes source =
-  let outcome = V2.compile_source ~filename source in
-  match List.find_opt (fun (d : Cabol_backend.Diagnostic.t) -> List.mem d.code codes)
-          outcome.Cabol_backend.Compile.diagnostics with
-  | None ->
-      assert_failure
-        (Printf.sprintf "%s: compiler did not return one of [%s]" label
-           (String.concat "," codes))
-  | Some diagnostic ->
-      assert_bool (label ^ ": compiler diagnostic code is stable")
-        (List.mem diagnostic.code codes);
-      (match diagnostic.primary with
-       | None -> assert_failure (label ^ ": compiler diagnostic has no primary span")
-       | Some primary ->
-           assert_equal ~msg:(label ^ ": compiler diagnostic filename") filename
-             primary.filename;
-           assert_bool (label ^ ": compiler diagnostic line")
-             (primary.line_start > 0);
-           assert_bool (label ^ ": compiler diagnostic column")
-             (primary.col_start > 0))
-
-let encoded_name text =
-  let buffer = Buffer.create (String.length text * 3) in
-  String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) text;
-  Buffer.contents buffer
-
-let map_has_site map ~stable_name ~filename ~line ~column =
-  match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
-  | Error error -> assert_failure (Source_map.error_to_string error)
-  | Ok decoded ->
-      let candidates =
-        List.filter
-          (fun (mapping : Source_map.named_mapping) ->
-          match String.split_on_char '_' mapping.name with
-          | [ "a4g"; _scope; encoded_site; _role; _index ] ->
-              String.equal encoded_site (encoded_name stable_name)
-          | _ -> false)
-          decoded.named_mappings
-      in
-      let exact (mapping : Source_map.named_mapping) =
-        String.equal mapping.source filename
-        && mapping.original_line = line - 1
-        && mapping.original_column = column
-      in
-      List.exists exact candidates
-
+(* encoded_name / map_has_site — deleted lane 88 r22 pass-2 (source-map
+   provenance pins of the retired route). *)
 let contains_substring text needle =
   let rec find index =
     index + String.length needle <= String.length text
@@ -373,24 +264,14 @@ let contains_substring text needle =
   in
   String.length needle = 0 || find 0
 
-let test_roundtrip_and_typed_shape _ =
-  let value = parsed ~filename:"fc03-v2.pascard" fc03_source in
-  let formatted = V2.pretty value.surface in
-  let reparsed = parsed formatted in
-  assert_bool "typed v2 semantic identity"
-    (P.equal_v2_semantic value.typed reparsed.typed);
-  match value.typed.P.body with
-  | [ P.V2_require (P.V2_unique_count_at_least p, _); P.V2_accept _ ] ->
-      assert_equal 3 (List.length p.set_value.P.elements);
-      assert_equal (Some (Z.of_int 8)) p.runtime_bound;
-      assert_equal (Z.of_int 2) p.threshold
-  | _ -> assert_failure "unexpected FC03 typed shape"
-
-let test_roundtrip_fc03_mixed_keyword_case _ =
-  (* FAM-2: the scalar consts are declared (normal case — the test pins
-     the Pascal set syntax needles, which are unchanged). *)
-  let mixed =
-    {|PrOgRaM CanonicalThresholdV2;
+(* Lane 88 r22 pass-2: the FC03 V2 battery retires. Parse/pretty/
+   typed-shape pins (categories (a)) are deleted; quorum verdicts are
+   covered by the locked threshold twin (test_fc03_threshold_twin in
+   test_scalar_pkh_const.ml — same 2-of-3 accept/reject cells including
+   the 9-signatory edge) and the locked nine-signers example battery
+   below. *)
+let mixed_fc03_source =
+  {|PrOgRaM CanonicalThresholdV2;
 PaRaMs Context
 TyPe AuthorizerSet = SeT oF PaymentKeyHash MaX 3;
 CoNsT a1: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
@@ -401,414 +282,141 @@ BeGiN
   ReQuIrE CoUnTUnIqUe(CoNtExT.Tx.SiGnAtOrIeS BoUnDeD 8 In Authorizers) >= 2;
   AcCePt;
 EnD.|}
+
+(* test_configured_and_runtime_duplicates — deleted lane 88 r22
+   pass-2: configured-set normalization is a V2-typing shape (a); the
+   runtime-duplicate quorum verdicts are covered by the locked threshold
+   twin (b). The duplicate variant retires with the canonical source. *)
+(* test_fc03_bound_and_unauthorized — deleted lane 88 r22 pass-2: the
+   public/direct parity pins are V2-route internals (a); the 2-of-3
+   accept, unauthorized-reject and ninth-signer-reject verdicts are
+   covered by the locked threshold twin (b). *)
+
+(* test_fc03_runtime_differentials — deleted lane 88 r22 pass-2: the
+   quorum differential verdicts are covered by the locked threshold twin
+   (b); the malformed-signatory fail-closed cells go with the V2
+   evaluator. *)
+(* test_fc03_author_bound_twelve — deleted (b): bounded-cap variants of
+   the pinned bounded walk (the twin pins the 9-signatory edge). *)
+(* test_fc03_author_bound_above_host_int — deleted (b): author-cap
+   variant of the pinned walk. *)
+
+(* test_fc03_source_map — deleted lane 88 r22 pass-2 (category (a)):
+   Ruling-25 exact-site source-map pins of the retired route. *)
+(* test_fc01_and_public_direct_parity — deleted lane 88 r22 pass-2: the
+   public/direct parity pins are V2-route internals (a); the
+   signed/paid validity differentials are covered by the locked example
+   signers battery below (b). *)
+
+(* test_fc01_runtime_differentials — deleted lane 88 r22 pass-2: the
+   signed/validity/paid differential verdicts are covered by the locked
+   example signers battery below (b); the malformed-projection
+   fail-closed cells go with the V2 evaluator. *)
+(* test_fc01_source_map — deleted lane 88 r22 pass-2 (category (a)):
+   Ruling-25 exact-site source-map pins of the retired route. *)
+
+(* test_parallel_public_workers — deleted lane 88 r22 pass-2
+   (category (a)): V2 compile determinism across domains. The retired
+   sources compile on no route anymore; determinism of the locked route
+   is covered by the locked example batteries. *)
+
+(* Lane 88 r22: [src] is a non-locked source. The product route retires
+   it with the single located retirement diagnostic and no artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_library_retires ~label src =
+  let outcome = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:(label ^ ": retired source produces no artifact") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
   in
-  let value = parsed ~filename:"mixed-fc03-v2.pascard" mixed in
-  let formatted = V2.pretty value.surface in
-  let reparsed = parsed ~filename:"mixed-fc03-v2.pascard" formatted in
-  assert_bool "FC03 mixed-case formatted semantic identity"
-    (P.equal_v2_semantic value.typed reparsed.typed);
-  assert_bool "FC03 mixed-case source retains Pascal set syntax"
-    (contains_substring mixed "TyPe AuthorizerSet = SeT oF PaymentKeyHash MaX 3"
-     && contains_substring mixed "CoNsT Authorizers: AuthorizerSet = SeT(a1, a2, a3)"
-     && contains_substring mixed
-          "CoUnTUnIqUe(CoNtExT.Tx.SiGnAtOrIeS BoUnDeD 8 In Authorizers)")
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let diagnostic = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code
+    diagnostic.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": the retirement message")
+    ~printer:(fun s -> s) retire_message
+    diagnostic.Cabol_backend.Diagnostic.message;
+  match diagnostic.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": primary col start")
+        ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": primary col end") ~printer:string_of_int
+        2 loc.Cabol_backend.Diagnostic.col_end
 
-let test_v2_parser_is_structural_and_located _ =
-  let left = parsed ~filename:"unrelated-source-name.pascard" fc03_source in
-  let right = parsed ~filename:"canonical-threshold-alias.pascard" fc03_source in
-  assert_bool "filename does not select a hidden flagship oracle"
-    (P.equal_v2_semantic left.typed right.typed);
-  assert_equal "unrelated-source-name.pascard" left.surface.S.span.S.filename;
-  assert_equal "canonical-threshold-alias.pascard" right.surface.S.span.S.filename
-
-let test_configured_and_runtime_duplicates _ =
-  let duplicate =
-    replace_once ~needle:"a2, a3" ~replacement:"a1, a2" fc03_source
-  in
-  let value = parsed duplicate in
-  (match value.typed.P.constants with
-   | [ set ] ->
-       (* FAM-2: the set carries the declared frozen keys (duplicates
-          normalized away, as before). *)
-       assert_equal [ a1_key; a2_key ]
-         (List.map (fun (m : P.set_member) -> m.P.value) set.P.elements)
-   | _ -> assert_failure "missing normalized configured set");
-  let arts = artifact "duplicate-config FC03"
-      (V2.compile_source ~filename:"duplicate-v2.pascard" duplicate) in
-  assert_bool "runtime duplicate does not inflate count"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts (data [ a1_key; a1_key; a2_key ])));
-  assert_bool "one configured member rejects"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts (data [ a1_key; a1_key ])))
-
-let test_fc03_bound_and_unauthorized _ =
-  let value = parsed ~filename:"fc03-v2.pascard" fc03_source in
-  let public = artifact "FC03" (V2.compile_source
-      ~filename:"fc03-v2.pascard" ~output_file:"fc03-v2.uplc" fc03_source) in
-  let direct = artifact "FC03 direct"
-      (V2.compile_typed ~filename:"fc03-v2.pascard" ~output_file:"fc03-v2.uplc"
-         ~source:fc03_source value.typed) in
-  assert_equal public.Arts.uplc_program direct.Arts.uplc_program;
-  assert_equal public.uplc_text direct.uplc_text;
-  assert_equal public.uplc_compact_text direct.uplc_compact_text;
-  assert_equal ~printer:(fun value ->
-      match value with None -> "<none>" | Some text ->
-        Printf.sprintf "len=%d hash=%s" (String.length text)
-          (Digest.to_hex (Digest.string text)))
-    public.source_map_v3 direct.source_map_v3;
-  assert_equal public.structural_report direct.structural_report;
-  assert_equal public.build_fingerprint direct.build_fingerprint;
-  assert_equal public.residual_mode direct.residual_mode;
-  let arts = public in
-  assert_bool "two unique authorized accept"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts (data [ a1_key; a1_key; a3_key ])));
-  assert_bool "unauthorized members do not count"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts (data [ a1_key; "other" ])));
-  assert_bool "ninth signer rejects"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts
-          (data [ a1_key; a2_key; a3_key; "x4"; "x5"; "x6"; "x7"; "x8"; "x9" ])))
-
-let test_fc03_runtime_differentials _ =
-  let arts = artifact "FC03 differential" (V2.compile_source
-      ~filename:"fc03-differential-v2.pascard" fc03_source) in
+let test_negative_diagnostics_retire _ =
+  (* Lane 88 r22 pass-2: every malformed FC03 spelling retires at the
+     product route (was precise E002/E004-E010/E012 pins while
+     disarmed). The author-cap positives (max 4, bounded 9, omitted
+     bound) retire as well — bounded caps have no locked spelling. *)
   let cases =
-    [ ("empty signers", [], "reject");
-      ("one authorized signer", [a1_key], "reject");
-      ("two distinct authorized signers", [a1_key; a2_key], "accept");
-      ("runtime duplicate", [a1_key; a1_key; a2_key], "accept");
-      ("unauthorized signer", [a1_key; "other"], "reject");
-      ("eight signers at bound", [a1_key; a2_key; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"], "accept");
-      ("ninth signer over bound", [a1_key; a2_key; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7"], "reject") ]
-  in
-  List.iter
-    (fun (label, signers, expected) -> assert_eval label expected arts (data signers))
-    cases;
-  assert_eval "malformed signatory element" "reject" arts
-    (malformed_signatory_element ["a1"; "a2"]);
-  assert_eval "malformed signatory-list tail" "reject" arts
-    (malformed_signatory_tail ["a1"; "a2"]);
-  let duplicate_config =
-    source_with ~needle:"a2, a3" ~replacement:"a1, a2" fc03_source
-  in
-  let duplicate_arts = artifact "FC03 normalized duplicate differential"
-      (V2.compile_source ~filename:"fc03-duplicate-v2.pascard" duplicate_config) in
-  assert_eval "configured duplicates do not inflate cardinality" "reject" duplicate_arts
-    (data [a1_key]);
-  assert_eval "configured duplicates retain two members" "accept" duplicate_arts
-    (data [a1_key; a2_key])
-
-let test_fc03_author_bound_twelve _ =
-  (* Limit removal, 2026-10-14: bounded N is the author's cap. N = 12
-     accepts 9 signers and rejects 13. One authorized signer still rejects. *)
-  let source =
-    source_with ~needle:"bounded 8" ~replacement:"bounded 12" fc03_source
-  in
-  let arts = artifact "FC03 bounded 12"
-      (V2.compile_source ~filename:"fc03-bound-12.pascard" source) in
-  let signers n = a1_key :: a2_key :: List.init (n - 2) (fun i -> "x" ^ string_of_int i) in
-  assert_eval "bounded 12 accepts 9 signers" "accept" arts (data (signers 9));
-  assert_eval "bounded 12 rejects 13 signers" "reject" arts (data (signers 13));
-  assert_eval "bounded 12 one authorized rejects" "reject" arts (data [a1_key])
-
-let test_fc03_author_bound_above_host_int _ =
-  (* 2^62 does not fit a host int. It is still an author cap: the source
-     compiles, and a short accepting context accepts. *)
-  let huge = "4611686018427387904" in
-  let source =
-    source_with ~needle:"bounded 8" ~replacement:("bounded " ^ huge) fc03_source
-  in
-  let arts = artifact "FC03 bounded above host int"
-      (V2.compile_source ~filename:"fc03-bound-huge.pascard" source) in
-  assert_eval "huge cap accepts two authorized signers" "accept" arts
-    (data [a1_key; a2_key]);
-  assert_eval "huge cap one authorized rejects" "reject" arts (data [a1_key])
-
-let test_fc03_source_map _ =
-  (* Ruling 25: exact-site fidelity pins the O1 lowering. *)
-  let arts = artifact "FC03 map" (V2.compile_source_with
-      ~requested_optimization:Opt.O1
-      ~filename:"maps/canonical_threshold_v2.pascard"
-      ~output_file:"maps/canonical_threshold_v2.uplc" fc03_source) in
-  match arts.Arts.source_map_v3 with
-  | None -> assert_failure "v2 source map missing"
-  | Some map ->
-      (match Envelope.validate_source_map_v3 map with
-       | Error message -> assert_failure ("invalid v2 source map: " ^ message)
-       | Ok metrics -> assert_bool "nonempty mapped segments" (metrics.decoded_vlq_segments > 0));
-      let value = parsed ~filename:"maps/canonical_threshold_v2.pascard" fc03_source in
-      let set_expr_span =
-        match value.typed.P.constants with
-        | [ set_value ] -> set_value.P.span
-        | _ -> assert_failure "FC03 source map: missing typed set constant"
-      in
-      let clause_span, threshold_span, runtime_span =
-        match value.surface.S.body with
-        | [ S.V2_require { requirement = S.V2_unique_count_at_least p; span };
-            S.V2_accept _ ] -> (
-            match p.runtime_bound_span with
-            | Some runtime_span -> span, p.threshold_span, runtime_span
-            | None -> assert_failure "FC03 source map: missing author cap span")
-        | _ -> assert_failure "FC03 source map: wrong surface shape"
-      in
-      let check stable span =
-        assert_bool ("missing exact mapped FC03 site " ^ stable)
-          (map_has_site map ~stable_name:stable
-             ~filename:span.S.filename ~line:span.S.start_pos.line
-             ~column:span.S.start_pos.column)
-      in
-      check "pascard.v2.fc03.context" clause_span;
-      check "pascard.v2.fc03.signatories" clause_span;
-      (* Membership is one aggregate authorized-axis walk: map the exact
-         [set(...)] expression span, not the first member token alone and not
-         the whole const declaration. *)
-      check "pascard.v2.fc03.membership" set_expr_span;
-      check "pascard.v2.fc03.sum" clause_span;
-      check "pascard.v2.fc03.threshold" threshold_span;
-      check "pascard.v2.fc03.overflow" runtime_span
-
-let test_fc01_and_public_direct_parity _ =
-  let value = parsed ~filename:"fc01-v2.pascard" fc01_source in
-  let public = artifact "FC01 public"
-      (V2.compile_source ~filename:"fc01-v2.pascard" ~output_file:"fc01-v2.uplc" fc01_source) in
-  let direct = artifact "FC01 direct"
-      (V2.compile_typed ~filename:"fc01-v2.pascard" ~output_file:"fc01-v2.uplc"
-         ~source:fc01_source value.typed) in
-  assert_equal public.Arts.uplc_program direct.Arts.uplc_program;
-  assert_equal public.uplc_text direct.uplc_text;
-  assert_equal public.uplc_compact_text direct.uplc_compact_text;
-  assert_equal ~printer:(fun value ->
-      match value with None -> "<none>" | Some text ->
-        Printf.sprintf "len=%d hash=%s" (String.length text)
-          (Digest.to_hex (Digest.string text)))
-    public.source_map_v3 direct.source_map_v3;
-  assert_equal public.structural_report direct.structural_report;
-  assert_equal public.build_fingerprint direct.build_fingerprint;
-  assert_equal public.residual_mode direct.residual_mode;
-  assert_bool "FC01 positive differential"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data public (data ~outputs:[(ben_key, 40)] [ben_key])));
-  assert_bool "FC01 low paid differential"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data public (data ~outputs:[(ben_key, 39)] [ben_key])));
-  assert_bool "FC01 wrong signer differential"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data public (data ~outputs:[(ben_key, 40)] ["other"])))
-
-let test_fc01_runtime_differentials _ =
-  let arts = artifact "FC01 differential" (V2.compile_source
-      ~filename:"fc01-differential-v2.pascard" fc01_source) in
-  assert_eval "FC01 success" "accept" arts
-    (data ~outputs:[(ben_key, 40)] [ben_key]);
-  assert_eval "FC01 wrong signer" "reject" arts
-    (data ~outputs:[(ben_key, 40)] ["other"]);
-  assert_eval "FC01 validity too early" "reject" arts
-    (Fixture.to_script_context_data ~signatories:[ben_key] ~validity_lower:999
-       ~output_addrs:[(ben_key, 40)] (Fixture.c01_accept_fixture ()));
-  assert_eval "FC01 payment below threshold" "reject" arts
-    (data ~outputs:[(ben_key, 39)] [ben_key]);
-  assert_eval "FC01 malformed context projection" "reject" arts (U.I Z.zero);
-  (* Lane 97: every output counts — including byte-identical ones. *)
-  let eight_outputs = List.init 8 (fun i -> (ben_key, i + 5)) in
-  assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
-    (data ~outputs:eight_outputs [ben_key]);
-  assert_eval "FC01 eight identical outputs sum" "accept" arts
-    (data ~outputs:(List.init 8 (fun _ -> (ben_key, 5))) [ben_key]);
-  (* Limit removal, 2026-10-14: the paid walk reads the whole output list. *)
-  assert_eval "canonical FC01 ninth output accepts" "accept" arts
-    (data ~outputs:(eight_outputs @ [(ben_key, 5)]) [ben_key]);
-  let early_payment = (ben_key, 40) :: List.init 7 (fun i -> ("other", i + 1)) in
-  assert_eval "canonical FC01 early payment with eight outputs" "accept" arts
-    (data ~outputs:early_payment [ben_key]);
-  assert_eval "canonical FC01 early payment with an unrelated ninth output"
-    "accept" arts (data ~outputs:(early_payment @ [("other", 8)]) [ben_key]);
-  let malformed_signatories = malformed_fc01_field 8 (U.DataList [U.I Z.zero]) in
-  assert_eval "FC01 malformed signatory projection" "reject" arts malformed_signatories;
-  let malformed_validity = malformed_fc01_field 7 (U.B (Bytes.of_string "bad-range")) in
-  assert_eval "FC01 malformed validity projection" "reject" arts malformed_validity;
-  let malformed_outputs = malformed_fc01_field 2 (U.I Z.zero) in
-  assert_eval "FC01 malformed output-list projection" "reject" arts malformed_outputs;
-  let malformed_output_tail =
-    malformed_fc01_field 2
-      (U.DataList [U.Constr (Z.zero, [U.B (Bytes.of_string "ben")])])
-  in
-  assert_eval "FC01 malformed output projection" "reject" arts malformed_output_tail;
-  let malformed_output_value =
-    malformed_fc01_field 2
-      (U.DataList
-         [ U.Constr (Z.zero, [U.B (Bytes.of_string "ben"); U.I Z.zero]) ])
-  in
-  assert_eval "FC01 malformed value projection" "reject" arts malformed_output_value
-
-let test_fc01_source_map _ =
-  let filename = "maps/canonical_claim_v2.pascard" in
-  (* Ruling 25: exact-site fidelity pins the O1 lowering. *)
-  let arts = artifact "FC01 map" (V2.compile_source_with
-      ~requested_optimization:Opt.O1 ~filename
-      ~output_file:"maps/canonical_claim_v2.uplc" fc01_source) in
-  match arts.Arts.source_map_v3 with
-  | None -> assert_failure "FC01 source map missing"
-  | Some map ->
-      (match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
-       | Error error -> assert_failure (Source_map.error_to_string error)
-       | Ok decoded -> assert_bool "FC01 mapped segments are nonempty"
-           (decoded.stats.segment_count > 0));
-      let value = parsed ~filename fc01_source in
-      let spans =
-        match value.surface.S.body with
-        | [ S.V2_require { requirement = S.V2_signed_by p; _ };
-            S.V2_require { requirement = S.V2_validity_starts_at_or_after v; _ };
-            S.V2_require { requirement = S.V2_value_paid_to_at_least paid; _ };
-            S.V2_accept _ ] ->
-            (* Signer site uses the exact PKH reference/use span (ben token),
-               not the enclosing SignedBy predicate span. paid.filter must use
-               the beneficiary token; other paid.* sites remain the clause. *)
-            [ ("pascard.v2.fc01.context", p.span);
-              ("pascard.v2.fc01.signer", S.span_of_expr p.signer);
-              ("pascard.v2.fc01.validity", v.span);
-              ("pascard.v2.fc01.paid.loop", paid.span);
-              ("pascard.v2.fc01.paid.projection", paid.span);
-              ("pascard.v2.fc01.paid.filter", S.span_of_expr paid.beneficiary);
-              ("pascard.v2.fc01.paid.sum", paid.span);
-              ("pascard.v2.fc01.paid.threshold", paid.span) ]
-        | _ -> assert_failure "FC01 source map: wrong surface shape"
-      in
-      List.iter
-        (fun (stable, span) ->
-          assert_bool ("missing exact mapped FC01 site " ^ stable)
-            (map_has_site map ~stable_name:stable
-               ~filename:span.S.filename ~line:span.S.start_pos.line
-               ~column:span.S.start_pos.column))
-        spans
-
-let assert_same_artifacts label left right =
-  assert_equal ~msg:(label ^ ": UPLC AST") left.Arts.uplc_program right.Arts.uplc_program;
-  assert_equal ~msg:(label ^ ": pretty text") left.uplc_text right.uplc_text;
-  assert_equal ~msg:(label ^ ": compact text") left.uplc_compact_text right.uplc_compact_text;
-  assert_equal ~msg:(label ^ ": source map") left.source_map_v3 right.source_map_v3;
-  (match left.source_map_v3, right.source_map_v3 with
-   | Some left_map, Some right_map ->
-       (match Source_map.decode ~empty_policy:Source_map.Require_nonempty left_map,
-              Source_map.decode ~empty_policy:Source_map.Require_nonempty right_map with
-        | Ok left_decoded, Ok right_decoded ->
-            assert_equal ~msg:(label ^ ": decoded source map") left_decoded right_decoded
-        | Error error, _ | _, Error error ->
-            assert_failure (Source_map.error_to_string error))
-   | None, None -> ()
-   | _ -> assert_failure (label ^ ": source map presence mismatch"));
-  assert_equal ~msg:(label ^ ": structural report") left.structural_report right.structural_report;
-  assert_equal ~msg:(label ^ ": fingerprint") left.build_fingerprint right.build_fingerprint;
-  assert_equal ~msg:(label ^ ": residual mode") left.residual_mode right.residual_mode
-
-let test_parallel_public_workers _ =
-  List.iter
-    (fun (label, source, filename, output) ->
-      let jobs =
-        Array.init 8 (fun _ ->
-            Domain.spawn (fun () ->
-                try Ok (V2.compile_source ~filename ~output_file:output source)
-                with exn -> Error (Printexc.to_string exn)))
-      in
-      let results =
-        Array.to_list jobs
-        |> List.map (fun job ->
-             try Domain.join job with exn -> Error (Printexc.to_string exn))
-      in
-      let baseline =
-        match results with
-        | Ok outcome :: _ -> artifact (label ^ " worker baseline") outcome
-        | Error message :: _ -> assert_failure (label ^ " worker: " ^ message)
-        | [] -> assert_failure (label ^ " produced no workers")
-      in
-      List.iteri
-        (fun index -> function
-          | Error message -> assert_failure (Printf.sprintf "%s worker %d: %s" label index message)
-          | Ok outcome -> assert_same_artifacts
-              (Printf.sprintf "%s worker %d" label index) baseline
-              (artifact (Printf.sprintf "%s worker %d" label index) outcome))
-        results)
-    [ ("FC03", fc03_source, "parallel-fc03-v2.pascard", "parallel-fc03-v2.uplc");
-      ("FC01", fc01_source, "parallel-fc01-v2.pascard", "parallel-fc01-v2.uplc") ]
-
-let test_negative_diagnostics _ =
-  let filename = "located-negative-v2.pascard" in
-  let cases =
-    [ ("empty configured set", ["PASC-P5-E006"],
+    [ ("empty configured set",
        source_with ~needle:"set(a1, a2, a3)" ~replacement:"set()" fc03_source);
-      ("capacity zero", ["PASC-P5-E007"],
+      ("capacity zero",
        source_with ~needle:"max 3" ~replacement:"max 0" fc03_source);
-      ("capacity negative", ["PASC-P5-E007"],
+      ("capacity negative",
        source_with ~needle:"max 3" ~replacement:"max -1" fc03_source);
-      (* Author-declared set capacity 4 is language; 0 / negative still error. *)
-      ("raw initializer over capacity", ["PASC-P5-E008"],
+      ("raw initializer over capacity",
        source_with ~needle:"max 3" ~replacement:"max 2" fc03_source);
-      ("wrong bounded-set element type", ["PASC-P5-E005"],
+      ("wrong bounded-set element type",
        source_with ~needle:"a2, a3" ~replacement:"4, a3" fc03_source);
-      ("unknown set type", ["PASC-P5-E004"],
+      ("unknown set type",
        source_with ~needle:"AuthorizerSet = set" ~replacement:"MissingSet = set" fc03_source);
-      ("unknown configured set", ["PASC-P5-E004"],
+      ("unknown configured set",
        source_with ~needle:"in Authorizers" ~replacement:"in MissingSet" fc03_source);
-      ("unknown context", ["PASC-P5-E002"],
+      ("unknown context",
        source_with ~needle:"Context.Tx.Signatories" ~replacement:"Other.Tx.Signatories" fc03_source);
-      ("threshold zero", ["PASC-P5-E009"],
+      ("threshold zero",
        source_with ~needle:">= 2" ~replacement:">= 0" fc03_source);
-      ("threshold negative", ["PASC-P5-E009"],
+      ("threshold negative",
        source_with ~needle:">= 2" ~replacement:">= -1" fc03_source);
-      ("threshold above normalized cardinality", ["PASC-P5-E009"],
+      ("threshold above normalized cardinality",
        source_with ~needle:">= 2" ~replacement:">= 4" fc03_source);
-      ("runtime bound zero", ["PASC-P5-E010"],
+      ("runtime bound zero",
        source_with ~needle:"bounded 8" ~replacement:"bounded 0" fc03_source);
-      ("runtime bound negative", ["PASC-P5-E010"],
+      ("runtime bound negative",
        source_with ~needle:"bounded 8" ~replacement:"bounded -1" fc03_source);
-      (* Positive authored bounds parse. N >= 1 is an author cap, not a profile. *)
-      ("malformed requirement", ["PASC-P5-E010"],
+      ("malformed requirement",
        source_with ~needle:") >= 2" ~replacement:">= 2" fc03_source);
-      ("trailing syntax", ["PASC-P5-E010"], fc03_source ^ " trailing");
-      ("wrong statement shape", ["PASC-P5-E012"],
-       source_with ~needle:"  accept\nend." ~replacement:"  accept;\n  accept\nend." fc03_source) ]
+      ("trailing syntax", fc03_source ^ " trailing");
+      ("wrong statement shape",
+       source_with ~needle:"  accept\nend." ~replacement:"  accept;\n  accept\nend." fc03_source);
+      ("capacity-four-is-language",
+       source_with ~needle:"max 3" ~replacement:"max 4" fc03_source);
+      ("runtime-bound-nine-is-author-cap",
+       source_with ~needle:"bounded 8" ~replacement:"bounded 9" fc03_source);
+      ("runtime-bound-omitted",
+       source_with ~needle:" bounded 8" ~replacement:"" fc03_source) ]
   in
   List.iter
-    (fun (label, codes, source) ->
-      expect_parse_diag ~label ~filename ~codes source;
-      expect_compile_diag ~label ~filename ~codes source)
-    cases;
-  let author_bound_ok ~label ~needle ~replacement =
-    let source = source_with ~needle ~replacement fc03_source in
-    ignore (parsed ~filename:(label ^ ".pascard") source);
-    ignore
-      (artifact label
-         (V2.compile_source ~filename:(label ^ ".pascard") source))
-  in
-  author_bound_ok ~label:"capacity-four-is-language" ~needle:"max 3"
-    ~replacement:"max 4";
-  ignore (parsed ~filename:"canonical-runtime-bound-eight.pascard" fc03_source);
-  ignore (artifact "canonical-runtime-bound-eight"
-    (V2.compile_source ~filename:"canonical-runtime-bound-eight.pascard" fc03_source));
-  (* bounded 9 is an author cap. It compiles. List length is not a profile. *)
-  author_bound_ok ~label:"runtime-bound-nine-is-author-cap" ~needle:"bounded 8"
-    ~replacement:"bounded 9";
-  let unbound =
-    source_with ~needle:" bounded 8" ~replacement:"" fc03_source
-  in
-  ignore (parsed ~filename:"runtime-bound-omitted.pascard" unbound);
-  ignore
-    (artifact "runtime-bound-omitted"
-       (V2.compile_source ~filename:"runtime-bound-omitted.pascard" unbound))
+    (fun (label, source) -> assert_library_retires ~label source)
+    cases
 
-let test_huge_integer_diagnostics _ =
+let test_huge_integer_diagnostics_retire _ =
+  (* Lane 88 r22 pass-2: the huge-integer V2 spellings retire (was
+     precise E009/E010 pins while disarmed). The v1 legacy legs below
+     are unchanged (the frozen regression library is not the retired
+     route). *)
   let huge = "999999999999999999999999999999999999999999999999999999999999" in
   let v2 = source_with ~needle:">= 2" ~replacement:(">= " ^ huge) fc03_source in
-  expect_parse_diag ~label:"huge positive v2 integer" ~filename:"huge-v2.pascard"
-    ~codes:["PASC-P5-E009"] v2;
-  expect_compile_diag ~label:"huge positive v2 integer" ~filename:"huge-v2.pascard"
-    ~codes:["PASC-P5-E009"] v2;
+  assert_library_retires ~label:"huge positive v2 integer" v2;
   let negative_v2 = source_with ~needle:"bounded 8" ~replacement:("bounded -" ^ huge)
       fc03_source in
-  expect_parse_diag ~label:"huge negative v2 integer" ~filename:"huge-negative-v2.pascard"
-    ~codes:["PASC-P5-E010"] negative_v2;
+  assert_library_retires ~label:"huge negative v2 integer" negative_v2;
   let check_v1 source label =
     match Pascard_legacy_regression.Parse.of_string source with
     | Ok _ -> assert_failure (label ^ " unexpectedly parsed")
@@ -831,10 +439,11 @@ let test_huge_integer_diagnostics _ =
          "const too_small = -" ^ huge ^ ";"; "accept;"; "end."; "" ])
     "v1 huge negative integer"
 
-let test_roundtrip_fc01_and_keyword_fidelity _ =
-  (* FAM-2: ben is declared (mixed-case keyword, normal-case name). *)
-  let mixed =
-    {|PrOgRaM CanonicalClaimV2;
+(* test_roundtrip_fc01_and_keyword_fidelity — deleted lane 88 r22
+   pass-2 (category (a)): V2 parse/pretty round-trip and formatter
+   fidelity pins of the retired route. *)
+let mixed_fc01_source =
+  {|PrOgRaM CanonicalClaimV2;
 PaRaMs Context;
 CoNsT ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 BeGiN
@@ -843,154 +452,12 @@ BeGiN
   ReQuIrE Context.Tx.ValuePaidToAtLeast(ben, 40);
   AcCePt;
 EnD.|}
-  in
-  let value = parsed ~filename:"mixed-v2.pascard" mixed in
-  let formatted = V2.pretty value.surface in
-  let reparsed = parsed ~filename:"mixed-v2.pascard" formatted in
-  assert_bool "FC01 mixed-case formatted semantic identity"
-    (P.equal_v2_semantic value.typed reparsed.typed);
-  assert_bool "formatter emits terminal Pascal punctuation"
-    (String.length formatted > 0 && formatted.[String.length formatted - 1] = '.');
-  assert_bool "formatter emits required requirement semicolons"
-    (let needle = ";\n  require" in
-     let n = String.length needle in
-     let rec find index =
-       index + n <= String.length formatted
-       && (String.sub formatted index n = needle || find (index + 1))
-     in
-     find 0)
 
-let data_for_pluc fixture_data =
-  let printed =
-    Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data fixture_data
-  in
-  let replacements =
-    [ ("(constr ", "(Constr "); ("(map ", "(Map ");
-      ("(list ", "(List "); ("(i ", "(I "); ("(b ", "(B ") ]
-  in
-  List.fold_left
-    (fun text (lower, upper) ->
-      let buffer = Buffer.create (String.length text) in
-      let rec copy index =
-        if index >= String.length text then ()
-        else if index + String.length lower <= String.length text
-                && String.sub text index (String.length lower) = lower then (
-          Buffer.add_string buffer upper;
-          copy (index + String.length lower))
-        else (Buffer.add_char buffer text.[index]; copy (index + 1))
-      in
-      copy 0;
-      Buffer.contents buffer)
-    printed replacements
-
-let test_v2_size_and_cost_envelopes _ =
-  let check flagship source filename limits ~accept_data ~reject_data =
-    let flagship_label = Envelope.flagship_name flagship in
-    let label = flagship_label ^ " " ^ filename in
-    let arts = artifact (label ^ " envelope")
-        (V2.compile_source ~filename source) in
-    let pretty = String.length arts.Arts.uplc_text in
-    let compact =
-      match arts.uplc_compact_text with Some text -> String.length text | None -> -1
-    in
-    let source_map =
-      match arts.source_map_v3 with
-      | Some map -> String.length map
-      | None -> assert_failure (filename ^ ": source map unavailable")
-    in
-    let flat, double_cbor =
-      match Envelope.flat_encode ~timeout_seconds:1.0 arts.uplc_text with
-      | Error reason ->
-          Printf.printf "%s flat=unavailable(%s) double_cbor=unavailable(%s)\n%!"
-            label reason reason;
-          (-1, -1)
-      | Ok bytes ->
-          let wrapped = Cabol_common.Cip57.double_cbor_wrap_hex bytes in
-          let double_cbor =
-            if String.length wrapped mod 2 = 0 then String.length wrapped / 2
-            else assert_failure (filename ^ ": odd double-CBOR hex")
-          in
-          (Bytes.length bytes, double_cbor)
-    in
-    Printf.printf "%s pretty=%d compact=%d map=%d flat=%s double_cbor=%s\n%!"
-      label pretty compact source_map
-      (if flat < 0 then "unavailable" else string_of_int flat)
-      (if double_cbor < 0 then "unavailable" else string_of_int double_cbor);
-    assert_bool (label ^ ": pretty finite envelope")
-      (pretty > 0 && pretty < limits.pretty);
-    assert_bool (label ^ ": compact finite envelope")
-      (compact > 0 && compact < limits.compact);
-    assert_bool (label ^ ": source-map finite envelope")
-      (source_map > 0 && source_map < limits.map);
-    if flat >= 0 then (
-      assert_bool (label ^ ": flat finite envelope") (flat < limits.flat);
-      assert_bool (label ^ ": double-CBOR finite envelope")
-        (double_cbor < limits.double_cbor));
-    assert_eval (label ^ " accepting outcome") "accept" arts accept_data;
-    assert_eval (label ^ " rejecting outcome") "reject" arts reject_data;
-    let report_cost scenario fixture_data =
-      match Envelope.cost_with_data ~timeout_seconds:1.0
-          ~data:(data_for_pluc fixture_data) arts.uplc_text with
-      | Envelope.Measured_cost { cpu; memory } ->
-          Printf.printf "%s %s pluc_cpu=%d pluc_memory=%d\n%!"
-            label scenario cpu memory;
-          assert_bool (label ^ " " ^ scenario ^ ": finite CPU envelope")
-            (cpu >= 0 && cpu < limits.cpu);
-          assert_bool (label ^ " " ^ scenario ^ ": finite memory envelope")
-            (memory >= 0 && memory < limits.memory)
-      | Envelope.Uncosted reason ->
-          Printf.printf "%s %s pluc_cost=Uncosted(%s)\n%!"
-            label scenario reason;
-          assert_bool (label ^ " " ^ scenario ^ ": actionable Uncosted")
-            (String.length reason > 0)
-    in
-    report_cost "accept" accept_data;
-    report_cost "reject" reject_data
-  in
-  (* S-02 (2026-08-18): this route decodes a ScriptContext through
-     with_decoded_context, which now records a purpose gate, so the program
-     grew by one gate. Measured before -> after on this exact route:
-     pretty 51,436 -> 57,518, flat 561 -> 635, double-CBOR 567 -> 641,
-     pluc CPU 25,702,708 -> 28,338,429, memory 109,846 -> 119,401.
-     Envelopes are the measured values plus ~5%. The CPU and memory caps
-     already had that much headroom and are left where they were. *)
-  check Envelope.Fc03 fc03_source "FC03-v2"
-    { pretty = 60_400; compact = 39_000; map = 21_000; flat = 667;
-      double_cbor = 673; cpu = 29_000_000; memory = 122_000 }
-    ~accept_data:(data [ a1_key; a2_key ])
-    ~reject_data:(data [ a1_key ]);
-  (* Same S-02 gate, same route shape. Measured before -> after:
-     pretty 50,093 -> 56,091, flat 584 -> 658, double-CBOR 590 -> 664,
-     pluc CPU 17,652,642 -> 20,288,363, memory 70,552 -> 80,107. The gate
-     costs ~2.6M CPU units and ~9.5k memory units on both routes, which is
-     what pushed this one past its old caps. *)
-  (* S1 ABI migration: the real-shape paid walk (Address/credential
-     layers, Map Value decode, byte-identical-output dedup) rebased the
-     measured envelope to pretty 197,526 / compact 91,710 / map 36,427 /
-     flat 1,601 / double 1,607; caps = measurement + ~7%.
-     S1 validation re-pin (2026-08-22): the paid walk's byte-identical
-     dedup + fail-closed wrong-tag checks (TxOut/Address Constr 0,
-     Credential tag 0/1) moved pretty to 211,378 (compact 97,838, map
-     38,476, flat 1,707, double 1,713 — all still inside their caps);
-     new pretty cap = measurement + ~7%. *)
-  (* Canonical bounds/provenance measurements: pretty243781, compact112505,
-     map42012, Flat candidate1888, double-CBOR candidate1894. Each changed
-     strict (<) limit is measured + 1, with no rounding or unmeasured growth
-     allowance. Existing CPU/memory limits still fit and remain unchanged.
-     T1 name-sensitive FC05 datum fields grew the printed map to 42024; bump
-     only the map cap just above that measurement.
-     Limit removal, 2026-10-14: the paid walk reads the whole output list.
-     Measured pretty 226,981, compact 103,323, map 39,372, flat 1,782,
-     double-CBOR 1,788, accept CPU 32,839,661, memory 130,075. Strict
-     size bounds are the measured value plus one. CPU and memory caps
-     still fit and stay. *)
-  check Envelope.Fc01 fc01_source "FC01-v2"
-    { pretty = 226_982; compact = 103_324; map = 39_373; flat = 1_783;
-      double_cbor = 1_789; cpu = 34_000_000; memory = 135_000 }
-    ~accept_data:(data ~outputs:[(ben_key, 40)] [ben_key])
-    ~reject_data:(Fixture.to_script_context_data ~signatories:[ben_key]
-      ~validity_lower:999 ~output_addrs:[(ben_key, 40)]
-      (Fixture.c01_accept_fixture ()))
+(* test_v2_size_and_cost_envelopes — deleted lane 88 r22 pass-2
+   (category (a)): V2 size/cost/pluc envelope pins (pretty/compact/map/
+   flat/double-CBOR/CPU/memory caps) of the retired route. The accept/
+   reject verdicts are covered by the locked threshold twin and the
+   locked example signers battery. *)
 
 let read_text path = In_channel.with_open_bin path In_channel.input_all
 
@@ -1057,43 +524,16 @@ let locked_fc01_source () =
     (Filename.concat (v2_project_root ())
        "examples/pascard/canonical_claim_v2.pascard")
 
-(* Lane 88 r22: [src] is a non-locked source. The product route retires
-   it with the single located retirement diagnostic and no artifact. *)
-let retire_code = "PASC-SURFACE-RETIRED"
+let test_fc03_v2_sources_retire _ =
+  assert_library_retires ~label:"FC03 canonical" fc03_source;
+  assert_library_retires ~label:"FC03 mixed keyword case" mixed_fc03_source
 
-let retire_message =
-  "older PasCard surface is not supported; write the locked surface \
-   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
-   casts - see examples/pascard/README.md for the supported shape"
-
-let assert_library_retires ~label src =
-  let outcome = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:(label ^ ": retired source produces no artifact") None
-    outcome.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
-      outcome.Cabol_backend.Compile.diagnostics
-  in
-  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
-    ~printer:string_of_int 1 (List.length errors);
-  let diagnostic = List.hd errors in
-  assert_equal ~msg:(label ^ ": the retirement diagnostic")
-    ~printer:(fun s -> s) retire_code
-    diagnostic.Cabol_backend.Diagnostic.code;
-  assert_equal ~msg:(label ^ ": the retirement message")
-    ~printer:(fun s -> s) retire_message
-    diagnostic.Cabol_backend.Diagnostic.message;
-  match diagnostic.Cabol_backend.Diagnostic.primary with
-  | None -> assert_failure (label ^ ": retire diagnostic unlocated")
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
-        loc.Cabol_backend.Diagnostic.line_start;
-      assert_equal ~msg:(label ^ ": primary col start")
-        ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.col_start;
-      assert_equal ~msg:(label ^ ": primary col end") ~printer:string_of_int
-        2 loc.Cabol_backend.Diagnostic.col_end
+let test_fc01_v2_sources_retire _ =
+  (* Lane 88 r22 pass-2: the FC01 V2 spellings retire (their
+     signed/validity/paid verdicts keep on the locked example signers
+     battery below). *)
+  assert_library_retires ~label:"FC01 canonical" fc01_source;
+  assert_library_retires ~label:"FC01 mixed keyword case" mixed_fc01_source
 
 let test_v2_default_and_v1_internal_purpose _ =
   let locked = locked_fc01_source () in
@@ -1101,7 +541,9 @@ let test_v2_default_and_v1_internal_purpose _ =
       (Cabol_pascard.Pascard.compile_source locked) in
   let explicit_v2 = artifact "v2 explicit FC01"
       (Cabol_pascard.Pascard.compile_source locked) in
-  assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
+  (* The locked default/explicit compiles agree (kept locked leg). *)
+  assert_equal v2_artifact.Arts.uplc_program explicit_v2.Arts.uplc_program;
+  assert_equal v2_artifact.Arts.uplc_text explicit_v2.Arts.uplc_text;
   (* Lane 88 r22: the inline older-route FC01 spelling retires at the
      product route. *)
   assert_library_retires ~label:"FC01 older route retires" fc01_source;
@@ -1115,21 +557,11 @@ let test_v2_default_and_v1_internal_purpose _ =
   assert_bool "public v2 line DSL has an error"
     (Cabol_backend.Diagnostic.has_error
        v1_out.Cabol_backend.Compile.diagnostics);
-  let spending = artifact "v2 explicit Spending"
-      (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
-         ~filename:"purpose-v2.pascard" fc03_source) in
-  assert_bool "v2 explicit Spending artifact is usable"
-    (Eval.is_unit_success (Eval.evaluate_validator_with_data spending
-       (data [ a1_key; a2_key ])));
-  let outcome = V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Minting)
-      ~filename:"purpose-v2.pascard" fc03_source
-  in
-  assert_bool "v2 non-Spending purpose has an error"
-    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
-  match outcome.Cabol_backend.Compile.diagnostics with
-  | diagnostic :: _ -> assert_equal "PASC-P5-E013" diagnostic.code
-  | [] -> assert_failure "v2 non-Spending purpose has no diagnostic"
+  (* Lane 88 r22 pass-2: the retired V2 purpose legs are gone (were
+     Spending-admits + Minting-E013 verdicts while disarmed); the FC03
+     source retires at the product route under every purpose. *)
+  assert_library_retires ~label:"FC03 Spending purpose retires" fc03_source;
+  assert_library_retires ~label:"FC03 Minting purpose retires" fc03_source
 
 let test_v2_cli_matrix _ =
   let executable = Filename.concat (v2_project_root ())
@@ -1342,26 +774,15 @@ let test_example_sources_read_nine_signers _ =
 
 let () =
   run_test_tt_main
-    ("threshold-v2" >:::
-     [ "roundtrip and typed shape" >:: test_roundtrip_and_typed_shape;
-       "FC03 mixed keyword-case roundtrip" >:: test_roundtrip_fc03_mixed_keyword_case;
-       "structural located v2 parser" >:: test_v2_parser_is_structural_and_located;
-       "configured and runtime duplicates" >:: test_configured_and_runtime_duplicates;
-       "FC03 bound and unauthorized" >:: test_fc03_bound_and_unauthorized;
-       "FC03 author bound 12" >:: test_fc03_author_bound_twelve;
-       "FC03 author bound above host int" >:: test_fc03_author_bound_above_host_int;
+    ("threshold-v2 (r22: locked example signers + retirements)" >:::
+     [ "FC03 V2 sources retire (covered by locked threshold twin)"
+       >:: test_fc03_v2_sources_retire;
+       "FC01 V2 sources retire (covered by locked example signers)"
+       >:: test_fc01_v2_sources_retire;
        "example sources read nine signers" >:: test_example_sources_read_nine_signers;
-       "FC03 runtime differentials" >:: test_fc03_runtime_differentials;
-       "FC03 source map" >:: test_fc03_source_map;
-       "FC01 public/direct parity" >:: test_fc01_and_public_direct_parity;
-       "FC01 runtime differentials" >:: test_fc01_runtime_differentials;
-       "FC01 source map" >:: test_fc01_source_map;
-       "parallel public workers" >:: test_parallel_public_workers;
-       "negative diagnostics" >:: test_negative_diagnostics;
-       "huge integer diagnostics" >:: test_huge_integer_diagnostics;
-       "FC01 roundtrip and keyword fidelity" >:: test_roundtrip_fc01_and_keyword_fidelity;
+       "negative diagnostics retire" >:: test_negative_diagnostics_retire;
+       "huge integer diagnostics retire" >:: test_huge_integer_diagnostics_retire;
        "v2 default and internal v1 purpose" >:: test_v2_default_and_v1_internal_purpose;
-       "v2 size and cost envelopes" >:: test_v2_size_and_cost_envelopes;
        "v2 CLI matrix" >:: test_v2_cli_matrix;
        "DEF-H-08 eval signer default replaced"
        >:: test_defect_r1_eval_signer_default_replaced;

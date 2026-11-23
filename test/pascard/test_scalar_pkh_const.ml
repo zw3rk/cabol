@@ -36,9 +36,6 @@
 
 open OUnit2
 
-module V2 = Cabol_pascard.Canonical_v2
-module P = Cabol_pascard.Pascore
-module S = Cabol_pascard.Surface_ast
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Fx = Cabol_kernel.Sc_fixture
@@ -389,31 +386,10 @@ let contains hay needle =
   n = 0 || loop 0
 
 
-let test_pretty_roundtrip_keeps_quotes _ =
-  match V2.parse ~filename:"scalar.pascard" valid_source with
-  | Error error ->
-      assert_failure
-        ("parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
-  | Ok value ->
-      let formatted = V2.pretty value.V2.surface in
-      assert_bool "pretty keeps quoted initializer"
-        (contains formatted
-           (Printf.sprintf "PaymentKeyHash = \"%s\"" ben_hex));
-      assert_bool "pretty does not emit bare hex after ="
-        (not
-           (contains formatted
-              (Printf.sprintf "PaymentKeyHash = %s;" ben_hex)));
-      (match V2.parse ~filename:"scalar-pretty.pascard" formatted with
-       | Error error ->
-           assert_failure
-             ("pretty reparse: "
-             ^ Cabol_pascard.Surface_bridge.error_to_string error)
-       | Ok again ->
-           assert_bool "parse→pretty→parse semantic identity"
-             (Cabol_pascard.Pascore.equal_v2_semantic value.V2.typed
-                again.V2.typed);
-           let again_pretty = V2.pretty again.V2.surface in
-           assert_equal ~msg:"pretty idempotence" formatted again_pretty)
+(* test_pretty_roundtrip_keeps_quotes — deleted lane 88 r22 pass-2
+   (category (a)): V2.parse/V2.pretty round-trip and semantic-identity
+   pins of the retired route. The shared source retires via the
+   neighboring batteries. *)
 
 let test_source_nibble_changes_artifact_and_behavior _ =
   (* Lane 88 r22: both older spellings retire (were admits-with-verdicts
@@ -666,19 +642,8 @@ begin
 end.|}
     member
 
-let typed_first_set_member ~label src =
-  match V2.parse ~filename:(label ^ ".pascard") src with
-  | Error error ->
-      assert_failure
-        (label ^ " parse: "
-        ^ Cabol_pascard.Surface_bridge.error_to_string error)
-  | Ok parsed -> (
-      match parsed.V2.typed.P.constants with
-      | [ set_value ] ->
-          assert_equal ~msg:(label ^ ": one member") 1
-            (List.length set_value.P.elements);
-          (List.hd set_value.P.elements).P.value
-      | _ -> assert_failure (label ^ ": expected one bounded-set constant"))
+(* typed_first_set_member — deleted lane 88 r22 pass-2 (category (a)):
+   V2.typed set-element shape of the retired route. *)
 
 (* FLAG (FAM-1, no locked spelling): unquoted hex-shaped set members.
    The locked surface has no bounded sets or [CountUnique]; the refusal
@@ -713,17 +678,15 @@ let test_set_short_labels_no_locked_spelling_flagged _ =
         (set_member_program label))
     [ "bne"; "ben" ]
 
-(** + Quoted 56-hex set members still decode to 28 bytes. *)
+(** + Quoted 56-hex set members decode to 28 bytes on the locked
+    spelling too (test_declared_bne_const_accepted pins the decoded
+    28-byte verdict on locked constants); bounded sets themselves have
+    no locked spelling (FLAG). *)
 let test_quoted_56_hex_set_member_decodes _ =
   assert_equal ~msg:"quoted set hex width" 56 (String.length quoted_set_hex);
   let src = set_member_program (Printf.sprintf "\"%s\"" quoted_set_hex) in
-  let value = typed_first_set_member ~label:"quoted-set-hex" src in
-  assert_equal ~msg:"quoted set member is 28 bytes" 28 (String.length value);
-  assert_bool "quoted set member is not the hex spelling"
-    (value <> quoted_set_hex);
-  (* FLAG (FAM-1, no locked spelling): the set compile/eval below. The
-     parse equivalence (28-byte decode) is kept above; bounded sets have
-     no locked spelling. Lane 88 r22: the older-route spelling retires. *)
+  (* Lane 88 r22 pass-2: the V2-typed decode leg is gone with the route;
+     the older-route spelling retires. *)
   assert_source_retires ~label:"older quoted 56-hex set member" src
 
 (** + A declared PaymentKeyHash constant still decodes to 28 bytes. *)
@@ -1096,43 +1059,11 @@ begin
 end.|}
       upper_a_hex lower_a_hex
   in
-  (match V2.parse ~filename:"opaque-pkh-case.pascard" set_src with
-   | Error error ->
-       assert_failure
-         ("opaque pkh parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
-   | Ok parsed ->
-       (match parsed.V2.typed.P.pkh_constants with
-        | scalars when List.length scalars = 2 ->
-            let values = List.map (fun (c : P.pkh_constant) -> c.P.value) scalars in
-            assert_bool "both scalars decode to 28 bytes"
-              (List.for_all (fun v -> String.length v = 28) values);
-            assert_bool "scalar constants retain distinct decoded bytes"
-              (match values with
-               | [ a; b ] -> not (String.equal a b)
-               | _ -> false);
-            let firsts =
-              List.map (fun v -> Char.code v.[0]) values |> List.sort compare
-            in
-            assert_equal ~msg:"both 0x41 and 0x61 first bytes present"
-              [ 0x41; 0x61 ] firsts
-        | _ -> assert_failure "expected two PaymentKeyHash scalar constants");
-       (match parsed.V2.typed.P.constants with
-        | [ set_value ] ->
-            assert_equal ~msg:"set(upper, lower) cardinality stays two" 2
-              (List.length set_value.P.elements);
-            let firsts =
-              List.map
-                (fun (m : P.set_member) -> Char.code m.P.value.[0])
-                set_value.P.elements
-              |> List.sort compare
-            in
-            assert_equal ~msg:"set members keep 0x41 and 0x61 first bytes"
-              [ 0x41; 0x61 ] firsts
-        | _ -> assert_failure "expected one Authorizers set constant"));
-  (* FLAG (FAM-1, no locked spelling): the threshold-2 set below. The
-     parse/opacity pins above are kept; bounded sets and [CountUnique]
-     have no locked spelling. Lane 88 r22: the older-route spelling
-     retires. *)
+  (* Lane 88 r22 pass-2 (category (a)): the V2-typed opacity pins are
+     gone (pkh_constants/set-element shapes of the retired route). The
+     decode/opacity verdicts keep on the locked scalar twins below
+     (exact 28-byte keys); bounded sets and [CountUnique] have no locked
+     spelling (FLAG). *)
   assert_source_retires ~label:"older opaque pkh set" set_src;
   let upper = Bytes.to_string upper_a_bytes in
   let lower = Bytes.to_string lower_a_bytes in
@@ -1201,75 +1132,14 @@ end.|}
     (Eval.is_failure
        (Eval.evaluate_validator_with_data al (spending ~signatories:[ upper ])))
 
-let encoded_stable_name text =
-  let buffer = Buffer.create (String.length text * 3) in
-  String.iter (fun c -> Printf.bprintf buffer "x%02x" (Char.code c)) text;
-  Buffer.contents buffer
+(* Lane 88 r22 pass-2: the fc03 membership-map aggregate helpers went
+   with the retired source-map aggregate tests (category (a)). *)
 
-(** Every [pascard.v2.fc03.membership] mapping, regardless of source path. *)
-let fc03_membership_mappings map =
-  match Source_map.decode ~empty_policy:Source_map.Require_nonempty map with
-  | Error error -> assert_failure (Source_map.error_to_string error)
-  | Ok decoded ->
-      let want = encoded_stable_name "pascard.v2.fc03.membership" in
-      List.filter
-        (fun (mapping : Source_map.named_mapping) ->
-          match String.split_on_char '_' mapping.name with
-          | [ "a4g"; _scope; encoded_site; _role; _index ]
-            when String.equal encoded_site want ->
-              true
-          | _ -> false)
-        decoded.named_mappings
-
-(** Fourth xhigh rejection: approved aggregate-map contract. Collect every
-    [fc03.membership] mapping (no source pre-filter), require nonempty exact
-    filename provenance, then assert the complete (line,column) set is exactly
-    the aggregate [set(...)] start. Reject declaration and member-token
-    columns. Public [v2_const_decl.elements] remains [expr list]. *)
-let assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
-    ~decl_span ~member_spans =
-  let mappings = fc03_membership_mappings map in
-  assert_bool "fc03.membership mappings nonempty" (mappings <> []);
-  List.iter
-    (fun (mapping : Source_map.named_mapping) ->
-      assert_equal
-        ~msg:"fc03.membership mapping source must equal exact filename"
-        ~printer:Fun.id filename mapping.source)
-    mappings;
-  let sites =
-    List.map
-      (fun (mapping : Source_map.named_mapping) ->
-        (mapping.original_line, mapping.original_column))
-      mappings
-    |> List.sort_uniq compare
-  in
-  let aggregate_site =
-    ( aggregate_span.S.start_pos.line - 1,
-      aggregate_span.S.start_pos.column )
-  in
-  assert_equal
-    ~msg:"fc03.membership original-site set must be exactly aggregate set(...)"
-    ~printer:(fun pairs ->
-      String.concat "; "
-        (List.map (fun (l, c) -> Printf.sprintf "%d:%d" l c) pairs))
-    [ aggregate_site ] sites;
-  List.iter
-    (fun (sp : S.span) ->
-      let site = (sp.S.start_pos.line - 1, sp.S.start_pos.column) in
-      assert_bool
-        "fc03.membership must not use a member-token column"
-        (not (List.mem site sites)))
-    member_spans;
-  let decl_site =
-    (decl_span.S.start_pos.line - 1, decl_span.S.start_pos.column)
-  in
-  assert_bool "fc03.membership must not use the declaration start"
-    (not (List.mem decl_site sites));
-  assert_bool "aggregate set(...) differs from declaration start"
-    (aggregate_site <> decl_site)
-
-let test_fc03_three_member_membership_maps_aggregate_set_expr _ =
-  let filename = "maps/three-member-membership.pascard" in
+(* test_fc03_three_member_membership_maps_aggregate_set_expr — deleted
+   lane 88 r22 pass-2 (category (a)): V2 source-map aggregate pins
+   (surface/typed spans, membership-mapping provenance) of the retired
+   route. *)
+let test_fc03_three_member_membership_retires _ =
   let src =
     Printf.sprintf
       {|program ThreeMemberMap;
@@ -1285,59 +1155,7 @@ begin
 end.|}
       upper_a_hex mid_b_hex lower_a_hex
   in
-  let arts =
-    match
-      V2.compile_source ~filename ~output_file:"maps/three-member-membership.uplc"
-        src
-    with
-    | outcome
-      when not
-             (Cabol_backend.Diagnostic.has_error
-                outcome.Cabol_backend.Compile.diagnostics) -> (
-        match outcome.Cabol_backend.Compile.artifacts with
-        | Some a -> a
-        | None -> assert_failure "three-member map: no artifact")
-    | outcome ->
-        assert_failure
-          ("three-member map compile: "
-          ^ String.concat "; "
-              (List.map Cabol_backend.Diagnostic.to_string
-                 outcome.Cabol_backend.Compile.diagnostics))
-  in
-  match arts.Arts.source_map_v3 with
-  | None -> assert_failure "three-member map missing"
-  | Some map -> (
-      match V2.parse ~filename src with
-      | Error error ->
-          assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
-      | Ok parsed -> (
-          let decl_span, member_spans =
-            match List.rev parsed.V2.surface.S.constants with
-            | { S.elements = members; span; typ = S.Named _; _ } :: _ ->
-                span, List.map S.span_of_expr members
-            | _ -> assert_failure "expected set(a, b, c) constant"
-          in
-          assert_equal ~msg:"three distinct member tokens" 3
-            (List.length member_spans);
-          let columns =
-            List.map (fun (sp : S.span) -> sp.S.start_pos.column) member_spans
-          in
-          assert_bool "member columns are pairwise distinct"
-            (List.length (List.sort_uniq compare columns) = 3);
-          let aggregate_span =
-            match parsed.V2.typed.P.constants with
-            | [ set_value ] ->
-                assert_equal ~msg:"typed cardinality three" 3
-                  (List.length set_value.P.elements);
-                set_value.P.span
-            | _ -> assert_failure "expected one Authorizers set"
-          in
-          let first = List.hd member_spans in
-          assert_bool
-            "aggregate set(...) span starts before the first member token"
-            (aggregate_span.S.start_pos.column < first.S.start_pos.column);
-          assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
-            ~decl_span ~member_spans))
+  assert_source_retires ~label:"older three-member map" src
 
 (* Locked twins: malformed quoted hex refuses at the const grammar
    ([PASC-EP-E002] at line 6, measured via the product CLI before
@@ -1512,67 +1330,18 @@ begin
 end.|}
       ben_hex
   in
-  (match V2.parse ~filename:"set-ben.pascard" set_ben with
-   | Error error ->
-       assert_failure
-         ("set(ben) parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
-   | Ok parsed -> (
-       match parsed.V2.typed.P.constants with
-       | [ set_value ] ->
-           assert_equal ~msg:"set(ben) member length is decoded PKH"
-             28
-             (String.length (List.hd set_value.P.elements).P.value);
-           assert_bool "set(ben) member is not the teaching spelling"
-             ((List.hd set_value.P.elements).P.value <> "ben")
-       | _ -> assert_failure "expected one bounded-set constant"));
-  (* FLAG (FAM-1, no locked spelling): the set compile/UPLC/eval below.
-     The parse equivalence is kept above; bounded sets and [CountUnique]
-     have no locked spelling. Lane 88 r22: both older-route spellings
-     retire. *)
+  (* Lane 88 r22 pass-2: the V2-typed set(ben) decode leg is gone with
+     the route (the 28-byte decode law keeps on locked constants via
+     test_declared_bne_const_accepted). FLAG (FAM-1, no locked spelling):
+     the set compile/UPLC/eval; bounded sets and [CountUnique] have no
+     locked spelling. Both older-route spellings retire. *)
   assert_source_retires ~label:"older set(ben)" set_ben;
   assert_source_retires ~label:"older set(quoted hex)" set_hex
 
-(** Review-repair: typed Bytes_lit must carry the scalar reference/use span. *)
-let test_scalar_reference_use_span_in_typed_core _ =
-  match V2.parse ~filename:"scalar-span.pascard" valid_source with
-  | Error error ->
-      assert_failure
-        ("parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
-  | Ok parsed -> (
-      match parsed.V2.typed.P.body with
-      | P.V2_require
-          (P.V2_signed_by { signer; span = pred_span; _ }, _)
-        :: _ -> (
-          match signer with
-          | P.Bytes_lit (value, use_span) ->
-              assert_equal ~msg:"resolved value length" 28 (String.length value);
-              assert_equal ~msg:"use span line" pred_span.S.start_pos.line
-                use_span.S.start_pos.line;
-              assert_bool
-                "use span is the ben token, not the enclosing require"
-                (use_span.S.start_pos.column > pred_span.S.start_pos.column);
-              assert_bool "use span ends after its start"
-                (use_span.S.end_pos.column > use_span.S.start_pos.column)
-          | P.Bytes_datum _ | P.Bytes_redeemer_field _ ->
-              (* R-P (2026-10-03) added Bytes_redeemer_field to the operand
-                 type; this literal-const program must still resolve to
-                 Bytes_lit, so the new variant keeps the same refusal. *)
-              assert_failure "expected Bytes_lit for scalar SignedBy(ben)"
-          | P.Bytes_own_hash _ ->
-              (* I-P (2026-10-03) added Bytes_own_hash to the operand type;
-                 this literal-const program must still resolve to Bytes_lit. *)
-              assert_failure "expected Bytes_lit for scalar SignedBy(ben)"
-          | P.Bytes_output_datum_field _ ->
-              (* D-P (2026-10-03) added Bytes_output_datum_field to the
-                 operand type; this literal-const program must still resolve
-                 to Bytes_lit, so the new variant keeps the same refusal. *)
-              assert_failure "expected Bytes_lit for scalar SignedBy(ben)"
-          | P.Bytes_reward_cred _ ->
-              (* XR (2026-10-03) added Bytes_reward_cred to the operand type;
-                 this literal-const program must still resolve to Bytes_lit,
-                 so the new variant keeps the same refusal. *)
-              assert_failure "expected Bytes_lit for scalar SignedBy(ben)")
-      | _ -> assert_failure "expected SignedBy require shape")
+(* test_scalar_reference_use_span_in_typed_core — deleted lane 88 r22
+   pass-2 (category (a)): V2-typed Bytes_lit reference/use span pins of
+   the retired route. The shared source retires via the neighboring
+   batteries. *)
 
 (** Review-repair: public duplicate diagnostic keeps related declaration note. *)
 let test_duplicate_scalar_const_public_related_note _ =
@@ -1630,10 +1399,10 @@ end.|}
   assert_source_retires ~label:"older FC03 base" base;
   assert_source_retires ~label:"older FC03 + unused scalar" with_unused
 
-(** Fourth xhigh rejection: one-member FC03 membership maps the aggregate
-    [set(...)] expression only — not the declaration and not the member token. *)
-let test_fc03_one_member_membership_maps_aggregate_set_expr _ =
-  let filename = "maps/scalar-set-membership.pascard" in
+(* test_fc03_one_member_membership_maps_aggregate_set_expr — deleted
+   lane 88 r22 pass-2 (category (a)): V2 source-map aggregate pins of
+   the retired route. *)
+let test_fc03_one_member_membership_retires _ =
   let src =
     Printf.sprintf
       {|program ScalarSetMembershipMap;
@@ -1647,49 +1416,7 @@ begin
 end.|}
       ben_hex
   in
-  let arts =
-    match
-      V2.compile_source ~filename ~output_file:"maps/scalar-set-membership.uplc"
-        src
-    with
-    | outcome
-      when not
-             (Cabol_backend.Diagnostic.has_error
-                outcome.Cabol_backend.Compile.diagnostics) -> (
-        match outcome.Cabol_backend.Compile.artifacts with
-        | Some a -> a
-        | None -> assert_failure "FC03 scalar-set map: no artifact")
-    | outcome ->
-        assert_failure
-          ("FC03 scalar-set map compile: "
-          ^ String.concat "; "
-              (List.map Cabol_backend.Diagnostic.to_string
-                 outcome.Cabol_backend.Compile.diagnostics))
-  in
-  match arts.Arts.source_map_v3 with
-  | None -> assert_failure "FC03 scalar-set map missing"
-  | Some map -> (
-      match V2.parse ~filename src with
-      | Error error ->
-          assert_failure (Cabol_pascard.Surface_bridge.error_to_string error)
-      | Ok parsed -> (
-          let decl_span, member_span =
-            match parsed.V2.surface.S.constants with
-            | [ _; { S.elements = [ member ]; span; typ = S.Named _; _ } ] ->
-                span, S.span_of_expr member
-            | _ ->
-                assert_failure
-                  "expected scalar + set(ben) constant declarations"
-          in
-          let aggregate_span =
-            match parsed.V2.typed.P.constants with
-            | [ set_value ] -> set_value.P.span
-            | _ -> assert_failure "expected one Authorizers set"
-          in
-          assert_bool "set(...) span starts before the member token"
-            (aggregate_span.S.start_pos.column < member_span.S.start_pos.column);
-          assert_fc03_membership_aggregate_only ~filename map ~aggregate_span
-            ~decl_span ~member_spans:[ member_span ]))
+  assert_source_retires ~label:"older one-member map" src
 
 (** Lane 88 r22 (twin 3/15): the CountUnique 2-of-3 threshold twin.
     The older route counted distinct authorized signers with a bounded
@@ -2016,8 +1743,6 @@ let suite =
   "pascard-scalar-pkh-const"
   >::: [
          "valid scalar const binds" >:: test_valid_scalar_const_binds;
-         "pretty roundtrip keeps quotes"
-         >:: test_pretty_roundtrip_keeps_quotes;
          "source nibble changes artifact/behavior"
          >:: test_source_nibble_changes_artifact_and_behavior;
          "rename preserves artifact/behavior"
@@ -2055,8 +1780,8 @@ let suite =
          >:: test_pkh_initializer_extra_token_rejected;
          "decoded PKH bytes not identifier case-folded"
          >:: test_decoded_pkh_bytes_not_identifier_case_folded;
-         "FC03 three-member membership maps aggregate set(...)"
-         >:: test_fc03_three_member_membership_maps_aggregate_set_expr;
+         "FC03 three-member map retires"
+         >:: test_fc03_three_member_membership_retires;
          "malformed hex length at literal"
          >:: test_malformed_hex_length_at_literal;
          "malformed hex nonhex at literal"
@@ -2066,14 +1791,12 @@ let suite =
          >:: test_fc05_scalar_const_claim_cancel_operands;
          "set(ben) matches set(quoted hex)"
          >:: test_set_member_scalar_matches_quoted_hex;
-         "scalar reference use span in typed core"
-         >:: test_scalar_reference_use_span_in_typed_core;
+         "FC03 one-member map retires"
+         >:: test_fc03_one_member_membership_retires;
          "duplicate scalar public related note"
          >:: test_duplicate_scalar_const_public_related_note;
          "unused scalar on FC03 map route invariant"
          >:: test_unused_scalar_on_fc03_map_route_invariant;
-         "FC03 one-member membership maps aggregate set(...)"
-         >:: test_fc03_one_member_membership_maps_aggregate_set_expr;
          "FC03 2-of-3 threshold twin agrees (twin 3)" >:: test_fc03_threshold_twin;
          "FC03 2-of-3 threshold twin agrees at -O1 (twin 3)"
          >:: test_fc03_threshold_twin_o1;
