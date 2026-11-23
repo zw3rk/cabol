@@ -1755,3 +1755,15 @@ In-source form, a header line after `TARGET`: `PRAGMA SUPPRESS LEDGER_CONTEXT_CH
 **DO** — `adabasic compile --unchecked=fault-guards`: the accepting context accepts; a bytes deadline, an integer datum and an integer Maybe reject as evaluator faults; a datum with a missing field still rejects by check.
 
 **DON'T** — with only `ledger-context` off, a ScriptInfo retagged to another purpose with a readable spending payload still rejects (the tag test belongs to `purpose`).
+
+**ABA-49 — TxId slot allow-list (lane 99 r18, ADDENDUM 12(8), family-wide txid slot rule).** Every txid comparison on the forward (locked) surface — the script's own TxOutRef txid (`Ctx.Script.Ref.Id = …` / `<> …`, `src/adabasic/basic_check.ml` Equal arm) and the authority/spent-ref txid (`TRANSACTION_AUTHORITY_SPENT(tx, …)` first argument, `src/adabasic/basic_check_intrinsic.ml`), plus the entry routes (TxId function parameters, TxId `RETURN`s) — accepts only (i) a 64-hex literal (decoded to the 32 bytes), (ii) a txid-typed declared constant or script parameter, or (iii) a value read from the ledger context (`Ctx.Script.Ref.Id` itself, `CASE … (x AS TxId)` binds, TxId helpers called with allowed values). Origins are tracked on bindings and function signatures (`src/adabasic/basic_core.ml`) and resolve through aliases, parens, and helpers. Any other compile-time-known byte value is the located `ABAS-E2317` refusal (wording modelled on Karda's KARD-E2823); dynamic values keep their existing type errors (`ABAS-E2241` stays the declaration gate, `ABAS-E2245`/`ABAS-E2206`/`ABAS-E2228` stay for dynamic mismatches, `ABAS-E2207` stays for `IN`). There is no TxId membership (`IN` is `PaymentKeyHash`-only) and no forward-surface read of arbitrary spent-input txids. A 64-hex literal in the slot lowers byte-identically to the same value declared as `CONST T AS TxId`.
+
+**DO** — real compiler output (`check` and `compile` agree, default and `-O1`); the 64-hex literal compiles:
+
+```text
+doc_eq.abas:5:29: error: [ABAS-E2317] quoted TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters
+doc_key.abas:6:29: error: [ABAS-E2317] K holds a 28-byte PaymentKeyHash, not a 32-byte TxId; a txid slot takes a 64-hex literal (32 bytes), a declared TxId constant or script parameter, or a value read from the ledger context
+doc_auth.abas:5:37: error: [ABAS-E2317] R holds 6 known bytes, not a decoded 32-byte TxId; a txid slot takes a 64-hex literal (32 bytes), a declared TxId constant or script parameter, or a value read from the ledger context
+```
+
+**DON'T** — `REQUIRE Ctx.Script.Ref.Id = "abc123"` (short literal), `REQUIRE Ctx.Script.Ref.Id = K` with `CONST K AS PaymentKeyHash = PaymentKeyHash("…56hex…")`, `REQUIRE Ctx.Script.Ref.Id = R` with `CONST R = "abc123"` (raw bytes, even 32 of them: the 64 ASCII bytes of a hex spelling are not the decoded txid), `REQUIRE TRANSACTION_AUTHORITY_SPENT("abc123", 0)`. Recorded gap: `PARAMETER AS TxId` reaches no slot (located refusals stand).
