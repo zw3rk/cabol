@@ -100,6 +100,40 @@ let compile_cli ~label ~opt src =
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
 
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact, and the single located 1:1
+   [PASC-SURFACE-RETIRED] naming the locked form. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_dispatch_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_dispatch_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path)))
+
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code src =
   let src_path = Filename.temp_file "ep_dispatch_neg" ".pascard" in
@@ -364,12 +398,11 @@ let test_dispatch_accepts_matched_tags _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_dispatch_twin_agrees _ =
-  (* Retirement disarmed: the older-route original admits at default
-     and -O1 and keeps the whole battery against the expected table. *)
-  let twin_default = compile_cli ~label:"twin/default" ~opt:"" cu016_original_src in
-  run_battery ~label:"twin/default" twin_default;
-  let twin_o1 = compile_cli ~label:"twin/-O1" ~opt:"1" cu016_original_src in
-  run_battery ~label:"twin/-O1" twin_o1;
+  (* Lane 88 r22: the older-route original retires at default and -O1
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked side
+     keeps the whole battery against the expected table. *)
+  assert_cli_retired ~label:"twin/default" ~opt:"" cu016_original_src;
+  assert_cli_retired ~label:"twin/-O1" ~opt:"1" cu016_original_src;
   let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_accept_src in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_accept_src in
   run_battery ~label:"locked/default" locked_default;
