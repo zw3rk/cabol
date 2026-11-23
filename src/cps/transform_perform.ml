@@ -10426,7 +10426,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
      the cycle into the substitution (hang or unlocated refusal), so
      refuse here instead: located at the PERFORM site, naming the
      cycle. [scc_info] maps a member name to its full cycle. *)
-  let refuse_scc_paste loc name =
+  let refuse_scc_paste ?(missing = []) loc name =
     let cycle =
       match List.assoc_opt name scc_info with
       | Some members -> members
@@ -10440,12 +10440,21 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
       | [] -> name
       | first :: _ -> String.concat " -> " (cycle @ [ first ])
     in
+    let why =
+      match missing with
+      | [] -> "which needs no paste here"
+      | ms ->
+          Printf.sprintf
+            "which needs parameter %s at this site, but no binding or \
+             declaration reaches it"
+            (String.concat ", " ms)
+    in
     Error.raise_located at
       (Printf.sprintf
          "PERFORM cycle (%s) through paragraph %s cannot be pasted at \
           this PERFORM site: recursive PERFORM uses the shared \
-          call/return path, which needs no paste here"
-         path name)
+          call/return path, %s"
+         path name why)
   in
   let marker_func v =
     match perform_marker_name v with
@@ -11602,7 +11611,13 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                 (* Lane 86 r23: a cycle member never pastes (its splice
                    body carries the cycle). Refuse located instead. *)
                 (match f.spec.stag with
-                 | Some _ -> refuse_scc_paste call_site f.spec.pname
+                 | Some _ ->
+                     let missing =
+                       List.filter
+                         (fun p -> not (suppliable bound p))
+                         f.spec.params
+                     in
+                     refuse_scc_paste ~missing call_site f.spec.pname
                  | None -> ());
                 (* Lane 86 r11 (review r9 B2): the shared-route
                    fallback must never silently miscompile a loop
@@ -11659,7 +11674,13 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                 (* Lane 86 r23: a cycle member never pastes (its splice
                    body carries the cycle). Refuse located instead. *)
                 (match f.spec.stag with
-                 | Some _ -> refuse_scc_paste site f.spec.pname
+                 | Some _ ->
+                     let missing =
+                       List.filter
+                         (fun p -> not (suppliable bound p))
+                         f.spec.params
+                     in
+                     refuse_scc_paste ~missing site f.spec.pname
                  | None -> ());
                 (* Lane 86 r9: the caller binds no parameter (see
                    above) — splice the pasted expansion around the
@@ -11803,7 +11824,13 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                 (* Lane 86 r23: a cycle member never pastes (its splice
                    body carries the cycle). Refuse located instead. *)
                 (match f.spec.stag with
-                 | Some _ -> refuse_scc_paste site f.spec.pname
+                 | Some _ ->
+                     let missing =
+                       List.filter
+                         (fun p -> not (suppliable bound p))
+                         f.spec.params
+                     in
+                     refuse_scc_paste ~missing site f.spec.pname
                  | None -> ());
                 let s', _ =
                   substitute_paragraph_markers
