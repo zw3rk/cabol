@@ -2382,6 +2382,24 @@ let txid_unknown_concat_source =
       "compiledValidator:PlutusV3.anyValidator[p];";
       "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
 
+(** Lane 90 r27 (review r25 B1/B2): a first over a list whose head is
+    a ledger cell is a ledger read path — the selected value IS the
+    ledger cell — so it compares against the input txid view. *)
+let txid_first_ledger_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  Go: Constr 0 [t: ByteString; k: Integer];";
+      "  on[ctx`redeemer;";
+      "     Go: [l: [t; \"abc\"];";
+      "          n: ctx`tx[`inputs;`txid] = first[l];";
+      "          require[\"t\"; (+/ int[n]) >= 1];];";
+      "     other: reject \"x\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
 let test_diag_txid_known_views _ =
   (* Concat/slice/sha256 results of known bytes refuse at the slot. *)
   assert_txid_refusal_at ~label:"diag-txid-concat" ~line:3
@@ -2397,9 +2415,15 @@ let test_diag_txid_known_views _ =
   assert_txid_o1_refusal ~label:"diag-txid-concat-o1" ~line:3
     ~expect:"a compile-time-known bytes[`concat] result (6 bytes) is not a transaction id"
     txid_concat_source;
-  (* A concat with a ledger-read input is not known: it compares. *)
-  assert_check_positive_aux "txid-unknown-concat"
-    txid_unknown_concat_source
+  (* Lane 90 r27 (review r25 B1): a concat with a ledger-read input
+     is still a computed value, not a ledger read path — it refuses,
+     even though the other side is the input txid view. *)
+  assert_txid_refusal_at ~label:"diag-txid-unknown-concat" ~line:6
+    ~expect:"a compile-time-known value is not a transaction id"
+    txid_unknown_concat_source;
+  (* A first over a list whose head is a ledger cell is a ledger read
+     path: it compares. *)
+  assert_check_positive_aux "txid-first-ledger-head" txid_first_ledger_source
 
 let txid_own_short_source which =
   String.concat "\n"
@@ -2894,6 +2918,163 @@ let test_diag_txid_cast_own _ =
   assert_txid_o1_refusal ~label:"diag-txid-dollar-short-o1" ~line:5
     ~expect:short
     (r25_cast_source r25_cast_dollar "r`id = \"abc123\"")
+
+let r27_disp_source go_lines =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "p:{[ctx]";
+       "  Go: Constr 0 [t: ByteString; k: Integer];";
+       "  on[ctx`redeemer;";
+       "     Go: [" ]
+    @ go_lines
+    @ [ "];";
+        "     other: reject \"x\"];";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_txid_strict_r27 _ =
+  (* Lane 90 r27 (review r25 B1): a computed value is not a ledger
+     read path, even when every leaf is read from the ledger — a
+     zero-width slice of a ledger field still computes, a slice with
+     a ledger bound still computes, and a sha256 of ledger bytes
+     still computes. Each refuses located KARD-E2823, in a binding,
+     inline, and as an `in` element. *)
+  let known = "a compile-time-known value is not a transaction id" in
+  assert_txid_refusal_at ~label:"diag-txid-mixed-bound" ~line:7
+    ~expect:known
+    (r27_disp_source
+       [ "          z: bytes[`concat(\"abc\";bytes[`slice(t;0;0)])];";
+         "          n: ctx`tx[`inputs;`txid] = z;";
+         "          require[\"t\"; (+/ int[n]) >= 1];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-mixed-inline" ~line:6
+    ~expect:known
+    (r27_disp_source
+       [ "          n: ctx`tx[`inputs;`txid] = \
+          bytes[`concat(\"abc\";bytes[`slice(t;0;0)])];";
+         "          require[\"t\"; (+/ int[n]) >= 1];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-mixed-in" ~line:6 ~expect:known
+    (r27_disp_source
+       [ "          n: ctx`tx[`inputs;`txid] in \
+          [bytes[`concat(\"abc\";bytes[`slice(t;0;0)])]];";
+         "          require[\"t\"; (+/ int[n]) >= 1];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-slice-ledger-bound" ~line:6
+    ~expect:known
+    (r27_disp_source
+       [ "          n: ctx`tx[`inputs;`txid] = bytes[`slice(\"abc\";0;k)];";
+         "          require[\"t\"; (+/ int[n]) >= 1];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-sha-ledger-mix" ~line:6
+    ~expect:known
+    (r27_disp_source
+       [ "          n: ctx`tx[`inputs;`txid] = \
+          sha256[bytes[`concat(\"abc\";bytes[`slice(t;0;0)])]];";
+         "          require[\"t\"; (+/ int[n]) >= 1];" ]);
+  (* Lane 90 r27 (review r25 B2): the trigger uses origin, not
+     spelling — the own txid behind first[[o]], [first[l]] or
+     concat(o;"") is still a txid comparison, and EACH side is gated,
+     so a computed form of the own txid refuses even against a ledger
+     read. *)
+  let short = "got 6 characters" in
+  assert_txid_refusal_at ~label:"diag-txid-own-first-alias" ~line:6
+    ~expect:short
+    (r25_spending_source
+       [ "  o: field[sp`txOutRef; 0];";
+         "  l: [o];";
+         "  n: first[l] = \"abc123\";";
+         "  require[\"t\"; n];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-own-cat-empty" ~line:5
+    ~expect:short
+    (r25_spending_source
+       [ "  o: field[sp`txOutRef; 0];";
+         "  n: bytes[`concat(o;\"\")] = \"abc123\";";
+         "  require[\"t\"; n];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-own-computed-vs-ledger" ~line:5
+    ~expect:known
+    (r25_spending_source
+       [ "  o: field[sp`txOutRef; 0];";
+         "  n: bytes[`concat(o;\"\")] = field[sp`txOutRef; 0];";
+         "  require[\"t\"; n];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-own-computed-in" ~line:5
+    ~expect:known
+    (r25_spending_source
+       [ "  o: field[sp`txOutRef; 0];";
+         "  n: o in [bytes[`concat(o;\"\")]];";
+         "  require[\"t\"; n];" ]);
+  (* A first over a list whose head is the own txid is a ledger read
+     path, and a 64-hex literal on the other side still decodes to the
+     same 32 bytes (one literal, one meaning). *)
+  assert_check_positive_aux "txid-own-first-alias-64"
+    (r25_spending_source
+       [ "  o: field[sp`txOutRef; 0];";
+         "  l: [o];";
+         "  n: first[l] = \"" ^ r25_hex64 ^ "\";";
+         "  require[\"t\"; n];" ])
+
+let test_eval_txid_dollar_datum_verdicts _ =
+  (* Lane 90 r27 (review r25 B3): the `$` cast over a datum or
+     redeemer subject keeps the Just unwrap (BASE behaviour); only
+     the spending outref takes the direct ledger cast. A
+     ledger-typed datum Just(TxOutRef(T,7)) casts and reads idx 7;
+     idx 8 rejects. A redeemer Constr 0 [TxOutRef(T,7)] casts the
+     same way; the raw TxOutRef (tag 0 arity 2, not a Just node)
+     rejects. Both at default and -O1. *)
+  let wrap body_lines =
+    String.concat "\n"
+      ([ "imports:`PlutusV3;" ] @ body_lines
+      @ [ "compiledValidator:PlutusV3.anyValidator[p];";
+          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+  in
+  let datum_src =
+    wrap
+      [ "p:{[ctx]";
+        "  s: Spending $ ctx`scriptInfo;";
+        "  d: PlutusV3.TxOutRef $ s`datum;";
+        "  require[\"t\"; d`idx = 7];";
+        "  1b";
+        " };" ]
+  in
+  let redeemer_src =
+    wrap
+      [ "p:{[ctx]";
+        "  d: PlutusV3.TxOutRef $ ctx`redeemer;";
+        "  require[\"t\"; d`idx = 7];";
+        "  1b";
+        " };" ]
+  in
+  let txoutref txid ix = constr 0 [ b txid; i ix ] in
+  let datum_arts = artifacts_of ~label:"dollar-datum" (compile_auto ~path:"dollar_datum.karda" datum_src) in
+  let datum_arts_o1 = compile_o1 ~label:"dollar-datum" datum_src in
+  let redeemer_arts = artifacts_of ~label:"dollar-redeemer" (compile_auto ~path:"dollar_redeemer.karda" redeemer_src) in
+  let redeemer_arts_o1 = compile_o1 ~label:"dollar-redeemer" redeemer_src in
+  let spending_datum d =
+    spending_ctx ~datum:(Some d) ~tag_override:None ~signatories:[]
+      ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"dollar-datum-idx7" datum_arts
+    (spending_datum (txoutref "datum_tx" 7));
+  assert_accept ~label:"dollar-datum-idx7-O1" datum_arts_o1
+    (spending_datum (txoutref "datum_tx" 7));
+  assert_reject ~label:"dollar-datum-idx8" datum_arts
+    (spending_datum (txoutref "datum_tx" 8));
+  assert_reject ~label:"dollar-datum-idx8-O1" datum_arts_o1
+    (spending_datum (txoutref "datum_tx" 8));
+  assert_reject ~label:"dollar-datum-none" datum_arts
+    (spending_ctx ~datum:None ~tag_override:None ~signatories:[]
+       ~lower_closed:true (Finite 2000) ());
+  let spending_redeemer r =
+    spending_ctx ~redeemer:r ~datum:(Some (txoutref "datum_tx" 7))
+      ~tag_override:None ~signatories:[] ~lower_closed:true (Finite 2000)
+      ()
+  in
+  assert_accept ~label:"dollar-redeemer-constr" redeemer_arts
+    (spending_redeemer (constr 0 [ txoutref "redeemer_tx" 7 ]));
+  assert_accept ~label:"dollar-redeemer-constr-O1" redeemer_arts_o1
+    (spending_redeemer (constr 0 [ txoutref "redeemer_tx" 7 ]));
+  assert_reject ~label:"dollar-redeemer-raw" redeemer_arts
+    (spending_redeemer (txoutref "redeemer_tx" 7));
+  assert_reject ~label:"dollar-redeemer-raw-O1" redeemer_arts_o1
+    (spending_redeemer (txoutref "redeemer_tx" 7))
 
 let test_eval_txid_cast_own_verdicts _ =
   (* The own TxOutRef id read through cast/$ compares by value: the
@@ -5275,6 +5456,7 @@ let () =
              "txid-first" >:: test_diag_txid_first;
              "txid-haystack-own" >:: test_diag_txid_haystack_own;
              "txid-cast-own" >:: test_diag_txid_cast_own;
+             "txid-strict-r27" >:: test_diag_txid_strict_r27;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
@@ -5310,6 +5492,8 @@ let () =
              "txid-in-routes-verdicts" >:: test_eval_txid_in_routes_verdicts;
              "txid-ownref-verdicts" >:: test_eval_txid_ownref_verdicts;
              "txid-cast-own-verdicts" >:: test_eval_txid_cast_own_verdicts;
+             "txid-dollar-datum-verdicts"
+             >:: test_eval_txid_dollar_datum_verdicts;
             "where-alias-fuses" >:: test_eval_where_alias_fuses;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
