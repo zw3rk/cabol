@@ -802,15 +802,18 @@ let decode_asset_bytes ~label (value : string) : (string, string) result =
    any other quoted width — and a 64-character non-hex string — is a
    located PASC-EP-E015 refusal (wording modelled on Karda's
    KARD-E2823), never raw bytes, so a dead check can no longer
-   compile. The older route's [normalize_source_txid] keeps its raw
-   passthrough; it is deleted in a dedicated lane. *)
+   compile. The older route's [normalize_source_txid] raw passthrough
+   was deleted in the r22 dedicated deletion lane: no surface spelling
+   reaches it (non-locked sources refuse PASC-SURFACE-RETIRED). *)
 let decode_authority_txid (value : string) : (string, string) result =
+  (* Lane 88 r23 (N4): [value] is the literal after '' unescaping, so the
+     count below is post-unescape — the message says so. *)
   let len = String.length value in
   if len <> 64 then
     Error
       (Printf.sprintf
          "quoted authority TxId must be exactly 64 hexadecimal characters \
-          (32 bytes), got %d characters"
+          (32 bytes), got %d characters after unescaping"
          len)
   else
     match Cabol_backend.Residual_line_dsl.decode_hex value with
@@ -818,7 +821,8 @@ let decode_authority_txid (value : string) : (string, string) result =
     | _ ->
         Error
           "quoted authority TxId must be exactly 64 hexadecimal characters \
-           (32 bytes), got a 64-character string that does not decode"
+           (32 bytes), got a 64-character string (after unescaping) that does \
+           not decode"
 
 (* Lane 88 r10 (twin 3): the threshold-count keys are declared
    PaymentKeyHash consts baked into the shared bounded walk at
@@ -2052,20 +2056,24 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
         | Ep_schema.Authority_spent { inputs_field; inputs_field_name } -> (
             (* Capability 4, lane 88 r21 (ADDENDUM 12 (8)): the
                authority leg reads the TxId through an allow-list by
-               origin. A quoted 64-hex literal decodes to the 32-byte
-               TxId; a 32-byte declared constant is the txid-typed
-               constant the slot accepts (unspellable today — consts
-               are 28-byte PaymentKeyHash or integers — accepted by
-               construction). Any other compile-time-known byte value
-               (a quoted literal of another width or content, a
-               28-byte key const) is a located PASC-EP-E015 refusal;
-               ledger reads, params, integers, unbound names and calls
-               keep the existing PASC-EP-E008 refusal (the lowering
-               bakes static bytes only). Routine arguments substitute
-               before checking, so a literal through a helper lands
-               here as a literal; [if] branches and [case] arms check
-               through this same arm. The index must fit the backend
-               integer (the older route's finite-index rule). *)
+               origin. Only a quoted 64-hex literal decodes to the
+               32-byte TxId the check compares against the ledger
+               inputs. A 32-byte declared constant or parameter
+               (ADDENDUM 12 (8) origin (ii)) has no PasCard spelling:
+               the only byte constant is the 28-byte PaymentKeyHash
+               (ep_parse.ml [hex_bytes] needs exactly 56 hex digits),
+               so every [O_const_bytes] that reaches the arm below is
+               a key const and refuses. Any other
+               compile-time-known byte value (a quoted literal of
+               another width or content, a 28-byte key const) is a
+               located PASC-EP-E015 refusal; ledger reads, params,
+               integers, unbound names and calls keep the existing
+               PASC-EP-E008 refusal (the lowering bakes static bytes
+               only). Routine arguments substitute before checking,
+               so a literal through a helper lands here as a literal;
+               [if] branches and [case] arms check through this same
+               arm. The index must fit the backend integer (the older
+               route's finite-index rule). *)
             match args with
             | [ a0; a1; a2 ] -> (
                 match a0 with
@@ -2127,9 +2135,11 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                 | Error detail ->
                                     err "PASC-EP-E015" (expr_at a1) detail
                                 | Ok txid -> check_authority_index txid)
-                            | O_const_bytes value
-                              when String.length value = 32 ->
-                                check_authority_index value
+                            (* Lane 88 r23 (B1): the r21 32-byte-const
+                               accepting arm was unreachable — consts are
+                               only 28-byte PaymentKeyHash or integers —
+                               so it is deleted; every [O_const_bytes]
+                               refuses below (no behaviour change). *)
                             | O_const_bytes value ->
                                 let who =
                                   match a1 with

@@ -892,6 +892,13 @@ let test_mint_txid_widths _ =
     (neg_shell
        (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)"
           (String.make 64 'z')));
+  (* Lane 88 r23 (N4): the width count is post-''-unescaping — 62 hex
+     digits plus an escaped quote read as 63 characters. *)
+  assert_cli_refuses_msg ~label:"escaped-quote width counts after unescaping"
+    ~code:"PASC-EP-E015" ~frag:"got 63 characters after unescaping"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s''', 0)"
+          (String.make 62 '1')));
   List.iter
     (fun (label, lit) ->
       let src =
