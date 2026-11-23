@@ -332,6 +332,15 @@ The reordered twin (`tx_output(K, _)` first) compiles and counts per
 key. The same rule covers `sum/3` and negation (`not/1`, worded "used
 by negation ... before the negation").
 
+A `_` actual at a call is a fresh anonymous variable inside the callee
+(user decision 2026-11-23, ADDENDUM 13(2)): `go :- p(_)` means
+`go :- p(W)` for a fresh `W`. The callee body joins on that one
+variable, so `p(M) :- tx_output(M, 5), tx_output(M, 6)` with `p(_)`
+rejects any ledger where no key holds both amounts — exactly like the
+named-fresh caller (before lane 94 r19 the wildcard caller wrongly
+accepted there). Each `_` occurrence is its own variable: `p(_, _)`
+means `p(W1, W2)`.
+
 The CardaLog typed purpose-gated path (an explicit
 `purpose(spending|minting|rewarding|certifying|voting|proposing).`
 fact, or a plain nullary user head with implicit Spending —

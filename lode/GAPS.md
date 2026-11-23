@@ -18,11 +18,26 @@
   per-key value. Stated in USAGE.md, dossier 09 §5.3, and pinned
   in-tree in `test/cardalog/test_locked_range.ml` (7 cells at default
   and -O1) plus the r18 battery against the declarative oracle.
-- **OPEN (review r16 N3, next round):** a `_` actual into a declared
-  `Out` head variable breaks the variable's joins (unsafe Accept on
-  main, e.g. `h_join_headout_wild`; `h_count_headout_wild` keeps its
-  main value in r18, recorded in the battery as the known N3 oracle
-  mismatch). Not this round.
+- **CLOSED (review r16 N3, lane 94 r19):** a `_` actual into a declared
+  `Out` head variable broke the variable's joins (unsafe Accept on
+  main, e.g. `h_join_headout_wild`). Decided by ADDENDUM 13(2): a `_`
+  actual is a fresh anonymous variable inside the callee. Main's
+  Bool-mode substitution carried the caller's wildcard into the callee
+  as literal `_`, and each body occurrence then freshened independently
+  downstream, breaking the join; lane 94 had freshened wildcards only
+  in fold mode. The fix freshens every `_` actual per call inside
+  `inline_prefix` (shared helper in `locked_lower_common.ml`), so Bool,
+  fold, and — through the call rename — calls under negation and
+  aggregate bodies all join on one real variable. Stated in USAGE.md
+  and dossier 09 §5.3; pinned in-tree in
+  `test/cardalog/test_locked_count_distinct.ml` (6 wild/fresh twin
+  cells at default and -O1). The r19 battery (44 programs x 4 callers x
+  levels def/0/1/2, pluc-valued against the source-semantics oracle)
+  agrees 176/176 on HEAD with 44/44 `p(_)`/`p(W)` cells equal, while
+  main 53da77f9c mismatches exactly the 40 wild cells. Tracked-source
+  sweep main-vs-HEAD: only CU-214 moves (fresh-binder renumbering,
+  alpha-equivalent, same status); the other four languages are
+  byte-identical (1528 rows, 0 diffs); route sweep 775 rows all HOLD.
 - **OPEN (review r16 N4, next round):** a `pkh('…')` literal actual
   reaching an `=` in the callee crashes (`locked_lower_common.ml`
   `lower_equal` assert, e.g. `b_in_alias_agg_lit`,
