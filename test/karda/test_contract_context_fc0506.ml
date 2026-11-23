@@ -58,7 +58,7 @@ let contains_sub ~sub text =
     KARD-SURFACE-RETIRED when the switch is ON; the forward assertions in
     every test body compile the real locked FC05/FC06 ports in both states. *)
 let assert_retired ~label ~path ~phrase src =
-  if !Surface.retirement_enabled then (
+  (
 
     match M.compile_located ~path src with
     | { Compile.artifacts = Some _; _ } ->
@@ -74,21 +74,6 @@ let assert_retired ~label ~path ~phrase src =
               (label ^ ": expected retired phrase, got: "
               ^ diagnostic.Diagnostic.message)
               (contains_sub ~sub:phrase diagnostic.Diagnostic.message))
-  ) else (
-
-    (* Retirement OFF: the older route runs as on main — it never reports
-       KARD-SURFACE-RETIRED. Callers with main counterparts pin the exact
-       legacy behaviour in their own OFF branches; this generic pin covers
-       the lane-new callers. *)
-    match M.compile_located ~path src with
-    | { Compile.diagnostics; _ } ->
-        List.iter
-          (fun diagnostic ->
-            assert_bool
-              (label ^ ": older route must not retire with retirement OFF, got: "
-             ^ Diagnostic.to_string diagnostic)
-              (diagnostic.Diagnostic.code <> "KARD-SURFACE-RETIRED"))
-          diagnostics
   )
 
 (** FAM-1 note (lane 90 r20): the frozen-verdict tables and policy runner
@@ -235,8 +220,7 @@ let test_fc05_one_artifact_frozen_exact _ =
    assert_equal 13 sem;
    assert_equal 6 abi
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC05-one-artifact" ~path:fc05_port
+  assert_retired ~label:"FC05-one-artifact" ~path:fc05_port
       ~phrase:"retired constr-case surface" (read_file fc05_port)
 
 
@@ -284,8 +268,7 @@ let test_fc06_one_artifact_frozen_exact _ =
    assert_equal 17 sem;
    assert_equal 6 abi
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC06-one-artifact" ~path:fc06_port
+  assert_retired ~label:"FC06-one-artifact" ~path:fc06_port
       ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
@@ -401,8 +384,7 @@ let test_fc05_anti_specialization _ =
     assert_reject ~msg:"FC05 anti-spec cancel rejects wrong custodian" arts
       (ctx ~redeemer:cancel ~datum ~outputs:[] ~signatories:[ ben ] ~lower:0)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC05-anti-specialization" ~path:fc05_port
+  assert_retired ~label:"FC05-anti-specialization" ~path:fc05_port
       ~phrase:"retired constr-case surface" (read_file fc05_port)
 
 
@@ -436,8 +418,7 @@ let test_fc06_anti_specialization _ =
       (ctx ~redeemer:refund ~datum ~outputs:[]
          ~signatories:[ seller ] ~lower:deadline)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC06-anti-specialization" ~path:fc06_port
+  assert_retired ~label:"FC06-anti-specialization" ~path:fc06_port
       ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
@@ -467,8 +448,7 @@ let test_fc06_strict_validity_after _ =
       (ctx ~redeemer:refund ~datum ~outputs:[]
          ~signatories:[ seller ] ~lower:(deadline - 1))
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC06-strict-validity-after" ~path:fc06_port
+  assert_retired ~label:"FC06-strict-validity-after" ~path:fc06_port
       ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
@@ -546,8 +526,7 @@ let test_fc05_branch_field_noninterference _ =
          ~outputs:[ output ~pkh:ben ~lovelace:77 ]
          ~signatories:[ ben ] ~lower:5000)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC05-branch-field-noninterference" ~path:fc05_port
+  assert_retired ~label:"FC05-branch-field-noninterference" ~path:fc05_port
       ~phrase:"retired constr-case surface" (read_file fc05_port)
 
 
@@ -586,8 +565,7 @@ let test_fc06_branch_field_noninterference _ =
       (ctx ~redeemer:claim_redeemer ~datum:claim_bad_buyer ~outputs:[]
          ~signatories:[ buyer ] ~lower:0)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"FC06-branch-field-noninterference" ~path:fc06_port
+  assert_retired ~label:"FC06-branch-field-noninterference" ~path:fc06_port
       ~phrase:"retired constr-case surface" (read_file fc06_port)
 
 
@@ -635,7 +613,7 @@ let test_rename_local_bindings_still_dispatches _ =
         ~outputs:[ output ~pkh:ben ~lovelace:25 ]
         ~signatories:[ cust ] ~lower:4000)
   );
-  if !Surface.retirement_enabled then (
+  (
     let renamed =
       let source = read_file fc05_port in
       source

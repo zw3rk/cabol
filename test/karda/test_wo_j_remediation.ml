@@ -67,17 +67,7 @@ let test_j01_escape_aware_comment_strip _ =
          ~printer:quote_option (Some "50% off") message)
 
 let compile_message (src : string) : (Compile.compile_outcome, string) result =
-  if !Surface.retirement_enabled then (
-
-    match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
-    | Error msg -> Error msg
-    | Ok out ->
-        if Diagnostic.has_error out.diagnostics then
-          Error
-            (String.concat "\n"
-               (List.map Diagnostic.to_string out.diagnostics))
-        else Ok out
-  ) else (
+  (
 
     match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
     | Error msg -> Error msg
@@ -94,7 +84,7 @@ let compile_message (src : string) : (Compile.compile_outcome, string) result =
     Invalid_argument whose message carries the KARD-SURFACE-RETIRED refusal
     naming the retired shape and the locked forward surface. *)
 let assert_retired label src =
-  if !Surface.retirement_enabled then (
+  (
 
     match compile_message src with
     | Ok _ -> assert_failure (label ^ ": retired source must not compile")
@@ -104,46 +94,17 @@ let assert_retired label src =
         assert_bool
           (label ^ ": retirement names the retired shape, got: " ^ msg)
           (contains ~sub:"residual-vector route" msg)
-  ) else (
-
-    (* Retirement OFF: the older route runs as on main — it compiles, or
-       refuses with its own legacy diagnostic, but never retires. Callers
-       with main counterparts pin the exact legacy behaviour in their own
-       OFF branches; this generic pin covers the lane-new callers. *)
-    (match compile_message src with
-    | Ok _ -> ()
-    | Error msg ->
-        assert_bool
-          (label
-         ^ ": older route must refuse with its legacy diagnostic (not retirement) with retirement OFF, got: "
-         ^ msg)
-          (not (contains ~sub:"KARD-SURFACE-RETIRED" msg))))
+  )
 
 module Uplc_pp = Cabol_uplc.Uplc_pp
 
-let assert_message_bytes label src expected_bytes =
-  match compile_message (src ^ "ASSERT \"ben\" IN SIGNERS\n") with
-  | Error msg -> assert_failure (label ^ ": must compile: " ^ msg)
-  | Ok outcome -> (
-      match outcome.artifacts with
-      | None -> assert_failure (label ^ ": expected artifacts")
-      | Some artifact ->
-          let needle =
-            "#" ^ Uplc_pp.hex_of_bytes (Bytes.of_string expected_bytes)
-          in
-          assert_bool
-            (label ^ ": canonical message bytes must be baked into the UPLC, expected "
-           ^ needle)
-            (contains ~sub:needle artifact.uplc_text))
+
 
 let test_j01_compile_escaped_message_with_comment _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_retired "J-01"
       "REDEEMER-IS \"a\\\"b\" % note\nASSERT \"ben\" IN SIGNERS\n"
-  ) else (
-
-    assert_message_bytes "J-01" "REDEEMER-IS \"a\\\"b\" % note\n" "a\"b"
   )
 
 
@@ -178,25 +139,10 @@ let test_j02_redeemer_is_unescaped_bytes _ =
          (contains ~sub:"escape" message))
 
 let test_j02_compile_canonical_bytes _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_retired "J-02"
       "REDEEMER-IS \"a\\\"b\"\nASSERT \"ben\" IN SIGNERS\n"
-  ) else (
-
-    assert_message_bytes "J-02" "REDEEMER-IS \"a\\\"b\"\n" "a\"b";
-    (* And the raw escape bytes must NOT be baked anywhere. *)
-    match compile_message "REDEEMER-IS \"a\\\"b\"\nASSERT \"ben\" IN SIGNERS\n" with
-    | Error msg -> assert_failure ("J-02: must compile: " ^ msg)
-    | Ok outcome -> (
-        match outcome.artifacts with
-        | None -> assert_failure "J-02: expected artifacts"
-        | Some artifact ->
-            let raw =
-              "#" ^ Uplc_pp.hex_of_bytes (Bytes.of_string "a\\\"b")
-            in
-            assert_bool "J-02: raw escape bytes must not survive into the UPLC"
-              (not (contains ~sub:raw artifact.uplc_text)))
   )
 
 

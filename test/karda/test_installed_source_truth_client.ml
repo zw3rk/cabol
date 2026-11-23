@@ -121,31 +121,18 @@ let includes text part =
     loop 0
 
 let expect_retired_canonical label f =
-  if !Surface.retirement_enabled then (
-    try
-      ignore (f ());
-      fail ("retired route unexpectedly compiled: " ^ label)
-    with Invalid_argument message ->
-      if not (includes message "KARD-SURFACE-RETIRED") then
-        fail (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
-      else if not (includes message "retired canonical array route") then
-        fail (label ^ ": expected canonical-array shape, got: " ^ message)
-      else print_endline ("installed " ^ label ^ " retired canonical ok")
-  ) else (
-    (* Retirement OFF: the older route runs as on main — the enrolled
-       live routes compile and never retire. *)
-    try
-      ignore (f ());
-      print_endline ("installed " ^ label ^ " older-route compiled ok")
-    with Invalid_argument message ->
-      if includes message "KARD-SURFACE-RETIRED" then
-        fail (label ^ ": older route must not retire with retirement OFF, got: " ^ message)
-      else print_endline ("installed " ^ label ^ " older-route legacy refusal ok")
-  )
+  (try
+     ignore (f ());
+     fail ("retired route unexpectedly compiled: " ^ label)
+   with Invalid_argument message ->
+     if not (includes message "KARD-SURFACE-RETIRED") then
+       fail (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+     else if not (includes message "retired canonical array route") then
+       fail (label ^ ": expected canonical-array shape, got: " ^ message)
+     else print_endline ("installed " ^ label ^ " retired canonical ok"))
 
 let () =
-  print_endline
-    ("installed retirement=" ^ string_of_bool !Surface.retirement_enabled);
+  print_endline "installed retirement=true";
   let spec_a =
     { Fc01_live.beneficiary = pkh "installed-a";
       minimum = Z.of_int 5; deadline = Z.of_int 10 }
@@ -184,26 +171,16 @@ let () =
     Surface.compile_located ~path:"installed-fc01-located.karda"
       ~fc01_specialization:spec_a fc01_source
   in
-  if !Surface.retirement_enabled then (
-    match located.Compile.artifacts, located.Compile.diagnostics with
-    | None, [ d ]
-      when includes
-             (Cabol_backend.Diagnostic.to_string d)
-             "KARD-SURFACE-RETIRED"
-           && includes
-                (Cabol_backend.Diagnostic.to_string d)
-                "retired canonical array route" ->
-        print_endline "installed compile_located retired ok"
-    | _ -> fail "compile_located must report the retired canonical refusal"
-  ) else (
-    (* Retirement OFF: the older route compiles and never retires. *)
-    match located.Compile.artifacts, located.Compile.diagnostics with
-    | Some _, diagnostics
-      when not (List.exists (fun d ->
-        includes (Cabol_backend.Diagnostic.to_string d) "KARD-SURFACE-RETIRED") diagnostics) ->
-        print_endline "installed compile_located older-route ok"
-    | _ -> fail "compile_located must compile without retiring with retirement OFF"
-  );
+  (match located.Compile.artifacts, located.Compile.diagnostics with
+   | None, [ d ]
+     when includes
+            (Cabol_backend.Diagnostic.to_string d)
+            "KARD-SURFACE-RETIRED"
+          && includes
+               (Cabol_backend.Diagnostic.to_string d)
+               "retired canonical array route" ->
+       print_endline "installed compile_located retired ok"
+   | _ -> fail "compile_located must report the retired canonical refusal");
 
   (* Public Narrowing.compile / Script_argument.compile promise Invalid_argument,
      not Typed.Refuse, on owned refusals. Messages must carry the exact
@@ -405,29 +382,16 @@ let test_installed_source_truth_client _ =
           assert_bool
             (Printf.sprintf "installed-client stdout missing %S" marker)
             (includes run_out marker))
-        (if includes run_out "installed retirement=true" then
-           [ "installed FC01 specialization-a retired canonical ok";
-             "installed FC01 specialization-b retired canonical ok";
-             "installed FC05 specialization-a retired canonical ok";
-             "installed FC05 specialization-b retired canonical ok";
-             "installed compile_located retired ok";
-             "installed Narrowing.compile Invalid_argument ok";
-             "installed Script_argument.compile Invalid_argument ok";
-             "installed FC03 public APIs present";
-             "installed source-truth client ok" ]
-         else if includes run_out "installed retirement=false" then
-           [ "installed FC01 specialization-a older-route compiled ok";
-             "installed FC01 specialization-b older-route compiled ok";
-             "installed FC05 specialization-a older-route compiled ok";
-             "installed FC05 specialization-b older-route compiled ok";
-             "installed compile_located older-route ok";
-             "installed Narrowing.compile Invalid_argument ok";
-             "installed Script_argument.compile Invalid_argument ok";
-             "installed FC03 public APIs present";
-             "installed source-truth client ok" ]
-         else
-           failwith
-             "installed-client printed no retirement mode line (expected installed retirement=true|false"))
+        [ "installed retirement=true";
+            "installed FC01 specialization-a retired canonical ok";
+            "installed FC01 specialization-b retired canonical ok";
+            "installed FC05 specialization-a retired canonical ok";
+            "installed FC05 specialization-b retired canonical ok";
+            "installed compile_located retired ok";
+            "installed Narrowing.compile Invalid_argument ok";
+            "installed Script_argument.compile Invalid_argument ok";
+            "installed FC03 public APIs present";
+            "installed source-truth client ok" ])
 
 let suite =
   "karda-installed-source-truth-client"

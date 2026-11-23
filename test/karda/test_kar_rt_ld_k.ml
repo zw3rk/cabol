@@ -132,7 +132,7 @@ let test_RT_K2_flagship_not_ignored _ =
     honored flagship route used to compile is retired; the test now pins
     the KARD-SURFACE-RETIRED refusal with no artifact. *)
 let reg_RT_K2_flagship_honored _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let fc05_source =
       "credentials: credential' tx`outputs`address\n\
@@ -178,50 +178,6 @@ let reg_RT_K2_flagship_honored _ =
     assert_bool "refusal names the canonical array route"
       (contains_sub ~sub:"canonical array route" stderr);
     assert_bool "no artifact published" (not exists)
-  ) else (
-
-    (* Retirement OFF: the honored flagship route compiles the canonical
-       FC05 source as on main, with no ignored-flag warning. *)
-    let fc05_source =
-      "credentials: credential' tx`outputs`address\n\
-       matches: credentials = datum`beneficiary\n\
-       selected: tx`outputs`value where matches\n\
-       paid: +/ selected\n\
-       paid_lovelace: lovelace' paid\n\
-       beneficiary_signed: datum`beneficiary in tx`signatories\n\
-       custodian_signed: datum`custodian in tx`signatories\n\
-       paid_enough: paid_lovelace >= datum`amount\n\
-       unlocked: tx`validity`from >= datum`deadline\n\
-       claim_ok: beneficiary_signed & unlocked & paid_enough\n\
-       claim_action: redeemer`action = \"CLAIM\"\n\
-       cancel_action: redeemer`action = \"CANCEL\"\n\
-       claim_selected: claim_action & claim_ok\n\
-       cancel_selected: cancel_action & custodian_signed\n\
-       authorized: claim_selected | cancel_selected\n\
-       require[\"vault action unauthorized\"] authorized"
-    in
-    let source_path =
-      Filename.concat (Filename.get_temp_dir_name ())
-        (Printf.sprintf "karta-rt-k2-src-%d.karda" (Unix.getpid ()))
-    in
-    let oc = open_out_bin source_path in
-    output_string oc fc05_source;
-    close_out oc;
-    let out_path = source_path ^ ".uplc" in
-    let status, _stdout, stderr =
-      run_cli
-        [ "compile"; source_path; "--flagship"; "fc05"; "--beneficiary";
-          "k1f-beneficiary"; "--custodian"; "k1f-custodian"; "--minimum"; "5";
-          "--deadline"; "10"; "-o"; out_path ]
-    in
-    let exists = Sys.file_exists out_path in
-    (try Sys.remove source_path with _ -> ());
-    (try Sys.remove out_path with _ -> ());
-    assert_equal ~printer:string_of_int ~msg:"honored flagship compiles" 0
-      status;
-    assert_bool "honored flagship prints no ignored-flag warning"
-      (not (contains_sub ~sub:"is not honored" stderr));
-    assert_bool "artifact published" exists
   )
 
 (** R reg_RT_K1/LD-K4: the source-literal fixture verdict is selected for a

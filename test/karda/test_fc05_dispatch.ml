@@ -53,14 +53,7 @@ let fc06_refund_legacy = retired_array_sample
 let path = "karda-fc05-dispatch-test.karda"
 
 let contains needle haystack =
-  if !Surface.retirement_enabled then (
-
-    let n = String.length needle and nh = String.length haystack in
-    let rec loop i =
-      i + n <= nh && (String.sub haystack i n = needle || loop (i + 1))
-    in
-    n = 0 || loop 0
-  ) else (
+  (
 
     let n = String.length needle and nh = String.length haystack in
     let rec loop i =
@@ -73,7 +66,7 @@ let contains needle haystack =
 (** FAM-1: the ports below drive retired non-locked routes, so each now
     refuses with KARD-SURFACE-RETIRED naming the retired shape. *)
 let assert_retired ~label ~path ~phrase src =
-  if !Surface.retirement_enabled then (
+  (
 
     match M.compile_located ~path src with
     | { Compile.artifacts = Some _; _ } ->
@@ -89,21 +82,6 @@ let assert_retired ~label ~path ~phrase src =
               (label ^ ": expected retired phrase, got: "
               ^ diagnostic.Diagnostic.message)
               (contains phrase diagnostic.Diagnostic.message))
-  ) else (
-
-    (* Retirement OFF: the older route runs as on main — it never reports
-       KARD-SURFACE-RETIRED. Callers with main counterparts pin the exact
-       legacy behaviour in their own OFF branches; this generic pin covers
-       the lane-new callers. *)
-    match M.compile_located ~path src with
-    | { Compile.diagnostics; _ } ->
-        List.iter
-          (fun diagnostic ->
-            assert_bool
-              (label ^ ": older route must not retire with retirement OFF, got: "
-             ^ Diagnostic.to_string diagnostic)
-              (diagnostic.Diagnostic.code <> "KARD-SURFACE-RETIRED"))
-          diagnostics
   )
 
 (** FAM-1 note: the per-vector eval fixtures that drove the retired
@@ -163,8 +141,7 @@ let test_artifact_is_residual _ =
    assert_bool "uplc text present"
      (String.length arts.Backend_artifacts.uplc_text > 0)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc05-artifact-is-residual" ~path
+  assert_retired ~label:"fc05-artifact-is-residual" ~path
       ~phrase:"retired constr-case surface" fc05_port
 
 
@@ -268,8 +245,7 @@ let test_canonical_constr_redeemer_not_integer_action _ =
      (fc05_ctx ~redeemer:(data_i 2) ~ben ~cust ~deadline:1000 ~minimum:50
         ~signatories:[ cust ] ~lower:0 ~outputs:[])
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc05-canonical-constr-redeemer" ~path
+  assert_retired ~label:"fc05-canonical-constr-redeemer" ~path
       ~phrase:"retired constr-case surface" fc05_port
 
 
@@ -298,8 +274,7 @@ let test_claim_branch _ =
         ~signatories:[ pkh_string "other" ] ~lower:1000
         ~outputs:[ output ~pkh:ben ~lovelace:50 ])
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc05-claim-branch" ~path
+  assert_retired ~label:"fc05-claim-branch" ~path
       ~phrase:"retired constr-case surface" fc05_port
 
 
@@ -327,8 +302,7 @@ let test_cancel_branch _ =
         ~signatories:[ ben ] ~lower:1000
         ~outputs:[ output ~pkh:ben ~lovelace:50 ])
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc05-cancel-branch" ~path
+  assert_retired ~label:"fc05-cancel-branch" ~path
       ~phrase:"retired constr-case surface" fc05_port
 
 
@@ -353,8 +327,7 @@ let test_unknown_action_rejects _ =
         ~ben ~cust ~deadline:1000 ~minimum:50 ~signatories:[ ben ] ~lower:1000
         ~outputs:[ output ~pkh:ben ~lovelace:50 ])
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc05-unknown-action" ~path
+  assert_retired ~label:"fc05-unknown-action" ~path
       ~phrase:"retired constr-case surface" fc05_port
 
 
@@ -371,8 +344,7 @@ let test_minting_context_rejects _ =
            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
              lovelace_need = 0 }))
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc05-minting-context" ~path
+  assert_retired ~label:"fc05-minting-context" ~path
       ~phrase:"retired constr-case surface" fc05_port
 
 
@@ -381,7 +353,7 @@ let test_minting_context_rejects _ =
     would silently compare against nothing. (Family-policy surface; not the
     Constr-case port.) *)
 let test_noncanonical_tag_refused _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let source =
       String.concat "\n"
@@ -405,43 +377,6 @@ let test_noncanonical_tag_refused _ =
     assert_retired ~label:"fc05-noncanonical-tag"
       ~path:"karda-fc05-noncanonical-tag.karda"
       ~phrase:"retired canonical array route" source
-  ) else (
-
-    let source =
-      String.concat "\n"
-        [ "claim_authorized: [\"ben\"]";
-          "claim_signed: claim_authorized in tx`signatories";
-          "claim_flags: int' claim_signed";
-          "claim_count: +/ claim_flags";
-          "claim_ok: claim_count >= 1";
-          "claim_action: redeemer`action = \"CLAIM\"";
-          "claim_branch: claim_action & claim_ok";
-          "cancel_authorized: [\"cust\"]";
-          "cancel_signed: cancel_authorized in tx`signatories";
-          "cancel_flags: int' cancel_signed";
-          "cancel_count: +/ cancel_flags";
-          "cancel_ok: cancel_count >= 1";
-          "cancel_action: redeemer`action = \"CLOSE\"";
-          "cancel_branch: cancel_action & cancel_ok";
-          "authorized: claim_branch | cancel_branch";
-          "require[\"x\"] authorized" ]
-    in
-    match M.compile_located ~path source with
-    | { artifacts = Some _; _ } ->
-        assert_failure "non-canonical tag unexpectedly compiled"
-    | outcome -> (
-        match outcome.diagnostics with
-        | diagnostic :: _ ->
-            assert_equal ~msg:"code" ~printer:(fun s -> s) "KARD-E2217"
-              diagnostic.Diagnostic.code;
-            assert_bool "message names the offending selector"
-              (contains "CLOSE" diagnostic.Diagnostic.message);
-            (match diagnostic.Diagnostic.primary with
-             | Some loc ->
-                 assert_equal ~msg:"located on the selector line"
-                   ~printer:string_of_int 13 loc.Diagnostic.line_start
-             | None -> assert_failure "diagnostic not located")
-        | [] -> assert_failure "expected a diagnostic")
   )
 
 
@@ -489,8 +424,7 @@ let test_refund_legacy_after_datum_deadline _ =
      (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
         ~validity_lower:5000)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc06-refund-legacy-deadline"
+  assert_retired ~label:"fc06-refund-legacy-deadline"
       ~path:"karda-fc06-refund-legacy.karda"
       ~phrase:"retired canonical array route" fc06_refund_legacy
 
@@ -511,8 +445,7 @@ let test_refund_legacy_is_the_sellers _ =
            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
              lovelace_need = 0 }))
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~label:"fc06-refund-legacy-sellers"
+  assert_retired ~label:"fc06-refund-legacy-sellers"
       ~path:"karda-fc06-refund-legacy.karda"
       ~phrase:"retired canonical array route" fc06_refund_legacy
 

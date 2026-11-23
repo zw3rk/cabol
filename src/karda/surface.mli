@@ -65,17 +65,12 @@ val compile_vector_sc_legs_with :
   vector_sc_legs ->
   Cabol_backend.Compile.compile_outcome
 
-(** FAM-1 parity gate (lane 90 r6): the retirement below is armed only when
-    the locked forward surface expresses every older-route capability. Keep
-    [false] until then; flipping it re-arms KARD-SURFACE-RETIRED on every
-    route at once. While [false], older routes compile exactly as on main.
-    This stays a process-global [ref] so the parity flip is exactly one
-    line — the default below — with no call-site or signature churn. Only
-    the controller's parity commit flips the default; no test or installed
-    client may set it at runtime. Tests pin both states against this one
-    switch (older-route BASE behaviour when [false], the retirement
-    diagnostic when [true]). *)
-val retirement_enabled : bool ref
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r26): the older routes are
+    deleted. Narrowing, constr-case, script-argument, vector and canonical
+    routes (including [purpose:] headers) never produce an artifact and no
+    switch, env var, flag or test hook can re-enable them: every non-locked
+    source reports the located KARD-SURFACE-RETIRED diagnostic naming the
+    locked forward form. *)
 
 val compile_auto :
   ?name:string ->

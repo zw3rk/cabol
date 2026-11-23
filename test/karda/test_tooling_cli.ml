@@ -484,7 +484,7 @@ let canonical_commands =
        "signer_maximum"; "beneficiary"; "custodian"; "minimum"; "deadline" ]) ]
 
 let test_parser_errors _ctx =
-  if !Surface.retirement_enabled then (
+  (
 
     (* Pre-campaign drift reconciliation (GEN-9): `plan` without --flagship is
        a valid general plan, so the old "missing required option --flagship"
@@ -517,45 +517,6 @@ let test_parser_errors _ctx =
     assert_contains "flagship-less retired plan" "KARD-SURFACE-RETIRED" stderr;
     assert_contains "flagship-less retired plan" "retired canonical array route"
       stderr
-  ) else (
-
-    (* Pre-campaign drift reconciliation (GEN-9): `plan` without --flagship is
-       a valid general plan, so the old "missing required option --flagship"
-       case became the positive GEN-9 pin below. The remaining named refusals
-       keep their original strength; the general (flagship-less) plan path
-       diagnoses missing/multiple FILE exactly like the tooling runner. *)
-    let cases =
-      [ ([], "missing FILE");
-        ([ "a.karda"; "b.karda" ], "multiple FILE");
-        ([ "a.karda"; "--flagship"; "fc01"; "--flagship"; "fc01" ], "duplicate option --flagship");
-        ([ "a.karda"; "--flagship"; "wat" ], "unknown flagship");
-        ([ "a.karda"; "--flagship"; "fc01" ], "missing required option --guard-id");
-        ([ "a.karda"; "--flagship"; "fc01"; "--guard-id"; "x"; "--guard-id"; "y" ], "duplicate option --guard-id");
-        ([ "a.karda"; "--flagship"; "fc01"; "--guard-id"; "x"; "--maximum"; "nope" ], "requires a decimal integer");
-        ([ "a.karda"; "--flagship"; "fc01"; "--guard-id" ], "requires a value");
-        ([ "a.karda"; "--flagship"; "fc01"; "--guard-id"; "x"; "--bogus"; "y" ], "unknown option --bogus") ]
-    in
-    List.iter
-      (fun (arguments, expected) ->
-        let status, _stdout, stderr = run "plan" arguments in
-        assert_equal ~printer:string_of_int ~msg:expected 1 status;
-        assert_contains expected expected stderr)
-      cases;
-    (* GEN-9 positive: flagship-less plan over a real source succeeds. *)
-    let source_path = write_source fc03_source "-gen9" in
-    let stdout_path = source_path ^ ".out" in
-    let command_line =
-      String.concat " "
-        [ quote karda_exe; quote "plan"; quote source_path; ">";
-          quote stdout_path; "2>/dev/null" ]
-    in
-    let status = Sys.command command_line in
-    let text = read_file stdout_path in
-    List.iter (fun path -> try Sys.remove path with _ -> ())
-      [ source_path; stdout_path ];
-    assert_equal ~printer:string_of_int ~msg:"flagship-less plan succeeds" 0
-      status;
-    assert_contains "flagship-less plan stamps a route" "route=" text
   )
 
 
@@ -846,17 +807,7 @@ let test_legacy_compile_parity _ctx =
         (not (Sys.file_exists output)))
 
 let test_legacy_eval_and_cost_parity _ctx =
-  if !Surface.retirement_enabled then (
-
-    let source = "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n" in
-    List.iter
-      (fun command ->
-        let status, stdout, stderr = run ~source command [ "legacy.karda" ] in
-        assert_bool (command ^ ": non-zero exit") (status <> 0);
-        assert_contains (command ^ " retired") "KARD-E1008" stderr;
-        assert_equal ~msg:(command ^ ": stdout stays pure") "" stdout)
-      [ "eval"; "cost" ]
-  ) else (
+  (
 
     let source = "TABLE t\nROW alice 10\nROW bob 20\nTHRESHOLD 25\n" in
     List.iter
@@ -874,7 +825,7 @@ let test_legacy_eval_and_cost_parity _ctx =
     green via `karda compile`. A stray statement beside a retired-shape
     source is refused with KARD-SURFACE-RETIRED on stderr. *)
 let test_fc00_always_accept_cli _ctx =
-  if !Surface.retirement_enabled then (
+  (
 
     (* The checked-in port, found by walking up from this executable the same
        way [karda_exe] is: the test binary runs from _build, so neither the cwd
@@ -948,73 +899,6 @@ let test_fc00_always_accept_cli _ctx =
         assert_bool "fc00 stray statement: non-zero exit" (status <> 0);
         assert_contains "fc00 stray statement" "KARD-SURFACE-RETIRED" stderr;
         assert_contains "fc00 stray statement" "retired canonical array route" stderr;
-        assert_equal ~msg:"fc00 stray statement: stdout stays pure" "" stdout;
-        assert_bool "fc00 stray statement: no UPLC written"
-          (not (Sys.file_exists stray_output)))
-  ) else (
-
-    (* The checked-in port, found by walking up from this executable the same
-       way [karda_exe] is: the test binary runs from _build, so neither the cwd
-       nor the binary's own directory names the source tree. *)
-    let port_relative =
-      List.fold_left Filename.concat "examples"
-        [ "family"; "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]
-    in
-    let executable =
-      if Filename.is_relative Sys.executable_name then
-        Filename.concat (Sys.getcwd ()) Sys.executable_name
-      else Sys.executable_name
-    in
-    let path_has_substring path sub =
-      let lp = String.length path and ls = String.length sub in
-      let rec loop i =
-        if i + ls > lp then false
-        else if String.sub path i ls = sub then true
-        else loop (i + 1)
-      in
-      ls = 0 || loop 0
-    in
-    let rec find_port directory =
-      let candidate = Filename.concat directory port_relative in
-      if Sys.file_exists candidate && not (path_has_substring candidate "_build")
-      then Some candidate
-      else
-        let parent = Filename.dirname directory in
-        if parent = directory then None else find_port parent
-    in
-    let port_path = find_port (Filename.dirname executable) in
-    skip_if (port_path = None) "FC00 family port absent";
-    let source = read_file (Option.get port_path) in
-    let path = write_source source "-fc00" in
-    let output = path ^ ".uplc" in
-    Fun.protect
-      ~finally:(fun () -> List.iter (fun file -> try Sys.remove file with _ -> ()) [ path; output ])
-      (fun () ->
-        let status, _stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
-        assert_exit "fc00 compile exit 0" 0 (status, "", stderr);
-        assert_bool "fc00 wrote the .uplc artifact" (Sys.file_exists output);
-        (* FAM-1: the enrolled FC00 is the locked twin (flat 460 bytes),
-           whose pretty UPLC is back under main's < 24k sanity bound
-           (13,110 bytes at r9: the r4 33,888-byte narrowing is gone). *)
-        assert_bool "fc00 artifact is the locked accept-all (< 24k)"
-          (Sys.file_exists output
-           && (let channel = open_in_bin output in
-               Fun.protect
-                 ~finally:(fun () -> close_in_noerr channel)
-                 (fun () -> in_channel_length channel) < 24_000)));
-    let stray = "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n" in
-    let stray_path = write_source stray "-fc00-stray" in
-    let stray_output = stray_path ^ ".uplc" in
-    Fun.protect
-      ~finally:(fun () ->
-        List.iter (fun file -> try Sys.remove file with _ -> ())
-          [ stray_path; stray_output ])
-      (fun () ->
-        let status, stdout, stderr =
-          run ~source:stray "compile" [ stray_path; "-o"; stray_output ]
-        in
-        assert_bool "fc00 stray statement: non-zero exit" (status <> 0);
-        assert_contains "fc00 stray statement" "KARD-E2216" stderr;
         assert_equal ~msg:"fc00 stray statement: stdout stays pure" "" stdout;
         assert_bool "fc00 stray statement: no UPLC written"
           (not (Sys.file_exists stray_output)))

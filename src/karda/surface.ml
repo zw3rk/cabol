@@ -2612,19 +2612,11 @@ let resolve_vector_mode ~refuse ?residual_mode
           span = mode_conflict_span line;
           message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
-(* FAM-1 PARITY GATE (lane 90 r6, flipped r19): parity held at r18 — every
-   tracked non-lode Karda source is on the locked surface — so the
-   retirement is now ARMED: KARD-SURFACE-RETIRED fires on every retired
-   route at once, and retired routes never produce an artifact.
-   This stays a process-global [ref] (rather than a constant or a per-call
-   flag) so the parity flip is exactly one line — the default below — with
-   no call-site or signature churn. No test or installed client may set it
-   at runtime (flipping it per-process would change what every other caller
-   in the process compiles). Tests pin both states against this one switch:
-   with the default [false] they assert the older-route BASE behaviour;
-   with the default [true] they assert the KARD-SURFACE-RETIRED
-   diagnostic. *)
-let retirement_enabled = ref true
+(* FAM-1 RETIREMENT (ADDENDUM 12(3)(7), lane 90 r26): the older routes are
+   deleted — narrowing, constr-case, script-argument, vector and canonical
+   routes (including [purpose:] headers) never produce an artifact and no
+   switch, env var, flag or test hook can re-enable them. KARD-SURFACE-RETIRED
+   fires on every retired route at once. *)
 
 (** FAM-1 retirement: the locked module form is the one forward surface.
     Narrowing, constr-case, script-argument, vector and canonical routes
@@ -2758,7 +2750,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
     ?(located_diagnostics = false) ?output_file
     ?(params_sidecar : (string * string) option) ?program (src : string) :
     Compile.compile_outcome =
-  (if !retirement_enabled then (
+  (if true then (
     (* FAM-1 retirement: the headerless canonical/vector routes are retired
        — they never produce an artifact. (Locked sources never reach this
        entry: both internal callers gate on ownership first.) *)
@@ -3673,11 +3665,11 @@ let compile_body ?requested_optimization ?(name = "Karda-surface-residual")
   if (not expected) && Locked_surface.owns src then
     Locked_surface.compile_with ?requested_optimization ?output_file ~path
       ~check_policy src
-  else if !retirement_enabled then
-    (* FAM-1 retirement: the locked module form owns the one forward route
-       (the gate is per-form and comment-aware); narrowing, constr-case,
-       script-argument, vector and canonical routes (including purpose:
-       headers) are retired — they never produce an artifact. *)
+  else if true then
+    (* FAM-1 retirement (ADDENDUM 12): the locked module form owns the one
+       forward route (the gate is per-form and comment-aware); narrowing,
+       constr-case, script-argument, vector and canonical routes (including
+       purpose: headers) are retired — they never produce an artifact. *)
     refuse (retired_surface_error src)
   else
   match Narrowing.split src with
@@ -3916,9 +3908,9 @@ let compile_located_common ?requested_optimization ?(name = "Karda-surface-resid
     if Locked_surface.owns src then
       Locked_surface.compile_with ?requested_optimization ?output_file ~path
         ~check_policy src
-    else if !retirement_enabled then
-      (* FAM-1 retirement (see [compile_body]): every non-locked route
-         reports KARD-SURFACE-RETIRED. *)
+    else if true then
+      (* FAM-1 retirement (ADDENDUM 12, see [compile_body]): every non-locked
+         route reports KARD-SURFACE-RETIRED. *)
       raise_typed ~origin:Diagnostic.Parser (retired_surface_error src)
     else
     match Narrowing_impl.split_structured src with
