@@ -2594,6 +2594,11 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
         (Printf.sprintf "cannot lower: unknown aggregate `%s`" aggregate)
   | T.G_call { name; arity; args; kind; span } -> (
       let builder_span = loc_of_span span in
+      (* Lane 94 r20 (review r18 B1): the call-site half of the
+         late-binding check runs here, where the goals after the call
+         are in scope (on the original actuals: a freshened wildcard
+         has no later binder). *)
+      let* () = check_call_order scope.sens bound goal rest in
       let args = freshen_wildcards scope args in
       match kind with
       | T.K_imported signature ->

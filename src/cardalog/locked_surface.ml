@@ -1015,14 +1015,107 @@ let has_aggregate_rule clauses =
       List.exists (function G_aggregate _ -> true | _ -> false) clause.body)
     clauses
 
+(* Lane 94 r20 (review r18 N1, ADDENDUM 11): the syntax-level mirror
+   of the lowering [binds] discipline: whether a LATER goal in the
+   same clause body binds the variable. A positive call binds through
+   its Out positions (declared/imported signatures; defined,
+   undeclared and deployment-fact calls bind every mentioned
+   position), an `=` binds what it mentions, and an aggregate binds
+   its result. Comparisons and negations bind nothing. *)
+let later_goal_mentions name (goal : goal) : bool =
+  let open Syntax in
+  let term_mentions (term : Syntax.term Syntax.located) =
+    match term.node with
+    | Variable other -> String.equal name other
+    | _ -> false
+  in
+  match goal with
+  | G_call atom -> List.exists term_mentions atom.node.arguments
+  | G_compare comparison ->
+      term_mentions comparison.left || term_mentions comparison.right
+  | G_equal equal -> term_mentions equal.left || term_mentions equal.right
+  | G_aggregate aggregate ->
+      List.exists term_mentions aggregate.inner.node.arguments
+      || (match aggregate.value with
+         | Some value -> term_mentions value
+         | None -> false)
+      || term_mentions aggregate.result
+  | G_not negation -> List.exists term_mentions negation.inner.node.arguments
+
+let later_goal_binds (st : check_state) name (goal : goal) : bool =
+  let open Syntax in
+  if not (later_goal_mentions name goal) then false
+  else
+    match goal with
+    | G_call atom -> (
+        let arity = List.length atom.node.arguments in
+        let out_positions =
+          match imported_signature st atom.node.predicate.node with
+          | Some signature -> List.map (fun (_, mode) -> Some mode) signature.sargs
+          | None -> (
+              match
+                IndicatorMap.find_opt (atom.node.predicate.node, arity) st.declarations
+              with
+              | Some declaration ->
+                  List.map
+                    (function
+                      | Some (_, mode, _) -> Some mode
+                      | None -> None)
+                    (Array.to_list declaration.d_args)
+              | None -> List.map (fun _ -> None) atom.node.arguments)
+        in
+        (* An arity-mismatched later goal refuses on its own walk
+           (E3017); it binds nothing here. *)
+        if List.length out_positions <> arity then false
+        else
+          match
+            List.find_opt
+              (fun (argument, mode) ->
+                (match argument.node with
+                | Variable other -> String.equal name other
+                | _ -> false)
+                &&
+                (match mode with
+                | Some LOut -> true
+                | Some _ -> false
+                (* Defined-but-undeclared helpers, deployment facts and
+                   signature-less positions default their columns to Out,
+                   exactly like the call walk. *)
+                | None -> true))
+              (List.combine atom.node.arguments out_positions)
+          with
+          | Some _ -> true
+          | None -> false)
+    | G_equal _ -> true
+    | G_aggregate aggregate -> (
+        match aggregate.result.node with
+        | Variable result -> String.equal name result
+        | _ -> false)
+    | G_compare _ | G_not _ -> false
+
+let render_later_binder = function
+  | G_call atom ->
+      Printf.sprintf "%s/%d" atom.node.predicate.node
+        (List.length atom.node.arguments)
+  | G_equal _ -> "=/2"
+  | G_aggregate aggregate -> (
+      match aggregate.aggregate_kind with
+      | ACount -> "count/2"
+      | ASum -> "sum/3")
+  | G_compare _ | G_not _ -> assert false
+
 (* EP-F1 M4: ground negation in the reference executor's shape. Every
    named argument is bound or a ground literal (`_` binds nothing and
    stays); the inner call runs in a child scope so no binding escapes,
-   and an aggregate-defined inner refuses (no inspectable absence). *)
+   and an aggregate-defined inner refuses (no inspectable absence).
+   Lane 94 r20 (review r18 N1): a negation argument bound only by a
+   LATER goal refuses with the ADDENDUM 11 text naming that goal,
+   exactly like the lowering check; only a never-bound argument keeps
+   the M4 groundness diagnostic. *)
 let check_not (st : check_state) (env : var_env) (negation : not_goal)
     (purpose : Locked_schema.purpose option)
-    (calls : (string * int * Syntax.span) list ref) :
-    (Locked_typed.goal, locked_error) result =
+    (calls : (string * int * Syntax.span) list ref)
+    (later : goal list) : (Locked_typed.goal, locked_error) result =
   let open Syntax in
   let* () =
     List.fold_left
@@ -1031,12 +1124,20 @@ let check_not (st : check_state) (env : var_env) (negation : not_goal)
         match argument.node with
         | Variable name
           when (not (String.equal name "_")) && not (StringSet.mem name env.bound)
-          ->
-            Error
-              (err "CLOG-E3009" argument.span
-                 (Printf.sprintf
-                    "negated goal variable `%s` is not bound before this goal (M4: negation is ground — bind every variable first)"
-                    name))
+          -> (
+            match List.find_opt (later_goal_binds st name) later with
+            | None ->
+                Error
+                  (err "CLOG-E3009" argument.span
+                     (Printf.sprintf
+                        "negated goal variable `%s` is not bound before this goal (M4: negation is ground — bind every variable first)"
+                        name))
+            | Some binder ->
+                Error
+                  (err "CLOG-E3103" argument.span
+                     (Printf.sprintf
+                        "`%s` is used by negation `not/1` here but bound only later by `%s`; move the binding goal before the negation"
+                        name (render_later_binder binder))))
         | _ -> Ok ())
       (Ok ())
       negation.inner.node.arguments
@@ -1424,10 +1525,9 @@ let check_clause_body (st : check_state) (env : var_env) (head_out_vars : String
     (purpose : Locked_schema.purpose option)
     (calls : (string * int * Syntax.span) list ref)
     (aggregates : aggregate_goal list ref) : (Locked_typed.goal list, locked_error) result =
-  let* reversed =
-    List.fold_left
-      (fun result goal ->
-        let* collected = result in
+  let rec walk checked = function
+    | [] -> Ok (List.rev checked)
+    | goal :: rest ->
         let* typed =
           match goal with
           | G_call atom -> check_call st env atom purpose calls
@@ -1436,13 +1536,14 @@ let check_clause_body (st : check_state) (env : var_env) (head_out_vars : String
           | G_aggregate aggregate ->
               aggregates := aggregate :: !aggregates;
               check_aggregate st env head_out_vars aggregate purpose calls
-          | G_not negation -> check_not st env negation purpose calls
+          (* Lane 94 r20 (review r18 N1): the negation sees the goals
+             after it, so a variable bound only later gets the
+             ADDENDUM 11 text naming that goal. *)
+          | G_not negation -> check_not st env negation purpose calls rest
         in
-        Ok (typed :: collected))
-      (Ok [])
-      clause.body
+        walk (typed :: checked) rest
   in
-  Ok (List.rev reversed)
+  walk [] clause.body
 
 (* EP-F1 M2: helper-head and fact arguments as typed patterns. Helper
    heads are not schema-checked; variables carry their pinned type when

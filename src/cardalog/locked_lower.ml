@@ -583,6 +583,10 @@ let rec lower_goals scope (goals : T.goal list) bound k =
   | [] -> k bound
   | goal :: rest ->
       let* () = grouping_check bound goal rest in
+      (* Lane 94 r20 (review r18 B1): the call-site half of the
+         late-binding check runs here, where the goals after the call
+         are in scope. *)
+      let* () = check_call_order scope.sens bound goal rest in
       lower_goal scope goal bound (fun bound' -> lower_goals scope rest bound' k)
 
 and lower_goal scope (goal : T.goal) bound k =
@@ -1218,6 +1222,9 @@ let compile_program ~policy ~filename (program : T.program) =
           env = schema_env;
           helpers = program.T.helpers;
           libraries = program.T.libraries;
+          sens =
+            Locked_lower_common.compute_sensitivity program.T.helpers
+              program.T.libraries;
           params = List.map fst program.T.params;
           user_primitives = program.T.user_primitives;
           filename;

@@ -41,6 +41,16 @@ module StringMap = Map.Make (String)
 
 type bound = binding StringMap.t
 
+(* Lane 94 r20 (review r18 B1): per-predicate reading positions: a
+   helper or library [(name, arity)] maps to the formal indexes that
+   may still be unbound at an aggregate/negation input, each with the
+   innermost consumer label. The two namespaces stay separate: user
+   helpers and library clauses resolve by call kind at lowering. *)
+type call_sensitivity = {
+  helper_sens : ((string * int) * (int * string) list) list;
+  library_sens : ((string * int) * (int * string) list) list;
+}
+
 (* Chase aliases. Aliases only ever point at a name that was unbound
    when the alias was recorded, so the chase terminates. *)
 let rec resolve_binding bound name =
@@ -91,6 +101,10 @@ type scope = {
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
      user helpers never consult it. *)
   libraries : ((string * int) * T.clause list) list;
+  (* Lane 94 r20 (review r18 B1): per-predicate reading positions for
+     the call-site late-binding check ([check_call_order]), computed
+     once per program in [Locked_lower.compile_program]. *)
+  sens : call_sensitivity;
   (* R4-P1 (CLG-28, lane 91 r9): declared deployment facts, in
      declaration order. A binder of the same name rides the program's
      leading parameters ([Locked_lower] establishes them); a [K_param]
@@ -2404,59 +2418,62 @@ let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal 
    (each `_` occurrence is distinct). *)
 type grouped_kind = [ `Count | `Sum | `Not ]
 
+let arg_mentions name = function
+  | T.A_var other -> String.equal name other
+  | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> false
+
+let rec goal_mentions goal name =
+  match goal with
+  | T.G_call { args; _ } -> List.exists (arg_mentions name) args
+  | T.G_compare { left; right; _ } ->
+      arg_mentions name left || arg_mentions name right
+  | T.G_equal { left; right; _ } ->
+      arg_mentions name left || arg_mentions name right
+  | T.G_aggregate aggregate ->
+      goal_mentions aggregate.inner name
+      || (match aggregate.value with
+         | Some value -> arg_mentions name value
+         | None -> false)
+      || String.equal aggregate.result name
+  | T.G_not negation -> goal_mentions negation.inner name
+
+(* A later goal that can bind the variable: a positive call with the
+   variable at an Out position (declared/imported signatures;
+   defined helpers and deployment facts bind every position), an
+   equality mentioning it, or an aggregate producing it. Comparisons
+   and negations bind nothing. *)
+let binds name goal =
+  match goal with
+  | T.G_call { args; kind; _ } -> (
+      if not (goal_mentions goal name) then false
+      else
+        match kind with
+        | T.K_imported signature | T.K_declared signature -> (
+            try
+              List.exists2
+                (fun arg (_, mode) ->
+                  arg_mentions name arg && mode = Locked_core.LOut)
+                args signature.Locked_core.sargs
+            with Invalid_argument _ -> true)
+        | T.K_defined | T.K_param _ -> true)
+  | T.G_equal _ -> goal_mentions goal name
+  | T.G_aggregate aggregate -> String.equal aggregate.result name
+  | T.G_compare _ | T.G_not _ -> false
+
+(* Lane 94 r20 (review r18 N2): only a goal that binds the variable is
+   ever named as the later binder. A comparison or a negation never
+   binds, so those arms are unreachable: [binds] is structurally false
+   for them. *)
+let render_binder = function
+  | T.G_call { name; arity; _ } -> Printf.sprintf "%s/%d" name arity
+  | T.G_equal _ -> "=/2"
+  | T.G_aggregate aggregate ->
+      aggregate.aggregate ^ if String.equal aggregate.aggregate "sum" then "/3" else "/2"
+  | T.G_not _ | T.G_compare _ -> assert false
+
 let check_grouping_bound bound ~(kind : grouped_kind) ~(inner : T.goal)
     ~(var_spans : T.var_span list) ~(rest : T.goal list) :
     (unit, error) result =
-  let arg_mentions name = function
-    | T.A_var other -> String.equal name other
-    | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> false
-  in
-  let rec goal_mentions goal name =
-    match goal with
-    | T.G_call { args; _ } -> List.exists (arg_mentions name) args
-    | T.G_compare { left; right; _ } ->
-        arg_mentions name left || arg_mentions name right
-    | T.G_equal { left; right; _ } ->
-        arg_mentions name left || arg_mentions name right
-    | T.G_aggregate aggregate ->
-        goal_mentions aggregate.inner name
-        || (match aggregate.value with
-           | Some value -> arg_mentions name value
-           | None -> false)
-        || String.equal aggregate.result name
-    | T.G_not negation -> goal_mentions negation.inner name
-  in
-  (* A later goal that can bind the variable: a positive call with the
-     variable at an Out position (declared/imported signatures;
-     defined helpers and deployment facts bind every position), an
-     equality mentioning it, or an aggregate producing it. Comparisons
-     and negations bind nothing. *)
-  let binds name goal =
-    match goal with
-    | T.G_call { args; kind; _ } -> (
-        if not (goal_mentions goal name) then false
-        else
-          match kind with
-          | T.K_imported signature | T.K_declared signature -> (
-              try
-                List.exists2
-                  (fun arg (_, mode) ->
-                    arg_mentions name arg && mode = Locked_core.LOut)
-                  args signature.Locked_core.sargs
-              with Invalid_argument _ -> true)
-          | T.K_defined | T.K_param _ -> true)
-    | T.G_equal _ -> goal_mentions goal name
-    | T.G_aggregate aggregate -> String.equal aggregate.result name
-    | T.G_compare _ | T.G_not _ -> false
-  in
-  let render_binder = function
-    | T.G_call { name; arity; _ } -> Printf.sprintf "%s/%d" name arity
-    | T.G_equal _ -> "=/2"
-    | T.G_aggregate aggregate ->
-        aggregate.aggregate ^ if String.equal aggregate.aggregate "sum" then "/3" else "/2"
-    | T.G_not _ -> "not/1"
-    | T.G_compare _ -> "comparison"
-  in
   let agg_name, noun =
     match kind with
     | `Count -> ("count/2", "the aggregate")
@@ -2483,47 +2500,263 @@ let check_grouping_bound bound ~(kind : grouped_kind) ~(inner : T.goal)
                 List.exists (fun goal -> goal_mentions goal name) rest
                 && Option.is_none (resolve_binding bound name)
               then
-                let binder =
-                  match
-                    List.find_opt
-                      (fun goal -> goal_mentions goal name && binds name goal)
-                      rest
-                  with
-                  | Some goal -> render_binder goal
-                  | None -> (
+                (* Lane 94 r20 (review r18 B2, controller ruling): a
+                   variable shared with later goals but never bound by
+                   any positive goal keeps main's behaviour (each
+                   aggregate reads it as local to its inner goal, the
+                   Prolog aggregate_all reading). Refuse only when a
+                   later goal actually binds the variable; a diagnostic
+                   must never name a goal that does not bind it. *)
+                match List.find_opt (binds name) rest with
+                | None -> loop names
+                | Some goal -> (
+                    let binder = render_binder goal in
+                    let source, var_span =
                       match
-                        List.find_opt (fun goal -> goal_mentions goal name) rest
+                        List.find_opt
+                          (fun (entry : T.var_span) ->
+                            String.equal entry.current name)
+                          var_spans
                       with
-                      | Some goal -> render_binder goal
-                      | None -> "a later goal")
-                in
-                let source, var_span =
-                  match
-                    List.find_opt
-                      (fun (entry : T.var_span) ->
-                        String.equal entry.current name)
-                      var_spans
-                  with
-                  | Some entry -> (entry.source, entry.span)
-                  | None -> (name, inner_span)
-                in
-                let message =
-                  match kind with
-                  | `Not ->
-                      Printf.sprintf
-                        "`%s` is used by negation `%s` here but bound only later by `%s`; \
-                         move the binding goal before the negation"
-                        source agg_name binder
-                  | _ ->
-                      Printf.sprintf
-                        "`%s` is grouped by `%s` here but bound only later by `%s`; \
-                         move the binding goal before %s"
-                        source agg_name binder noun
-                in
-                lower_error var_span message
+                      | Some entry -> (entry.source, entry.span)
+                      | None -> (name, inner_span)
+                    in
+                    let message =
+                      match kind with
+                      | `Not ->
+                          Printf.sprintf
+                            "`%s` is used by negation `%s` here but bound only later by `%s`; \
+                             move the binding goal before the negation"
+                            source agg_name binder
+                      | _ ->
+                          Printf.sprintf
+                            "`%s` is grouped by `%s` here but bound only later by `%s`; \
+                             move the binding goal before %s"
+                            source agg_name binder noun
+                    in
+                    lower_error var_span message)
               else loop names)
       in
       loop inputs
+  | _ -> Ok ()
+
+(* Lane 94 r20 (review r18 B1, ADDENDUM 11 + 12(1)): an In-declared (or
+   undeclared) callee head variable that receives an actual which is
+   unbound at that call in the caller must not compile silently. The
+   inlined-body check ([check_grouping_bound]) cannot see the caller's
+   later goals, so a call site needs its own check: when the callee
+   reads the formal at an aggregate/negation input while the formal is
+   still unbound in the callee, and the caller binds the actual only
+   with a LATER goal, goal order silently changes the meaning and the
+   call refuses with located `CLOG-E3103` naming the variable and the
+   later binding goal, with the fix text.
+
+   A formal "reads" an aggregate/negation input when it occurs in the
+   inner goal's arguments (the same input notion as
+   [check_grouping_bound]; an aggregate result binds instead) or when
+   it flows, still unbound, into another callee's reading position
+   (intermediate callers: the binder may live in an outer caller). A
+   callee that binds the formal itself before the reading goal (a
+   producer-first clause) is order-independent and stays silent. The
+   walk below simulates each callee body from an empty binding set with
+   the same [binds] discipline, so self-binding callees never seed or
+   propagate. The analysis is entry-independent (a bound actual never
+   fires; an unbound actual starts unbound) and pure: it allocates no
+   fresh names and mutates no lowering state, so compiling programs
+   lower to identical terms. *)
+
+(* A clause's head formals: position -> variable name for [P_var]
+   heads; anything else receives no readable variable. *)
+let head_formals (clause : T.clause) : string option list =
+  List.map
+    (function
+      | T.P_var { name; _ } -> Some name
+      | _ -> None)
+    clause.T.head
+
+(* The reading positions of one goal: the named inner-goal arguments
+   of [count]/[sum] and [not], with the consumer label. Anything else
+   (including an unknown aggregate, which the lowerer refuses) reads
+   nothing here. *)
+let reading_inputs_of_goal (goal : T.goal) : (T.call_arg list * string) option =
+  match goal with
+  | T.G_aggregate { aggregate = "count"; inner = T.G_call { args; _ }; _ } ->
+      Some (args, "count/2")
+  | T.G_aggregate { aggregate = "sum"; inner = T.G_call { args; _ }; _ } ->
+      Some (args, "sum/3")
+  | T.G_not { inner = T.G_call { args; _ }; _ } -> Some (args, "not/1")
+  | _ -> None
+
+let compute_sensitivity
+    (helpers : ((string * int) * T.clause list) list)
+    (libraries : ((string * int) * T.clause list) list) : call_sensitivity =
+  (* Keys are tagged by namespace so a user helper never shares a
+     reading position with a same-named library relation. *)
+  let direct = ref [] in
+  let edges = ref [] in
+  let note_direct key consumer =
+    if not (List.exists (fun (known, _) -> known = key) !direct) then
+      direct := !direct @ [ (key, consumer) ]
+  in
+  let walk namespace (name, arity) (clause : T.clause) =
+    let formals = head_formals clause in
+    let formal_names = List.filter_map (fun formal -> formal) formals in
+    let formal_idx var =
+      let rec go idx = function
+        | [] -> None
+        | Some formal :: _ when String.equal formal var -> Some idx
+        | _ :: rest -> go (idx + 1) rest
+      in
+      go 0 formals
+    in
+    let bound = ref Locked_core.StringSet.empty in
+    let use_var consumer var =
+      if not (String.equal var "_") then
+        match formal_idx var with
+        | Some idx when not (Locked_core.StringSet.mem var !bound) ->
+            note_direct (namespace, name, arity, idx) consumer
+        | _ -> ()
+    in
+    List.iter
+      (fun goal ->
+        (match reading_inputs_of_goal goal with
+        | None -> ()
+        | Some (args, consumer) ->
+            List.iter
+              (function
+                | T.A_var var -> use_var consumer var
+                | _ -> ())
+              args);
+        (match goal with
+        | T.G_call { name = callee; arity = callee_arity; args; kind; _ } -> (
+            let target =
+              match kind with
+              | T.K_declared _ | T.K_defined ->
+                  (match List.assoc_opt (callee, callee_arity) helpers with
+                  | Some _ -> Some `Helpers
+                  | None -> None)
+              | T.K_imported _ ->
+                  (match List.assoc_opt (callee, callee_arity) libraries with
+                  | Some _ -> Some `Libraries
+                  | None -> None)
+              | T.K_param _ -> None
+            in
+            (match target with
+            | None -> ()
+            | Some target_namespace ->
+                List.iteri
+                  (fun position actual ->
+                    match actual with
+                    | T.A_var var when not (String.equal var "_") -> (
+                        match formal_idx var with
+                        | Some idx when not (Locked_core.StringSet.mem var !bound) ->
+                            edges :=
+                              !edges
+                              @ [ ( (namespace, name, arity, idx),
+                                    (target_namespace, callee, callee_arity, position)
+                                  ) ]
+                        | _ -> ())
+                    | _ -> ())
+                  args))
+        | _ -> ());
+        List.iter
+          (fun formal ->
+            if binds formal goal then bound := Locked_core.StringSet.add formal !bound)
+          formal_names)
+      clause.T.body
+  in
+  List.iter
+    (fun (pred, clauses) -> List.iter (walk `Helpers pred) clauses)
+    helpers;
+  List.iter
+    (fun (pred, clauses) -> List.iter (walk `Libraries pred) clauses)
+    libraries;
+  (* Least fixpoint: a caller formal reading through a callee's
+     reading position reads too, with the innermost consumer label
+     (first wins; the walk and edge order are deterministic). *)
+  let sens = ref (List.map (fun (key, _) -> key) !direct) in
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter
+      (fun (caller, callee) ->
+        if List.mem callee !sens && not (List.mem caller !sens) then (
+          sens := !sens @ [ caller ];
+          (match List.assoc_opt callee !direct with
+          | Some consumer -> note_direct caller consumer
+          | None -> ());
+          changed := true))
+      !edges
+  done;
+  let group namespace =
+    let grouped = ref [] in
+    List.iter
+      (fun (key_namespace, name, arity, idx) ->
+        if key_namespace = namespace then
+          let consumer =
+            match List.assoc_opt (namespace, name, arity, idx) !direct with
+            | Some consumer -> consumer
+            | None -> assert false
+          in
+          let key = (name, arity) in
+          let positions =
+            match List.assoc_opt key !grouped with
+            | Some positions -> positions
+            | None -> []
+          in
+          grouped :=
+            (key, positions @ [ (idx, consumer) ])
+            :: List.filter (fun (known, _) -> known <> key) !grouped)
+      !sens;
+    !grouped
+  in
+  { helper_sens = group `Helpers; library_sens = group `Libraries }
+
+(* The call-site half of the B1 check, run wherever the goals after a
+   call are in scope (both lowering spines): a reading formal that
+   receives an actual which is unbound at the call, while a later goal
+   in this caller binds it, refuses with located `CLOG-E3103` naming
+   the variable and the later binding goal. *)
+let check_call_order (sens_tables : call_sensitivity) bound (goal : T.goal)
+    (rest : T.goal list) : (unit, error) result =
+  match goal with
+  | T.G_call { name; arity; args; kind; span } -> (
+      let table =
+        match kind with
+        | T.K_declared _ | T.K_defined -> sens_tables.helper_sens
+        | T.K_imported _ -> sens_tables.library_sens
+        | T.K_param _ -> []
+      in
+      match List.assoc_opt (name, arity) table with
+      | None -> Ok ()
+      | Some positions ->
+          let rec loop = function
+            | [] -> Ok ()
+            | (idx, consumer) :: more -> (
+                match List.nth_opt args idx with
+                | Some (T.A_var var)
+                  when (not (String.equal var "_"))
+                       && Option.is_none (resolve_binding bound var) -> (
+                    match List.find_opt (binds var) rest with
+                    | None -> loop more
+                    | Some binder_goal ->
+                        let binder = render_binder binder_goal in
+                        let message =
+                          if String.equal consumer "not/1" then
+                            Printf.sprintf
+                              "`%s` is used by negation `%s` in `%s/%d` here but bound only later by `%s`; \
+                               move the binding goal before the call"
+                              var consumer name arity binder
+                          else
+                            Printf.sprintf
+                              "`%s` is grouped by `%s` in `%s/%d` here but bound only later by `%s`; \
+                               move the binding goal before the call"
+                              var consumer name arity binder
+                        in
+                        lower_error span message)
+                | _ -> loop more)
+          in
+          loop positions)
   | _ -> Ok ()
 
 (* Unify two entities, extending the bound map for unbound variables and
