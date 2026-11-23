@@ -62,13 +62,92 @@ let build_data_list_init n init_term =
        in
        cons_n n nil_var))
 
+(** Lane 86 r24 (review r22 B1): expand parenthesised picture
+    repeats into literal characters ([9(3)] becomes [999], [$(2)]
+    becomes [$$]): a repeat describes its immediately preceding
+    symbol only, [reps] total occurrences when [reps > 0] and one
+    otherwise. A [(] with no preceding character or no closing [)]
+    is kept literally (malformed pictures are refused elsewhere;
+    the counters ignore stray punctuation). *)
+let pic_expand_repeats s =
+  let n = String.length s in
+  let buf = Buffer.create n in
+  let rec go i =
+    if i >= n then ()
+    else if s.[i] = '(' && i > 0 then
+      match String.index_from_opt s (i + 1) ')' with
+      | None ->
+          Buffer.add_char buf s.[i];
+          go (i + 1)
+      | Some close ->
+          let reps =
+            match int_of_string_opt (String.sub s (i + 1) (close - i - 1)) with
+            | Some k when k > 0 -> k
+            | _ -> 1
+          in
+          for _ = 2 to reps do
+            Buffer.add_char buf s.[i - 1]
+          done;
+          go (close + 1)
+    else (
+      Buffer.add_char buf s.[i];
+      go (i + 1))
+  in
+  go 0;
+  Buffer.contents buf
+
+(** Lane 86 r24 (review r22 B1): digit positions contributed by
+    floating insertion strings: a maximal run of [L >= 2] identical
+    float characters ([$$$], [---], [+++]) counts [L - 1] digit
+    positions (the leftmost is the currency symbol or floating sign,
+    the rest stand in for digits, like [Z]). A single [$] is a fixed
+    insertion symbol and a single [-]/[+] is the sign position: both
+    contribute no digits. Repeats are already expanded (see
+    [pic_expand_repeats]), so runs are literal. *)
+let pic_float_digits intpart =
+  let n = String.length intpart in
+  let is_float = function '$' | '-' | '+' -> true | _ -> false in
+  let rec go i acc =
+    if i >= n then acc
+    else if not (is_float intpart.[i]) then go (i + 1) acc
+    else
+      let c = intpart.[i] in
+      let rec run j = if j < n && intpart.[j] = c then run (j + 1) else j in
+      let j = run (i + 1) in
+      go j (acc + max 0 (j - i - 1))
+  in
+  go 0 0
+
+(** Lane 86 r24 (review r22 B1/B2): true iff [pic] carries at least
+    one digit position in the COBOL picture-editing sense: a [9], [Z]
+    or [*] position, or a floating insertion string ([$$$], [---],
+    [+++]). Parenthesised repeats expand first ([Z(3)] is three [Z]
+    positions). [B], [0], [/], [,], [V], [P], [S], [CR]/[DB] and the
+    editing point [.] carry no digit positions by themselves. *)
+let pic_has_digit_positions pic =
+  let upper = String.uppercase_ascii pic in
+  let n = String.length upper in
+  let rec has_digit i =
+    if i >= n then false
+    else
+      let c = upper.[i] in
+      (c = '9' || c = 'Z' || c = '*') || has_digit (i + 1)
+  in
+  if has_digit 0 then true
+  else pic_float_digits (pic_expand_repeats upper) > 0
+
 (** Lane 45: true iff [pic] is a numeric-storage picture in the
     classifier's sense — no alphanumeric position (checked first, like
     the classifier), with a 9 digit. A value-less [PIC X(9)] (the 9 is
-    the repetition count, not a numeric position) is alphanumeric. *)
+    the repetition count, not a numeric position) is alphanumeric.
+    Lane 86 r24 (review r22 B1/B2): the digit test is the full
+    picture-editing rule ([pic_has_digit_positions]), so numeric-edited
+    pictures without a [9] ([ZZZ], [***]) bind integer zero like
+    every other numeric picture instead of empty bytes. *)
 let pic_is_numeric_storage pic =
   let has c = String.contains pic c in
-  (not (has 'X' || has 'x' || has 'A' || has 'a')) && has '9'
+  (not (has 'X' || has 'x' || has 'A' || has 'a'))
+  && pic_has_digit_positions pic
 
 (** Compute the default initial value for a data description based on
     its USAGE, VALUE, and PIC clauses. Returns a CPS term suitable as

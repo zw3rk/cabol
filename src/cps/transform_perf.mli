@@ -28,3 +28,15 @@ val assign_field_positions : data_entry node list -> (string * int) list
     [scalar_default] and its mirrors so the integer-vs-bytes decision
     cannot drift. *)
 val pic_is_numeric_storage : string -> bool
+
+(** Lane 86 r24 (review r22 B1): expand parenthesised picture repeats
+    into literal characters ([9(3)] becomes [999]). *)
+val pic_expand_repeats : string -> string
+
+(** Lane 86 r24 (review r22 B1): digit positions contributed by
+    floating insertion strings ([$$$], [---], [+++]). *)
+val pic_float_digits : string -> int
+
+(** Lane 86 r24 (review r22 B1/B2): true iff [pic] carries at least
+    one digit position in the COBOL picture-editing sense. *)
+val pic_has_digit_positions : string -> bool
