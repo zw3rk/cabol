@@ -240,6 +240,39 @@ A 64-hex literal in the slot compiles and lowers byte-identically to the
 same value declared as `CONST T AS TxId` (the decoded 32 bytes, not the
 64 ASCII characters — a context carrying the 64 ASCII bytes rejects).
 
+### R1 always-accept warning (`ABAS-W2406`)
+
+R1 is the purpose-free validator whose body reads no ledger context
+and is unconditionally accepting (no `REQUIRE`, no `REJECT` on any
+path): it compiles to `(lam ctx (con unit ()))` and accepts any
+argument, under every flag and check policy. `always_accept.abas` is
+the sample. The compile still succeeds (exit 0, artifact
+byte-identical), but `compile`, `check` and every `-O` level print a
+located warning at the `VALIDATOR` header (real compiler output):
+
+```text
+$ adabasic compile always_accept.abas -o always_accept.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Missing error handler: Validator should have at least one error case
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Missing error handler: Validator should have at least one error case
+always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)
+uplc_text length: 43 mode=residual stamp=[RESIDUAL-SC] ok
+$ adabasic check always_accept.abas
+ok: always_accept.abas
+always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)
+```
+
+The warning fires on every R1 shape: bare `ACCEPT`, an unused
+`CONTEXT ... AS SCRIPTCONTEXT` declaration, `PARAMETER` bindings
+(curried accept), and either `TARGET` spelling (`PlutusV3`,
+`Cardano.PlutusV3`). It stays silent on everything else: `REJECT`
+(always rejects), `REQUIRE`-guarded bodies (acceptance is conditional
+at source level — even a tautology the optimizer folds away at some
+`-O` level but not at others), R2 (`ANY CONTEXT`), and purposeful
+validators (a `SPENDING` purpose with `ACCEPT` lowers the full
+purpose-gated route, not R1).
+
 ### Retired `PROGRAM` surface
 
 This cheat-sheet used to document the ABAS-0 `PROGRAM` line surface

@@ -1126,9 +1126,9 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
 ; Lane 99 r21 (ADDENDUM 13(6)): R1 always-accept warning ABAS-W2406.
 (test
  (name test_r21_r1_warning)
- (modules test_r21_r1_warning)
+ (modules test_r21_r1_warning ep_purpose_context)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
-   ounit2 unix zarith)
+   ounit2 unix zarith str)
  (deps ../../src/adabasic/adabasic_main.exe)
  (package cabol)
  (action

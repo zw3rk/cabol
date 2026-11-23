@@ -231,9 +231,19 @@ argument, under every flag. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
 - PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
-- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
+- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main ACCEPT END VALIDATOR END CONTRACT` (no purpose on the `VALIDATOR` header, no `CONTEXT` read; an unused `CONTEXT` declaration or `PARAMETER` bindings keep the shape). A `SPENDING` purpose with `ACCEPT` is not R1: it lowers the full purpose-gated route.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
+
+ADDENDUM 13(6): every R1 script keeps compiling, with a located compile
+warning naming the code and the sentence `this script accepts every
+transaction (no purpose declared)`. The warning goes to stderr as a
+warning (exit 0, artifact unchanged byte-for-byte) and is printed by
+`compile`, `check` and every `-O` level. AdaBasic reports
+`ABAS-W2406` at the `VALIDATOR` header, e.g.
+`always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)`.
+Scripts that declare a purpose, read the context, or guard/reject
+(`REJECT`, `REQUIRE`, R2) stay silent.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps

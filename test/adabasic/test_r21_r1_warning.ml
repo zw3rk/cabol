@@ -19,6 +19,7 @@ open OUnit2
 module Cli = Cabol_adabasic.Adabasic_canonical_cli
 module Diagnostic = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
+module Ctx = Ep_purpose_context
 
 let warning_code = "ABAS-W2406"
 
@@ -240,6 +241,102 @@ let with_dir f =
       try Sys.rmdir dir with Sys_error _ -> ())
     (fun () -> f dir)
 
+(* Approved-pluc proofs: the warned R1 artifact accepts any argument -
+   unit data, a spending ScriptContext and a minting ScriptContext.
+   Rendering follows test_r18_txid_slot (pp_data plus the Constr/List/
+   Map/I/B case fixups pluc parses). *)
+
+let pluc_bin =
+  "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
+let write_temp_file ~suffix text =
+  let path = Filename.temp_file "r21-r1-warning" suffix in
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text);
+  path
+
+let data_text data =
+  Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+  |> fun text ->
+  List.fold_left
+    (fun text (lower, upper) ->
+      Str.global_replace (Str.regexp_string lower) upper text)
+    text
+    [ ("(constr", "(Constr"); ("(list", "(List"); ("(map", "(Map");
+      ("(i", "(I"); ("(b", "(B") ]
+
+let run_pluc uplc_text data =
+  let uplc_path = write_temp_file ~suffix:".uplc" uplc_text in
+  let out_path = Filename.temp_file "r21-pluc" ".stdout" in
+  let err_path = Filename.temp_file "r21-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Unix.close out_fd with Unix.Unix_error _ -> ());
+      (try Unix.close err_fd with Unix.Unix_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let pid =
+        Unix.create_process pluc_bin
+          [| pluc_bin; "--timeout"; "25"; uplc_path; "--arg"; data_text data |]
+          Unix.stdin out_fd err_fd
+      in
+      (try Unix.close out_fd with Unix.Unix_error _ -> ());
+      (try Unix.close err_fd with Unix.Unix_error _ -> ());
+      let _, status = Unix.waitpid [] pid in
+      let read path =
+        let ic = open_in_bin path in
+        Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+            really_input_string ic (in_channel_length ic))
+      in
+      let code =
+        match status with
+        | Unix.WEXITED code -> code
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read out_path, read err_path))
+
+let assert_pluc_accept ~label uplc_text data =
+  let code, stdout, stderr = run_pluc uplc_text data in
+  assert_equal ~msg:(label ^ ": pluc exit, out=" ^ stdout ^ " err=" ^ stderr)
+    0 code;
+  assert_bool
+    (label ^ ": pluc returns unit, got: " ^ stdout)
+    (let flat = String.concat " " (String.split_on_char '\n' stdout) in
+     let flat = String.concat "" (String.split_on_char ' ' flat) in
+     let has_unit =
+       let needle = "(conunit())" in
+       let n = String.length needle in
+       let rec loop i =
+         i + n <= String.length flat
+         && (String.sub flat i n = needle || loop (i + 1))
+       in
+       loop 0
+     in
+     has_unit)
+
+let pluc_uplc_text () =
+  let outcome = compile ~filename:"r21.abas" r1_accept in
+  match outcome.Compile.artifacts with
+  | None -> assert_failure "R1 ACCEPT did not compile"
+  | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text
+
+let test_pluc_accepts_unit _ =
+  assert_pluc_accept ~label:"pluc unit" (pluc_uplc_text ())
+    (Cabol_uplc.Uplc_ast.Constr (Z.zero, []))
+
+let test_pluc_accepts_spending _ =
+  assert_pluc_accept ~label:"pluc spending" (pluc_uplc_text ())
+    (Ctx.spending_data ())
+
+let test_pluc_accepts_minting _ =
+  assert_pluc_accept ~label:"pluc minting" (pluc_uplc_text ())
+    (Ctx.minting_data ())
+
 let expected_line name = name ^ ":3:1: warning: [" ^ warning_code ^ "] " ^ warning_text
 
 let test_cli_compile_warns _ =
@@ -327,6 +424,9 @@ let suite =
          "MINTING refused silent" >:: test_minting_refused;
          "rendered line" >:: test_rendered_line;
          "artifact ignores argument" >:: test_artifact_ignores_argument;
+         "pluc accepts unit" >:: test_pluc_accepts_unit;
+         "pluc accepts spending ctx" >:: test_pluc_accepts_spending;
+         "pluc accepts minting ctx" >:: test_pluc_accepts_minting;
          "CLI compile warns" >:: test_cli_compile_warns;
          "CLI check warns" >:: test_cli_check_warns;
          "CLI all -O warn, artifacts identical" >:: test_cli_all_levels;
