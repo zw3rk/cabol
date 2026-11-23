@@ -762,24 +762,22 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
 
+; r19 (ADDENDUM 12(7)): the older-route lowering is deleted; the census
+; pins the post-deletion layout (narrowing/record/datum_binds absent,
+; detectors in the facade, legs compilers gone).
 (test
- (name test_m31_surface_split_census)
- (modules test_m31_surface_split_census)
+ (name test_r19_deletion_census)
+ (modules test_r19_deletion_census)
  (libraries cabol.adabasic cabol.backend ounit2)
  (deps ../../src/adabasic/adabasic_main.exe
        ../../src/adabasic/residual_sc_legs.ml
-       ../../src/adabasic/residual_sc_record.ml
-       ../../src/adabasic/residual_sc_narrowing.ml
        ../../src/adabasic/residual_sc_surface.ml)
  (action
-  (setenv ADABASIC_M31_LEGS %{dep:../../src/adabasic/residual_sc_legs.ml}
-   (setenv ADABASIC_M31_RECORD %{dep:../../src/adabasic/residual_sc_record.ml}
-    (setenv ADABASIC_M31_NARROWING
-      %{dep:../../src/adabasic/residual_sc_narrowing.ml}
-     (setenv ADABASIC_M31_FACADE
-       %{dep:../../src/adabasic/residual_sc_surface.ml}
-      (setenv OUNIT_RUNNER sequential
-       (run %{test}))))))))
+  (setenv ADABASIC_R19_LEGS %{dep:../../src/adabasic/residual_sc_legs.ml}
+   (setenv ADABASIC_R19_FACADE
+     %{dep:../../src/adabasic/residual_sc_surface.ml}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
 
 (test
  (name test_menv_precise_codes)

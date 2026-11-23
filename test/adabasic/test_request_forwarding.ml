@@ -5,7 +5,10 @@
    keeps the default outcome (the old value and its [_with] sibling agree).
    Lane 96 (FAM-1 flip): the narrowing and legacy PROGRAM entries retire on
    every route (test_narrowing_entries, test_legacy_entries); the BasicIR
-   fallback, legs compilers and cardano policy entries still forward levels. *)
+   fallback and cardano policy entries still forward levels. Lane 99 r19
+   (ADDENDUM 12(7)): the older-route lowering is deleted, so the legs
+   compiler entries are gone with their route; retirement entries pin the
+   refusal instead. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -121,15 +124,6 @@ let test_legacy_basic_ir_fallback _ =
   check_levels "Surface.parse_and_compile_with (BasicIR fallback)" (fun level ->
       Surface.parse_and_compile_with ~requested_optimization:level legacy_host)
 
-let test_leg_compilers _ =
-  check_levels "Residual_sc_surface.compile_legs_with [Always_accept]"
-    (fun level ->
-      Residual_sc_surface.compile_legs_with ~requested_optimization:level
-        [ Residual_sc_surface.Always_accept ]);
-  check_levels "Residual_sc_surface.compile_legs_with [Signer]" (fun level ->
-      Residual_sc_surface.compile_legs_with ~requested_optimization:level
-        [ Residual_sc_surface.Signer "ben" ])
-
 let test_cardano_policy _ =
   List.iter
     (fun (label, legs) ->
@@ -151,10 +145,7 @@ let test_default_unchanged _ =
     (Surface.parse_and_compile_with narrowing_source);
   assert_equal ~msg:"try_compile = try_compile_with (narrowing)"
     (Residual_sc_surface.try_compile narrowing_source)
-    (Residual_sc_surface.try_compile_with narrowing_source);
-  assert_equal ~msg:"compile_legs = compile_legs_with"
-    (Residual_sc_surface.compile_legs [ Residual_sc_surface.Signer "ben" ])
-    (Residual_sc_surface.compile_legs_with [ Residual_sc_surface.Signer "ben" ])
+    (Residual_sc_surface.try_compile_with narrowing_source)
 
 let () =
   run_test_tt_main
@@ -162,6 +153,5 @@ let () =
      >::: [ "narrowing entries" >:: test_narrowing_entries;
             "legacy entries" >:: test_legacy_entries;
             "legacy BasicIR fallback" >:: test_legacy_basic_ir_fallback;
-            "leg compilers" >:: test_leg_compilers;
             "cardano policy" >:: test_cardano_policy;
             "default unchanged" >:: test_default_unchanged ])
