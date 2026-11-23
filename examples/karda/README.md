@@ -96,6 +96,44 @@ list, equality with a declared `PubKeyHash` field) is a located
 backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
 `KARD-E2801` at the literal.
 
+## Always-accept warning (ADDENDUM 13(6))
+
+An R1 script — no purpose declared, nullary policy, reads no context —
+compiles to `(lam ctx (con unit ()))` and accepts any argument, under
+every flag. Every such compile and check carries the located warning
+`KARD-W001` at the `validator` header:
+`this script accepts every transaction (no purpose declared)`. The
+warning goes to stderr as a warning (exit 0, artifact unchanged
+byte-for-byte) and is printed by `compile`, `check` and every `-O`
+level. Only an unconditionally-accepting nullary policy warns: the gate
+(`src/karda/locked_program.ml`, `r1_unconditional_accept`) folds the
+closed policy body exactly — constants, comparisons, byte views
+(`len`/`concat`/`slice`/`at`/`int`), `sha256`, membership, reductions,
+`count`/`first`, bindings and helper calls (short-circuit `&`/`|` like
+the emitter) — so the warning is present exactly where pluc accepts.
+An R1 shape that rejects (`{[] 0b}`, a false comparison, an
+out-of-bounds `at`, a failing `require`), R2 (`anyValidator`), and
+purposeful scripts stay silent.
+
+**DO** — real compiler output (exit 0, default and `-O1` artifacts
+byte-identical to the unwarned build):
+
+```text
+always_accept.karda:3:28: warning: [KARD-W001] this script accepts every transaction (no purpose declared)
+```
+
+```karda
+imports:`PlutusV3;
+alwaysAccept:{[] 1b};
+compiledValidator:PlutusV3.validator[alwaysAccept];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+```
+
+**DON'T** — expect the warning on `PlutusV3.anyValidator[p]`
+(even with a trivially-true policy — R2 decodes the `ScriptInfo`),
+on a purposeful `spendingValidator`, or on `{[] 0b}` (always rejects):
+none warns.
+
 ## Active examples
 
 | File | Surface | Policy |

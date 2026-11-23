@@ -235,6 +235,19 @@ argument, under every flag. The five R1 forms:
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
+ADDENDUM 13(6): every R1 script keeps compiling, with a located compile
+warning naming the code and the sentence `this script accepts every
+transaction (no purpose declared)`. The warning goes to stderr as a
+warning (exit 0, artifact unchanged byte-for-byte) and is printed by
+`compile`, `check` and every `-O` level. Karda reports `KARD-W001` at
+the `validator` header, e.g.
+`always_accept.karda:3:28: warning: [KARD-W001] this script accepts every transaction (no purpose declared)`.
+Only an unconditionally-accepting nullary policy warns (the gate folds
+the closed policy body exactly, so the warning is present exactly where
+pluc accepts). An R1 shape that rejects (`0b`, a false comparison, an
+out-of-bounds byte view, a failing `require`), R2 (`anyValidator`), and
+purposeful scripts stay silent.
+
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
 the envelope checks and additionally requires the `ScriptInfo` to be a

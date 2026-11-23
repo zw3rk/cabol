@@ -1720,3 +1720,13 @@ compiler-backlog lane family/compiler-backlog-20261024 (2026-10-24), commit 1db3
 **DON'T** — `require["fence"; tx[`validity;`from] >= tx[`validity;`to]]` refuses: `KARD-E2823 line 3, column 40-line 3, column 42: a validity fence compares one endpoint against an integer bound (as in tx[`validity;`from] >= 1790000000); two endpoints do not compare with each other: compare one endpoint against an integer bound instead (KRD-09)` (before: `locked_surface: two validity fence operands`).
 
 **DO** — `tx[`validity;`from] >= 1790000000` and the symmetric upper fence still compile, accept and reject as pinned in test_karda_validity_upper.
+
+**KRD-49 — R1 always-accept warning (lane 90 r28, ADDENDUM 13(6)).** An R1 script (no purpose declared, nullary policy, reads no context) compiles to `(lam ctx (con unit ()))` and accepts any argument, under every flag — and now carries the located warning `KARD-W001` at the `validator` header: `this script accepts every transaction (no purpose declared)`. The warning goes to stderr as a warning (exit 0, artifact unchanged byte-for-byte) and is printed by `compile`, `check` and every `-O` level. Only an unconditionally-accepting nullary policy warns: the gate (`src/karda/locked_program.ml`, `r1_unconditional_accept`) folds the closed policy body exactly (constants, comparisons, byte views, `sha256`, membership, reductions, `count`/`first`, bindings, helper calls, short-circuit `&`/`|`), so the warning is present exactly where pluc accepts. The R1 set among tracked sources is empty (no tracked source uses `PlutusV3.validator[`); every R1 shape is covered by `test/karda/test_karda_r1_warning.ml`. Silent: R1 shapes that reject (`{[] 0b}`, a false comparison, an out-of-bounds byte view, a failing `require`), R2 (`anyValidator`, even with a trivially-true policy), and purposeful scripts.
+
+**DO** — real compiler output (exit 0, default and `-O1` artifacts byte-identical to the unwarned build):
+
+```text
+always_accept.karda:3:28: warning: [KARD-W001] this script accepts every transaction (no purpose declared)
+```
+
+**DON'T** — expect the warning on `PlutusV3.anyValidator[p]`, on a purposeful `spendingValidator`, or on `{[] 0b}`: none warns.
