@@ -1,15 +1,9 @@
 open OUnit2
 
 module E = Cabol_pascard.Flagship_envelope
-module Ast = Cabol_pascard.Pascard.Ast
-module Lower = Cabol_pascard.Pascard.Lower
 module Fixture = Cabol_kernel.Sc_fixture
 module Arts = Cabol_backend.Backend_artifacts
 module U = Cabol_uplc.Uplc_ast
-
-let assert_ok label = function
-  | Ok value -> value
-  | Error message -> assert_failure (label ^ ": " ^ message)
 
 let fixture_data fixture ~signatories ~validity_lower ~outputs =
   Fixture.to_script_context_data ~signatories ~validity_lower
@@ -121,55 +115,10 @@ let test_fc03_public_direct_source_map_honesty _ =
      so no artifact (and no source map) exists. *)
   assert_public_retires ~label:"FC03" E.fc03_source
 
-let test_parser_and_lower_route _ =
-  let legacy_fc01 =
-    "program CanonicalClaim;\n"
-    ^ "begin\n"
-    ^ "  require Context.Tx.SignedBy(ben);\n"
-    ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
-    ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
-    ^ "  accept\n"
-    ^ "end.\n"
-  in
-  let legacy_fc03 =
-    "program CanonicalThreshold;\n"
-    ^ "begin\n"
-    ^ "  require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n"
-    ^ "  accept\n"
-    ^ "end.\n"
-  in
-  let parsed_fc01 = assert_ok "FC01 parse" (Pascard_legacy_regression.Parse.of_string legacy_fc01) in
-  let parsed_fc03 = assert_ok "FC03 parse" (Pascard_legacy_regression.Parse.of_string legacy_fc03) in
-  let assert_fc01_ast program =
-    match program.Ast.body with
-    | Ast.Seq
-        (Ast.Require_cardano (Ast.Cardano_signed_by "ben"),
-         Ast.Seq
-           (Ast.Require_cardano
-              (Ast.Cardano_validity_starts_at_or_after 1000),
-            Ast.Seq
-              (Ast.Require_cardano
-                 (Ast.Cardano_value_paid_to_at_least ("ben", 40)), Ast.Accept))) ->
-        ()
-    | _ -> assert_failure "FC01 parser did not produce the exact canonical AST"
-  in
-  let assert_fc03_ast program =
-    match program.Ast.body with
-    | Ast.Seq
-        (Ast.Require_cardano
-           (Ast.Cardano_signer_count_at_least (2, [ "a1"; "a2"; "a3" ])),
-         Ast.Accept) ->
-        ()
-    | _ -> assert_failure "FC03 parser did not produce the exact canonical AST"
-  in
-  assert_fc01_ast parsed_fc01;
-  assert_fc03_ast parsed_fc03;
-  (match Lower.lower_program parsed_fc01 with
-  | Ok (Lower.Cardano (Lower.Scalar { signers = [ "ben" ]; deadline = Some 1000; paid = Some ("ben", 40) })) -> ()
-  | _ -> assert_failure "FC01 lower plan is not exact Scalar");
-  match Lower.lower_program parsed_fc03 with
-  | Ok (Lower.Cardano (Lower.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) -> ()
-  | _ -> assert_failure "FC03 lower plan is not exact Threshold"
+(* Lane 88 r22 pass-2: the Menhir parser AST-shape legs and the Lower plan
+   legs above pinned the retired route (Pascard_legacy_regression Parse
+   shapes, Ast.Seq/Require_cardano shapes, Lower Scalar/Threshold plans)
+   and were removed with it — no locked twin (GAP: canonical AST shapes). *)
 
 let test_native_artifact_and_sizes _ =
   (* Lane 88 r22: the canonical flagship sources retire on the public
@@ -245,14 +194,39 @@ let test_source_map_validation _ =
   | Ok _ -> assert_failure "overflow VLQ accepted"
   | Error _ -> ())
 
-let test_missing_artifact_fields _ =
-  (* FAM-1 retirement: the artifacts under test come from the internal
-     canonical route, which still compiles the identical artifact the
-     public route produced pre-retirement. *)
-  let outcome = Cabol_pascard.Canonical_v2.compile_source E.fc01_source in
+(* Lane 88 r22 pass-2 (c): the envelope inspect/admit verdicts below ran on
+   an artifact from the internal canonical route. The verdicts exist only
+   here, so the source moves to locked spelling (verbatim FC00 always-accept
+   port bytes) through the locked API; every verdict assertion is unchanged. *)
+let locked_envelope_source = String.concat "\n" [
+  "program FamilyAlwaysAccept;";
+  "uses PlutusV3;";
+  "plutus v3;";
+  "params ctx: PlutusV3.ScriptContext;";
+  "";
+  "var";
+  "  SpendScript: PlutusV3.SpendingScript;";
+  "";
+  "begin";
+  "  SpendScript :=";
+  "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+  "";
+  "  accept";
+  "end."; ""]
+
+let locked_envelope_artifact label =
+  let outcome = Cabol_pascard.Pascard.compile_source locked_envelope_source in
   match outcome.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "canonical source did not compile"
-  | Some artifact ->
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": locked source did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let test_missing_artifact_fields _ =
+  let artifact = locked_envelope_artifact "locked source" in
       let missing : Arts.t =
         {
           artifact with
@@ -270,13 +244,7 @@ let test_missing_artifact_fields _ =
           | _ -> assert_failure "absent source map not unavailable")
 
 let test_malformed_present_map_admission _ =
-  (* FAM-1 retirement: the artifacts under test come from the internal
-     canonical route, which still compiles the identical artifact the
-     public route produced pre-retirement. *)
-  let outcome = Cabol_pascard.Canonical_v2.compile_source E.fc01_source in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "canonical source did not compile"
-  | Some artifact ->
+  let artifact = locked_envelope_artifact "locked source" in
       let malformed : Arts.t =
         { artifact with
           source_map_v3 =
@@ -524,7 +492,6 @@ let suite =
          "FC03 retired" >:: test_fc03_accept_reject;
          "FC01 public/direct retires" >:: test_fc01_public_direct_source_map_honesty;
          "FC03 public/direct retires" >:: test_fc03_public_direct_source_map_honesty;
-         "parser and lower route" >:: test_parser_and_lower_route;
          "native artifact retired" >:: test_native_artifact_and_sizes;
          "FC05 unavailable" >:: test_fc05_unavailable;
          "source map validation" >:: test_source_map_validation;

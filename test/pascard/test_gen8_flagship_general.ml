@@ -4,14 +4,14 @@
    The GEN-6 Sha256-only source and the GEN-7 purpose-accept source are
    older-route programs, so the CLI and the library retire them with
    located 1:1 [PASC-SURFACE-RETIRED] naming the locked surface, and
-   publish no UPLC. Canonical_v2.flagship / Flagship_envelope are not
-   the compile owner. Malformed CLI source exits non-zero and publishes
-   no UPLC. *)
+   publish no UPLC. Flagship_envelope.measure refuses the retired
+   GEN-6 sha256 source as Fc01 (the Canonical_v2.flagship shape legs
+   went with the retired route in pass-2). Malformed CLI source exits
+   non-zero and publishes no UPLC. *)
 
 open OUnit2
 
 module Pascard = Cabol_pascard.Pascard
-module Canonical = Cabol_pascard.Canonical_v2
 module Envelope = Cabol_pascard.Flagship_envelope
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
@@ -210,21 +210,11 @@ let test_library_compile_source_sha256 _ =
   assert_library_retired ~label:"library compile_source Sha256-only"
     sha256_only_source
 
-(* Canonical_v2.flagship / Flagship_envelope are not the compile owner. *)
-let test_flagship_is_not_compile_owner _ =
-  (match Canonical.parse sha256_only_source with
-  | Error err ->
-      assert_failure
-        ("sha256-only must parse on Canonical_v2: "
-       ^ Cabol_pascard.Surface_bridge.error_to_string err)
-  | Ok parsed -> (
-      match Canonical.flagship parsed.typed with
-      | Ok flag ->
-          assert_failure
-            ("sha256-only must not be a Canonical_v2.flagship shape, got "
-           ^
-           match flag with Canonical.Fc01 -> "Fc01" | Canonical.Fc03 -> "Fc03")
-      | Error _ -> ()));
+(* Lane 88 r22 pass-2: the Canonical_v2.parse / Canonical.flagship shape legs
+   pinned the retired route and were removed with it. What remains is the
+   envelope verdict: Flagship_envelope.measure must refuse the retired
+   GEN-6 sha256 source as Fc01. *)
+let test_envelope_refuses_noncanonical_source _ =
   match
     Envelope.measure ~flagship:Envelope.Fc01 ~scenario:"gen8-sha256"
       ~expected:Envelope.Accept ~source:sha256_only_source
@@ -292,8 +282,8 @@ let suite =
          >:: test_cli_compile_sha256_matches_compile_source;
          "library compile_source of sha256 retires"
          >:: test_library_compile_source_sha256;
-         "Canonical_v2.flagship / Flagship_envelope are not the owner"
-         >:: test_flagship_is_not_compile_owner;
+         "Flagship_envelope refuses the non-canonical source"
+         >:: test_envelope_refuses_noncanonical_source;
          "GEN-7 purpose certifying + accept retires via library"
          >:: test_gen7_certifying_accept_still_compiles;
          "malformed CLI source exit <> 0 and publishes no UPLC"
