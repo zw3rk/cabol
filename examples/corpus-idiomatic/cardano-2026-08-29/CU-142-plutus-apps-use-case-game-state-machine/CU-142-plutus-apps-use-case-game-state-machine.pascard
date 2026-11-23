@@ -120,19 +120,26 @@
 *)
 
 program PlutusAppsUseCaseGameStateMachine;
-params Context
-type GameDatum record
-  secret_hash: PaymentKeyHash;
-end;
-type GameInput = (MintToken, Guess);
-begin
-  case Context.Redeemer of
-  MintToken: begin
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  GameDatum = record
+    secret_hash: Bytes;
   end;
-  Guess: begin
-    require Context.Redeemer.Sha256(Datum.secret_hash);
-    accept
-  end
-  end
+var
+  Spend: PlutusV3.SpendingScript;
+  D: GameDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as GameDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1 (guess: Bytes):
+      require(Sha256Of(ctx.TxInfo, guess, D.secret_hash));
+      accept;
+  end;
 end.

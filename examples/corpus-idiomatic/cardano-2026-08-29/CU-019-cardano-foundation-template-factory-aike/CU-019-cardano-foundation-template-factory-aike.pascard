@@ -35,11 +35,16 @@
     reviewer: queued *)
 
 program CardanoFoundationTemplateFactory;
-params Context
-purpose spending
-const owner: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  owner: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+var
+  SpendScript: PlutusV3.SpendingScript;
 begin
-  require Context.Tx.SignedBy(owner);
-  require Context.Tx.MintsExactlyOne();
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, owner));
   accept
 end.

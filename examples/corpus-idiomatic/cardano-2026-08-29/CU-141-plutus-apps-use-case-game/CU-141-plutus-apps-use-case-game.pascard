@@ -62,11 +62,21 @@
 *)
 
 program PlutusAppsUseCaseGame;
-params Context
-type GameDatum record
-  secret_hash: PaymentKeyHash;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  GameDatum = record
+    secret_hash: Bytes;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: GameDatum;
 begin
-  require Context.Redeemer.Sha256(Datum.secret_hash);
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as GameDatum;
+  require(Sha256Of(ctx.TxInfo, ctx.Redeemer, D.secret_hash));
   accept
 end.

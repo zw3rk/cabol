@@ -59,26 +59,32 @@
     reviewer: queued *)
 
 program CardanoFoundationTemplateHtlcScalus;
-params Context
-purpose spending
-type HtlcDatum record
-  committer: PaymentKeyHash;
-  receiver: PaymentKeyHash;
-  image: PaymentKeyHash;
-  timeout: Integer;
-end;
-type HtlcAction = (Timeout, Reveal);
-begin
-  case Context.Redeemer of
-  Timeout: begin
-    require Context.Validity.StartsAtOrAfter(Datum.timeout);
-    require Context.Tx.SignedBy(Datum.committer);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  HtlcDatum = record
+    committer: PaymentKeyHash;
+    receiver: PaymentKeyHash;
+    image: Bytes;
+    timeout: Integer;
   end;
-  Reveal: begin
-    require Context.Tx.SignedBy(Datum.receiver);
-    require Context.Redeemer.Sha256(Datum.image);
-    accept
-  end
-  end
+var
+  Spend: PlutusV3.SpendingScript;
+  D: HtlcDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as HtlcDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.timeout));
+      require(SignedBy(ctx.TxInfo, D.committer));
+      accept;
+    constr 1 (preimage: Bytes):
+      require(SignedBy(ctx.TxInfo, D.receiver));
+      require(Sha256Of(ctx.TxInfo, preimage, D.image));
+      accept;
+  end;
 end.

@@ -57,31 +57,36 @@
 *)
 
 program CardanoFoundationTemplateLotteryScal;
-params Context
-type LotteryDatum record
-  player_one_secret: PaymentKeyHash;
-  player_two_secret: PaymentKeyHash;
-  reveal_deadline: Integer;
-end;
-type LotteryAction = (RevealPlayerOne, RevealPlayerTwo, Lose, Timeout);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  LotteryDatum = record
+    player_one_secret: Bytes;
+    player_two_secret: Bytes;
+    reveal_deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: LotteryDatum;
 begin
-  case Context.Redeemer of
-  RevealPlayerOne: begin
-    require Context.Redeemer.Sha256(Datum.player_one_secret);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as LotteryDatum;
+  case ctx.Redeemer of
+    constr 0 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_one_secret));
+      accept;
+    constr 1 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_two_secret));
+      accept;
+    constr 2 (preimage: Bytes, winner_idx: Integer):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_two_secret));
+      accept;
+    constr 3 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_one_secret));
+      require(StartsAfter(ctx.TxInfo.Validity, D.reveal_deadline));
+      accept;
   end;
-  RevealPlayerTwo: begin
-    require Context.Redeemer.Sha256(Datum.player_two_secret);
-    accept
-  end;
-  Lose: begin
-    require Context.Redeemer.Sha256(Datum.player_two_secret);
-    accept
-  end;
-  Timeout: begin
-    require Context.Redeemer.Sha256(Datum.player_one_secret);
-    require Context.Validity.StartsAfter(Datum.reveal_deadline);
-    accept
-  end
-  end
 end.
