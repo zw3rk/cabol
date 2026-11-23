@@ -7,8 +7,8 @@
 / license: MIT
 / purpose: minting/spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-27
-/ lane: w3-cu-0051-karda
+/ date: 2026-11-22
+/ lane: l90-r18-cu-051-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
 / ENCOINS core (encryptedcoins/encoins-core-aiken, validators/encoins.ak),
@@ -78,44 +78,68 @@
 / (encoins.ak:120), the datum-less ledger state the spend endpoint
 / ignores.
 
-/ Posture (KRD-17): the whole policy is inexpressible and no entry is
-/ stated or exported. The mint endpoint has no locked statement: the
-/ frozen extension list is exactly module, imports:, constrType, cast,
-/ spendingValidator and exportValidator (KRD-15(2)), and registering a
-/ spendingValidator would swap the purpose the source declares - the
-/ recorded CU-084/CU-201 disposition. The spend endpoint's purpose is
-/ expressible in principle, but its datum is the source's Void, a
-/ no-constructor type with no attested constrType spelling (every
-/ locked datum module declares named fields; KRD-14, KRD-15(3)), and
-/ its sole check needs the TxInfo redeemers view, ScriptPurpose value
-/ construction of Mint(policyId), and a dict has_key operation, all
-/ outside the sanctioned surface (KRD-15(6); the CU-084
-/ ScriptPurpose-construction gap). So no entry is stated or exported
-/ for it either.
-
-/ No surrogate stands in any leg's place (the CU-201 rule): every leg
-/ depends on mint inspection, Value algebra (merge, negate,
-/ from_lovelace, lovelace_of, flatten, policies, tokens, add), redeemer
-/ access - the redeemer never reaches a locked policy (KRD-15(4)) - or
-/ the crypto and hash primitives verify_ed25519_signature, sha2_256 and
-/ serialise_data, none of which the locked surface sanctions. No
-/ fragment is extracted: unlike the CU-084 library function whose
-/ amounts arrived as a source-faithful parameter, every quantity here
-/ is read from the transaction's mint field or the redeemer, so a
-/ standalone restatement would be decoration. The source carries no
-/ validity-range leg, so no time fence is mapped (KRD-16 n/a).
+/ Mapping (lane 90 r18): the mint endpoint (the file's primary
+/ policy) now has a locked host -- anyValidator with the Minting
+/ purpose cast (the R3-MK combinator wave retired the KRD-15(2)
+/ blocker), and the own policy id derives from the ScriptInfo
+/ (m`currencySymbol, FAM-2). Its legs are stated as code as far as
+/ the locked views reach; the checker stops at the first whole-map
+/ view cond0 needs (KARD-E2827 below), and no weaker surrogate is
+/ written in its place.
+/ cond0 (encoins.ak:84-85) as code: the tokens minted under the own
+/ symbol equal exactly the redeemer's inputs list, and the
+/ transaction mints under exactly this one policy. The whole-mint
+/ map read it needs is unsanctioned; the per-name scalar views and
+/ censuses cannot state the list equality without the redeemer side,
+/ and the redeemer never reaches a locked policy (KRD-15(4)).
+/ cond1-cond7 as contract, not code: cond1 needs the crypto and
+/ hash primitives verify_ed25519_signature, sha2_256 and
+/ serialise_data, none of which the locked surface sanctions (the
+/ KARD-E2905 class); cond2-cond6 need Value algebra (merge, negate,
+/ from_lovelace, lovelace_of, flatten, policies, tokens, add),
+/ reference-input value probes and whole-Address comparison;
+/ cond7 needs per-asset quantity enumeration. No fragment is
+/ extracted: unlike the CU-084 library function whose amounts
+/ arrived as a source-faithful parameter, every quantity here is
+/ read from the transaction's mint field or the redeemer, so a
+/ standalone restatement would be decoration (the CU-201 rule). The
+/ source carries no validity-range leg, so no time fence is mapped
+/ (KRD-16 n/a).
+/ Spend endpoint (ledgerValidatorCheck, encoins.ak:172-184) as
+/ contract, not code: its datum is the source's Void, a
+/ no-constructor type with no attested constrType spelling
+/ (KRD-14, KRD-15(3)), and its sole check needs the TxInfo
+/ redeemers view, ScriptPurpose value construction of
+/ Mint(policyId), and a dict has_key operation, all outside the
+/ sanctioned surface (KRD-15(6); the CU-084
+/ ScriptPurpose-construction gap). No entry is stated for it.
 
 / Validator parameters (KRD-19(3)): the mint endpoint's beacon (a
 / Value) and verifierPKH (a ByteArray identity) and the spend
-/ endpoint's policyId have no locked construct - no Value spelling and
-/ no frozen byte-array or key-hash literal (KRD-12) - and their only
-/ consumers sit in the inexpressible legs. There is no datum module
-/ here to relocate them into, so they are recorded gaps - not
-/ relocated and not left unresolved symbols (the CU-048 disposition).
+/ endpoint's policyId are recorded gaps - no Value spelling and no
+/ frozen byte-array literal; the FAM-2 0x key-hash spelling covers
+/ 28-byte key hashes, not this 32-byte ed25519 verification key -
+/ and their only consumers sit in the refused legs. There is no
+/ datum module here to relocate them into, so they are recorded,
+/ not relocated and not left unresolved symbols (the CU-048
+/ disposition).
 
-/ Net acceptance relation against the source (KRD-17): strictly
-/ stronger, vacuously. This artifact registers no entry and admits no
-/ transaction, so its stated acceptance set is empty - a strict subset
-/ of the source's, which admits the wallet- and ledger-mode mint/spend
-/ pairs meeting the seven conditions and the redeemers gate. It accepts
-/ nothing the source accepts and nothing the source rejects.
+/ Posture and net acceptance relation (lane 90 r18): the checker
+/ refuses this module, so the artifact states no on-chain entry and
+/ authorizes no transaction; the recorded gap stays a gap. The
+/ source's wallet- and ledger-mode mint/spend pairs meeting the
+/ seven conditions and the redeemers gate are absent here. The
+/ artifact is strictly stronger than the source (it accepts
+/ nothing), never weaker.
+imports:`PlutusV3;
+encoinMint:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  minted: ctx`tx`mint;
+  cond0_ok: minted = redeemer_inputs_single_policy;
+  ok: cond0_ok;
+  require["encoins mint: cond0"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[encoinMint];
+PlutusV3.exportValidator[`compiledValidator;encoinMint];

@@ -1,0 +1,800 @@
+(* ADDENDUM 6(5) (user decision 2026-11-17): CardaLog range restriction
+   on the locked route. Every head variable outside an In-declared
+   head position must be bound by a positive body literal in the same
+   clause; otherwise the checker refuses the clause with the deliberate
+   `CLOG-E3103` diagnostic naming the variable and the clause at the
+   variable. In-declared head positions are caller-supplied (every call
+   site must pass a bound value there: `CLOG-E3009` refuses `_` and
+   unbound actuals), so the body need not produce them. Entry clauses
+   are exempt (their head is bound by the script context). *)
+
+open OUnit2
+
+module LS = Cabol_cardalog.Locked_surface
+module LC = Cabol_cardalog.Locked_core
+
+let skeleton entry =
+  Printf.sprintf
+    {|
+:- module(range_test, [%s]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(%s).
+|}
+    entry entry
+
+let check_ok source =
+  match LS.check_program ~filename:"range.clog" source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure ("expected check acceptance: " ^ LS.format_error error)
+
+let check_refusal source =
+  match LS.check_program ~filename:"range.clog" source with
+  | Ok _ -> assert_failure "expected check refusal, got acceptance"
+  | Error error -> error
+
+let contains haystack needle =
+  let n = String.length needle in
+  let h = String.length haystack in
+  let rec loop i =
+    if i + n > h then false
+    else if String.sub haystack i n = needle then true
+    else loop (i + 1)
+  in
+  n > 0 && loop 0
+
+(* A refusal with an exact code naming the variable and the `name/arity`
+   clause (for non-range codes like the aggregate-freshness `CLOG-E3019`). *)
+let expect_code_refusal ~code ?suggest ?clause ~var source =
+  let error = check_refusal source in
+  assert_equal ~msg:"refusal code" code error.LC.code;
+  let text = LS.format_error error in
+  assert_bool
+    (Printf.sprintf "message names variable %s: %s" var text)
+    (contains text ("`" ^ var ^ "`"));
+  (match clause with
+  | None -> ()
+  | Some clause ->
+      assert_bool
+        (Printf.sprintf "message names clause %s: %s" clause text)
+        (contains text clause));
+  (match suggest with
+  | None -> ()
+  | Some hint ->
+      assert_bool
+        (Printf.sprintf "message suggests fix: %s" text)
+        (contains text hint))
+
+(* The refusal is `CLOG-E3103` naming the variable and the `name/arity`
+   clause; the rendered diagnostic carries the variable's `line:col`. *)
+let expect_range_refusal ?suggest ~var ~clause source =
+  expect_code_refusal ~code:"CLOG-E3103" ?suggest ~var ~clause source
+
+let go_count body =
+  Printf.sprintf
+    "\ngo(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n    %s.\n" body
+
+module LL = Cabol_cardalog.Locked_lower
+
+(* F17 (lane 94 r17, review r16): the r16 positional `CLOG-E3009` refusal
+   is deleted, so the checker admits the forward alias-before-consumer
+   order and a free caller refuses at lowering with located `CLOG-E3103`
+   at the `=` goal's span, exactly like main. Pin the code, a stable
+   message fragment, and the exact `=` span at default and -O1. (The
+   message names a freshened binder, so no variable is pinned.) *)
+let expect_lower_equal_refusal ~line ~col ~end_col source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s message fragment: %s" level text)
+            (contains text "is not bound before this goal");
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* A single-clause helper whose Out head variable occurs nowhere in the
+   body (review r9 `unbound_head.clog`, accepted by main). *)
+let test_unbound_single_out _ =
+  expect_range_refusal ~var:"X" ~clause:"h/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/2).
+:- argument(h/2, 1, payment_key_hash, out).
+:- argument(h/2, 2, integer, out).
+:- determinism(h/2, nondet).
+h(P, X) :- tx_output(P, _).
+|}
+    ^ go_count "count(h(_, _), N), N >= 1")
+
+(* F11: a head variable bound in one clause and unbound in another. The
+   walk-less clause refuses at the checker (main lowers it to a per-path
+   count; HEAD used to refuse at lowering with a freshened name). *)
+let test_unbound_nowalk _ =
+  expect_range_refusal ~var:"_X" ~clause:"hu/1"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(hu/1).
+:- argument(hu/1, 1, token_name, out).
+:- determinism(hu/1, nondet).
+hu(T) :- tx_output_value(_, _, T, _).
+hu(_X) :- 1 >= 0.
+|}
+    ^ go_count "count(hu(_), N), N >= 1")
+
+(* F11 walk variant: the unbound clause walks a relation that never
+   binds the head variable. *)
+let test_unbound_walk _ =
+  expect_range_refusal ~var:"_X" ~clause:"hu/1"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(hu/1).
+:- argument(hu/1, 1, token_name, out).
+:- determinism(hu/1, nondet).
+hu(T) :- tx_output_value(_, _, T, _).
+hu(_X) :- tx_output(_, _).
+|}
+    ^ go_count "count(hu(_), N), N >= 1")
+
+(* The rule applies uniformly, not only inside count/sum: the same
+   helper called directly in the entry body refuses too (it compiled
+   before the rule). *)
+let test_unbound_direct_call _ =
+  expect_range_refusal ~var:"_X" ~clause:"hu/1"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(hu/1).
+:- argument(hu/1, 1, token_name, out).
+:- determinism(hu/1, nondet).
+hu(T) :- tx_output_value(_, _, T, _).
+hu(_X) :- 1 >= 0.
+go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- hu(_), 1 >= 0.
+|})
+
+(* A comparison binds nothing: `h(X) :- X >= 1` refuses with the named
+   checker diagnostic (before the rule it refused at lowering with a
+   freshened-variable artifact message). *)
+let test_comparison_binds_nothing _ =
+  expect_range_refusal ~var:"X" ~clause:"h/1"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, integer, out).
+:- determinism(h/1, nondet).
+h(X) :- X >= 1.
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* Like E2007 on the scheduled path, a bare `_` head is a head variable
+   too: `h(_) :- ...` refuses. *)
+let test_anonymous_head_refused _ =
+  expect_range_refusal ~var:"_" ~clause:"h/1"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(_) :- tx_output(P, _).
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* Precision controls: bound helpers keep compiling. *)
+
+(* The bound clause of the F11 pair, alone, is fine. *)
+let test_bound_clause_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(hu/1).
+:- argument(hu/1, 1, token_name, out).
+:- determinism(hu/1, nondet).
+hu(T) :- tx_output_value(_, _, T, _).
+|}
+    ^ go_count "count(hu(_), N), N >= 1")
+
+let test_bound_helper_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(paid/1).
+:- argument(paid/1, 1, payment_key_hash, out).
+:- determinism(paid/1, nondet).
+paid(P) :- tx_output(P, _).
+|}
+    ^ go_count "count(paid(P), N), N >= 0")
+
+(* In-declared head positions are caller-supplied: the TxInfo-threading
+   idiom keeps compiling (`has_signer`, `unsigned_output`). The entry
+   head binds TxInfo, which the caller passes down (an unbound In
+   actual is refused at the call site: CLOG-E3009). *)
+let go_count_txinfo body =
+  Printf.sprintf
+    "\ngo(script_context(TxInfo, _Redeemer, _)) :-\n    %s.\n" body
+
+let test_in_threading_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(has_signer/1).
+:- argument(has_signer/1, 1, tx_info, in).
+:- determinism(has_signer/1, semidet).
+has_signer(TxInfo) :-
+    tx_signer(TxInfo, _Who).
+|}
+    ^ go_count_txinfo "count(has_signer(TxInfo), N), N >= 0")
+
+let test_negation_threading_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(unsigned_output/2).
+:- argument(unsigned_output/2, 1, tx_info, in).
+:- argument(unsigned_output/2, 2, integer, out).
+:- determinism(unsigned_output/2, nondet).
+unsigned_output(Tx, Amt) :-
+    tx_output(Pkh, Amt),
+    not(tx_signer(Tx, Pkh)).
+|}
+    ^ go_count_txinfo "count(unsigned_output(TxInfo, Amt), N), N >= 0")
+
+(* An aggregate's result binds outward: the helper produces its Out
+   head variable via `count` and the entry consumes it directly
+   (aggregating *over* an aggregate-defined helper stays refused:
+   CLOG-E3021, CLG-11). *)
+let test_aggregate_binds_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(n_outputs/1).
+:- argument(n_outputs/1, 1, integer, out).
+:- determinism(n_outputs/1, det).
+n_outputs(N) :-
+    count(tx_output(Pkh, Amt), N).
+go(script_context(_TxInfo, _Redeemer, _)) :-
+    n_outputs(N), N >= 0.
+|})
+
+(* N-G (review r9): a clause head with an integer literal is accepted
+   (main refuses it); the value is exact on chain. *)
+let test_literal_head_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/2).
+:- argument(h/2, 1, payment_key_hash, out).
+:- argument(h/2, 2, integer, out).
+:- determinism(h/2, nondet).
+h(P, 1) :- tx_output(P, _).
+h(P, A) :- tx_output(P, A), A >= 7.
+|}
+    ^ go_count "count(h(_, _), N), N >= 1")
+
+(* A two-clause union whose every clause binds keeps compiling. *)
+let test_union_bound_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(pm/1).
+:- argument(pm/1, 1, payment_key_hash, out).
+:- determinism(pm/1, nondet).
+pm(P) :- tx_output(P, _).
+pm(P) :- tx_input_value(P, _, _, _).
+|}
+    ^ go_count "count(pm(_), N), N >= 1")
+
+(* G6 (lane 91, merged r13): `=` binds a free side against a bound
+   variable, so it produces the head variable: `h(X)` with
+   `X = P` after `tx_output(P, _)` is range-restricted. *)
+let test_equal_binds_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(X) :- tx_output(P, _), X = P.
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* `X = Y` with neither side produced binds nothing for the range
+   walk (the checker pins Y's type from X's declaration, but no body
+   literal produces a value), so the head variable still refuses
+   `CLOG-E3103` with the bind-suggestion. *)
+let test_equal_both_free_refused _ =
+  expect_range_refusal ~var:"X" ~clause:"h/1"
+    ~suggest:"bind the variable with a positive body literal"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(X) :- tx_output(P, _), X = Y.
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* F13 (review r12, lane 94 r14): `=` grounds an Out head variable
+   against an In-declared head variable, which is bound at clause
+   entry (every call site must pass a bound value: `CLOG-E3009`
+   refuses `_` and unbound actuals). `alias(N, M) :- M = N.` with `N`
+   In compiles on HEAD as it does on main; the r13 `X = Y`
+   both-free refusal is unchanged. *)
+let in_alias_ok clause =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, in).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+|}
+    ^ clause ^ "\n"
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* p09: the In variable grounds the Out variable on the right. *)
+let test_in_head_alias_right_ok _ =
+  in_alias_ok "alias(N, M) :- M = N."
+
+(* p10: sides swapped — the In variable grounds on the left. *)
+let test_in_head_alias_left_ok _ =
+  in_alias_ok "alias(N, M) :- N = M."
+
+(* p20: the In variable grounds through a chain local. *)
+let test_in_head_alias_chain_ok _ =
+  in_alias_ok "alias(N, M) :- K = N, M = K."
+
+(* p15: the produced variable is tested afterwards. *)
+let test_in_head_alias_use_ok _ =
+  in_alias_ok "alias(N, M) :- M = N, M >= 0."
+
+(* F14 (review r13, lane 94 r15): anonymous `_` occurrences are each a
+   DISTINCT variable. An anonymous In occurrence never excuses a
+   distinct anonymous Out occurrence: `alias(_, _) :- 1 = 1.` refuses,
+   naming the Out `_` (main accepts it; the rule in USAGE.md and the
+   `test_anonymous_head_refused` cell above require the refusal). *)
+let test_anon_in_never_excuses_out _ =
+  expect_range_refusal ~var:"_" ~clause:"alias/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, in).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(_, _) :- 1 = 1.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F14: the named-In twin of the same clause keeps its refusal for the
+   Out `_` (HEAD already refused it before r15; main accepts). *)
+let test_named_in_out_anon_refused _ =
+  expect_range_refusal ~var:"_" ~clause:"alias/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, in).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(N, _) :- N = 5.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F14 compound: `_` inside an In-declared compound head pattern is
+   still anonymous, so `extract(tx_out_ref(_, I), _) :- I = 0.` refuses
+   for the Out `_` (main accepts through the same leak). *)
+let test_anon_in_compound_refused _ =
+  expect_range_refusal ~var:"_" ~clause:"extract/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(extract/2).
+:- argument(extract/2, 1, tx_out_ref, in).
+:- argument(extract/2, 2, integer, out).
+:- determinism(extract/2, semidet).
+extract(tx_out_ref(_, I), _) :- I = 0.
+go(script_context(Tx, R, spending_script(Ref, Datum))) :- extract(Ref, _).
+|})
+
+(* F14 control: named-variable sharing and compound input destructuring
+   are kept. The named In head variable grounds the Out head variable
+   through `=` (F13), and `_` nested in In patterns binds nothing but
+   needs nothing. *)
+let test_named_compound_destructuring_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(extract/2).
+:- argument(extract/2, 1, tx_out_ref, in).
+:- argument(extract/2, 2, integer, out).
+:- determinism(extract/2, semidet).
+extract(tx_out_ref(H, I), O) :- I = 0, O = I.
+go(script_context(Tx, R, spending_script(Ref, Datum))) :- extract(Ref, O), O >= 0.
+|})
+
+(* F14 control: `_` nested in In compound patterns keeps compiling
+   when every Out head variable is otherwise grounded. *)
+let test_nested_anon_in_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(deep/2).
+:- argument(deep/2, 1, script_context, in).
+:- argument(deep/2, 2, integer, out).
+:- determinism(deep/2, det).
+deep(script_context(_, _, spending_script(_, _)), O) :- O = 0.
+go(Ctx) :- deep(Ctx, O), O >= 0.
+|})
+
+(* F14 control: an In variable repeated in two head positions shares
+   one caller-supplied value, so the Out occurrence needs no producer. *)
+let test_in_repeated_head_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(dup/2).
+:- argument(dup/2, 1, integer, in).
+:- argument(dup/2, 2, integer, out).
+:- determinism(dup/2, semidet).
+dup(N, N) :- 1 = 1.
+|}
+    ^ go_count "tx_output(_, A), dup(A, B), B >= 5")
+
+(* F15 (review r13, lane 94 r15): grounding through `=` is a fixpoint
+   over all positive equalities, independent of goal order. The
+   forward chain `M = N, N = 5` grounds exactly like `N = 5, M = N`
+   (main compiles both with the same values). *)
+let test_forward_chain_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, out).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(N, M) :- M = N, N = 5.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F15: a pure free/free alias cycle has no ground root, so it still
+   produces nothing (`CLOG-E3103` with the bind suggestion). *)
+let test_pure_cycle_refused _ =
+  expect_range_refusal ~var:"N" ~clause:"alias/2"
+    ~suggest:"bind the variable with a positive body literal"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(alias/2).
+:- argument(alias/2, 1, integer, out).
+:- argument(alias/2, 2, integer, out).
+:- determinism(alias/2, semidet).
+alias(N, M) :- M = K, K = N.
+|}
+    ^ go_count "tx_output(_, A), alias(A, B), B >= 1")
+
+(* F15: an `=` goal before its producer grounds through the later call
+   (p08 shape; main REFUSES it at lowering with `CLOG-E3103`, review r15
+   N2 — the checker admits it, so a free caller refuses at the `=`
+   while a bound caller grounds through). The class `{X, P}` reaches
+   the `tx_output` producer regardless of order. *)
+let test_equal_before_producer_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, payment_key_hash, out).
+:- determinism(h/1, nondet).
+h(X) :- X = P, tx_output(P, _).
+|}
+    ^ go_count "count(h(_), N), N >= 1")
+
+(* F15 boundary: the aggregate-first order grounds the head variable
+   through the aggregate result. The equality-first order stays
+   `CLOG-E3019`: the aggregate result must be fresh (CLG-11/LD-D3), a
+   deliberate rule independent of range. *)
+let test_aggregate_root_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, integer, out).
+:- determinism(h/1, nondet).
+h(X) :- count(tx_output(P, A), C), X = C.
+go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 1.
+|})
+
+let test_aggregate_root_eqfirst_refused _ =
+  expect_code_refusal ~code:"CLOG-E3019" ~var:"C"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(h/1).
+:- argument(h/1, 1, integer, out).
+:- determinism(h/1, nondet).
+h(X) :- X = C, count(tx_output(P, A), C).
+go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- h(N), N >= 1.
+|})
+
+(* F17 (lane 94 r17, review r16): the r16 positional `CLOG-E3009`
+   refusal is deleted — it fired for bound callers too. The forward
+   alias-before-consumer order still refuses for a free caller, at
+   lowering with located `CLOG-E3103` at the `=` span, exactly like main
+   (the r16 alias-arm removal stays, so a both-free `=` refuses here);
+   a bound caller compiles (see the `*_bound` value matrices in
+   test_locked_count_distinct.ml). The reordered twin (producer first)
+   stays accepted — see the `*_rev_ok` cells below. *)
+let test_signer_fwd_refused _ =
+  expect_lower_equal_refusal ~line:18 ~col:16 ~end_col:21
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/3).
+:- argument(p/3, 1, tx_info, in).
+:- argument(p/3, 2, payment_key_hash, out).
+:- argument(p/3, 3, integer, out).
+:- determinism(p/3, nondet).
+p(Tx, M, N) :- M = K, count(q(K, _), N), tx_signer(Tx, K).
+|}
+    ^ go_count "p(Tx, _, N), N >= 2")
+
+let test_signer_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/3).
+:- argument(p/3, 1, tx_info, in).
+:- argument(p/3, 2, payment_key_hash, out).
+:- argument(p/3, 3, integer, out).
+:- determinism(p/3, nondet).
+p(Tx, M, N) :- tx_signer(Tx, K), M = K, count(q(K, _), N).
+|}
+    ^ go_count "p(Tx, _, N), N >= 2")
+
+(* F17 count/sum twins: the forward alias-before-aggregate order refuses
+   for a free caller with `CLOG-E3103` at the `=` span; the
+   producer-first order is accepted. *)
+let test_count_group_fwd_refused _ =
+  expect_lower_equal_refusal ~line:17 ~col:12 ~end_col:17
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).
+|}
+    ^ go_count "p(_, N), N >= 2")
+
+let test_count_group_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- tx_output(K, _), M = K, count(q(K, _), N).
+|}
+    ^ go_count "p(_, N), N >= 2")
+
+let test_sum_group_fwd_refused _ =
+  expect_lower_equal_refusal ~line:17 ~col:12 ~end_col:17
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- M = K, sum(q(K, A), A, N), tx_output(K, _).
+|}
+    ^ go_count "p(_, N), N >= 11")
+
+let test_sum_group_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- tx_output(K, _), M = K, sum(q(K, A), A, N).
+|}
+    ^ go_count "p(_, N), N >= 11")
+
+(* F17 negation twins: the alias-before-negation order refuses for a
+   free caller with `CLOG-E3103` at the `=` span; the producer-first
+   order is accepted. *)
+let test_neg_fwd_refused _ =
+  expect_lower_equal_refusal ~line:15 ~col:9 ~end_col:14
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, out).
+:- determinism(p/1, nondet).
+p(M) :- M = K, not(bad(K)), tx_output(K, _).
+|}
+    ^ go_count "p(_)")
+
+let test_neg_rev_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, out).
+:- determinism(p/1, nondet).
+p(M) :- tx_output(K, _), M = K, not(bad(K)).
+|}
+    ^ go_count "p(_)")
+
+(* F16 guards: a grouping variable with no earlier `=` alias is a fresh
+   enumeration the aggregate ranges over correctly, so the producer may
+   follow; an `=` after the aggregate is the p08 pattern (the checker
+   admits, a free caller refuses at the `=`). *)
+let test_count_fresh_enum_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, integer, out).
+:- determinism(p/1, nondet).
+p(N) :- count(q(K, _), N), tx_output(K, _).
+|}
+    ^ go_count "p(N), N >= 2")
+
+let test_count_alias_after_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- count(q(K, _), N), M = K, tx_output(K, _).
+|}
+    ^ go_count "p(_, N), N >= 2")
+
+(* F12 (user decision 6(6)): the bodyless-equality suggestion now
+   compiles as suggested — the `=` goal it names shipped with lane 91.
+   This is the `r3_repeat` shape with the suggestion applied: the
+   `same(Y, W)` call becomes `Y = W` at the call site. *)
+let test_equal_suggestion_compiles _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/1).
+:- argument(q/1, 1, integer, out).
+:- determinism(q/1, nondet).
+:- predicate(p/2).
+:- argument(p/2, 1, integer, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+q(1).
+q(2).
+p(Y, W) :- q(Y), Y = W, q(W).
+|}
+    ^ go_count "count(p(_, _), N), N >= 2, N <= 2")
+
+(* Ground facts are facts (`CLOG-E3011` territory), not range errors. *)
+let test_ground_fact_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(flag/1).
+:- argument(flag/1, 1, integer, out).
+:- determinism(flag/1, det).
+flag(1).
+|}
+    ^ go_count "count(flag(_), N), N >= 1")
+
+let suite =
+  "locked-range" >::: [
+      "unbound single Out" >:: test_unbound_single_out;
+      "unbound nowalk" >:: test_unbound_nowalk;
+      "unbound walk" >:: test_unbound_walk;
+      "unbound direct call" >:: test_unbound_direct_call;
+      "comparison binds nothing" >:: test_comparison_binds_nothing;
+      "anonymous head refused" >:: test_anonymous_head_refused;
+      "bound clause ok" >:: test_bound_clause_ok;
+      "bound helper ok" >:: test_bound_helper_ok;
+      "in threading ok" >:: test_in_threading_ok;
+      "negation threading ok" >:: test_negation_threading_ok;
+      "aggregate binds ok" >:: test_aggregate_binds_ok;
+      "equal binds ok" >:: test_equal_binds_ok;
+      "equal both free refused" >:: test_equal_both_free_refused;
+      "in head alias right ok" >:: test_in_head_alias_right_ok;
+      "in head alias left ok" >:: test_in_head_alias_left_ok;
+      "in head alias chain ok" >:: test_in_head_alias_chain_ok;
+      "in head alias use ok" >:: test_in_head_alias_use_ok;
+      "equal suggestion compiles" >:: test_equal_suggestion_compiles;
+      "anon in never excuses out" >:: test_anon_in_never_excuses_out;
+      "named in out anon refused" >:: test_named_in_out_anon_refused;
+      "anon in compound refused" >:: test_anon_in_compound_refused;
+      "named compound destructuring ok" >:: test_named_compound_destructuring_ok;
+      "nested anon in ok" >:: test_nested_anon_in_ok;
+      "in repeated head ok" >:: test_in_repeated_head_ok;
+      "forward chain ok" >:: test_forward_chain_ok;
+      "pure cycle refused" >:: test_pure_cycle_refused;
+      "equal before producer ok" >:: test_equal_before_producer_ok;
+      "aggregate root ok" >:: test_aggregate_root_ok;
+      "aggregate root eqfirst refused" >:: test_aggregate_root_eqfirst_refused;
+      "signer fwd refused" >:: test_signer_fwd_refused;
+      "signer rev ok" >:: test_signer_rev_ok;
+      "count group fwd refused" >:: test_count_group_fwd_refused;
+      "count group rev ok" >:: test_count_group_rev_ok;
+      "sum group fwd refused" >:: test_sum_group_fwd_refused;
+      "sum group rev ok" >:: test_sum_group_rev_ok;
+      "neg fwd refused" >:: test_neg_fwd_refused;
+      "neg rev ok" >:: test_neg_rev_ok;
+      "count fresh enum ok" >:: test_count_fresh_enum_ok;
+      "count alias after ok" >:: test_count_alias_after_ok;
+      "literal head ok" >:: test_literal_head_ok;
+      "union bound ok" >:: test_union_bound_ok;
+      "ground fact ok" >:: test_ground_fact_ok;
+    ]
+
+let () = run_test_tt_main suite

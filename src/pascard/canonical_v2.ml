@@ -1472,6 +1472,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~index ~element:F.Datum_bytes
            ~site:(case_site ~tag ~role:"signer.redeemer" index_span)
            ~reject:"pascard: redeemer signer unreadable"
+           ~d2_checks:false
            ~body:(fun pkh_var ->
              E.signer_present_bound ~bounds:E.bounds
                ~overflow_site:(case_site ~tag ~role:"signer.overflow" span)
@@ -1487,6 +1488,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~index ~element:F.Datum_int
            ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
            ~reject:"pascard: redeemer deadline unreadable"
+           ~d2_checks:false
            ~body:(fun deadline_var ->
              F.validity_starts_at_or_after_bound ~scope ~context_var
                ~deadline_var
@@ -1500,6 +1502,7 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~index ~element:F.Datum_int
            ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
            ~reject:"pascard: redeemer deadline unreadable"
+           ~d2_checks:false
            ~body:(fun deadline_var ->
              F.validity_starts_after_bound ~scope ~context_var ~deadline_var
                ~site:(case_site ~tag ~role:"validity" use_span)
@@ -1539,12 +1542,14 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
              (case_site ~tag ~role:"paid.beneficiary.redeemer"
                 beneficiary_span)
            ~reject:"pascard: paid beneficiary unreadable"
+           ~d2_checks:false
            ~body:(fun paid_var ->
              F.with_redeemer_field ~purpose ~scope
                ~context_var ~index:minimum_index ~element:F.Datum_int
                ~site:
                  (case_site ~tag ~role:"paid.minimum.redeemer" minimum_span)
                ~reject:"pascard: paid minimum unreadable"
+               ~d2_checks:false
                ~body:(fun min_var ->
                  E.bounded_value_paid_to_at_least_bound ~bounds:E.bounds ~scope
                    ~context_var ~beneficiary_var:paid_var ~minimum_var:min_var
@@ -1863,6 +1868,7 @@ let build_flat_signer_fragment ~scope ~context_var ~records
              ~index ~element:F.Datum_bytes
              ~site:(flat_site "signer.redeemer")
              ~reject:"pascard: redeemer signer unreadable"
+             ~d2_checks:false
              ~body:(fun pkh_var ->
                E.signer_present_bound ~bounds:E.bounds
                  ~overflow_site:(flat_site "signer.overflow")

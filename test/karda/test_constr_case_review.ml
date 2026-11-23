@@ -197,19 +197,19 @@ let fc06_refund_ctx ~deadline ~lower =
     ~signatories:[ seller ] ~lower
 
 let test_strict_gt_rejects_equality _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC06 port; the retirement diagnostic
+     on the retired sample is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc06_port_base in
+   let deadline = 9_000 in
+   assert_reject ~msg:"> must reject validity.lower == deadline" arts
+     (fc06_refund_ctx ~deadline ~lower:deadline);
+   assert_accept ~msg:"> must accept deadline+1" arts
+     (fc06_refund_ctx ~deadline ~lower:(deadline + 1))
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~shape:"constr-case surface" ~path:fc06_port
       (read_file fc06_port)
-  ) else (
-
-    let arts, _ = compile_path fc06_port_base in
-    let deadline = 9_000 in
-    assert_reject ~msg:"> must reject validity.lower == deadline" arts
-      (fc06_refund_ctx ~deadline ~lower:deadline);
-    assert_accept ~msg:"> must accept deadline+1" arts
-      (fc06_refund_ctx ~deadline ~lower:(deadline + 1))
-  )
 
 
 let fc05_port_base =
@@ -217,27 +217,27 @@ let fc05_port_base =
     "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda"
 
 let test_ge_accepts_equality _ =
-  if !Surface.retirement_enabled then (
-
+  (* FAM-1 rule 4 (lane 90 r20): the forward assertions below run in both
+     states against the real locked FC05 port; the retirement diagnostic
+     on the retired sample is an additional check when the switch is ON. *)
+  (let arts, _ = compile_path fc05_port_base in
+   let ben = pkh_string "ge-ben" in
+   let cust = pkh_string "ge-cust" in
+   let datum =
+     data_constr 0
+       [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust); data_i 5000;
+         data_i 40 ]
+   in
+   assert_accept ~msg:">= accepts equality at deadline" arts
+     (ctx ~redeemer:(data_constr 0 []) ~datum
+        ~outputs:
+          [ Cabol_kernel.Sc_fixture.data_teaching_txout ~address:ben ~lovelace:40
+              () ]
+        ~signatories:[ ben ] ~lower:5000)
+  );
+  if !Surface.retirement_enabled then
     assert_retired ~shape:"constr-case surface" ~path:fc05_port
       (read_file fc05_port)
-  ) else (
-
-    let arts, _ = compile_path fc05_port_base in
-    let ben = pkh_string "ge-ben" in
-    let cust = pkh_string "ge-cust" in
-    let datum =
-      data_constr 0
-        [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust); data_i 5000;
-          data_i 40 ]
-    in
-    assert_accept ~msg:">= accepts equality at deadline" arts
-      (ctx ~redeemer:(data_constr 0 []) ~datum
-         ~outputs:
-           [ Cabol_kernel.Sc_fixture.data_teaching_txout ~address:ben ~lovelace:40
-               () ]
-         ~signatories:[ ben ] ~lower:5000)
-  )
 
 
 let test_script_argument_cannot_weaken_gt _ =
@@ -755,8 +755,38 @@ let assert_artifact_identity ~msg (a : Backend_artifacts.t)
 (* ---------- 1. strict > vs >= ---------- *)
 
 let test_rename_arm_locals_identical_bytes _ =
+  (* FAM-1 rule 4 (lane 90 r20): the forward renaming/artifact-identity
+     assertions below run in both states against the real locked FC05
+     port; the retirement diagnostics on the retired sample are
+     additional checks when the switch is ON. *)
+  (* Same synthetic path for both compiles so source_map_v3 filename/locs
+     are comparable; layout preserved via same-length token renames. *)
+  (let path = "rename-identity.karda" in
+   let original_src = read_file_base fc05_port_base in
+   let renamed_src = rename_fc05_arm_locals original_src in
+   assert_bool "rename changed the source" (original_src <> renamed_src);
+   assert_equal ~msg:"identical line count after rename" ~printer:string_of_int
+     (List.length (String.split_on_char '\n' original_src))
+     (List.length (String.split_on_char '\n' renamed_src));
+   let original =
+     match (compile_source ~path original_src).Compile.artifacts with
+     | None -> assert_failure "original FC05 must compile under synthetic path"
+     | Some a -> a
+   in
+   let renamed =
+     match (compile_source ~path renamed_src).Compile.artifacts with
+     | None ->
+         assert_failure
+           (Printf.sprintf "renamed locals must compile: %s"
+              (String.concat "; "
+                 (List.map Diagnostic.to_string
+                    (compile_source ~path renamed_src).diagnostics)))
+     | Some a -> a
+   in
+   assert_artifact_identity ~msg:"arm-local rename" original renamed
+  );
+  (* ---------- 8. negative coverage: tags / arms / fields ---------- *)
   if !Surface.retirement_enabled then (
-
     (* Same synthetic path for both compiles; layout preserved via same-length
        token renames. *)
     let path = "rename-identity.karda" in
@@ -768,37 +798,6 @@ let test_rename_arm_locals_identical_bytes _ =
       (List.length (String.split_on_char '\n' renamed_src));
     assert_retired ~shape:"constr-case surface" ~path original_src;
     assert_retired ~shape:"constr-case surface" ~path renamed_src
-
-  (* ---------- 8. negative coverage: tags / arms / fields ---------- *)
-  ) else (
-
-    (* Same synthetic path for both compiles so source_map_v3 filename/locs
-       are comparable; layout preserved via same-length token renames. *)
-    let path = "rename-identity.karda" in
-    let original_src = read_file_base fc05_port_base in
-    let renamed_src = rename_fc05_arm_locals original_src in
-    assert_bool "rename changed the source" (original_src <> renamed_src);
-    assert_equal ~msg:"identical line count after rename" ~printer:string_of_int
-      (List.length (String.split_on_char '\n' original_src))
-      (List.length (String.split_on_char '\n' renamed_src));
-    let original =
-      match (compile_source ~path original_src).Compile.artifacts with
-      | None -> assert_failure "original FC05 must compile under synthetic path"
-      | Some a -> a
-    in
-    let renamed =
-      match (compile_source ~path renamed_src).Compile.artifacts with
-      | None ->
-          assert_failure
-            (Printf.sprintf "renamed locals must compile: %s"
-               (String.concat "; "
-                  (List.map Diagnostic.to_string
-                     (compile_source ~path renamed_src).diagnostics)))
-      | Some a -> a
-    in
-    assert_artifact_identity ~msg:"arm-local rename" original renamed
-
-  (* ---------- 8. negative coverage: tags / arms / fields ---------- *)
   )
 
 

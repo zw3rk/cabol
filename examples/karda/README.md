@@ -3,13 +3,12 @@
 Array-language fixtures for the **Karda** frontend (`cabol.karda` /
 `src/karda/`). The **forward surface is the locked module form**
 (FAM-1): an `imports:` header, a policy lambda over checked values, the
-purpose combinator, and a `PlutusV3.exportValidator` entry. Until the
-parity gate flips, every other route — narrowing, constr-case,
-script-argument, vector, canonical — still compiles exactly as on main;
-the located `KARD-SURFACE-RETIRED` diagnostic naming the retired shape
-and the locked rewrite direction is prepared behind the parity switch
-(`Surface.retirement_enabled` in `src/karda/surface.ml`, still `false`),
-and no route is retired yet.
+purpose combinator, and a `PlutusV3.exportValidator` entry. Every other
+route — narrowing, constr-case, script-argument, vector, canonical — is
+retired (lane 90 r19; `Surface.retirement_enabled` in
+`src/karda/surface.ml` is `true`): a retired source refuses with the
+located `KARD-SURFACE-RETIRED` diagnostic naming the retired shape and
+the locked rewrite direction, and no artifact is written.
 
 ```karda
 / FC01 vesting claim — locked Karda module form.
@@ -54,7 +53,7 @@ exactly:
 | Datum | `Module.Type` references, arity-exact | the `Constr` tag list must match the declared module constructor exactly |
 | Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |
 | Purpose narrowing | `Spending $ CELL` / `Minting $ CELL` / `Rewarding $ CELL` / `Certifying $ CELL` / `Voting $ CELL` / `Proposing $ CELL` | keeps only that purpose (tag + txOutRef/datum for Spending; tag + currencySymbol for Minting; tag + raw subject for Rewarding/Certifying/Voting/Proposing); a foreign-purpose ScriptInfo rejects at runtime; narrowing a non-view cell is a located `KARD-E2903` |
-| Inputs walk | `tx[`inputs;`txid]` / `tx[`inputs;`index]` | the per-row spent txid bytes / output index lists in ledger walk order; a quoted 64-hex txid literal decodes like the older route (other widths refuse `KARD-E2823`); combine per-row `=` legs with `&`, count matches with `+/ int[...]` |
+| Inputs walk | `tx[`inputs;`txid]` / `tx[`inputs;`index]` | the per-row spent txid bytes / output index lists in ledger walk order; a quoted 64-hex txid literal decodes to 32 bytes (`src/karda/locked_check.ml:738-746`, lane 90 r21 probes): a 64-character non-hex string refuses `KARD-E2823` (`quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got a 64-character string that does not decode`); hex-alphabet lengths 62, 63, 65, 66 refuse `KARD-E2823` with `got N characters`; every other width denotes raw bytes, so `"abc123"` compiles as six ASCII bytes; combine per-row `=` legs with `&`, count matches with `+/ int[...]` |
 | Mint walk | `tx[`mint;`policy]` / `tx[`mint;`quantity]` | the per-row minted policy ids / quantities in ledger walk order; `LIST where MASK` keeps the masked rows (an element-wise Boolean vector); reduce with `+/` |
 | Datum casts | `M.T $ VIEW` | runs the module's (tag, arity) schema as decode steps over the view (nominal fields project by schema order); a wrong tag, wrong arity, or malformed shape rejects fail-closed at runtime; an undeclared module is a located `KARD-E2810`, an undeclared type a located `KARD-E2830` (KRD-14) |
 | Positional fields | `field[cell; n]` | positional Constr projection for per-arm subset reads (any tag, arity > n; out-of-range and non-Constr cells fault like the older route's per-field reads); the cell must be raw data — never a key list, nominal record, or unnarrowed script info (a located `KARD-E2905`); the index is a static literal 0-255 (a located `KARD-E2905` otherwise); results flow into `=`/`>=`/`in`/`sha256`/`count`/`first`/`+/` |
@@ -96,16 +95,20 @@ backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
 | `shared_paid_to.karda` | locked | paid-to fold |
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
 
-Older routes keep compiling while the parity gate is OFF, so programs
-never rewritten to the locked surface (for example the
-corpus-idiomatic karda files) stay on their older routes and compile
-as on main. The FC00–FC07 family ports, the shared
-teaching fragments, the legacy vector translations, and the
-always-accept fixtures are locked rewrites (lane 90 r2 item 4,
-verdict-preserved). When the parity switch flips, `karda compile` on a
-retired source will exit non-zero with `KARD-SURFACE-RETIRED` and write
-no artifact; until then the refusal is pinned only by the retirement
-tests with the switch armed.
+Every tracked non-`lode/` Karda source is on the locked surface (lane
+90 r2 item 4 rewrites, lane 90 r18 corpus-idiomatic rewrites). Verdict
+status as shipped: CU-129 replays the review's 40-row battery 39/40 ==
+the source verdict at default and -O1 — the 40th row,
+CORNER/own-zero-qty-foreign-name, accepts on HEAD while the source
+rejects, and is unreachable on chain (protocol version >= 9 rejects zero
+mint amounts; earlier decoders prune them); CU-201 is a recorded gap
+(located `KARD-E2800` at 65:37, `only \" and \\ escapes are supported`,
+compile default/-O1 and check exit 1, no artifact). The only remaining
+retired-route sources are
+`lode/` review artifacts and
+`test/karda/array_showcase_malformed.karda`, which pins the
+`KARD-SURFACE-RETIRED` refusal. `karda compile` on a retired source
+exits non-zero with `KARD-SURFACE-RETIRED` and writes no artifact.
 
 ## Legacy archive
 

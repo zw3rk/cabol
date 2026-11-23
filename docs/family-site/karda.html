@@ -21,7 +21,7 @@
 
 <main class="container">
   <section class="disclaimer-banner" role="note">
-    <strong>Locked module surface.</strong> The forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes still compile as on main while the parity switch is OFF; retirement (<code>KARD-SURFACE-RETIRED</code>) is prepared behind the switch. No FE LSP.
+    <strong>Locked module surface.</strong> The forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes are retired since lane 90 r19: they refuse located (<code>KARD-SURFACE-RETIRED</code>, naming the retired shape and the locked rewrite direction) and write no artifact. No FE LSP.
   </section>
 
   <section class="page-hero">
@@ -55,7 +55,7 @@
       <li>✅ <code>(datum`beneficiary) in tx`signatories</code> membership + validity fences</li>
       <li>✅ arity-exact datum modules (<code>VestingDatumV1.VestingDatum</code>), byte and mint views</li>
       <li>✅ <code>0x</code> + 56 hex key literals (28 bytes); strings/symbols never keys</li>
-      <li>⬜ narrowing, constr-case, script-argument, vector, canonical routes — compile as on main while the parity switch is OFF (retirement to <code>KARD-SURFACE-RETIRED</code> prepared behind the switch), do not teach them</li>
+      <li>⬜ narrowing, constr-case, script-argument, vector, canonical routes — retired: located <code>KARD-SURFACE-RETIRED</code>, no artifact; do not teach them</li>
       <li>⬜ retired TABLE/ROW/THRESHOLD dialect — do not teach it</li>
       <li>⬜ prefix <code>|</code> (reverse) is a named refusal; the supported q/K subset is published in <code>examples/karda/README.md</code></li>
       <li>⬜ FE LSP · thin examples/karda/</li>
@@ -87,18 +87,26 @@ PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">retired route refusal (FAM-1, armed behind the parity switch)</div>
-        <pre><code class="language-karda">% After the parity gate flips, any non-locked source — narrowing,
-% constr-case, script-argument, vector, or canonical — refuses located
-% and writes no artifact (until then these routes compile as on main):
+        <div class="example-caption">retired route refusal (FAM-1, lane 90 r19)</div>
+        <pre><code class="language-karda">% Any non-locked source — narrowing, constr-case, script-argument,
+% vector, or canonical — refuses located and writes no artifact
+% (exit 1; same on check, compile, default and -O1). Exact compiler
+% output for a retired canonical array source (lane 90 r20):
 %
-%   KARD-SURFACE-RETIRED line 1, column 1: this source uses the retired
-%   canonical array route (bindings, projections, reductions, require
-%   guards). Karda&#x27;s one forward surface is the locked module form:
-%   an imports: header, a policy lambda, the purpose combinator, and a
-%   PlutusV3.exportValidator entry. Rewrite the policy on the locked
-%   surface, keeping the accept/reject verdicts; a payment key hash
-%   spells 0x followed by 56 hex characters.</code></pre>
+%   KARD-SURFACE-RETIRED line 1, column 1-line 1, column 13: this source
+%   uses the retired canonical array route (bindings, projections,
+%   reductions, require guards). Karda&#x27;s one forward surface is the
+%   locked module form: an imports: header (imports:`PlutusV3 plus the
+%   datum module), a policy lambda over checked values ({[tx;datum]}),
+%   the purpose combinator for the script&#x27;s purpose
+%   (PlutusV3.spendingValidator / mintingValidator / certifyingValidator
+%   / rewardingValidator / votingValidator / proposingValidator, or
+%   validator / anyValidator), and a PlutusV3.exportValidator entry. The
+%   locked FC01 fixture
+%   (test/family/locked_fc01/family_vesting_claim.karda) shows the shape.
+%   Rewrite the policy on the locked surface, keeping the accept/reject
+%   verdicts; a payment key hash spells 0x followed by 56 hex characters
+%   (FAM-2).</code></pre>
       </div>
 
       <div>

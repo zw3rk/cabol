@@ -798,6 +798,7 @@ let fragment_of_clause ~scope (clause : clause) :
           (Printf.sprintf
              "%s: redeemer field %d does not decode at its declared schema \
               type %s" entry index tag_note)
+        ~d2_checks:false
         ~body:(fun _binder -> project_fields (index + 1) inner)
   in
   project_fields 0 after_legs

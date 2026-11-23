@@ -7,8 +7,8 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-001-karda
+/ date: 2026-11-22
+/ lane: l90-r18-cu-001-karda
 / reviewer: queued
 /
 / Anonymous-data commit-reveal (Cardano Foundation templates,
@@ -22,16 +22,14 @@
 / note line 12); the spend handler's own datum parameter is ignored
 / ("_datum_opt: Option<Data>", line 44).
 /
-/ Mapping: both endpoints' entire bodies are inexpressible on the
-/ locked surface, so no entry is stated and nothing is exported --
-/ the recorded CU-201 disposition for whole-policy gaps. The frozen
-/ extension list (module, imports:, constrType, cast,
-/ spendingValidator, exportValidator) has no minting combinator, and
-/ registering a spendingValidator would state a required-Just typed
-/ datum the source does not have, so no combinator, datum module,
-/ policy lambda, or export appears here, and no weaker surrogate is
-/ written in their place. Each guard is kept as its contract, not as
-/ code:
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the old blocker), and the own policy id derives from the
+/ ScriptInfo (m`currencySymbol, FAM-2). The COMMIT endpoint's legs are
+/ stated as code as far as the locked views reach; the checker stops at
+/ the first whole-map view C1-C3 need (KARD-E2827 below), and no weaker
+/ surrogate is written in their place. Each guard is kept as its
+/ contract, not as code, past that read:
 /
 / COMMIT C1 (line 20): exactly one token minted under this policy
 / whose asset name equals the mint endpoint's redeemer "id" -- the
@@ -62,13 +60,38 @@
 / (bindings, lookup, membership, comparisons, reductions, require,
 / Boolean atoms) has no crypto primitive.
 /
-/ Posture and net acceptance relation: the no-export posture for a
-/ wholly inexpressible policy. The artifact states no on-chain entry
-/ and authorizes no transaction; every acceptance the source grants
-/ -- a commit with a well-formed marker on a datum-bearing output,
-/ a reveal with a hash-reconstructing signer -- is absent here. The
-/ artifact is strictly stronger than the source (it accepts
-/ nothing), never weaker; the source's else-fail for all other
-/ purposes is subsumed by the same absence. The gap is recorded, not
-/ silenced; an expressible re-statement awaits the minting
-/ combinator, ledger traversal views, and a hash primitive.
+/ Posture and net acceptance relation (lane 90 r18): the checker refuses
+/ this module, so the artifact states no on-chain entry and authorizes
+/ no transaction; every acceptance the source grants -- a commit with
+/ a well-formed marker on a datum-bearing output, a reveal with a
+/ hash-reconstructing signer -- is absent here. The artifact is
+/ strictly stronger than the source (it accepts nothing), never
+/ weaker; the source's else-fail for all other purposes is subsumed
+/ by the same absence. The gap is recorded, not silenced; a fuller
+/ re-statement awaits the whole-map tx.mint/output views, the input
+/ traversal views, and a hash primitive.
+/ REVEAL as code: unstated. The reveal half would take a spendingValidator
+/ host, but the source's spend datum is an ignored Option<Data> (line 44)
+/ and a required-Just typed datum would fabricate a constraint the source
+/ lacks; beyond that, R1-R2 need the tx.inputs view with own-input
+/ resolution and Value token traversal (KARD-E2827 behind), and R3 needs
+/ byte concatenation (spellable since R4BS, over declared bytes fields),
+/ the blake2b_256 primitive (refuses KARD-E2905 unknown function) and
+/ redeemer access. The concat fragment landing does not unblock the leg.
+/ C2-C3 as code: unstated -- no outputs traversal, Value quantity
+/ lookup by asset name, or output-datum inspection is sanctioned, and
+/ the paid_to view sums lovelace by credential rather than reading
+/ token quantities, so no honest spelling exists; both legs are
+/ contract prose above.
+imports:`PlutusV3;
+anonData:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  committed: ctx`tx`mint;
+  commit_ok: committed = expected_singleton;
+  ok: commit_ok;
+  require["anonymous-data commit: C1"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[anonData];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

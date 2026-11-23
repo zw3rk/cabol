@@ -74,3 +74,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-230-karda): locked rewrite — anyValidator with the Spending purpose cast, no datum declared (generic library, the CU-086 idiom); the membership pairing equation as code up to the first BLS primitive. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2905 line 119 unknown function `bls12_381_millerLoop`` (was exit 1, `karda vector: empty`). The recorded gap stays a gap: CRS indexing (KRD-06), curve values, Poly folds (KRD-07/KRD-13), second loop, finalVerify, and the non-membership leg stand behind the refusal; no kernel rendered (no source comparison to carry one).

@@ -75,6 +75,12 @@ Lane uncertainties for the reviewer: assets.has_nft's exact quantity semantics c
 
 Lane uncertainties for the reviewer: The same-wave sibling CU-052 (related repo, same linked-list pattern) also carries reviewer: queued, so the no-export disposition rests on the CU-201 artifact shape and KRD-17's text, not on a sibling acceptance. assets.has_nft is described as quantity 1 of the named asset (Aiken stdlib semantics); the source comment claims the stronger 'and no other tokens from this policy', which the check alone does not enforce -- I recorded the check, not the comment. The 0xff sentinel is 30 bytes (counted from the 60-hex-digit literal, linked_list.ak:151). Syntax route not run: the ask forbids running parsers/compilers, and the style guide records the base-commit route rejects the locked surface; verification is A6 accepted-pending-route, controller-owned. Hash verified this session: shasum -a 256 on the source file returned exactly 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327.
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-053-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired). The shared prelude is stated as code up to the whole-list read: `karda check` exits 1 with the located `KARD-E2827 line 116 ... unknown TxInfo view `tx`inputs`` (the recorded-gap note's input-view need). The recorded gap stays a gap; nothing is fabricated.
+- Behind the refusal ride: the one-shot input walk with the parameter utxo_ref symbolic (the walk shape exists; the ref is a deployment parameter, KRD-12/SUB-PARAM-1 -- would surface KARD-E2821), the manager membership with manager_pkh symbolic (sanctioned idiom KRD-10; same parameter bar), and the key-ordering comparison symbolic (the recorded KARD-E2823 byte-comparison class past name resolution). No placeholder literals pinned (that would invent a deployment). The inline-datum, datum-decode and whole-mint legs are contract prose (no datum module imported; datum views unsanctioned).
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule is contract prose. No weaker surrogate.
+
 ## cardalog
 
 - Mint-purpose head constructor (would-be minting_script/1) unattested on locked surface — entry carries no clause; purpose preserved, never swapped to spending_script (CU-005/CU-084/CU-052 recorded disposition).

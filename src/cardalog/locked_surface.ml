@@ -1424,6 +1424,213 @@ let rec pattern_of_helper_term (env : var_env) (term : Syntax.term Syntax.locate
           span = term.span;
         }
 
+(* ADDENDUM 6(5-6) (user decisions 2026-11-17/18): CardaLog range restriction
+   for helper clauses on the locked route. Every head variable must be
+   bound by a positive body literal in the same clause, or the clause is
+   a located `CLOG-E3103` diagnostic naming the variable and the clause
+   at the variable, with a fix suggestion. Bodyless clauses bind nothing,
+   so `same(X, X).` refuses too: write the equality with `=` at the call
+   site instead. What binds: an Out position of a positive call
+   (imported and declared calls per their signatures; calls to
+   defined-but-undeclared helpers bind every position, matching the call
+   walk that defaults undeclared columns to Out), an aggregate's
+   result, and an `=` goal (G6, lane 91) whose other side is a bound
+   variable or a ground literal (Out discipline: the free side takes
+   the other side's type; F15: grounding runs to a fixpoint over all
+   positive equalities, so goal order never matters). Anonymous `_`
+   is never a variable here: it neither excuses (F14) nor grounds.
+   Negated goals, comparisons, and the aggregate/callee-inner
+   scopes bind nothing outward (the clause walk checks those in a child
+   environment), so they do not count. A variable occurring in an
+   In-declared top-level head argument is caller-supplied instead: every
+   call site must pass a bound value there (`CLOG-E3009` refuses `_` and
+   unbound actuals), so the body need not produce it — this keeps the
+   TxInfo-threading idiom (`has_signer(TxInfo) :- tx_signer(TxInfo, _)`)
+   and the library's bodyless destructuring rules
+   (`context_tx_info(script_context(Tx, _, _), Tx)`) compiling. Entry
+   clauses are exempt (checked separately: their head is bound by the
+   script context). Facts stay on `CLOG-E3011` (they are ground-checked
+   before this runs). *)
+let check_head_range declared name arity head_args body =
+  let open Syntax in
+  let needs_producer position =
+    match declared with
+    | Some declaration -> (
+        match
+          (try Some declaration.d_args.(position) with Invalid_argument _ -> None)
+        with
+        | Some (Some (_, LIn, _)) -> false
+        | _ -> true)
+    | None -> true
+  in
+  let rec vars_of_term acc term =
+    match term.node with
+    | Variable var -> (var, term.span) :: acc
+    | Compound { arguments; _ } -> List.fold_left vars_of_term acc arguments
+    | Integer_literal _ | String_literal _ | Atom _ -> acc
+  in
+  (* A variable occurring in any In-declared head argument is
+     caller-supplied under every occurrence, so it excuses the variable
+     everywhere (e.g. `Tx` in
+     `context_tx_info(script_context(Tx, _, _), Tx)`). F14: anonymous
+     `_` occurrences are each a DISTINCT variable, so `_` never enters
+     this set: an anonymous In occurrence excuses nothing, and an Out
+     `_` is always an offender below. *)
+  let exempt =
+    List.concat
+      (List.mapi
+         (fun position argument ->
+           if needs_producer position then []
+           else List.fold_left vars_of_term [] [ argument ])
+         head_args)
+    |> List.map fst
+    |> List.filter (fun var -> not (String.equal var "_"))
+    |> StringSet.of_list
+  in
+  (* Non-equality producers: an Out call position (imported and
+     declared calls per their signatures; defined/param helpers bind
+     every position, matching the call walk) and an aggregate's
+     result. F14: `_` never grounds anything, so a (provably
+     non-`_` by E3019, checked before this walk runs) aggregate
+     result is added only when named. *)
+  let rec base acc = function
+    | [] -> acc
+    | Locked_typed.G_call { args; kind; _ } :: rest -> (
+        let modes =
+          match kind with
+          | Locked_typed.K_imported signature | Locked_typed.K_declared signature ->
+              List.map (fun (_, mode) -> mode) signature.sargs
+          | Locked_typed.K_defined -> List.map (fun _ -> LOut) args
+          | Locked_typed.K_param _ ->
+              (* R4-P1 (CLG-28, lane 91): a deployment-fact call takes one
+                 actual, which unifies against the deployment value (a
+                 variable binds, a ground literal tests), so it produces
+                 like an Out position. *)
+              List.map (fun _ -> LOut) args
+        in
+        let rec zip acc args modes =
+          match (args, modes) with
+          (* Anonymous `_` never denotes the same variable twice: the
+             clause walk binds it nowhere (an Out `_` is accepted
+             without binding), so it produces nothing. *)
+          | Locked_typed.A_var var :: args, LOut :: modes when var <> "_" ->
+              zip (StringSet.add var acc) args modes
+          | _ :: args, _ :: modes -> zip acc args modes
+          | [], _ | _, [] -> acc
+        in
+        base (zip acc args modes) rest)
+    | Locked_typed.G_aggregate { result; _ } :: rest ->
+        base
+          (if String.equal result "_" then acc else StringSet.add result acc)
+          rest
+    | Locked_typed.G_equal _ :: rest -> base acc rest
+    | Locked_typed.G_compare _ :: rest | Locked_typed.G_not _ :: rest ->
+        base acc rest
+  in
+  (* F15: grounding through `=` is a FIXPOINT over all positive
+     equalities of the body (G6, lane 91, merged r13: `=` binds a free
+     side against a bound variable or a ground literal, Out discipline
+     in check_equal). A variable is grounded when its equality class
+     reaches a ground root: an In-declared head variable, a ground
+     literal, or a variable produced by another positive body literal.
+     Iterating to stability makes goal order declarative: `M = N, N = 5`
+     grounds exactly like `N = 5, M = N`. A class with no ground root
+     (a pure free/free alias cycle) still produces nothing. Two free
+     variables bind nothing (check_equal refuses E3009 before this walk
+     runs), atoms bind nothing (check_equal pins no type for an atom
+     side), and `_` never grounds (check_equal refuses `_` as an
+     equality operand, and both arms below skip it). *)
+  let equalities =
+    List.filter_map
+      (function
+        | Locked_typed.G_equal { left; right; _ } -> Some (left, right)
+        | _ -> None)
+      body
+  in
+  let grounding acc = function
+    | Locked_typed.A_int _ | Locked_typed.A_string _ | Locked_typed.A_pkh _ -> true
+    | Locked_typed.A_var name -> StringSet.mem name acc
+    | Locked_typed.A_atom _ -> false
+  in
+  let step acc =
+    List.fold_left
+      (fun acc (left, right) ->
+        match (left, right) with
+        | Locked_typed.A_var name, other
+          when name <> "_" && grounding acc other ->
+            StringSet.add name acc
+        | other, Locked_typed.A_var name
+          when name <> "_" && grounding acc other ->
+            StringSet.add name acc
+        | _ -> acc)
+      acc equalities
+  in
+  let rec fixpoint acc =
+    let next = step acc in
+    if StringSet.equal acc next then acc else fixpoint next
+  in
+  (* F13 (lane 94 r14): seed the producer walk with the In-declared
+     head variables, which the clause walk binds at entry
+     (`env.bound`, with `CLOG-E3009` refusing unbound actuals at every
+     call site). `=` between two bound variables stays a test: only a
+     free side against a grounding side produces. *)
+  let produced = fixpoint (base exempt body) in
+  let offenders =
+    List.concat
+      (List.mapi
+         (fun position argument ->
+           if needs_producer position then
+             List.rev
+               (List.filter
+                  (fun (var, _) ->
+                    (not (StringSet.mem var produced))
+                    && not (StringSet.mem var exempt))
+                  (List.fold_left vars_of_term [] [ argument ]))
+           else [])
+         head_args)
+  in
+  (* F17 (lane 94 r17, review r16): the r16 positional pass is deleted. It
+     treated a declared Out head variable as always unproduced, so it
+     refused bound-caller programs that main compiles with correct values
+     (the caller binds the Out position at lowering). The r16 alias-arm
+     removal stays: with it gone, a both-free `=` refuses located
+     `CLOG-E3103` at the `=` span at lowering (`lower_equal`), which is
+     what main reports for every free-caller F16 shape. *)
+  match offenders with
+  | [] -> Ok ()
+  | (var, span) :: _ ->
+      let occurrences =
+        List.fold_left
+          (fun acc argument ->
+            List.fold_left
+              (fun acc (v, _) -> if String.equal v var then acc + 1 else acc)
+              acc
+              (List.fold_left vars_of_term [] [ argument ]))
+          0 head_args
+      in
+      if body = [] && occurrences >= 2 then
+        (* Lane 94 r12 N-N: the example names the clause's own name/arity
+           (e.g. `eq3(A, B, C)` for a 3-ary clause), not a fixed
+           `same(A, B)`. Argument names are A..Z then V1..; the suggestion
+           shape is unchanged for same/2. *)
+        let example_args =
+          List.init arity (fun i ->
+              if i < 26 then String.make 1 (Char.chr (Char.code 'A' + i))
+              else "V" ^ string_of_int (i - 25))
+        in
+        let call_example = name ^ "(" ^ String.concat ", " example_args ^ ")" in
+        Error
+          (err "CLOG-E3103" span
+             (Printf.sprintf
+                "head variable `%s` of clause `%s/%d` is not bound by a positive body literal (CardaLog range restriction, ADDENDUM 6(5-6): a bodyless clause binds nothing; write the equality with `=` at the call site, e.g. write `A = B` where %s is called)"
+                var name arity call_example))
+      else
+        Error
+          (err "CLOG-E3103" span
+             (Printf.sprintf
+                "head variable `%s` of clause `%s/%d` is not bound by a positive body literal (CardaLog range restriction, ADDENDUM 6(5-6): bind the variable with a positive body literal in the clause body)"
+                var name arity))
+
 (* EP-F1 M3: a head argument that is a ground CLG-10 fact literal. A
    body-less clause over anything else is a rule with an empty body, not
    a fact: its head patterns walk like a rule head. *)
@@ -1569,6 +1776,7 @@ let check_non_entry_clause (st : check_state) (clause : clause)
       |> Result.map (fun () -> [])
     else check_clause_body st env head_out_vars clause None calls aggregates
   in
+  let* () = check_head_range declared name arity clause.head.node.arguments body in
   let head =
     match head with
     | Some patterns -> patterns

@@ -61,6 +61,12 @@ Lane uncertainties for the reviewer: Purpose token: the source defines no valida
 
 Lane uncertainties for the reviewer: Byte layout (version byte before prefix) grounded in corpus cross-checks (linked-list/advanced.ak:182,310,422 show x |> bytearray.concat(y) = x++y) and agrees with both sibling artifacts; low risk. purpose token: the source declares no script purpose; 'spending' follows the CU-084 karda precedent and both sibling lanes, so the unit reconciles. Lane id 'w1-cc-0086-karda' used verbatim from the work order, though KRD-19(2) prescribes wave-<unit-slug>-karda — flagging in case the controller normalizes. Syntax route NOT run: the work order forbids running parsers/compilers; locked-form verification is the controller's A6 accepted-pending-route re-check at the integration gate. Reviewer left 'queued' per KRD-19(1).
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-086-karda)
+
+- Locked rewrite landed: the wrapper family's on-chain leg as code on the anyValidator host with the Spending purpose cast (no datum declared: the library is generic over user datums). The checker stops at the hash primitive: `karda check` exits 1 with the located `KARD-E2905 line 110 ... unknown function `blake2b_224`` (the recorded-gap note's crypto class in located form; redeemer destructuring and the Spending cast check clean). The recorded gap stays a gap; nothing is fabricated (a hash-less callback skeleton would accept any redeemer).
+- Behind the refusal: hash equality under expect-failure, generic record types, function-valued parameters (serialisers, validator callback) and the and{} conjunction -- all unsanctioned. The apply family stays contract prose (off-chain codegen; the encode direction integer_to_bytearray and byte literals have no spelling).
+- Net acceptance: the checker refuses the module, so the artifact admits nothing on-chain; the source defines no endpoint of its own.
+
 ## pascard
 
 - Whole policy inexpressible: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.

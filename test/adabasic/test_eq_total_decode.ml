@@ -765,6 +765,231 @@ let r12_default (program : r12_program) label =
       "Failure(\"unConstrData: expected Constr Data\")"
   | _ -> named_reject
 
+(* ------------------------------------------------------------------ *)
+(* Lane l99 r13 (deeper D2 residue, review r12 N1): the lower-bound     *)
+(* inner walk (empty/short bound, non-Constr extended bound,           *)
+(* field-less/bytes finite value), the TxOut inner walk (field-less    *)
+(* TxOut, non-Constr address) and the fc06port preimage kind are named *)
+(* rejections at -O1 on every residual route that reads them; at       *)
+(* default the decided kind probes drop and the same rows fault, with  *)
+(* zero byte change. Each program below reads one residue field        *)
+(* through the route the review-r12 d2 matrix faulted on. The accept   *)
+(* cell keeps accepting at both levels.                                *)
+
+let r13_range_mutants accepting =
+  [ ( "lower bound has no fields",
+      set [ 0; 7; 0 ] (constr 0 []) accepting );
+    ( "lower bound has one field",
+      set [ 0; 7; 0 ] (constr 0 [ finite deadline ]) accepting );
+    ( "extended bound is an integer",
+      set [ 0; 7; 0 ] (bound (int 3) true) accepting );
+    ( "finite bound has no fields",
+      set [ 0; 7; 0 ] (bound (constr 1 []) true) accepting );
+    ( "finite bound is bytes",
+      set [ 0; 7; 0 ] (bound (constr 1 [ bytes "x" ]) true) accepting )
+  ]
+
+let r13_paid_mutants accepting =
+  [ ( "output has no fields",
+      set [ 0; 2 ] (U.DataList [ constr 0 [] ]) accepting );
+    ( "output has one field",
+      set [ 0; 2 ] (U.DataList [ constr 0 [ constr 0 [] ] ]) accepting );
+    ( "output address is an integer",
+      set [ 0; 2 ] (U.DataList [ constr 0 [ int 1; int 2 ] ]) accepting )
+  ]
+
+let r13_mutants (program : r12_program) accepting =
+  match program with
+  | `Deadline -> r13_range_mutants accepting
+  | `Paid -> r13_paid_mutants accepting
+  | `Signer | `Count -> []
+  | `Nested -> r13_range_mutants accepting @ r13_paid_mutants accepting
+  | `Dispatch1 ->
+      [ ("claim preimage is an integer", set [ 1 ] (constr 0 [ int 1 ]) accepting) ]
+
+let r13_default label =
+  match label with
+  | "lower bound has no fields" -> head_fault
+  | "lower bound has one field" -> head_fault
+  | "extended bound is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | "finite bound has no fields" -> head_fault
+  | "finite bound is bytes" -> uni_fault
+  | "output has no fields" -> head_fault
+  | "output has one field" -> head_fault
+  | "output address is an integer" ->
+      "Failure(\"unConstrData: expected Constr Data\")"
+  | "claim preimage is an integer" -> unb_fault
+  | _ -> named_reject
+
+(* Lane l99 r13 (review r12 N1, fc06port row): the Claim arm reads its
+   preimage through the standalone redeemer helper because the hashlock
+   REQUIRE precedes the signer leg (legacy arm). The preimage kind is
+   named at -O1 and faults unBData at default. *)
+let r13_legacy =
+  String.concat "\n"
+    [ "CONTRACT M"; "TARGET PlutusV3";
+      "TYPE Claim AS CONSTR 0 (preimage AS ByteString)";
+      "TYPE LockDatum AS RECORD"; "  buyer AS PaymentKeyHash";
+      "  lock AS ByteString"; "END TYPE";
+      "VALIDATOR V SPENDING"; "CONTEXT Ctx AS SCRIPTCONTEXT";
+      "WITH Ctx.SCRIPT AS SPENDING"; "  WITH DATUM AS LockDatum";
+      "    MATCH Ctx.REDEEMER"; "      WHEN AS Claim";
+      "        REQUIRE SHA2_256_EQ(preimage, lock)";
+      "        REQUIRE TRANSACTION_SIGNED_BY(buyer)"; "        ACCEPT";
+      "      WHEN OTHER"; "        REJECT \"no\""; "    END MATCH";
+      "  END WITH"; "END WITH"; "END VALIDATOR"; "END CONTRACT"; "" ]
+
+let test_r13_legacy_redeemer _ =
+  let digest =
+    "\x2b\xb8\x0d\x53\x7b\x1d\xa3\xe3\x8b\xd3\x03\x61\xaa\x85\x56\x86\xbd\xe0\xea\xcd\x71\x62\xfe\xf6\xa2\x5f\xe9\x7b\xf5\x27\xa2\x5b"
+  in
+  let accepting =
+    Ctx.spending_data ~signatories:[ ben ] ()
+    |> set [ 1 ] (constr 0 [ bytes "secret" ])
+    |> set [ 2; 1; 0 ] (constr 0 [ bytes ben; bytes digest ])
+  in
+  let arts = compile_abas "r13-legacy" r13_legacy in
+  let arts_o1 =
+    compile_abas_o1 "r13-legacy" ~filename:"r13-legacy.abas" r13_legacy
+  in
+  Ctx.accept arts "r13-legacy accepts the accepting context" accepting;
+  Ctx.accept arts_o1 "r13-legacy accepts at -O1 too" accepting;
+  assert_reject_d2 arts arts_o1
+    "r13-legacy: claim preimage is an integer"
+    (set [ 1 ] (constr 0 [ int 1 ]) accepting)
+    ~default:unb_fault
+
+let test_r13_d2_residue _ =
+  let programs =
+    [ (`Deadline, "r13-deadline"); (`Paid, "r13-paid");
+      (`Nested, "r13-nested"); (`Dispatch1, "r13-dispatch1") ]
+  in
+  List.iter
+    (fun (program, name) ->
+      let source =
+        match program with
+        | `Dispatch1 -> r12_dispatch1
+        | `Deadline -> r11_deadline_flat
+        | `Paid -> r11_paid_flat
+        | `Signer -> r11_signer_flat
+        | `Count -> r11_count_flat
+        | `Nested -> r11_nested
+      in
+      let arts = compile_abas name source in
+      let arts_o1 = compile_abas_o1 name ~filename:(name ^ ".abas") source in
+      let accepting = r12_accepting program in
+      Ctx.accept arts (name ^ " accepts the accepting context") accepting;
+      Ctx.accept arts_o1 (name ^ " accepts at -O1 too") accepting;
+      List.iter
+        (fun (label, ctx) ->
+          assert_reject_d2 arts arts_o1 (name ^ ": " ^ label) ctx
+            ~default:(r13_default label))
+        (r13_mutants program accepting))
+    programs
+
+(* ------------------------------------------------------------------ *)
+(* Lane l99 r14 (deeper D2 residue, review r13 N1): the paid walk      *)
+(* reads address -> credential -> hash and the ADA value fold. An      *)
+(* empty address, a non-Constr/empty credential, a non-bytes hash,     *)
+(* and a non-Map/non-bytes/non-integer value shape are named           *)
+(* rejections at -O1 on every paid-reader route; at default the same  *)
+(* rows fault, with zero byte change. Each program below reads the    *)
+(* paid field through the routes the review-r13 d2 matrix faulted on. *)
+(* The accept cell keeps accepting at both levels.                     *)
+
+let unm_fault = "Failure(\"unMapData: expected Data (Map _)\")"
+let unc_fault = "Failure(\"unConstrData: expected Constr Data\")"
+
+(* Navigate Constr fields and Data lists by index; read one node. *)
+let rec get path node =
+  match path, node with
+  | [], _ -> node
+  | i :: rest, U.Constr (_, fields) -> get rest (List.nth fields i)
+  | i :: rest, U.DataList items -> get rest (List.nth items i)
+  | _ -> failwith "get: bad path"
+
+let r14_paid_mutants accepting =
+  let good = get [ 0; 2; 0 ] accepting in
+  let bad_first = set [ 0; 0 ] (int 1) good in
+  [ ( "output address has no fields",
+      set [ 0; 2; 0; 0 ] (constr 0 []) accepting );
+    ( "output credential is an integer",
+      set [ 0; 2; 0; 0; 0 ] (int 1) accepting );
+    ( "output credential is bytes",
+      set [ 0; 2; 0; 0; 0 ] (bytes "xx") accepting );
+    ( "output credential has no fields",
+      set [ 0; 2; 0; 0; 0 ] (constr 0 []) accepting );
+    ( "output credential hash is an integer",
+      set [ 0; 2; 0; 0; 0; 0 ] (int 1) accepting );
+    ( "first of two outputs has an integer credential",
+      set [ 0; 2 ] (U.DataList [ bad_first; good ]) accepting );
+    ( "output value is an integer",
+      set [ 0; 2; 0; 1 ] (int 1) accepting );
+    ( "output value is a list",
+      set [ 0; 2; 0; 1 ] (U.DataList []) accepting );
+    ( "output value is Constr",
+      set [ 0; 2; 0; 1 ] (constr 0 []) accepting );
+    ( "output value key is an integer",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (int 1, U.Map [ (bytes "", int 50) ]) ])
+        accepting );
+    ( "output ADA token map is an integer",
+      set [ 0; 2; 0; 1 ] (U.Map [ (bytes "", int 50) ]) accepting );
+    ( "output token name is an integer",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (bytes "", U.Map [ (int 1, int 50) ]) ])
+        accepting );
+    ( "output amount is bytes",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (bytes "", U.Map [ (bytes "", bytes "x") ]) ])
+        accepting );
+    ( "output amount is Constr",
+      set [ 0; 2; 0; 1 ]
+        (U.Map [ (bytes "", U.Map [ (bytes "", constr 0 []) ]) ])
+        accepting )
+  ]
+
+let r14_default label =
+  match label with
+  | "output address has no fields" -> head_fault
+  | "output credential is an integer" -> unc_fault
+  | "output credential is bytes" -> unc_fault
+  | "output credential has no fields" -> head_fault
+  | "output credential hash is an integer" -> unb_fault
+  | "first of two outputs has an integer credential" -> unc_fault
+  | "output value is an integer" -> unm_fault
+  | "output value is a list" -> unm_fault
+  | "output value is Constr" -> unm_fault
+  | "output value key is an integer" -> unb_fault
+  | "output ADA token map is an integer" -> unm_fault
+  | "output token name is an integer" -> unb_fault
+  | "output amount is bytes" -> uni_fault
+  | "output amount is Constr" -> uni_fault
+  | _ -> named_reject
+
+let test_r14_d2_residue _ =
+  let programs = [ (`Paid, "r14-paid"); (`Nested, "r14-nested") ] in
+  List.iter
+    (fun (program, name) ->
+      let source =
+        match program with
+        | `Paid -> r11_paid_flat
+        | `Nested -> r11_nested
+        | _ -> assert_failure (name ^ ": no r14 source")
+      in
+      let arts = compile_abas name source in
+      let arts_o1 = compile_abas_o1 name ~filename:(name ^ ".abas") source in
+      let accepting = r11_accepting program in
+      Ctx.accept arts (name ^ " accepts the accepting context") accepting;
+      Ctx.accept arts_o1 (name ^ " accepts at -O1 too") accepting;
+      List.iter
+        (fun (label, ctx) ->
+          assert_reject_d2 arts arts_o1 (name ^ ": " ^ label) ctx
+            ~default:(r14_default label))
+        (r14_paid_mutants accepting))
+    programs
+
 let test_r12_d2_residue _ =
   let programs =
     [ (`Deadline, "r12-deadline"); (`Paid, "r12-paid");
@@ -807,6 +1032,10 @@ let suite =
          "signer view still usable, no run-time limit"
          >:: test_signer_view_still_usable;
          "r11 D2 residue rows reject by name at -O1" >:: test_r11_d2_residue;
-         "r12 D2 residue rows reject by name at -O1" >:: test_r12_d2_residue ]
+         "r12 D2 residue rows reject by name at -O1" >:: test_r12_d2_residue;
+         "r13 D2 residue rows reject by name at -O1" >:: test_r13_d2_residue;
+         "r13 legacy-arm preimage kind rejects by name at -O1"
+         >:: test_r13_legacy_redeemer;
+         "r14 D2 residue rows reject by name at -O1" >:: test_r14_d2_residue ]
 
 let () = run_test_tt_main suite

@@ -4965,9 +4965,13 @@ let with_redeemer_value ~purpose ~scope ~context_var ~element ~site ~reject
            guard_reject = reject; guard_purpose = purpose;
            map_generated_names = false })
 
-(** Bind field [index] of a record redeemer, decoded at [element]. *)
+(** Bind field [index] of a record redeemer, decoded at [element].
+    D2: like {!with_datum_field_in_decoded_d2}, the tail walk, the head
+    and the element kind are proven/probed when [d2_checks] (lane 99
+    r13, review r12 N1: the fc06port Claim arm reads its preimage
+    through this standalone helper, not the in-context one). *)
 let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
-    ~reject ~body =
+    ~reject ~d2_checks ~body =
   let* () = validate_scope scope in
   let* () = validate_context context_var in
   let* () = validate_site site in
@@ -5000,20 +5004,47 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
         error ~code:"A4G-E-REDEEMER-BINDER"
           "redeemer binder name disagreed with the reserved name"
     in
+    (* D2 (lane 99 r14, review r13 N2): no tail proofs here — the
+       dispatch that selects this arm
+       ({!dispatch_redeemer_constr_in_context_d2}, reached through
+       {!dispatch_redeemer_constr_d2}) has already null-proven the exact
+       arity walk of the same redeemer value when [d2_checks]
+       (expected = arity > index; binds range-checked at ABAS-E2254),
+       so re-walking [index] tails cannot fault. Same omission as
+       {!with_redeemer_field_in_context}; only the element kind unwrap
+       keeps its probe. *)
     let* to_field = tails b site ~from_var:r_fields ~n:index ~k:field_list_k in
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
     in
+    (* D2: the field kind probe drops at default/O3 (the unwrap faults)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4. The
+       head needs no proof (see above): the dispatch already proved the
+       [index < arity] walk, so the retained list is non-empty. *)
+    let want =
+      match element with Datum_int -> 3 | Datum_bytes -> 4
+    in
+    let unwrap =
+      Cps_builder.prim sp decode [ v sp field_data ] value_k
+    in
+    let* unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"redeemer_field" ~value:field_data ~want
+          ~reject unwrap
+      else Ok unwrap
+    in
+    let head =
+      Cps_builder.letcont sp field_data_k [ field_data ]
+        (Cps_builder.letcont sp value_k [ value_name ] success.body
+           unwrap_checked)
+        (Cps_builder.prim sp C.PHeadList [ v sp field_list ] field_data_k)
+    in
+    let head_checked = head in
     let body_term =
       wrap
         (Cps_builder.letcont sp r_uc_k [ r_pair ]
            (Cps_builder.letcont sp r_snd_k [ r_fields ]
-              (Cps_builder.letcont sp field_list_k [ field_list ]
-                 (Cps_builder.letcont sp field_data_k [ field_data ]
-                    (Cps_builder.letcont sp value_k [ value_name ] success.body
-                       (Cps_builder.prim sp decode [ v sp field_data ] value_k))
-                    (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
-                       field_data_k))
+              (Cps_builder.letcont sp field_list_k [ field_list ] head_checked
                  to_field)
               (Cps_builder.prim sp C.PSndPair [ v sp r_pair ] r_snd_k))
            (Cps_builder.prim sp C.PUnConstrData [ v sp raw ] r_uc_k))
@@ -5046,7 +5077,7 @@ let with_redeemer_field ~purpose ~scope ~context_var ~index ~element ~site
     [Datum_int]/[Datum_bytes] projection {!with_redeemer_field} performs,
     so moving a read to this entry point changes cost, not checks. *)
 let with_redeemer_field_in_context ~(context : decoded_context) ~index
-    ~element ~site ~reject ~body =
+    ~element ~site ~reject ~d2_checks ~body =
   let* () = validate_site site in
   let* () = validate_message "reject" reject in
   if index < 0 then
@@ -5083,13 +5114,33 @@ let with_redeemer_field_in_context ~(context : decoded_context) ~index
     let decode =
       match element with Datum_int -> C.PUnIData | Datum_bytes -> C.PUnBData
     in
+    (* D2: the field kind probe drops at default/O3 (the unwrap faults)
+       and runs at -O0/-O1/-O2. Data int is kind 3, bytes kind 4.
+       Lane 99 r13 (review r12 N1): no tail/head proofs here — the
+       dispatch that selects this arm
+       ({!dispatch_redeemer_constr_in_context_d2}) has already
+       null-proven the exact arity walk of the same redeemer value when
+       [d2_checks], so re-walking [index < arity] tails and the head
+       cannot fault; only the element kind unwrap needs its probe. *)
+    let want =
+      match element with Datum_int -> 3 | Datum_bytes -> 4
+    in
+    let unwrap =
+      Cps_builder.prim sp decode [ v sp field_data ] value_k
+    in
+    let* unwrap_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"redeemer_field" ~value:field_data ~want
+          ~reject unwrap
+      else Ok unwrap
+    in
     let project =
       Cps_builder.letcont sp r_uc_k [ r_pair ]
         (Cps_builder.letcont sp r_snd_k [ r_fields ]
            (Cps_builder.letcont sp field_list_k [ field_list ]
               (Cps_builder.letcont sp field_data_k [ field_data ]
                  (Cps_builder.letcont sp value_k [ value_name ] success.body
-                    (Cps_builder.prim sp decode [ v sp field_data ] value_k))
+                    unwrap_checked)
                  (Cps_builder.prim sp C.PHeadList [ v sp field_list ]
                     field_data_k))
               to_field)
@@ -7020,12 +7071,6 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
      fields, tag 0 or tag 1. Any other shape is this walk's explicit
      reject. On a CBOR-decoded ledger context the tag is non-negative,
      so [tag < 2] is exactly those two. *)
-  let nested items leaf =
-    List.fold_right
-      (fun (k, xs, producer) body ->
-        Cps_builder.letcont sp k xs body producer)
-      items leaf
-  in
   (* Effective lower bound join.  Vesting-style policies accept when
      [deadline <= eff].  Refund policies that say "after" use the strict
      [deadline < eff] form.  Single deadline compare: the bound is chosen
@@ -7092,27 +7137,55 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
            i sp 0; i sp 1; i sp 2; i sp 3; i sp 4; i sp 5 ]
          closure_kind_k)
   in
-  (* after the Finite check: unwrap the POSIXTime and decode the closure. *)
+  (* after the Finite check: unwrap the POSIXTime and decode the closure.
+     Lane 99 r13 (review r12 N1): the closure tail and the finite value
+     are null-proven / kind-probed when [d2_checks], so a lower bound of
+     [Constr 0 [ext]] (no closure tail) or a non-integer finite value
+     rejects by name instead of faulting headList/unIData. At
+     default/O3 the raw steps stand. The [tailList] of [lb_fields] needs
+     no proof: the lower-bound null proof below already establishes
+     [lb_fields] non-empty on every path reaching it. *)
+  let closure_data_step =
+    Cps_builder.letcont sp closure_data_k [ closure_data ] closure_kind_check
+      (Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
+         closure_data_k)
+  in
+  let* closure_data_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_closure_tail" ~xs:closure_tail
+        ~reject closure_data_step
+    else Ok closure_data_step
+  in
+  let closure_tail_step =
+    Cps_builder.letcont sp closure_tail_k [ closure_tail ]
+      closure_data_checked
+      (Cps_builder.prim sp C.PTailList [ v sp lb_fields ] closure_tail_k)
+  in
+  let lower_step =
+    Cps_builder.letcont sp names.validity_lower_k [ lower ]
+      closure_tail_step
+      (Cps_builder.prim sp C.PUnIData [ v sp finite_val ]
+         names.validity_lower_k)
+  in
+  let* lower_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"valid_range_finite" ~value:finite_val
+        ~want:3 ~reject lower_step
+    else Ok lower_step
+  in
+  let finite_val_step =
+    Cps_builder.letcont sp finite_val_k [ finite_val ] lower_checked
+      (Cps_builder.prim sp C.PHeadList [ v sp ext_fields ] finite_val_k)
+  in
+  let* finite_val_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_ext_fields" ~xs:ext_fields
+        ~reject finite_val_step
+    else Ok finite_val_step
+  in
   let finite_body =
-    nested
-      [ ( ext_snd_k,
-          [ ext_fields ],
-          Cps_builder.prim sp C.PSndPair [ v sp ext_pair ] ext_snd_k );
-        ( finite_val_k,
-          [ finite_val ],
-          Cps_builder.prim sp C.PHeadList [ v sp ext_fields ] finite_val_k );
-        ( names.validity_lower_k,
-          [ lower ],
-          Cps_builder.prim sp C.PUnIData [ v sp finite_val ]
-            names.validity_lower_k );
-        ( closure_tail_k,
-          [ closure_tail ],
-          Cps_builder.prim sp C.PTailList [ v sp lb_fields ] closure_tail_k );
-        ( closure_data_k,
-          [ closure_data ],
-          Cps_builder.prim sp C.PHeadList [ v sp closure_tail ]
-            closure_data_k ) ]
-      closure_kind_check
+    Cps_builder.letcont sp ext_snd_k [ ext_fields ] finite_val_checked
+      (Cps_builder.prim sp C.PSndPair [ v sp ext_pair ] ext_snd_k)
   in
   let ext_check_body =
     Cps_builder.letcont sp ext_finite_k [ ext_finite ]
@@ -7120,26 +7193,40 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq [ v sp ext_tag; i sp 1 ] ext_finite_k)
   in
+  (* Lane 99 r13 (review r12 N1): the lower-bound fields are
+     null-proven and the extended bound is kind-probed when [d2_checks],
+     so [Constr 0 []] (no extended bound) and a non-Constr extended
+     bound reject by name instead of faulting headList/unConstrData.
+     At default/O3 the raw steps stand. *)
+  let ext_tag_step =
+    Cps_builder.letcont sp ext_tag_k [ ext_tag ] ext_check_body
+      (Cps_builder.prim sp C.PFstPair [ v sp ext_pair ] ext_tag_k)
+  in
+  let ext_uc_step =
+    Cps_builder.letcont sp ext_uc_k [ ext_pair ] ext_tag_step
+      (Cps_builder.prim sp C.PUnConstrData [ v sp ext_data ] ext_uc_k)
+  in
+  let* ext_uc_checked =
+    if d2_checks then
+      d2_kind_probe b sp ~label:"valid_range_ext" ~value:ext_data ~want:0
+        ~reject ext_uc_step
+    else Ok ext_uc_step
+  in
+  let ext_data_step =
+    Cps_builder.letcont sp ext_data_k [ ext_data ] ext_uc_checked
+      (Cps_builder.prim sp C.PHeadList [ v sp lb_fields ] ext_data_k)
+  in
+  let* ext_data_checked =
+    if d2_checks then
+      d2_nonempty b sp ~label:"valid_range_lb" ~xs:lb_fields ~reject
+        ext_data_step
+    else Ok ext_data_step
+  in
   let bound_check_body =
     Cps_builder.letcont sp lb_tag_equal_k [ lb_tag_equal ]
       (Cps_builder.if_ sp (v sp lb_tag_equal)
-         (nested
-            [ ( lb_snd_k,
-                [ lb_fields ],
-                Cps_builder.prim sp C.PSndPair [ v sp lb_pair ] lb_snd_k );
-              ( ext_data_k,
-                [ ext_data ],
-                Cps_builder.prim sp C.PHeadList [ v sp lb_fields ]
-                  ext_data_k );
-              ( ext_uc_k,
-                [ ext_pair ],
-                Cps_builder.prim sp C.PUnConstrData [ v sp ext_data ]
-                  ext_uc_k );
-              ( ext_tag_k,
-                [ ext_tag ],
-                Cps_builder.prim sp C.PFstPair [ v sp ext_pair ] ext_tag_k )
-              ]
-            ext_check_body)
+         (Cps_builder.letcont sp lb_snd_k [ lb_fields ] ext_data_checked
+            (Cps_builder.prim sp C.PSndPair [ v sp lb_pair ] lb_snd_k))
          (Cps_builder.error sp reject))
       (Cps_builder.prim sp C.PEq [ v sp lb_tag; i sp 0 ] lb_tag_equal_k)
   in
@@ -7182,14 +7269,14 @@ let validity_starts_core b ~strict ~sp ~deadline_term ~reject ~success
     Cps_builder.letcont sp arity_tail1_k [ arity_tail1 ] tail2_checked
       (Cps_builder.prim sp C.PTailList [ v sp range_fields ] arity_tail1_k)
   in
-  let* tail1_checked =
-    if d2_checks then
-      d2_nonempty b sp ~label:"valid_range_tail1" ~xs:range_fields
-        ~reject tail1_step
-    else Ok tail1_step
-  in
+  (* Lane 99 r13 (review r12 N2): the tail1 null proof duplicated the
+     head proof on the same variable ([range_fields]): the removed proof
+     ran only through the head proof's else branch, where [range_fields]
+     is already non-empty, so it could never fire and [tailList] on a
+     non-empty list cannot fault. The remaining head proof dominates the
+     removed one on every path; the raw step stands. *)
   let head_step =
-    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_checked
+    Cps_builder.letcont sp lower_data_k [ lb_data ] tail1_step
       (Cps_builder.prim sp C.PHeadList [ v sp range_fields ] lower_data_k)
   in
   let* head_checked =
@@ -8167,6 +8254,61 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
      skipped, not errors — a real multi-asset Value contributes exactly its
      lovelace entry (empty symbol, empty name).  A non-Map Value fails the
      [PUnMapData] builtin and the validator fails closed. *)
+  (* D2 (lane 99 r14, review r13 N1): kind-probe the lovelace amount
+     before its unIData, so a non-integer amount rejects by name at -O1
+     instead of faulting. The probe sits on the ADA-token arm only, so
+     skipped non-ADA token names never see it. At default/O3 the raw
+     step stands. *)
+  let qty_body_raw =
+    Cps_builder.letcont sum_sp value_qty_k
+      [ value_qty ]
+      (Cps_builder.letcont sum_sp value_inner_add_k
+         [ value_inner_acc2 ]
+         (Cps_builder.app sum_sp (C.TVar value_tn_self)
+            [ v sum_sp value_inner_tail;
+              v sum_sp value_inner_acc2 ])
+         (Cps_builder.prim sum_sp C.PAdd
+            [ v sum_sp value_tn_acc; v sum_sp value_qty ]
+            value_inner_add_k))
+      (Cps_builder.prim sum_sp C.PUnIData
+         [ v sum_sp value_qty_data ] value_qty_k)
+  in
+  let* qty_body_checked =
+    if d2_checks then
+      d2_kind_probe b sum_sp ~label:"paid_value_qty" ~value:value_qty_data
+        ~want:3 ~reject qty_body_raw
+    else Ok qty_body_raw
+  in
+  let qty_arm_raw =
+    Cps_builder.letcont sum_sp value_qty_data_k
+      [ value_qty_data ]
+      qty_body_checked
+      (Cps_builder.prim sum_sp C.PSndPair
+         [ v sum_sp value_tn_head ] value_qty_data_k)
+  in
+  (* D2 (lane 99 r14, review r13 N1): kind-probe the token name before
+     its unBData, so a non-bytes token name rejects by name at -O1
+     instead of faulting. The probe runs on every token entry like the
+     raw step and rejects exactly where the builtin would fault. At
+     default/O3 the raw step stands. *)
+  let tn_arm_raw =
+    Cps_builder.letcont sum_sp value_tn_k [ value_tn ]
+      (Cps_builder.letcont sum_sp value_tn_ok_k [ value_tn_ok ]
+         (Cps_builder.if_ sum_sp (v sum_sp value_tn_ok)
+            qty_arm_raw
+            (Cps_builder.app sum_sp (C.TVar value_tn_self)
+               [ v sum_sp value_inner_tail; v sum_sp value_tn_acc ]))
+         (Cps_builder.prim sum_sp C.PEqualsByteString
+            [ ada_symbol; v sum_sp value_tn ] value_tn_ok_k))
+      (Cps_builder.prim sum_sp C.PUnBData
+         [ v sum_sp value_tn_data ] value_tn_k)
+  in
+  let* tn_arm_checked =
+    if d2_checks then
+      d2_kind_probe b sum_sp ~label:"paid_value_tn" ~value:value_tn_data
+        ~want:4 ~reject tn_arm_raw
+    else Ok tn_arm_raw
+  in
   let inner_walk_body =
     let sp = sum_sp in
     Cps_builder.letcont sp value_tn_null_k [ value_tn_nil ]
@@ -8175,31 +8317,7 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
          (Cps_builder.letcont sp value_tn_head_k [ value_tn_head ]
             (Cps_builder.letcont sp value_inner_tail_k [ value_inner_tail ]
                (Cps_builder.letcont sp value_tn_data_k [ value_tn_data ]
-                  (Cps_builder.letcont sp value_tn_k [ value_tn ]
-                     (Cps_builder.letcont sp value_tn_ok_k [ value_tn_ok ]
-                        (Cps_builder.if_ sp (v sp value_tn_ok)
-                           (Cps_builder.letcont sp value_qty_data_k
-                              [ value_qty_data ]
-                              (Cps_builder.letcont sp value_qty_k
-                                 [ value_qty ]
-                                 (Cps_builder.letcont sp value_inner_add_k
-                                    [ value_inner_acc2 ]
-                                    (Cps_builder.app sp (C.TVar value_tn_self)
-                                       [ v sp value_inner_tail;
-                                         v sp value_inner_acc2 ])
-                                    (Cps_builder.prim sp C.PAdd
-                                       [ v sp value_tn_acc; v sp value_qty ]
-                                       value_inner_add_k))
-                                 (Cps_builder.prim sp C.PUnIData
-                                    [ v sp value_qty_data ] value_qty_k))
-                              (Cps_builder.prim sp C.PSndPair
-                                 [ v sp value_tn_head ] value_qty_data_k))
-                           (Cps_builder.app sp (C.TVar value_tn_self)
-                              [ v sp value_inner_tail; v sp value_tn_acc ]))
-                        (Cps_builder.prim sp C.PEqualsByteString
-                           [ ada_symbol; v sp value_tn ] value_tn_ok_k))
-                     (Cps_builder.prim sp C.PUnBData
-                        [ v sp value_tn_data ] value_tn_k))
+                  tn_arm_checked
                   (Cps_builder.prim sp C.PFstPair
                      [ v sp value_tn_head ] value_tn_data_k))
                (Cps_builder.prim sp C.PTailList
@@ -8213,6 +8331,59 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
     fix_term sp
       (lambda value_tn_self
          (lambda value_tn_xs (lambda value_tn_acc inner_walk_body)))
+  in
+  (* D2 (lane 99 r14, review r13 N1): kind-probe the ADA token map
+     before its unMapData, so a non-map inner value rejects by name at
+     -O1 instead of faulting. The probe sits on the ADA-symbol arm only,
+     so skipped non-ADA symbols never see it. At default/O3 the raw
+     step stands. *)
+  let ada_arm_raw =
+    Cps_builder.letcont sum_sp value_inner_k
+      [ value_inner ]
+      (Cps_builder.let_ sum_sp value_tn_loop inner_walk
+         (Cps_builder.app sum_sp (C.TVar value_tn_loop)
+            [ v sum_sp value_inner; i sum_sp 0 ]))
+      (Cps_builder.prim sum_sp C.PUnMapData
+         [ v sum_sp value_inner_map ] value_inner_k)
+  in
+  let* ada_arm_checked =
+    if d2_checks then
+      d2_kind_probe b sum_sp ~label:"paid_value_inner" ~value:value_inner_map
+        ~want:1 ~reject ada_arm_raw
+    else Ok ada_arm_raw
+  in
+  let sym_ok_body =
+    Cps_builder.letcont sum_sp value_sym_ok_k
+      [ value_sym_ok ]
+      (Cps_builder.if_ sum_sp (v sum_sp value_sym_ok)
+         ada_arm_checked
+         (Cps_builder.app sum_sp (C.TVar value_sym_self)
+            [ v sum_sp value_outer_tail;
+              v sum_sp value_sym_acc ]))
+      (Cps_builder.prim sum_sp C.PEqualsByteString
+         [ ada_symbol; v sum_sp value_sym ] value_sym_ok_k)
+  in
+  (* D2 (lane 99 r14, review r13 N1): kind-probe the currency symbol
+     before its unBData, so a non-bytes symbol rejects by name at -O1
+     instead of faulting. The probe wraps the symbol continuation and
+     sits under the symbol binding, so it dominates the unwrap and runs
+     on every symbol entry like the raw step. At default/O3 the raw
+     step stands. *)
+  let sym_raw =
+    Cps_builder.letcont sum_sp value_sym_k [ value_sym ]
+      (Cps_builder.letcont sum_sp value_inner_map_k
+         [ value_inner_map ]
+         sym_ok_body
+         (Cps_builder.prim sum_sp C.PSndPair
+            [ v sum_sp value_sym_head ] value_inner_map_k))
+      (Cps_builder.prim sum_sp C.PUnBData
+         [ v sum_sp value_sym_data ] value_sym_k)
+  in
+  let* sym_checked =
+    if d2_checks then
+      d2_kind_probe b sum_sp ~label:"paid_value_sym" ~value:value_sym_data
+        ~want:4 ~reject sym_raw
+    else Ok sym_raw
   in
   let outer_walk_body =
     let sp = sum_sp in
@@ -8234,30 +8405,9 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
                         [ v sp value_sym_acc; v sp value_inner_total ]
                         value_outer_add_k))
                   (Cps_builder.letcont sp value_sym_data_k [ value_sym_data ]
-                  (Cps_builder.letcont sp value_sym_k [ value_sym ]
-                     (Cps_builder.letcont sp value_inner_map_k
-                        [ value_inner_map ]
-                        (Cps_builder.letcont sp value_sym_ok_k
-                           [ value_sym_ok ]
-                           (Cps_builder.if_ sp (v sp value_sym_ok)
-                              (Cps_builder.letcont sp value_inner_k
-                                 [ value_inner ]
-                                 (Cps_builder.let_ sp value_tn_loop inner_walk
-                                    (Cps_builder.app sp (C.TVar value_tn_loop)
-                                       [ v sp value_inner; i sp 0 ]))
-                                 (Cps_builder.prim sp C.PUnMapData
-                                    [ v sp value_inner_map ] value_inner_k))
-                              (Cps_builder.app sp (C.TVar value_sym_self)
-                                 [ v sp value_outer_tail;
-                                   v sp value_sym_acc ]))
-                           (Cps_builder.prim sp C.PEqualsByteString
-                              [ ada_symbol; v sp value_sym ] value_sym_ok_k))
-                        (Cps_builder.prim sp C.PSndPair
-                           [ v sp value_sym_head ] value_inner_map_k))
-                     (Cps_builder.prim sp C.PUnBData
-                        [ v sp value_sym_data ] value_sym_k))
-                  (Cps_builder.prim sp C.PFstPair
-                     [ v sp value_sym_head ] value_sym_data_k)))
+                     sym_checked
+                     (Cps_builder.prim sp C.PFstPair
+                        [ v sp value_sym_head ] value_sym_data_k)))
                (Cps_builder.prim sp C.PTailList
                   [ v sp value_sym_xs ] value_outer_tail_k))
             (Cps_builder.prim sp C.PHeadList
@@ -8270,20 +8420,133 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
       (lambda value_sym_self
          (lambda value_sym_xs (lambda value_sym_acc outer_walk_body)))
   in
-  (* Entry of the value walk: unwrap the outer Map of the output's Value. *)
-  let value_walk_start =
+  (* Entry of the value walk: unwrap the outer Map of the output's Value.
+     Lane 99 r14 (review r13 N1): the Value is kind-probed when
+     [d2_checks], so a non-Map Value rejects by name at -O1 instead of
+     faulting unMapData. The probe runs only on the address-match path
+     (this is that path's entry), so non-matching outputs still skip the
+     walk. At default/O3 the raw step stands. *)
+  let value_walk_start_raw =
     let sp = sum_sp in
     Cps_builder.letcont sp value_outer_k [ value_outer ]
       (Cps_builder.let_ sp value_sym_loop outer_walk
          (Cps_builder.app sp (C.TVar value_sym_loop) [ v sp value_outer; i sp 0 ]))
       (Cps_builder.prim sp C.PUnMapData [ v sp value_data ] value_outer_k)
   in
+  let* value_walk_start =
+    if d2_checks then
+      d2_kind_probe b sum_sp ~label:"paid_value" ~value:value_data
+        ~want:1 ~reject value_walk_start_raw
+    else Ok value_walk_start_raw
+  in
   (* Ledger address decode: Address = Constr 0 [Credential, Maybe Staking];
      a Credential matches the beneficiary iff it is the PubKey variant
      (Constr 0) AND its hash bytes equal [beneficiary_credential].  A script
      credential (Constr 1) cannot match and simply skips the output; a tag
      outside 0/1 is not a Credential and errors (fail closed), as does a
-     wrong-tag Address or TxOut Constr. *)
+     wrong-tag Address or TxOut Constr.
+     Lane 99 r14 (review r13 N1): the credential and its hash are
+     kind-probed and the address/credential field lists null-proven when
+     [d2_checks], so an empty address, a non-Constr credential, an empty
+     credential or a non-bytes hash rejects by name instead of faulting
+     headList/unConstrData/unBData. At default/O3 the raw steps stand. *)
+  (* D2 (lane 99 r14, review r13 N1): kind-probe the hash before its
+     unBData, so a non-bytes hash rejects by name at -O1 instead of
+     faulting. The probe wraps the hash continuation and sits under the
+     hash binding, so it dominates the unwrap. At default/O3 the raw
+     step stands. *)
+  let* pkh_checked =
+    let raw =
+      Cps_builder.letcont projection_sp pkh_k [ pkh ]
+        (Cps_builder.letcont filter_sp eq_k
+           [ matches ]
+           (Cps_builder.if_ filter_sp
+              (v filter_sp matches)
+              value_walk_start
+              (Cps_builder.cont_app
+                 filter_sp advance_k
+                 [ v filter_sp acc ]))
+           (Cps_builder.prim filter_sp
+              C.PEqualsByteString
+              [
+                beneficiary_credential_term;
+                v filter_sp pkh;
+              ]
+              eq_k))
+        (Cps_builder.prim projection_sp C.PUnBData
+           [ v projection_sp pkh_data ] pkh_k)
+    in
+    if d2_checks then
+      d2_kind_probe b projection_sp ~label:"paid_pkh" ~value:pkh_data
+        ~want:4 ~reject raw
+    else Ok raw
+  in
+  let* pkh_data_checked =
+    let raw =
+      Cps_builder.letcont projection_sp pkh_data_k
+        [ pkh_data ]
+        pkh_checked
+        (Cps_builder.prim projection_sp C.PHeadList
+           [ v projection_sp cred_fields ] pkh_data_k)
+    in
+    if d2_checks then
+      d2_nonempty b projection_sp ~label:"paid_cred_fields" ~xs:cred_fields
+        ~reject raw
+    else Ok raw
+  in
+  (* D2 (lane 99 r14, review r13 N1): kind-probe the credential before
+     its unConstrData, so a non-Constr credential rejects by name at -O1
+     instead of faulting. The probe wraps the credential continuation and
+     sits under the credential binding, so it dominates the unwrap. At
+     default/O3 the raw step stands. *)
+  let* cred_checked =
+    let raw =
+      Cps_builder.letcont projection_sp cred_pair_k [ cred_pair ]
+        (Cps_builder.letcont projection_sp cred_tag_k [ cred_tag ]
+           (Cps_builder.letcont filter_sp cred_tag_ok_k [ cred_tag_ok ]
+              (Cps_builder.if_ filter_sp (v filter_sp cred_tag_ok)
+                 (Cps_builder.letcont projection_sp cred_fields_k
+                    [ cred_fields ]
+                    pkh_data_checked
+                    (Cps_builder.prim projection_sp C.PSndPair
+                       [ v projection_sp cred_pair ] cred_fields_k))
+                 (Cps_builder.letcont filter_sp cred_script_k
+                    [ cred_script ]
+                    (Cps_builder.if_ filter_sp (v filter_sp cred_script)
+                       (* Script credential: no comparable
+                          hash — skip the output, do not
+                          fail. *)
+                       (Cps_builder.cont_app filter_sp
+                          advance_k
+                          [ v filter_sp acc ])
+                       (Cps_builder.error filter_sp reject))
+                    (Cps_builder.prim filter_sp C.PEq
+                       [ v filter_sp cred_tag; i filter_sp 1 ] cred_script_k))
+                 )
+              (Cps_builder.prim filter_sp C.PEq
+                 [ v filter_sp cred_tag; i filter_sp 0 ] cred_tag_ok_k))
+           (Cps_builder.prim projection_sp C.PFstPair
+              [ v projection_sp cred_pair ] cred_tag_k))
+        (Cps_builder.prim projection_sp C.PUnConstrData
+           [ v projection_sp cred_data ] cred_pair_k)
+    in
+    if d2_checks then
+      d2_kind_probe b projection_sp ~label:"paid_cred" ~value:cred_data
+        ~want:0 ~reject raw
+    else Ok raw
+  in
+  let* cred_data_checked =
+    let raw =
+      Cps_builder.letcont projection_sp cred_data_k [ cred_data ]
+        cred_checked
+        (Cps_builder.prim projection_sp C.PHeadList
+           [ v projection_sp addr_fields ] cred_data_k)
+    in
+    if d2_checks then
+      d2_nonempty b projection_sp ~label:"paid_addr_fields" ~xs:addr_fields
+        ~reject raw
+    else Ok raw
+  in
   let address_branch =
     let sp = projection_sp in
     Cps_builder.letcont sp addr_pair_k [ addr_pair ]
@@ -8291,94 +8554,73 @@ let[@warning "-16"] bounded_value_paid_to_at_least_core b ~loop_site
          (Cps_builder.letcont sp addr_tag_ok_k [ addr_tag_ok ]
             (Cps_builder.if_ sp (v sp addr_tag_ok)
                (Cps_builder.letcont sp addr_fields_k [ addr_fields ]
-                  (Cps_builder.letcont sp cred_data_k [ cred_data ]
-                     (Cps_builder.letcont sp cred_pair_k [ cred_pair ]
-                        (Cps_builder.letcont sp cred_tag_k [ cred_tag ]
-                           (Cps_builder.letcont filter_sp cred_tag_ok_k [ cred_tag_ok ]
-                              (Cps_builder.if_ filter_sp (v filter_sp cred_tag_ok)
-                                 (Cps_builder.letcont sp cred_fields_k
-                                    [ cred_fields ]
-                                    (Cps_builder.letcont sp pkh_data_k
-                                       [ pkh_data ]
-                                       (Cps_builder.letcont sp pkh_k [ pkh ]
-                                          (Cps_builder.letcont filter_sp eq_k
-                                             [ matches ]
-                                             (Cps_builder.if_ filter_sp
-                                                (v filter_sp matches)
-                                                value_walk_start
-                                                (Cps_builder.cont_app
-                                                   filter_sp advance_k
-                                                   [ v filter_sp acc ]))
-                                             (Cps_builder.prim filter_sp
-                                                C.PEqualsByteString
-                                                [
-                                                  beneficiary_credential_term;
-                                                  v filter_sp pkh;
-                                                ]
-                                                eq_k))
-                                          (Cps_builder.prim sp C.PUnBData
-                                             [ v sp pkh_data ] pkh_k))
-                                       (Cps_builder.prim sp C.PHeadList
-                                          [ v sp cred_fields ] pkh_data_k))
-                                 (Cps_builder.prim sp C.PSndPair
-                                    [ v sp cred_pair ] cred_fields_k))
-                              (Cps_builder.letcont filter_sp cred_script_k
-                                 [ cred_script ]
-                                 (Cps_builder.if_ filter_sp (v filter_sp cred_script)
-                                    (* Script credential: no comparable
-                                       hash — skip the output, do not
-                                       fail. *)
-                                    (Cps_builder.cont_app filter_sp
-                                       advance_k
-                                       [ v filter_sp acc ])
-                                    (Cps_builder.error filter_sp reject))
-                                 (Cps_builder.prim filter_sp C.PEq
-                                    [ v filter_sp cred_tag; i filter_sp 1 ] cred_script_k))
-                              )
-                           (Cps_builder.prim filter_sp C.PEq
-                              [ v filter_sp cred_tag; i filter_sp 0 ] cred_tag_ok_k))
-                        (Cps_builder.prim sp C.PFstPair
-                           [ v sp cred_pair ] cred_tag_k))
-                     (Cps_builder.prim sp C.PUnConstrData
-                        [ v sp cred_data ] cred_pair_k))
-                  (Cps_builder.prim sp C.PHeadList
-                     [ v sp addr_fields ] cred_data_k))
-               (Cps_builder.prim sp C.PSndPair
-                  [ v sp addr_pair ] addr_fields_k))
-            (Cps_builder.error sp reject))
-         (Cps_builder.prim sp C.PEq
-            [ v sp addr_tag; i sp 0 ] addr_tag_ok_k))
-      (Cps_builder.prim sp C.PFstPair [ v sp addr_pair ] addr_tag_k))
+                  cred_data_checked
+                  (Cps_builder.prim sp C.PSndPair
+                     [ v sp addr_pair ] addr_fields_k))
+               (Cps_builder.error sp reject))
+            (Cps_builder.prim sp C.PEq
+               [ v sp addr_tag; i sp 0 ] addr_tag_ok_k))
+         (Cps_builder.prim sp C.PFstPair [ v sp addr_pair ] addr_tag_k))
       (Cps_builder.prim sp C.PUnConstrData
          [ v sp addr_data ] addr_pair_k)
   in
   (* TxOut = Constr 0 [Address, Value, ...]: a wrong-tag TxOut Constr is
-     not a TxOut and errors (fail closed) before any field is projected. *)
-  let projection_unwrap =
+     not a TxOut and errors (fail closed) before any field is projected.
+     Lane 99 r13 (review r12 N1): the TxOut fields are null-proven and
+     the address is kind-probed when [d2_checks], so a field-less TxOut
+     ([Constr 0 []]) or a non-Constr address rejects by name instead of
+     faulting headList/unConstrData. The single [txout_fields] proof also
+     covers the [after_addr] tail step (same variable, head runs first);
+     [after_addr] itself is proven before the value head. At default/O3
+     the raw steps stand. *)
+  let* projection_unwrap =
     let sp = projection_sp in
-    Cps_builder.letcont sp txout_pair_k [ txout_pair ]
-      (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
-         (Cps_builder.letcont sp txout_tag_ok_k [ txout_tag_ok ]
-            (Cps_builder.if_ sp (v sp txout_tag_ok)
-               (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
-                  (Cps_builder.letcont sp addr_data_k [ addr_data ]
-                     (Cps_builder.letcont sp after_addr_k [ after_addr ]
-                        (Cps_builder.letcont sp value_data_k [ value_data ]
-                           address_branch
-                           (Cps_builder.prim sp C.PHeadList
-                              [ v sp after_addr ] value_data_k))
-                        (Cps_builder.prim sp C.PTailList
-                           [ v sp txout_fields ] after_addr_k))
-                     (Cps_builder.prim sp C.PHeadList
-                        [ v sp txout_fields ] addr_data_k))
-                  (Cps_builder.prim sp C.PSndPair
-                     [ v sp txout_pair ] txout_fields_k))
-               (Cps_builder.error sp reject))
-            (Cps_builder.prim sp C.PEq
-               [ v sp txout_tag; i sp P.TxOut.constr_tag ] txout_tag_ok_k))
-         (Cps_builder.prim sp C.PFstPair [ v sp txout_pair ] txout_tag_k))
-      (Cps_builder.prim sp C.PUnConstrData
-         [ v sp head ] txout_pair_k)
+    let* address_checked =
+      if d2_checks then
+        d2_kind_probe b sp ~label:"paid_addr" ~value:addr_data ~want:0
+          ~reject address_branch
+      else Ok address_branch
+    in
+    let value_step =
+      Cps_builder.letcont sp value_data_k [ value_data ] address_checked
+        (Cps_builder.prim sp C.PHeadList [ v sp after_addr ] value_data_k)
+    in
+    let* value_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"paid_after_addr" ~xs:after_addr ~reject
+          value_step
+      else Ok value_step
+    in
+    let after_step =
+      Cps_builder.letcont sp after_addr_k [ after_addr ] value_checked
+        (Cps_builder.prim sp C.PTailList [ v sp txout_fields ] after_addr_k)
+    in
+    let addr_step =
+      Cps_builder.letcont sp addr_data_k [ addr_data ] after_step
+        (Cps_builder.prim sp C.PHeadList [ v sp txout_fields ] addr_data_k)
+    in
+    let* addr_checked =
+      if d2_checks then
+        d2_nonempty b sp ~label:"paid_txout_fields" ~xs:txout_fields ~reject
+          addr_step
+      else Ok addr_step
+    in
+    Ok
+      (Cps_builder.letcont sp txout_pair_k [ txout_pair ]
+         (Cps_builder.letcont sp txout_tag_k [ txout_tag ]
+            (Cps_builder.letcont sp txout_tag_ok_k [ txout_tag_ok ]
+               (Cps_builder.if_ sp (v sp txout_tag_ok)
+                  (Cps_builder.letcont sp txout_fields_k [ txout_fields ]
+                     addr_checked
+                     (Cps_builder.prim sp C.PSndPair
+                        [ v sp txout_pair ] txout_fields_k))
+                  (Cps_builder.error sp reject))
+               (Cps_builder.prim sp C.PEq
+                  [ v sp txout_tag; i sp P.TxOut.constr_tag ]
+                  txout_tag_ok_k))
+            (Cps_builder.prim sp C.PFstPair
+               [ v sp txout_pair ] txout_tag_k))
+         (Cps_builder.prim sp C.PUnConstrData [ v sp head ] txout_pair_k))
   in
   (* D2: kind-probe the output element before its unConstrData, so a
      non-Constr output rejects by name instead of faulting. *)

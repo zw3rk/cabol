@@ -1,6 +1,7 @@
 (* EP-F1 M4 — completeness: `count/2` folds, ground negation, and the
-   library-hash fingerprint. Count folds count every solution path once
-   (bag semantics); absent rows count zero. *)
+   library-hash fingerprint. Count folds count each DISTINCT solution
+   tuple once (set semantics, lane 94 B1: the typed route's
+   multiplicity=Set verdict); absent rows count zero. *)
 
 open OUnit2
 
@@ -146,17 +147,24 @@ has_signer(TxInfo) :-
   ^ Printf.sprintf "\nrun(script_context(TxInfo, _Redeemer, _)) :-\n    %s.\n" body
 
 let test_count_signers _ =
+  (* Lane 94 r3 F3: a derived relation keys by its head tuple alone.
+     has_signer/1 projects only the entry-bound TxInfo, so every
+     derivation shares one head tuple and the Set count is 1 however
+     many signers the transaction carries (like flag(1)). This
+     supersedes the bag-meaning pin (two signers counted 2): the
+     per-signer idiom is count(tx_signer(Tx, _), N) or
+     count(owner_signed(TxInfo, _), N), whose heads vary. *)
   let run body =
     verdict_of_eval
       (Eval.evaluate_validator_with_data
          (compile_source (has_signer_module body))
          count_world)
   in
-  assert_equal ~msg:"two signers" Accept
-    (run "count(has_signer(TxInfo), N), N >= 2")
+  assert_equal ~msg:"constant head counts once" Accept
+    (run "count(has_signer(TxInfo), N), N >= 1")
     ~printer:string_of_verdict;
-  assert_equal ~msg:"no third signer" Reject
-    (run "count(has_signer(TxInfo), N), N >= 3")
+  assert_equal ~msg:"no second head tuple" Reject
+    (run "count(has_signer(TxInfo), N), N >= 2")
     ~printer:string_of_verdict
 
 let test_count_outputs _ =
@@ -165,9 +173,12 @@ let test_count_outputs _ =
   count_case "no fourth output" count_world
     "count(tx_output(Pkh, Amt), N), N >= 4" Reject
 
-let test_count_bag_semantics _ =
-  (* Two identical tuples count twice: each solution path counts once. *)
-  count_case "twin rows count twice" twin_world
+let test_count_set_semantics _ =
+  (* Lane 94 r7 (USER DECISION 2026-11-14 "Every output counts", supersedes
+     the B1 collapse): each ledger walk row is its own derivation, so two
+     byte-identical outputs count two. Derived relations still dedup by
+     head tuple (see has_signer above). *)
+  count_case "twin rows count two" twin_world
     "count(tx_output(Pkh, Amt), N), N >= 2" Accept;
   count_case "twin rows count no more" twin_world
     "count(tx_output(Pkh, Amt), N), N >= 3" Reject
@@ -348,10 +359,15 @@ let test_not_purpose_gated _ =
 module Schema = Cabol_cardalog.Locked_schema
 
 let test_library_fingerprint_pinned _ =
-  (* Any library edit changes this (that is the point). Re-pinned to the
-     framed-text MD5 after the redeemer_field_bytes/3 addition in
-     cardano_plutus_v3.clog (lane 91 item3 G9b). The digest covers the
-     library text; verified against md5("cardano_plutus_v3" ^ \000 ^ text). *)
+  (* Any library edit changes this (that is the point). Re-pinned on the
+     lane 94 r13 merge to the framed-text MD5, covering both lanes' library
+     text: lane 94 r7's "Every output counts" comment fix on
+     sum_output_asset (comment-only: the 4 changed lines all start with
+     `%`; no clause added, removed, or altered) and lane 91's
+     redeemer_field_bytes/3 addition (item3 G9b). The digest covers the
+     library text; verified against md5("cardano_plutus_v3" ^ \000 ^ text)
+     replicated in Python: HEAD's text gives b858420c..., main's text
+     gives a4251e1e..., the merged text gives the digest below. *)
   let source = tx_source "tx_signer(TxInfo, _Who)" in
   let summary =
     match LS.check_program ~filename:"epf1-m4.clog" source with
@@ -359,14 +375,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "a4251e1e5fed00c20ae3ed9bd35f4361"
+  assert_equal ~msg:"library fingerprint" "b0e745598b820c29fb45e2b63c707843"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"a4251e1e5fed00c20ae3ed9bd35f4361\"")
+            (Str.regexp_string "\"library_fingerprint\":\"b0e745598b820c29fb45e2b63c707843\"")
             manifest 0);
        true
      with Not_found -> false)
@@ -390,7 +406,7 @@ let suite =
   "epf1-m4" >::: [
       "count signers" >:: test_count_signers;
       "count outputs" >:: test_count_outputs;
-      "count bag semantics" >:: test_count_bag_semantics;
+      "count ledger multiplicity" >:: test_count_set_semantics;
       "count absent zero" >:: test_count_absent_zero;
       "count over sum refused" >:: test_count_over_sum_refused;
       "sum over count refused" >:: test_sum_over_count_refused;

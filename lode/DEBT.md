@@ -1509,9 +1509,14 @@ commits de2c6d89c/a7664765d/96a8629b6): deeper-field residue CLOSED
   `outputs:kind_int` (N4); the locked_fc01 `range:kind_int` row is
   untouched by decision (never edit that directory);
 - review r11 N3 kept: the retained index runs the tail on the raw
-  step (the head proof covers it); measured on the r11 d2 matrix, 0
-  verdict changes and every changed -O1 artifact smaller in flat
-  bytes and fee.
+  step (the head proof covers it); measured on the before/after pair
+  r12/d2-HEAD-probes.json (MID de2c6d89c, probes before the N3
+  removal) vs d2-HEAD.json, 0 verdict changes and every changed -O1
+  artifact smaller in flat bytes and fee (17 -O1 + 2 -O1-off,
+  x0.9558-0.9937), confirmed by the reviewer's independent
+  MID(de2c6d89c)->HEAD isolation on 128 rows
+  (T/l99-adabasic/review-r12/compare-mid-head.txt: 0 verdict
+  changes, 22 changed -O1/-O1-off artifacts all smaller).
 Mechanism unchanged: opt-in `~d2_checks`, default and
 `--unchecked=ledger-context` default byte-identical. Evidence
 (`T/l99-adabasic/r12/`): d2-BASE.json (534307de5) vs d2-HEAD.json —
@@ -1525,6 +1530,101 @@ ADDENDUM 7 holds every FAM-1 twin row with ZERO allowance, off/old
 check==compile mismatches; family-sweep-88.json — 0 diffs;
 srcmap-check.txt — -O1 maps full (positions superset, default
 identical); whole test/adabasic green incl. new test_r12_d2_residue.
+
+Lane 99 r13 (2026-11-22, branch `family/adabasic-residuals-20261116`,
+commits bfd858ac4/f2f81aeed; THIS ROUND: review r12 N1-N3, one class):
+- N1 deeper residue CLOSED (all rows pre-existing and identical on
+  BASE 9259184a2): the lower-bound inner walk null-proves `lb_fields`
+  and kind-probes the extended bound (`Constr 0 []`, `Constr 0 [ext]`,
+  extended `I 3` name at -O1 on the 7 range routes), the extended
+  finite value is null-proven + kind-probed (`Constr 1 []`, finite `B`
+  name), the closure tail is null-proven (`Constr 0 [ext]` names);
+  the paid core null-proves `txout_fields`/`after_addr` and
+  kind-probes the address (`Constr 0 []`, non-Constr address name at
+  -O1 on paid, claim, fc05port); the retained redeemer field is
+  kind-probed in `with_redeemer_field_in_context` (the tail/head walk
+  needs no proofs — the dispatch already null-proved the exact arity
+  walk of the same redeemer value) and, with the full
+  tails/head/kind pattern, in the standalone `with_redeemer_field`
+  (the fc06port Claim arm reads its preimage through the standalone
+  helper because its hashlock REQUIRE precedes the signer leg, so
+  fc06port `Constr 0 [I 1]` names at -O1 too).
+  Mechanism unchanged: opt-in `~d2_checks` (now mandatory on both
+  redeemer-field helpers; pascard/karda/cardalog and the legacy
+  narrowing callers pass `false`), default and
+  `--unchecked=ledger-context` default byte-identical.
+- N2 (review r12 cost): the duplicated `valid_range_tail1` null proof
+  removed as a pure removal (the remaining `valid_range_head` proof
+  dominates it on the same variable); default identical, changed -O1
+  artifacts only smaller.
+- N3: the r12 N3 sentence now cites the before/after pair
+  (r12/d2-HEAD-probes.json at MID de2c6d89c vs d2-HEAD.json, plus the
+  reviewer's MID->HEAD isolation).
+Evidence (`T/l99-adabasic/r13/`, HEAD 012944b5d for code; branch
+tip 8c081247d adds the FC01 ceiling re-pin and this DEBT-figures
+paragraph on top):
+test_r13_d2_residue pins the 17 new rows plus the legacy-arm preimage
+row (named at -O1, fault class unchanged at default, 0 flips);
+d2-BASE.json (9259184a2) vs d2-HEAD.json — 84 fault->named at -O1 /
+-O1-off (35+35 range, 6+6 outputs, 1+1 redeemer), 0 flips, 0
+named->fault, 0 default/default-off byte or verdict changes, unread
+fields still accept; N2 isolation BASE vs d2-MID2.json (bfd858ac4):
+0 verdict changes, 8 changed -O1 artifacts all smaller, default
+identical; q4-sweep.json — 221 tracked .abas, 0 BAD (no BASE-ok ->
+HEAD-fail, no rc/diag change, no default byte diff), 7+7 -O1/-O1-off
+rises all verdict-identical with accept-cell fees (q4-fees.txt);
+twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row with ZERO
+allowance (off/old 0.43-0.96); matrix-compare.json — 1332 sources, 0
+same-flags check==compile mismatches (18/17 -O1/-O1-off sha diffs =
+the 7 tracked risers plus 11/10 generated review probes, 0 flips);
+family-sweep-88.json — 0 diffs (83 compile on both trees, 5 cardalog
+FC01/04/06/07 ports refuse identically, pre-existing E3013);
+srcmap-check.txt — -O1 maps full (positions superset, only private
+a4g0d2_* names added, only the removed N2 binder dropped); census.txt
+— deltas are chooseData/nullList/ifThenElse/error only; the FC01
+-O1 ceilings re-pinned per the files' convention (CPU 44,264,444 ->
+46,282,256, memory 175,837 -> 184,569); whole test/adabasic green
+(95 suites, 1367 cases); native-identity 5/5; parity-audit exit 0.
+
+Lane 99 r14 (2026-11-22, branch `family/adabasic-residuals-20261116`,
+commits 37e980cf3/94bbb027d/9c9a3f09c; THIS ROUND: review r13 N1-N3,
+one class):
+- N1 paid-walk residue CLOSED (all rows pre-existing and identical on
+  BASE ed1d2a807): the paid core kind-probes the output Value (Map),
+  the currency symbol and token name (bytes), the ADA token map (Map)
+  and the amount (int) and the credential and its hash (Constr/bytes),
+  and null-proves the address and credential field lists, when
+  ~d2_checks — 14 fault classes x paid/claim/fc05port x -O1/-O1-off
+  close to named rejections (84 closures), 0 flips, 0 named->fault, 0
+  default/default-off byte or verdict changes, unread fields still
+  accept. Test `test_r14_d2_residue` pins the 14 new rows plus the
+  two-outputs credential row (named at -O1, exact fault text at
+  default, accept cells unchanged).
+- N2 (review r13 cost): the duplicated standalone redeemer tail/head
+  proofs removed as a pure removal (the dispatch's exact-arity walk
+  dominates them on the same redeemer value; binds range-checked at
+  ABAS-E2254); default identical, only fc06port -O1/-O1-off change
+  (flat 2825->2813 / 2095->2082, fee down), every other row identical.
+- N3: the r13 Evidence line now names the true branch tip 8c081247d.
+Evidence (`T/l99-adabasic/r14/`, BASE ed1d2a807, HEAD = N1+N2):
+d2-MAIN.json vs d2-N1c.json — 84 fault->named at -O1/-O1-off, 0 of
+anything else; d2-N1c.json vs d2-N2.json — 0 verdict changes, 1+1
+changed -O1/-O1-off artifacts, both smaller; q4-sweep.json — 221
+tracked .abas, 0 flips, 0 default/off byte diffs, 2+1 -O1/-O1-off
+risers all verdict-identical with accept-cell fees (q4-fees.txt);
+twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row (paid o1 needs
+the measured D2 allowance: off/old 1.1423, holds-a=D2; all other rows
+hold with zero allowance, off/old 0.43-0.96); matrix-compare.json —
+1332 sources, 0 same-flags check==compile mismatches; 88-source
+other-language sweep 0 diffs and all 286 tracked .pascard byte-identical
+at default and -O1 (BASE!=HEAD: 0; refusing fixtures refuse identically);
+srcmap-check.txt — -O1 maps full (positions superset, only private
+a4g0d2_* names added, only the removed N2 binder dropped); census.txt
+— deltas are chooseData/nullList/ifThenElse/error only; the FC05
+Claim -O1 ceilings re-pinned per the files' convention (pretty
+271,878 -> 284,593, flat 2,132 -> 2,288, double-CBOR 2,138 -> 2,294;
+Cancel pins unchanged); whole test/adabasic green; parity-audit exit
+0.
 
 ### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
 
@@ -3933,6 +4033,215 @@ a regression. Close by re-proving one of the remaining
 ruling; the current rule (proven `Data` at the `MOVE` refuses,
 anything unproven stays silent) is complete.
 
+### DEBT-CARDALOG-REFERENCE-TXOUTPUT-ROWS: host Reference_executor models tx_output as (pkh, amount) rows (open)
+
+Lane 94 review r2 found the tension; lane 94 r3 records it without
+changing either side. The host reference route
+(`src/cardalog/reference_runtime.ml`, `add_derivation`) models the
+`tx_output` imported relation as `(payment_key_hash, amount)` rows with
+Set collapse: two outputs to one payee paying 5 with different datums
+collapse to one row, so a sum over them is 5. Ruling B3 fixes the
+opposite for the locked route: two such outputs sum to 10 (only
+byte-identical outputs collapse), because the on-chain rowkey carries
+the whole `TxOut` including the datum. Both behaviours are pinned:
+the reference harness (`ref2.exe`) reports 5 where the locked route
+reports 10, and the lane-94 kept tests pin the B3 collapse of
+byte-identical rows. Close by a controller ruling only: either the
+reference gains datum-carrying rows or B3 is revisited. Until then the
+locked route follows B3 and the typed reference route is not the
+adjudicator for different-datum output sums (lane 94 r3 F3 uses the
+host Reference_executor for derived-relation Set checks, which do not
+involve the datum).
+
+### DEBT-CARDALOG-LOCKED-COUNT-SHAPES: locked-route Count/Sum accepted-shape changes and static-bail blow-up (open)
+
+Lane 94 r4 records the shape boundary without changing it. The typed
+route refuses two BASE-compiled head shapes with a located
+`CLOG-E3103` that names the freshened join variable and its source
+span (e.g. `p(_T, X) :- q(X). p(3, _U).` over `count(p(_, _), N)`,
+refused at the `p(_, _)` call site naming `_llwild_85`; `p3(Y) :-
+p(Y, X), q(X)` over the same mixed-bound/unbound join, refused the
+same way): a parameter bound on one alternative and unbound on
+another stays refused, matching the r2 order's N1 scope, while the
+never-bound `rest = []` case compiles to the Set value. Accepted
+changes pinned as kept tests: `count(big(_))` with `big(X) :- q(X),
+X >= 2` (BASE `CLOG-E3103`, HEAD value 1; `r3/compare-big`) and the
+`has_signer` constant-head Set pin (`test_locked_m4.ml`
+`test_count_signers` counts 1, like `flag(1)`). Separately, the static
+evaluator bails to the runtime fold when a repeated head formal meets
+two unbound caller variables (`p(Y, Y)` aliasing, `unify_prev`
+`None, None`): the 7-clause fact program in the lane-94 r4 scratch
+(`blowup.clog`: `s(Z, Z) :- r(2, Z), r(Z, 3).` with `p(Y, Y) :- s(2,
+W), q(Y), q(Y).` over 4 `q` and 3 `r` facts, ~1.08 million derivation
+paths, 4 distinct tuples) compiles to a 53KB artifact and exceeds the
+1GB evaluator arena on chain, while BASE folds it to a (bag-wrong)
+constant. Close by a controller ruling or a follow-up: alias the two
+unbound sides in the static substitution instead of bailing, or keep
+the refusal. No BASE-correct verdict changes on this program.
+
+### DEBT-CARDALOG-COUNT-COST-RESIDUE: fold cost after the r7 no-dedup rewrite (closed r7)
+
+Lane 94 r7 implements the 2026-11-14 USER DECISION "Every output counts"
+(ledger multiplicity family-wide): direct imported ledger walks
+(`tx_output`, `tx_output_value`, `tx_input_value`, `tx_mint`, Value map
+walks) use the marker counter / plain `Key_marker` sum — each walk row is
+its own derivation (outputs by index, inputs by TxOutRef, maps by unique
+keys). The r6 per-output dedup fold (seen-set, membership loop, lifted
+scan key, raw-vs-digest identity split) is removed; `locked_fold.ml`
+shrinks by ~340 lines. Derived relations keep head-tuple dedup;
+`tx_signer` keeps its 28-byte key dedup; fact relations keep Set
+semantics. Counts are 1.00-1.01x BASE cpu at every scale (1/4/16/64
+rows, plain and 4-asset multi, default and -O1; exclusive 64-row
+measurement): the F9 <= 1.5x BASE at 64 rows target is met with margin.
+Sums are 0.17x/0.21x BASE (plain, def/-O1) and 0.08x/0.10x (multi) at 64
+rows, exclusive — the old fold was quadratic (BASE sum multi at 64 rows
+blows both budgets: 169%/216% cpu, 246%/395% mem). Fee table (24
+exclusive 64-row cells): 22 Accept with costs; the 2 ERROR rows are
+BASE-only exact-value multi-sum cells (main undercounts recurring asset
+rows: 32 vs oracle 50 at 4 outputs — pre-existing wrong value on main,
+fixed by HEAD; BASE multi costs taken at N>=0, exclusive). All 12 HEAD
+64-row cells sit inside the V3 budget (worst: sum multi -O1, cpu 22%,
+mem 64%, fee 777k lovelace; counts worst 16% cpu / 47% mem).
+Correctness: rebuilt ledger differential (`ledger_diff.py`: seeded
+contexts with duplicates/byte-identical outputs/scripts/mint/
+signer-dups, seeded programs with helpers, tests, not, count/sum/not
+tops, bag oracle): 1288 + 1292 evals, 0 mismatches, both levels;
+fact-only differential 2 x 8 models (412 + 436 evals), 0 mismatches;
+oracle hand-check (`validate_oracle.py`, incl. aa:5/bb:5 and the 26
+multi-asset case) green. STOP-REPORTS (not lane-94 regressions):
+(1) WITHDRAWN in lane-94 r9: the unused-`paid/1`-before-`paid2/2`
+breakage does not reproduce — review r6 rebuilt the program with full
+clauses in every declaration-order variant and all variants accept on
+both binaries at both levels, and r9 re-confirmed Accept on HEAD; the
+saved r8 repro file holds declarations only (no clauses or `go` rule)
+and cannot have produced the recorded Reject. No miscompile evidence
+remains. (2) main undercounts multi-asset sums with recurring rows
+(above). The
+382-row r5/r6 sweep scratch was lost in the 2026-11-14 reboot and is
+superseded by the differential; probes r2-r5 live on as in-tree cells.
+Closed r7: whole test/cardalog and test/family gates green on the final
+tree (dune runtest, both exit 0), on top of the focused suites (m4 17,
+distinct 118, m3 47, user_data 7, purpose 11, value_relations 24,
+locked_library 39).
+
+### DEBT-CARDALOG-COUNT-MALFORMED-CREDENTIAL: stricter fail-closed shape (disclosed, not a defect)
+
+Lane 94 r5 review found one shape where HEAD is stricter than BASE:
+`Constr 0 [I 5]` as a pubkey credential (integer where the ledger
+always emits bytes). BASE skips the row (pattern miss); HEAD faults
+(`unBData` in the ledger fold's `decode_unchecked`, identically at
+default and -O1, in every fold position). The shape is
+ledger-unreachable and HEAD fails closed (a fault rejects the script;
+nothing is accepted that BASE rejects — 0 cells in the 612-cell
+malformed sweep where BASE rejects and HEAD accepts). Pinned as
+Reject in `test_locked_count_distinct` (`r6/malcred/count`). No action;
+recorded so a future strictness audit can find it.
+
+### DEBT-CARDALOG-COUNT-R10-DERIVED-ROWS: F10 on-chain budget overruns on derived rows, bottom-up sort plus sorted-input fast path (shipped r10)
+
+Lane 94 r10 F10 (blocking): 11 rows of the 60-row derived growth
+table that main 50d59c95e evaluates inside the Plutus V3 budget (cpu
+1e10, mem 1.4e7) left the r9 HEAD budget over (e.g. count(outval)
+64x4 default 105%/246% and -O1 156%/416%; count(paid) 64x4 -O1 116%
+mem; sum(outval) 16x4 -O1 140% mem vs 38% BASE). Root cause,
+established by per-derivation cpu/mem splits: the dedup machinery,
+not the blobs — the top-down sort's split pass plus per-step
+whole-key compares on length-prefixed concatenated multi-field keys.
+Legacy-key elision and hashed multi blobs (P1/P2) bought only ~2-3%.
+
+Fix, committed signed in lane 94 r10 (locked_fold.ml): (a) the sort
+is now bottom-up (pair_up/merge_pairs, fused merge_count/merge_total,
+no materialized sorted list; runs travel Constr-wrapped because pluc
+checks mkCons element types); (b) multi-field derived heads
+(SH_fields only: every head field scalar, classified at compile time)
+cons a structured key (the head field Datas as a Data list,
+positional and injective, no per-row blobs or hashes) and the
+assembly verifies monotonic order linearly with a lazy per-field tag
+compare (0 same / 1 asc / 2 desc; deeper fields sit under the
+all-equal-so-far Delay thunk; per-field sames double as the equality
+test, so no whole-key equalsData). On success the checked total is
+returned directly (no rehash, no sort); on an order violation the
+assembly falls back to rehash plus the bottom-up sort on the let-bound
+original collect, so semantics stay byte-identical. A lean
+established-direction loop (previous key carried unlisted, single
+forbidden-tag test, no direction bookkeeping) runs the hot path after
+a dir-less general loop orders the first pair. Single/const/legacy
+shapes keep byte-identical codegen. Two codegen bugs found via raw
+pluc probes and fixed: the sum collect consed a bare [key;value] UPLC
+list into the Data seen-set (mkCons element-type fault; fixed by
+wrapping the pair with listData), and the checked total was
+IData-packed Data while the aggregate result must be a raw Integer
+(fixed by unIData in the success branch).
+
+Evidence: value twins exact on all probe cells both levels; exclusive
+60-row rerun of the reviewer's growth table (both levels, budget
+column): every row main evaluates inside the budget stays inside on
+HEAD, and where main is <= 30% HEAD is <= 60% on 53 of 54 rows (e.g.
+count(outval) 64x4 o1 94.8% vs 43.7% main; count(outval) 32x4 o1 48.2%
+vs 22.6% main; several sum rows where main is over budget now
+evaluate inside on HEAD, e.g. sum(outval) 64x4 def 69.2% vs 246%
+main). The 6 rows where main itself exceeds budget are excluded from
+the criterion. The one margin miss is count(outval) 64x4 def at 60.9%
+(+0.9pp over the 60% target, main 26.6%; deterministic exclusive
+measurement) — the per-row cost of the same-key test below, accepted
+rather than micro-optimized against proven-exact code.
+
+Correctness fix after the first measurement (committed signed,
+lane 94 r10, same file): the ledger-11 differential (9308 evals)
+caught a real overcount — the established-direction loop bumped the
+accumulator on same-key (tag 0) rows, overcounting sorted inputs with
+adjacent duplicate derived keys (e.g. count(paid2) with N>=3 accepted
+instead of rejecting). The same class affected sum. The loop now
+branches on is_same first (same rows carry acc through unbumped) and
+only then applies the forbidden-tag test; G and P2 tags are each bound
+once with a UPLC let (the tag had been double-evaluated, +~30% mem).
+Twins exact after the fix; ledger seeds 11+12, rev seed 2026, and fact
+seeds 7+8 all 0 mismatches.
+
+Open follow-ups (not lane-94 regressions): (1) the HEAD-only pluc
+nesting limit on a 2-walk helper at -O1 (nesting 1071 vs 1024) is
+walk/gate-dominated and backend-level — the same program shape needs
+backend shallowing outside this lane; (2) the -O1 program-size
+inflation (~1.6x mem vs default, systemic across old-path rows too)
+is a backend inliner effect; (3) dead `is_sorted_*` code verified
+removed (no references); in-tree cells cover the sort path (N-I S1-S5
+in test_locked_count_distinct); value-correct literal-clause-head
+acceptance is documented in the register (§5.3) and USAGE.
+Lane 94 r12 N-M (review r11): the fallback multi-field blob encoding
+(`blob_of_fields`, locked_fold.ml) is blake2b_256 of the
+length-prefixed per-field concatenation. Stated as a cryptographic
+assumption: distinct field tuples hash distinctly up to the 256-bit
+collision resistance of blake2b_256 — a collision would undercount the
+derived Count/Sum by one per colliding pair. The fast path (sorted
+collect with adjacent dedup under the strict total order) and the
+single-field shapes carry no such assumption.
+
+### DEBT-FAM1-FINAL-OPTIMISATION-RUN: forward-twin fee pairs passing only by the ADDENDUM 7 tolerance (open, shared)
+
+ADDENDUM 7 (2026-11-17): a forward twin passes the cap when, with
+ledger-context off, its fee at default and -O1 is at most 2% above the
+old program's fee (old = main's shipped artifact, ADDENDUM 6(1)) after
+the measured ADDENDUM-5 decided-check allowance. Pairs passing only by
+the tolerance get a GAPS row and are all listed here; a full
+optimisation pass at the end of the campaign removes them.
+
+Lane 94 r12 (review r11 N-K) entries — decided cause: the lane's
+head-tuple dedup on derived Count/Sum (correctness: main walks count
+every derivation / dedup by value instead of by head tuple, e.g.
+CU-032 accepts with zero owner signers). Cause is a decided
+correctness rule, not ledger-context class, so the rise is listed, not
+blocking:
+
+- 60-row derived growth table, count rows: HEAD fee 1.3-2.3x BASE fee
+  on the 43 BASE-in-budget count rows (sums fall); largest
+  count(outval) 64x4 at 2.34x. All 54 BASE-in-budget rows stay inside
+  budget (r10 criterion met, one 60.9% margin miss). Review r11
+  measured, author table reproduced cell-for-cell.
+- CU-032 tracked corpus (2-of-3 multisig): 758 -> 1798 flat bytes at
+  default (+1040 bytes, about +45,800 lovelace at 44/byte), 1741 ->
+  3212 at -O1 (review r11 measured). Single-field head over a 28-byte
+  key still carries the pair_up/merge_pairs/narrow_count sort
+  machinery; the future size pass can reconsider single-field heads.
 ## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
 
 ### DEBT-NAMECASE-R3-TYPE004-HOMONYM: validation type checker keys data names case-insensitively (open)
