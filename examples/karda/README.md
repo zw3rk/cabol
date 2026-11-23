@@ -5,10 +5,21 @@ Array-language fixtures for the **Karda** frontend (`cabol.karda` /
 (FAM-1): an `imports:` header, a policy lambda over checked values, the
 purpose combinator, and a `PlutusV3.exportValidator` entry. Every other
 route — narrowing, constr-case, script-argument, vector, canonical — is
-retired (lane 90 r19; `Surface.retirement_enabled` in
-`src/karda/surface.ml` is `true`): a retired source refuses with the
-located `KARD-SURFACE-RETIRED` diagnostic naming the retired shape and
-the locked rewrite direction, and no artifact is written.
+retired (lane 90 r19; the switch itself is deleted in lane 90 r26, so
+retirement is unconditional: no env var, flag, or test hook can re-enable
+an older route): a retired source refuses with the located
+`KARD-SURFACE-RETIRED` diagnostic naming the retired shape and the locked
+rewrite direction, and no artifact is written. For example, a narrowing
+source fails as:
+
+```text
+KARD-SURFACE-RETIRED: this source uses the retired narrowing surface
+(argument declaration with narrowing lines). Karda's one forward surface
+is the locked module form: an imports: header, a policy lambda over
+checked values, the purpose combinator, and a PlutusV3.exportValidator
+entry. Rewrite the policy on the locked surface, keeping the
+accept/reject verdicts.
+```
 
 ```karda
 / FC01 vesting claim — locked Karda module form.

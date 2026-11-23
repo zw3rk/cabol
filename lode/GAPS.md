@@ -1800,6 +1800,14 @@ diagnostics.
   -39.86% vs old, strict pass): the same one walk is still shared
   (same denotation), minus the r12 keep_used identity primops. Every
   other pair is byte- and fee-identical to the r13 table.
+  **Lane 90 r26 ADDENDUM 12(5)(6) ruling (2026-11-23, initial release):**
+  the twin-cost allowance rows and the fee caps above are NO LONGER
+  release or retirement gates — cost is its own measure-first
+  optimisation track (ADDENDUM 12(5)), and twin parity is not required
+  before release (ADDENDUM 12(6)). The rows stay as optimisation-track
+  evidence (they are not deleted); the r26 battery re-proves the
+  verdict layer instead (218 tracked .karda x default/`-O 1`, 0
+  mismatches vs BASE f000687ab).
   **Lane 90 r11 R1 (paid_to match-before-lovelace parity, fixed-HEAD
   evidence `T/l90-karda/r11/q2_paid_r11.out`):** a malformed output
   Value under a NON-matching credential no longer faults — the
@@ -1950,6 +1958,21 @@ diagnostics.
   the unused-`r` program accepts on every txid, `r`id` against the
   input txid accepts exactly on match, a short literal refuses located
   `KARD-E2823`, a 64-hex literal decodes.
+  **Lane 90 r26 ADDENDUM 12(3)(7) (2026-11-23, this round): the older-route
+  code is deleted.** `retirement_enabled` is gone (no switch, env var,
+  flag, or test hook can re-enable an older route); the narrowing,
+  constr-case, script-argument, vector, canonical and purpose-header
+  compile bodies, their helpers, the CLI `--mode` flag, and the
+  installed vector compile entries are deleted (slices 2a-2e); only the
+  split/owns classifiers stay, feeding the one plain located
+  KARD-SURFACE-RETIRED refusal (same code, span and text; raising
+  entries render it as `Invalid_argument`). Evidence: 218 tracked
+  .karda x default/`-O 1` vs BASE f000687ab — 0 mismatches (302
+  forward byte-identical, 134 retired identical); 8-case injected-fault
+  matrix (no artifact, located diagnostics); full route sweep 775 HOLD,
+  0 REGRESS. Corpus dispositions unchanged: 16 KARD-SURFACE-RETIRED
+  sources (15 lode/ read-only + 1 intentional fixture), no CU-* on an
+  older route.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

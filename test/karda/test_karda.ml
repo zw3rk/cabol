@@ -7879,7 +7879,7 @@ let suite =
              >:: test_comments_no_longer_select_mode;
            "S4: malformed MODE lines are located refusals"
              >:: test_vector_mode_directive_errors;
-           "S4: --mode flag and MODE directive must agree"
+           "S4: residual_mode selector and MODE directive must agree"
              >:: test_mode_flag_and_directive_agreement;
            (* S4 --mode CLI test retired with the flag (ADDENDUM 12, r26). *)
            "S3: fixed-tuple shapes refuse with located errors"

@@ -4223,6 +4223,15 @@ pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
 r14 (no tracked program hits the B2 class); the 33-program battery
 shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
 rows where R14 was wrong. The row stays CLOSED.
+**Lane 90 r26 ADDENDUM 12(5)(6) ruling (2026-11-23, initial release).**
+The FAM-1 cost cap and twin-parity rows above are NO LONGER release or
+retirement gates: the fee cap against the older route is not a gate
+(ADDENDUM 12(5)) and no twin is required before release (ADDENDUM
+12(6)). Cost moves to its own measure-first optimisation track; the
+rows stay as optimisation-track evidence (not deleted). The r26
+battery re-proves the verdict layer (218 tracked .karda x
+default/`-O 1`, 0 mismatches vs BASE f000687ab); the twin rows
+themselves are untouched.
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`

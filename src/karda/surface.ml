@@ -24,9 +24,10 @@
     One directive is not a leg but changes the artifact's honesty stamp:
     [MODE RESIDUAL] or [MODE FIXTURE-RESIDUAL] (at most one, anywhere among
     the legs). It is a real element of the vector grammar, parsed by the
-    scanner -- the stamp is never selected by comment text. A [karda compile
-    --mode …] flag that disagrees with the source's [MODE] line is a located
-    refusal; with neither, the stamp is [Residual].
+    scanner -- the stamp is never selected by comment text. (The
+    historical [karda compile --mode] flag that used to disagree with the
+    source's [MODE] line is deleted in lane 90 r26 with the vector route;
+    with no directive, the stamp is [Residual].)
 
     {2 R5: the tabular dialect is retired}
 
