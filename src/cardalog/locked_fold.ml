@@ -2572,15 +2572,24 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
   | T.G_equal { left; right; span } ->
       lower_equal scope ~mode (loc_of_span span) span bound left right
         (fun bound' -> cont bound' mode seen rowkey)
-  | T.G_not { inner; span } ->
+  | T.G_not { inner; span; var_spans } ->
+      let* () =
+        check_grouping_bound bound ~kind:`Not ~inner ~var_spans ~rest
+      in
       lower_negation scope ~mode (loc_of_span span) span bound
         ~inner
         (fun bound' -> cont bound' mode seen rowkey)
-  | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
+  | T.G_aggregate { aggregate = "sum"; inner; value; result; span; var_spans } ->
+      let* () =
+        check_grouping_bound bound ~kind:`Sum ~inner ~var_spans ~rest
+      in
       lower_sum scope (loc_of_span span) span bound ~inner ~value
         ~result ~mode
         (fun bound' -> cont bound' mode seen rowkey)
-  | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
+  | T.G_aggregate { aggregate = "count"; inner; result; span; var_spans; _ } ->
+      let* () =
+        check_grouping_bound bound ~kind:`Count ~inner ~var_spans ~rest
+      in
       lower_count scope (loc_of_span span) span bound ~inner ~result
         ~mode
         (fun bound' -> cont bound' mode seen rowkey)

@@ -564,10 +564,25 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
     expect_data_tag scope ~fault:true span Bool scrutinee data_tag_constr after_kind
   else with_prim scope span C.PUnConstrData [ scrutinee ] after_kind
 
+(* Lane 94 r18 (ADDENDUM 11): the caller-sensitive late-grouped check
+   runs here, where the goals after the aggregate/negation are in
+   scope ([lower_goal] sees one goal at a time). *)
+let grouping_check bound goal rest : (unit, error) result =
+  match goal with
+  | T.G_not { inner; var_spans; _ } ->
+      check_grouping_bound bound ~kind:`Not ~inner ~var_spans ~rest
+  | T.G_aggregate { aggregate; inner; var_spans; _ } -> (
+      match aggregate with
+      | "sum" -> check_grouping_bound bound ~kind:`Sum ~inner ~var_spans ~rest
+      | "count" -> check_grouping_bound bound ~kind:`Count ~inner ~var_spans ~rest
+      | _ -> Ok ())
+  | _ -> Ok ()
+
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with
   | [] -> k bound
   | goal :: rest ->
+      let* () = grouping_check bound goal rest in
       lower_goal scope goal bound (fun bound' -> lower_goals scope rest bound' k)
 
 and lower_goal scope (goal : T.goal) bound k =
@@ -576,10 +591,10 @@ and lower_goal scope (goal : T.goal) bound k =
       lower_compare scope (loc_of_span span) span bound left op right k
   | T.G_equal { left; right; span } ->
       lower_equal scope (loc_of_span span) span bound left right k
-  | T.G_not { inner; span } ->
+  | T.G_not { inner; span; _ } ->
       Locked_fold.lower_negation scope
         ~mode:Bool (loc_of_span span) span bound ~inner k
-  | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
+  | T.G_aggregate { aggregate = "sum"; inner; value; result; span; _ } ->
       Locked_fold.lower_sum scope
         (loc_of_span span) span bound ~inner ~value ~result k
   | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->

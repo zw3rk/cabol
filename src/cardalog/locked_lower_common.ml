@@ -2339,6 +2339,20 @@ let rewrite_arg (rename : T.call_arg StringMap.t) (argument : T.call_arg) :
       | None -> argument)
   | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> argument
 
+(* Lane 94 r18 (ADDENDUM 11): rename the recorded variable-occurrence
+   spans alongside the goal. A variable the rename maps to a literal
+   (an aggregate result tested by suffix) drops out; anything unmapped
+   keeps its name. *)
+let rewrite_var_spans (rename : T.call_arg StringMap.t)
+    (var_spans : T.var_span list) : T.var_span list =
+  List.filter_map
+    (fun (entry : T.var_span) ->
+      match StringMap.find_opt entry.current rename with
+      | None -> Some entry
+      | Some (T.A_var renamed) -> Some { entry with current = renamed }
+      | Some _ -> None)
+    var_spans
+
 let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal =
   match goal with
   | T.G_call call ->
@@ -2359,15 +2373,158 @@ let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal 
       let inner = rewrite_goal rename aggregate.inner in
       let value = Option.map (rewrite_arg rename) aggregate.value in
       match StringMap.find_opt aggregate.result rename with
-      | None -> T.G_aggregate { aggregate with inner; value }
-      | Some (T.A_var name) -> T.G_aggregate { aggregate with inner; value; result = name }
+      | None -> T.G_aggregate { aggregate with inner; value; var_spans = rewrite_var_spans rename aggregate.var_spans }
+      | Some (T.A_var name) -> T.G_aggregate { aggregate with inner; value; var_spans = rewrite_var_spans rename aggregate.var_spans; result = name }
       | Some _ ->
           (* A literal substitute for an aggregate result is handled by
              the caller with a suffix test; the rewrite keeps the name
              and the caller freshenes it first. *)
-          T.G_aggregate { aggregate with inner; value })
+          T.G_aggregate { aggregate with inner; value; var_spans = rewrite_var_spans rename aggregate.var_spans })
   | T.G_not negation ->
-      T.G_not { negation with inner = rewrite_goal rename negation.inner }
+      T.G_not
+        {
+          negation with
+          inner = rewrite_goal rename negation.inner;
+          var_spans = rewrite_var_spans rename negation.var_spans;
+        }
+
+(* Lane 94 r18 (ADDENDUM 11, user decision 2026-11-23; review r16 N1):
+   an aggregate grouping variable or negation argument that is shared
+   with the rest of the clause must already be bound at that goal. A
+   variable bound only by a LATER goal is a located `CLOG-E3103`
+   naming the variable, the aggregate/negation, and the later binding
+   goal, with the fix suggestion.
+
+   The check runs at lowering (not at check time) because it is
+   caller-sensitive: a declared Out head variable counts as bound at
+   check time, but a caller may pass an unbound actual, in which case
+   the variable is genuinely unbound at the goal; a bound caller keeps
+   compiling with the per-key value. Variables that occur only inside
+   the aggregate/negation are local and unaffected, as are wildcards
+   (each `_` occurrence is distinct). *)
+type grouped_kind = [ `Count | `Sum | `Not ]
+
+let check_grouping_bound bound ~(kind : grouped_kind) ~(inner : T.goal)
+    ~(var_spans : T.var_span list) ~(rest : T.goal list) :
+    (unit, error) result =
+  let arg_mentions name = function
+    | T.A_var other -> String.equal name other
+    | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> false
+  in
+  let rec goal_mentions goal name =
+    match goal with
+    | T.G_call { args; _ } -> List.exists (arg_mentions name) args
+    | T.G_compare { left; right; _ } ->
+        arg_mentions name left || arg_mentions name right
+    | T.G_equal { left; right; _ } ->
+        arg_mentions name left || arg_mentions name right
+    | T.G_aggregate aggregate ->
+        goal_mentions aggregate.inner name
+        || (match aggregate.value with
+           | Some value -> arg_mentions name value
+           | None -> false)
+        || String.equal aggregate.result name
+    | T.G_not negation -> goal_mentions negation.inner name
+  in
+  (* A later goal that can bind the variable: a positive call with the
+     variable at an Out position (declared/imported signatures;
+     defined helpers and deployment facts bind every position), an
+     equality mentioning it, or an aggregate producing it. Comparisons
+     and negations bind nothing. *)
+  let binds name goal =
+    match goal with
+    | T.G_call { args; kind; _ } -> (
+        if not (goal_mentions goal name) then false
+        else
+          match kind with
+          | T.K_imported signature | T.K_declared signature -> (
+              try
+                List.exists2
+                  (fun arg (_, mode) ->
+                    arg_mentions name arg && mode = Locked_core.LOut)
+                  args signature.Locked_core.sargs
+              with Invalid_argument _ -> true)
+          | T.K_defined | T.K_param _ -> true)
+    | T.G_equal _ -> goal_mentions goal name
+    | T.G_aggregate aggregate -> String.equal aggregate.result name
+    | T.G_compare _ | T.G_not _ -> false
+  in
+  let render_binder = function
+    | T.G_call { name; arity; _ } -> Printf.sprintf "%s/%d" name arity
+    | T.G_equal _ -> "=/2"
+    | T.G_aggregate aggregate ->
+        aggregate.aggregate ^ if String.equal aggregate.aggregate "sum" then "/3" else "/2"
+    | T.G_not _ -> "not/1"
+    | T.G_compare _ -> "comparison"
+  in
+  let agg_name, noun =
+    match kind with
+    | `Count -> ("count/2", "the aggregate")
+    | `Sum -> ("sum/3", "the aggregate")
+    | `Not -> ("not/1", "the negation")
+  in
+  match inner with
+  | T.G_call { args; span = inner_span; _ } ->
+      let inputs =
+        List.filter_map
+          (function
+            | T.A_var name when not (String.equal name "_") -> Some name
+            | _ -> None)
+          args
+      in
+      let seen = Hashtbl.create 8 in
+      let rec loop = function
+        | [] -> Ok ()
+        | name :: names ->
+            if Hashtbl.mem seen name then loop names
+            else (
+              Hashtbl.replace seen name ();
+              if
+                List.exists (fun goal -> goal_mentions goal name) rest
+                && Option.is_none (resolve_binding bound name)
+              then
+                let binder =
+                  match
+                    List.find_opt
+                      (fun goal -> goal_mentions goal name && binds name goal)
+                      rest
+                  with
+                  | Some goal -> render_binder goal
+                  | None -> (
+                      match
+                        List.find_opt (fun goal -> goal_mentions goal name) rest
+                      with
+                      | Some goal -> render_binder goal
+                      | None -> "a later goal")
+                in
+                let source, var_span =
+                  match
+                    List.find_opt
+                      (fun (entry : T.var_span) ->
+                        String.equal entry.current name)
+                      var_spans
+                  with
+                  | Some entry -> (entry.source, entry.span)
+                  | None -> (name, inner_span)
+                in
+                let message =
+                  match kind with
+                  | `Not ->
+                      Printf.sprintf
+                        "`%s` is used by negation `%s` here but bound only later by `%s`; \
+                         move the binding goal before the negation"
+                        source agg_name binder
+                  | _ ->
+                      Printf.sprintf
+                        "`%s` is grouped by `%s` here but bound only later by `%s`; \
+                         move the binding goal before %s"
+                        source agg_name binder noun
+                in
+                lower_error var_span message
+              else loop names)
+      in
+      loop inputs
+  | _ -> Ok ()
 
 (* Unify two entities, extending the bound map for unbound variables and
    collecting boolean test terms for the rest. [k] receives the extended

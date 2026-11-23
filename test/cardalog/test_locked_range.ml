@@ -117,6 +117,75 @@ let expect_lower_equal_refusal ~line ~col ~end_col source =
             stop.Cabol_cardalog.Syntax.column)
     [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
+(* Lane 94 r18 (ADDENDUM 11, user decision 2026-11-23): a variable an
+   aggregate/negation groups over that is bound only by a later goal
+   refuses at lowering with located `CLOG-E3103` at the variable
+   occurrence in the aggregate/negation. The diagnostic names the
+   variable, the aggregate/negation (`count/2`, `sum/3`, `not/1`), the
+   later binding goal, and the fix. Pinned at default and -O1. *)
+let expect_lower_grouping_refusal ~line ~col ~end_col ~var ~agg ~binder ~tail source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s names variable: %s" level text)
+            (contains text ("`" ^ var ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s names consumer: %s" level text)
+            (contains text ("`" ^ agg ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s names binder: %s" level text)
+            (contains text ("`" ^ binder ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s suggests fix: %s" level text)
+            (contains text ("move the binding goal before the " ^ tail));
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* The reordered twin of a late-grouped clause keeps compiling at both
+   levels (the binding goal runs first, so the grouped variable is
+   bound at the aggregate/negation). *)
+let expect_lower_ok source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ -> ()
+      | Error error ->
+          assert_failure
+            (level ^ ": expected acceptance, got refusal: "
+            ^ error.LL.code ^ " " ^ error.LL.message))
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
 (* A single-clause helper whose Out head variable occurs nowhere in the
    body (review r9 `unbound_head.clog`, accepted by main). *)
 let test_unbound_single_out _ =
@@ -681,12 +750,20 @@ p(M) :- tx_output(K, _), M = K, not(bad(K)).
 |}
     ^ go_count "p(_)")
 
-(* F16 guards: a grouping variable with no earlier `=` alias is a fresh
-   enumeration the aggregate ranges over correctly, so the producer may
-   follow; an `=` after the aggregate is the p08 pattern (the checker
-   admits, a free caller refuses at the `=`). *)
+(* Lane 94 r18 (ADDENDUM 11, user decision 2026-11-23): the r16
+   "fresh enumeration" reading is decided the other way — a variable
+   shared between an aggregate/negation and the rest of the clause
+   that is bound only by a LATER goal is a located `CLOG-E3103` at
+   the variable occurrence in the aggregate/negation (goal order never
+   silently changes meaning; the author moves the binding goal first).
+   FAM-1 rule 4: the behavioural assertion moves, never deleted — the
+   forward order refuses here, the reordered twin
+   (`test_count_fresh_enum_rev_ok`) keeps compiling and carries the
+   per-key value (pinned by the r18 battery against the declarative
+   oracle). *)
 let test_count_fresh_enum_ok _ =
-  check_ok
+  expect_lower_grouping_refusal ~line:16 ~col:17 ~end_col:18 ~var:"K"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"aggregate"
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -701,8 +778,33 @@ p(N) :- count(q(K, _), N), tx_output(K, _).
 |}
     ^ go_count "p(N), N >= 2")
 
+(* The reordered twin: the binding goal runs first, so the grouped
+   variable is bound at the aggregate and the clause keeps compiling
+   at both levels with the per-key value. *)
+let test_count_fresh_enum_rev_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, integer, out).
+:- determinism(p/1, nondet).
+p(N) :- tx_output(K, _), count(q(K, _), N).
+|}
+    ^ go_count "p(N), N >= 2")
+
+(* An `=` after the aggregate is the p08 order with the alias made
+   explicit: the grouped variable is bound only later (here by the
+   `=`), so the aggregate refuses with the ADDENDUM 11 diagnostic at
+   the variable occurrence. The producer-first twin
+   (`test_count_group_rev_ok`) carries the value. *)
 let test_count_alias_after_ok _ =
-  check_ok
+  expect_lower_grouping_refusal ~line:17 ~col:20 ~end_col:21 ~var:"K"
+    ~agg:"count/2" ~binder:"=/2" ~tail:"aggregate"
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -717,6 +819,88 @@ q(P, A) :- tx_output(P, A).
 p(M, N) :- count(q(K, _), N), M = K, tx_output(K, _).
 |}
     ^ go_count "p(_, N), N >= 2")
+
+(* Review r16 N1: an aggregate over a declared Out head variable that
+   is unbound at that goal for this caller. The named free caller
+   leaves `M` unbound at the `count` (only the later `tx_output`
+   binds it), so lowering refuses with the ADDENDUM 11 diagnostic;
+   a bound caller (`test_count_headout_bound_ok`, the r17 matrices)
+   keeps compiling with main's per-key values. *)
+let test_count_headout_late_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:20 ~end_col:21 ~var:"M"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- count(q(M, _), N), tx_output(M, _).
+|}
+    ^ go_count "p(W, N), N >= 2")
+
+(* The same clause with a bound caller keeps compiling: `tx_output`
+   binds the Out position before the call, so `M` is bound at the
+   aggregate. *)
+let test_count_headout_bound_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- count(q(M, _), N), tx_output(M, _).
+|}
+    ^ go_count "tx_output(W, _), p(W, N), N >= 2")
+
+(* The negation twin of the N1 shape: `M` is used by `not/1` while
+   bound only later by `tx_output/2`. *)
+let test_neg_headout_late_refused _ =
+  expect_lower_grouping_refusal ~line:15 ~col:17 ~end_col:18 ~var:"M"
+    ~agg:"not/1" ~binder:"tx_output/2" ~tail:"negation"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, out).
+:- determinism(p/1, nondet).
+p(M) :- not(bad(M)), tx_output(M, _).
+|}
+    ^ go_count "p(W)")
+
+(* The sum twin: `M` is grouped by `sum/3` while bound only later by
+   `tx_output/2` (the value selector `A` is local to the sum). *)
+let test_sum_late_grouped_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:18 ~end_col:19 ~var:"M"
+    ~agg:"sum/3" ~binder:"tx_output/2" ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- sum(q(M, A), A, N), tx_output(M, _).
+|}
+    ^ go_count "p(W, N), N >= 11")
 
 (* F12 (user decision 6(6)): the bodyless-equality suggestion now
    compiles as suggested — the `=` goal it names shipped with lane 91.
@@ -790,8 +974,13 @@ let suite =
       "sum group rev ok" >:: test_sum_group_rev_ok;
       "neg fwd refused" >:: test_neg_fwd_refused;
       "neg rev ok" >:: test_neg_rev_ok;
-      "count fresh enum ok" >:: test_count_fresh_enum_ok;
-      "count alias after ok" >:: test_count_alias_after_ok;
+      "count fresh enum refused" >:: test_count_fresh_enum_ok;
+      "count fresh enum rev ok" >:: test_count_fresh_enum_rev_ok;
+      "count alias after refused" >:: test_count_alias_after_ok;
+      "count headout late refused" >:: test_count_headout_late_refused;
+      "count headout bound ok" >:: test_count_headout_bound_ok;
+      "neg headout late refused" >:: test_neg_headout_late_refused;
+      "sum late grouped refused" >:: test_sum_late_grouped_refused;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;

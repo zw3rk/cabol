@@ -1041,6 +1041,20 @@ let check_not (st : check_state) (env : var_env) (negation : not_goal)
       (Ok ())
       negation.inner.node.arguments
   in
+  (* Lane 94 r18 (ADDENDUM 11): record the source span of each named
+     variable in the negated goal, in argument order. The lowering
+     check reports the variable occurrence itself. *)
+  let var_spans =
+    List.filter_map
+      (fun (argument : Syntax.term Syntax.located) ->
+        match argument.node with
+        | Variable name when not (String.equal name "_") ->
+            Some
+              Locked_typed.
+                { current = name; source = name; span = argument.span }
+        | _ -> None)
+      negation.inner.node.arguments
+  in
   let child_env = { env with bound = env.bound } in
   let* inner = check_call st child_env negation.inner purpose calls in
   let inner_name = negation.inner.node.predicate.node in
@@ -1063,7 +1077,7 @@ let check_not (st : check_state) (env : var_env) (negation : not_goal)
                     inner_name inner_arity))
         | _ -> Ok ())
   in
-  Ok (Locked_typed.G_not { inner; span = negation.span })
+  Ok (Locked_typed.G_not { inner; span = negation.span; var_spans })
 
 let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSet.t)
     (aggregate : aggregate_goal)
@@ -1161,6 +1175,41 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
   in
   let* () = pin_variable st.schema env result_name LInteger aggregate.result.span in
   env.bound <- StringSet.add result_name env.bound;
+  (* Lane 94 r18 (ADDENDUM 11): record the source span of each named
+     variable in the counted goal, in argument order (first occurrence
+     wins), with the sum value selector appended after the inner
+     arguments. The lowering check reports the variable occurrence
+     itself. *)
+  let var_spans =
+    let known names name =
+      List.exists
+        (fun (entry : Locked_typed.var_span) -> String.equal entry.current name)
+        names
+    in
+    let from_inner =
+      List.filter_map
+        (fun (argument : Syntax.term Syntax.located) ->
+          match argument.node with
+          | Variable name when not (String.equal name "_") ->
+              Some
+                Locked_typed.
+                  { current = name; source = name; span = argument.span }
+          | _ -> None)
+        aggregate.inner.node.arguments
+    in
+    match aggregate.value with
+    | Some value -> (
+        match value.node with
+        | Variable name
+          when (not (String.equal name "_")) && not (known from_inner name) ->
+            from_inner
+            @ [
+                Locked_typed.
+                  { current = name; source = name; span = value.span };
+              ]
+        | _ -> from_inner)
+    | None -> from_inner
+  in
   Ok
     (Locked_typed.G_aggregate
        { aggregate = kind_name;
@@ -1168,6 +1217,7 @@ let check_aggregate (st : check_state) (env : var_env) (head_out_vars : StringSe
          value = typed_value;
          result = result_name;
          span = aggregate.span;
+         var_spans;
        })
 
 let check_comparison (env : var_env) ({ left; operator; op; right } : comparison_goal) :
