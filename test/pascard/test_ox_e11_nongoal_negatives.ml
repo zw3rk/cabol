@@ -1,21 +1,22 @@
 (** OX-E11 — PasCard general-purpose non-goal negatives.
 
-    FAM-1 retirement disarmed (lane 88 r10) + precise-error rule
-    (lane 88 r10 item 4): canonical-shaped WELL-FORMED sources admit at
-    the product route (bridge + internal + public all accept).
-    Non-goal sources parse nowhere, so every leg —
-    including the product route ([Pascard.compile_source],
-    [Pascard.compile_file], [pascard check], [pascard compile
-    --source-map]) — reports the precise located [PASC-E24xx]: pointers,
+    FAM-1 retirement ARMED (lane 88 r22, ADDENDUM 12(3)(7)): only the
+    locked surface ships at the product route. Precise-error rule for the
+    internal legs: non-goal sources parse nowhere, so the bridge
+    ([Surface_bridge.of_v2_string]), internal
+    ([Canonical_v2.compile_source], [Canonical_v2.compile_file]) and V1
+    host legs still report the precise located [PASC-E24xx]: pointers,
     [file of], [type … = object|class], exception/[raise], and direct
-    unrestricted recursion fail with one located [PASC-E24xx] through the
-    internal [Surface_bridge.of_v2_string], [Canonical_v2.compile_source],
-    [Canonical_v2.compile_file], the V1 host, and the product route alike.
+    unrestricted recursion fail with one located [PASC-E24xx] there.
+    Every product-route leg ([Pascard.compile_source],
+    [Pascard.compile_file], [pascard check], [pascard compile
+    --source-map]) instead refuses with the single located
+    [PASC-SURFACE-RETIRED] (1:1-1:2) and no artifact.
     Multiple hits report the earliest source span (bridge leg).
     Adjacent accepted Wirth (V1) fixtures cover each lexical neighborhood;
     exact-word binders/callees prove syntax-context detection. Canonical
-    accept-neighborhoods still bridge-accept through the internals and
-    admit at the product route. *)
+    accept-neighborhoods still bridge-accept through the internals but
+    retire at the public product route. *)
 
 open OUnit2
 
@@ -96,6 +97,13 @@ type expect = {
 let loc_token expect =
   Printf.sprintf "%s:%d:%d:" expect.filename expect.line expect.column
 
+(** Lane 88 r22: the product route compiles ONLY locked-surface sources;
+    every other source refuses with ONE located [PASC-SURFACE-RETIRED]
+    (primary 1:1-1:2) and no artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_expect ~filename = { code = retire_code; line = 1; column = 1; filename }
+
 let with_temp_source ~prefix source f =
   let path = Filename.temp_file prefix ".pascard" in
   let oc = open_out_bin path in
@@ -143,24 +151,24 @@ let assert_canonical_reject ~msg expect source =
   assert_compile_reject ~msg ~route:"Canonical_v2.compile_source" expect
     outcome
 
-(** FAM-1 retirement disarmed (lane 88 r10): the product route admits
-    canonical neighborhoods instead of retiring them; the precise-error
-    pins below cover sources that parse nowhere.
-    Non-goal inputs belong to no route and keep their precise E24xx. *)
+(** Lane 88 r22: the V1 host is an internal/teaching route and keeps the
+    precise E24xx for sources that parse nowhere. *)
 let assert_v1_source_reject ~msg expect source =
   let expect = { expect with filename = "<input>" } in
   assert_compile_reject ~msg ~route:"host Parse.of_string" expect
     (compile_host source)
 
 (** Located [compile_file] routes on a fresh temp path: the internal
-    canonical route and the public route keep the same precise E24xx pin
-    (r10 item 4: the source parses nowhere, so nothing retires). *)
+    canonical route keeps the precise E24xx pin; the public product route
+    retires (lane 88 r22: single located [PASC-SURFACE-RETIRED] at 1:1, no
+    artifact). *)
 let assert_compile_file_reject ~msg expect ~route_label:_ source =
   with_temp_source ~prefix:"ox_e11_lib_" source (fun path ->
       let expect = { expect with filename = path } in
       assert_compile_reject ~msg ~route:"Canonical_v2.compile_file" expect
         (V2.compile_file path);
-      assert_compile_reject ~msg ~route:"Pascard.compile_file" expect
+      assert_compile_reject ~msg ~route:"Pascard.compile_file"
+        (retire_expect ~filename:path)
         (Pascard.compile_file path))
 
 type cli_result = { status : int; stdout : string; stderr : string }
@@ -194,7 +202,10 @@ let run_cli ~command ~source ?(extra = "") () =
       List.iter (fun p -> try Sys.remove p with _ -> ())
         [ path; out_path; err_path ] )
 
+(** Lane 88 r22: the CLI is the product route — a non-locked source
+    refuses with the single located [PASC-SURFACE-RETIRED] at 1:1. *)
 let assert_cli_check_reject ~msg expect source =
+  let expect = { expect with code = retire_code; line = 1; column = 1 } in
   require_cli ();
   let path, result, cleanup = run_cli ~command:"check" ~source () in
   Fun.protect ~finally:cleanup (fun () ->
@@ -217,6 +228,7 @@ let assert_no_artifacts ~msg paths =
 (** CLI [compile -o … --source-map]: one located code on stderr, exact temp
     path + line:column, and neither the UPLC nor its [.map] may remain. *)
 let assert_cli_compile_no_artifact ~msg expect source =
+  let expect = { expect with code = retire_code; line = 1; column = 1 } in
   require_cli ();
   let path = Filename.temp_file "ox_e11_src" ".pascard" in
   let uplc = path ^ ".uplc" in
@@ -259,20 +271,21 @@ let assert_cli_compile_no_artifact ~msg expect source =
                stderr);
           assert_no_artifacts ~msg [ uplc; map ]))
 
-(** Product-route expectation for a source that parses nowhere (r10
-    item 4): the product route reports the same precise located
-    exclusion diagnostic as the internal legs (Smoke stamps [<input>];
-    the file/CLI legs name the temp path). No retirement: the source
-    never parsed on a retired older route. *)
-let assert_smoke_reject ~msg expect source =
-  let expect = { expect with filename = "<input>" } in
-  assert_compile_reject ~msg ~route:"Smoke.compile_source" expect
+(** Product-route expectation (lane 88 r22): a non-locked source retires
+    with the single located [PASC-SURFACE-RETIRED] (Smoke stamps
+    [<input>]; the file/CLI legs name the temp path) and no artifact —
+    same assertion strength as the precise pins, never weaker. *)
+let assert_smoke_reject ~msg _expect source =
+  assert_compile_reject ~msg ~route:"Smoke.compile_source"
+    (retire_expect ~filename:"<input>")
     (Smoke.compile_source source)
 
 let assert_reject_all_routes ~msg expect source =
-  (* Non-goal inputs belong to no route and parse nowhere: every leg,
-     including the product route and the CLI, reports the precise
-     located exclusion diagnostic. *)
+  (* Non-goal inputs parse nowhere: the bridge, internal canonical and V1
+     host legs report the precise located exclusion diagnostic, while
+     every product-route leg (Smoke, public compile_file, CLI check and
+     CLI compile) retires with the single located
+     [PASC-SURFACE-RETIRED]. *)
   assert_bridge_reject ~msg expect source;
   assert_canonical_reject ~msg expect source;
   assert_smoke_reject ~msg expect source;
@@ -323,7 +336,7 @@ type accept_surface = Canonical_v2 | Wirth_v1
 
 (** Public library accept. [Canonical_v2] uses bridge + internal canonical
     compile routes; the public [Smoke]/[Pascard] routes retire
-    canonical-shaped sources (FAM-1). [Wirth_v1] uses the accepted
+    canonical-shaped sources (lane 88 r22). [Wirth_v1] uses the accepted
     Menhir/[function combine…] surface via V1 [compile_source]/[compile_file].
     Both exercise located [compile_file]. *)
 let assert_library_accept ?(surface = Canonical_v2) ~msg source =
@@ -334,15 +347,18 @@ let assert_library_accept ?(surface = Canonical_v2) ~msg source =
        | Error e ->
            assert_failure
              (msg ^ ": bridge reject " ^ B.error_to_string e));
-      (* FAM-1 retirement disarmed: the public routes admit instead of
-         retiring. Well-formed canonical neighborhoods keep the
-         canonical v2 surface. *)
-      assert_outcome_accept ~msg ~route:"Smoke.compile_source"
+      (* Lane 88 r22: well-formed canonical neighborhoods still
+         bridge-accept through the internals, but the public product
+         routes retire with the single located [PASC-SURFACE-RETIRED]
+         and no artifact. *)
+      assert_compile_reject ~msg ~route:"Smoke.compile_source"
+        (retire_expect ~filename:"<input>")
         (Smoke.compile_source source);
       assert_outcome_accept ~msg ~route:"Canonical_v2.compile_source"
         (V2.compile_source ~filename:"ox-e11-ok.pascard" source);
       with_temp_source ~prefix:"ox_e11_ok_" source (fun path ->
-          assert_outcome_accept ~msg ~route:"Pascard.compile_file"
+          assert_compile_reject ~msg ~route:"Pascard.compile_file"
+            (retire_expect ~filename:path)
             (Pascard.compile_file path);
           assert_outcome_accept ~msg ~route:"Canonical_v2.compile_file"
             (V2.compile_file path))
