@@ -8004,29 +8004,33 @@ let test_pc_id06_canonical_diagnostics _ =
       ("menhir", Pascard_legacy_regression.Parse.menhir_of_string);
       ("of_string", Pascard_legacy_regression.Parse.of_string);
     ];
-  (* Retirement disarmed (lane 88 r10): the menhir-shaped duplicate-type
-     source is refused at [check_source] with the owned Typing
-     [PASC-E2502] located at 5:6 (BL-1 item 4: the locked surface
-     silently accepts with first-wins, so the older refusal stays
-     pinned here until the locked twin lands). *)
+  (* Lane 88 r22: every non-locked source refuses at [check_source]
+     with the single located retirement diagnostic — the older
+     PASC-E2502 ownership is gone with the older route (the locked
+     twin's first-wins acceptance is the forward shape). *)
   let diags = Pascard.check_source ~filename:dup_file duplicate_type_source in
-  let hits =
+  let errors =
     List.filter
-      (fun (d : Diagnostic.t) -> String.equal d.code "PASC-E2502")
+      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
       diags
   in
-  assert_equal ~msg:"duplicate type name: one PASC-E2502"
-    ~printer:string_of_int 1 (List.length hits);
-  let (d : Diagnostic.t) = List.hd hits in
+  assert_equal ~msg:"duplicate type name: exactly one Error"
+    ~printer:string_of_int 1 (List.length errors);
+  let (d : Diagnostic.t) = List.hd errors in
+  assert_equal ~msg:"duplicate type name: retirement code"
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" d.Diagnostic.code;
+  assert_bool "duplicate type name: names the locked forward form"
+    (contains_substr d.Diagnostic.message "locked surface"
+    && contains_substr d.Diagnostic.message "examples/pascard/README.md");
   (match d.primary with
   | None -> assert_failure "duplicate type name: missing primary"
   | Some loc ->
       assert_equal ~msg:"duplicate type name: filename" ~printer:(fun s -> s)
         dup_file loc.filename;
-      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 5
+      assert_equal ~msg:"duplicate type name: line" ~printer:string_of_int 1
         loc.line_start;
       assert_equal ~msg:"duplicate type name: col_start" ~printer:string_of_int
-        6 loc.col_start)
+        1 loc.col_start)
 
 let test_pc_id06_mixed_enum_owner_is_located _ =
   let source =
