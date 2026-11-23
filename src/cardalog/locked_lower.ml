@@ -577,13 +577,14 @@ and lower_goal scope (goal : T.goal) bound k =
   | T.G_equal { left; right; span } ->
       lower_equal scope (loc_of_span span) span bound left right k
   | T.G_not { inner; span } ->
-      Locked_fold.lower_negation scope ~mode:Bool (loc_of_span span) span bound
-        ~inner k
+      Locked_fold.lower_negation scope
+        ~mode:Bool (loc_of_span span) span bound ~inner k
   | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
-      Locked_fold.lower_sum scope (loc_of_span span) span bound ~inner ~value
-        ~result k
+      Locked_fold.lower_sum scope
+        (loc_of_span span) span bound ~inner ~value ~result k
   | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
-      Locked_fold.lower_count scope (loc_of_span span) span bound ~inner ~result k
+      Locked_fold.lower_count scope
+        (loc_of_span span) span bound ~inner ~result k
   | T.G_aggregate { aggregate; span; _ } ->
       lower_error span
         (Printf.sprintf "cannot lower: unknown aggregate `%s`" aggregate)

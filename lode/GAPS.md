@@ -43,6 +43,37 @@ pair and level: `twin_off_fee <= (old_fee + allowance_fee) * 1.02`.
   1396.05247); amount is Integer (:8278, 26 B, 618424, 2833,
   1352.05247).
 
+## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
+
+- **FIXED (main value defect, verdict flip in HEAD's favour; review r11
+  N-L, pinned lane 94 r12):** the CU-032 corpus multisig validator
+  (`signature_threshold(2)` over three `wallet_owner` facts,
+  `count(owner_signed(TxInfo, _), Count), Required <= Count`) accepts on
+  main with **zero owner signers** — an unauthorized spend authorizes.
+  HEAD's distinct-signer Count fold rejects the spend unless **>= 2
+  distinct owner signers** sign (a duplicated signature of one owner
+  does not count twice). Review r11 measured the full signer matrix
+  (none / one / two / three / duplicate / foreign: main accepts the
+  no-owner and single-owner rows, HEAD rejects; both accept >= 2
+  distinct owners). Pinned in-tree in
+  `test/cardalog/test_locked_count_distinct.ml` (`shape-cu032`: 0/1/2/3
+  signers plus duplicate-signer rows at default and -O1 with the pinned
+  pluc, plus a malformed-signatory twin).
+- **RECORDED (review r11 N-K, under the r10 budget criterion):** the
+  decided head-tuple dedup on derived Count/Sum raises fees on count
+  rows while keeping every row inside budget. 60-row derived growth
+  table: HEAD fee 1.3-2.3x BASE fee on the 43 BASE-in-budget count rows
+  (sums fall); largest count(outval) 64x4 at 2.34x; the r10 criterion
+  holds (54/54 BASE-in-budget rows inside budget on HEAD, one margin
+  miss at 60.9%). CU-032: 758 -> 1798 flat bytes at default (+1040
+  bytes, about +45,800 lovelace at 44/byte), 1741 -> 3212 at -O1
+  (review r11 measured). Cause is a decided correctness rule (distinct
+  head tuples, fixing e.g. the CU-032 defect above), not the
+  ledger-context class — listed, not blocking; see the shared
+  `DEBT-FAM1-FINAL-OPTIMISATION-RUN` row for the final size pass (a
+  future pass can reconsider the sort machinery for single-field heads
+  such as CU-032's 28-byte key).
+
 ## 2026-11-21 CardaLog FAM-1 r14: depth metric recalibrated to flat-bracket counting (lane 91, r14; controller ruling option A)
 
 - **N2 recalibrated (commits 5fefa39ba, ad102a951).** `term_nesting_depth`
