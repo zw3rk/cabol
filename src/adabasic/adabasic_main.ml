@@ -283,10 +283,9 @@ let reject_legacy_program ~command ~filename source =
   | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
       false
 
-(* FAM-1 (lane 96): the retirement is armed (see
-   [Residual_sc_surface.retirement_enabled]); the narrowing arm retires
-   through [Residual_sc_surface], so no extra narrowing guard is
-   installed on any CLI command. *)
+(* FAM-1 (lane 99 r19): older-route retirement is unconditional (no
+   switch); the narrowing arm retires through [Residual_sc_surface], so
+   no extra narrowing guard is installed on any CLI command. *)
 
 let cmd_parse path =
   match read_file path with

@@ -72,10 +72,9 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
-(* FAM-1 (lane 96): the retirement is armed (see
-   [Residual_sc_surface.retirement_enabled]); the contract route parses
-   only CONTRACT sources as on main, so no narrowing guard is installed
-   here. *)
+(* FAM-1 (lane 99 r19): older-route retirement is unconditional (no
+   switch); the contract route parses only CONTRACT sources as on main,
+   so no narrowing guard is installed here. *)
 
 (* Catalog identity names still select the factory overlay when the caller
    supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags

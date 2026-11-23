@@ -1321,44 +1321,21 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
 let compile_narrowing_program ?residual_mode ?output_file ?filename ?source __p1 =
   compile_narrowing_program_with ?residual_mode ?output_file ?filename ?source __p1
 
-(* PARITY-GATED ROUTE ARM (lane 89 r2, FAM-1 parity rule): the narrowing
-   lowering above is shared by the compiling route (gate off, as on main)
-   and the retirement diagnostic (gate armed at parity). The facade owns
-   the gate and the message so every route names the same forward
-   surface; this arm only executes the branch. *)
-let route_narrowing_source ~retire ~retired_message ?requested_optimization
-    ~residual_mode ?output_file ?filename ~lines src =
-  if retire then
-    let line =
-      match lines with
-      | (first, _) :: _ -> Some first
-      | [] -> None
-    in
-    Some
-      (Dsl.error_outcome ~code:"ABAS-SURFACE-RETIRED" ~language_id:"adabasic"
-         ?line ?filename retired_message)
-  else
-    (* PARITY GAP: the narrowing route compiles as on main. The record
-       and legacy routes below are untouched and still take everything
-       they ever took. The compile still runs under the shared guard: an
-       internal Invalid_argument becomes a located refusal instead of a
-       CLI crash (S6). *)
-    match parse_narrowing_program lines with
-    | Error (msg, line) ->
-        Some
-          (Dsl.error_outcome ~code:"ABAS-SC-NARROW" ~language_id:"adabasic"
-             ?line msg)
-    | Ok program -> (
-        match resolve_narrowing_program program with
-        | Error (msg, line) ->
-            Some
-              (Dsl.error_outcome ~code:"ABAS-SC-NARROW" ~language_id:"adabasic"
-                 ?line msg)
-        | Ok resolved ->
-            Some
-              (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
-                 ~language_id:"adabasic" (fun () ->
-                      compile_narrowing_program_with ?requested_optimization
-                        ~residual_mode ?output_file ?filename ~source:src
-                        resolved)))
+(* RETIRED ROUTE ARM (lane 99 r19, ADDENDUM 12(7)): the narrowing lowering
+   above is deleted in this round; this arm unconditionally returns the
+   facade-owned retirement diagnostic so every route names the same forward
+   surface. There is no switch (ADDENDUM 13(5)). *)
+let route_narrowing_source ~retired_message ?requested_optimization
+    ~residual_mode ?output_file ?filename ~lines _src =
+  ignore requested_optimization;
+  ignore residual_mode;
+  ignore output_file;
+  let line =
+    match lines with
+    | (first, _) :: _ -> Some first
+    | [] -> None
+  in
+  Some
+    (Dsl.error_outcome ~code:"ABAS-SURFACE-RETIRED" ~language_id:"adabasic"
+       ?line ?filename retired_message)
 
