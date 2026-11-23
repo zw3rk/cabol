@@ -1,0 +1,70 @@
+% FC05 vault dispatch — locked module (FAM-1 rewrite of the Mercury
+% typed source). One Constr claim/cancel program: redeemer Constr 0 is the
+% claim leg, Constr 1 the cancel leg; operands come from the Spending
+% Just-datum Constr 0 [beneficiary, custodian, deadline, minimum].
+:- module(fc05_vault_dispatch, [vault/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vault_datum_v1).
+
+:- plutus(v3).
+:- export_validator(vault/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(claim_tag/1).
+:- argument(claim_tag/1, 1, integer, in).
+:- determinism(claim_tag/1, semidet).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(selected_claim/2).
+:- argument(selected_claim/2, 1, integer, out).
+:- argument(selected_claim/2, 2, redeemer, in).
+:- determinism(selected_claim/2, semidet).
+:- predicate(selected_cancel/2).
+:- argument(selected_cancel/2, 1, integer, out).
+:- argument(selected_cancel/2, 2, redeemer, in).
+:- determinism(selected_cancel/2, semidet).
+:- predicate(has_redeemer_fields/1).
+:- argument(has_redeemer_fields/1, 1, redeemer, in).
+:- determinism(has_redeemer_fields/1, semidet).
+
+claim_tag(0).
+cancel_tag(1).
+
+has_redeemer_fields(Redeemer) :-
+    redeemer_field_value(Redeemer, 0, _).
+
+selected_claim(Action, Redeemer) :-
+    tx_redeemer_constr(Action),
+    claim_tag(Action),
+    not(has_redeemer_fields(Redeemer)).
+
+selected_cancel(Action, Redeemer) :-
+    tx_redeemer_constr(Action),
+    cancel_tag(Action),
+    not(has_redeemer_fields(Redeemer)).
+
+vault(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        just(vault_datum(Beneficiary, _Custodian, Deadline, Minimum)))
+    )
+) :-
+    selected_claim(_Action, Redeemer),
+    tx_signer(TxInfo, Beneficiary),
+    sum(tx_output(Beneficiary, Amount), Amount, Paid),
+    Paid >= Minimum,
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.
+
+vault(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        just(vault_datum(_Beneficiary, Custodian, _Deadline, _Minimum)))
+    )
+) :-
+    selected_cancel(_Action, Redeemer),
+    tx_signer(TxInfo, Custodian).

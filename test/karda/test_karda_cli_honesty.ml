@@ -10,7 +10,6 @@ open OUnit2
 open Cabol_karda
 open Cabol_backend
 
-module Eval = Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module P = Cabol_common.Plutus_v3
 
@@ -26,9 +25,13 @@ let first_error outcome =
   | [] -> assert_failure "expected one Error diagnostic"
   | _ -> assert_failure "expected exactly one Error diagnostic"
 
-let string_of_primary_span (loc : Diagnostic.loc) =
-  Printf.sprintf "line %d, column %d-line %d, column %d" loc.line_start
-    loc.col_start loc.line_end loc.col_end
+let contains ~sub text =
+  let n = String.length sub in
+  let m = String.length text in
+  let rec loop i =
+    i + n <= m && (String.sub text i n = sub || loop (i + 1))
+  in
+  n = 0 || loop 0
 
 let narrowing_bad =
   "plutus: v3\n\
@@ -46,34 +49,78 @@ let script_argument_bad =
    signed: \"ben\" in signatories\n\
    require[\"x\"] signed"
 
+let string_of_primary_span (loc : Diagnostic.loc) =
+  Printf.sprintf "line %d, column %d-line %d, column %d" loc.line_start
+    loc.col_start loc.line_end loc.col_end
+
 let test_compile_located_narrowing_refusal _ =
-  let outcome =
-    Surface.compile_located ~path:"honesty-narrowing-bad.karda" narrowing_bad
-  in
-  assert_equal ~msg:"narrowing located no artifacts" None outcome.Compile.artifacts;
-  let diag = first_error outcome in
-  assert_equal ~msg:"narrowing located code" "KARD-E2612" diag.Diagnostic.code;
-  (match diag.Diagnostic.primary with
-   | None -> assert_failure "narrowing located missing primary"
-   | Some loc ->
-       assert_equal ~msg:"narrowing located span"
-         "line 4, column 18-line 4, column 29" (string_of_primary_span loc))
+  if !Surface.retirement_enabled then (
+
+    (* FAM-1: the narrowing surface is retired; the located refusal carries
+       KARD-SURFACE-RETIRED instead of the old KARD-E2612 leg diagnostic. *)
+    let outcome =
+      Surface.compile_located ~path:"honesty-narrowing-bad.karda" narrowing_bad
+    in
+    assert_equal ~msg:"narrowing located no artifacts" None outcome.Compile.artifacts;
+    let diag = first_error outcome in
+    assert_equal ~msg:"narrowing located code" "KARD-SURFACE-RETIRED"
+      diag.Diagnostic.code;
+    assert_bool
+      ("narrowing located names the retired shape, got: "
+     ^ diag.Diagnostic.message)
+      (contains ~sub:"narrowing surface" diag.Diagnostic.message)
+  ) else (
+
+    let outcome =
+      Surface.compile_located ~path:"honesty-narrowing-bad.karda" narrowing_bad
+    in
+    assert_equal ~msg:"narrowing located no artifacts" None outcome.Compile.artifacts;
+    let diag = first_error outcome in
+    assert_equal ~msg:"narrowing located code" "KARD-E2612" diag.Diagnostic.code;
+    (match diag.Diagnostic.primary with
+     | None -> assert_failure "narrowing located missing primary"
+     | Some loc ->
+         assert_equal ~msg:"narrowing located span"
+           "line 4, column 18-line 4, column 29" (string_of_primary_span loc))
+  )
+
 
 let test_compile_located_script_argument_refusal _ =
-  let outcome =
-    Surface.compile_located ~path:"honesty-script-arg-bad.karda"
-      script_argument_bad
-  in
-  assert_equal ~msg:"script_argument located no artifacts" None
-    outcome.Compile.artifacts;
-  let diag = first_error outcome in
-  assert_equal ~msg:"script_argument located code" "KARD-E2001"
-    diag.Diagnostic.code;
-  (match diag.Diagnostic.primary with
-   | None -> assert_failure "script_argument located missing primary"
-   | Some loc ->
-       assert_equal ~msg:"script_argument located span"
-         "line 6, column 18-line 6, column 29" (string_of_primary_span loc))
+  if !Surface.retirement_enabled then (
+
+    (* FAM-1: the script-argument surface is retired; the located refusal
+       carries KARD-SURFACE-RETIRED instead of the old KARD-E2001 diagnostic. *)
+    let outcome =
+      Surface.compile_located ~path:"honesty-script-arg-bad.karda"
+        script_argument_bad
+    in
+    assert_equal ~msg:"script_argument located no artifacts" None
+      outcome.Compile.artifacts;
+    let diag = first_error outcome in
+    assert_equal ~msg:"script_argument located code" "KARD-SURFACE-RETIRED"
+      diag.Diagnostic.code;
+    assert_bool
+      ("script_argument located names the retired shape, got: "
+     ^ diag.Diagnostic.message)
+      (contains ~sub:"script-argument surface" diag.Diagnostic.message)
+  ) else (
+
+    let outcome =
+      Surface.compile_located ~path:"honesty-script-arg-bad.karda"
+        script_argument_bad
+    in
+    assert_equal ~msg:"script_argument located no artifacts" None
+      outcome.Compile.artifacts;
+    let diag = first_error outcome in
+    assert_equal ~msg:"script_argument located code" "KARD-E2001"
+      diag.Diagnostic.code;
+    (match diag.Diagnostic.primary with
+     | None -> assert_failure "script_argument located missing primary"
+     | Some loc ->
+         assert_equal ~msg:"script_argument located span"
+           "line 6, column 18-line 6, column 29" (string_of_primary_span loc))
+  )
+
 
 let fc01_source =
   "credentials: credential' tx`outputs`address\n\
@@ -113,7 +160,37 @@ let fc01_port_source =
    require[\"vesting claim failed\"] ok"
 
 let general_source =
-  "purpose: spending\nrequire[\"t\"] tx`validity`from >= 1000"
+  if !Surface.retirement_enabled then (
+
+    "purpose: spending\nrequire[\"t\"] tx`validity`from >= 1000"
+  ) else (
+
+    "purpose: spending\nrequire[\"t\"] tx`validity`from >= 1000"
+  )
+
+
+(** FAM-1: the FC01/FC05 public sources are retired; [compile_auto] raises
+    [Invalid_argument] whose message carries the KARD-SURFACE-RETIRED refusal
+    naming the retired shape. *)
+let assert_retired ?shape ~path ?fc01_specialization ?fc05_specialization src =
+  match
+    (try
+       Ok
+         (Surface.compile_auto ~path ?fc01_specialization ?fc05_specialization
+            src)
+     with Invalid_argument message -> Error message)
+  with
+  | Ok _ -> assert_failure (path ^ ": retired route must not compile")
+  | Error message ->
+      assert_bool (path ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (contains ~sub:"KARD-SURFACE-RETIRED" message);
+      (match shape with
+      | None -> ()
+      | Some phrase ->
+          assert_bool
+            (path ^ ": retirement names the retired shape (" ^ phrase ^ "): "
+           ^ message)
+            (contains ~sub:phrase message))
 
 (** G2 (class 5): refusal legacy strings name the real problem and the file.
     All cases below still refuse (rc 1, no artifacts); only the text is
@@ -146,63 +223,136 @@ let g2_no_require_src = "x: 1"
 let g2_liteq_src = "ok: 6 = 6\nrequire[\"lit eq\"] ok"
 let g2_syntax_src = "ok: 6 =< 6\nrequire[\"t\"] ok"
 
+let assert_g2_retired ~label ~shape ~path src =
+  (* FAM-1: a retired source is refused before leg diagnostics run, so the
+     old KARD-E2213/KARD-E2304 refusal strings are superseded by
+     KARD-SURFACE-RETIRED naming the retired shape. *)
+  let message = refusal_string ~path src in
+  assert_bool (label ^ " is retired, got: " ^ message)
+    (contains ~sub:"KARD-SURFACE-RETIRED" message);
+  assert_bool (label ^ " names the retired shape, got: " ^ message)
+    (contains ~sub:shape message)
+
 let test_g2_disjunction_names_combination _ =
-  assert_equal
-    ~msg:"or-self names the disjunction with filename"
-    "g2-or-self.karda:KARD-E2213 line 2, column 5-line 2, column 24: \
-     disjunction (`|`) of guard legs has no lowering on the canonical route; \
-     sequence the legs as separate require[\"msg\"; cond] guards ending 1b \
-     (KRD-07)"
-    (refusal_string ~path:"g2-or-self.karda" g2_or_self_src)
+  if !Surface.retirement_enabled then (
+
+    assert_g2_retired ~label:"or-self" ~shape:"retired canonical array route"
+      ~path:"g2-or-self.karda" g2_or_self_src
+  ) else (
+
+    assert_equal
+      ~msg:"or-self names the disjunction with filename"
+      "g2-or-self.karda:KARD-E2213 line 2, column 5-line 2, column 24: \
+       disjunction (`|`) of guard legs has no lowering on the canonical route; \
+       sequence the legs as separate require[\"msg\"; cond] guards ending 1b \
+       (KRD-07)"
+      (refusal_string ~path:"g2-or-self.karda" g2_or_self_src)
+  )
+
 
 let test_g2_count_disjunction_names_combination _ =
-  assert_equal
-    ~msg:"count-or names the disjunction with filename"
-    "g2-count-or.karda:KARD-E2213 line 5, column 5-line 5, column 32: \
-     disjunction (`|`) of guard legs has no lowering on the canonical route; \
-     sequence the legs as separate require[\"msg\"; cond] guards ending 1b \
-     (KRD-07)"
-    (refusal_string ~path:"g2-count-or.karda" g2_count_or_src)
+  if !Surface.retirement_enabled then (
+
+    assert_g2_retired ~label:"count-or" ~shape:"retired canonical array route"
+      ~path:"g2-count-or.karda" g2_count_or_src
+  ) else (
+
+    assert_equal
+      ~msg:"count-or names the disjunction with filename"
+      "g2-count-or.karda:KARD-E2213 line 5, column 5-line 5, column 32: \
+       disjunction (`|`) of guard legs has no lowering on the canonical route; \
+       sequence the legs as separate require[\"msg\"; cond] guards ending 1b \
+       (KRD-07)"
+      (refusal_string ~path:"g2-count-or.karda" g2_count_or_src)
+  )
+
 
 let test_g2_missing_require_is_actionable _ =
-  assert_equal
-    ~msg:"missing require names the missing guard with filename"
-    "g2-no-require.karda:KARD-E2213 line 1, column 1-line 1, column 5: no \
-     require guard: the policy states bindings but no condition to enforce; \
-     end the policy with require[\"msg\"; cond] and 1b (KRD-07)"
-    (refusal_string ~path:"g2-no-require.karda" g2_no_require_src)
+  if !Surface.retirement_enabled then (
+
+    assert_g2_retired ~label:"missing require"
+      ~shape:"retired canonical array route" ~path:"g2-no-require.karda"
+      g2_no_require_src
+  ) else (
+
+    assert_equal
+      ~msg:"missing require names the missing guard with filename"
+      "g2-no-require.karda:KARD-E2213 line 1, column 1-line 1, column 5: no \
+       require guard: the policy states bindings but no condition to enforce; \
+       end the policy with require[\"msg\"; cond] and 1b (KRD-07)"
+      (refusal_string ~path:"g2-no-require.karda" g2_no_require_src)
+  )
+
 
 let test_g2_scalar_equality_names_route_law _ =
-  assert_equal
-    ~msg:"scalar equality names the route law with filename"
-    "g2-liteq.karda:KARD-E2304 line 1, column 5-line 1, column 10: scalar \
-     equality is not available on this route; equality needs a bounded \
-     Output/Input/Asset vector and a matching scalar"
-    (refusal_string ~path:"g2-liteq.karda" g2_liteq_src)
+  if !Surface.retirement_enabled then (
+
+    assert_g2_retired ~label:"scalar equality"
+      ~shape:"retired canonical array route" ~path:"g2-liteq.karda" g2_liteq_src
+  ) else (
+
+    assert_equal
+      ~msg:"scalar equality names the route law with filename"
+      "g2-liteq.karda:KARD-E2304 line 1, column 5-line 1, column 10: scalar \
+       equality is not available on this route; equality needs a bounded \
+       Output/Input/Asset vector and a matching scalar"
+      (refusal_string ~path:"g2-liteq.karda" g2_liteq_src)
+  )
+
 
 let test_g2_syntax_error_names_file _ =
-  let message = refusal_string ~path:"g2-syntax.karda" g2_syntax_src in
-  assert_bool
-    ("syntax error names the file, got: " ^ message)
-    (String.length message >= String.length "g2-syntax.karda:karda syntax "
-    && String.sub message 0 (String.length "g2-syntax.karda:karda syntax ")
-       = "g2-syntax.karda:karda syntax ")
+  if !Surface.retirement_enabled then (
+
+    (* FAM-1: even a malformed retired-route source is retired before parse
+       diagnostics run. *)
+    assert_g2_retired ~label:"syntax error" ~shape:"not the locked module form"
+      ~path:"g2-syntax.karda" g2_syntax_src
+  ) else (
+
+    let message = refusal_string ~path:"g2-syntax.karda" g2_syntax_src in
+    assert_bool
+      ("syntax error names the file, got: " ^ message)
+      (String.length message >= String.length "g2-syntax.karda:karda syntax "
+      && String.sub message 0 (String.length "g2-syntax.karda:karda syntax ")
+         = "g2-syntax.karda:karda syntax ")
+  )
+
 
 let test_probe_only_specialization_predicates _ =
-  assert_bool "live FC01 consumes fc01 specialization"
-    (Karda_cli_honesty.consumes_fc01_specialization fc01_source);
-  assert_bool "live FC01 does not consume fc05 specialization"
-    (not (Karda_cli_honesty.consumes_fc05_specialization fc01_source));
-  assert_bool "live FC05 consumes fc05 specialization"
-    (Karda_cli_honesty.consumes_fc05_specialization fc05_source);
-  assert_bool "live FC05 does not consume fc01 specialization"
-    (not (Karda_cli_honesty.consumes_fc01_specialization fc05_source));
-  assert_bool "FC01 port ignores fc01 specialization"
-    (not (Karda_cli_honesty.consumes_fc01_specialization fc01_port_source));
-  assert_bool "general source ignores fc01 specialization"
-    (not (Karda_cli_honesty.consumes_fc01_specialization general_source));
-  assert_bool "general source ignores fc05 specialization"
-    (not (Karda_cli_honesty.consumes_fc05_specialization general_source))
+  if !Surface.retirement_enabled then (
+
+    assert_bool "live FC01 consumes fc01 specialization"
+      (Karda_cli_honesty.consumes_fc01_specialization fc01_source);
+    assert_bool "live FC01 does not consume fc05 specialization"
+      (not (Karda_cli_honesty.consumes_fc05_specialization fc01_source));
+    assert_bool "live FC05 consumes fc05 specialization"
+      (Karda_cli_honesty.consumes_fc05_specialization fc05_source);
+    assert_bool "live FC05 does not consume fc01 specialization"
+      (not (Karda_cli_honesty.consumes_fc01_specialization fc05_source));
+    assert_bool "FC01 port ignores fc01 specialization"
+      (not (Karda_cli_honesty.consumes_fc01_specialization fc01_port_source));
+    assert_bool "general source ignores fc01 specialization"
+      (not (Karda_cli_honesty.consumes_fc01_specialization general_source));
+    assert_bool "general source ignores fc05 specialization"
+      (not (Karda_cli_honesty.consumes_fc05_specialization general_source))
+  ) else (
+
+    assert_bool "live FC01 consumes fc01 specialization"
+      (Karda_cli_honesty.consumes_fc01_specialization fc01_source);
+    assert_bool "live FC01 does not consume fc05 specialization"
+      (not (Karda_cli_honesty.consumes_fc05_specialization fc01_source));
+    assert_bool "live FC05 consumes fc05 specialization"
+      (Karda_cli_honesty.consumes_fc05_specialization fc05_source);
+    assert_bool "live FC05 does not consume fc01 specialization"
+      (not (Karda_cli_honesty.consumes_fc01_specialization fc05_source));
+    assert_bool "FC01 port ignores fc01 specialization"
+      (not (Karda_cli_honesty.consumes_fc01_specialization fc01_port_source));
+    assert_bool "general source ignores fc01 specialization"
+      (not (Karda_cli_honesty.consumes_fc01_specialization general_source));
+    assert_bool "general source ignores fc05 specialization"
+      (not (Karda_cli_honesty.consumes_fc05_specialization general_source))
+  )
+
 
 let datum_fields = function
   | U.Constr (tag, fields) when Z.equal tag Z.zero -> fields
@@ -336,44 +486,70 @@ let test_cli_honesty_huge_z_fixture_no_to_int _ =
   ignore fc01_data;
   ignore fc05_data
 
+module Eval = Eval_reference
+
 let test_cli_honesty_fitted_evaluation _ =
-  let spec =
-    { Fc01_live.beneficiary = pkh "honesty-fit-ben";
-      minimum = Z.of_int 5;
-      deadline = Z.of_int 10 }
-  in
-  let outcome =
-    Surface.compile_auto ~path:"honesty-fit-fc01.karda"
-      ~fc01_specialization:spec fc01_source
-  in
-  let artifact =
-    match outcome.Compile.artifacts with
-    | Some a -> a
-    | None -> assert_failure "fitted FC01 missing artifacts"
-  in
-  let route = Karda_cli_honesty.Teaching_fc01 spec in
-  let result = Karda_cli_honesty.evaluate_artifact route artifact in
-  assert_bool "fitted FC01 teaching fixture accepts"
-    (Eval.is_unit_success result);
-  let fc05_spec =
-    { Fc05_live.beneficiary = pkh "honesty-fit-ben";
-      custodian = pkh "honesty-fit-cus";
-      minimum = Z.of_int 5;
-      deadline = Z.of_int 10 }
-  in
-  let fc05_out =
-    Surface.compile_auto ~path:"honesty-fit-fc05.karda"
-      ~fc05_specialization:fc05_spec fc05_source
-  in
-  let fc05_art =
-    match fc05_out.Compile.artifacts with
-    | Some a -> a
-    | None -> assert_failure "fitted FC05 missing artifacts"
-  in
-  let fc05_route = Karda_cli_honesty.Teaching_fc05 fc05_spec in
-  let fc05_result = Karda_cli_honesty.evaluate_artifact fc05_route fc05_art in
-  assert_bool "fitted FC05 teaching fixture accepts"
-    (Eval.is_unit_success fc05_result)
+  if !Surface.retirement_enabled then (
+
+    (* FAM-1: the FC01/FC05 public sources are retired, so there is no fitted
+       artifact to evaluate; both specializations refuse with
+       KARD-SURFACE-RETIRED. *)
+    assert_retired ~shape:"retired canonical array route"
+      ~path:"honesty-fit-fc01.karda"
+      ~fc01_specialization:
+        { Fc01_live.beneficiary = pkh "honesty-fit-ben";
+          minimum = Z.of_int 5;
+          deadline = Z.of_int 10 }
+      fc01_source;
+    assert_retired ~shape:"retired canonical array route"
+      ~path:"honesty-fit-fc05.karda"
+      ~fc05_specialization:
+        { Fc05_live.beneficiary = pkh "honesty-fit-ben";
+          custodian = pkh "honesty-fit-cus";
+          minimum = Z.of_int 5;
+          deadline = Z.of_int 10 }
+      fc05_source
+  ) else (
+
+    let spec =
+      { Fc01_live.beneficiary = pkh "honesty-fit-ben";
+        minimum = Z.of_int 5;
+        deadline = Z.of_int 10 }
+    in
+    let outcome =
+      Surface.compile_auto ~path:"honesty-fit-fc01.karda"
+        ~fc01_specialization:spec fc01_source
+    in
+    let artifact =
+      match outcome.Compile.artifacts with
+      | Some a -> a
+      | None -> assert_failure "fitted FC01 missing artifacts"
+    in
+    let route = Karda_cli_honesty.Teaching_fc01 spec in
+    let result = Karda_cli_honesty.evaluate_artifact route artifact in
+    assert_bool "fitted FC01 teaching fixture accepts"
+      (Eval.is_unit_success result);
+    let fc05_spec =
+      { Fc05_live.beneficiary = pkh "honesty-fit-ben";
+        custodian = pkh "honesty-fit-cus";
+        minimum = Z.of_int 5;
+        deadline = Z.of_int 10 }
+    in
+    let fc05_out =
+      Surface.compile_auto ~path:"honesty-fit-fc05.karda"
+        ~fc05_specialization:fc05_spec fc05_source
+    in
+    let fc05_art =
+      match fc05_out.Compile.artifacts with
+      | Some a -> a
+      | None -> assert_failure "fitted FC05 missing artifacts"
+    in
+    let fc05_route = Karda_cli_honesty.Teaching_fc05 fc05_spec in
+    let fc05_result = Karda_cli_honesty.evaluate_artifact fc05_route fc05_art in
+    assert_bool "fitted FC05 teaching fixture accepts"
+      (Eval.is_unit_success fc05_result)
+  )
+
 
 let suite =
   "karda-cli-honesty-remediation"

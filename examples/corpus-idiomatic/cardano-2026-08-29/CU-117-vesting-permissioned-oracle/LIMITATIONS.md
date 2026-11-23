@@ -65,6 +65,7 @@ Lane uncertainties for the reviewer: Syntax route not run: the lane ask forbids 
 - No source params exist in the source (datum-configured design); no key hashes invented — source/beneficiary/fee_address remain datum fields.
 
 Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running parsers/builds; the controller must run `dune exec pascard -- parse <artifact>`. The shell-2 + case-dispatch combination follows ten accepted W1 siblings (CU-030/031/037/038/039/040/021/022/204/207, grep-verified), but I could not execute the parse myself. ValuePaidToAtLeast's exact lowering (recipient matched by key hash vs full payment credential, amount = pure lovelace) was checked only by reading route-register usage (FC05:19, CU-005:57, src/pascard/parser.mly:2759), not by compiling; if it matches key-hash addresses only, a script-credential fee payout would reject where the source accepts. Header date 2026-09-22 taken from the ask (today is 2026-09-23). Lane id w1-cc-0117-pascard taken from the ask verbatim.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(beneficiary), StartsAtOrAfter(deadline), SignedBy(source); 2-arm constr dispatch. Verdict battery pairs-4.json CU-117 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;

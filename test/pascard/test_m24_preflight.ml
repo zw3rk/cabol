@@ -6,10 +6,20 @@
    The fix narrows the catch to the intended [Lexer.Error] termination,
    re-raises everything else, and accumulates by cons + [List.rev].
 
+   Retirement disarmed (lane 88 r10): both older v2 families compile
+   again at the product route — a misrouted script-record source would
+   fail on the canonical route, so clean compilation on both proves the
+   fold still classifies. A lex-broken locked source stays on the locked
+   route (lane 88 r16: the marker decision never depends on the whole
+   file lexing) and is loudly refused with the locked lexer's precise
+   located diagnostic (still loud, never silently reclassified to a
+   compiling family). Locked subjects still compile.
+
    Tests (test law +/−/R):
    + m24_pos_preflight_routes_both_families — corrected behavior end to end:
-     both current v2 families still classify and compile through the public
-     route after the fix.
+     both older v2 families still classify (the cons+rev preflight fold is
+     unchanged): each clean source compiles on its own route, as do locked
+     subjects.
    − m24_neg_no_blanket_preflight_catch — the swallow shape
      ([with _ -> init] around the preflight fold) is gone from the route
      owner source; the fold's only intended failure is the narrowed
@@ -17,11 +27,14 @@
      construction (census assertion over the injected source dep — the
      blanket catch was unreachable from any real input because the lexer
      only raises [Lexer.Error], so no CLI/library input can inject it).
-   R reg_M24_preflight_fold — the original repro: a clean script-record and
-     canonical pair keep their classifications and compile, and a
-     script-record source with a mid-body lex error is still owned by the
-     script-record route (located parse refusal), never silently
-     reclassified to the canonical family. *)
+   R reg_M24_preflight_fold — the original repro with the retirement
+     disarmed: the clean script-record and canonical pair keep their
+     classifications and compile (never silently reclassified to another
+     family); a script-record source with a mid-body lex error is still
+     owned by the script-record route (precise located refusal); locked
+     subjects compile, and a locked source with a mid-body lex error
+     stays locked and is loudly refused with no artifact (see the
+     locked-lex-error leg). *)
 
 open OUnit2
 
@@ -68,20 +81,128 @@ begin
   accept
 end.|}
 
+let locked_datum_source =
+  {|program M24LockedDatum;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  Dd: D;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  Dd :=
+    SpendScript.Datum as D;
+
+  require(SignedBy(ctx.TxInfo, Dd.beneficiary));
+  accept
+end.|}
+
+let locked_lex_error_source =
+  (* Lex error (`) partway through the body: the locked markers around
+     it keep the source on the locked route (lane 88 r16), so the locked
+     compiler loudly refuses it with no artifact. The removed blanket
+     catch would have reset even a genuinely unexpected exception to
+     "no tokens", silently misrouting. *)
+  {|program M24LockedLexError;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  `
+  accept
+end.|}
+
+let locked_minimal_source =
+  {|program M24LockedMinimal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.|}
+
+let assert_compiles_clean ~label src =
+  let out = P.compile_source src in
+  assert_bool (label ^ " compiles")
+    (match out.Compile.artifacts with Some _ -> true | None -> false);
+  assert_bool (label ^ ": no error diagnostics")
+    (not (Diag.has_error out.Compile.diagnostics))
+
+let contains ~sub text =
+  let n = String.length sub and m = String.length text in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub text i n = sub then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired.
+   The owning route is unchanged (a script-record-family diagnostic),
+   so the preflight-fold ownership this test guards is preserved. *)
+let assert_compile_precise ~label ~code ~line ~col src =
+  let outcome = P.compile_source src in
+  assert_bool (label ^ ": no artifact")
+    (match outcome.Compile.artifacts with None -> true | Some _ -> false);
+  assert_bool (label ^ ": reports an error")
+    (Diag.has_error outcome.Compile.diagnostics);
+  let matching =
+    List.filter
+      (fun (d : Diag.t) -> String.equal d.Diag.code code)
+      outcome.Compile.diagnostics
+  in
+  (match matching with
+  | [] ->
+      assert_failure
+        (label ^ ": missing " ^ code ^ " among "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+  | _ -> ());
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": column") col loc.Diag.col_start)
+    matching
+
 let test_m24_pos_preflight_routes_both_families _ =
-  (* Canonical family: no script-record tokens → canonical owner compiles. *)
-  let canonical = P.compile_source canonical_source in
-  assert_bool "canonical family compiles"
-    (match canonical.Compile.artifacts with Some _ -> true | None -> false);
-  assert_bool "canonical family: no error diagnostics"
-    (not (Diag.has_error canonical.Compile.diagnostics));
-  (* Script-record family: [params … : ScriptContext] tokens → Menhir owner
-     compiles. Both legs prove the cons+rev preflight fold still classifies. *)
-  let script_record = P.compile_source script_record_source in
-  assert_bool "script-record family compiles"
-    (match script_record.Compile.artifacts with Some _ -> true | None -> false);
-  assert_bool "script-record family: no error diagnostics"
-    (not (Diag.has_error script_record.Compile.diagnostics))
+  (* Canonical family: no script-record tokens → the canonical owner
+     admits and compiles. A misroute would refuse. *)
+  assert_compiles_clean ~label:"canonical family" canonical_source;
+  (* Script-record family: [params … : ScriptContext] tokens → Menhir
+     owner admits and compiles. Both legs prove the cons+rev preflight
+     fold still classifies. *)
+  assert_compiles_clean ~label:"script-record family" script_record_source;
+  (* Locked subjects: datum and minimal shapes both classify and compile. *)
+  assert_compiles_clean ~label:"locked datum family" locked_datum_source;
+  assert_compiles_clean ~label:"locked minimal family" locked_minimal_source
 
 (* Injected by the dune stanza — absence is a hard failure, not a skip. *)
 let route_owner_source =
@@ -97,15 +218,6 @@ let route_owner_source =
         "PASCARD_M24_ROUTE_OWNER_SRC unset — run via @test/pascard/runtest \
          (injected test stanza)"
 
-let contains ~sub text =
-  let n = String.length sub and m = String.length text in
-  let rec go i =
-    if i + n > m then false
-    else if String.sub text i n = sub then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
-
 let test_m24_neg_no_blanket_preflight_catch _ =
   (* The swallowing catch shape around the preflight fold must stay gone:
      no [with _ -> init] reset anywhere in the route-owner source, and the
@@ -118,35 +230,31 @@ let test_m24_neg_no_blanket_preflight_catch _ =
     (contains ~sub:"exception Lexer.Error _ -> acc" route_owner_source)
 
 let test_reg_M24_preflight_fold _ =
-  (* Original repro, kept passing: clean sources classify oppositely and
-     both compile. *)
-  assert_bool "script-record source compiles"
-    (match (P.compile_source script_record_source).Compile.artifacts with
-    | Some _ -> true
-    | None -> false);
-  assert_bool "canonical source compiles"
-    (match (P.compile_source canonical_source).Compile.artifacts with
-    | Some _ -> true
-    | None -> false);
-  (* … and a mid-body lex error in a script-record source is owned by the
-     script-record route (located parse refusal), never silently
-     reclassified to the canonical family by a swallowed preflight
-     exception. *)
-  let outcome = P.compile_source script_record_lex_error_source in
-  assert_bool "lex-broken script-record source refuses"
-    (match outcome.Compile.artifacts with None -> true | Some _ -> false);
-  assert_bool "lex-broken script-record source reports an error"
-    (Diag.has_error outcome.Compile.diagnostics);
-  let codes =
-    List.map (fun (d : Diag.t) -> d.Diag.code) outcome.Compile.diagnostics
-  in
-  assert_bool
-    ("refusal stays in the parse diagnostic family, got: "
-    ^ String.concat ", " codes)
-    (List.exists
-       (fun code ->
-         code = "PASC-P5-E010" || code = "PC-PARSE" || code = "PASC-E1001")
-       codes)
+  (* Original repro with the retirement disarmed: clean sources still
+     classify oppositely (the fold is unchanged) and both compile. *)
+  assert_compiles_clean ~label:"clean script-record" script_record_source;
+  assert_compiles_clean ~label:"clean canonical" canonical_source;
+  (* … and a mid-body lex error in a script-record source is still owned
+     by the script-record route — now the precise located lex diagnostic
+     (E1001 at 9:4), never silently reclassified to the canonical family
+     by a swallowed preflight exception, and never masked by retirement. *)
+  assert_compile_precise ~label:"lex-broken script-record"
+    ~code:"PASC-E1001" ~line:9 ~col:4
+    script_record_lex_error_source;
+  (* Locked subjects: clean sources compile. *)
+  assert_compiles_clean ~label:"locked datum" locked_datum_source;
+  assert_compiles_clean ~label:"locked minimal" locked_minimal_source;
+  (* … and a mid-body lex error in a locked source stays locked and is
+     loudly refused with no artifact — never silently reclassified to a
+     compiling family by a swallowed preflight exception. Lane 88 r16
+     (controller ruling 2026-11-21, option B): the marker decision never
+     depends on the whole file lexing, so the locked compiler reports its
+     own precise located lex diagnostic (E001 at the offending character)
+     — never the retired diagnostic, and no longer the older route's
+     parse diagnostic. *)
+  assert_compile_precise ~label:"lex-broken locked"
+    ~code:"PASC-EP-E001" ~line:13 ~col:3
+    locked_lex_error_source
 
 let () =
   run_test_tt_main

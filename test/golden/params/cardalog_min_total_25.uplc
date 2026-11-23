@@ -8,7 +8,7 @@
                  [(lam tl_1_132
                     (case
                       [(builtin lessThanEqualsInteger)
-                        [(builtin unIData) (con data (i 25))]
+                        [(builtin unIData) (con data (I 25))]
                         [(builtin addInteger)
                           i_2_129
                           [(builtin unIData) hd_1_131]]]

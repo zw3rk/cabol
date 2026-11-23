@@ -1881,7 +1881,39 @@ let has_narrowing_header (src : string) : bool =
 let compile_with ?requested_optimization ?(name = "CardaLog-surface-residual") ?config
     ?(script_params : Backend_config.script_param list = []) (src : string) :
     Compile.compile_outcome =
-  if has_narrowing_header src then
+  (* FAM-1 (lane 91 r15): the locked module is the forward surface, so the
+     public text entry lowers it on the locked route (the same lowering the
+     CLI product route uses). Previously a locked source fell through to the
+     line grammar and died with an unlocated Invalid_argument, which left
+     the family evidence generator unable to compile the rewritten cells.
+     The skeleton check comes first: a locked entry head starting with a
+     legacy keyword is not legacy (same precedence as the CLI route). *)
+  if Locked_surface.has_module_skeleton src then
+    (* Lane 91 r16 (review r6 N1): the evidence generator reaches the locked
+       lowerer with no ambient policy, so establish the CLI's D2 bit keyed off
+       the effective level (requested, else the O3 backend default) — exactly
+       what [Cardalog_tooling.with_effective_policy] and the CLI wrappers do —
+       so the recorded artifact is the shipped default-level one. Scoped to
+       this text entry: direct [Locked_lower] callers keep the pinned
+       [Check_policy.all_on] default (test/cardalog/test_check_policy.ml
+       "default identical"). No tracked locked source compiled through this
+       entry carries `:- unchecked` directives, so [all_on] matches the
+       merged CLI base exactly. *)
+    let policy =
+      Cabol_common.Check_policy.with_d2_for_level
+        (Option.value requested_optimization
+           ~default:Cabol_common.Optimization_level.default)
+        Cabol_common.Check_policy.all_on
+    in
+    Locked_lower.with_policy policy (fun () ->
+        match Locked_lower.compile_with ?requested_optimization ~filename:name src with
+        | Ok compiled -> compiled.outcome
+        | Error error ->
+            invalid_arg
+              (Printf.sprintf "%s: %s: %s" error.code
+                 (Syntax.string_of_span error.span)
+                 error.message))
+  else if has_narrowing_header src then
     match Syntax.parse ~filename:name src with
     | Error error ->
         invalid_arg

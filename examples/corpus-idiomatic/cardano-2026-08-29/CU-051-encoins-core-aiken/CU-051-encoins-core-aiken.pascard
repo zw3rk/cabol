@@ -105,14 +105,29 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-27
     lane: w3-cu-0051-pascard
-    reviewer: queued (a senior review is pending; you never self-accept) *)
-
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
 program EncoinsCoreAiken;
-params Context
-purpose minting
-const verifier: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  verifier: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Mint: PlutusV3.MintingScript;
+
 begin
-  require Context.Tx.MintsExactlyOne();
-  require Context.Tx.SignedBy(verifier);
-  accept
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(SignedBy(ctx.TxInfo, verifier));
+  accept;
 end.

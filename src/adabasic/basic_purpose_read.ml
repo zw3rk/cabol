@@ -1056,25 +1056,24 @@ let is_signed_by_requirement (statement : Core.statement) =
   | Core.Require { Core.node = Core.Transaction_signed_by _; _ } -> true
   | _ -> false
 
-(* Lane 98 (Fable r3 N3): legs-shaped bodies. A body made only of REQUIRE
-   legs before a terminal ACCEPT refuses in check exactly where bare
-   compile refuses it ([Adabasic_canonical_cli] structural
-   [unsupported_at]: the first body statement, ABAS-E2401) — under every
-   validator name, not just the catalog names the factory hint matches.
-   Legs that lean on live evaluation-only spellings keep the residual
-   check-pass split: a bare policy input, the constant TRUE, or a
-   comparison against a Boolean literal in the inlined leg (the pinned
-   Boolean-param, typed-condition, lovelace-nominal and display-free
-   evaluation coverage), or a function call anywhere in the SOURCE legs
-   — calls inline away before this check runs, so the inlined shape
-   alone cannot see them ([original_body_has_call] below; the pinned
-   enum-call and forward-call coverage). The single-leg IN-membership
-   body keeps passing too: it is the pinned list-membership test
-   spelling (test_structured_eval_in,
-   test_max9_structured_does_not_die), evaluated live by [Basic_eval].
-   Bodies with Bind/IF/FOR_EACH/WITH/MATCH stay a documented residual
-   split (DEBT-ABAS-LD-A2-RESIDUAL row 6), as do REQUIRE-only bodies
-   with a non-ACCEPT terminal. *)
+(* Lane 98 (Fable r3 N3) + lane 99 r8 (class (iii)): legs-shaped bodies.
+   A body made only of REQUIRE legs before a terminal ACCEPT refuses in
+   check exactly where bare compile refuses it
+   ([Adabasic_canonical_cli] structural [unsupported_at]: the first body
+   statement, ABAS-E2401) — under every validator name, not just the
+   catalog names the factory hint matches. Lane 99 r8 closes the lane-98
+   residual exclusions: legs over live evaluation-only spellings (a bare
+   policy input, the constant TRUE, a comparison against a Boolean
+   literal, a function call in the SOURCE legs, a parameter-keyed
+   single-leg IN-membership), bodies with Bind/IF/FOR_EACH/WITH/MATCH,
+   and REQUIRE-only bodies with a non-ACCEPT terminal now refuse below
+   with the same triple — their
+   evaluation coverage moved to the evaluation-semantics entry
+   ([Basic_check.typecheck_for_eval]), which runs no route admission.
+   Compiling shapes keep passing: literal-keyed single-leg
+   IN-membership and single literal-keyed signer legs (the enrolled and
+   structural routes own them), and every plan/enrolled/boolean/IF
+   body. *)
 (* Total over [Core.expr_node] on purpose: the compiler rejects a
    non-exhaustive match, so a new expression form forces this predicate
    to classify it instead of silently falling through. *)
@@ -1398,6 +1397,38 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                   true
               | _ -> false)
           | _ -> false)
+      | _ -> false
+    in
+    (* Lane 99 r8 (class (iii)): what the structural route itself lowers
+       for a single-validator parameterized no-CONTEXT SPENDING body, on
+       the validator the routes see (normalized, then inlined). Mirrors
+       [Adabasic_canonical_cli.compile_structural_validator]'s
+       single-shape admission exactly: bare ACCEPT; a single signer
+       REQUIRE before ACCEPT with a literal key (and a literal-keyed
+       SIGNER_PRESENT over a checked list); a single validity REQUIRE
+       before ACCEPT with a literal deadline. A parameter (or call)
+       operand is not a literal, so the route's [unsupported_at] fires
+       at the first statement — and check must refuse the same triple.
+       Parameter-named single-signer shapes the factory plans own
+       ([parameterized_structural_plan]) stay owned through [owned]
+       below; this predicate only narrows the operand-blind
+       [structural_ok] arm. *)
+    let structural_route_owned statements =
+      match statements with
+      | [ { Core.node = Core.Accept; _ } ] -> true
+      | [ require; { Core.node = Core.Accept; _ } ] -> (
+          match require_intrinsic require with
+          | Ok (`Signer_key signer) ->
+              Option.is_some (keyhash_literal signer)
+          | Ok (`Signer_present (signers, signer)) -> (
+              match
+                (checked_signer_list_max signers, keyhash_literal signer)
+              with
+              | Some _, Some _ -> true
+              | _ -> false)
+          | Ok (`Validity deadline) ->
+              Option.is_some (time_literal deadline)
+          | Error _ -> false)
       | _ -> false
     in
     (* The core residual owns enrolled multi-leg bodies (GEN-5/GEN-6/GEN-11:
@@ -1809,22 +1840,24 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                         refusal). Never select lowering or refusal by
                         validator NAME: a body owned by
                         [parameterized_structural_plan],
-                        [parameterized_arithmetic_plan], [structural_ok],
-                        [enrolled_ok], [boolean_ok] or [if_ok] compiles
-                        through that route on every name, so check passes
-                        it on every name — with one documented exception:
-                        [structural_ok] is operand-blind, so single
-                        validity legs with parameter operands pass check
-                        while bare compile needs literals
-                        (DEBT-ABAS-LD-A2-RESIDUAL row 6, lane 98 r2 item
-                        (c)). Every other parameterized shape
-                        keeps pre-flip check behavior; multi-validator
-                        files keep today's check. *)
+                        [parameterized_arithmetic_plan],
+                        [structural_route_owned], [enrolled_ok],
+                        [boolean_ok] or [if_ok] compiles through that
+                        route on every name, so check passes it on every
+                        name. Lane 99 r8 (class (iii)): the
+                        operand-blind [structural_ok] exception is closed
+                        — [structural_route_owned] mirrors the
+                        structural route's literal-operand admission, so
+                        single validity (and signer) legs with parameter
+                        operands refuse here like compile. Every other
+                        unowned parameterized shape refuses below with
+                        the compile triple; multi-validator files keep
+                        today's check. *)
                      let owned =
                        Option.is_some (parameterized_structural_plan inlined)
                        || Option.is_some (parameterized_arithmetic_plan inlined)
-                       || structural_ok body || enrolled_ok || boolean_ok
-                       || if_ok
+                       || structural_route_owned inlined.Core.body
+                       || enrolled_ok || boolean_ok || if_ok
                      in
                      if owned then ()
                      else if factory_hint then
@@ -1855,7 +1888,34 @@ let refuse_unlowered ?(skip_single_validator_rule = false)
                               inlining erases the calls, but the spelling
                               leans on live evaluation. *)
                            fail first.Core.span unlowered_body_message
-                       | _ -> ()
+                       | [ first; second ] -> (
+                           (* Lane 99 r8 (class (iii)): every remaining
+                              unowned shape refuses here with the compile
+                              triple. Mirror
+                              [Adabasic_canonical_cli.compile_structural_validator]'s
+                              span rule exactly: a supported REQUIRE prefix
+                              is consumed and the fault points at the
+                              tail (e.g. an intrinsic signer/validity leg
+                              before a REJECT), while a non-intrinsic
+                              first leg — and the intrinsic single-leg
+                              shapes the single-shape arms decline —
+                              point at the first statement. The CLI wraps
+                              this bare code exactly as compile wraps the
+                              chain refusal ([item3_lowering_validator]),
+                              so check == compile holds triple-for-triple
+                              at default and -O1. *)
+                           match
+                             (require_intrinsic first, second.Core.node)
+                           with
+                           | Ok _, Core.Accept ->
+                               fail first.Core.span unlowered_body_message
+                           | Ok _, _ ->
+                               fail second.Core.span unlowered_body_message
+                           | Error _, _ ->
+                               fail first.Core.span unlowered_body_message)
+                       | first :: _ ->
+                           fail first.Core.span unlowered_body_message
+                       | [] -> ()
                  else if
                    (not (structural_ok body))
                    && not enrolled_ok && not boolean_ok && not if_ok

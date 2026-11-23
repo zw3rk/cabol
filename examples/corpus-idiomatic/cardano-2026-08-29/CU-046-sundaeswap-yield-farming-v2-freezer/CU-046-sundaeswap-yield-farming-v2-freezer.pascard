@@ -77,16 +77,34 @@
 
    License: the corpus record for this row is empty; the work order pins
    license: unknown and the value is recorded exactly as given (W7
-   user-ruling promotion, disclosed in the lane record). *)
-
-
+   user-ruling promotion, disclosed in the lane record).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-046-sundaeswap-yield-farming-v2-freezer
+    (pinned pluc, default and -O1).
+*)
 program SundaeswapYieldFarmingV2Freezer;
-params Context
-purpose spending
-type StakeDatum record
-  owner: PaymentKeyHash;
-end;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  StakeDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: StakeDatum;
+
 begin
-  require Context.Tx.SignedBy(Datum.owner);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as StakeDatum;
+
+  require(SignedBy(ctx.TxInfo, D.owner));
   accept
 end.

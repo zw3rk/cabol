@@ -7,8 +7,8 @@
 / license: Apache-2.0
 / purpose: none (library module -- no validator or script purpose in source)
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-29
-/ lane: w5-cu-0230-karda
+/ date: 2026-11-22
+/ lane: l90-r18-cu-230-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
 / Bilinear accumulators, G1 variant (Scalus, G1Accumulator.scala),
@@ -67,87 +67,60 @@
 / (lines 69-70); its G1 twin getG1Commitment (lines 42-51) is not
 / consumed by this module.
 
-/ Mapping -- what is kept as its contract, not as code. Every leg
-/ of both functions and of the Poly dependency sits outside the
-/ sanctioned locked construct set. Curve primitives:
-/ bls12_381_millerLoop, bls12_381_finalVerify,
-/ bls12_381_mulMlResult (source lines 42-44, 73-77) and Poly's
-/ bls12_381_G2_scalarMul/bls12_381_G2_add with the G2.zero/G1.zero
-/ identities (Poly.scala lines 69, 49) -- no curve element, curve
-/ operation, or curve identity constant has a locked spelling: the
-/ sanctioned set is q bindings, lambdas and application, symbol-key
-/ lookup, index-at-depth, membership, comparisons, +/ and &/
-/ reductions, require, Boolean atoms, and the frozen module
-/ extensions (KRD-15 register), and this wave's own crypto-row
-/ ruling is that no crypto primitive is sanctioned (CU-063 lines
-/ 68-72). A survey of all 110 karda corpus artifacts under the
-/ campaign tree run this session finds bls12/miller/finalVerify/
-/ mulMlResult/scalarMul/pairing only inside slash comments -- 2 raw
-/ grep hits (both CU-063 prose), zero as code after comment
-/ stripping. CRS head: setup !! 0 (lines 41, 72) is positional
-/ list indexing -- no positional list index is attested on this
-/ surface (the recorded CU-084/CU-085 disposition); the sanctioned
-/ index-at-depth is a TxInfo checked view, not a list operation
-/ (KRD-06). Tuple: the non-membership proof is (G2Element,
-/ G1Element) consumed by ._1/._2 (lines 61, 73-74) -- no tuple
-/ type or pair projection is attested (the recorded CU-084
-/ disposition). Poly machinery: the foldLeft recursion and
-/ List.singleton/List.Cons/appended/map/List.map2 traversals
-/ (Poly.scala lines 27-30, 66-70) -- the sanctioned set has no
-/ recursion, loop, or fold (KRD-07; unsupported general operations
-/ receive located refusals, KRD-13) -- and the polynomial
-/ arithmetic _ * term and _ + _ (Poly.scala lines 29-30) is scalar
-/ multiplication and addition beyond the comparisons and +/ and &/
-/ reductions that are the sanctioned arithmetic (the CU-229
-/ recording of the same register). No weaker surrogate replaces
-/ any of these: the pairing equations are exactly what make the
-/ membership and non-membership decisions sound, so both functions
-/ and the dependency are kept as their contract (the CU-084/CU-086
-/ wording, lines 44-48 and 58-61 of those artifacts).
+/ Mapping (lane 90 r18): the membership pairing equation is
+/ stated as code on the locked host -- anyValidator with the
+/ Spending purpose cast (no datum is declared: the library is
+/ generic over consumer datums, and pinning one would fabricate a
+/ constraint the source does not have -- the CU-086 idiom). Each
+/ symbolic stands for the source's own pairing-equation operand:
+/ the two millerLoop calls over (accumulator, tau^0 * G2) and
+/ (proof, G2 commitment) and the finalVerify over their product
+/ (source lines 41-44). The checker stops at the first facility
+/ the surface cannot spell (KARD-E2905 below): no BLS12-381
+/ primitive is sanctioned (millerLoop/finalVerify/mulMlResult,
+/ G2_scalarMul/G2_add with the G2.zero/G1.zero identities -- the
+/ recorded-gap note's crypto class; this wave's crypto-row ruling
+/ (CU-063) and the corpus survey (zero as code after comment
+/ stripping) stand). Behind that refusal stand the CRS head
+/ (setup !! 0, positional list indexing, unsanctioned -- the
+/ sanctioned index-at-depth is a TxInfo checked view, not a list
+/ operation, KRD-06), the non-membership proof pair projection
+/ (no tuple type, CU-084 disposition), the Poly foldLeft/List
+/ traversals (no recursion, loop, or fold, KRD-07/KRD-13), and
+/ the polynomial coefficient arithmetic (beyond the sanctioned
+/ comparisons and +/ and &/ reductions). No weaker surrogate
+/ replaces any of these: the pairing equations are exactly what
+/ make the membership and non-membership decisions sound, so the
+/ unreached legs stay contract prose above (the CU-084/CU-086
+/ wording).
 
-/ Why no decision kernel is rendered, where the CU-228/CU-229
-/ twins rendered one: their sources state scalar comparisons -- a
-/ recomputed root equal to the claimed root, a 32-byte length,
-/ two distinct nibbles -- whose operands can relocate by
-/ parameter while the comparison itself survives (the CU-085
-/ identity kernels, the CU-228 membership check). This module
-/ states no comparison anywhere: each function's sole Boolean
-/ producer is bls12_381_finalVerify (lines 44, 77), and the
-/ docstring's pairing "==" is target-field unity of the product
-/ of loop results under finalVerify, not equality of the loop
-/ results. Spelling lhs=rhs over relocated miller-loop results
-/ would assert a different and unsound predicate -- a weaker
-/ surrogate, which campaign law forbids -- and a kernel that
-/ merely returns a relocated finalVerify Boolean would be a shell
-/ with no policy content. The expressible residue is therefore
-/ empty, and the CU-086 disposition (kept as contract, nothing
-/ rendered) applies on top of the CU-085/228 kernel idiom.
-
-/ The module declares no datum type and no identity literal, so
-/ no datum module exists to import and the KRD-19(3) relocation
-/ default has no constrType record to relocate into. A
-/ spendingValidator registration would fabricate an entry and a
-/ required-Just datum the source does not have (KRD-15(3)), and
-/ the frozen locked extension list is exactly module, imports:,
-/ constrType, cast, spendingValidator, exportValidator (authority
-/ lines 1266-1270) -- no combinator exists under which a library
-/ object's pairing checks could be registered at all, so the
-/ artifact records the gap and registers no entry (KRD-17
-/ no-export, the CU-085/228/229 posture for this class). Nothing
-/ relocates by parameter because no comparison survives to
-/ consume one; the source's docstrings carry no require messages
-/ to preserve.
-
-/ Net acceptance relation: no entry is registered, so the artifact
-/ admits nothing on-chain -- it accepts nothing and rejects
-/ nothing. Against the source module (library functions, no
-/ validator of its own) the relation is neither weaker nor
-/ stronger as a policy: the source defines no endpoint of its
-/ own, its checks live only inside consumer validators that call
-/ verifyMembership or verifyNonMembership, no decision leg with
-/ policy content that the locked surface can spell exists here to
-/ render or drop, and the omissions are library machinery (the
-/ BLS12-381 miller-loop/final-verify/multiply primitives, the G2
-/ polynomial-commitment fold, the CRS list index, and the proof
-/ pair projection) -- never a weaker surrogate that accepts a
-/ membership or non-membership claim the source would reject.
+/ No decision kernel is rendered (the row's own finding stands):
+/ the source states no scalar comparison anywhere -- each
+/ function's sole Boolean producer is bls12_381_finalVerify -- so
+/ any expressible spelling would assert a different and unsound
+/ predicate (a weaker surrogate, which campaign law forbids), and
+/ a kernel returning a relocated finalVerify Boolean would be a
+/ shell with no policy content.
+/ Net acceptance relation (lane 90 r18): the checker refuses this
+/ module, so the artifact admits nothing on-chain -- it accepts
+/ nothing and rejects nothing. Against the source the relation is
+/ neither weaker nor stronger as a policy: the source defines no
+/ endpoint of its own, its checks live only inside consumer
+/ validators that call verifyMembership or verifyNonMembership,
+/ and no surrogate predicate replaces them; the omissions are
+/ library machinery (the BLS12-381 miller-loop/final-verify/
+/ multiply primitives, the G2 polynomial-commitment fold, the CRS
+/ list index, and the proof pair projection) -- never a weaker
+/ surrogate that accepts a membership or non-membership claim the
+/ source would reject. The recorded gap stays a gap.
+imports:`PlutusV3;
+g1Membership:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  lhs: bls12_381_millerLoop(member_pair);
+  rhs: bls12_381_millerLoop(commit_pair);
+  ok: bls12_381_finalVerify(loop_product);
+  require["g1 membership"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[g1Membership];
+PlutusV3.exportValidator[`compiledValidator;g1Membership];

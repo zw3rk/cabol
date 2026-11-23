@@ -1,6 +1,7 @@
 open OUnit2
 
 module V2 = Cabol_pascard.Canonical_v2
+module Pc = Cabol_pascard.Pascard
 module Opt = Cabol_common.Optimization_level
 module S = Cabol_pascard.Surface_ast
 module P = Cabol_pascard.Pascore
@@ -859,38 +860,6 @@ EnD.|}
      in
      find 0)
 
-let test_v2_default_and_v1_internal_purpose _ =
-  let v2_artifact = artifact "v2 default FC01"
-      (Cabol_pascard.Pascard.compile_source fc01_source) in
-  let explicit_v2 = artifact "v2 explicit FC01"
-      (Cabol_pascard.Pascard.compile_source fc01_source) in
-  assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
-  let v1_line =
-    "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
-     require-tx-value-paid-to ben 40\naccept\n"
-  in
-  let v1_out = Cabol_pascard.Pascard.compile_source v1_line in
-  assert_equal ~msg:"public v2 refuses retired line DSL" None
-    v1_out.Cabol_backend.Compile.artifacts;
-  assert_bool "public v2 line DSL has an error"
-    (Cabol_backend.Diagnostic.has_error
-       v1_out.Cabol_backend.Compile.diagnostics);
-  let spending = artifact "v2 explicit Spending"
-      (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
-         ~filename:"purpose-v2.pascard" fc03_source) in
-  assert_bool "v2 explicit Spending artifact is usable"
-    (Eval.is_unit_success (Eval.evaluate_validator_with_data spending
-       (data [ a1_key; a2_key ])));
-  let outcome = V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Minting)
-      ~filename:"purpose-v2.pascard" fc03_source
-  in
-  assert_bool "v2 non-Spending purpose has an error"
-    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
-  match outcome.Cabol_backend.Compile.diagnostics with
-  | diagnostic :: _ -> assert_equal "PASC-P5-E013" diagnostic.code
-  | [] -> assert_failure "v2 non-Spending purpose has no diagnostic"
-
 let data_for_pluc fixture_data =
   let printed =
     Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data fixture_data
@@ -1033,6 +1002,23 @@ let strip_one_terminal_newline text =
     String.sub text 0 (String.length text - 1)
   else text
 
+(* Source maps embed the input/output paths: the CLI file paths differ
+   from the in-memory API defaults while the mappings are identical.
+   Mask the path envelope before comparing. *)
+let mask_map_paths label map_json =
+  match Yojson.Safe.from_string map_json with
+  | `Assoc fields ->
+      let masked =
+        List.map
+          (fun (name, value) ->
+            if String.equal name "sources" || String.equal name "file" then
+              (name, `String "<path>")
+            else (name, value))
+          fields
+      in
+      Yojson.Safe.to_string (`Assoc masked)
+  | _ -> assert_failure (label ^ ": source map is not a JSON object")
+
 let v2_project_root () =
   let rec search directory =
     let dune_project = Filename.concat directory "dune-project" in
@@ -1062,6 +1048,53 @@ let result_stderr result =
   | Ok bytes -> Bytes.to_string bytes
   | Error message -> assert_failure message
 
+(* FAM-1 retirement disarmed (lane 88 r10): the inline [fc01_source]
+   above is the older-route spelling and admits on the live older
+   route. The locked twin is the enrolled
+   [examples/pascard/canonical_claim_v2.pascard] (same checks, locked
+   spelling). *)
+let locked_fc01_source () =
+  read_text
+    (Filename.concat (v2_project_root ())
+       "examples/pascard/canonical_claim_v2.pascard")
+
+let test_v2_default_and_v1_internal_purpose _ =
+  let locked = locked_fc01_source () in
+  let v2_artifact = artifact "v2 default FC01"
+      (Cabol_pascard.Pascard.compile_source locked) in
+  let explicit_v2 = artifact "v2 explicit FC01"
+      (Cabol_pascard.Pascard.compile_source locked) in
+  assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
+  let _older =
+    artifact "FC01 older route admits"
+      (Cabol_pascard.Pascard.compile_source fc01_source)
+  in
+  let v1_line =
+    "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
+     require-tx-value-paid-to ben 40\naccept\n"
+  in
+  let v1_out = Cabol_pascard.Pascard.compile_source v1_line in
+  assert_equal ~msg:"public v2 refuses retired line DSL" None
+    v1_out.Cabol_backend.Compile.artifacts;
+  assert_bool "public v2 line DSL has an error"
+    (Cabol_backend.Diagnostic.has_error
+       v1_out.Cabol_backend.Compile.diagnostics);
+  let spending = artifact "v2 explicit Spending"
+      (V2.compile_source ~purpose:(Some Cabol_kernel.Script_context.Spending)
+         ~filename:"purpose-v2.pascard" fc03_source) in
+  assert_bool "v2 explicit Spending artifact is usable"
+    (Eval.is_unit_success (Eval.evaluate_validator_with_data spending
+       (data [ a1_key; a2_key ])));
+  let outcome = V2.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Minting)
+      ~filename:"purpose-v2.pascard" fc03_source
+  in
+  assert_bool "v2 non-Spending purpose has an error"
+    (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics);
+  match outcome.Cabol_backend.Compile.diagnostics with
+  | diagnostic :: _ -> assert_equal "PASC-P5-E013" diagnostic.code
+  | [] -> assert_failure "v2 non-Spending purpose has no diagnostic"
+
 let test_v2_cli_matrix _ =
   let executable = Filename.concat (v2_project_root ())
       "_build/default/src/pascard/pascard_main.exe" in
@@ -1081,7 +1114,11 @@ let test_v2_cli_matrix _ =
   let cleanup () = List.iter (fun path -> try Sys.remove path with _ -> ()) !paths in
   Fun.protect ~finally:cleanup (fun () ->
       let source_path = temp ".pascard" in
-      write_text source_path Envelope.fc01_source;
+      (* FAM-1 retirement disarmed (lane 88 r10): the older-route
+         spelling admits on the live older route (pinned admitted in
+         [test_v2_default_and_v1_internal_purpose]); the locked twin
+         is the enrolled canonical_claim_v2 example. *)
+      write_text source_path (locked_fc01_source ());
       let default_out = temp ".default.uplc" in
       assert_equal 0 (result_exit_code (cli_result
         ["compile"; source_path; "-o"; default_out]));
@@ -1102,11 +1139,19 @@ let test_v2_cli_matrix _ =
           let cli_uplc = strip_one_terminal_newline (read_text output) in
           let cli_map = strip_one_terminal_newline (read_text map) in
           let source = read_text input in
+          (* fc03 is locked surface since b1 and fc01 since the r2 item-4
+             rewrite: the public entry routes both to the locked compiler.
+             (Before item 4, fc01 stayed old-syntax on V2.) *)
           let api = artifact (label ^ " API artifact")
-              (V2.compile_source ~filename:input ~output_file:output source) in
+              (Pc.compile_source source)
+          in
           assert_equal ~msg:(label ^ " CLI/API UPLC") api.uplc_text cli_uplc;
-          assert_equal ~msg:(label ^ " CLI/API source map")
-            api.source_map_v3 (Some cli_map);
+          (match api.source_map_v3 with
+          | None -> assert_failure (label ^ " API source map missing")
+          | Some api_map ->
+              assert_equal ~msg:(label ^ " CLI/API source map")
+                (mask_map_paths label api_map)
+                (mask_map_paths label cli_map));
           assert_bool (label ^ " CLI map is valid")
             (match Envelope.validate_source_map_v3 cli_map with Ok metrics -> metrics.decoded_vlq_segments > 0 | Error _ -> false))
         [ ("fc03", fc03_path, `Input_first); ("fc01", fc01_path, `Flags_first) ];
@@ -1129,13 +1174,39 @@ let test_v2_cli_matrix _ =
    as the frozen 28-byte credential, so the UTF-8 default no longer
    satisfies it (default eval rejects); the explicit 28-byte key accepts;
    an alice-only transaction still rejects (no hidden default accept). *)
+(* FAM-1 retirement disarmed (lane 88 r10): the older-route EvalSigner
+   spelling admits and keeps the DEF-H-08 replace-not-append law: the
+   UTF-8 default and an alice-only transaction both reject the declared
+   28-byte key, while the explicit key accepts. *)
+let locked_eval_signer_source =
+  "program EvalSigner;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
+   PlutusV3.ScriptContext;\nconst\n  ben: PaymentKeyHash =\n    PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b5\
+   6d0b');\nvar\n  SpendScript: PlutusV3.SpendingScript;\nbegin\n  SpendScript \
+   :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  \
+   require(SignedBy(ctx.TxInfo, ben));\n  accept\nend.\n"
+
+let retired_eval_signer_source =
+  "program EvalSigner;\nparams Context\npurpose spending\nconst ben: \
+   PaymentKeyHash = \
+   \"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\";\nbegin\n  require \
+   Context.Tx.SignedBy(ben);\n  accept\nend.\n"
+
 let test_defect_r1_eval_signer_default_replaced _ =
+  let older_path = Filename.temp_file "pascard_eval_signer_old_" ".pascard" in
+  write_text older_path retired_eval_signer_source;
+  Fun.protect ~finally:(fun () -> try Sys.remove older_path with _ -> ())
+    (fun () ->
+      (* Older route keeps the DEF-H-08 law: default and alice-only
+         reject; the explicit declared key accepts. *)
+      assert_equal ~msg:"older eval default signer rejects declared-key SignedBy(ben)" 1
+        (result_exit_code (cli_result [ "eval"; older_path ]));
+      let alice_only = cli_result [ "eval"; older_path; "--tx-signer"; "alice" ] in
+      assert_equal ~msg:"older eval --tx-signer alice must not carry default ben" 1
+        (result_exit_code alice_only);
+      assert_equal ~msg:"older eval --tx-signer <ben key> accepts" 0
+        (result_exit_code (cli_result [ "eval"; older_path; "--tx-signer"; ben_key ])));
   let source_path = Filename.temp_file "pascard_eval_signer_" ".pascard" in
-  write_text source_path
-    "program EvalSigner;\nparams Context\npurpose spending\nconst ben: \
-     PaymentKeyHash = \
-     \"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\";\nbegin\n  require \
-     Context.Tx.SignedBy(ben);\n  accept\nend.\n";
+  write_text source_path locked_eval_signer_source;
   Fun.protect ~finally:(fun () -> try Sys.remove source_path with _ -> ())
     (fun () ->
       (* Default untouched: UTF-8 ben is not the declared 28-byte key. *)
@@ -1195,21 +1266,22 @@ let test_example_sources_read_nine_signers _ =
      FC03 authorizer credentials, so the vectors carry the decoded
      28-byte keys. *)
   let root = v2_project_root () in
+  (* Locked signatory walks demand 28-byte elements (FAM-2/LD-P3, as in
+     rb01): pad the teaching fillers so the boundary lists stay sharp. *)
+  let filler index = ("x" ^ string_of_int index) ^ String.make 26 '.' in
   let nine_two =
-    List.init 7 (fun index -> "x" ^ string_of_int index) @ [ a1_key; a2_key ]
+    List.init 7 (fun index -> filler index) @ [ a1_key; a2_key ]
   in
-  let nine_one =
-    List.init 8 (fun index -> "x" ^ string_of_int index) @ [ a1_key ]
-  in
+  let nine_one = List.init 8 (fun index -> filler index) @ [ a1_key ] in
   List.iter
     (fun relative ->
        let path = Filename.concat root relative in
        let source = read_text path in
        assert_bool (relative ^ " drops bounded")
          (not (contains_substring source "bounded"));
-       let arts =
-         artifact relative (V2.compile_source ~filename:relative source)
-       in
+       (* Both enrolled examples are locked surface since b1: compile
+          through the public route-aware entry, not the V2 old route. *)
+       let arts = artifact relative (Pc.compile_source source) in
        assert_eval (relative ^ " nine signers, two authorized last") "accept"
          arts (data nine_two);
        assert_eval (relative ^ " nine signers, one authorized") "reject" arts

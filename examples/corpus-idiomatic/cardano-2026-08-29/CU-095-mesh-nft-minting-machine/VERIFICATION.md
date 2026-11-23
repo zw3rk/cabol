@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: MeshNftMintingMachine | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-5.json CU-095: BASE-vs-HEAD agree (pinned pluc, default and -O1, 15 contexts).
 
 ## adabasic
 
@@ -64,3 +66,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-095-karda): locked rewrite — anyValidator with the Minting purpose cast. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2801 line 132 ... expected the token name string in the mint view` (was exit 1, `karda vector: empty`). Redeemer dispatch as code; oracle scan, derivation, singleton census behind the refusal; datum legs and RBurn are contract prose. State stays recorded-gap.

@@ -227,6 +227,8 @@ end.
 
 let custodian_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
+(* Lane 88 r13 (ADDENDUM 8(1), audit): the procedure gate carries
+   the Spending cast at the entry; no-cast SignedBy is refused. *)
 let r2_proc_src =
   Printf.sprintf
     {|program R2ProcGate;
@@ -236,11 +238,15 @@ params ctx: PlutusV3.ScriptContext;
 const
   Custodian: PaymentKeyHash =
     PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
 procedure CheckCustodian;
 begin
   require(SignedBy(ctx.TxInfo, Custodian));
 end;
 begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
   CheckCustodian;
   accept
 end.
@@ -594,7 +600,9 @@ let test_m3_r2_procedure _test_ctxt =
     (Ctx.Fx.to_script_context_data ~signatories:[ Ctx.ben28 ]
        ~validity_lower:Ctx.deadline
        (Ctx.spending_fixture ()));
-  (* Still gateless through expansion: minting accepts. *)
+  (* Lane 88 r13 (ADDENDUM 8(1), audit): the entry cast gates
+     ScriptInfo through expansion — minting rejects (the r12 row
+     accepted). *)
   let signed_minting =
     match Ctx.context_of_purpose Purpose.Minting with
     | U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ]) ->
@@ -609,7 +617,7 @@ let test_m3_r2_procedure _test_ctxt =
         U.Constr (tag, [ U.Constr (ti_tag, fields); redeemer; script_info ])
     | _ -> assert_failure "minting context is not a ScriptContext"
   in
-  accept artifact "custodian signed (minting)" signed_minting
+  reject artifact "custodian signed (minting)" signed_minting
 
 (* ------------------------------------------------------------------ *)
 (* Routine refusals.                                                  *)

@@ -61,6 +61,12 @@ Lane uncertainties for the reviewer: Purpose token: the source defines no valida
 
 Lane uncertainties for the reviewer: Byte layout (version byte before prefix) grounded in corpus cross-checks (linked-list/advanced.ak:182,310,422 show x |> bytearray.concat(y) = x++y) and agrees with both sibling artifacts; low risk. purpose token: the source declares no script purpose; 'spending' follows the CU-084 karda precedent and both sibling lanes, so the unit reconciles. Lane id 'w1-cc-0086-karda' used verbatim from the work order, though KRD-19(2) prescribes wave-<unit-slug>-karda — flagging in case the controller normalizes. Syntax route NOT run: the work order forbids running parsers/compilers; locked-form verification is the controller's A6 accepted-pending-route re-check at the integration gate. Reviewer left 'queued' per KRD-19(1).
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-086-karda)
+
+- Locked rewrite landed: the wrapper family's on-chain leg as code on the anyValidator host with the Spending purpose cast (no datum declared: the library is generic over user datums). The checker stops at the hash primitive: `karda check` exits 1 with the located `KARD-E2905 line 110 ... unknown function `blake2b_224`` (the recorded-gap note's crypto class in located form; redeemer destructuring and the Spending cast check clean). The recorded gap stays a gap; nothing is fabricated (a hash-less callback skeleton would accept any redeemer).
+- Behind the refusal: hash equality under expect-failure, generic record types, function-valued parameters (serialisers, validator callback) and the and{} conjunction -- all unsanctioned. The apply family stays contract prose (off-chain codegen; the encode direction integer_to_bytearray and byte literals have no spelling).
+- Net acceptance: the checker refuses the module, so the artifact admits nothing on-chain; the source defines no endpoint of its own.
+
 ## pascard
 
 - Whole policy inexpressible: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.
@@ -75,6 +81,7 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
 
 Lane uncertainties for the reviewer: Purpose: the lib module declares no validator, so "the source's actual script purpose" has no literal answer; spending follows the wrapper family's documented use and the CU-084 twin precedent; a minting reading (dependent script, :4-6) is defensible — sibling-language lanes may disagree; controller reconciles. Parse gate NOT run: the ask forbids parsers/builds/compilers; the body uses only PAS-17 shell-4 route forms, diff-verified byte-identical to accepted CU-084 (:48-54) modulo program name, so it is expected to parse — controller verifies per A5/A6. Whole policy inexpressible, so per PAS-19 review sets the posture; the recorded net relation is fail-open (see limitations). Reviewer stays queued; no self-acceptance.
 
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-086-parameter-validation agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 

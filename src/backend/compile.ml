@@ -201,6 +201,30 @@ let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
   in
   List.map one check.errors
 
+(* Ruling 1 (lane 91 r10): the depth ladder ended still over the
+   evaluator's nesting limit (e.g. CABOL CU-229). There is no artifact:
+   a located backend refusal naming the measured depth and the limit,
+   so the compile fails loudly instead of emitting a term the
+   evaluator cannot load. Languages locate it at their input file the
+   way they locate every backend error. *)
+let depth_limit_diagnostic ~language_id ~optimization ~input_file program_term =
+  Diagnostic.error ~code:"BE-UPLC-DEPTH"
+    ~primary:
+      {
+        Diagnostic.filename = input_file;
+        line_start = 1;
+        line_end = 1;
+        col_start = 1;
+        col_end = 1;
+      }
+    ~message:
+      (Printf.sprintf
+         "UPLC program nesting depth %d exceeds the pinned evaluator limit %d after %s optimization and semantics-preserving rescue shaping; refusing instead of emitting an artifact the evaluator cannot load"
+         (Cabol_uplc.Optimize.program_nesting_depth program_term)
+         Cabol_uplc.Optimize.max_encodable_program_depth
+         (Cabol_common.Optimization_level.to_string optimization))
+    ~origin:Diagnostic.Backend ?language_id ()
+
 let structural_issue_to_diag ~language_id ~phase ~severity issue =
   let code =
     match severity with
@@ -717,116 +741,157 @@ let compile_once ?requested_optimization (config : Backend_config.t)
               | Some locs -> List.map fst locs.loc_map
               | None -> []
             in
-            let optimized_term =
+            (* ADDENDUM 6(2) (user decision 2026-11-17): -O1 keeps
+               full source maps for every language. The former
+               pascard-only O1 reduction prepass (beta/fold/case/share,
+               72568a583 + 2b1de2dc7) is removed: O1 runs its native
+               identity+deadbind pipeline on the frontend term, so no
+               node the source map pins is absorbed before mapping. The
+               -O1 cost cap is met by lowering work in the frontend
+               instead of optimizer cleanup. *)
+            (* Lane 91 r9b (R2-B2) + ruling 1 (lane 91 r10):
+               nesting-depth guard. Sub-O2 levels run no depth
+               compression, so a long goal chain can come out deeper
+               than the pinned evaluator loads (its O2/O3 twin compresses
+               below it). Terms at or under the limit return physically
+               unchanged, so every encodable program in every language
+               keeps byte-identical output; only over-limit terms climb
+               the rescue ladder, and only where the unguarded term
+               cannot load at all. When the ladder ends still over the
+               limit, the compile refuses (BE-UPLC-DEPTH) instead of
+               emitting an unloadable term. *)
+            let level_term, rescued_opt =
               Phase_timings.with_phase Phase_timings.Uplc_optimize
                 (fun () ->
                   Cabol_uplc.Optimize.set_span_keeper_decls span_keeper_decls;
                   Fun.protect
                     ~finally:Cabol_uplc.Optimize.clear_span_keeper_decls
                     (fun () ->
-                      Cabol_uplc.Optimize.optimize_at_level optimization
-                        uplc_prog.term))
+                      let level_term =
+                        Cabol_uplc.Optimize.optimize_at_level optimization
+                          uplc_prog.term
+                      in
+                      ( level_term,
+                        Cabol_uplc.Optimize.ensure_encodable_depth level_term )))
             in
-            note_uplc_stage "post-uplc-opt" optimization optimized_term;
-            let uplc_prog =
-              { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
-            in
-
-            (* 9. Structural validate post-opt. *)
-            let post =
-              Phase_timings.with_phase Phase_timings.Uplc_post_validate
-                (fun () ->
-                   Cabol_uplc.Structural_validator.validate_program_structure
-                     uplc_prog)
-            in
-            let post_diags =
-              structural_diagnostics ~language_id ~phase:"post-opt" post
-            in
-            add post_diags;
-            if post.errors <> [] then outcome_error !diags_acc
-            else
-              (* 10. Optional semantic UPLC validate. *)
-              let sem_fail =
-                Phase_timings.with_phase Phase_timings.Semantic_validate
-                  (fun () ->
-                     if not config.validate_semantics then false
-                     else
-                       match
-                         Cabol_uplc.Validator.validate_program uplc_prog
-                       with
-                       | Cabol_uplc.Validator.Valid -> false
-                       | Cabol_uplc.Validator.Invalid errors ->
-                           add (semantic_diagnostics ~language_id errors);
-                           true)
+            let finish optimized_term =
+              note_uplc_stage "post-uplc-opt" optimization optimized_term;
+              let uplc_prog =
+                { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
               in
-              if sem_fail then outcome_error !diags_acc
+
+              (* 9. Structural validate post-opt. *)
+              let post =
+                Phase_timings.with_phase Phase_timings.Uplc_post_validate
+                  (fun () ->
+                     Cabol_uplc.Structural_validator.validate_program_structure
+                       uplc_prog)
+              in
+              let post_diags =
+                structural_diagnostics ~language_id ~phase:"post-opt" post
+              in
+              add post_diags;
+              if post.errors <> [] then outcome_error !diags_acc
               else
-                (* 11–12. Print / optional source maps / artifact. *)
-                let uplc_text, uplc_compact_text, source_map_v3 =
-                  Phase_timings.with_phase Phase_timings.Print (fun () ->
-                    print_uplc ~config ~input ~optimized_cps:final_prog
-                      uplc_prog)
+                (* 10. Optional semantic UPLC validate. *)
+                let sem_fail =
+                  Phase_timings.with_phase Phase_timings.Semantic_validate
+                    (fun () ->
+                       if not config.validate_semantics then false
+                       else
+                         match
+                           Cabol_uplc.Validator.validate_program uplc_prog
+                         with
+                         | Cabol_uplc.Validator.Valid -> false
+                         | Cabol_uplc.Validator.Invalid errors ->
+                             add (semantic_diagnostics ~language_id errors);
+                             true)
                 in
-                let source_map_error =
-                  match source_map_v3 with
-                  | None -> None
-                  | Some source_map -> (
-                      match
-                        Source_map_v3_reader.validate_generated_text
-                          ~generated_text:uplc_text source_map
-                      with
-                      | Ok _ -> None
-                      | Error error -> Some error)
-                in
-                (match source_map_error with
-                | Some error ->
-                    outcome_error
-                      (!diags_acc
-                      @ [ source_map_diagnostic ~language_id error ])
-                | None ->
-                    let structural_report :
-                        Backend_artifacts.structural_report =
-                      {
-                        pre_opt_ok = pre.errors = [];
-                        post_opt_ok = post.errors = [];
-                        messages =
-                          List.map Diagnostic.to_string
-                            (List.filter
-                               (fun d ->
-                                 d.Diagnostic.code = "BE-UPLC-STRUCT"
-                                 || d.Diagnostic.code = "BE-UPLC-STRUCT-W")
-                               !diags_acc);
-                      }
-                    in
-                    let script_params_info =
-                      if declared = [] then None
-                      else
-                        Some
-                          {
-                            Backend_artifacts.params_digest =
-                              Apply_params.digest declared;
-                            params_names =
-                              Apply_params.declared_names declared;
-                            params_mode =
-                              if Apply_params.all_valued declared then
-                                Backend_artifacts.Params_applied
-                              else Backend_artifacts.Params_audit;
-                          }
-                    in
-                    let artifacts : Backend_artifacts.t =
-                      {
-                        uplc_program = uplc_prog;
-                        uplc_text;
-                        uplc_compact_text;
-                        source_map_v3;
-                        structural_report;
-                        build_fingerprint = fingerprint_of uplc_text;
-                        residual_mode = config.residual_mode;
-                        effective_optimization = optimization;
-                        script_params_info;
-                      }
-                    in
-                    outcome_ok ~artifacts !diags_acc)
+                if sem_fail then outcome_error !diags_acc
+                else
+                  (* 11–12. Print / optional source maps / artifact. *)
+                  let uplc_text, uplc_compact_text, source_map_v3 =
+                    Phase_timings.with_phase Phase_timings.Print (fun () ->
+                      print_uplc ~config ~input ~optimized_cps:final_prog
+                        uplc_prog)
+                  in
+                  let source_map_error =
+                    match source_map_v3 with
+                    | None -> None
+                    | Some source_map -> (
+                        match
+                          Source_map_v3_reader.validate_generated_text
+                            ~generated_text:uplc_text source_map
+                        with
+                        | Ok _ -> None
+                        | Error error -> Some error)
+                  in
+                  (match source_map_error with
+                  | Some error ->
+                      outcome_error
+                        (!diags_acc
+                        @ [ source_map_diagnostic ~language_id error ])
+                  | None ->
+                      let structural_report :
+                          Backend_artifacts.structural_report =
+                        {
+                          pre_opt_ok = pre.errors = [];
+                          post_opt_ok = post.errors = [];
+                          messages =
+                            List.map Diagnostic.to_string
+                              (List.filter
+                                 (fun d ->
+                                   d.Diagnostic.code = "BE-UPLC-STRUCT"
+                                   || d.Diagnostic.code = "BE-UPLC-STRUCT-W")
+                                 !diags_acc);
+                        }
+                      in
+                      let script_params_info =
+                        if declared = [] then None
+                        else
+                          Some
+                            {
+                              Backend_artifacts.params_digest =
+                                Apply_params.digest declared;
+                              params_names =
+                                Apply_params.declared_names declared;
+                              params_mode =
+                                if Apply_params.all_valued declared then
+                                  Backend_artifacts.Params_applied
+                                else Backend_artifacts.Params_audit;
+                            }
+                      in
+                      let artifacts : Backend_artifacts.t =
+                        {
+                          uplc_program = uplc_prog;
+                          uplc_text;
+                          uplc_compact_text;
+                          source_map_v3;
+                          structural_report;
+                          build_fingerprint = fingerprint_of uplc_text;
+                          residual_mode = config.residual_mode;
+                          effective_optimization = optimization;
+                          script_params_info;
+                        }
+                      in
+                      outcome_ok ~artifacts !diags_acc)
+            in
+            (* Ruling 1 (lane 91 r10): the ladder ended still over the
+               limit — no artifact exists, so the compile refuses loudly
+               (BE-UPLC-DEPTH) instead of emitting a term the evaluator
+               cannot load. The diagnostic is backend-wide; each
+               language locates it at its input file the way it
+               locates every backend error. *)
+            (match rescued_opt with
+            | Some optimized_term -> finish optimized_term
+            | None ->
+                add
+                  [
+                    depth_limit_diagnostic ~language_id ~optimization
+                      ~input_file:(primary_source_path input)
+                      level_term;
+                  ];
+                outcome_error !diags_acc)
 
 (** Gated body of [compile_from_cps]: the swept pipeline runs first;
     when it shares ([Transform_perform.sweep_last_shared] > 0) and the

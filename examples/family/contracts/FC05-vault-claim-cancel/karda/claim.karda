@@ -1,21 +1,42 @@
-% FC05 vault claim — canonical Karda array syntax.
-%
-% Policy: beneficiary "ben" signed, validity lower bound 1000, and at least
-% 40 lovelace paid to "ben". Same three legs as the PasCard/AdaBasic/CardaLog
-% claim ports, traversing Syntax.parse, Typed.family_policy_schema,
-% Family_policy.recognise, and the shared Residual_sc_pred leg builder.
-
-credentials: credential' tx`outputs`address
-matches: credentials = "ben"
-selected: tx`outputs`value where matches
-paid: +/ selected
-paid_lovelace: lovelace' paid
-paid_ok: paid_lovelace >= 40
-authorized: ["ben"]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-signer_ok: count >= 1
-unlocked: tx`validity`from >= 1000
-ok: signer_ok & unlocked & paid_ok
-require["FC05 claim"] ok
+/ FC05 vault claim — locked rewrite (lane 90 r2 item 4).
+/
+/ Teaching fragment, kept exactly: beneficiary "ben" signed, validity
+/ lower bound 1000, at least 40 lovelace paid to "ben". The retired legs
+/ (quoted verbatim from the array route):
+/   authorized: ["ben"]
+/   signed: authorized in tx`signatories
+/   flags: int' signed
+/   count: +/ flags
+/   signer_ok: count >= 1
+/   unlocked: tx`validity`from >= 1000
+/   credentials: credential' tx`outputs`address
+/   matches: credentials = "ben"
+/   selected: tx`outputs`value where matches
+/   paid: +/ selected
+/   paid_lovelace: lovelace' paid
+/   paid_ok: paid_lovelace >= 40
+/   ok: signer_ok & unlocked & paid_ok
+/   require["FC05 claim"] ok
+/ The locked form spells the same legs with shipped prims: the "ben"
+/ string list stays bytes (FAM-2: never a key), the paid leg is the
+/ paid_to view with the quoted "ben" filter (bytewise, as the older
+/ route's credentials equality), bounds stay literal. No datum read:
+/ every leg reads the transaction, and the Spending narrow keeps the
+/ retired envelope's S-02 purpose gate (a non-Spending context rejects).
+imports:`PlutusV3;
+claimLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: ["ben"];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  signer_ok: count >= 1;
+  unlocked: ctx`tx[`validity;`from] >= 1000;
+  paid: ctx`tx[`outputs;`paid_to("ben")];
+  paid_ok: paid >= 40;
+  ok: signer_ok & unlocked & paid_ok;
+  require["FC05 claim"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[claimLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

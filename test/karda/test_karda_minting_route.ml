@@ -56,6 +56,14 @@ let pkh_b = String.concat "" (List.init 28 (fun _ -> "bb"))
 let own_policy = String.make 28 'p'
 let other_policy = String.make 28 'q'
 
+(* FAM-2: the source-level key literal spells bytes as hex. *)
+let hex_of s =
+  let buf = Buffer.create (2 * String.length s) in
+  String.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    s;
+  Buffer.contents buf
+
 (* the token name "nft", spelled hex on the surface (6e6674) *)
 let tn_nft = Option.get (Residual_line_dsl.decode_hex "6e6674")
 
@@ -257,12 +265,13 @@ let minting_source ?(comment = "/ minting policy: mint at most one nft of this p
 let cap_source = minting_source ()
 
 let field_equality_source =
-  (* the declared field read IS the ScriptInfo's currency symbol bytes *)
+  (* the declared field read IS the ScriptInfo's currency symbol bytes;
+     the 0x literal denotes the same 28 0x70 bytes (FAM-2) *)
   minting_source ~policy_name:"ownPolicy"
     ~body:
       (Printf.sprintf
-         "  require[\"not my policy\";policy`beneficiary=\"%s\"];\n  1b\n"
-         own_policy)
+         "  require[\"not my policy\";policy`beneficiary=0x%s];\n  1b\n"
+         (hex_of own_policy))
     ()
 
 let fence_source =
@@ -427,10 +436,10 @@ let test_diag_parser_combinator_name _ =
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
 let test_diag_cross_unit_ordering _ =
-  (* the policy id is bytes: ordering against an integer refuses (the
-     like-units law fires before the ordering law's wording) *)
+  (* the policy id is a declared PubKeyHash: ordering against an integer
+     refuses (the like-units law names the key type under FAM-2) *)
   assert_refusal_at ~label:"diag-mint-cross-order" ~code:"KARD-E2823" ~line:4
-    ~contains:"this comparison joins bytes with Integer"
+    ~contains:"this comparison joins a payment key hash (PubKeyHash) with Integer"
     (minting_source ~body:"  require[\"x\";policy`beneficiary>=5];\n  1b\n" ())
 
 let test_diag_bare_policy_membership _ =

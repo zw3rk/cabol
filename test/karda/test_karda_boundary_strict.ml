@@ -416,7 +416,15 @@ let test_strict_closure _ =
     verdict at both levels, but a wrong kind at an immediately-unwrapped
     position drops the probe at the default level, so the guarded
     builtin faults (same fault on all three arts); at -O1 every row
-    keeps the named check. *)
+    keeps the named check.
+    Exception (lane 90 r2 kind-gate a4595919c): a non-Constr TxInfo is
+    rejected by the explicit chooseData kind gate with the named script
+    error on the locked route, exactly like the retired envelope — but
+    the PasCard route keeps its guarded unwrap and faults unConstrData
+    on the same input (verified by pluc on the test's own dumped
+    programs with the test's own dumped context). The txinfo_wrong_kind
+    row therefore pins the split (locked Explicit, pascard fault);
+    verdicts agree everywhere (reject stays reject). *)
 let default_fault name =
   match name with
   | "datum_integer" | "datum_wrong_kind" | "maybe_integer"
@@ -450,6 +458,21 @@ let test_malformed_explicit _ =
       | None ->
           assert_kind ~label:("karda-" ^ name) fixture_arts ctx Explicit;
           assert_kind ~label:("pascard-" ^ name) pascard_arts ctx Explicit;
+          assert_kind ~label:("second-" ^ name) second_arts ctx Explicit
+      | Some fault when name = "txinfo_wrong_kind" ->
+          (* Lane 90 r2 kind-gate (a4595919c): a non-Constr TxInfo is
+             rejected by the explicit chooseData kind gate with the named
+             script error on the locked route (fixture and second
+             program), exactly like the retired envelope. The PasCard
+             route keeps its guarded unwrap, so it faults unConstrData
+             on the same input — verified by pluc on the test's own
+             dumped programs with the test's own dumped context
+             (locked: error term; pascard: unConstrData fault).
+             Verdicts agree everywhere (reject stays reject); only the
+             locked/pascard rejection kind splits on this one row. *)
+          assert_kind ~label:("karda-" ^ name) fixture_arts ctx Explicit;
+          assert_equal ~msg:("pascard-" ^ name) ~printer:(fun s -> s) fault
+            (outcome_string pascard_arts ctx);
           assert_kind ~label:("second-" ^ name) second_arts ctx Explicit
       | Some fault ->
           assert_equal ~msg:("karda-" ^ name) ~printer:(fun s -> s) fault

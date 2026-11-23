@@ -16,30 +16,157 @@ open Locked_resolve
     literals, and computed values are [User]: suppression fails closed. *)
 type provenance = Ledger | User
 
-let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
+(** B2 (lane 90 r15): the check environment maps each source name to its
+    current internal binder. Every SBind — and every lambda parameter and
+    dispatch arm field — freshens to a unique [$bN] internal (source text
+    cannot spell [$], and [$aN]/[$rdN]/[$rawctx] come from disjoint
+    supplies), and later references are rewritten to it. A stored
+    expression therefore denotes the bindings visible at its definition:
+    rebinding a source name later shadows nothing, so the expression is
+    invariant under rebinding and may be substituted at any use. The
+    emitter binds each internal exactly once, in prefix order, so sharing
+    (same internal reads the same variable) is unchanged. *)
+type cenv_entry = {
+  cname : string;
+  cty : ty;
+  cexpr : lexpr;
+  cintern : string;
+}
+
+type cenv = cenv_entry list
+
+(** Lookup by source name or internal binder: checked expressions name
+    the current internal ([EName] rewrites to it), while legacy shapes
+    (the ambient transaction parameter, [$aN] cells, the bridge, the raw
+    context, lambda values) still spell source names. Internals start
+    with [$], which source text cannot spell, so the two keys never
+    collide; newest-first order keeps shadowing exact. *)
+let env_find (env : cenv) (n : string) : cenv_entry option =
+  List.find_opt
+    (fun (en : cenv_entry) -> en.cname = n || en.cintern = n)
+    env
+
+let rec provenance_of_lexpr (env : cenv)
     (seen : string list) (e : lexpr) : provenance =
   match e with
   | LName n when String.equal n rawctx_name -> Ledger
   | LName n -> (
       if List.mem n seen then User
       else
-        match List.find_opt (fun (m, _, _) -> String.equal m n) env with
+        match env_find env n with
         | None -> User
-        | Some (_, _, bound) -> provenance_of_lexpr env (n :: seen) bound)
+        | Some en -> provenance_of_lexpr env (n :: seen) en.cexpr)
   | LNominalField (s, _) | LConstrFields s | LFirst s ->
       provenance_of_lexpr env seen s
+  | LField (s, _) -> provenance_of_lexpr env seen s
   | LCast { cspelling; csubject; _ } ->
       if is_plutus_ledger_spelling cspelling then
         provenance_of_lexpr env seen csubject
       else User
   | LTxSignatories | LValidityFrom | LValidityTo | LMintAsset _
-  | LMintCountAt | LMintCount ->
+  | LMintCountAt | LMintCount | LPaidTo _
+  | LInputsTxid | LInputsIndex | LMintPolicy | LMintQuantity ->
       Ledger
+  | LEqVec (a, b, _, _) | LAndVec (a, b) | LWhere (a, b) ->
+      if provenance_of_lexpr env seen a = Ledger
+         || provenance_of_lexpr env seen b = Ledger
+      then Ledger
+      else User
   | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
-  | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
-  | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
-  | LByteSlice _ | LByteConcat _ | LByteInt _ ->
+  | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LMul _
+  | LSumVec _
+  | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LDataKind _ | LByteLen _
+  | LByteAt _
+  | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
       User
+  | LBytesList (elems, _) ->
+      (* Extension D: a literal is ledger-derived when any element is. *)
+      if List.exists
+           (fun e -> provenance_of_lexpr env seen e = Ledger)
+           elems
+      then Ledger
+      else User
+
+(** Extension F lockstep domain (lane 90 r9 F1): element-wise [`&`] pairs
+    rows of ONE ledger list in walk order — two per-row [`=`] legs over
+    tx[`inputs;...], or two over tx[`mint;...] — and [where] keeps the
+    masked rows of ONE ledger list. The surface documents per-walk
+    composition only (the Inputs-walk row composes per-row [`=`] legs
+    with [`&`]; the Mint-walk row masks rows with [where]); rows from
+    different lists have no defined pairing, so the checker refuses them
+    located instead of pairing silently. A [None] domain (an unreachable
+    shape — every admitted vector core resolves to a walk) refuses too:
+    pairing is defined only within one known list. *)
+type walk_domain = DInputs | DMint
+
+let rec walk_domain_of_lexpr (env : cenv)
+    (seen : string list) (e : lexpr) : walk_domain option =
+  match e with
+  | LInputsTxid | LInputsIndex -> Some DInputs
+  | LMintPolicy | LMintQuantity -> Some DMint
+  | LEqVec (a, b, _, _) -> (
+      (* Exactly one side is the walked list (the checker admits a row
+         list only against a scalar); take whichever side resolves to a
+         list, refusing a clash. *)
+      match (walk_domain_of_lexpr env seen a, walk_domain_of_lexpr env seen b) with
+      | Some x, None | None, Some x -> Some x
+      | Some x, Some y -> if x = y then Some x else None
+      | None, None -> None)
+  | LAndVec (a, b) | LWhere (a, b) -> (
+      match (walk_domain_of_lexpr env seen a, walk_domain_of_lexpr env seen b) with
+      | Some x, Some y -> if x = y then Some x else None
+      | _ -> None)
+  | LName n ->
+      if List.mem n seen then None
+      else (
+        match env_find env n with
+        | None -> None
+        | Some en -> walk_domain_of_lexpr env (n :: seen) en.cexpr)
+  | _ -> None
+
+(** Extension F lockstep (lane 90 r9 F1): true when the resolved row
+    list is a filtered [where] result rather than a full walk. A filtered
+    list is shorter than the walk, so masking it again pairs a short
+    list against a full-length mask with no defined alignment (the
+    reviewer's W1/W2: front-pairing accepts where back-pairing
+    rejects). Only full walks mask. *)
+let rec list_is_filtered (env : cenv)
+    (seen : string list) (e : lexpr) : bool =
+  match e with
+  | LWhere _ -> true
+  | LEqVec (a, b, _, _) | LAndVec (a, b) ->
+      (* An element-wise leg filters rows exactly when the row list it
+         walks is filtered: the scalar side of a leg never is, so either
+         side resolving filtered marks the leg. *)
+      list_is_filtered env seen a || list_is_filtered env seen b
+  | LName n ->
+      if List.mem n seen then false
+      else (
+        match env_find env n with
+        | None -> false
+        | Some en -> list_is_filtered env (n :: seen) en.cexpr)
+  | _ -> false
+
+(** Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b; lane 90 r15
+    B2): follow a bare name through the check env to whatever it denotes.
+    Sound at any use: every binder freshens to a unique internal (see the
+    [cenv_entry] law above), so a stored expression denotes its
+    definition's bindings — rebinding a source name later cannot capture
+    it, whether the substitution lands on a [where] nest, a scalar, or a
+    one-needle literal. Callers substituting a [where] nest keep the
+    fusion law (the emitter materializes no where binding, so a name
+    denoting one must never reach lowering); every other binding keeps
+    its internal name, so memoized sharing is unchanged. *)
+let rec resolve_where_alias (env : cenv)
+    (seen : string list) (e : lexpr) : lexpr =
+  match e with
+  | LName n ->
+      if List.mem n seen then e
+      else (
+        match env_find env n with
+        | None -> e
+        | Some en -> resolve_where_alias env (n :: seen) en.cexpr)
+  | _ -> e
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
@@ -52,22 +179,26 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
       expressions, bound names, and nominal fields (decode-at-the-use).
       Again the only check-passing gap is [`first[…]`]. *)
 let is_bytes_lowerable = function
-  | LBytes _ | LByteSlice _ | LByteConcat _ | LName _ | LNominalField _ ->
+  | LBytes _ | LByteSlice _ | LByteConcat _ | LSha256 _ | LName _
+  | LNominalField _ ->
       true
   | _ -> false
 
 let is_int_lowerable = function
-  | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
-  | LMintCount | LValidityFrom | LValidityTo | LConstrTag _ | LCount _
-  | LByteLen _ | LByteAt _ | LByteInt _ | LName _ | LNominalField _ ->
+  | LInt _ | LAdd _ | LMul _ | LSumVec _ | LInVec _ | LMintAsset _
+  | LMintCountAt
+  | LMintCount | LPaidTo _ | LValidityFrom | LValidityTo | LConstrTag _
+  | LCount _ | LDataKind _ | LByteLen _ | LByteAt _ | LByteInt _ | LName _
+  | LNominalField _ ->
       true
   | _ -> false
 
 (** How a non-lowerable operand reads, for refusal messages. Only
-    [`first[…]`] reaches these refusals today; anything else reports its
-    checked type. *)
+    [`first[…]`] and [`field[…]`] reach these refusals today; anything
+    else reports its checked type. *)
 let shape_note = function
   | LFirst _ -> "`first[…]` (the head of a data list)"
+  | LField _ -> "`field[…]` (a positional Constr field)"
   | _ -> "a non-lowerable shape"
 
 (* [check_expr] → (lowered, type).
@@ -80,8 +211,32 @@ let shape_note = function
     Boolean vector is only ever consumed by a reduction, KRD-08).  Every
     refusal is a located structured error citing the register law it
     enforces. *)
+
+(** Extension C: redeemer Constr declarations in scope for the body being
+    checked. Statement-level: a declaration precedes its uses in the same
+    body, arms included. Reset per program ([reset_constr_decls], called by
+    the program entry alongside its fresh inlining table) and saved/restored
+    across inlined calls like that table, so a helper's declarations never
+    leak to its caller. *)
+type constr_entry = {
+  centry : constr_decl;
+  cfields_typed : (string * ty * int) list;
+}
+
+let constr_decls : constr_entry list ref = ref []
+
+let reset_constr_decls () = constr_decls := []
+
+let field_ty_of_decl = function
+  | FTBytes -> TBytes
+  | FTInt -> TInt
+  | FTBool -> TBool
+
+let lookup_constr (name : string) : constr_entry option =
+  List.find_opt (fun e -> String.equal e.centry.cdname name) !constr_decls
+
 let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -89,10 +244,16 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
   match e with
   | EBool (b, _) -> (LBool b, TBool)
   | EInt (v, _) -> (LInt v, TInt)
-  | EStr (s, _) -> (LBytes (Bytes.of_string s), TBytes)
+  (* FAM-2: a quoted string carries its own type so the key slots can
+     refuse it — even through a binding — while every other position
+     reads it as bytes. *)
+  | EStr (s, _) -> (LBytes (Bytes.of_string s), TString)
+  (* FAM-2: the validated 28-byte literal is the only key-hash literal.
+     It lowers as its bytes; only key slots accept its type. *)
+  | EHash (b, _) -> (LBytes b, TPubKeyHash)
   | EName (name, span) -> (
-      match List.find_opt (fun (n, _, _) -> n = name) env with
-      | Some (_, ty, _) -> (LName name, ty)
+      match env_find env name with
+      | Some en -> (LName en.cintern, en.cty)
       | None -> (
           (* M2: a lambda name in value position is a static lambda value
              (it can be passed and applied, never computed with). *)
@@ -174,12 +335,16 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           | Some (index, meaning) -> (
               match meaning with
               | NFChecked ty -> (LNominalField (se, index), ty)
+              (* FAM-2: a declared PubKeyHash field projects its key type,
+                 so key slots accept it and plain-bytes positions refuse it
+                 with the key message. *)
+              | NFShape Shape_bytes28 ->
+                  (LNominalField (se, index), TPubKeyHash)
               | NFTx _ -> (LNominalField (se, index), TTx)
               | NFRaw -> (LNominalField (se, index), TUnknown)
               | NFNominal m -> (LNominalField (se, index), TNominal m)
               | NFOpaque -> (LNominalField (se, index), TScriptInfo)
-              | NFShape (Shape_bytes | Shape_bytes28) ->
-                  (LNominalField (se, index), TBytes)
+              | NFShape Shape_bytes -> (LNominalField (se, index), TBytes)
               | NFShape Shape_int -> (LNominalField (se, index), TInt)))
       | TScriptInfo ->
           refuse code_unnarrowed span
@@ -262,7 +427,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          read — refuses there. (Whether a tx/ctx parameter is in scope is
          exact: structural values can never be bound, see the SBind law.) *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -332,7 +497,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          mint view, so the same in-scope and availability laws, then the
          FAM-2 identity law on the policy slot. *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -365,7 +530,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          view, so the same in-scope and availability laws; it reads the
          whole mint map and takes no policy slot. *)
       let tx_in_scope =
-        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
       in
       if not tx_in_scope then
         refuse code_ctx_path span
@@ -383,6 +548,78 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           "the PlutusV3 library declares no mint census: the \
            tx[`mint;`count] census is unavailable";
       (LMintCount, TInt)
+  | EPaidTo (key, span) -> (
+      (* R1 policies take no context, so the paid-to view — a transaction
+         read — refuses there (same scope law as the mint views). *)
+      let tx_in_scope =
+        List.exists (fun (en : cenv_entry) -> en.cty = TTx || (match en.cty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the paid-to view reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      (* M4: the paid-to view is available only when the library declares a
+         view lowering through the paid-to prim (the argument-carrying
+         syntax stays grammar; availability is declared). *)
+      let paid_declared =
+        List.exists
+          (fun (v : Locked_lib.view_decl) ->
+            Locked_prim.view_prim_of_name v.Locked_lib.vprim
+            = Some Locked_prim.V_paid_to)
+          scope.lib.Locked_lib.lviews
+      in
+      if not paid_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no outputs paid-to view: the \
+           tx[`outputs;`paid_to(KEY)] view is unavailable";
+      (* The filter key is a bytewise value, not a key slot: a 0x literal,
+         a declared PubKeyHash field, a name bound to one, unchecked bytes,
+         or a quoted string — mirroring the older route's `credentials =
+         KEY` bytewise equality (the shared examples filter on "ben"). *)
+      let (ke, kty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl key in
+      (match kty with
+       | TPubKeyHash | TUnknown | TBytes | TString -> (LPaidTo ke, TInt)
+       | _ ->
+           refuse code_tx_view span
+             "the paid-to view's key is a bytewise filter value (a 0x \
+              literal, a declared key field, or quoted bytes); this key \
+              is not a byte value"))
+  | EList (elems, span) -> (
+      (* Extension D: every element checks as data; the elements share one
+         contract — all payment-key literals or names (BEHash28) or all
+         plain byte values (BEPlain) — mirroring the older array route's
+         homogeneity rule ("array literal elements must be homogeneous
+         strings, integers, or names"). TUnknown elements unify with
+         either side (an all-unknown list reads plain, like an unchecked
+         haystack). Anything else refuses: only byte scalars list. *)
+      let checked =
+        List.map
+          (check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+             ~stack ~prefix ~statetbl)
+          elems
+      in
+      let fits_key = function
+        | (_, (TPubKeyHash | TUnknown)) -> true
+        | _ -> false
+      in
+      let fits_plain = function
+        | (_, (TString | TBytes | TUnknown)) -> true
+        | _ -> false
+      in
+      let all_key = List.for_all fits_key checked
+      and all_plain = List.for_all fits_plain checked in
+      if all_key && not all_plain then
+        (LBytesList (List.map fst checked, BEHash28), TBytesList BEHash28)
+      else if all_plain then
+        (LBytesList (List.map fst checked, BEPlain), TBytesList BEPlain)
+      else
+        refuse code_membership span
+          (Printf.sprintf
+             "a list literal holds one kind of element — all payment-key \
+              literals or names (0x followed by 56 hex characters), or all \
+              quoted-string byte operands; this list mixes %s"
+             (String.concat " with "
+                (List.map (fun (_, ty) -> ty_name ty) checked))))
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
       (* The element contract travels with the list's type, including
@@ -396,10 +633,55 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               "membership's right side is the signatory list (tx`signatories, \
                KRD-10) or another byte list"
       in
+      (match elem with
+       | BERow ->
+           refuse code_membership span
+             "membership's right side is the signatory list (tx`signatories, \
+              KRD-10) or another byte list; a per-row ledger list (input \
+              txids, mint policies) is not a haystack — it compares \
+              element-wise with `=`"
+       | _ -> ());
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
+      (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
+         list) never tests a quoted string — even when its characters are
+         hex, and even through a binding. Computed or declared plain bytes
+         still test bytewise, as before. *)
+      let key_slot_refusal () =
+        let needle =
+          match left with
+          | EStr _ -> "a quoted string"
+          | EName (n, _) -> Printf.sprintf "the value bound to `%s`" n
+          | _ -> "this value"
+        in
+        refuse code_membership span
+          (Printf.sprintf
+             "membership in a payment-key list tests a payment key hash \
+              (KRD-10): the needle here is %s, not a key. A key is a 0x \
+              literal (0x followed by 56 hex characters, 28 bytes), a \
+              declared PubKeyHash field (as in datum`beneficiary), or a \
+              name bound to one — a quoted string is bytes, never a key \
+              (FAM-2)" needle)
+      in
+      (* Lane 90 r10 ITEM 2 (single-needle count), fixed lane 90 r11
+         B1; lane 90 r15 B2: a one-element needle list resolves to the
+         literal at build time (every binder freshens to a unique
+         internal, so a later rebinding of a source name cannot smuggle
+         a different binding in later). The emitter lowers a literal
+         one-needle LInVec as a single membership (0/1) walk — no
+         needle-list materialization, no outer needle walk.
+         Multi-element lists and non-literals keep the name (and the
+         legacy nested fold); substituting only the tiny one-element
+         literal never duplicates a large nest. *)
+      let le_vec =
+        match resolve_where_alias env [] le with
+        | LBytesList ([ _ ], _) as lit -> lit
+        | _ -> le
+      in
       (match lty with
-       | TBytes | TUnknown -> (LIn (le, re, elem), TBool)
-       | TBytesList _ -> (LInVec (le, re, elem), TBoolVec)
+       | TPubKeyHash | TUnknown | TBytes -> (LIn (le, re, elem), TBool)
+       | TString when elem = BEPlain -> (LIn (le, re, elem), TBool)
+       | TString -> key_slot_refusal ()
+       | TBytesList _ -> (LInVec (le_vec, re, elem), TBoolVec)
        | _ ->
            refuse code_membership span
              "membership tests a byte key (a signatory hash) against the \
@@ -407,14 +689,129 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
   | ECmp (op, left, right, span) ->
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
-      if known_mismatch lty rty then
-        refuse code_cmp_types span
-          (Printf.sprintf
-             "this comparison joins %s with %s; the locked surface compares \
-              like units only — Lovelace and PosixTime are units rather than \
-              widths, and byte arrays have only bytewise equality (KRD-09)"
-             (ty_name lty) (ty_name rty))
-      else (
+      (* FAM-2: a quoted string never meets a payment key hash — even a
+         56-hex string, and even through a binding. A key meets a key,
+         unchecked bytes, or computed plain bytes bytewise. *)
+      (match op, lty, rty with
+       | (Eq | Ne), TPubKeyHash, TString
+       | (Eq | Ne), TString, TPubKeyHash ->
+           refuse code_cmp_types span
+             "this comparison joins a payment key hash with a quoted \
+              string; the locked surface compares like units only. A key \
+              is a 0x literal (0x followed by 56 hex characters, 28 \
+              bytes), a declared PubKeyHash field, or a name bound to \
+              one — a quoted string is bytes, never a key (FAM-2)"
+       | _ -> ());
+      (* Extension F: element-wise equality of a per-row ledger list
+         against a scalar (the older input-axis txid/index and mint-row
+         policy legs). The row widths are bytes (input txids, mint
+         policies) and integers (input indexes, mint quantities); any
+         other row pairing refuses here, before the like-units rule, so
+         row lists never meet ordering comparisons or foreign widths. *)
+      (* The older route hex-decodes a 64-hex quoted authority txid
+         (decode_txid: exactly-64 decodes; hex-alphabet near-widths
+         refuse; anything else stays raw bytes). Mirror it for a
+         quoted-string scalar against the txid view (resolved through
+         names); every other scalar shape compares raw. Hoisted out of
+         the arms: both orders share one decode. *)
+      let rec list_is_txid_view env = function
+        | LInputsTxid -> true
+        | LName n -> (
+            match env_find env n with
+            | Some en -> list_is_txid_view env en.cexpr
+            | None -> false)
+        | _ -> false
+      in
+      let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
+        match scalar_e, scalar_ty with
+        | LBytes raw, TString when list_is_txid_view env list_e ->
+            let s = Bytes.to_string raw in
+            let len = String.length s in
+            let is_hex =
+              len > 0
+              && String.for_all
+                   (function
+                     | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+                     | _ -> false)
+                   s
+            in
+            if len = 64 then
+              (match Cabol_common.Hex.decode s with
+              | Some b when Bytes.length b = 32 -> LBytes b
+              | _ ->
+                  refuse code_cmp_types span
+                    (Printf.sprintf
+                       "quoted authority TxId must be exactly 64 \
+                        hexadecimal characters (32 bytes), got a \
+                        64-character string that does not decode"))
+            else if is_hex && len >= 62 && len <= 66 then
+              refuse code_cmp_types span
+                (Printf.sprintf
+                   "quoted authority TxId must be exactly 64 \
+                    hexadecimal characters (32 bytes), got %d characters"
+                   len)
+            else scalar_e
+        | _ -> scalar_e
+      in
+      let elem_eq =
+        match op, lty, rty with
+        | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash) ->
+            (* The older route hex-decodes a 64-hex quoted authority txid
+               (decode_txid: exactly-64 decodes; hex-alphabet near-widths
+               refuse; anything else stays raw bytes). Mirror it for a
+               quoted-string scalar against the txid view (resolved through
+               names); every other scalar shape compares raw.
+               Lane 90 r10 F-A: a bare name denoting a where nest resolves
+               to the nest (the emitter materializes no where binding, so
+               the A2b inline path is the only sound lowering). *)
+            let list_e = resolve_where_alias env [] le in
+            let scalar_e = resolve_where_alias env [] re in
+            let scalar_e' =
+              decode_txid_scalar ~list_e ~scalar_e ~scalar_ty:rty
+            in
+            Some (LEqVec (list_e, scalar_e', op = Eq, WBytes), TBoolVec)
+        | (Eq | Ne), (TBytes | TString | TUnknown | TPubKeyHash), TBytesList BERow ->
+            (* Lane 90 r10 N3: scalar-left legs normalize list-first — the
+               emitter's eq fold lowers the first side as the row list, so
+               a scalar left is an unlocated crash. Equality is symmetric,
+               so both orders take the same path with the same verdicts. *)
+            let list_e = resolve_where_alias env [] re in
+            let scalar_e = resolve_where_alias env [] le in
+            let scalar_e' =
+              decode_txid_scalar ~list_e ~scalar_e ~scalar_ty:lty
+            in
+            Some (LEqVec (list_e, scalar_e', op = Eq, WBytes), TBoolVec)
+        | (Eq | Ne), TIntList, (TInt | TUnknown) ->
+            (* Lane 90 r10 F-A: resolve the where-bound name to the nest. *)
+            let list_e = resolve_where_alias env [] le in
+            let scalar_e = resolve_where_alias env [] re in
+            Some (LEqVec (list_e, scalar_e, op = Eq, WInt), TBoolVec)
+        | (Eq | Ne), (TInt | TUnknown), TIntList ->
+            (* Lane 90 r10 N3: scalar-left normalizes list-first (as above);
+               F-A resolve applies to both sides. *)
+            let list_e = resolve_where_alias env [] re in
+            let scalar_e = resolve_where_alias env [] le in
+            Some (LEqVec (list_e, scalar_e, op = Eq, WInt), TBoolVec)
+        | (Eq | Ne), (TBytesList BERow | TIntList), _
+        | (Eq | Ne), _, (TBytesList BERow | TIntList) ->
+            refuse code_cmp_types span
+              "element-wise equality compares a per-row ledger list against \
+               a scalar of the row width — bytes for input txids and mint \
+               policies, an integer for input indexes and mint quantities; \
+               these sides do not share a row width"
+        | _ -> None
+      in
+      (match elem_eq with
+       | Some ok -> ok
+       | None when known_mismatch lty rty ->
+           refuse code_cmp_types span
+             (Printf.sprintf
+                "this comparison joins %s with %s; the locked surface \
+                 compares like units only — Lovelace and PosixTime are \
+                 units rather than widths, and byte arrays have only \
+                 bytewise equality (KRD-09)"
+                (ty_name lty) (ty_name rty))
+       | None -> (
         (* A validity fence compares one endpoint against an integer bound
            (DEBT-RC-KARDA-RAW-INTERNAL): the emitter walks one endpoint
            against the bound and has no two-endpoint lowering. *)
@@ -470,7 +867,18 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                    fields (T_bool/T_data/T_value), so the locked surface \
                    refuses the equality instead of guessing a shape at \
                    runtime (KRD-09: like units only)"
-            | (TBytes | TUnknown), (TBytes | TUnknown) ->
+            (* A quoted string reads as bytes outside the key slots. *)
+            | (TBytes | TString | TUnknown), (TBytes | TString | TUnknown) ->
+                ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
+                 TBool)
+            (* FAM-2: key-to-key (or key-to-unchecked) equality stays
+               bytewise equality, and so does key-to-computed-bytes: only
+               a quoted string in a key slot refuses. *)
+            | (TPubKeyHash, TPubKeyHash)
+            | (TPubKeyHash, TUnknown)
+            | (TUnknown, TPubKeyHash)
+            | (TPubKeyHash, TBytes)
+            | (TBytes, TPubKeyHash) ->
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             | _ ->
@@ -496,11 +904,148 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               | Lt -> LCmpInt (ILt, le, re)
               | _ -> assert false
             in
-            (node, TBool)))
+            (node, TBool))))
+  | EWhere (list, mask, span) ->
+      (* Extension F: LIST where MASK — the masked integer list (the older
+         masked-quantity leg). The list is a per-row integer list, the mask
+         a Boolean vector; the result feeds +/ like any integer list. *)
+      let (llx, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl list in
+      let (mlx, mty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl mask in
+      let rec mask_core env e =
+        match e with
+        | LName n -> (
+            match env_find env n with
+            | Some en -> mask_core env en.cexpr
+            | None -> false)
+        | LEqVec _ | LAndVec _ -> true
+        | _ -> false
+      in
+      (match lty, mty with
+       | TIntList, TBoolVec when mask_core env mlx ->
+           (* Vector bindings materialize nothing: resolve the mask to the
+              fused walk, as in EAnd. *)
+           let rec resolve_name env e =
+             match e with
+             | LName n -> (
+                 match env_find env n with
+                 | Some en -> resolve_name env en.cexpr
+                 | None -> e)
+             | _ -> e
+           in
+           let mask = resolve_name env mlx in
+           (* Fusing (lane 90 r9 ITEM 3, FC04 P2b): the list side is
+              resolved like the mask, so the emitter sees a whole
+              [where] nest (a named quantity list resolves to its mint
+              walk). Walk lists carry RList (preferred_repr), and the
+              walk materializes once through the view memo either way,
+              so the resolved form lowers byte-identical. *)
+           let llist = resolve_name env llx in
+           (* Extension F lockstep (lane 90 r9 F1): LIST where MASK keeps
+              the masked rows of ONE ledger list — the list and the mask
+              walk the same list. Cross-list masking refuses located. *)
+           (if list_is_filtered env [] llist then
+              (* A filtered where result is shorter than the walk, so
+                 masking it again pairs a short list against a
+                 full-length mask with no defined alignment (W1/W2:
+                 front-pairing accepts where back-pairing rejects).
+                 Conjoin the masks and filter the walk once. *)
+              refuse code_cmp_types span
+                "where masks a full per-row ledger list: masking a \
+                 filtered where result pairs a short list against a \
+                 full-length mask, so no row pairing is defined. \
+                 Conjoin the masks and filter the walk once, as in \
+                 qty where ((qty <> 7) & (qty = 5)) (KRD-08)"
+            else
+              match
+                (walk_domain_of_lexpr env [] llist, walk_domain_of_lexpr env [] mask)
+              with
+              | (Some DInputs, Some DInputs) | (Some DMint, Some DMint) ->
+                  (LWhere (llist, mask), TIntList)
+              | _ ->
+                  refuse code_cmp_types span
+                    "where keeps the masked rows of one ledger list: an \
+                     integer row list masked by an element-wise Boolean \
+                     vector over the same list (both tx[`inputs;...], or \
+                     both tx[`mint;...]). These sides walk different \
+                     ledger lists, so no row pairing is defined (KRD-08)")
+       | TIntList, TBoolVec ->
+           refuse code_cmp_types span
+             "where masks by an element-wise Boolean vector (a per-row \
+              walk, as in tx[`mint;`quantity] where mask); a membership \
+              vector does not fuse into a mask — reduce it first (KRD-08)"
+       | _ ->
+           refuse code_cmp_types span
+             (Printf.sprintf
+                "where selects from an integer list (a per-row quantity \
+                 list, as in tx[`mint;`quantity] where mask) by a Boolean \
+                 vector; this selects %s by %s"
+                (ty_name lty) (ty_name mty)))
   | EAnd (left, right, span) ->
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
-      if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
+      (* Extension F: element-wise & composes element-wise equalities
+         (per-row walks); a membership vector does not fuse into one, so
+         mixing kinds refuses located — reduce each side first. Vector
+         bindings materialize nothing (CBind skips them), so the operands
+         resolve through the check env to the fused walks — a stored name
+         would meet an unbound variable at lowering. *)
+      let rec vec_core env e =
+        match e with
+        | LName n -> (
+            match env_find env n with
+            | Some en -> vec_core env en.cexpr
+            | None -> `Other)
+        | LEqVec _ | LAndVec _ -> `Elem
+        | LInVec _ -> `Memb
+        | _ -> `Other
+      in
+      let rec resolve_name env e =
+        match e with
+        | LName n -> (
+            match env_find env n with
+            | Some en -> resolve_name env en.cexpr
+            | None -> e)
+        | _ -> e
+      in
+      if lty = TBoolVec && rty = TBoolVec then
+        match vec_core env le, vec_core env re with
+        | `Elem, `Elem -> (
+            (* Extension F lockstep (lane 90 r9 F1): element-wise & pairs
+               rows of ONE ledger list in walk order — two per-row `=`
+               legs over the same walk. Cross-list pairing refuses
+               located. A filtered where result is shorter than the
+               walk, so pairing it against another vector (a second
+               filter, or a full-length leg) has no defined alignment
+               either (front-pairing accepts where back-pairing
+               rejects): conjoin the legs over the full walk and
+               filter once. *)
+            (if list_is_filtered env [] le || list_is_filtered env [] re then
+               refuse code_cmp_types span
+                 "element-wise & pairs full per-row walks in walk order: \
+                  a filtered where result is shorter than the walk, so \
+                  pairing it against another vector has no defined \
+                  row alignment. Conjoin the legs over the full walk \
+                  and filter once, as in ((qty = 5) & m1 & m2) (KRD-08)");
+            match
+              (walk_domain_of_lexpr env [] le, walk_domain_of_lexpr env [] re)
+            with
+            | (Some DInputs, Some DInputs) | (Some DMint, Some DMint) ->
+                (LAndVec (resolve_name env le, resolve_name env re), TBoolVec)
+            | _ ->
+                refuse code_cmp_types span
+                  "element-wise & pairs rows of one ledger list in walk \
+                   order: two per-row `=` legs over tx[`inputs;...], or \
+                   two over tx[`mint;...] (as in (tx[`inputs;`txid] = t) \
+                   & (tx[`inputs;`index] = i)). These sides walk different \
+                   ledger lists, so no row pairing is defined — reduce \
+                   each side first (KRD-08)")
+        | _ ->
+            refuse code_cmp_types span
+              "element-wise & composes element-wise equalities (per-row \
+               walks, as in (tx[`inputs;`txid] = t) & (tx[`inputs;`index] = \
+               i)); membership vectors and other Boolean vectors do not \
+               fuse into one — reduce each side first (KRD-07, KRD-08)"
+      else if (lty = TBool || lty = TUnknown) && (rty = TBool || rty = TUnknown)
       then (LAnd (le, re), TBool)
       else
         refuse code_cmp_types span
@@ -539,6 +1084,31 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  (shape_note bad))
         | None ->
             (LAdd (le, re), (if lty = TPosix || rty = TPosix then TPosix else TInt)))
+  | EMul (left, right, span) ->
+      (* B4: integer multiplication (the KRD-42 view-arithmetic twin).
+         Like the older WO-M-K rule: both operands are integers;
+         PosixTime never multiplies. *)
+      let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
+      let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
+      let mulable ty = ty = TInt || ty = TUnknown in
+      if not (mulable lty && mulable rty) then
+        refuse code_cmp_types span
+          "multiplication holds between integers (PosixTime never \
+           multiplies, like the older WO-M-K rule); these operands are \
+           not integers"
+      else
+        (* Shape mirror of emit_as_int (DEBT-RC-KARDA-RAW-INTERNAL): a
+           multiplication operand that types as an integer width must
+           also lower as one. *)
+        (match List.find_opt (fun e -> not (is_int_lowerable e)) [ le; re ] with
+        | Some bad ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "multiplication holds between integers; this operand reads \
+                  %s, not an integer width: bind the integer first, or \
+                  read it through a declared integer field (KRD-09)"
+                 (shape_note bad))
+        | None -> (LMul (le, re), TInt))
   | EReduce (rop, operand, span) ->
       let (oe, oty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl operand in
       (* Fuse through bound vectors transitively (see check_expr's env law
@@ -551,10 +1121,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let rec vector_of (e : lexpr) : lexpr option =
         match e with
         | LName n -> (
-            match List.find_opt (fun (m, _, _) -> m = n) env with
-            | Some (_, _, stored) -> vector_of stored
+            match env_find env n with
+            | Some en -> vector_of en.cexpr
             | None -> None)
-        | LInVec _ -> Some e
+        (* Fusing (lane 90 r9 ITEM 3, FC04 P2b): a named filtered list
+           fuses through to its where nest at the reduction (the CBind
+           for a where value materializes nothing — see the emitter —
+           so every consumer sees the nest, never a dangling name). *)
+        | LInVec _ | LEqVec _ | LAndVec _ | LWhere _ -> Some e
         | _ -> None
       in
       let oe = match vector_of oe with Some v -> v | None -> oe in
@@ -593,6 +1167,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       (match rop, oty with
       | RSum, (TBoolVec | TUnknown) -> (LSumVec oe, TInt)
       | RAll, (TBoolVec | TUnknown) -> (LAllVec oe, TBool)
+      (* Extension F: reductions over a per-row integer list (as in
+         +/ tx[`mint;`quantity] where mask) — the general integer walk. *)
+      | RSum, TIntList -> (LSumVec oe, TInt)
+      | RAll, TIntList -> (LAllVec oe, TBool)
       | RSum, TBool ->
           refuse code_reduce span
             "+/ reduces a Boolean vector (the KRD-08 threshold idiom), not a \
@@ -640,7 +1218,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | other -> ty_name other in
       List.iteri
         (fun i (xe, aty) ->
-          if List.mem i byte_args && aty <> TBytes && aty <> TUnknown then
+          if
+            List.mem i byte_args && aty <> TBytes && aty <> TString
+            && aty <> TPubKeyHash && aty <> TUnknown
+          then
             refuse code_byte_view span
               (Printf.sprintf
                  "the byte views consume byte values — a declared \
@@ -696,7 +1277,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 | _ -> 3)))
   | ECall (name, args, span) ->
       (* M2: a value binding shadows every lambda of the same name. *)
-      if List.exists (fun (n, _, _) -> n = name) env then
+      if List.exists (fun (en : cenv_entry) -> en.cname = name) env then
         refuse code_call_misuse span
           (Printf.sprintf
              "`%s` is bound to data, not a function: only lambdas, \
@@ -743,7 +1324,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                   statetbl := (c, s) :: !statetbl;
                   (LName c, ty)))
   | EProj (name, fixed_exprs, span) ->
-      if List.exists (fun (n, _, _) -> n = name) env then
+      if List.exists (fun (en : cenv_entry) -> en.cname = name) env then
         refuse code_call_misuse span
           (Printf.sprintf
              "`%s` is bound to data, not a function: only lambdas and \
@@ -779,6 +1360,409 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         let p = fresh_static scope "p" in
         statetbl := (p, SProj (lam, total)) :: !statetbl;
         (LName p, TStatic)
+  | ECast (target, subject, span) -> (
+      (* Extension E: T $ x desugars to the combinator's own decode steps —
+         the tag require, the shape cast, and the TxOutRef / Maybe-unwrap
+         checks — so verdicts match the older narrowing and datum casts by
+         construction. The effects (requires, cells) prefix the binding;
+         the uses lower through the bound name. *)
+      let (slx, sty) =
+        check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+          ~stack ~prefix ~statetbl subject
+      in
+      let bind_cell lx ty =
+        let cell = fresh_static scope "cs" in
+        prefix := CBind (cell, lx, ty) :: !prefix;
+        (LName cell, ty)
+      in
+      let require message cond =
+        let origin =
+          if in_library_body stack && scope.lib_trusted then Adapter_require
+          else User_require
+        in
+        prefix := CRequire (message, cond, span, origin) :: !prefix
+      in
+      let require_adapter message cond =
+        (* B3 (lane 90 r4): the narrow desugars to the combinator's own
+           decode steps (see ECast), so its unread-payload validations
+           carry the adapter origin and drop under ledger-context off
+           (ruling 18); every user require stays. *)
+        prefix := CRequire (message, cond, span, Adapter_require) :: !prefix
+      in
+      (* A declared datum type resolves exactly like a combinator's
+         declared type (KRD-14); the fresh static it registers is inert. *)
+      let nominal_of_ref mname tname mspan tspan =
+        let (tlx, tty) =
+          check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+            ~stack ~prefix ~statetbl
+            (ETypeRef ((mname, mspan), (tname, tspan)))
+        in
+        match tlx, tty with
+        | LName key, TStatic -> (
+            match List.find_opt (fun (k, _) -> k = key) !statetbl with
+            | Some (_, SType (n, _)) -> n
+            | _ ->
+                invalid_arg
+                  "locked_surface: a resolved type reference without a value")
+        | _ ->
+            invalid_arg
+              "locked_surface: a resolved type reference without a name"
+      in
+      match target with
+      | CastSpending pspan -> (
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Spending \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          (* Mirror spendingValidatorApply: the purpose tag, the Spending
+             shape, and the spent-output-reference shape. *)
+          require "Not a spending script"
+            (LCmpInt (IEq, LInt (Z.of_int 1), LConstrTag slx));
+          (* B3: the unread Maybe node is validated as on the older
+             route (ruling 18) — a well-formed Nothing passes (the
+             datum-less-spend rule; ignorers accept), a malformed node is
+             a named reject. The checks read the raw field BEFORE the
+             shape cast, whose walk faults bare on a wrong-kind node;
+             the adapter requires drop under --unchecked=ledger-context
+             like the adapter's own decode steps. *)
+          (* Lane 90 r4: the spent-output reference is validated the same
+             way — Constr kind, integer index — as the older route's
+             TxOutRef walk (field 0's bytes stay proved by the TxOutRef
+             cast below). The kind-first requires guard the tag
+             and field reads, which fault bare on a non-Constr node. *)
+          require_adapter
+            "karda locked surface: spending script arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 2)));
+          let raw_outref = LField (slx, 0) in
+          require_adapter
+            "karda locked surface: spending outref is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_outref, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: spending outref arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_outref), LInt (Z.of_int 2)));
+          require_adapter
+            "karda locked surface: spending outref index is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_outref, 1)), LInt (Z.of_int 3)));
+          let raw_datum = LField (slx, 1) in
+          require_adapter
+            "karda locked surface: spending datum is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_datum, LInt (Z.of_int 0)));
+          let datum_tag = LConstrTag raw_datum in
+          let datum_arity = LCount (LConstrFields raw_datum) in
+          let just_tag = LCmpInt (IEq, datum_tag, LInt (Z.of_int 0)) in
+          let nothing_tag = LCmpInt (IEq, datum_tag, LInt (Z.of_int 1)) in
+          require_adapter
+            "karda locked surface: spending datum is not a Maybe node"
+            (LOr (just_tag, nothing_tag));
+          require_adapter
+            "karda locked surface: spending datum arity is not the Maybe arity"
+            (LOr
+               ( LAnd
+                   ( just_tag,
+                     LCmpInt (IEq, datum_arity, LInt (Z.of_int 1)) ),
+                 LAnd
+                   ( nothing_tag,
+                     LCmpInt (IEq, datum_arity, LInt (Z.of_int 0)) ) ));
+          let spending = nominal_of_ref "PlutusV3" "SpendingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~narrow:true ~scope ~stack ~env spending slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let txoutref = nominal_of_ref "PlutusV3" "TxOutRef" pspan pspan in
+          let (out_lx, out_ty) =
+            cast_cells ~narrow:true ~scope ~stack ~env txoutref
+              (LNominalField (cell_lx, 0))
+          in
+          let _ = bind_cell out_lx out_ty in
+          (* The Spending view mirrors the SpendingScript layout
+             ([txOutRef; maybeDatum]), so `datum` projects the raw Maybe
+             at index 1; the output reference stays checked but unread. *)
+          let view =
+            { nspelling = "Spending";
+              ntag = 1;
+              nnoun = Some "spending";
+              nfields = [ ("txOutRef", NFRaw); ("datum", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastMinting pspan -> (
+          (* Extension F: the Minting narrow mirrors the mintingValidator
+             adapter: the purpose tag, the MintingScript shape, and the
+             currency-symbol field. The view exposes `currencySymbol` as
+             raw data (the policy id the per-row mint legs compare). *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Minting \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a minting script"
+            (LCmpInt (IEq, LInt (Z.of_int 0), LConstrTag slx));
+          require_adapter
+            "karda locked surface: minting script arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          (* B3: the unread currency node is validated as on the older
+             route (ruling 18) — a non-bytes currency is a named reject.
+             The check reads the raw field BEFORE the shape cast. *)
+          let raw_currency = LField (slx, 0) in
+          require_adapter "karda locked surface: minting currency is not bytes"
+            (LCmpInt (IEq, LDataKind raw_currency, LInt (Z.of_int 4)));
+          let minting = nominal_of_ref "PlutusV3" "MintingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~narrow:true ~scope ~stack ~env minting slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Minting";
+              ntag = 0;
+              nnoun = Some "minting";
+              nfields = [ ("currencySymbol", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastCertifying pspan -> (
+          (* Extension H: the Certifying narrow mirrors the
+             certifyingValidator adapter: the purpose tag and the
+             CertifyingScript shape (tag 3, exact arity 2). Lane 90 r5:
+             the subject fields are validated as on the older route
+             (ruling 18 ledger-context class) — the index is an integer,
+             the certificate a constructor with tag < 11 (TxCert 0..10,
+             as the older route's tag bound); deeper certificate fields
+             stay raw, as on the older route. The adapter requires drop
+             under --unchecked=ledger-context. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Certifying \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a certifying script"
+            (LCmpInt (IEq, LInt (Z.of_int 3), LConstrTag slx));
+          require_adapter
+            "karda locked surface: certifying script arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 2)));
+          require_adapter
+            "karda locked surface: certifying index is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 3)));
+          let raw_cert = LField (slx, 1) in
+          require_adapter
+            "karda locked surface: certifying certificate is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_cert, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: certifying certificate has an unexpected tag"
+            (LCmpInt (ILt, LConstrTag raw_cert, LInt (Z.of_int 11)));
+          let certifying =
+            nominal_of_ref "PlutusV3" "CertifyingScript" pspan pspan
+          in
+          let (cast_lx, cast_ty) =
+            cast_cells ~narrow:true ~scope ~stack ~env certifying slx
+          in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Certifying";
+              ntag = 3;
+              nnoun = Some "certifying";
+              nfields = [ ("index", NFRaw); ("certificate", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastVoting pspan -> (
+          (* Extension H: the Voting narrow mirrors the votingValidator
+             adapter: the purpose tag and the VotingScript shape (tag 4,
+             exact arity 1). Lane 90 r5: the voter is validated as on the
+             older route (ruling 18 ledger-context class) — a constructor
+             with tag < 3 (Voter 0..2, as the older route's tag bound);
+             deeper voter fields stay raw, as on the older route. The
+             adapter requires drop under --unchecked=ledger-context. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Voting \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a voting script"
+            (LCmpInt (IEq, LInt (Z.of_int 4), LConstrTag slx));
+          require_adapter
+            "karda locked surface: voting script arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          let raw_voter = LField (slx, 0) in
+          require_adapter
+            "karda locked surface: voting voter is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_voter, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: voting voter has an unexpected tag"
+            (LCmpInt (ILt, LConstrTag raw_voter, LInt (Z.of_int 3)));
+          let voting = nominal_of_ref "PlutusV3" "VotingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~narrow:true ~scope ~stack ~env voting slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Voting";
+              ntag = 4;
+              nnoun = Some "voting";
+              nfields = [ ("voter", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastProposing pspan -> (
+          (* Extension H: the Proposing narrow mirrors the proposingValidator
+             adapter: the purpose tag and the ProposingScript shape (tag 5,
+             exact arity 2). Lane 90 r5: the procedure is validated as on
+             the older route (ruling 18 ledger-context class) — Constr
+             tag 0 with exact arity 3, an integer deposit, a Constr
+             credential of exact arity 1 with tag in {0,1} and a bytes key
+             hash, and a Constr action with tag < 7 (GovernanceAction
+             0..6, as the older route's tag bound); deeper action fields
+             stay raw, as on the older route. The adapter requires drop
+             under --unchecked=ledger-context. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Proposing \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a proposing script"
+            (LCmpInt (IEq, LInt (Z.of_int 5), LConstrTag slx));
+          require_adapter
+            "karda locked surface: proposing script arity is not 2"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 2)));
+          require_adapter
+            "karda locked surface: proposing index is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (slx, 0)), LInt (Z.of_int 3)));
+          let raw_proc = LField (slx, 1) in
+          require_adapter
+            "karda locked surface: proposing procedure is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_proc, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing procedure has an unexpected tag"
+            (LCmpInt (IEq, LConstrTag raw_proc, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing procedure arity is not 3"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_proc), LInt (Z.of_int 3)));
+          require_adapter
+            "karda locked surface: proposing deposit is not an integer"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_proc, 0)), LInt (Z.of_int 3)));
+          let raw_cred = LField (raw_proc, 1) in
+          require_adapter
+            "karda locked surface: proposing credential is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_cred, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing credential has an unexpected tag"
+            (LOr
+               ( LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 0)),
+                 LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 1)) ));
+          require_adapter
+            "karda locked surface: proposing credential arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_cred), LInt (Z.of_int 1)));
+          require_adapter
+            "karda locked surface: proposing credential key is not bytes"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_cred, 0)), LInt (Z.of_int 4)));
+          let raw_action = LField (raw_proc, 2) in
+          require_adapter
+            "karda locked surface: proposing action is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_action, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: proposing action has an unexpected tag"
+            (LCmpInt (ILt, LConstrTag raw_action, LInt (Z.of_int 7)));
+          let proposing =
+            nominal_of_ref "PlutusV3" "ProposingScript" pspan pspan
+          in
+          let (cast_lx, cast_ty) =
+            cast_cells ~narrow:true ~scope ~stack ~env proposing slx
+          in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Proposing";
+              ntag = 5;
+              nnoun = Some "proposing";
+              nfields = [ ("index", NFRaw); ("procedure", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastRewarding pspan -> (
+          (* Extension I (lane 90 r4, relay B1; lane 90 r5 F2): the
+             Rewarding narrow mirrors the rewardingValidator adapter: the
+             purpose tag and the RewardingScript shape (tag 2, exact arity
+             1). The credential is validated as on the older route
+             (ruling 18 ledger-context class) — Constr kind, tag in {0,1}
+             (PubKeyCredential/ScriptCredential, as the older route's tag
+             set), exact arity 1, bytes key hash. The adapter requires
+             drop under --unchecked=ledger-context. *)
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Rewarding \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          require "Not a rewarding script"
+            (LCmpInt (IEq, LInt (Z.of_int 2), LConstrTag slx));
+          require_adapter
+            "karda locked surface: rewarding script arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields slx), LInt (Z.of_int 1)));
+          let raw_cred = LField (slx, 0) in
+          require_adapter
+            "karda locked surface: rewarding credential is not a constructor"
+            (LCmpInt (IEq, LDataKind raw_cred, LInt (Z.of_int 0)));
+          require_adapter
+            "karda locked surface: rewarding credential has an unexpected tag"
+            (LOr
+               ( LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 0)),
+                 LCmpInt (IEq, LConstrTag raw_cred, LInt (Z.of_int 1)) ));
+          require_adapter
+            "karda locked surface: rewarding credential arity is not 1"
+            (LCmpInt
+               (IEq, LCount (LConstrFields raw_cred), LInt (Z.of_int 1)));
+          require_adapter
+            "karda locked surface: rewarding credential key is not bytes"
+            (LCmpInt
+               (IEq, LDataKind (LField (raw_cred, 0)), LInt (Z.of_int 4)));
+          let rewarding =
+            nominal_of_ref "PlutusV3" "RewardingScript" pspan pspan
+          in
+          let (cast_lx, cast_ty) =
+            cast_cells ~narrow:true ~scope ~stack ~env rewarding slx
+          in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let view =
+            { nspelling = "Rewarding";
+              ntag = 2;
+              nnoun = Some "rewarding";
+              nfields = [ ("credential", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastNominal ((mname, mspan), (tname, tspan)) -> (
+          (match sty with
+          | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo -> ()
+          | other ->
+              refuse code_call_misuse span
+                (Printf.sprintf
+                   "a datum cast checks a data cell against the declared \
+                    type %s.%s (as in HtlcDatumV1.HtlcDatum $ s`datum); this \
+                    cell is %s" mname tname (ty_name other)));
+          let nominal = nominal_of_ref mname tname mspan tspan in
+          (* Mirror unwrapJust: the Just tag, exactly one field, then the
+             datum-type cast of the payload. *)
+          require "Expected Just"
+            (LCmpInt (IEq, LInt (Z.of_int 0), LConstrTag slx));
+          let (fields_lx, _) = bind_cell (LConstrFields slx) TDataList in
+          require "Expected exactly one Just field"
+            (LCmpInt (IEq, LInt (Z.of_int 1), LCount fields_lx));
+          let (cast_lx, cast_ty) =
+            cast_cells ~scope ~stack ~env nominal (LFirst fields_lx)
+          in
+          bind_cell cast_lx cast_ty))
   | ETypeRef ((module_name, module_span), (type_name, type_span)) -> (
       (* M2: a static type argument resolves like a combinator's declared
          type (KRD-14); M4: PlutusV3.* resolves through the adapter
@@ -847,7 +1831,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
     field — never a scalar). A static argument refuses: lambdas,
     projections and types never flow into a prim. *)
 and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -856,6 +1840,59 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
   if name = "cast" then
     check_cast ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack
       ~prefix ~statetbl ~span arg_exprs
+  else if name = "field" then (
+    (* 3G: positional Constr-field projection for per-arm subset reads.
+       The cell must be raw data (an unwrapped datum cell; never the
+       script info — R2 narrowing still gates purpose reads — and never
+       a key list or a nominal record, which keep their own readers);
+       the index must be a static non-negative literal (bounded so the
+       lowering unrolls). *)
+    match arg_exprs with
+    | [ list_e; idx_e ] -> (
+        let (llx, lty) =
+          match
+            check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~scope ~stack ~prefix ~statetbl list_e
+          with
+          | AStatic _ ->
+              refuse code_call_misuse span
+                "`field` takes data, not a static value: lambdas, \
+                 projections and types never flow into a primitive"
+          | AVal (lx, ty) -> (lx, ty)
+        in
+        (match lty with
+        | TBytes | TString | TPubKeyHash | TUnknown -> ()
+        | other ->
+            refuse code_call_misuse span
+              (Printf.sprintf
+                 "`field` projects a raw Constr data cell (unwrap the \
+                  datum first); it never reads key lists, nominal \
+                  records, or unnarrowed script info; this argument is %s"
+                 (ty_name other)));
+        let (ilx, ity) =
+          match
+            check_static_arg ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+              ~scope ~stack ~prefix ~statetbl idx_e
+          with
+          | AStatic _ ->
+              refuse code_call_misuse (span_of_expr idx_e)
+                "`field` index must be a non-negative integer literal"
+          | AVal (lx, ty) -> (lx, ty)
+        in
+        match ilx, ity with
+        | LInt v, TInt
+          when Z.fits_int v && Z.to_int v >= 0 && Z.to_int v <= 255 ->
+            (LField (llx, Z.to_int v), TUnknown)
+        | _ ->
+            refuse code_call_misuse (span_of_expr idx_e)
+              "`field` index must be a non-negative integer literal \
+               (0-255); bind nothing, compute nothing")
+    | _ ->
+        refuse code_call_misuse span
+          (Printf.sprintf
+             "`field` takes 2 arguments (a raw Constr data cell and a \
+              literal index); this call supplies %d"
+             (List.length arg_exprs)))
   else (
     if List.length arg_exprs <> 1 then
     refuse code_call_misuse span
@@ -877,7 +1914,8 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
   (match name with
    | "constrTag" -> (
        match ty with
-       | TBytes | TUnknown | TScriptInfo -> (LConstrTag lx, TInt)
+       | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo ->
+           (LConstrTag lx, TInt)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
@@ -885,7 +1923,8 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | "constrFields" -> (
        match ty with
-       | TBytes | TUnknown | TScriptInfo -> (LConstrFields lx, TDataList)
+       | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo ->
+           (LConstrFields lx, TDataList)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
@@ -902,20 +1941,89 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | "first" -> (
        match ty with
-       | TBytesList _ -> (LFirst lx, TBytes)
+       (* FAM-2: the head of a payment-key list is itself a key. *)
+       | TBytesList BEHash28 -> (LFirst lx, TPubKeyHash)
+       | TBytesList BEPlain -> (LFirst lx, TBytes)
        | TDataList | TUnknown -> (LFirst lx, TUnknown)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
                 "`first` reads the head of a data list; this argument is %s"
                 (ty_name other)))
+   | "sha256" -> (
+       (* Extension B: the only hash the karda surface supports. The
+          operand gate mirrors the byte views' byte domain (a declared
+          bytes-shaped datum field, a quoted-string byte operand, a key
+          hash, or another byte view's byte result; unchecked decodes
+          fail-closed at the use). The result is raw 32-byte-digest
+          bytes (TBytes, repr RBytes), compared bytewise like any byte
+          view result. *)
+       match ty with
+       | TBytes | TString | TPubKeyHash | TUnknown -> (LSha256 lx, TBytes)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`sha256` hashes a byte value — a declared bytes-shaped \
+                 datum field, a quoted-string byte operand, or another \
+                 byte view's byte result; this argument is %s"
+                (ty_name other)))
+   | "int" -> (
+       (* Extension D: the older `int'` step as a bracket call. The
+          operand is a membership vector (the list-left `in` walk); the
+          result feeds the count fold. The fold fuses the map — counting
+          matches — so the lowering is the operand itself: verdicts are
+          identical to map-then-sum by construction (each true counts
+          one, the empty vector counts zero). *)
+       match ty with
+       | TBoolVec -> (lx, TBoolVec)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`int` maps a membership vector to counts (the older \
+                 `int'` step over the authorized list); this argument is \
+                 %s"
+                (ty_name other)))
    | _ -> assert false (* the caller gates on is_expression_prim *)))
+
+(** Extension E: the checked Constr cast of an already-checked Data cell
+    against a resolved nominal — the shared core of the [cast] prim and
+    the [$] casts. The caller checks the subject and resolves the target;
+    only the record build (tag, arity, shapes, ledger mark) is shared. *)
+and cast_cells ?(narrow = false) ~(scope : scope) ~(stack : string list)
+    ~(env : cenv) (nominal : nominal) (lx : lexpr) :
+    lexpr * ty =
+  let shape_of = function
+    | NFShape kind -> Some kind
+    (* POSIXTime projects as TPosix. The cast still checks the integer. *)
+    | NFChecked TPosix -> Some Shape_int
+    | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
+  in
+  (* The ledger-decoder mark: written in the trusted adapter, targeting a
+     PlutusV3 ledger type, over a ledger-built value. Anything else — user
+     code, a user-module target, a ledger-named target over user Data — is
+     the program's own check and stays under every class. *)
+  let cledger =
+    in_library_body stack && scope.lib_trusted
+    && is_plutus_ledger_spelling nominal.nspelling
+    && provenance_of_lexpr env [] lx = Ledger
+  in
+  ( LCast
+      { ctag = nominal.ntag;
+        carity = List.length nominal.nfields;
+        cspelling = nominal.nspelling;
+        csubject = lx;
+        cctx = ctx_shape_of nominal;
+        cshapes =
+          List.map (fun (_, field) -> shape_of field) nominal.nfields;
+        cledger;
+        cnarrow = narrow },
+    TNominal nominal )
 
 (** M4: [cast[Type; value]] checks one Constr data cell against a declared
     nominal type (an imported datum-module constructor or an explicit-field
     PlutusV3 nominal) and reads it as a nominal value. *)
 and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -954,42 +2062,18 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
            types never flow into a primitive"
     | AVal (lx, ty) -> (
         match ty with
-        | TBytes | TUnknown | TScriptInfo -> lx
+        | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo -> lx
         | other ->
             refuse code_call_misuse span
               (Printf.sprintf
                  "`cast` checks a Constr data cell against the declared type \
                   %s; this cell is %s" nominal.nspelling (ty_name other)))
   in
-  let shape_of = function
-    | NFShape kind -> Some kind
-    (* POSIXTime projects as TPosix. The cast still checks the integer. *)
-    | NFChecked TPosix -> Some Shape_int
-    | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
-  in
-  (* The ledger-decoder mark: written in the trusted adapter, targeting a
-     PlutusV3 ledger type, over a ledger-built value. Anything else — user
-     code, a user-module target, a ledger-named target over user Data — is
-     the program's own check and stays under every class. *)
-  let cledger =
-    in_library_body stack && scope.lib_trusted
-    && is_plutus_ledger_spelling nominal.nspelling
-    && provenance_of_lexpr env [] lx = Ledger
-  in
-  ( LCast
-      { ctag = nominal.ntag;
-        carity = List.length nominal.nfields;
-        cspelling = nominal.nspelling;
-        csubject = lx;
-        cctx = ctx_shape_of nominal;
-        cshapes =
-          List.map (fun (_, field) -> shape_of field) nominal.nfields;
-        cledger },
-    TNominal nominal )
+  cast_cells ~scope ~stack ~env nominal lx
 
 (** M2: check one static argument (shared by calls and projections). *)
 and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -1019,12 +2103,26 @@ and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)
         (Printf.sprintf
            "%s is a checked value, not data: it cannot be passed as a call \
             argument — read its views first (KRD-06)" what)
-  | _ -> AVal (lx, ty)
+  | _ -> (
+      (* A filtered where result does not cross a combinator boundary: it
+         is shorter than the walk, so a callee parameter cannot pair its
+         rows — and the emitter materializes no binding for a where
+         value, so the inlined parameter would read an unbound name.
+         Reduce it where it is built (as in +/ selected), then pass
+         the scalar (KRD-08). *)
+      match resolve_where_alias env [] lx with
+      | LWhere _ ->
+          refuse code_call_misuse (span_of_expr e)
+            "a filtered where result does not cross a combinator \
+             boundary: it is shorter than the walk, so a callee \
+             parameter cannot pair its rows. Reduce it where it is \
+             built (as in +/ selected), then pass the scalar (KRD-08)"
+      | _ -> AVal (lx, ty))
 
 (** M2: inline one full application. Returns the result shape, type and
     static value ([SNone] for data). *)
 and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
-    ~(noun : string) ~(env : (string * ty * lexpr) list)
+    ~(noun : string) ~(env : cenv)
     ~(lambdas : lambda list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
@@ -1055,8 +2153,11 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
      inlining table is restored afterwards: helper-internal static
      bindings must not leak into the caller. *)
   let saved = !statetbl in
+  let saved_constrs = !constr_decls in
   Fun.protect
-    ~finally:(fun () -> statetbl := saved)
+    ~finally:(fun () ->
+      statetbl := saved;
+      constr_decls := saved_constrs)
     (fun () ->
       (* A body sees its own parameters only: the caller's names never
          leak into an inlined body. *)
@@ -1068,7 +2169,9 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
           | AVal (_, TTx) ->
               (* The checked transaction is ambient: it never lowers, the
                  parameter only carries the type. *)
-              env := (pname, TTx, LName pname) :: !env
+              env :=
+                { cname = pname; cty = TTx; cexpr = LName pname; cintern = pname }
+                :: !env
           | AVal (lx, ty) ->
               let ty =
                 (* The policy's subject parameter words its diagnostics
@@ -1079,13 +2182,20 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 | _ -> ty
               in
               (* The argument evaluates once into [$aN]; the parameter
-                 name materializes over it (uses lower through [pname],
-                 so it must be bound — shadowing across calls is sound
-                 because each inline body follows its own binds). *)
+                 freshens to a unique [$bN] internal over it (lane 90 r15
+                 B2: a source-named parameter is a rebinding site like an
+                 SBind — a second call, or later caller code reusing the
+                 name, must not capture uses inside this body, and this
+                 body's parameter must not capture the caller's later
+                 uses of the same name). *)
               let a = fresh_static scope "a" in
+              let b = fresh_static scope "b" in
               prefix := CBind (a, lx, ty) :: !prefix;
-              prefix := CBind (pname, LName a, ty) :: !prefix;
-              env := (a, ty, lx) :: (pname, ty, LName a) :: !env
+              prefix := CBind (b, LName a, ty) :: !prefix;
+              env :=
+                { cname = a; cty = ty; cexpr = lx; cintern = a }
+                :: { cname = pname; cty = ty; cexpr = LName a; cintern = b }
+                :: !env
           | AStatic s -> statetbl := (pname, s) :: !statetbl)
         callee.lparams all;
       let stack = stack_name callee :: stack in
@@ -1151,8 +2261,8 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
     ~(scope : scope) ~(stack : string list)
     ~(prefix : checked_stmt list ref)
     ~(statetbl : (string * static) list ref)
-    (env : (string * ty * lexpr) list) (body : (stmt * S.span) list) :
-    (string * ty * lexpr) list * (lexpr * ty) option =
+    (env : cenv) (body : (stmt * S.span) list) :
+    cenv * (lexpr * ty) option =
   List.fold_left
     (fun (env, last) (stmt, span) ->
       match stmt with
@@ -1184,12 +2294,22 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
             check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
               ~scope ~stack ~prefix ~statetbl value
           in
+          (* A bare-name binding denoting a where nest stores the nest
+             itself (resolve_where_alias): the emitter materializes no
+             binding for a where value, so the alias must not leave a
+             name that was never bound — every consumer fuses through
+             to the nest. Non-where values keep their internal names. *)
+          let ve =
+            match resolve_where_alias env [] ve with
+            | LWhere _ as w -> w
+            | _ -> ve
+          in
           (* The SBind structural law: checked values never lower, so
              binding one refuses located instead of reaching an unbound
              name at lowering. Static bindings live in the inlining table
              only (never the value environment); a data binding removes
              any static of the same name (rebinding shadows). *)
-          let env =
+          let (env, cbind_name) =
             match vty with
             | TStatic -> (
                 let st =
@@ -1198,7 +2318,7 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                   | _ -> SNone
                 in
                 statetbl := (name, st) :: List.remove_assoc name !statetbl;
-                env)
+                (env, name))
             | _ ->
                 statetbl := List.remove_assoc name !statetbl;
                 let structural_noun =
@@ -1220,9 +2340,17 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                            bound to a name — read its views directly \
                            (KRD-06)" what)
                  | None -> ());
-                (name, vty, ve) :: env
+                (* Lane 90 r15 B2: the binding freshens to a unique
+                   [$bN] internal (see the [cenv_entry] law): the stored
+                   expression denotes this definition, and a later
+                   rebinding of [name] shadows nothing. The emitter binds
+                   the internal once; uses lower through it. *)
+                let internal = fresh_static scope "b" in
+                ( { cname = name; cty = vty; cexpr = ve; cintern = internal }
+                  :: env,
+                  internal )
           in
-          prefix := CBind (name, ve, vty) :: !prefix;
+          prefix := CBind (cbind_name, ve, vty) :: !prefix;
           (env, Some (ve, vty))
       | SExpr (value, _) ->
           let (ve, vty) =
@@ -1243,5 +2371,147 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                      as a statement (KRD-06)" what)
            | _ -> ());
           prefix := CExpr (ve, span) :: !prefix;
+          (env, last)
+      | SConstrDecl decl ->
+          check_constr_decl ~span decl;
+          prefix := CConstrDecl decl :: !prefix;
+          (env, last)
+      | SOn { on_scrut = scrut, scrut_span;
+              on_arms = arms;
+              on_reject = reject, reject_span;
+              on_span } ->
+          let con =
+            check_dispatch ~ctor_name ~ctor_fields ~noun ~lambdas ~scope
+              ~stack ~prefix ~statetbl ~env scrut_span scrut arms reject
+              reject_span on_span
+          in
+          prefix := con :: !prefix;
           (env, last))
     (env, None) body
+
+(** Extension C: check one [Name: Constr TAG [f: TYPE; …]] declaration and
+    register it for the [on[…]] arms below it in the same body. *)
+and check_constr_decl ~(span : S.span) (decl : constr_decl) : unit =
+  let { cdname = name; cdtag = _; cdfields = fields; cdspan = _ } = decl in
+  (match name with
+   | "on" | "other" ->
+       refuse code_call_misuse span
+         (Printf.sprintf
+            "`%s` is reserved for dispatch: a Constr variant cannot take a \
+             statement keyword" name)
+   | _ -> ());
+  (match lookup_constr name with
+   | Some _ ->
+       refuse code_call_misuse span
+         (Printf.sprintf
+            "`%s` already declares a Constr variant: each variant is \
+             declared once" name)
+   | None -> ());
+  let seen = ref [] in
+  let typed =
+    List.mapi
+      (fun i (fname, fty, fspan) ->
+        if List.mem fname !seen then
+          refuse code_call_misuse fspan
+            (Printf.sprintf
+               "`%s` declares field `%s` twice: fields are named once" name
+               fname);
+        seen := fname :: !seen;
+        (fname, field_ty_of_decl fty, i))
+      fields
+  in
+  constr_decls := { centry = decl; cfields_typed = typed } :: !constr_decls
+
+(** Extension C: check one [on[SCRUT; Name: [stmts]; …; other: reject "m"]]
+    dispatch. The scrutinee is a Constr data cell (the redeemer); each arm
+    names a declared variant and runs with its typed fields in scope; the
+    reject errors when no arm matches. Returns the checked dispatch node;
+    the caller appends it to the prefix. *)
+and check_dispatch ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(lambdas : lambda list)
+    ~(scope : scope) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref)
+    ~(env : cenv) (scrut_span : S.span)
+    (scrut : expr)
+    (arms : (string * (stmt * S.span) list * S.span) list)
+    (reject : string) (reject_span : S.span) (on_span : S.span)
+    : checked_stmt =
+  let _ = reject_span in
+  let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+      ~scope ~stack ~prefix ~statetbl scrut in
+  (match sty with
+   | TBytes | TUnknown -> ()
+   | other ->
+       refuse code_call_misuse scrut_span
+         (Printf.sprintf
+            "`on[…]` dispatches over a Constr data cell (the redeemer); \
+             this scrutinee is %s" (ty_name other)));
+  if arms = [] then
+    refuse code_call_misuse on_span
+      "`on[…]` needs at least one arm: `on[scrut; Name: [stmts; …]; \
+       other: reject \"message\"]`";
+  (* The scrutinee evaluates once into a fresh cell; arms and their tag /
+     arity tests read through it. This is the check-time twin of the M2
+     argument binding: the uses lower through the bound name. *)
+  let bridge = fresh_static scope "rd" in
+  prefix := CBind (bridge, se, sty) :: !prefix;
+  let seen_arms = ref [] in
+  let declared () =
+    match !constr_decls with
+    | [] -> "no Constr variant is declared"
+    | ds ->
+        "the declared variants are "
+        ^ String.concat ", "
+            (List.map (fun e -> "`" ^ e.centry.cdname ^ "`") ds)
+  in
+  let checked_arms =
+    List.map
+      (fun (aname, astmts, aspan) ->
+        if List.mem aname !seen_arms then
+          refuse code_call_misuse aspan
+            (Printf.sprintf
+               "`on[…]` dispatches each variant once: `%s` already has an \
+                arm" aname);
+        seen_arms := aname :: !seen_arms;
+        match lookup_constr aname with
+        | None ->
+            refuse code_call_misuse aspan
+              (Printf.sprintf
+                 "unknown Constr variant `%s`: %s (KRD-06: unknown names \
+                  fail checking)" aname (declared ()))
+        | Some entry ->
+            (* Lane 90 r15 B2: each arm field freshens to a unique [$bN]
+               internal, like an SBind — an arm field is a rebinding site
+               for its source name (a same-named outer alias, or the
+               same field of another arm, or code after the dispatch,
+               must neither capture nor be captured). The freshened
+               fields flow into the checked arm (the emitter binds them
+               off the bridge cell) and the arm env. *)
+            let arm_binds =
+              List.map
+                (fun (fname, fty, idx) ->
+                  let fi = fresh_static scope "b" in
+                  ( { cname = fname; cty = fty;
+                      cexpr = LNominalField (LName bridge, idx); cintern = fi },
+                    (fi, fty, idx) ))
+                entry.cfields_typed
+            in
+            let arm_env = List.map fst arm_binds @ env in
+            let fields = List.map snd arm_binds in
+            let arm_prefix = ref [] in
+            let (_, _) =
+              check_body ~ctor_name ~ctor_fields ~noun ~lambdas ~scope
+                ~stack ~prefix:arm_prefix ~statetbl arm_env astmts
+            in
+            (aname, entry.centry.cdtag, fields, List.rev !arm_prefix))
+      arms
+  in
+  COn
+    {
+      con_scrut = se;
+      con_bridge = bridge;
+      con_arms = checked_arms;
+      con_reject = reject;
+      con_span = on_span;
+    }

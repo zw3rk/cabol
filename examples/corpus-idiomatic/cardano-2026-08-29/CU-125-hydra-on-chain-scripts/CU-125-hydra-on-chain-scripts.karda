@@ -7,14 +7,15 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-10-13
-/ lane: rc-cc0125-karda
+/ date: 2026-11-22
+/ lane: l90-r18-cu-125-karda
 / reviewer: queued
 /
-/ Hydra deposit (deposit.ak), round 2. Comment-only gap record
-/ under KRD-17 and KRD-25. This file has no significant line.
-/ karda check refuses it. The refusal is the posture, not a
-/ route bug. Nothing is exported and 0b is not evaluated here.
+/ Hydra deposit (deposit.ak), lane 90 r18. Locked-module gap record:
+/ the module below is stated on the locked spendingValidator host with
+/ the Hydra datum module import; karda check refuses it at the import
+/ (the located KARD-E2810). The refusal is the posture, not a route
+/ bug. Nothing is exported and 0b is not evaluated here.
 /
 / 0b is the sanctioned rejection result of a typed policy
 / (KRD-07, KRD-12, KRD-17). It is not a trick. It is not used
@@ -72,6 +73,22 @@
 / Claim's nullary shape and Recover's one-integer shape are
 / not decoded by this comment-only file.
 /
-/ Net relation: the artifact deploys nothing. It accepts no
-/ spend and rejects no spend. The source does both. Neither
-/ weaker nor stronger as an executed policy.
+/ Net relation (lane 90 r18): the checker refuses this module, so the
+/ artifact deploys nothing. It accepts no spend and rejects no spend
+/ at runtime. The source does both. Neither weaker nor stronger as an
+/ executed policy; the recorded gap stays a gap. The Claim legs are
+/ stated as code as far as the locked views reach (validity bound via
+/ the datum deadline, head-token input scan); the Recover legs, the
+/ datum itself, the redeemer dispatch, the input-value and
+/ redeemer-map views and the sort-and-hash computation ride behind
+/ the import refusal.
+imports:`PlutusV3`DepositDatumV1;
+depositPolicy:{[tx;datum]
+  finite_upper: tx[`validity;`to] <= datum`deadline;
+  head_held: (+/ int[tx[`inputs;`txid] = claim_input]) >= 1;
+  ok: finite_upper & head_held;
+  require["hydra deposit claim: D01 D06"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[DepositDatumV1.DepositDatum; depositPolicy];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

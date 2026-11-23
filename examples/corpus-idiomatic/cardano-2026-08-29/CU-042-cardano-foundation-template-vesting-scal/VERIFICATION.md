@@ -40,6 +40,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateVestingScalus | params: [Context] | body: [require; require; accept]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-042: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts).
 
 ## RC N-1 provenance
 

@@ -40,6 +40,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCaseCrowdfunding | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-136: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
 
 ## R1 L2B provenance
 

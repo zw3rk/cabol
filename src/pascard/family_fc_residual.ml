@@ -263,6 +263,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                       ~element:F.Datum_bytes
                       ~site:(s "fc06.claim.preimage" spans.claim_second)
                       ~reject:"pascard-family-fc06: claim preimage unreadable"
+                      ~d2_checks:false
                       ~body:(fun preimage ->
                         let* hash_ok =
                           F.sha2_256_bound_equals ~scope
@@ -270,7 +271,7 @@ let build_fc06_fragment ~scope (plan : fc06_family_plan) :
                             ~preimage_var:preimage ~digest_var:hashlock
                             ~site:(s "fc06.claim.hash" spans.claim_second)
                             ~reject:"pascard-family-fc06: hashlock mismatch"
-                            ~success:claim_done
+                            ?fail_term:None ~success:claim_done
                         in
                         E.signer_present_bound_in_context ~bounds:E.bounds
                           ~context ~pkh_var:claim_signer

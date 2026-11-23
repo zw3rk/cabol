@@ -852,12 +852,13 @@ let compile_parameterized_structural ?requested_optimization
                        "AdaBasic parameterized Refund signer REQUIRE failed"
                      ~success ()
                  in
-                 Fragment.validity_starts_at_or_after_bound_in_context ~context
+                 Fragment.validity_starts_at_or_after_bound_in_context_d2
+                   ~context
                    ~deadline_var:(use "deadline" deadline_var validity_span)
                    ~site:(fragment_site "validity" validity_span)
                    ~reject:
                      "AdaBasic parameterized Refund validity REQUIRE failed"
-                   ~success:signed))
+                   ~d2_checks ~success:signed))
         in
         (* Lane 98 (Fable r3 N2, ruling 18): the Refund plan checks the
            spent output reference too, fused into the gate walk; the
@@ -898,10 +899,11 @@ let compile_parameterized_structural ?requested_optimization
                ~reject:"AdaBasic parameterized Claim: script purpose mismatch"
                ~body:(fun context ->
                  let* paid =
-                   Fragment.bounded_value_paid_to_at_least_bound_in_context
+                   Fragment.bounded_value_paid_to_at_least_bound_in_context_d2
                      ~context
                      ~beneficiary_var:(use "paid_beneficiary" beneficiary_var filter_span)
                      ~minimum_var:(use "paid_minimum" minimum_var threshold_span)
+                     ~d2_checks
                      ?max_outputs:max_outputs
                      ~loop_site:(fragment_site "loop" loop_span)
                      ~projection_site:
@@ -918,12 +920,13 @@ let compile_parameterized_structural ?requested_optimization
                      ~success
                  in
                  let* valid =
-                   Fragment.validity_starts_at_or_after_bound_in_context ~context
+                   Fragment.validity_starts_at_or_after_bound_in_context_d2
+                     ~context
                      ~deadline_var:(use "deadline" deadline_var validity_span)
                      ~site:(fragment_site "validity" validity_span)
                      ~reject:
                        "AdaBasic parameterized Claim validity REQUIRE failed"
-                     ~success:paid
+                     ~d2_checks ~success:paid
                  in
                  Enrolled.signer_present_bound_in_context_d2 ~bounds:Enrolled.bounds
                    ~d2_checks ~overflow_site:
@@ -1465,13 +1468,13 @@ let compile_structural_validator ?requested_optimization
                                "AdaBasic shared valid-from: script purpose \
                                 mismatch"
                              ~body:(fun context ->
-                               Fragment.validity_starts_at_or_after_in_context
+                               Fragment.validity_starts_at_or_after_in_context_d2
                                  ~context ~deadline:(Z.to_int bound)
                                  ~site:(fragment_site "validity" require.span)
                                  ~reject:
                                    "AdaBasic shared valid-from REQUIRE \
                                     failed"
-                                 ~success))
+                                 ~d2_checks ~success))
                       else
                         fragment_result_string require.span
                           (Fragment.validity_starts_at_or_after_d2 ~scope
@@ -1937,6 +1940,18 @@ let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"
   && String.equal error.message "CONTRACT requires at least one VALIDATOR"
 
+(* Lane 99 r10 (review r9 N1): the CONTRACT-with-no-VALIDATOR parse error
+   is a checked-lowering refusal, not a malformed-syntax refusal:
+   [compile]'s canonical arm reports it with the lowering triple
+   ([ABAS-LOWER] [ABAS-E2401] at the CONTRACT tail). The decided law is
+   that [check] reports compile's code, text and span, so both
+   subcommands' canonical parse-error arms share this home — the same
+   admission order [compile] uses, not a check-side special case. *)
+let canonical_parse_error_outcome (error : Syntax.error) =
+  match error with
+  | _ when missing_validator_parse_error error -> e2401_outcome ~span:error.span
+  | _ -> check_error_outcome error
+
 (* RT-A1: not-AdaBasic sources get their own verdict outcome, never the
    legacy-retire narrative. *)
 let not_adabasic_outcome ~filename source =
@@ -2026,10 +2041,10 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
              V3 WITH … END WITH)")
   | Canonical -> (
       match Syntax_parser.parse ~filename source with
-      | Error error when missing_validator_parse_error error ->
-          e2401_outcome ~span:error.span
       | Error error ->
-          exact_error_outcome ~origin:Cabol_backend.Diagnostic.Parser error
+          (* Lane 99 r10 (review r9 N1): the shared parse-error home, so
+             `check` and `compile` report the same triple. *)
+          canonical_parse_error_outcome error
       | Ok program -> (
           match
             Basic_check.check_with_filename_detailed ~filename program

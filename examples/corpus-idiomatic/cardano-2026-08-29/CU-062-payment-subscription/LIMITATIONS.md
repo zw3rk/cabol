@@ -40,6 +40,7 @@ Lane uncertainties for the reviewer: Subject choice (minting entry) follows CU-0
 - Parse gate (dune exec pascard -- parse) not run — barred for this lane (no parsers/compilers); the controller verifies.
 
 Lane uncertainties for the reviewer: License: Apache-2.0 recorded verbatim per the W7 work order; the snapshot's .corpus-provenance.json records license_files: [] (empty), so this is the user-ruling promotion the ask discloses — not independently verified from the repository. Subject choice: the mint arm held the surface's one renderable guard (Init's exact-one mint, CU-092 MintsExactlyOne style), but under the W4 posture law (PAS-19(b), CU-103) Init's remaining conjuncts force fail-closed there too, so I chose the spend arm as the row-subject (lifecycle, datum carrier, 4 of 6 redeemers); the controller should reconcile with sibling-language lanes per PAS-20. Unsubscribe is a judgment call: a reviewer could prefer rendering the StartsAtOrAfter fence alone (PAS-19(a) with residual fail-open, CU-157 HarvestRewards style); I took PAS-19(b) because the fence authenticates nothing. Parse gate not run (barred for this lane).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 4-arm constr dispatch. Verdict battery pairs-3.json CU-062 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
 
 ## adabasic
 

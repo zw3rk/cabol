@@ -160,23 +160,23 @@ let test_fc07_declared_datum_shape _ =
     | U.B bytes -> Bytes.to_string bytes
     | _ -> assert_failure "expected beneficiary bytes"
   in
-  let eight =
-    beneficiary_string
-    :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
-  in
+  (* Locked route (FAM-1 forward surface): every signatory must decode
+     as a 28-byte key hash (FAM-2/LD-P3); short "other-N" labels that the
+     retired route tolerated are malformed rejects here (pluc-proven:
+     T/l88-pascard/fc07-probe/). Length intent is unchanged: nine valid
+     signers are not a length reject wherever the beneficiary sits. *)
+  let filler index = String.make 28 (Char.chr (Char.code 'a' + index)) in
+  let eight = beneficiary_string :: List.init 7 filler in
   let cases =
     cases
     @ [ ("MAX8 signatories", true, with_signatories eight fc07);
         (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
         ( "MAX8 + 1 signatories / beneficiary first",
           true,
-          with_signatories (eight @ [ "overflow" ]) fc07 );
+          with_signatories (eight @ [ filler 7 ]) fc07 );
         ( "MAX8 + 1 signatories / beneficiary last",
           true,
-          with_signatories
-            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
-            @ [ beneficiary_string ])
-            fc07 ) ]
+          with_signatories (List.init 8 filler @ [ beneficiary_string ]) fc07 ) ]
   in
   let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
   assert_equal ~printer:(String.concat "\n") [] mismatches

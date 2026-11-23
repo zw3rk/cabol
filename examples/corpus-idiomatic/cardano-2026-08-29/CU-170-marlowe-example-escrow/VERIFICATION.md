@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: MarloweExampleEscrow | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-6.json CU-170: BASE-vs-HEAD agree (pinned pluc, default and -O1, 39 contexts with 15 documented partial-twin flips (see pairs file allow_flip)).
 
 ## adabasic
 

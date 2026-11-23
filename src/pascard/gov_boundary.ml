@@ -517,15 +517,17 @@ let subject_head_key b ~(subject_d : string) (k : string -> C.term) : C.term
   Vp.un_constr b ~scrut:subject_d (fun _tag fields ->
     Vp.proj_field b ~fields ~index:0 k)
 
-(** [key_payload_match b ~head_d ~expected ~reject ~success] — the head key
-    Data equals [expected] under ANY of the three ledger encodings of a
-    governing key: Constr 0 [B payload] (pubkey credential), Constr 1
-    [B payload] (script credential), or the raw [B payload] (pool
-    pubkeys). Exact-shape equality (PEqualsData), so extra fields or a
-    wrong arity never match; malformed shapes compare unequal and reject —
-    the walk is total on Data, never errors. *)
-let key_payload_match b ~head_d ~(expected : Vp.bytes_term) ~reject ~success :
-    C.term =
+(** [key_payload_match b ~head_d ~expected ~leg_false ~success] — the
+    head key Data equals [expected] under ANY of the three ledger
+    encodings of a governing key: Constr 0 [B payload] (pubkey
+    credential), Constr 1 [B payload] (script credential), or the raw
+    [B payload] (pool pubkeys). Exact-shape equality (PEqualsData), so
+    extra fields or a wrong arity never match; a total mismatch runs
+    [leg_false] (the B1 verdict site). Malformed unwraps fault in the
+    builtin like the older route (the outer subject projection stays a
+    located reject). *)
+let key_payload_match b ~head_d ~(expected : Vp.bytes_term) ~leg_false
+    ~success : C.term =
   let bytes_term = Vp.bytes_term_of b expected in
   let pb_k = Vp.fresh b "gpb" in
   let payload = Vp.fresh b "gpbv" in
@@ -546,7 +548,7 @@ let key_payload_match b ~head_d ~(expected : Vp.bytes_term) ~reject ~success :
   (* The raw-payload branch: [head = B payload] (pool pubkeys). *)
   let raw_branch =
     Vp.lc b eqr_k [ eqr ]
-      (C.TIf (Vp.v b eqr, success, reject))
+      (C.TIf (Vp.v b eqr, success, leg_false))
       (C.TPrimApp (C.PEqualsData, [ Vp.v b head_d; Vp.v b payload ], eqr_k))
   in
   (* The script-credential branch: [head = Constr 1 [payload]]. *)
@@ -575,14 +577,17 @@ let key_payload_match b ~head_d ~(expected : Vp.bytes_term) ~reject ~success :
        (C.TPrimApp (C.PMkNilData, [ Vp.unit_t b ], nil_k)))
     (C.TPrimApp (C.PBData, [ bytes_term ], pb_k))
 
-(** [kind_match b ~scrut_d ~kind ~reject ~success] — the Constr tag of
-    [scrut_d] equals [kind]. *)
-let kind_match b ~scrut_d ~kind ~reject ~success : C.term =
+(** [kind_match b ~scrut_d ~kind ~leg_false ~success] — the Constr tag
+    of [scrut_d] equals [kind]. A tag mismatch runs [leg_false] (the
+    B1 verdict site). Malformed unwraps fault in the builtin like the
+    older route (the outer subject projection stays a located
+    reject). *)
+let kind_match b ~scrut_d ~kind ~leg_false ~success : C.term =
   Vp.un_constr b ~scrut:scrut_d (fun tag _fields ->
     let eq_k = Vp.fresh b "gke" in
     let ok = Vp.fresh b "gkev" in
     Vp.lc b eq_k [ ok ]
-      (C.TIf (Vp.v b ok, success, reject))
+      (C.TIf (Vp.v b ok, success, leg_false))
       (C.TPrimApp (C.PEq, [ Vp.v b tag; Vp.i b kind ], eq_k)))
 
 (* ------------------------------------------------------------------ *)
@@ -617,6 +622,20 @@ let pretty_guard_name = function
   | P.V2_proposal_deposit_at_least _ -> "ProposalDepositAtLeast"
   | other -> Vp.pretty_predicate_name other
 
+(** [deposit_at_least_leg_term b ~context_var ~span ~minimum ~reject
+    ~leg_false ~success] — the shared proposal-deposit walk used by the
+    fenced route and the locked twin: below-minimum runs [leg_false]
+    (the B1 verdict site); malformed shapes stay located rejects. *)
+let deposit_at_least_leg_term b ~context_var ~span ~minimum ~reject ~leg_false
+    ~success : C.term =
+  C.TLocated
+    ( Vp.loc_of_span span,
+      proposal_procedure_of b ~context_var ~reject (fun proc_fields ->
+          Vp.proj_field b ~fields:proc_fields ~index:0 (fun deposit_d ->
+              Vp.un_int b ~d:deposit_d (fun deposit ->
+                  Vp.at_least b ~bound:(Vp.I_lit minimum) ~have:deposit
+                    (fun ok -> C.TIf (Vp.v b ok, success, leg_false))))) )
+
 (** One guard: CPS for the leg, wrapped [TLocated] at the guard's span so
     the source map names the require. *)
 let guard_leg b ~context_var ~(operands : operands) ~span
@@ -633,7 +652,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       in
       located
         (cert_of b ~context_var ~reject (fun cert_d ->
-             kind_match b ~scrut_d:cert_d ~kind ~reject ~success))
+             kind_match b ~scrut_d:cert_d ~kind ~leg_false:reject ~success))
   | P.V2_cert_cred_is { expected; _ } -> (
       let reject =
         Vp.reject_t b
@@ -649,7 +668,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
             (cert_of b ~context_var ~reject (fun cert_d ->
                  subject_head_key b ~subject_d:cert_d (fun head_d ->
                    key_payload_match b ~head_d ~expected:expected_term
-                     ~reject ~success))))
+                     ~leg_false:reject ~success))))
   | P.V2_voter_kind_is { kind; kind_name; _ } ->
       let reject =
         Vp.reject_t b
@@ -660,7 +679,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       in
       located
         (voter_of b ~context_var ~reject (fun voter_d ->
-             kind_match b ~scrut_d:voter_d ~kind ~reject ~success))
+             kind_match b ~scrut_d:voter_d ~kind ~leg_false:reject ~success))
   | P.V2_voter_cred_is { expected; _ } -> (
       let reject =
         Vp.reject_t b
@@ -675,7 +694,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
             (voter_of b ~context_var ~reject (fun voter_d ->
                  subject_head_key b ~subject_d:voter_d (fun head_d ->
                    key_payload_match b ~head_d ~expected:expected_term
-                     ~reject ~success))))
+                     ~leg_false:reject ~success))))
   | P.V2_proposal_action_is { kind; kind_name; _ } ->
       let reject =
         Vp.reject_t b
@@ -687,7 +706,7 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       located
         (proposal_procedure_of b ~context_var ~reject (fun proc_fields ->
              Vp.proj_field b ~fields:proc_fields ~index:2 (fun action_d ->
-               kind_match b ~scrut_d:action_d ~kind ~reject ~success)))
+               kind_match b ~scrut_d:action_d ~kind ~leg_false:reject ~success)))
   | P.V2_proposal_deposit_at_least { minimum; _ } -> (
       let reject =
         Vp.reject_t b
@@ -697,12 +716,9 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       in
       match minimum with
       | P.Int_lit value ->
-          located
-            (proposal_procedure_of b ~context_var ~reject (fun proc_fields ->
-                 Vp.proj_field b ~fields:proc_fields ~index:0 (fun deposit_d ->
-                   Vp.un_int b ~d:deposit_d (fun deposit ->
-                     Vp.at_least b ~bound:(Vp.I_lit value) ~have:deposit
-                       (fun ok -> C.TIf (Vp.v b ok, success, reject))))))
+          Ok
+            (deposit_at_least_leg_term b ~context_var ~span ~minimum:value
+               ~reject ~leg_false:reject ~success)
       | _ ->
           (* The scan refuses non-literal bounds first; fail closed rather
              than guess. *)

@@ -311,6 +311,9 @@
        (modules test_fc05_fc06_family)
        (deps ../../src/cardalog/cardalog_main.exe
              ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+             ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog
+             fixtures/fc05_locked_dispatch.clog
+             fixtures/fc05_locked_claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
@@ -361,33 +364,38 @@
  (modules test_contract_context_fc0506 family_frozen_data family_strict_json)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif str ounit2 yojson)
+; The shipped FC06 dispatch.clog file is a locked module since the
+; FAM-1 rewrite; the shipped FC05 dispatch.clog is the older-route
+; program again (R2-B1, lane 91 r9: main's verdicts hold). The cells
+; auto-route each shipped file (locked via Locked_lower, anything else
+; via Surface). CARDALOG_FC05_PORT / CARDALOG_FC06_PORT still override
+; the sources for ad-hoc runs (the dune gate leaves them unset so the
+; shipped files run).
  (deps
-  ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
   ../../test/family/frozen_semantic_cases.json)
  (package cabol)
  (action
-  (setenv CARDALOG_FC05_PORT
-    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
-   (setenv CARDALOG_FC06_PORT
-    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
-    (setenv CARDALOG_FROZEN_SEMANTIC
-     %{dep:../../test/family/frozen_semantic_cases.json}
-     (setenv OUNIT_RUNNER sequential
-      (run %{test})))))))
+  (setenv CARDALOG_FROZEN_SEMANTIC
+   %{dep:../../test/family/frozen_semantic_cases.json}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 ; Review follow-up: exact tags, miswiring refuse, order-insensitive sets.
+; R2-B1 (lane 91 r9): the shipped FC05 dispatch is the older-route
+; program again; the FC05 honesty cells run on the locked-rewrite
+; fixture (expected failures cite lane 94). FC06 shipped stays locked.
 (test
  (name test_fc0506_dispatch_honesty)
  (modules test_fc0506_dispatch_honesty)
  (libraries cabol.cardalog cabol.backend cabol.common ounit2 str)
  (deps
-  ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+  fixtures/fc05_locked_dispatch.clog
   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
  (package cabol)
  (action
   (setenv CARDALOG_FC05_PORT
-    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
+    %{dep:fixtures/fc05_locked_dispatch.clog}
    (setenv CARDALOG_FC06_PORT
     %{dep:../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog}
     (setenv OUNIT_RUNNER sequential
@@ -477,6 +485,133 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; G5 (lane 91): locked sha256_eq/2 accept/reject at default and -O1 through
+; pinned pluc, with the older-route GEN-6 twin and refusal cells.
+(test
+ (name test_locked_sha256)
+ (modules test_locked_sha256)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G1 (lane 91): locked redeemer_as_bytes/2 accept/reject/fault at default
+; and -O1 through pinned pluc, with the shipped FC02 port as the
+; older-route twin and refusal cells.
+(test
+ (name test_locked_redeemer)
+ (modules test_locked_redeemer)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G2 (lane 91): head-spelled redeemer literal accept/reject at default and
+; -O1 through pinned pluc, with the shipped FC02 port as the older-route
+; twin and E3007 refusal cells.
+(test
+ (name test_locked_head_redeemer)
+ (modules test_locked_head_redeemer)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G3 (lane 91): tx_out_id 64-hex literal validation (check-time cells;
+; lowering arrives with G4).
+(test
+ (name test_locked_txid)
+ (modules test_locked_txid)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G4 (lane 91): locked input_authority_spent/3 accept/reject/fault at
+; default and -O1 through pinned pluc, with the byte-identical
+; pre-rewrite FC04 port (inlined in the test) as the older-route twin
+; and refusal cells.
+(test
+ (name test_locked_authority)
+ (modules test_locked_authority)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G8 (lane 91): locked mints_exactly_one/2 accept/reject/fault at
+; default and -O1 through pinned pluc, with the byte-identical
+; pre-rewrite FC04 port (inlined in the test) as the older-route twin
+; and refusal cells.
+(test
+ (name test_locked_mint_once)
+ (modules test_locked_mint_once)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G9 (lane 91): locked htlc_datum/4 typed datum match (seller/buyer
+; payment_key_hash, hashlock string, deadline integer) at default and
+; -O1 through pinned pluc, with the older typed route
+; (htlc_datum/4 served by the FC06 dispatch family) as the twin and
+; check-time refusal cells.
+(test
+ (name test_locked_htlc_datum)
+ (modules test_locked_htlc_datum)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G9b (lane 91): locked HTLC claim leg (redeemer tag 0 + field-0
+; preimage bytes + sha256_eq against the htlc_datum/4 hashlock) at
+; default and -O1 through pinned pluc, with the enrolled FC06
+; dispatch claim leg as the twin.
+(test
+ (name test_locked_claim_preimage)
+ (modules test_locked_claim_preimage)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; LD-D3 (lane 91): det/semidet user predicates with clauses that can
+; both succeed are located refusals (CLOG-E3077); disjoint heads and
+; multi/nondet overlap stay accepted.
+(test
+ (name test_locked_determinism)
+ (modules test_locked_determinism)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G6 (lane 91): locked `Left = Right` equality goals (bytes, integer,
+; Data-carried bytes) at default and -O1 through pinned pluc, with the
+; shipped FC02 port and the enrolled FC06 dispatch as older-route twins
+; and refusal cells. The FC02 port path resolves from the project root,
+; as in test_locked_redeemer.
+(test
+ (name test_locked_equal)
+ (modules test_locked_equal)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; G7 (lane 91): program-level `:- primitive` wirings at default and -O1
+; through pinned pluc, with the shipped FC02 port as the older-route
+; twin and refusal cells. The FC02 port path resolves from the project
+; root, as in test_locked_redeemer.
+(test
+ (name test_locked_user_primitive)
+ (modules test_locked_user_primitive)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; GEN-10: typed Cardano purpose atom and user-named Constr dispatch.
 (test
  (name test_gen10_context_purpose)
@@ -523,32 +658,33 @@
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.cardalog cabol.backend cabol.kernel ounit2)
+; The shipped FC03 and FC04 port.clog files are locked modules since the
+; FAM-1 rewrite; the FC03/FC04 cells pin the byte-identical pre-rewrite
+; programs (inlined in the test) on the older public routes until
+; parity. CARDALOG_FC03_PORT still overrides the source for ad-hoc runs.
  (deps
-  ../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
   ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog
   ../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md)
  (action
-  (setenv CARDALOG_FC03_PORT
-    %{dep:../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog}
-   (setenv CARDALOG_FC04_PORT
-     %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
-     (setenv CARDALOG_FC04_STATUS
-       %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md}
-      (setenv OUNIT_RUNNER sequential
-       (run %{test})))))))
+  (setenv CARDALOG_FC04_PORT
+    %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
+    (setenv CARDALOG_FC04_STATUS
+      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))
 
 ; FC07: canonical parser ownership and exact relational datum shape.
+; The shipped port.clog is a locked module since the FAM-1 rewrite; the test
+; pins the byte-identical pre-rewrite m8 program (inlined in the test) on the
+; older canonical route until parity. CARDALOG_FC07_PORT still overrides the
+; source for ad-hoc runs.
 (test
  (name test_fc07_route_arity)
  (modules test_fc07_route_arity)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
- (deps
-  ../../examples/family/contracts/FC07-gift-simple/cardalog/port.clog)
  (action
-  (setenv CARDALOG_FC07_PORT
-   %{dep:../../examples/family/contracts/FC07-gift-simple/cardalog/port.clog}
-   (setenv OUNIT_RUNNER sequential
-    (run %{test})))))
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 ; Shared census-derived installed public-profile test driver.
 (library
@@ -637,6 +773,15 @@
        ../../test/family/locked_fc01/family_vesting_claim.clog)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
+; Lane 94 (2026-11-14): the locked Count fold counts exactly the distinct
+; satisfying bindings of its body — value cells per shape (default, -O1),
+; the FC03 2-of-3 mirror, and the shared sum-fold fix.
+(test
+ (name test_locked_count_distinct)
+ (modules test_locked_count_distinct)
+ (libraries cabol.cardalog cabol.backend cabol.common unix ounit2 str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; R4-P1 lane L (residual-closure 2026-10-05): the CLG-28 cardalog parameter
 ; spelling on the SUB-PARAM-1 seam — value-level applied-instance evidence
 ; through Surface.compile + Eval_reference, located BE-PARAM-* refusals
@@ -649,6 +794,25 @@
  (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common ounit2 zarith)
  (deps (glob_files ../golden/params/*))
  (package cabol))
+
+; Lane 91 r9: `:- param(name/1).` compiles on the locked route — check
+; admission and located refusals, the declared-unvalued AUDIT form, and
+; value-level applied-instance verdicts through the pinned pluc at
+; default and -O1.
+(test
+ (name test_locked_params)
+ (modules test_locked_params)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; Lane 91 r9b (R2-B2): every tracked CardaLog source's artifact at
+; default and -O1 loads in the pinned evaluator — depth-guard unit
+; pins, the two repro programs, and the family-wide sweep.
+(test
+ (name test_pluc_roundtrip)
+ (modules test_pluc_roundtrip)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
 ; EP-F1 M1: the standard library — embedded texts, schema parsing,
 ; resolution, and the shipped declarations.
@@ -693,6 +857,13 @@
  (name test_locked_m4)
  (modules test_locked_m4)
  (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; Lane 94 r10 (ADDENDUM 6(5)): the CardaLog range-restriction checker
+; diagnostic — CLOG-E3103 naming the unbound head variable and clause.
+(test
+ (name test_locked_range)
+ (modules test_locked_range)
+ (libraries cabol.cardalog cabol.common ounit2)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 ; EP-F1 follow-up: the purpose matrix of the locked surface.
 (test
@@ -757,9 +928,6 @@
  (libraries cabol.cardalog cabol.backend cabol.common ounit2)
  (deps ../../test/family/locked_fc01/family_vesting_claim.clog
        fixtures/lc2_bounded_auth.clog
-       ../../examples/cardalog/shared_valid_from.clog
-       ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog
-       ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
        ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
  (package cabol)
  (action
@@ -842,7 +1010,7 @@
 (test
  (name test_fc01_context_order)
  (modules test_fc01_context_order)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -854,7 +1022,7 @@
 (test
  (name test_user_data)
  (modules test_user_data)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -876,12 +1044,15 @@
 
 ; Lane 61: ledger-shape payload regressions (value level, real pluc).
 ; Lane 67: locked-unused TxInfo envelope regressions share this suite.
+; The shipped FC05 dispatch.clog is a locked module since the FAM-1 rewrite;
+; the suite pins the byte-identical pre-rewrite Horn program (inlined in the
+; test) on the older public route until parity. CARDALOG_FC05_DISPATCH still
+; overrides the source for ad-hoc runs.
 (test
  (name test_ledgershape_payload)
  (modules test_ledgershape_payload)
  (libraries cabol.cardalog cabol.backend cabol.common unix ounit2)
- (deps ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
-       ../../test/family/ledgershape/cardalog-unused-spending.clog
+ (deps ../../test/family/ledgershape/cardalog-unused-spending.clog
        ../../test/family/ledgershape/cardalog-unused-minting.clog
        ../../test/family/ledgershape/cardalog-unused-rewarding.clog
        ../../test/family/ledgershape/cardalog-unused-certifying.clog
@@ -889,7 +1060,5 @@
        ../../test/family/ledgershape/cardalog-unused-proposing.clog)
  (package cabol)
  (action
-  (setenv CARDALOG_FC05_DISPATCH
-    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
-   (setenv OUNIT_RUNNER sequential
-    (run %{test})))))
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

@@ -2612,6 +2612,141 @@ let resolve_vector_mode ~refuse ?residual_mode
           span = mode_conflict_span line;
           message = mode_conflict_message ~declared:declared_mode ~line ~requested:mode }
 
+(* FAM-1 PARITY GATE (lane 90 r6, flipped r19): parity held at r18 — every
+   tracked non-lode Karda source is on the locked surface — so the
+   retirement is now ARMED: KARD-SURFACE-RETIRED fires on every retired
+   route at once, and retired routes never produce an artifact.
+   This stays a process-global [ref] (rather than a constant or a per-call
+   flag) so the parity flip is exactly one line — the default below — with
+   no call-site or signature churn. No test or installed client may set it
+   at runtime (flipping it per-process would change what every other caller
+   in the process compiles). Tests pin both states against this one switch:
+   with the default [false] they assert the older-route BASE behaviour;
+   with the default [true] they assert the KARD-SURFACE-RETIRED
+   diagnostic. *)
+let retirement_enabled = ref true
+
+(** FAM-1 retirement: the locked module form is the one forward surface.
+    Narrowing, constr-case, script-argument, vector and canonical routes
+    (including [purpose:] headers) are retired: they never produce an
+    artifact. {!retired_surface_error} recognizes each retired shape in the
+    old dispatch order and reports the located KARD-SURFACE-RETIRED
+    diagnostic naming the forward form with rewrite guidance; a source
+    matching no retired shape is not the locked module form either and
+    reports the generic guidance. The old splitters stay as recognition
+    readers only. *)
+let retired_code = "KARD-SURFACE-RETIRED"
+
+let retired_line_span (line : int) : Syntax.span =
+  { Syntax.start_pos = { line; column = 1 }; end_pos = { line; column = 1 } }
+
+let locked_forward_guidance =
+  "Karda's one forward surface is the locked module form: an imports: \
+   header (imports:`PlutusV3 plus the datum module), a policy lambda over \
+   checked values ({[tx;datum]}), the purpose combinator for the script's \
+   purpose (PlutusV3.spendingValidator / mintingValidator / \
+   certifyingValidator / rewardingValidator / votingValidator / \
+   proposingValidator, or validator / anyValidator), and a \
+   PlutusV3.exportValidator entry. The locked FC01 fixture \
+   (test/family/locked_fc01/family_vesting_claim.karda) shows the shape. \
+   Rewrite the policy on the locked surface, keeping the accept/reject \
+   verdicts; a payment key hash spells 0x followed by 56 hex characters \
+   (FAM-2)."
+
+let retired_surface_error (src : string) : Typed.error =
+  let generic span =
+    { Typed.code = retired_code; span;
+      message =
+        "this source is not the locked module form. " ^ locked_forward_guidance
+    }
+  in
+  match Narrowing.split src with
+  | Error error ->
+      { error with Typed.code = retired_code;
+        message =
+          Printf.sprintf
+            "this source opens with the retired narrowing surface, and its \
+             header is malformed (%s). %s" error.Typed.message
+            locked_forward_guidance }
+  | Ok (Some split) ->
+      let span = retired_line_span split.Narrowing.first_line in
+      if Constr_case.owns split then
+        { Typed.code = retired_code; span;
+          message =
+            "this source uses the retired constr-case surface (the plutus: \
+             header with on Claim:/on Mint: legs). " ^ locked_forward_guidance
+        }
+      else
+        { Typed.code = retired_code; span;
+          message =
+            "this source uses the retired narrowing surface (argument \
+             declaration with narrowing lines). " ^ locked_forward_guidance }
+  | Ok None -> (
+      match Script_argument.split src with
+      | Error error ->
+          { error with Typed.code = retired_code;
+            message =
+              Printf.sprintf
+                "this source opens with the retired script-argument \
+                 surface, and its header is malformed (%s). %s"
+                error.Typed.message locked_forward_guidance }
+      | Ok (Some split) ->
+          { Typed.code = retired_code;
+            span = retired_line_span split.Script_argument.first_line;
+            message =
+              "this source uses the retired script-argument surface (one \
+               declared argument with paths from it). " ^ locked_forward_guidance
+          }
+      | Ok None -> (
+          match Syntax.parse src with
+          | Ok program -> (
+              match Syntax.declared_purpose program with
+              | Some (purpose, span) ->
+                  let combinator =
+                    match purpose with
+                    | Cabol_kernel.Script_context.Spending ->
+                        "PlutusV3.spendingValidator"
+                    | Cabol_kernel.Script_context.Minting ->
+                        "PlutusV3.mintingValidator"
+                    | Cabol_kernel.Script_context.Rewarding ->
+                        "PlutusV3.rewardingValidator"
+                    | Cabol_kernel.Script_context.Certifying ->
+                        "PlutusV3.certifyingValidator"
+                    | Cabol_kernel.Script_context.Voting ->
+                        "PlutusV3.votingValidator"
+                    | Cabol_kernel.Script_context.Proposing ->
+                        "PlutusV3.proposingValidator"
+                  in
+                  { Typed.code = retired_code; span;
+                    message =
+                      Printf.sprintf
+                        "the purpose: header is retired: purpose comes from \
+                         the combinator, not a header line — this policy's \
+                         purpose selects %s. %s" combinator
+                        locked_forward_guidance }
+              | None -> (
+                  match program with
+                  | [] -> generic (retired_line_span 1)
+                  | first :: _ ->
+                      { Typed.code = retired_code; span = first.Syntax.span;
+                        message =
+                          "this source uses the retired canonical array \
+                           route (bindings, projections, reductions, \
+                           require guards). " ^ locked_forward_guidance }))
+          | Error _ -> (
+              match
+                List.find_opt
+                  (fun (vl : vector_line) -> is_vector_candidate_line vl.text)
+                  (vector_noncomment_lines_numbered src)
+              with
+              | Some vl ->
+                  { Typed.code = retired_code;
+                    span = retired_line_span vl.lineno;
+                    message =
+                      "this source uses the retired residual-vector route \
+                       (datalog-style legs). " ^ locked_forward_guidance }
+              | None -> generic (retired_line_span 1))))
+
 (** Installed-API contract (gate r88): the legacy [Invalid_argument] strings on
     the public routes keep their exact historical rendering with no filename
     prefix. Filenames travel in the structured diagnostics
@@ -2623,6 +2758,26 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
     ?(located_diagnostics = false) ?output_file
     ?(params_sidecar : (string * string) option) ?program (src : string) :
     Compile.compile_outcome =
+  (if !retirement_enabled then (
+    (* FAM-1 retirement: the headerless canonical/vector routes are retired
+       — they never produce an artifact. (Locked sources never reach this
+       entry: both internal callers gate on ownership first.) *)
+    ignore
+      ( requested_optimization,
+        name,
+        path,
+        fc01_specialization,
+        fc05_specialization,
+        residual_mode,
+        route_control,
+        located_diagnostics,
+        output_file,
+        params_sidecar,
+        program );
+    if located_diagnostics then
+      raise_typed ~origin:Diagnostic.Parser (retired_surface_error src)
+    else refuse (retired_surface_error src))
+  else ());
   let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   let core_spec_fc01 (specialization : Fc01_live.specialization) :
       Fc01_live_core.specialization =
@@ -3518,6 +3673,12 @@ let compile_body ?requested_optimization ?(name = "Karda-surface-residual")
   if (not expected) && Locked_surface.owns src then
     Locked_surface.compile_with ?requested_optimization ?output_file ~path
       ~check_policy src
+  else if !retirement_enabled then
+    (* FAM-1 retirement: the locked module form owns the one forward route
+       (the gate is per-form and comment-aware); narrowing, constr-case,
+       script-argument, vector and canonical routes (including purpose:
+       headers) are retired — they never produce an artifact. *)
+    refuse (retired_surface_error src)
   else
   match Narrowing.split src with
   | Error error -> refuse error
@@ -3755,6 +3916,10 @@ let compile_located_common ?requested_optimization ?(name = "Karda-surface-resid
     if Locked_surface.owns src then
       Locked_surface.compile_with ?requested_optimization ?output_file ~path
         ~check_policy src
+    else if !retirement_enabled then
+      (* FAM-1 retirement (see [compile_body]): every non-locked route
+         reports KARD-SURFACE-RETIRED. *)
+      raise_typed ~origin:Diagnostic.Parser (retired_surface_error src)
     else
     match Narrowing_impl.split_structured src with
     | Some located_split ->

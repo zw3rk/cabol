@@ -188,26 +188,43 @@ open Locked_ast
 
 let rec calls_of (e : expr) acc =
   match e with
-  | EBool _ | EInt _ | EStr _ | EName _ | EMintAsset _ | EMintCountAt _
+  | EBool _ | EInt _ | EStr _ | EHash _ | EName _ | EMintAsset _
+  | EMintCountAt _
   | EMintCount _ | ETypeRef _ ->
       acc
   | EKey (s, _, _) | EIndex (s, _, _) | EReduce (_, s, _) -> calls_of s acc
   | EIn (a, b, _) | ECmp (_, a, b, _) | EAnd (a, b, _) | EOr (a, b, _)
-  | EAdd (a, b, _) ->
+  | EAdd (a, b, _) | EMul (a, b, _) ->
       calls_of b (calls_of a acc)
   | EByteView (_, args, _) ->
       List.fold_left (fun acc e -> calls_of e acc) acc args
   | ECall (name, args, _) | EProj (name, args, _) ->
       List.fold_left (fun acc e -> calls_of e acc) (name :: acc) args
+  | EPaidTo (key, _) | ECast (_, key, _) ->
+      calls_of key acc
+  | EList (elems, _) ->
+      List.fold_left (fun acc e -> calls_of e acc) acc elems
+  | EWhere (list, mask, _) ->
+      calls_of mask (calls_of list acc)
+
+let rec calls_of_stmt (stmt : Locked_ast.stmt) acc =
+  match stmt with
+  | Locked_ast.SRequire (_, e, _) | Locked_ast.SExpr (e, _)
+  | Locked_ast.SBind (_, e, _) ->
+      calls_of e acc
+  | Locked_ast.SConstrDecl _ -> acc
+  | Locked_ast.SOn { on_scrut = (scrut, _); on_arms; _ } ->
+      List.fold_left
+        (fun acc (_, stmts, _) ->
+          List.fold_left
+            (fun acc (stmt, _) -> calls_of_stmt stmt acc)
+            acc stmts)
+        (calls_of scrut acc) on_arms
 
 let calls_of_lambda (lam : Locked_ast.lambda) =
   let from_body =
     List.fold_left
-      (fun acc (stmt, _) ->
-        match stmt with
-        | Locked_ast.SRequire (_, e, _) | Locked_ast.SExpr (e, _)
-        | Locked_ast.SBind (_, e, _) ->
-            calls_of e acc)
+      (fun acc (stmt, _) -> calls_of_stmt stmt acc)
       [] lam.lbody
   in
   match lam.lfinal with
@@ -233,7 +250,9 @@ let library_primitives () =
               (fun (stmt, _) ->
                 match stmt with
                 | Locked_ast.SBind (name, _, _) -> Some name
-                | Locked_ast.SRequire _ | Locked_ast.SExpr _ -> None)
+                | Locked_ast.SRequire _ | Locked_ast.SExpr _
+                | Locked_ast.SConstrDecl _ | Locked_ast.SOn _ ->
+                    None)
               lam.lbody
         in
         List.fold_left

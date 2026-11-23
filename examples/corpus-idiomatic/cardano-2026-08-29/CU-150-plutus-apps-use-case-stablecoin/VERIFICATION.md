@@ -24,6 +24,8 @@
   `require Datum.x >= 0` requirements removed, legs recorded fail-open; CU-153: reserved-word
   constructor `Add` renamed `AddLiquidity`, wire tag unchanged). Controller re-gated: exit 0 parsed-clean.
   Recorded here and in the coverage row; senior reviewers re-review the final bytes.
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-150: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
 
 ## adabasic
 

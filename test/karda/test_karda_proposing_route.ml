@@ -277,12 +277,13 @@ let proposer_source =
     ()
 
 let malformed_field_source =
-  (* beneficiary is a declared PubKeyHash. The source comparison
-     typechecks. A constructor in that field is malformed and the cast
-     rejects with the error term, before the comparison. *)
+  (* beneficiary is a declared PubKeyHash. The 0x source comparison
+     typechecks (FAM-2: the 56-hex string no longer denotes a key). A
+     constructor in that field is malformed and the cast rejects with
+     the error term, before the comparison. *)
   proposing_source ~policy_name:"fieldCheck"
     ~body:(Printf.sprintf
-             "  require[\"unreachable\";proposal`beneficiary=\"%s\"];\n  1b\n"
+             "  require[\"unreachable\";proposal`beneficiary=0x%s];\n  1b\n"
              pkh_a)
     ()
 
@@ -414,10 +415,10 @@ let test_diag_double_purpose_combinator _ =
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
 let test_diag_cross_unit_ordering _ =
-  (* the return-address declared field is bytes: ordering against an
-     integer refuses (the like-units law) *)
+  (* the return-address declared PubKeyHash field never orders against
+     an integer (the like-units law names the key type under FAM-2) *)
   assert_refusal_at ~label:"diag-prop-cross-order" ~code:"KARD-E2823" ~line:4
-    ~contains:"this comparison joins bytes with Integer"
+    ~contains:"this comparison joins a payment key hash (PubKeyHash) with Integer"
     (proposing_source ~body:"  require[\"x\";proposal`owner>=5];\n  1b\n" ())
 
 (* ------------------------------------------------------------------ *)

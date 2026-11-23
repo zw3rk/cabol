@@ -54,6 +54,7 @@ let token_description (tok : Syntax.token) =
   | Question -> "`?`"
   | Greater_equal_token -> "`>=`"
   | Less_equal_token -> "`<=`"
+  | Equals_token -> "`=`"
   | Eof -> "end of input"
 
 let point_line_column (span : Syntax.span) =
@@ -104,9 +105,21 @@ type not_goal = {
   span : Syntax.span;
 }
 
+(* G6 (lane 91): the equality goal `Left = Right` tests (or binds)
+   bytes, integers, and Data-carried bytes. Operands are variables or
+   string/integer literals; atoms defer to the lowerer (E3103, as in
+   G5); compounds refuse here (CLG-04: bind the field to a variable
+   first). *)
+type equal_goal = {
+  left : Syntax.term Syntax.located;
+  operator : Syntax.span;
+  right : Syntax.term Syntax.located;
+}
+
 type goal =
   | G_call of Syntax.atom Syntax.located
   | G_compare of comparison_goal
+  | G_equal of equal_goal
   | G_aggregate of aggregate_goal
   | G_not of not_goal
 
@@ -368,34 +381,55 @@ let parse_goal st =
       else G_call atom
   | _ -> (
       let left = parse_term st in
-      match left.node with
-      | Variable _ | Integer_literal _ ->
-          let operator_tok = peek st in
-          if not (is_comparison_operator operator_tok.kind) then
+      (* G6 (lane 91): `Left = Right` parses before the comparison
+         operators; string literals may lead. Anything but a variable
+         or a string/integer literal (atoms included) refuses on the
+         spot: compounds and key literals cannot be tested here. *)
+      if (peek st).kind = Syntax.Equals_token then
+        match left.node with
+        | Variable _ | Integer_literal _ | String_literal _ | Atom _ ->
+            let operator_tok = advance st in
+            let right = parse_term st in
+            (match right.node with
+             | Variable _ | Integer_literal _ | String_literal _ | Atom _ ->
+                 G_equal { left; operator = operator_tok.span; right }
+             | _ ->
+                 raise
+                   (failure st right.span
+                      "locked-surface equality takes variable or string/integer literal operands; bind a compound term's field to a variable first (G6: no compound operands, CLG-04)"))
+        | _ ->
             raise
-              (failure st operator_tok.span
-                 (Printf.sprintf "expected a comparison operator (`>=`, `>`, or `<=`), found %s"
-                    (token_description operator_tok)));
-          ignore (advance st);
-          let op =
-            match operator_tok.kind with
-            | Syntax.Greater_equal_token -> `Ge
-            | Syntax.Greater -> `Gt
-            | Syntax.Less_equal_token -> `Le
-            | _ -> assert false
-          in
-          let right = parse_term st in
-          (match right.node with
-           | Variable _ | Integer_literal _ ->
-               G_compare { left; operator = operator_tok.span; op; right }
-           | _ ->
-               raise
-                 (failure st right.span
-                    "locked-surface comparisons take variable or integer operands"))
-      | _ ->
-          raise
-            (failure st left.span
-               "locked-surface goals are relation calls or variable/integer comparisons; found a compound term in operand position"))
+              (failure st left.span
+                 "locked-surface equality takes variable or string/integer literal operands; found a compound term in operand position (G6: no compound operands, CLG-04)")
+      else
+        match left.node with
+        | Variable _ | Integer_literal _ ->
+            let operator_tok = peek st in
+            if not (is_comparison_operator operator_tok.kind) then
+              raise
+                (failure st operator_tok.span
+                   (Printf.sprintf "expected a comparison operator (`>=`, `>`, or `<=`), found %s"
+                      (token_description operator_tok)));
+            ignore (advance st);
+            let op =
+              match operator_tok.kind with
+              | Syntax.Greater_equal_token -> `Ge
+              | Syntax.Greater -> `Gt
+              | Syntax.Less_equal_token -> `Le
+              | _ -> assert false
+            in
+            let right = parse_term st in
+            (match right.node with
+             | Variable _ | Integer_literal _ ->
+                 G_compare { left; operator = operator_tok.span; op; right }
+             | _ ->
+                 raise
+                   (failure st right.span
+                      "locked-surface comparisons take variable or integer operands"))
+        | _ ->
+            raise
+              (failure st left.span
+                 "locked-surface goals are relation calls or variable/integer comparisons; found a compound term in operand position"))
 
 let parse_goals st =
   let open Syntax in

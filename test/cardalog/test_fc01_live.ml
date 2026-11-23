@@ -67,7 +67,7 @@ let test_source_round_trip_and_reference _ =
            | Some row ->
                assert_equal
                  [ Cabol_cardalog.Fact_catalog.Named
-                     { type_name = "payment_key_hash"; atom = "ben" };
+                     { type_name = "payment_key_hash"; atom = Plan.beneficiary_key };
                    Cabol_cardalog.Fact_catalog.Integer (Z.of_int amount) ]
                  row.values;
                assert_equal ~printer:Z.to_string fixture_index
@@ -223,7 +223,7 @@ let test_forged_candidate_matrix _ =
    with
    | Ok () -> assert_failure "forged filename was accepted"
    | Error error -> assert_equal plan.spans.finish error.span);
-  assert_equal "ben" (get_plan ()).beneficiary
+  assert_equal Plan.beneficiary_key (get_plan ()).beneficiary
 
 let data_i n = U.I (Z.of_int n)
 let data_list values = U.DataList values
@@ -263,7 +263,7 @@ let output address lovelace =
 
 let positive_context () =
   context
-    ~outputs:[ output "other" 9; output "ben" 2; output "ben" 3 ] ~lower:100
+    ~outputs:[ output "other" 9; output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] ~lower:100
 
 let artifact compiled =
   Cps.artifacts compiled
@@ -530,12 +530,12 @@ let test_same_artifact_live_matrix _ =
   let artifacts = artifact compiled in
   let cases =
     [ ("positive", positive_context (), true);
-      ( "underpayment", context ~outputs:[ output "ben" 2; output "ben" 2 ] ~lower:100,
+      ( "underpayment", context ~outputs:[ output Plan.beneficiary_key 2; output Plan.beneficiary_key 2 ] ~lower:100,
         false );
       ("wrong recipient", context ~outputs:[ output "other" 9 ] ~lower:100, false);
       ( "early validity",
         context
-          ~outputs:[ output "other" 9; output "ben" 2; output "ben" 3 ] ~lower:99,
+          ~outputs:[ output "other" 9; output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ] ~lower:99,
         false );
       ( "wrong validity-range tag",
         wrong_validity_tag (positive_context ()), false );
@@ -543,7 +543,7 @@ let test_same_artifact_live_matrix _ =
         context
           ~outputs:
             [ output "pad" 0; output "pad" 0; output "pad" 0; output "pad" 0;
-              output "pad" 0; output "other" 9; output "ben" 2; output "ben" 3 ]
+              output "pad" 0; output "other" 9; output Plan.beneficiary_key 2; output Plan.beneficiary_key 3 ]
           ~lower:100,
         true );
       (* Limit removal, 2026-10-14: the paid walk reads the whole output
@@ -553,15 +553,15 @@ let test_same_artifact_live_matrix _ =
         context
           ~outputs:
             [ output "pad" 0; output "pad" 0; output "pad" 0; output "pad" 0;
-              output "pad" 0; output "pad" 0; output "other" 9; output "ben" 2;
-              output "ben" 3 ]
+              output "pad" 0; output "pad" 0; output "other" 9; output Plan.beneficiary_key 2;
+              output Plan.beneficiary_key 3 ]
           ~lower:100,
         true );
       ( "ninth output malformed",
         context
           ~outputs:
-            [ output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
-              output "ben" 1; output "ben" 1; output "ben" 1; output "ben" 1;
+            [ output Plan.beneficiary_key 1; output Plan.beneficiary_key 1; output Plan.beneficiary_key 1; output Plan.beneficiary_key 1;
+              output Plan.beneficiary_key 1; output Plan.beneficiary_key 1; output Plan.beneficiary_key 1; output Plan.beneficiary_key 1;
               U.I Z.zero ] ~lower:100,
         false ) ]
   in
@@ -584,13 +584,13 @@ let test_same_artifact_live_matrix _ =
 let test_compiled_association_is_opaque _ =
   let compiled = get_compiled () in
   let associated_plan = Cps.plan compiled in
-  assert_equal "ben" associated_plan.beneficiary;
+  assert_equal Plan.beneficiary_key associated_plan.beneficiary;
   let forged_plan = { associated_plan with beneficiary = "attacker" } in
   assert_c4i_error "forged associated plan" (Plan.validate forged_plan);
   (match Cps.compile forged_plan with
    | Ok _ -> assert_failure "forged plan unexpectedly produced a compiled artifact"
    | Error _ -> ());
-  assert_equal "ben" (Cps.plan compiled).beneficiary;
+  assert_equal Plan.beneficiary_key (Cps.plan compiled).beneficiary;
   assert_bool "compiled artifact remains associated with its own plan"
     (E.is_unit_success (Cps.evaluate compiled (positive_context ())))
 

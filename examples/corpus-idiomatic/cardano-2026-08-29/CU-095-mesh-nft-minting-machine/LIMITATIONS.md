@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: 1) Nullary WHEN CONSTR n () binds: attested
 - Parse gate (`dune exec pascard -- parse <file>`) not run - forbidden by the work order; artifact uses route-register shell 2 (PAS-17) and is expected to parse; controller verifies.
 
 Lane uncertainties for the reviewer: vodka helper bodies (only_minted_token, check_policy_only_burn, inputs_with_policy, convert_int_to_bytes; sidan-lab/vodka 0.1.1-beta per the workspace aiken.lock) are not vendored in the corpus tree, so their semantics are pinned from the source file's own seven success/fail tests, not the helper sources: whole-mint scoping of only_minted_token rests on fail_mint_with_mix (plutus_nft.ak:89-111, a second mint under the oracle policy fails); check_policy_only_burn's own-policy-only-negative reading rests on success_burn_with_other_minting vs fail_burn_with_mix (:125-160). convert_int_to_bytes's exact encoding is pinned only by success_mint (count 0 <-> name "collection (0)") and is immaterial since the name leg is a recorded gap. Parse gate not run - the work order forbids parsers/builds; the controller verifies (shell-2 route-register artifacts are expected to parse per the style guide's parse-gate note).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-5.json CU-095 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
 
 ## adabasic
 
@@ -62,6 +63,12 @@ Lane uncertainties for the reviewer: Helper bodies (inputs_with_policy, only_min
 - Syntax check not run (ask forbids parsers/compilers; controller verifies); artifact is all-comment so A6 accepted-pending-route applies trivially
 
 Lane uncertainties for the reviewer: Helper sources are absent from the corpus snapshot (the plutus-nft aiken-workspace carries only validators/; mocktail is in the sidan-lab/vodka 0.1.1-beta aiken.lock pin), so helper semantics are pinned from call sites and the seven tests, not implementations: only_minted_token is read as whole-mint-value equality (exactly one token, quantity 1) because fail_mint_with_mix rejects a second policy's mint; check_policy_only_burn as 'no positive quantity under the policy' — whether it also requires at least one burn entry is unpinned; convert_int_to_bytes is pinned only at count 0 (renders '0'). Syntax check not run: the ask forbids parsers/compilers (controller verifies); the style guide's verification note places locked-form artifacts on A6 accepted-pending-route regardless.
+
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-095-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired). The RMint arm is stated as code up to the derived-name slot: `karda check` exits 1 with the located `KARD-E2801 line 132 ... expected the token name string in the mint view` (the computed collection_name ++ decimal-count name; the recorded-gap note's doubly-named refusal). The recorded gap stays a gap; nothing is fabricated.
+- Redeemer dispatch is stated as code (constrTag[ctx`redeemer] = 0/1; checks green in shape). The oracle-input scan shape, the name derivation (concat spellable; the count-to-decimal encode direction bytes[`fromint] refuses KARD-E2801 per the recorded note) and the whole-mint singleton census ride in code behind the refusal. Not stated in code: the oracle inline-datum read and OracleDatum decode (no OracleDatum module imported; datum views unsanctioned) and the RBurn only-burn check (needs name enumeration plus per-row negativity); both are contract prose.
+- collection_name and oracle_nft are deployment parameters (identity/bytes values unsanctioned in source AND sidecar, KRD-12/SUB-PARAM-1); no literals pinned.
 
 ## cardalog
 

@@ -91,12 +91,24 @@ type scope = {
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
      user helpers never consult it. *)
   libraries : ((string * int) * T.clause list) list;
+  (* R4-P1 (CLG-28, lane 91 r9): declared deployment facts, in
+     declaration order. A binder of the same name rides the program's
+     leading parameters ([Locked_lower] establishes them); a [K_param]
+     goal reads its binder here. *)
+  params : string list;
+  (* G7 (lane 91): program-level `:- primitive` wirings ((name, arity),
+     builtin name), resolved through Locked_primitive at the call site.
+     User-wired calls lower through these before the library
+     primitive table. *)
+  user_primitives : ((string * int) * string) list;
   filename : string;
   (* Constructor fields of a variable already decoded on this success
-     path, keyed by variable, tag, and arity. The entry exists only
-     while that success continuation is generated, so a later match of
-     the same value reuses the fields and a sibling alternative does not. *)
-  decoded : (string * int * int, C.term list) Hashtbl.t;
+     path, keyed by variable, tag, arity, and walked prefix. The entry
+     exists only while that success continuation is generated, so a
+     later match of the same value reuses the fields and a sibling
+     alternative does not. The walked prefix is part of the key: a
+     prefix walk binds fewer fields than a full one. *)
+  decoded : (string * int * int * int * string, C.term list) Hashtbl.t;
   (* Lane 77r5, narrowed lane 77r6 (review r5 B1): context variables
      whose ScriptInfo field is Constr-kind proven on this success path,
      keyed by CPS variable name. An entry is added when Bool-mode
@@ -193,17 +205,25 @@ let true_term (span : Builder.span) = Builder.bool span true
    keeps that equality, so an ordinary later miss still returns every
    row already counted. [with_fail] is the only override: the validity
    endpoint fold points a well-formed miss at the next clause. A
-   malformed closure is an error term and does not take that miss. *)
+   malformed closure is an error term and does not take that miss.
+   A count fold whose leaf never reads the rowkey (the integer counter
+   and the emptiness counter: no identity, no membership test) sets
+   [no_rowkey]: the walks thread the rowkey through untouched instead
+   of consing row identities onto it, and the fold entry needs no
+   rowkey value. A sum fold over a marker leaf takes the same path:
+   the plain cons-list leaf drops the rowkey. *)
 type mode =
   | Bool
   | Fold of {
       acc : C.term;
       value : string;
       fail : C.term;
+      no_rowkey : bool;
     }
   | Count of {
       acc : C.term;
       fail : C.term;
+      no_rowkey : bool;
     }
 
 let fail_term mode (span : Builder.span) =
@@ -221,8 +241,9 @@ let acc_of_mode loc mode =
 let with_acc loc mode acc =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { value; _ } -> Ok (Fold { acc; value; fail = acc })
-  | Count _ -> Ok (Count { acc; fail = acc })
+  | Fold { value; no_rowkey; _ } ->
+      Ok (Fold { acc; value; fail = acc; no_rowkey })
+  | Count count -> Ok (Count { count with acc; fail = acc })
 
 let with_fail mode fail =
   match mode with
@@ -824,12 +845,62 @@ let constr_skips scope mode type_head =
    [unConstrData], and the field list is tested for its end before
    every head or tail. A mismatch is the mode's failure. Ledger-built
    Data in a fold keeps the historic unwrap. *)
+(* A constructor pattern binds only a prefix of the fields when the
+   trailing fields are all ignored ([T.P_ignore] or a wildcard
+   variable): walking them would emit dead lets for values nothing
+   reads. [walk_arity] is that needed prefix; [arity] stays the
+   declared width for the tag/arity checks and the cache key's shape
+   part. The skip-arity ([project]) path is the only consumer: the
+   arity-checking ([take]) path still walks the full width. *)
 let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
-    (span : Builder.span) ~scrutinee ~index ~arity k =
+    (span : Builder.span) ~scrutinee ~index ~arity ?(walk_arity = arity)
+    ?(read_mask : bool list option = None) k =
   let fail = fail_term mode span in
+  (* F5/F6: on the skip-arity walk ([project], ledger shapes with
+     ledger-context off) positions nothing observes skip the head
+     projection, leaving a unit dummy in its place; the last level
+     also skips its (dead) tail. Sound exactly there: [skip_arity]
+     implies checks off, so the only readers are the pattern itself
+     ([P_ignore]/`_` never reference their term; literals, variables
+     and nested patterns read) and same-mask cache reuse. Record and
+     si-slot kind checks read ignored positions, but only when checks
+     are on, so they cannot fire on a skip walk; the mask predicate
+     still lists them so a future caller cannot silently widen it.
+     The tail projection stays as the emptiness guard: a headList
+     failure and the remaining guard fail on exactly the same inputs
+     (the empty list), so verdicts are unchanged. The arity-checking
+     walk ([take]) and the fold walk always bind every head: their
+     readers include checks-time gates outside the pattern. The mask
+     joins the cache
+     key: different read sets over one variable need different
+     bindings. *)
+  let eff_mask len =
+    match read_mask with
+    | None -> List.init len (fun _ -> true)
+    | Some m ->
+        List.init len (fun i ->
+            match List.nth_opt m i with Some b -> b | None -> true)
+  in
+  (* Only a skip-arity walk with an unread position binds a dummy;
+     take/fold walks always bind every head. Splitting the cache key
+     any wider needlessly duplicates shared walks (on pipelines
+     without CSE the duplicates nest past the flat-encoder limit), so
+     a full mask shares the unmasked key. *)
+  let mask_bits =
+    let m = eff_mask (max arity walk_arity) in
+    let partial =
+      match mode with
+      | Bool ->
+          let _, _, skip_arity_here = constr_skips scope mode type_head in
+          skip_arity_here && List.exists (fun b -> not b) m
+      | Fold _ | Count _ -> false
+    in
+    if not partial then ""
+    else String.init (List.length m) (fun i -> if List.nth m i then '1' else '0')
+  in
   let cache_key =
     match (mode, term_var scrutinee) with
-    | Bool, Some name -> Some (name, index, arity)
+    | Bool, Some name -> Some (name, index, arity, walk_arity, mask_bits)
     | Bool, None | Fold _, _ | Count _, _ -> None
   in
   let reuse =
@@ -873,6 +944,7 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
                   in
                   Ok (Builder.if_ span tag_ok yes fail))))
   | Bool | Fold _ | Count _ ->
+      let project_mask = eff_mask walk_arity in
       let rec take n current acc =
         with_prim scope span C.PNullList [ current ] (fun is_null ->
             if n = 0 then
@@ -887,15 +959,31 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
               Ok (Builder.if_ span is_null fail longer))
       in
       let skip_kind, skip_tag, skip_arity = constr_skips scope mode type_head in
-      let rec project n current acc =
+      let rec project n current acc mask =
         if n = 0 then call_success (List.rev acc)
         else
-          with_prim scope span C.PHeadList [ current ] (fun head ->
-              with_prim scope span C.PTailList [ current ] (fun tail ->
-                  project (n - 1) tail (head :: acc)))
+          let read, rest =
+            match mask with r :: rs -> (r, rs) | [] -> (true, [])
+          in
+          (* F6: the last level's tail is dead (level 0 ignores its
+             current), so skip that prim; at an unread last level skip
+             both. Earlier tails thread the descent and stay. *)
+          if n = 1 then
+            if read then
+              with_prim scope span C.PHeadList [ current ] (fun head ->
+                  project 0 current (head :: acc) rest)
+            else project 0 current (Builder.unit span :: acc) rest
+          else if read then
+            with_prim scope span C.PHeadList [ current ] (fun head ->
+                with_prim scope span C.PTailList [ current ] (fun tail ->
+                    project (n - 1) tail (head :: acc) rest))
+          else
+            with_prim scope span C.PTailList [ current ] (fun tail ->
+                project (n - 1) tail (Builder.unit span :: acc) rest)
       in
       let fields_of current =
-        if skip_arity then project arity current [] else take arity current []
+        if skip_arity then project walk_arity current [] project_mask
+        else take arity current []
       in
       let unwrap_pair pair =
         if skip_tag then
@@ -1085,8 +1173,86 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
         | Some (file, types) -> (Some file, types)
         | None -> (None, [])
       in
+      (* Trailing ignored fields bind nothing: the skip-arity walk
+         stops at the last field the pattern reads instead of walking
+         the full width for values nothing consumes. Positions that
+         refuse ([P_atom], [P_unresolved]) still count as read so
+         their located refusal survives. *)
+      let needed_prefix =
+        let rec go i last = function
+          | [] -> last
+          | T.P_ignore :: rest | T.P_var { name = "_"; _ } :: rest ->
+              go (i + 1) last rest
+          | _ :: rest -> go (i + 1) (i + 1) rest
+        in
+        go 0 0 fields
+      in
+      let rec take_fields n acc = function
+        | [] -> List.rev acc
+        | _ when n = 0 -> List.rev acc
+        | x :: rest -> take_fields (n - 1) (x :: acc) rest
+      in
+      let prefix_fields = take_fields needed_prefix [] fields in
+      let prefix_declared = take_fields needed_prefix [] declared in
+      (* The prefix walk runs only on the skip-arity path (ledger
+         shapes with ledger-context off); the arity-checking path
+         still walks and binds the full width. *)
+      let _, _, skip_arity_here =
+        constr_skips scope mode (Some type_head)
+      in
+      let walk_arity_here =
+        if skip_arity_here then needed_prefix else List.length fields
+      in
+      let use_fields = if skip_arity_here then prefix_fields else fields in
+      let use_declared =
+        if skip_arity_here then prefix_declared else declared
+      in
+      (* F5/F6 mask predicate: the pattern is the main reader
+         ([P_ignore]/`_` never reference their term), but record
+         checks ([Check_record]) and si-slot kind checks also read
+         ignored positions, so they join the predicate. The mask
+         applies to the skip-arity walk only (checks off there, so
+         only the pattern decides); take/fold walks always bind.
+         See [decode_constr]. *)
+      let position_read field_pat field_ty =
+        let pattern_read =
+          match field_pat with
+          | T.P_ignore | T.P_var { name = "_"; _ } -> false
+          | _ -> true
+        in
+        if pattern_read then true
+        else if not (checks_ledger scope) then false
+        else
+          let is_record =
+            match boundary with
+            | Some file -> (
+                match
+                  script_info_scalar_record scope.env ~boundary:file
+                    ~type_head field_ty
+                with
+                | Check_record _ -> true
+                | Skip_record | Refuse_record _ -> false)
+            | None -> false
+          in
+          let is_si_slot =
+            match field_ty with
+            | Locked_schema.SNamed "script_info" ->
+                String.equal type_head "script_context"
+            | _ -> false
+          in
+          is_record || is_si_slot
+      in
+      let read_mask =
+        try List.map2 position_read use_fields use_declared
+        with Invalid_argument _ ->
+          List.map
+            (function
+              | T.P_ignore | T.P_var { name = "_"; _ } -> false | _ -> true)
+            use_fields
+      in
       decode_constr scope ~mode ~user_data ~type_head loc ~scrutinee ~index
-        ~arity:(List.length fields)
+        ~arity:(List.length fields) ~walk_arity:walk_arity_here
+        ~read_mask:(Some read_mask)
         (fun field_terms ->
           let rec nest bound pairs types =
             match pairs with
@@ -1224,7 +1390,9 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                         ~tag:record_tag ~kinds:record_kinds lower
                     else lower ()
           in
-          nest bound (List.combine fields field_terms) declared)
+          nest bound
+            (List.combine use_fields field_terms)
+            use_declared)
   | T.P_int { value; span } ->
       let loc = loc_of_span span in
       let* rep, width =
@@ -1389,6 +1557,273 @@ let lower_bytes_is_empty scope ?(mode = Bool) (span : Builder.span) (loc : Synta
   | _ ->
       lower_error loc
         (Printf.sprintf "cannot lower: primitive `%s/1` takes one argument" name)
+
+(* G5 (lane 91): the `sha256` builtin tests hash equality over byte
+   strings, the FC06 hashlock on the locked route. Both sides are bound
+   bytes — the older route's (`String,`In) x2 semidet — the preimage
+   hashes with SHA-256 and the digest compares equal with the same
+   core the typed route lowers (C.PSha256, then C.PEqualsByteString).
+   A mismatch is the mode's ordinary failure (fail-closed); an unbound
+   side, a non-bytes side, or any other shape is a located refusal of
+   the same kind the older route reports. *)
+let lower_sha256_eq scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let both_in_bytes =
+    match signature.Locked_core.sargs with
+    | [ (first, Locked_core.LIn); (second, Locked_core.LIn) ] ->
+        List.for_all
+          (fun typ -> rep_of_typ scope.env typ = RBytes)
+          [ first; second ]
+    | _ -> false
+  in
+  match args with
+  | [ pre_arg; digest_arg ] when both_in_bytes ->
+      let* pre_rep, pre_term = arg_term scope span loc bound pre_arg in
+      if pre_rep <> RBytes then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` hashes a byte string" name)
+      else
+        let* digest_rep, digest_term =
+          arg_term scope span loc bound digest_arg
+        in
+        if digest_rep <> RBytes then
+          lower_error loc
+            (Printf.sprintf
+               "cannot lower: `%s` compares a byte string digest" name)
+        else
+          with_prim scope span C.PSha256 [ pre_term ] (fun computed ->
+              let* then_ = k bound in
+              if_eq scope span RBytes computed digest_term ~then_
+                ~else_:(fail_term mode span))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (bytes in, bytes in)" name)
+
+(* G1 (lane 91): the `redeemer_as_bytes` builtin unwraps a raw-bytes
+   redeemer to its byte string, the FC02 hello message on the locked
+   route. The redeemer is opaque Data; a Constr redeemer faults in the
+   unwrap builtin — the same fault the older route's
+   `redeemer_message_is` core raises (straight PUnBData, no kind probe),
+   so verdicts agree at every level. Anything but (redeemer in,
+   string out) is a located refusal of the same kind the older route
+   reports. *)
+let lower_redeemer_as_bytes scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (redeemer_typ, Locked_core.LIn); (bytes_typ, Locked_core.LOut) ] ->
+        rep_of_typ scope.env redeemer_typ = RData
+        && rep_of_typ scope.env bytes_typ = RBytes
+    | _ -> false
+  in
+  match args with
+  | [ redeemer_arg; bytes_arg ] when shape_ok ->
+      let* rep, redeemer_term = arg_term scope span loc bound redeemer_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` unwraps a redeemer value" name)
+      else
+        with_prim scope span C.PUnBData [ redeemer_term ] (fun bytes ->
+            out_unify scope ~mode span loc bound bytes_arg RBytes bytes k)
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (redeemer in, bytes out)" name)
+
+(* G4 (lane 91): the `input_authority_spent` builtin walks the inputs
+   list and counts the inputs spent at an authority outref, succeeding
+   iff exactly one matches — the FC04 one-shot mint on the locked route.
+   The list unwraps bare and every projection faults on the wrong kind
+   (ledger data, like the signatory path); a mismatch or a second match
+   is the mode's ordinary failure (fail-closed). Anything but (inputs
+   in, txid in, index in) is a located refusal of the same kind the
+   older route reports. *)
+let lower_input_authority_spent scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (ins_typ, Locked_core.LIn); (txid_typ, Locked_core.LIn);
+        (idx_typ, Locked_core.LIn) ] ->
+        rep_of_typ scope.env ins_typ = RData
+        && rep_of_typ scope.env txid_typ = RBytes
+        && rep_of_typ scope.env idx_typ = RInt
+    | _ -> false
+  in
+  match args with
+  | [ ins_arg; txid_arg; idx_arg ] when shape_ok ->
+      let* ins_rep, ins_term = arg_term scope span loc bound ins_arg in
+      if ins_rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` walks a Data inputs list" name)
+      else
+        let* txid_rep, txid_term = arg_term scope span loc bound txid_arg in
+        if txid_rep <> RBytes then
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` compares a byte string txid" name)
+        else
+          let* idx_rep, idx_term = arg_term scope span loc bound idx_arg in
+          if idx_rep <> RInt then
+            lower_error loc
+              (Printf.sprintf "cannot lower: `%s` compares an integer index" name)
+          else
+            let loop = fresh scope "auth_loop" in
+            let self = fresh scope "auth_self" in
+            let lst = fresh scope "auth_rows" in
+            let count = fresh scope "auth_count" in
+            let match_one head tail count_term =
+              with_prim scope span C.PUnConstrData [ head ] (fun head_pair ->
+                with_prim scope span C.PSndPair [ head_pair ] (fun head_fields ->
+                  with_prim scope span C.PHeadList [ head_fields ] (fun ref_data ->
+                    with_prim scope span C.PUnConstrData [ ref_data ] (fun ref_pair ->
+                      with_prim scope span C.PSndPair [ ref_pair ] (fun ref_fields ->
+                        with_prim scope span C.PHeadList [ ref_fields ] (fun txid_data ->
+                          with_prim scope span C.PTailList [ ref_fields ] (fun ref_rest ->
+                            with_prim scope span C.PHeadList [ ref_rest ] (fun idx_data ->
+                              with_prim scope span C.PUnBData [ txid_data ] (fun txid ->
+                                with_prim scope span C.PUnIData [ idx_data ] (fun idx ->
+                                  with_prim scope span C.PEqualsByteString
+                                    [ txid; txid_term ] (fun txid_ok ->
+                                    with_prim scope span C.PEq [ idx; idx_term ] (fun idx_ok ->
+                                      with_prim scope span C.PAdd
+                                        [ count_term; Builder.int span 1 ] (fun incr ->
+                                        let matched =
+                                          Builder.app span (C.TVar self)
+                                            [ tail; incr ]
+                                        in
+                                        let missed =
+                                          Builder.app span (C.TVar self)
+                                            [ tail; count_term ]
+                                        in
+                                        Ok
+                                          (Builder.if_ span txid_ok
+                                             (Builder.if_ span idx_ok matched missed)
+                                             missed))))))))))))))
+            in
+            let* body =
+              with_prim scope span C.PNullList [ Builder.var span lst ] (fun is_null ->
+                let* nonempty =
+                  with_prim scope span C.PHeadList [ Builder.var span lst ] (fun head ->
+                    with_prim scope span C.PTailList [ Builder.var span lst ] (fun tail ->
+                      match_one head tail (Builder.var span count)))
+                in
+                let* at_end =
+                  let* then_ = k bound in
+                  if_eq scope span RInt (Builder.var span count)
+                    (Builder.int span 1) ~then_
+                    ~else_:(fail_term mode span)
+                in
+                Ok (Builder.if_ span is_null at_end nonempty))
+            in
+            with_prim scope span C.PUnListData [ ins_term ] (fun converted ->
+              Ok
+                (Builder.let_ span loop
+                   (fix_app span (lambda self (lambda lst (lambda count body))))
+                   (Builder.app span (Builder.var span loop)
+                      [ converted; Builder.int span 0 ])))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/3` needs (inputs in, txid in, index in)"
+           name)
+
+(* G8 (lane 91): the `mints_exactly_one` builtin checks the one-shot
+   mint's mint leg on the locked route: the policy's own entry in the
+   mint Value holds exactly one token name with quantity exactly one —
+   the same property the older route's `minting_exactly_one_token`
+   core enforces. Other policies' entries are skipped; a missing own
+   entry fails; a second own entry, a second token name, or a quantity
+   other than one is the mode's ordinary failure (fail-closed). The
+   map unwraps bare and every projection faults on the wrong kind
+   (ledger data, like the authority path). Anything but (policy in,
+   mint in) is a located refusal (E3103, as in G4). *)
+let lower_mints_exactly_one scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (policy_typ, Locked_core.LIn); (mint_typ, Locked_core.LIn) ] ->
+        rep_of_typ scope.env policy_typ = RBytes
+        && rep_of_typ scope.env mint_typ = RData
+    | _ -> false
+  in
+  match args with
+  | [ policy_arg; mint_arg ] when shape_ok ->
+      let* policy_rep, policy_term = arg_term scope span loc bound policy_arg in
+      if policy_rep <> RBytes then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` compares a byte string policy" name)
+      else
+        let* mint_rep, mint_term = arg_term scope span loc bound mint_arg in
+        if mint_rep <> RData then
+          lower_error loc
+            (Printf.sprintf "cannot lower: `%s` walks a Data mint map" name)
+        else
+          let loop = fresh scope "mint_loop" in
+          let self = fresh scope "mint_self" in
+          let rows = fresh scope "mint_rows" in
+          let seen = fresh scope "mint_seen" in
+          let fail = fail_term mode span in
+          let match_one head tail seen_term =
+            let recurse flag = Builder.app span (C.TVar self) [ tail; flag ] in
+            (* A mint entry is a pair, not a constructor (like every map
+               walk): the key is its first projection, the token map its
+               second. *)
+            with_prim scope span C.PFstPair [ head ] (fun key_data ->
+              with_prim scope span C.PUnBData [ key_data ] (fun key_bytes ->
+                with_prim scope span C.PEqualsByteString
+                  [ key_bytes; policy_term ] (fun is_own ->
+                  with_prim scope span C.PSndPair [ head ] (fun tokens_data ->
+                    with_prim scope span C.PUnMapData [ tokens_data ] (fun tm_list ->
+                      with_prim scope span C.PHeadList [ tm_list ] (fun tok_pair ->
+                        with_prim scope span C.PTailList [ tm_list ] (fun tok_tail ->
+                          with_prim scope span C.PNullList [ tok_tail ] (fun is_one ->
+                            with_prim scope span C.PSndPair [ tok_pair ] (fun qty_data ->
+                              with_prim scope span C.PUnIData [ qty_data ] (fun qty ->
+                                with_prim scope span C.PEq
+                                  [ qty; Builder.int span 1 ] (fun qty_ok ->
+                                  let qty_match =
+                                    Builder.if_ span qty_ok
+                                      (recurse (true_term span))
+                                      fail
+                                  in
+                                  let single_name =
+                                    Builder.if_ span is_one qty_match fail
+                                  in
+                                  let inspect =
+                                    Builder.if_ span seen_term fail single_name
+                                  in
+                                  Ok
+                                    (Builder.if_ span is_own inspect
+                                       (recurse seen_term)))))))))))))
+          in
+          let* body =
+            with_prim scope span C.PNullList [ Builder.var span rows ] (fun is_null ->
+              let* nonempty =
+                with_prim scope span C.PHeadList [ Builder.var span rows ] (fun head ->
+                  with_prim scope span C.PTailList [ Builder.var span rows ] (fun tail ->
+                    match_one head tail (Builder.var span seen)))
+              in
+              let* at_end =
+                let* then_ = k bound in
+                Ok (Builder.if_ span (Builder.var span seen) then_ fail)
+              in
+              Ok (Builder.if_ span is_null at_end nonempty))
+          in
+          with_prim scope span C.PUnMapData [ mint_term ] (fun converted ->
+            Ok
+              (Builder.let_ span loop
+                 (fix_app span (lambda self (lambda rows (lambda seen body))))
+                 (Builder.app span (Builder.var span loop)
+                    [ converted; false_term span ])))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (policy in, mint in)"
+           name)
 
 (* An integer operand: a bound integer variable or an integer literal.
    The checker pins comparison operands integer; anything else refuses. *)
@@ -1669,6 +2104,173 @@ let term_of_literal _scope (span : Builder.span) (loc : Syntax.span)
   | T.A_var _ | T.A_atom _ ->
       lower_error loc "cannot lower: not a ground literal"
 
+(* G6 (lane 91): the `Left = Right` equality goal. One side may be an
+   unbound variable, which the goal binds (Out discipline, via
+   [out_unify]); both sides bound test through the rep primop ([if_eq]
+   picks PEq/PEqualsByteString). A Data side against a bytes side
+   unwraps with unBData first — a non-bytes Data faults in the builtin
+   fail-closed, the same fault the older route raises (G1: straight
+   unBData, no kind probe). Atoms and impossible shapes were refused at
+   check time (E3009/E3010) or defer here (E3103, as in G5). *)
+let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
+    (left : T.call_arg) (right : T.call_arg) k =
+  let atom arg =
+    match arg with
+    | T.A_atom value -> Some value
+    | _ -> None
+  in
+  match (atom left, atom right) with
+  | Some value, _ | _, Some value ->
+      lower_error loc
+        (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
+  | None, None -> (
+      let ground arg =
+        match arg with
+        | T.A_var name -> (
+            match resolve_binding bound name with
+            | Some resolved -> Ok resolved
+            | None ->
+                lower_error loc
+                  (Printf.sprintf "cannot lower: `%s` is not bound before this goal" name))
+        | T.A_int _ | T.A_string _ -> term_of_literal scope span loc arg
+        | T.A_atom _ | T.A_pkh _ -> assert false
+      in
+      let is_free arg =
+        match arg with
+        | T.A_var name -> (
+            match resolve_binding bound name with None -> true | Some _ -> false)
+        | _ -> false
+      in
+      (* F16 (lane 94 r16): a both-free `=` refuses here (r14 behaviour):
+         `ground` fails located (`CLOG-E3103`, naming the unbound side)
+         because neither side has a value yet. The r15 alias arm is gone:
+         aliasing let an aggregate or negation run over a still-unbound
+         variable and then read it back through the alias, assigning two
+         goal orders of one clause different verdicts. Goal order stays
+         declarative at check time (the F15 fixpoint in check_head_range
+         admits `M = N, N = 5` whatever the order); at lowering the body
+         runs left to right, so a both-free `=` needs a caller-bound
+         side, and a free caller refuses located `CLOG-E3103` at the `=`
+         (F17: the r16 positional check at the consumer is deleted; it
+         refused bound callers that main compiles with correct values). *)
+      match (is_free left, is_free right) with
+      | true, _ -> (
+          let* rep, term = ground right in
+          out_unify scope ~mode span loc bound left rep term k)
+      | _, true -> (
+          let* rep, term = ground left in
+          out_unify scope ~mode span loc bound right rep term k)
+      | false, false -> (
+          let* left_rep, left_term = ground left in
+          let* right_rep, right_term = ground right in
+          let test rep lterm rterm =
+            let* then_ = k bound in
+            if_eq scope span rep lterm rterm ~then_
+              ~else_:(fail_term mode span)
+          in
+          match (left_rep, right_rep) with
+          | (RBytes, RBytes) | (RInt, RInt) -> test left_rep left_term right_term
+          | RData, RBytes ->
+              with_prim scope span C.PUnBData [ left_term ] (fun raw ->
+                  test RBytes raw right_term)
+          | RBytes, RData ->
+              with_prim scope span C.PUnBData [ right_term ] (fun raw ->
+                  test RBytes left_term raw)
+          | _ ->
+              lower_error loc
+                "cannot lower: equality needs one rep (the checker refuses cross-rep pairs)"))
+
+(* R4-P1 (CLG-28, lane 91 r9): lower a deployment-fact call. The value
+   is the program's leading binder for the parameter (Data); the
+   declared `:- argument` type, if any, decodes it once here (integer
+   via unIData, bytes via unBData — a wrong-shaped sidecar value faults
+   fail-closed, like the readers' own decodes), and the single actual
+   unifies against the decoded value (an unbound variable binds, a bound
+   variable or ground literal tests). The parser's unary law keeps every
+   param call single-argument. Mode-polymorphic: the Bool spine and the
+   fold spine share this helper. *)
+let lower_param_call scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound (name : string) (binder : string)
+    (value_type : Locked_core.ltyp option) (args : T.call_arg list)
+    (k : bound -> (C.term, error) result) =
+  let data_value = Builder.var span binder in
+  let with_decoded (f : rep -> C.term -> (C.term, error) result) =
+    match value_type with
+    | None -> f RData data_value
+    | Some typ -> (
+        match rep_of_typ scope.env typ with
+        | RData -> f RData data_value
+        | RInt ->
+            with_prim scope span C.PUnIData [ data_value ] (fun decoded -> f RInt decoded)
+        | RBytes ->
+            with_prim scope span C.PUnBData [ data_value ] (fun decoded -> f RBytes decoded))
+  in
+  let test_ground rep decoded datum =
+    let* then_ = k bound in
+    if_eq scope span rep decoded datum ~then_ ~else_:(fail_term mode span)
+  in
+  match args with
+  | [ actual ] -> (
+      match actual with
+      | T.A_var _ ->
+          with_decoded (fun rep decoded ->
+              out_unify scope ~mode span loc bound actual rep decoded k)
+      | T.A_int literal ->
+          with_decoded (fun rep decoded ->
+              match rep with
+              | RInt -> test_ground RInt decoded (Builder.integer span literal)
+              | RData ->
+                  with_prim scope span C.PIData [ Builder.integer span literal ]
+                    (fun datum -> test_ground RData decoded datum)
+              | RBytes ->
+                  lower_error loc
+                    (Printf.sprintf
+                       "cannot lower: integer literal against deployment fact `%s` of non-integer type"
+                       name))
+      | T.A_string literal ->
+          with_decoded (fun rep decoded ->
+              match rep with
+              | RBytes ->
+                  test_ground RBytes decoded
+                    (Builder.value span (C.VByteString (Bytes.of_string literal)))
+              | RData ->
+                  with_prim scope span C.PBData
+                    [ Builder.value span (C.VByteString (Bytes.of_string literal)) ]
+                    (fun datum -> test_ground RData decoded datum)
+              | RInt ->
+                  lower_error loc
+                    (Printf.sprintf
+                       "cannot lower: string literal against deployment fact `%s` of non-bytes type"
+                       name))
+      | T.A_pkh literal -> (
+          match hex_to_bytes literal with
+          | None ->
+              lower_error loc
+                (Printf.sprintf
+                   "cannot lower: `%s` is not a 56-hex key literal" literal)
+          | Some bytes ->
+              with_decoded (fun rep decoded ->
+                  match rep with
+                  | RBytes ->
+                      test_ground RBytes decoded
+                        (Builder.value span (C.VByteString bytes))
+                  | RData ->
+                      with_prim scope span C.PBData
+                        [ Builder.value span (C.VByteString bytes) ]
+                        (fun datum -> test_ground RData decoded datum)
+                  | RInt ->
+                      lower_error loc
+                        (Printf.sprintf
+                           "cannot lower: key literal against deployment fact `%s` of non-bytes type"
+                           name)))
+      | T.A_atom value ->
+          lower_error loc
+            (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value))
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: deployment fact `%s` takes exactly one argument" name)
+
 (* All variable names read or written by these goals. *)
 let vars_in_goals (goals : T.goal list) : string list =
   let seen = Hashtbl.create 16 in
@@ -1679,6 +2281,9 @@ let vars_in_goals (goals : T.goal list) : string list =
   let rec add_goal = function
     | T.G_call { args; _ } -> List.iter add_arg args
     | T.G_compare { left; right; _ } ->
+        add_arg left;
+        add_arg right
+    | T.G_equal { left; right; _ } ->
         add_arg left;
         add_arg right
     | T.G_aggregate { inner; value; result; _ } ->
@@ -1743,6 +2348,12 @@ let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal 
         { comparison with
           left = rewrite_arg rename comparison.left;
           right = rewrite_arg rename comparison.right;
+        }
+  | T.G_equal equal ->
+      T.G_equal
+        { equal with
+          left = rewrite_arg rename equal.left;
+          right = rewrite_arg rename equal.right;
         }
   | T.G_aggregate aggregate -> (
       let inner = rewrite_goal rename aggregate.inner in

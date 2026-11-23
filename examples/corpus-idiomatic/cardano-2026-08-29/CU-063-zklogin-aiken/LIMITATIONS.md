@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned 
 - Parse gate not run by this lane (ask forbids parsers/builds); route-register parse expectation is the controller's A5/A6 verification, not a lane claim.
 
 Lane uncertainties for the reviewer: Parse gate NOT run by this lane (the ask forbids parsers/builds/compilers): the artifact uses only route-register shell-2 forms, body byte-shape identical to accepted CU-027/CU-061 lines; controller verifies per checklist A5/A6. Three judgment calls a reviewer may flip: (1) the SignedBy(Datum.ephemeralKeyHash) leg is kept as the expressible subset even though the fail-closed nobody require makes it unreachable in practice — dropping it would lose the only rendered policy leg; (2) zkLoginId relocates to the datum (PAS-21(3) default) rather than a const placeholder — its only use is the inexpressible proof input, so no policy turns on it; (3) datum field order keeps the ZkLoginRedeemer record order (maxEpoch, ephemeralKeyHash) with the relocated parameter appended last. Reviewer is queued per PAS-21(1); this lane never self-accepts.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.ephemeralKeyHash) + SignedBy(nobody zero-key const). Verdict battery pairs-2.json CU-063-zklogin-aiken agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
 
 ## adabasic
 
@@ -62,7 +63,7 @@ Lane uncertainties for the reviewer: Syntax route NOT run (ask bars parsers/comp
 - Upper-bound validity read and range equality (leg 2) inexpressible (CU-089 gap record); tx_validity_start/2 deliberately not probed — it rejects the NegativeInfinity lower bound the source requires, so the probe would invert the leg
 - blake2b_224 and redeemer-payload read inexpressible; leg 1 reduced to signer existence — a recorded weakening that is acceptance-neutral here
 - Validator parameter zk_login_id: no locked construct; datum relocation impossible without fabrication (source datum opaque and ignored); no call site, no value fabricated (CU-019 disposition)
-- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact lines 109-114) for the two fail-closed carriers: authority-sanctioned supplemental forms, not fixture-attested (CLG-12) — pending-route with the whole artifact
+- LD-D3 directive declarations (`:- predicate/1`, `:- argument/4`, `:- determinism/2`, artifact lines 109-124) for the two fail-closed carriers (r7: each keeps its documented declaration with an explicitly empty clause — clauseless-called now refuses, B4/CLOG-E3013): authority-sanctioned supplemental forms, not fixture-attested (CLG-12) — pending-route with the whole artifact
 - Net acceptance relation: strictly STRONGER than source — the artifact accepts nothing
 - Not machine-checked: no parse/check run (lane law L-4; locked surface rejected by today's route per HARNESS baseline) — accepted-pending-route per A6
 

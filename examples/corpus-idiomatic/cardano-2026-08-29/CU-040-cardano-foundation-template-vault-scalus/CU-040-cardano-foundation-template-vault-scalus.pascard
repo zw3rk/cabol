@@ -72,37 +72,49 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: w1-cu-040-pascard
-    reviewer: queued *)
-
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
 program CardanoFoundationTemplateVaultScalus;
-params Context
-purpose spending
-type VaultDatum record
-  owner: PaymentKeyHash;
-  recoveryKey: PaymentKeyHash;
-  status: Integer;
-  amount: Integer;
-  waitTime: Integer;
-  finalizationDeadline: Integer;
-end;
-type VaultAction = (Deposit, InitiateWithdrawal, FinalizeWithdrawal, Cancel);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VaultDatum = record
+    owner: PaymentKeyHash;
+    recoveryKey: PaymentKeyHash;
+    status: Integer;
+    amount: Integer;
+    waitTime: Integer;
+    finalizationDeadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VaultDatum;
+
 begin
-  case Context.Redeemer of
-  Deposit: begin
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VaultDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.finalizationDeadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.amount));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.recoveryKey));
+      accept;
   end;
-  InitiateWithdrawal: begin
-    require Context.Tx.SignedBy(Datum.owner);
-    accept
-  end;
-  FinalizeWithdrawal: begin
-    require Context.Validity.StartsAfter(Datum.finalizationDeadline);
-    require Context.Tx.ValuePaidToAtLeast(Datum.owner, Datum.amount);
-    accept
-  end;
-  Cancel: begin
-    require Context.Tx.SignedBy(Datum.recoveryKey);
-    accept
-  end
-  end
 end.

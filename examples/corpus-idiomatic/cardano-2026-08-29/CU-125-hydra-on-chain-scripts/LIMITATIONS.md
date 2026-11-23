@@ -34,6 +34,12 @@ The boundary is the two helper modules, which use the same helper heads and do n
 - `recover_outputs/1` has no clause. `sha256/2` is not a relation (`r2/forms/clog-missing-sha-check.err`, CLOG-E3008). A list-sort goal does not parse (`r2/forms/clog-missing-sort-check.err`, CLOG-LC2-E-PARSE, invalid term `[`). Recover's integer is not read, so n is not a take count. The output prefix, the sorted commit bytes, and D05 are not computed.
 - The trace codes are not emitted. Failure of this unit is an absent solution.
 
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-125-karda)
+
+- Locked rewrite landed: spendingValidator host with the DepositDatumV1 datum-module import (the Hydra three-field datum carrier head_id/deadline/commits). The module is refused at the import: `karda check` exits 1 with the located `KARD-E2810 line 85 ... unknown datum module `DepositDatumV1`` (the recorded-gap note's first named need: no three-field Hydra datum module in the installed set). The recorded gap stays a gap; nothing is fabricated (no installed module is relabeled as Hydra's).
+- Claim legs are stated as code up to the import refusal (finite upper bound via the datum deadline; head-token input scan shape with the claim input symbolic). Behind it ride: the datum itself, the Claim/Recover redeemer dispatch (constructor tags with the redeemer payload), the input-value and redeemer-map views (KARD-E2902 class), the payment-credential census, and the sort-concatenate-hash computation (sha256 is KARD-E2905 crypto; list.take/sort unsanctioned).
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule is contract prose. No weaker surrogate.
+
 ## karda
 
 Comment-only file under KRD-17 and KRD-25. `karda check` exits 1. Stdout is empty. Stderr is the line `karda vector: empty` (`r2/karda-check.err`). KRD-25 names that refusal KARD-E2400; this compiler printed the line with no code prefix. The artifact deploys nothing: it accepts no spend and rejects no spend. The source obligations are comments in the file, not code. 0b is the sanctioned rejection result of a typed policy (KRD-07, KRD-12, KRD-17). It is not used here. A typed spending policy that returns 0b does check for VestingDatumV1 (`r2/forms/karda-vesting-zero-check.out`, check exit 0). That ABI is not the Hydra datum, and it is not imported.
@@ -98,3 +104,6 @@ Whole-policy gap under PAS-19. The file declares the three-field record and no s
 - only_own_deposit_spent is not applied.
 - recover_outputs is not applied. `Context.Tx.Sha256(Datum.deadline)` is not a requirement (`r2/forms/pascard-sha-datum-parse.err`, PASC-P5-E010 unknown canonical Context requirement).
 - The trace codes are not emitted.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE; header-documents this), so the verdict rule is vacuous — HEAD-only evaluation agrees with the documented accept-all-under-spending at default and -O1 (pinned pluc) on 9 contexts.
+
+- Lane 88 r19 (2026-11-22): the recorded-gap above is retired — gate r111 route sweep shows IMPROVE (the recorded parse-rejected prelock row now parses clean). Re-measured at HEAD: `pascard parse` exit 0 (name: HydraOnChainScripts), `pascard check` exit 0, compiles at default (BE-UPLC-STRUCT-W warnings only). The old E010-at-44:12 refusal described the retired route-register artifact; the enrolled rewrite carries no datum record (purpose-gated accept-all). r19 pinned-pluc probe (default and -O1): a spending context accepts, a minting-purpose context rejects at the SpendingScript cast. Coverage row re-recorded parsed-clean/accepted with artifact_sha256 re-pinned to the lane-88 r2 rewrite bytes.

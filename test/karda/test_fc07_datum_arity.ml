@@ -1,18 +1,12 @@
-(** FC07 public route: one compiled artifact must enforce the declared
-    [GiftDatum] constructor tag and exact field count before it projects
-    [beneficiary]. *)
+(** FC07 public route (FAM-1 retired): the narrowing source below no longer
+    compiles — [Surface.compile_located] reports the located
+    KARD-SURFACE-RETIRED refusal naming the retired narrowing surface. *)
 
 open OUnit2
 open Cabol_karda
 open Cabol_backend
 
 module U = Cabol_uplc.Uplc_ast
-
-let frozen_path =
-  match Sys.getenv_opt "KARDA_FROZEN_SEMANTIC" with
-  | Some path when Sys.file_exists path -> path
-  | _ ->
-      Filename.concat (Sys.getcwd ()) "test/family/frozen_semantic_cases.json"
 
 (** The exact typed Karda route for the frozen FC07 policy. The record
     declaration is the on-chain schema: ordinary Karda records use Constr 0
@@ -27,6 +21,43 @@ let source =
    \n\
    signed: d`beneficiary in ctx`tx`signatories\n\
    require[\"gift failed\"] signed\n"
+
+let contains_sub ~sub text =
+  let n = String.length sub in
+  let rec loop i =
+    i + n <= String.length text
+    && (String.sub text i n = sub || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+(* FAM-1: the narrowing source is retired — compile_located reports the
+   located KARD-SURFACE-RETIRED refusal with no artifacts. *)
+let assert_retired_narrowing () =
+  let outcome = Karda.Surface.compile_located ~path:"fc07-gift.karda" source in
+  assert_equal ~msg:"retired route must not emit artifacts" None
+    outcome.Compile.artifacts;
+  match outcome.Compile.diagnostics with
+  | [ d ] ->
+      assert_equal ~msg:"diagnostic code" "KARD-SURFACE-RETIRED" d.Diagnostic.code;
+      assert_bool
+        ("expected retired narrowing surface, got: "
+        ^ Diagnostic.to_string d)
+        (contains_sub ~sub:"retired narrowing surface"
+           (Diagnostic.to_string d))
+  | ds ->
+      assert_failure
+        ("expected exactly one retired diagnostic, got: "
+        ^ String.concat "; " (List.map Diagnostic.to_string ds))
+
+let frozen_path =
+  match Sys.getenv_opt "KARDA_FROZEN_SEMANTIC" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      Filename.concat (Sys.getcwd ()) "test/family/frozen_semantic_cases.json"
+
+(** The exact typed Karda route for the frozen FC07 policy. The record
+    declaration is the on-chain schema: ordinary Karda records use Constr 0
+    and declaration order fixes their field positions. *)
 
 let compile_once () =
   let outcome = Karda.Surface.compile_located ~path:"fc07-gift.karda" source in
@@ -118,69 +149,78 @@ let verdict_mismatch artifacts (label, accept, input) =
          (Eval_reference.string_of_outcome outcome))
 
 let test_same_artifact_exact_shape_purpose_and_max8 _ =
-  let artifacts = compile_once () in
-  let frozen = Family_frozen_data.load frozen_path in
-  let fc07 = frozen_case frozen `Semantic "fc07-accept" in
-  let beneficiary =
-    match fc07 with
-    | U.Constr
-        (_, [ _; _; U.Constr (_, [ _; U.Constr (_, [ U.Constr (_, [ key ]) ]) ]) ]) ->
-        key
-    | _ -> assert_failure "expected frozen FC07 one-field datum"
-  in
-  let cases =
-    [ ("Constr 0 / exactly one beneficiary field", true, fc07);
-      ("missing datum", false, without_spending_datum fc07);
-      ( "wrong datum constructor tag",
-        false,
-        map_spending_datum
-          (function
-            | U.Constr (_, fields) -> U.Constr (Z.one, fields)
-            | _ -> assert_failure "expected frozen FC07 Constr datum")
-          fc07 );
-      ( "zero datum fields",
-        false,
-        map_spending_datum (fun _ -> U.Constr (Z.zero, [])) fc07 );
-      ( "extra datum field",
-        false,
-        map_spending_datum
-          (fun _ -> U.Constr (Z.zero, [ beneficiary; U.I Z.zero ]))
-          fc07 );
-      ( "exact FC01 two-field VestingDatum",
-        false,
-        frozen_case frozen `Semantic "fc01-claim-accept" );
-      ( "exact FC05 four-field VaultDatum",
-        false,
-        frozen_case frozen `Semantic "fc05-claim-accept" );
-      ( "non-Spending purpose",
-        false,
-        frozen_case frozen `Abi "abi-gift-simple-wrong-known-purpose" ) ]
-  in
-  let beneficiary_string =
-    match beneficiary with
-    | U.B bytes -> Bytes.to_string bytes
-    | _ -> assert_failure "expected beneficiary bytes"
-  in
-  let eight =
-    beneficiary_string
-    :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
-  in
-  let cases =
-    cases
-    @ [ ("MAX8 signatories", true, with_signatories eight fc07);
-        (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
-        ( "MAX8 + 1 signatories / beneficiary first",
-          true,
-          with_signatories (eight @ [ "overflow" ]) fc07 );
-        ( "MAX8 + 1 signatories / beneficiary last",
-          true,
-          with_signatories
-            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
-            @ [ beneficiary_string ])
-            fc07 ) ]
-  in
-  let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
-  assert_equal ~printer:(String.concat "\n") [] mismatches
+  if !Surface.retirement_enabled then (
+
+    (* FAM-1: the narrowing GiftDatum source retires before any datum
+       shape/purpose/MAX8 evaluation runs. *)
+    assert_retired_narrowing ()
+  ) else (
+
+    let artifacts = compile_once () in
+    let frozen = Family_frozen_data.load frozen_path in
+    let fc07 = frozen_case frozen `Semantic "fc07-accept" in
+    let beneficiary =
+      match fc07 with
+      | U.Constr
+          (_, [ _; _; U.Constr (_, [ _; U.Constr (_, [ U.Constr (_, [ key ]) ]) ]) ]) ->
+          key
+      | _ -> assert_failure "expected frozen FC07 one-field datum"
+    in
+    let cases =
+      [ ("Constr 0 / exactly one beneficiary field", true, fc07);
+        ("missing datum", false, without_spending_datum fc07);
+        ( "wrong datum constructor tag",
+          false,
+          map_spending_datum
+            (function
+              | U.Constr (_, fields) -> U.Constr (Z.one, fields)
+              | _ -> assert_failure "expected frozen FC07 Constr datum")
+            fc07 );
+        ( "zero datum fields",
+          false,
+          map_spending_datum (fun _ -> U.Constr (Z.zero, [])) fc07 );
+        ( "extra datum field",
+          false,
+          map_spending_datum
+            (fun _ -> U.Constr (Z.zero, [ beneficiary; U.I Z.zero ]))
+            fc07 );
+        ( "exact FC01 two-field VestingDatum",
+          false,
+          frozen_case frozen `Semantic "fc01-claim-accept" );
+        ( "exact FC05 four-field VaultDatum",
+          false,
+          frozen_case frozen `Semantic "fc05-claim-accept" );
+        ( "non-Spending purpose",
+          false,
+          frozen_case frozen `Abi "abi-gift-simple-wrong-known-purpose" ) ]
+    in
+    let beneficiary_string =
+      match beneficiary with
+      | U.B bytes -> Bytes.to_string bytes
+      | _ -> assert_failure "expected beneficiary bytes"
+    in
+    let eight =
+      beneficiary_string
+      :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
+    in
+    let cases =
+      cases
+      @ [ ("MAX8 signatories", true, with_signatories eight fc07);
+          (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
+          ( "MAX8 + 1 signatories / beneficiary first",
+            true,
+            with_signatories (eight @ [ "overflow" ]) fc07 );
+          ( "MAX8 + 1 signatories / beneficiary last",
+            true,
+            with_signatories
+              (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
+              @ [ beneficiary_string ])
+              fc07 ) ]
+    in
+    let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
+    assert_equal ~printer:(String.concat "\n") [] mismatches
+  )
+
 
 let () =
   run_test_tt_main

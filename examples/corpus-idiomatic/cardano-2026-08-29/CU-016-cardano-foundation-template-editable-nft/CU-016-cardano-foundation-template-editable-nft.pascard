@@ -45,15 +45,21 @@
 *)
 
 program CardanoFoundationTemplateEditableNft;
-params Context
-type SpendRedeemer = (Spend, Burn);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  Spend: begin
-    accept
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
   end;
-  Burn: begin
-    accept
-  end
-  end
 end.

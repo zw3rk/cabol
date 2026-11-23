@@ -3,8 +3,9 @@
 
     [pkh_atoms] used to keep Atom names only, so [beneficiary("<56-hex>").]
     missed the exact matcher and fell through to [CLOG-LC2-E-SHAPE] (or
-    compared 56 UTF-8 bytes). Teaching [beneficiary(ben).] must still
-    compile. FC03 hex facts stay on [authorized_signer_values]. *)
+    compared 56 UTF-8 bytes). Under FAM-2/LD-D4 the teaching
+    [beneficiary(ben).] is a located CLOG-E2013 refusal; only validated
+    56-hex facts compile. FC03 hex facts stay on [authorized_signer_values]. *)
 
 open OUnit2
 open Cabol_cardalog
@@ -39,15 +40,6 @@ let hex_of_ascii label =
 let diagnostic_codes (out : Compile.compile_outcome) =
   String.concat " "
     (List.map (fun (d : Diagnostic.t) -> d.code) out.diagnostics)
-
-let assert_arts ~label src =
-  let out = Surface.compile src in
-  match out.artifacts with
-  | Some arts -> arts
-  | None ->
-      assert_failure
-        (label ^ ": compile failed: " ^ diagnostic_codes out ^ " "
-        ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
 
 let fc05_claim_body =
   "fc05_claim(Paid, Lower) :-\n\
@@ -163,14 +155,15 @@ let test_fc05_claim_hex_pkh_is_28_byte_compare _ =
        (Eval_reference.evaluate_validator_with_data arts
           (claim_ctx ~signatories:[ "ben" ] ~outputs:[ ("ben", 40) ] ~lower:1000)))
 
-let test_fc05_claim_teaching_atom_still_compiles _ =
-  let arts = assert_arts ~label:"FC05 teaching claim" fc05_claim_teaching in
-  assert_bool "teaching artifact keeps 3-byte ben"
-    (includes arts.uplc_text "#62656e");
-  assert_bool "teaching ben still accepts"
-    (Eval_reference.is_unit_success
-       (Eval_reference.evaluate_validator_with_data arts
-          (claim_ctx ~signatories:[ "ben" ] ~outputs:[ ("ben", 40) ] ~lower:1000)))
+let test_fc05_claim_teaching_atom_refused_fam2 _ =
+  (* FAM-2/LD-D4: key slots take pkh('56-hex') or a declared key variable.
+     The teaching atom no longer compiles; the located refusal is E2013. *)
+  let out = Surface.compile fc05_claim_teaching in
+  (match out.artifacts with
+  | Some _ -> assert_failure "teaching atom must not compile under FAM-2"
+  | None -> ());
+  assert_bool "teaching atom refused as CLOG-E2013"
+    (includes (diagnostic_codes out) "CLOG-E2013")
 
 let test_fc05_cancel_hex_pkh_is_28_byte_compare _ =
   let out = assert_not_shape fc05_cancel_hex in
@@ -240,8 +233,8 @@ let () =
     >::: [
            "FC05 claim hex is 28-byte compare"
            >:: test_fc05_claim_hex_pkh_is_28_byte_compare;
-           "FC05 claim teaching atom remains"
-           >:: test_fc05_claim_teaching_atom_still_compiles;
+           "FC05 claim teaching atom refused (FAM-2)"
+           >:: test_fc05_claim_teaching_atom_refused_fam2;
            "FC05 cancel hex is 28-byte compare"
            >:: test_fc05_cancel_hex_pkh_is_28_byte_compare;
            "FC06 claim hex is 28-byte compare"

@@ -14,13 +14,16 @@
        validity fences, strict and non-strict), backtick symbol lookups,
        1b/0b atoms, integer addition (the CU-039 fence), the +/ count
        reduction over a list-left membership vector (the CU-144
-       threshold idiom), and an uncalled helper-lambda record (CU-043's
+       threshold idiom), the 0x PubKeyHash literal (FAM-2), and an
+       uncalled helper-lambda record (CU-043's
        "contract records, not entries");
    (c) located diagnostics — the exact KARD-E28xx code AND source line for
        a malformed use of each form (percent "comments", unknown datum
        keys, unknown TxInfo views, unknown names, non-scalar require,
        non-Boolean policy results, cross-unit comparisons, unresolved
-       imports, user-lambda calls, missing/mismatched registrations);
+       imports, user-lambda calls, missing/mismatched registrations,
+       FAM-2 string keys / short 0x literals / key-with-bytes equality /
+       bare symbols);
    (d) value-level semantics — compiled residuals evaluated (BE-009 CEK)
 	       on concrete teaching ScriptContexts carrying a REAL spending
 	       ScriptInfo with a required-Just VestingDatum: the accept/reject
@@ -140,18 +143,27 @@ let txout address value =
 let txin address value =
   constr 0 [ constr 0 [ b "in_tx"; i 0 ]; txout address value ]
 
-(** The 16-field teaching TxInfo with caller-built validity/signatories. *)
-let txinfo ~(valid_range : U.data) ~(signatories : U.data list) () =
+(** The 16-field teaching TxInfo with caller-built validity/signatories.
+    [~outputs] overrides field 2 (default: one output paying pkh_b 5
+    lovelace); pass two byte-identical outputs to prove every output
+    counts (user decision 2026-11-14 "Every output counts"). *)
+let txinfo ~(valid_range : U.data) ~(signatories : U.data list)
+    ?(outputs : U.data list option = None) ?(mint : U.data option = None) () =
   let empty_list = dlist [] in
   let empty_map = U.Map [] in
+  let outs =
+    match outputs with
+    | None -> [ txout pkh_b (value_map 5) ]
+    | Some os -> os
+  in
   constr P.TxInfo.constr_tag
     [ dlist [ txin pkh_b (value_map 10) ];
       (* 0 inputs *)
       empty_list; (* 1 ref inputs *)
-      dlist [ txout pkh_b (value_map 5) ];
+      dlist outs;
       (* 2 outputs *)
       i 0; (* 3 fee *)
-      empty_map; (* 4 mint *)
+      (match mint with None -> empty_map | Some m -> m); (* 4 mint *)
       empty_list; (* 5 certs *)
       empty_map; (* 6 wdrl *)
       valid_range; (* 7 valid range — the locked fences walk it *)
@@ -167,13 +179,18 @@ let txinfo ~(valid_range : U.data) ~(signatories : U.data list) () =
       nothing (* 15 donation *) ]
 
 (** A spending ScriptContext carrying a required-Just datum of the given
-    shape (the combinator's datum decode reads ScriptInfo field 1). *)
-let spending_ctx ~(datum : U.data option) ~(tag_override : int option)
-    ~(signatories : U.data list) ~(lower_closed : bool) (lower : extended) () =
+    shape (the combinator's datum decode reads ScriptInfo field 1). The
+    redeemer defaults to [0]; dispatch tests override it with Constr
+    variants (Extension C, lane 90 r2). *)
+let spending_ctx ?(redeemer = i 0) ~(datum : U.data option)
+    ~(tag_override : int option) ~(signatories : U.data list)
+    ?(outputs : U.data list option = None) ?(mint : U.data option = None)
+    ~(lower_closed : bool) (lower : extended)
+    () =
   let txinfo_data =
     txinfo ~valid_range:(interval_data ~lower_closed lower ~upper_closed:true
                            Pos_inf)
-      ~signatories ()
+      ~signatories ~outputs ~mint ()
   in
   let script_info =
     let maybe = match datum with Some d -> just d | None -> nothing in
@@ -185,7 +202,7 @@ let spending_ctx ~(datum : U.data option) ~(tag_override : int option)
     | None -> spending
     | Some wrong_tag -> constr wrong_tag spending_fields
   in
-  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+  constr P.ScriptContext.constr_tag [ txinfo_data; redeemer; script_info ]
 
 (** The teaching VestingDatum (Family_datums' VestingDatumV1.VestingDatum:
     Constr 0 [beneficiary: PubKeyHash; deadline: POSIXTime]). *)
@@ -353,6 +370,89 @@ let test_form_imports_resolution _ =
 let test_form_membership_idiom _ =
   assert_check_positive_aux "form-membership" membership_source
 
+(* Extension B (lane 90 r2): sha256[x] is the raw 32-byte Sha2_256 digest
+   of a byte-domain operand, compared bytewise like any byte view result. *)
+let sha256_source =
+  locked_source
+    ~body:
+      "  h:sha256[\"abc\"];\n  require[\"h\";h=sha256[\"abc\"]];\n  1b\n"
+    ()
+
+let sha256_mismatch_source =
+  locked_source
+    ~body:"  require[\"h\";sha256[\"abc\"]=sha256[\"abd\"]];\n  1b\n" ()
+
+let test_form_sha256_digest _ =
+  assert_check_positive_aux "form-sha256" sha256_source
+
+(* Extension C (lane 90 r2): redeemer Constr dispatch. [Name: Constr TAG
+   [...]] declares a redeemer variant; [on[SCRUT; Name: [...]; ...; other:
+   reject "m"]] tests each declared tag with exact arity, binds the
+   declared fields in its arm, and errors the reject message when no arm
+   matches — the older constr-case verdicts on the locked route. *)
+let dispatch_program ~decls ~arms =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      decls;
+      "  on[ctx`redeemer;";
+      arms;
+      "     other: reject \"unknown action\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let dispatch_source =
+  dispatch_program
+    ~decls:"  Claim: Constr 0 [preimage: ByteString];\n  Cancel: Constr 1 [];"
+    ~arms:
+      "     Claim: \
+       [require[\"Claim needs the preimage\";sha256[preimage]=sha256[\"secret\"]];];\n\
+      \     Cancel: [require[\"cancel ok\";1b];];"
+
+let test_form_dispatch_constr _ =
+  assert_check_positive_aux "form-dispatch" dispatch_source
+
+(* Extension D (lane 90 r2): byte-list literals + the int bridge. [0x…]
+   elements read as keys (BEHash28), quoted strings as plain bytes
+   (BEPlain); int[x] is the older int' step as a bracket call (membership
+   vector in, fused count out). *)
+let list_program ~list_body ~threshold ~message =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  authorized: " ^ list_body ^ ";";
+      "  signed: authorized in ctx`tx`signatories;";
+      "  flags: int[signed];";
+      "  count: +/ flags;";
+      "  enough: count >= " ^ threshold ^ ";";
+      "  require[\"" ^ message ^ "\"; enough];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let list_source_2of3 =
+  list_program
+    ~list_body:(Printf.sprintf "[0x%s; 0x%s; 0x%s]" pkh_a pkh_b pkh_c)
+    ~threshold:"2" ~message:"two of three"
+
+let test_form_list_literal _ =
+  assert_check_positive_aux "form-list" list_source_2of3
+
+let test_form_pubkeyhash_literal _ =
+  (* FAM-2: the 0x literal is the locked surface's key-hash literal:
+     0x followed by 56 hex characters checks as a 28-byte PubKeyHash *)
+  assert_check_positive_aux "form-pubkeyhash-literal"
+    (locked_source
+       ~body:
+         (Printf.sprintf
+            "  require[\"member\";0x%s in tx`signatories];\n  1b\n" pkh_a)
+       ())
+
 let test_form_validity_inclusive_fence _ =
   assert_check_positive_aux "form-validity-inclusive" inclusive_fence_source
 
@@ -372,6 +472,36 @@ let test_form_integer_addition_fence _ =
        ~body:
          "  require[\"window\";tx[`validity;`from]>=(datum`deadline)+1000];\n  1b\n"
        ())
+
+(** B4 (lane 90 r4): integer multiplication, mirroring addition one
+    precedence level up (`*` binds tighter than `+`). *)
+let multiply_source ~body =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      body;
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_integer_multiplication _ =
+  (* KRD-42: the fee-short product over literals; `*` binds tighter *)
+  assert_check_positive_aux "form-integer-multiplication"
+    (multiply_source
+       ~body:
+         "  s: Spending $ ctx`scriptInfo;\n  require[\"fee short\";2+3*4>=14];\n  1b\n")
+
+let test_diag_multiplication_non_integer _ =
+  assert_refusal_at ~label:"diag-multiplication-string" ~code:"KARD-E2823"
+    ~line:4
+    (multiply_source ~body:"  m: \"a\" * 2;\n  1b\n")
+
+let test_diag_multiplication_posix _ =
+  assert_refusal_at ~label:"diag-multiplication-posix" ~code:"KARD-E2823"
+    ~line:4
+    (multiply_source
+       ~body:"  m: ctx[`tx;`validity;`from] * 2;\n  1b\n")
 
 let test_form_threshold_count _ =
   (* CU-144's idiom: list-left membership vector reduced with +/, compared
@@ -468,12 +598,65 @@ let test_diag_policy_non_boolean _ =
   assert_refusal_at ~label:"diag-policy-nonbool" ~code:"KARD-E2824" ~line:4
     (locked_source ~body:"  7\n" ())
 
+let test_diag_prefix_bar_reverse_refused _ =
+  (* LD-K1: a prefix `|` is q/K reverse, which the locked expression
+     grammar does not support (`|` is infix or). The refusal names the
+     operator instead of the generic "expected an expression". *)
+  match
+    compile_auto ~path:"diag-prefix-bar.karda"
+      (locked_source ~body:"  require[\"x\";|datum`beneficiary];\n  1b\n" ())
+  with
+  | Ok _ ->
+      assert_failure "diag-prefix-bar: expected refusal, compiled cleanly"
+  | Error message ->
+      assert_bool
+        "diag-prefix-bar: expected KARD-E2801"
+        (contains_sub ~sub:"KARD-E2801" message);
+      assert_bool
+        "diag-prefix-bar: expected located line 4"
+        (contains_sub ~sub:"line 4," message);
+      assert_bool
+        "diag-prefix-bar: named reverse refusal"
+        (contains_sub ~sub:"`|` (reverse) is not supported in Karda" message)
+
 let test_diag_cross_unit_comparison _ =
   (* PosixTime never orders bytes (KRD-09); byte arrays have no locked
      ordering comparison *)
   assert_refusal_at ~label:"diag-cross-unit" ~code:"KARD-E2823" ~line:4
     (locked_source
        ~body:"  require[\"x\";datum`deadline>=datum`beneficiary];\n  1b\n"
+       ())
+
+let test_diag_string_key_needle _ =
+  (* FAM-2: a quoted string is bytes, never a key — even a 56-hex string *)
+  assert_refusal_at ~label:"diag-string-key" ~code:"KARD-E2825" ~line:4
+    (locked_source
+       ~body:
+         "  require[\"unauthorized\";\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\" in tx`signatories];\n  1b\n"
+       ())
+
+let test_diag_short_hash_literal _ =
+  (* FAM-2: the 0x literal is validated to 28 bytes at the literal *)
+  assert_refusal_at ~label:"diag-short-hash" ~code:"KARD-E2801" ~line:4
+    (locked_source
+       ~body:"  require[\"unauthorized\";0x070aab in tx`signatories];\n  1b\n"
+       ())
+
+let test_diag_key_eq_string _ =
+  (* FAM-2: a declared PubKeyHash field never compares with plain bytes *)
+  assert_refusal_at ~label:"diag-key-eq-string" ~code:"KARD-E2823" ~line:4
+    (locked_source
+       ~body:
+         (Printf.sprintf
+            "  require[\"owner?\";datum`beneficiary = \"%s\"];\n  1b\n"
+            pkh_a)
+       ())
+
+let test_diag_bare_symbol_value _ =
+  (* FAM-2: a backtick symbol is not a value — and never a key *)
+  assert_refusal_at ~label:"diag-bare-symbol" ~code:"KARD-E2801" ~line:4
+    (locked_source
+       ~body:"  require[\"unauthorized\";`ben in tx`signatories];\n  1b\n"
        ())
 
 let test_diag_bool_datum_field_equality _ =
@@ -529,6 +712,59 @@ let test_diag_collision_sibling_type_refuses_located _ =
 let test_diag_unknown_function_call _ =
   assert_refusal_at ~label:"diag-call" ~code:"KARD-E2905" ~line:4
     (locked_source ~body:"  require[\"x\";helper[1]];\n  1b\n" ())
+
+let test_diag_sha256_int_operand _ =
+  (* Extension B: the operand is the byte domain, never an integer width. *)
+  assert_refusal_at ~label:"diag-sha256-int" ~code:"KARD-E2905" ~line:4
+    (locked_source ~body:"  require[\"h\";sha256[50]=sha256[50]];\n  1b\n" ())
+
+let test_diag_dispatch_unknown_variant _ =
+  (* Extension C: arms dispatch only declared variants (KRD-06). *)
+  assert_refusal ~label:"diag-dispatch-unknown" ~code:"KARD-E2905"
+    ~contains:"unknown Constr variant `Nope`"
+    (dispatch_program
+       ~decls:"  Claim: Constr 0 [];"
+       ~arms:"     Nope: [require[\"x\";1b];];")
+
+let test_diag_dispatch_duplicate_arm _ =
+  (* Extension C: each variant owns exactly one arm. *)
+  assert_refusal ~label:"diag-dispatch-duplicate" ~code:"KARD-E2905"
+    ~contains:"dispatches each variant once"
+    (dispatch_program
+       ~decls:"  Claim: Constr 0 [];"
+       ~arms:
+         "     Claim: [require[\"x\";1b];];\n     Claim: [require[\"y\";1b];];")
+
+let test_diag_list_empty _ =
+  (* Extension D: the literal is never empty (older array route, same
+     message). *)
+  assert_refusal ~label:"diag-list-empty" ~code:"KARD-E2801"
+    ~contains:"array literals must be nonempty"
+    (list_program ~list_body:"[]" ~threshold:"1" ~message:"one")
+
+let test_diag_list_mixed _ =
+  (* Extension D: one list, one element contract (older homogeneity
+     rule). *)
+  assert_refusal ~label:"diag-list-mixed" ~code:"KARD-E2825"
+    ~contains:"mixes a payment key hash"
+    (list_program
+       ~list_body:(Printf.sprintf "[0x%s; \"nope\"]" pkh_a)
+       ~threshold:"1" ~message:"one")
+
+let test_diag_int_nonvector _ =
+  (* Extension D: int maps a membership vector (the older int' step), not
+     a scalar. *)
+  assert_refusal ~label:"diag-int-nonvector" ~code:"KARD-E2905"
+    ~contains:"maps a membership vector"
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  x: int[5];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
 
 let test_diag_missing_export _ =
   assert_refusal ~label:"diag-missing-export" ~code:"KARD-E2832"
@@ -612,18 +848,25 @@ let test_eval_isolation _ =
   assert_accept ~label:(label ^ "-mem") arts_mem
     (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
        ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
-  (* literal-string needle isolates the walk from the datum-field read.
-     The needle is 28 bytes: a signatory shorter than a key hash is
-     rejected by the boundary before membership. *)
+  (* 0x-literal needle isolates the walk from the datum-field read.
+     FAM-2: a quoted string is bytes, never a key, so the literal spells
+     0x followed by the 56 hex characters of the same 28 bytes. *)
   let needle = String.make 28 'a' in
+  let needle_hex =
+    let buf = Buffer.create 56 in
+    String.iter
+      (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+      needle;
+    Buffer.contents buf
+  in
   let arts_lit =
     artifacts_of ~label:(label ^ "-lit")
       (compile_auto ~path:(label ^ "-lit.karda")
          (locked_source
             ~body:
               (Printf.sprintf
-                 "  require[\"unauthorized\";\"%s\" in tx`signatories];\n  1b\n"
-                 needle)
+                 "  require[\"unauthorized\";0x%s in tx`signatories];\n  1b\n"
+                 needle_hex)
             ()))
   in
   assert_accept ~label:(label ^ "-lit") arts_lit
@@ -724,6 +967,118 @@ let test_eval_boolean_boundary _ =
   assert_reject ~label:(label ^ "-rejects") arts
     (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
        ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_sha256_digest _ =
+  (* Extension B: the digest is deterministic (reflexive equality accepts)
+     and preimage-sensitive (a one-byte change rejects fail-closed). *)
+  let label = "eval-sha256" in
+  let accept_ctx =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let accept_arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") sha256_source)
+  in
+  assert_accept ~label:(label ^ "-accepts") accept_arts accept_ctx;
+  let reject_arts =
+    artifacts_of ~label:(label ^ "-mismatch")
+      (compile_auto ~path:(label ^ "-mismatch.karda") sha256_mismatch_source)
+  in
+  assert_reject ~label:(label ^ "-rejects") reject_arts accept_ctx
+
+let test_eval_dispatch_verdicts _ =
+  (* Extension C: tag+arity dispatch over the redeemer. A matching arm
+     binds its declared fields (the preimage gates Claim); a wrong tag, a
+     wrong arity, or no arm at all rejects fail-closed. The frozen FC06
+     reject cells (unknown-action, both redeemer-wrong-arity legs, empty-
+     and wrong-preimage) reject on the same ScriptContexts the older route
+     rejects; the claim-accept frozen cell carries the frozen hashlock, not
+     this program's "secret" literal, so it stays probe-side (see the lane
+     report for the frozen-input runs). *)
+  let label = "eval-dispatch" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") dispatch_source)
+  in
+  let arts_o1 =
+    artifacts_of ~label:(label ^ "-O1")
+      (try
+         Ok
+           (Surface.compile_auto_with
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~path:(label ^ "-O1.karda") dispatch_source)
+       with Invalid_argument message -> Error message)
+  in
+  let ctx redeemer =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+      (Finite 2000) ~redeemer ()
+  in
+  assert_accept ~label:(label ^ "-claim") arts (ctx (constr 0 [ b "secret" ]));
+  assert_accept ~label:(label ^ "-cancel") arts (ctx (constr 1 []));
+  assert_accept ~label:(label ^ "-claim-O1") arts_o1
+    (ctx (constr 0 [ b "secret" ]));
+  assert_reject ~label:(label ^ "-wrong-preimage") arts
+    (ctx (constr 0 [ b "wrong" ]));
+  assert_reject ~label:(label ^ "-unknown-action") arts (ctx (constr 5 []));
+  assert_reject ~label:(label ^ "-claim-wrong-arity") arts
+    (ctx (constr 0 [ b "secret"; b "extra" ]))
+
+let test_eval_list_threshold _ =
+  (* Extension D: the authorized list gates the threshold. Two (or three)
+     of the three keys signed accepts; one or none rejects. A quoted-label
+     list never matches key hashes (FAM-2 bytewise walk, not a refusal).
+     The frozen FC03 cells accept/reject on the same ScriptContexts the
+     older route decides; see the lane report for the frozen-input runs. *)
+  let label = "eval-list" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") list_source_2of3)
+  in
+  let arts_o1 =
+    artifacts_of ~label:(label ^ "-O1")
+      (try
+         Ok
+           (Surface.compile_auto_with
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~path:(label ^ "-O1.karda") list_source_2of3)
+       with Invalid_argument message -> Error message)
+  in
+  let ctx signers =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:signers ~lower_closed:true
+      (Finite 2000) ()
+  in
+  assert_accept ~label:(label ^ "-2-of-3") arts
+    (ctx [ fb pkh_a; fb pkh_b ]);
+  assert_accept ~label:(label ^ "-3-of-3") arts
+    (ctx [ fb pkh_a; fb pkh_b; fb pkh_c ]);
+  assert_accept ~label:(label ^ "-2-of-3-O1") arts_o1
+    (ctx [ fb pkh_a; fb pkh_b ]);
+  assert_reject ~label:(label ^ "-1-of-3") arts (ctx [ fb pkh_a ]);
+  assert_reject ~label:(label ^ "-0-of-3") arts (ctx []);
+  (* FC02 shape: a single-key list with a 1-of-1 threshold. *)
+  let arts_1of1 =
+    artifacts_of ~label:(label ^ "-1of1")
+      (compile_auto ~path:(label ^ "-1of1.karda")
+         (list_program
+            ~list_body:(Printf.sprintf "[0x%s]" pkh_a)
+            ~threshold:"1" ~message:"hello owner"))
+  in
+  assert_accept ~label:(label ^ "-1-of-1") arts_1of1 (ctx [ fb pkh_a ]);
+  assert_reject ~label:(label ^ "-1-of-1-unsigned") arts_1of1
+    (ctx [ fb pkh_b ]);
+  (* Quoted labels are bytes, never keys: the walk finds no match. *)
+  let arts_labels =
+    artifacts_of ~label:(label ^ "-labels")
+      (compile_auto ~path:(label ^ "-labels.karda")
+         (list_program ~list_body:"[\"a1\"; \"a2\"; \"a3\"]" ~threshold:"1"
+            ~message:"labels"))
+  in
+  assert_reject ~label:(label ^ "-labels-vs-keys") arts_labels
+    (ctx [ fb pkh_a ])
 
 let test_eval_threshold_count _ =
   (* the CU-144 multisig idiom: count of datum signatories that signed,
@@ -1264,6 +1619,2591 @@ let test_fc00_fc07_regression _ =
 
 (* ------------------------------------------------------------------ *)
 
+(* Extension E (lane 90 r2): purpose narrowing + datum casts. [Spending $
+   CELL] keeps only the Spending purpose (its tag and txOutRef/datum
+   shape); [M.T $ VIEW] runs the module's (tag, arity) schema as
+   combinator decode steps over the view, so a wrong tag, a wrong arity,
+   or a malformed shape rejects fail-closed — the older $ route's
+   verdicts on the locked route. *)
+let htlc_claim_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3`HashlockDatumV1;";
+      "p:{[ctx]";
+      "  Claim: Constr 0 [preimage: ByteString];";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  d: HashlockDatumV1.HashlockDatum $ s`datum;";
+      "  on[ctx`redeemer;";
+      "     Claim: [digest_ok: sha256[preimage] = d`hashlock;";
+      "             signed: d`buyer in ctx`tx`signatories;";
+      "             ok: digest_ok & signed;";
+      "             require[\"hashlock claim unauthorized\"; ok];];";
+      "     other: reject \"unknown htlc action\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let vault_claim_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3`VaultDatumV1;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  d: VaultDatumV1.VaultDatum $ s`datum;";
+      "  signed: d`beneficiary in ctx`tx`signatories;";
+      "  unlocked: ctx`tx[`validity;`from] >= d`deadline;";
+      "  paid: tx[`outputs;`paid_to(d`beneficiary)];";
+      "  paid_ok: paid >= d`minimum;";
+      "  ok: signed & unlocked & paid_ok;";
+      "  require[\"vault claim unauthorized\"; ok];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_spending_narrow_cast _ =
+  assert_check_positive_aux "form-narrow-cast" htlc_claim_source
+
+let test_form_vault_cast _ =
+  assert_check_positive_aux "form-vault-cast" vault_claim_source
+
+let narrow_cast_diag_source ~cast =
+  String.concat "\n"
+    [ "imports:`PlutusV3`HashlockDatumV1;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  d: " ^ cast ^ " $ s`datum;";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_unknown_datum_module _ =
+  assert_refusal_at ~label:"diag-unknown-datum-module" ~code:"KARD-E2810"
+    ~line:4
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Spending $ ctx`scriptInfo;";
+         "  d: Nope.Nope $ s`datum;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_unknown_datum_type _ =
+  assert_refusal_at ~label:"diag-unknown-datum-type" ~code:"KARD-E2830"
+    ~line:4
+    (narrow_cast_diag_source ~cast:"HashlockDatumV1.Nope")
+
+let test_diag_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-narrow-non-view" ~code:"KARD-E2903" ~line:3
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Spending $ 1b;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+(** The HashlockDatumV1 record (HashlockDatumV1.HashlockDatum: Constr 0
+    [seller: PubKeyHash; buyer: PubKeyHash; hashlock: ByteString;
+    deadline: POSIXTime]; lane 90 r5 B5: renamed from HtlcDatumV1 so
+    HtlcDatumV1 stays the CU-021 Foundation layout). *)
+let htlc_datum ~seller ~buyer ~hashlock ~deadline =
+  constr 0 [ fb seller; fb buyer; U.B hashlock; i deadline ]
+
+(** The VaultDatumV1 record (VaultDatumV1.VaultDatum: Constr 0
+    [beneficiary: PubKeyHash; custodian: PubKeyHash; deadline: POSIXTime;
+    minimum: Integer]). *)
+let vault_datum ~beneficiary ~custodian ~deadline ~minimum =
+  constr 0 [ fb beneficiary; fb custodian; i deadline; i minimum ]
+
+let compile_o1 ~label src =
+  artifacts_of ~label:(label ^ "-O1")
+    (try
+       Ok
+         (Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:(label ^ "-O1.karda") src)
+     with Invalid_argument message -> Error message)
+
+let test_eval_htlc_claim_verdicts _ =
+  (* Extension E: the full claim shape — Spending narrow, HtlcDatum cast,
+     Claim dispatch — over real V3 contexts. Accept only when the buyer
+     signed AND the preimage digests to the datum hashlock; every
+     malformed shape (Minting purpose, wrong datum tag/arity, unknown
+     action, wrong-arity redeemer, wrong buyer) rejects. The frozen FC06
+     claim cells run probe-side under pluc (see the lane report); the
+     "secret" literal here keeps the committed cells self-contained. *)
+  let label = "eval-htlc-claim" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") htlc_claim_source)
+  in
+  let arts_o1 = compile_o1 ~label htlc_claim_source in
+  let lock = Cabol_common.Sha256.sha256_bytes (Bytes.of_string "secret") in
+  let good_datum =
+    htlc_datum ~seller:pkh_c ~buyer:pkh_a ~hashlock:lock ~deadline:2000
+  in
+  let ctx ?(tag_override = None) ~datum ~redeemer ~signatories () =
+    spending_ctx ~datum:(Some datum) ~tag_override ~signatories
+      ~lower_closed:true (Finite 2000) ~redeemer ()
+  in
+  let claim = constr 0 [ b "secret" ] in
+  assert_accept ~label:(label ^ "-accept") arts
+    (ctx ~datum:good_datum ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1
+    (ctx ~datum:good_datum ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-wrong-preimage") arts
+    (ctx ~datum:good_datum
+       ~redeemer:(constr 0 [ b "wrong" ])
+       ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-unknown-action") arts
+    (ctx ~datum:good_datum ~redeemer:(constr 5 []) ~signatories:[ fb pkh_a ]
+       ());
+  assert_reject ~label:(label ^ "-claim-wrong-arity") arts
+    (ctx ~datum:good_datum
+       ~redeemer:(constr 0 [ b "secret"; b "extra" ])
+       ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-wrong-buyer") arts
+    (ctx
+       ~datum:(htlc_datum ~seller:pkh_c ~buyer:pkh_b ~hashlock:lock ~deadline:2000)
+       ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-minting-purpose") arts
+    (ctx ~datum:good_datum ~tag_override:(Some 0) ~redeemer:claim
+       ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-datum-wrong-tag") arts
+    (ctx
+       ~datum:(constr 1 [ fb pkh_c; fb pkh_a; U.B lock; i 2000 ])
+       ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-datum-wrong-arity") arts
+    (ctx ~datum:(constr 0 [ fb pkh_a ]) ~redeemer:claim
+       ~signatories:[ fb pkh_a ] ())
+
+let test_eval_vault_claim_verdicts _ =
+  (* Extension E: the FC05-claim shape — Spending narrow, VaultDatum cast,
+     beneficiary/custodian/deadline/minimum gates — over real V3
+     contexts. The teaching txinfo pays pkh_b 5 lovelace, so a minimum of
+     5 accepts and 6 rejects. The frozen FC05 claim cells run probe-side
+     under pluc (see the lane report). *)
+  let label = "eval-vault-claim" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") vault_claim_source)
+  in
+  let arts_o1 = compile_o1 ~label vault_claim_source in
+  let good_datum =
+    vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000 ~minimum:5
+  in
+  let ctx ~datum ~signatories ~lower () =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories
+      ~lower_closed:true lower ()
+  in
+  let ctx_outputs ~datum ~signatories ~lower ~outputs () =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories
+      ~outputs:(Some outputs) ~lower_closed:true lower ()
+  in
+  (* Every output counts (user decision 2026-11-14): two byte-identical
+     outputs paying pkh_b 5 each sum to 10. Under the old Set dedup the
+     sum read 5 and the minimum-10 row rejected. *)
+  let twin_fives = [ txout pkh_b (value_map 5); txout pkh_b (value_map 5) ] in
+  let datum_min10 =
+    vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000 ~minimum:10
+  in
+  let datum_min11 =
+    vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000 ~minimum:11
+  in
+  assert_accept ~label:(label ^ "-accept") arts
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
+  assert_reject ~label:(label ^ "-wrong-signer") arts
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_a ] ~lower:(Finite 2000) ());
+  assert_reject ~label:(label ^ "-early") arts
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 1000) ());
+  assert_reject ~label:(label ^ "-underpayment") arts
+    (ctx
+       ~datum:
+         (vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000
+            ~minimum:6)
+       ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
+  assert_accept ~label:(label ^ "-twin-outputs-sum") arts
+    (ctx_outputs ~datum:datum_min10 ~signatories:[ fb pkh_b ]
+       ~lower:(Finite 2000) ~outputs:twin_fives ());
+  assert_accept ~label:(label ^ "-twin-outputs-sum-O1") arts_o1
+    (ctx_outputs ~datum:datum_min10 ~signatories:[ fb pkh_b ]
+       ~lower:(Finite 2000) ~outputs:twin_fives ());
+  assert_reject ~label:(label ^ "-twin-outputs-short") arts
+    (ctx_outputs ~datum:datum_min11 ~signatories:[ fb pkh_b ]
+       ~lower:(Finite 2000) ~outputs:twin_fives ())
+
+(* Extension F (lane 90 r2): inputs/mint traversal. [Minting $ CELL]
+   narrows to the Minting purpose (tag + currencySymbol); the
+   TxInfo.inputs.txid/index and TxInfo.mint.policy/quantity views walk
+   per-row lists in ledger walk order; `=` compares a row list against a
+   scalar element-wise (a quoted 64-hex txid decodes like the older
+   route); `&` fuses two element-wise equalities; LIST where MASK selects
+   per-row quantities for the older masked-quantity leg. *)
+let mint_once_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  by_txid: ctx`tx[`inputs;`txid] = \"" ^ String.make 64 '1' ^ "\";";
+      "  by_index: ctx`tx[`inputs;`index] = 0;";
+      "  authority_matches: by_txid & by_index;";
+      "  authority_once: (+/ int[authority_matches]) = 1;";
+      "  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;";
+      "  current_asset_count: (+/ int[under_current]) = 1;";
+      "  selected_qty: ctx`tx[`mint;`quantity] where under_current;";
+      "  current_quantity: +/ selected_qty;";
+      "  mint_exactly_one: current_asset_count & (current_quantity = 1);";
+      "  ok: authority_once & mint_exactly_one;";
+      "  require[\"one-shot mint\"; ok];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_mint_once _ =
+  assert_check_positive_aux "form-mint-once" mint_once_source
+
+let mint_diag_source line3 =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  " ^ line3;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_unknown_input_view _ =
+  assert_refusal_at ~label:"diag-unknown-input-view" ~code:"KARD-E2827"
+    ~line:3
+    (mint_diag_source "n: ctx`tx[`inputs;`nope];")
+
+let test_diag_row_width_mismatch _ =
+  assert_refusal_at ~label:"diag-row-width-mismatch" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source "n: ctx`tx[`inputs;`txid] = 5;")
+
+let test_diag_row_ordering _ =
+  assert_refusal_at ~label:"diag-row-ordering" ~code:"KARD-E2823" ~line:3
+    (mint_diag_source "n: ctx`tx[`inputs;`txid] > \"ab\";")
+
+let test_diag_mixed_and _ =
+  assert_refusal_at ~label:"diag-mixed-and" ~code:"KARD-E2823" ~line:4
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: [0x"
+         ^ String.make 56 'a'
+         ^ "] in ctx`tx`signatories;";
+         "  m: s & (ctx`tx[`inputs;`index] = 0);";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_where_scalar_mask _ =
+  assert_refusal_at ~label:"diag-where-scalar-mask" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source "q: ctx`tx[`mint;`quantity] where 1;")
+
+(* Extension F lockstep (lane 90 r9 F1): element-wise & pairs rows of one
+   ledger list and LIST where MASK masks one list. Operands from
+   different lists (inputs vs mint) have no defined pairing and refuse
+   located (KRD-08) instead of pairing silently. *)
+let cross_domain_and_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  a: ctx`tx[`inputs;`index] = 0;";
+      "  b: ctx`tx[`mint;`quantity] = 1;";
+      "  n: +/ (a & b);";
+      "  require[\"cross\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_cross_domain_and _ =
+  assert_refusal_at ~label:"diag-cross-domain-and" ~code:"KARD-E2823"
+    ~line:6 cross_domain_and_source
+
+let cross_domain_where_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  mask: ctx`tx[`inputs;`index] = 0;";
+      "  q: +/ (ctx`tx[`mint;`quantity] where mask);";
+      "  require[\"w\"; q = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_cross_domain_where _ =
+  assert_refusal_at ~label:"diag-cross-domain-where" ~code:"KARD-E2823"
+    ~line:5 cross_domain_where_source
+
+(* Extension F lockstep (lane 90 r9 F1): a filtered where result is
+   shorter than the walk, so masking it again has no defined alignment
+   (front-pairing accepts where back-pairing rejects). Only full walks
+   mask; conjoin the masks and filter once. *)
+let nested_where_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  inner: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`quantity] <> 7);";
+      "  q: +/ (inner where (ctx`tx[`mint;`quantity] = 5));";
+      "  require[\"w1\"; q = 5];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_nested_where _ =
+  assert_refusal_at ~label:"diag-nested-where" ~code:"KARD-E2823"
+    ~line:5 nested_where_source
+
+(* Extension F lockstep (lane 90 r9 F1): a filtered where result is
+   shorter than the walk, so pairing it against another vector with
+   element-wise & has no defined row alignment either (front-pairing
+   accepts where back-pairing rejects). The leg over the named
+   filtered list refuses located; conjoin the legs over the full
+   walk and filter once. *)
+let filtered_and_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`quantity] <> 7);";
+      "  mask: ctx`tx[`mint;`quantity] = 5;";
+      "  n: +/ ((sel = 5) & mask);";
+      "  require[\"w\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_filtered_and _ =
+  assert_refusal_at ~label:"diag-filtered-and" ~code:"KARD-E2823"
+    ~line:6 filtered_and_source
+
+(* Fusing boundary (lane 90 r9 ITEM 3, FC04 P2b): a filtered where
+   result does not cross a combinator boundary — it is shorter than
+   the walk, so a callee parameter cannot pair its rows (and the
+   emitter materializes no binding for a where value, so the inlined
+   parameter would read an unbound name). Reduce it where it is built
+   and pass the scalar (KRD-08). *)
+let where_lambda_arg_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "total:{[xs]";
+      "  +/ xs;";
+      "};";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`quantity] <> 7);";
+      "  q: total[sel];";
+      "  require[\"w\"; q = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_where_lambda_arg _ =
+  assert_refusal_at ~label:"diag-where-lambda-arg" ~code:"KARD-E2905"
+    ~line:8 where_lambda_arg_source
+
+let test_diag_bad_txid_literal _ =
+  assert_refusal_at ~label:"diag-bad-txid-literal" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source
+       ("n: ctx`tx[`inputs;`txid] = \"" ^ String.make 64 'z' ^ "\";"))
+
+let test_diag_near_txid_literal _ =
+  assert_refusal_at ~label:"diag-near-txid-literal" ~code:"KARD-E2823"
+    ~line:3
+    (mint_diag_source
+       ("n: ctx`tx[`inputs;`txid] = \"" ^ String.make 63 '1' ^ "\";"))
+
+let test_diag_minting_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-minting-narrow-non-view" ~code:"KARD-E2903"
+    ~line:3
+    (mint_diag_source "m: Minting $ 1b;")
+
+(** A TxIn carrying a caller-built output reference (the resolved output
+    is a teaching txout; the walks read field 0 only). *)
+let txin_ref ~txid ~index =
+  constr 0 [ constr 0 [ fb txid; i index ]; txout pkh_b (value_map 5) ]
+
+(** A mint map from (policy-hex, [(token-name, quantity)]) rows. *)
+let mint_map rows =
+  U.Map
+    (List.map
+       (fun (pol, toks) ->
+         (fb pol, U.Map (List.map (fun (tn, q) -> (b tn, i q)) toks)))
+       rows)
+
+(** The 16-field teaching TxInfo with caller-built inputs and mint. *)
+let mint_txinfo ~inputs ~mint ~valid_range ~signatories () =
+  let empty_list = dlist [] in
+  let empty_map = U.Map [] in
+  constr P.TxInfo.constr_tag
+    [ dlist inputs; (* 0 inputs *)
+      empty_list; (* 1 ref inputs *)
+      dlist [ txout pkh_b (value_map 5) ]; (* 2 outputs *)
+      i 0; (* 3 fee *)
+      mint; (* 4 mint *)
+      empty_list; (* 5 certs *)
+      empty_map; (* 6 wdrl *)
+      valid_range; (* 7 validity *)
+      dlist signatories; (* 8 signatories *)
+      empty_map; (* 9 redeemers *)
+      empty_map; (* 10 datums *)
+      b "locked-route-teaching-tx"; (* 11 tx id *)
+      empty_map; (* 12 votes *)
+      empty_list; (* 13 proposals *)
+      nothing; (* 14 treasury *)
+      nothing (* 15 donation *) ]
+
+(** A minting ScriptContext: the script info carries the currency symbol
+    alone (the Minting narrow reads it); the redeemer is the unit Constr
+    (the one-shot program ignores it). *)
+let minting_ctx ?(tag_override = None) ~policy ~inputs ~mint ~signatories
+    ~lower () =
+  let txinfo_data =
+    mint_txinfo ~inputs ~mint
+      ~valid_range:
+        (interval_data ~lower_closed:true lower ~upper_closed:true Pos_inf)
+      ~signatories ()
+  in
+  let script_info =
+    match tag_override with
+    | None -> constr 0 [ fb policy ]
+    | Some wrong_tag -> constr wrong_tag [ fb policy ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; constr 0 []; script_info ]
+
+let test_eval_mint_once_verdicts _ =
+  (* Extension F: the FC04 one-shot shape — Minting narrow, the authority
+     input walk and the mint-row policy/quantity walks — over real V3
+     minting contexts. The frozen FC04 cells run probe-side under pluc
+     (see the lane report); the teaching policy/txid literals here keep
+     the committed cells self-contained. *)
+  let label = "eval-mint-once" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") mint_once_source)
+  in
+  let arts_o1 = compile_o1 ~label mint_once_source in
+  let txid = String.make 64 '1' in
+  let policy = String.make 56 '7' in
+  let other_policy = String.make 56 'd' in
+  let authority = txin_ref ~txid ~index:0 in
+  let ctx ?(inputs = [ authority ])
+      ?(mint = mint_map [ (policy, [ ("nft", 1) ]) ])
+      ?(tag_override = None) () =
+    minting_ctx ~tag_override ~policy ~inputs ~mint ~signatories:[]
+      ~lower:(Finite 0) ()
+  in
+  assert_accept ~label:(label ^ "-accept") arts (ctx ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ());
+  assert_reject ~label:(label ^ "-missing-authority") arts
+    (ctx ~inputs:[] ());
+  assert_reject ~label:(label ^ "-duplicate-authority") arts
+    (ctx ~inputs:[ authority; authority ] ());
+  assert_reject ~label:(label ^ "-wrong-authority") arts
+    (ctx ~inputs:[ txin_ref ~txid:(String.make 64 '2') ~index:0 ] ());
+  assert_reject ~label:(label ^ "-mint-missing") arts
+    (ctx ~mint:(mint_map []) ());
+  assert_reject ~label:(label ^ "-mint-current-zero") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("nft", 0) ]) ]) ());
+  assert_reject ~label:(label ^ "-mint-current-extra-zero") arts
+    (ctx
+       ~mint:(mint_map [ (policy, [ ("nft", 1); ("other", 0) ]) ])
+       ());
+  assert_accept ~label:(label ^ "-mint-alternate-token") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("alt", 1) ]) ]) ());
+  assert_accept ~label:(label ^ "-mint-unrelated-policy") arts
+    (ctx
+       ~mint:
+         (mint_map
+            [ (policy, [ ("nft", 1) ]); (other_policy, [ ("x", 2) ]) ])
+       ());
+  assert_reject ~label:(label ^ "-mint-wrong-policy") arts
+    (ctx ~mint:(mint_map [ (other_policy, [ ("nft", 1) ]) ]) ());
+  assert_reject ~label:(label ^ "-mint-negative") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("nft", -1) ]) ]) ());
+  assert_accept ~label:(label ^ "-input-noninterference") arts
+    (ctx
+       ~inputs:[ authority; txin_ref ~txid:(String.make 64 '3') ~index:5 ]
+       ());
+  assert_reject ~label:(label ^ "-wrong-purpose") arts
+    (ctx ~tag_override:(Some 1) ())
+
+let test_eval_where_alias_fuses _ =
+  (* Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b): a bare-name
+     binding denoting a where nest stores the nest itself — the emitter
+     materializes no binding for a where value, so the alias must not
+     leave a name that was never bound. The reduction fuses through
+     the alias to the nest and evaluates as the sum (pre-fix the use
+     read a never-emitted name and crashed unlocated at emission). *)
+  let label = "eval-where-alias" in
+  let src =
+    String.concat "\n"
+      [ "/ provenance header, one slash per line.";
+        "imports:`PlutusV3;";
+        "p:{[ctx]";
+        "  m: Minting $ ctx`scriptInfo;";
+        "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+        "  b: sel;";
+        "  q: +/ b;";
+        "  require[\"aliased sum\"; q = 1];";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src) in
+  let arts_o1 = compile_o1 ~label src in
+  let policy = String.make 56 '7' in
+  let ctx ?(mint = mint_map [ (policy, [ ("nft", 1) ]) ]) () =
+    minting_ctx ~tag_override:None ~policy ~inputs:[] ~mint ~signatories:[]
+      ~lower:(Finite 0) ()
+  in
+  (* one matching token of quantity 1: the aliased reduction sums to 1 *)
+  assert_accept ~label:(label ^ "-accept") arts (ctx ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ());
+  (* quantity 2: the sum is 2, not 1 *)
+  assert_reject ~label:(label ^ "-sum-two") arts
+    (ctx ~mint:(mint_map [ (policy, [ ("nft", 2) ]) ]) ());
+  (* no matching rows: the sum is 0, not 1 *)
+  assert_reject ~label:(label ^ "-sum-zero") arts (ctx ~mint:(mint_map []) ())
+
+(* Extension H (lane 90 r3): governance purpose narrowing. [Certifying $],
+   [Voting $] and [Proposing $] mirror the spending/minting narrows: the
+   purpose tag plus the adapter's ScriptInfo shape (tag 3/4/5, exact
+   arity), with the subject cell left raw — the retired `purpose:`
+   header never constrained the certificate/voter/procedure, so each
+   narrow is a pure purpose gate. *)
+let gov_narrow_source ~purpose =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: " ^ purpose ^ " $ ctx`scriptInfo;";
+      "  require[\"governance gate\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_gov_narrow _ =
+  assert_check_positive_aux "form-gov-narrow-certifying"
+    (gov_narrow_source ~purpose:"Certifying");
+  assert_check_positive_aux "form-gov-narrow-voting"
+    (gov_narrow_source ~purpose:"Voting");
+  assert_check_positive_aux "form-gov-narrow-proposing"
+    (gov_narrow_source ~purpose:"Proposing")
+
+let test_diag_gov_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-gov-narrow-non-view" ~code:"KARD-E2903"
+    ~line:4
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Certifying $ 1b;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+(** Extension I (lane 90 r4): Rewarding now narrows, so the unknown
+    purpose test spells a purpose outside the ledger's six (Staking is
+    not a Plutus V3 ScriptInfo purpose). *)
+let test_diag_gov_narrow_unknown_purpose _ =
+  assert_refusal_at ~label:"diag-gov-narrow-unknown-purpose" ~code:"KARD-E2801"
+    ~line:4
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Staking $ ctx`scriptInfo;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+(** A governance ScriptContext: the 16-field teaching TxInfo with empty
+    signatories (the narrow reads only the script info) and a caller
+    built ScriptInfo of the given tag and subject. *)
+let gov_ctx ~tag ~subject () =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[] ()
+  in
+  constr P.ScriptContext.constr_tag
+    [ txinfo_data; i 0; constr tag subject ]
+
+let test_eval_gov_narrow_verdicts _ =
+  (* Extension H + lane 90 r5 F1/F2: each governance program accepts only
+     its own purpose. The subject shape is validated as on the older
+     route (ruling 18): the index is an integer; the certificate tag is
+     < 11, the voter tag < 3, the proposing credential tag in {0,1} and
+     the GovernanceAction tag < 7; the procedure is Constr tag 0 with
+     exact arity 3 (integer deposit, Constr arity-1 credential with a
+     bytes key). Exotic-but-well-formed subjects (valid tags, unusual
+     arities/values) accept. Every other purpose, an unknown ScriptInfo
+     tag, a short subject arity, and a non-Constr script info reject. *)
+  let compile_both ~label src =
+    ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
+      compile_o1 ~label src )
+  in
+  let check_program ~purpose ~tag ~subject ~alt_subject =
+    let label = "eval-gov-narrow-" ^ String.lowercase_ascii purpose in
+    let arts, arts_o1 = compile_both ~label (gov_narrow_source ~purpose) in
+    let own () = gov_ctx ~tag ~subject () in
+    let other ~tag ~subject () = gov_ctx ~tag ~subject () in
+    List.iter
+      (fun arts ->
+        assert_accept ~label:(label ^ "-own-accept") arts (own ());
+        assert_accept ~label:(label ^ "-subject-shape-free") arts
+          (gov_ctx ~tag ~subject:alt_subject ());
+        assert_reject ~label:(label ^ "-spending-reject") arts
+          (other ~tag:1
+             ~subject:[ constr 0 [ b "x"; i 0 ]; nothing ]
+             ());
+        assert_reject ~label:(label ^ "-unknown-tag-reject") arts
+          (other ~tag:9 ~subject:[] ());
+        assert_reject ~label:(label ^ "-short-arity-reject") arts
+          (other ~tag ~subject:[] ());
+        assert_reject ~label:(label ^ "-non-constr-reject") arts
+          (constr P.ScriptContext.constr_tag
+             [ txinfo
+                 ~valid_range:
+                   (interval_data ~lower_closed:true (Finite 0)
+                      ~upper_closed:true Pos_inf)
+                 ~signatories:[] ();
+               i 0;
+               b "not-constr" ]))
+      [ arts; arts_o1 ]
+  in
+  check_program ~purpose:"Certifying" ~tag:3
+    ~subject:[ i 0; constr 0 [ b "certificate-bytes"; nothing ] ]
+    ~alt_subject:[ i 9; constr 7 [ i 1; b "exotic" ] ];
+  check_program ~purpose:"Voting" ~tag:4
+    ~subject:[ constr 0 [ b "voter-bytes" ] ]
+    ~alt_subject:[ constr 2 [ b "exotic"; i 1 ] ];
+  check_program ~purpose:"Proposing" ~tag:5
+    ~subject:
+      [ i 0; constr 0 [ i 0; constr 0 [ b "cred-bytes" ]; constr 6 [ i 1 ] ] ]
+    ~alt_subject:
+      [ i 9
+      ; constr 0
+          [ i 9; constr 1 [ b "exotic-key" ]; constr 0 [ i 1; b "exotic" ] ]
+      ];
+  (* Cross-purpose rejection in every direction. *)
+  let cert_ctx () =
+    gov_ctx ~tag:3
+      ~subject:[ i 0; constr 0 [ b "certificate-bytes"; nothing ] ]
+      ()
+  in
+  let vote_ctx () = gov_ctx ~tag:4 ~subject:[ constr 0 [ b "v" ] ] () in
+  let prop_ctx () =
+    gov_ctx ~tag:5
+      ~subject:
+        [ i 0; constr 0 [ i 0; constr 0 [ b "p" ]; constr 6 [ i 2 ] ] ]
+      ()
+  in
+  let arts_cert, _ =
+    compile_both ~label:"eval-gov-narrow-Certifying"
+      (gov_narrow_source ~purpose:"Certifying")
+  in
+  let arts_vote, _ =
+    compile_both ~label:"eval-gov-narrow-Voting"
+      (gov_narrow_source ~purpose:"Voting")
+  in
+  let arts_prop, _ =
+    compile_both ~label:"eval-gov-narrow-Proposing"
+      (gov_narrow_source ~purpose:"Proposing")
+  in
+  assert_reject ~label:"cross-cert-rejects-voting" arts_cert (vote_ctx ());
+  assert_reject ~label:"cross-cert-rejects-proposing" arts_cert (prop_ctx ());
+  assert_reject ~label:"cross-vote-rejects-certifying" arts_vote (cert_ctx ());
+  assert_reject ~label:"cross-vote-rejects-proposing" arts_vote (prop_ctx ());
+  assert_reject ~label:"cross-prop-rejects-certifying" arts_prop (cert_ctx ());
+  assert_reject ~label:"cross-prop-rejects-voting" arts_prop (vote_ctx ())
+
+(** Lane 90 r4 + r5 F1/F2: the governance subject shapes. Each cell runs at
+    default and -O1 (the survey pairs prove the full mutant space
+    verdict-for-verdict). Tag domains match the older route exactly:
+    TxCert < 11, Voter < 3, Credential in {0,1}, GovernanceAction < 7. *)
+let test_eval_gov_narrow_subject_shapes _ =
+  let compile_both ~label src =
+    ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
+      compile_o1 ~label src )
+  in
+  let arts_cert, arts_cert_o1 =
+    compile_both ~label:"eval-gov-shape-Certifying"
+      (gov_narrow_source ~purpose:"Certifying")
+  in
+  let arts_vote, arts_vote_o1 =
+    compile_both ~label:"eval-gov-shape-Voting"
+      (gov_narrow_source ~purpose:"Voting")
+  in
+  let arts_prop, arts_prop_o1 =
+    compile_both ~label:"eval-gov-shape-Proposing"
+      (gov_narrow_source ~purpose:"Proposing")
+  in
+  let well_cred = constr 0 [ b "cred-bytes" ] in
+  let well_action = constr 6 [ i 1 ] in
+  let well_proc = constr 0 [ i 0; well_cred; well_action ] in
+  List.iter
+    (fun arts ->
+      assert_reject ~label:"cert-index-bytes-reject" arts
+        (gov_ctx ~tag:3
+           ~subject:[ b "not-an-int"; constr 0 [ b "c" ] ]
+           ());
+      assert_reject ~label:"cert-cert-int-reject" arts
+        (gov_ctx ~tag:3 ~subject:[ i 0; i 1 ] ());
+      (* F2: TxCert domain 0..10 accepts, 11 rejects, as the older route. *)
+      assert_accept ~label:"cert-tag10-accept" arts
+        (gov_ctx ~tag:3 ~subject:[ i 0; constr 10 [] ] ());
+      assert_reject ~label:"cert-tag11-reject" arts
+        (gov_ctx ~tag:3 ~subject:[ i 0; constr 11 [] ] ()))
+    [ arts_cert; arts_cert_o1 ];
+  List.iter
+    (fun arts ->
+      assert_reject ~label:"vote-voter-int-reject" arts
+        (gov_ctx ~tag:4 ~subject:[ i 1 ] ());
+      (* F2: Voter domain 0..2 accepts, 3 rejects, as the older route. *)
+      assert_accept ~label:"vote-tag2-accept" arts
+        (gov_ctx ~tag:4 ~subject:[ constr 2 [ b "pool-key" ] ] ());
+      assert_reject ~label:"vote-tag3-reject" arts
+        (gov_ctx ~tag:4 ~subject:[ constr 3 [ constr 0 [ b "c" ] ] ] ()))
+    [ arts_vote; arts_vote_o1 ];
+  List.iter
+    (fun arts ->
+      assert_reject ~label:"prop-index-bytes-reject" arts
+        (gov_ctx ~tag:5 ~subject:[ b "not-an-int"; well_proc ] ());
+      assert_reject ~label:"prop-proc-int-reject" arts
+        (gov_ctx ~tag:5 ~subject:[ i 0; i 1 ] ());
+      assert_reject ~label:"prop-proc-tag-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 1 [ i 0; well_cred; well_action ] ]
+           ());
+      assert_reject ~label:"prop-proc-arity-reject" arts
+        (gov_ctx ~tag:5 ~subject:[ i 0; constr 0 [ i 0; well_cred ] ] ());
+      assert_reject ~label:"prop-deposit-bytes-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ b "no-deposit"; well_cred; well_action ] ]
+           ());
+      assert_reject ~label:"prop-cred-arity-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:
+             [ i 0
+             ; constr 0
+                 [ i 0; constr 0 [ b "a"; b "b" ]; well_action ]
+             ]
+           ());
+      assert_reject ~label:"prop-cred-intkey-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; constr 3 [ i 9 ]; well_action ] ]
+           ());
+      assert_reject ~label:"prop-action-tag-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 7 [ i 1 ] ] ]
+           ());
+      (* F1: every ledger GovernanceAction tag 0..6 accepts, 7 rejects. *)
+      assert_accept ~label:"prop-action-tag0-accept" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 0 [] ] ]
+           ());
+      assert_accept ~label:"prop-action-tag5-accept" arts
+        (gov_ctx ~tag:5
+           ~subject:[ i 0; constr 0 [ i 0; well_cred; constr 5 [] ] ]
+           ());
+      (* F2: proposing credential tag in {0,1} accepts, 2 rejects. *)
+      assert_reject ~label:"prop-cred-tag2-reject" arts
+        (gov_ctx ~tag:5
+           ~subject:
+             [ i 0; constr 0 [ i 0; constr 2 [ b "cred" ]; constr 6 [ i 1 ] ] ]
+           ());
+      assert_accept ~label:"prop-cred-tag1-accept" arts
+        (gov_ctx ~tag:5
+           ~subject:
+             [ i 0
+             ; constr 0 [ i 0; constr 1 [ b "cred" ]; constr 6 [ i 1 ] ]
+             ]
+           ());
+      assert_accept ~label:"prop-wellformed-accept" arts
+        (gov_ctx ~tag:5 ~subject:[ i 0; well_proc ] ()))
+    [ arts_prop; arts_prop_o1 ]
+
+(** Extension I (lane 90 r4, relay B1; lane 90 r5 F2): the Rewarding narrow.
+    Tag 2 plus the RewardingScript shape, and the credential validated as
+    on the older route (ruling 18): Constr kind, tag in {0,1}, exact
+    arity 1, bytes key hash — both ledger credential shapes accept (the
+    Constr-0 PubKeyCredential and the Constr-1 ScriptCredential); tags
+    2/3 reject. Every other purpose, an unknown tag, a short subject
+    arity, a non-singular or non-bytes credential, and a non-Constr
+    script info reject. *)
+let rewarding_narrow_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  r: Rewarding $ ctx`scriptInfo;";
+      "  require[\"rewarding gate\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_rewarding_narrow _ =
+  assert_check_positive_aux "form-rewarding-narrow" rewarding_narrow_source
+
+let test_diag_rewarding_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-rewarding-narrow-non-view" ~code:"KARD-E2903"
+    ~line:4
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  r: Rewarding $ 1b;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_eval_rewarding_narrow_verdicts _ =
+  let label = "eval-rewarding-narrow" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") rewarding_narrow_source)
+  in
+  let arts_o1 = compile_o1 ~label rewarding_narrow_source in
+  let pubkey_cred = constr 0 [ fb pkh_a ] in
+  let script_cred = constr 1 [ b "script-hash-bytes" ] in
+  List.iter
+    (fun arts ->
+      (* Both ledger credential shapes accept; tags 2/3 reject (F2). *)
+      assert_accept ~label:(label ^ "-pubkey-accept") arts
+        (gov_ctx ~tag:2 ~subject:[ pubkey_cred ] ());
+      assert_accept ~label:(label ^ "-script-accept") arts
+        (gov_ctx ~tag:2 ~subject:[ script_cred ] ());
+      assert_reject ~label:(label ^ "-cred-tag2-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 2 [ b "exotic-key" ] ] ());
+      assert_reject ~label:(label ^ "-cred-tag3-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 3 [ b "exotic-key" ] ] ());
+      assert_reject ~label:(label ^ "-cred-arity-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 0 [ b "a"; b "b" ] ] ());
+      assert_reject ~label:(label ^ "-cred-intkey-reject") arts
+        (gov_ctx ~tag:2 ~subject:[ constr 0 [ i 9 ] ] ());
+      assert_reject ~label:(label ^ "-spending-reject") arts
+        (gov_ctx ~tag:1
+           ~subject:[ constr 0 [ b "x"; i 0 ]; nothing ]
+           ());
+      assert_reject ~label:(label ^ "-certifying-reject") arts
+        (gov_ctx ~tag:3
+           ~subject:[ i 0; constr 0 [ b "certificate-bytes"; nothing ] ]
+           ());
+      assert_reject ~label:(label ^ "-unknown-tag-reject") arts
+        (gov_ctx ~tag:9 ~subject:[] ());
+      assert_reject ~label:(label ^ "-short-arity-reject") arts
+        (gov_ctx ~tag:2 ~subject:[] ());
+      assert_reject ~label:(label ^ "-non-constr-reject") arts
+        (constr P.ScriptContext.constr_tag
+           [ txinfo
+               ~valid_range:
+                 (interval_data ~lower_closed:true (Finite 0)
+                    ~upper_closed:true Pos_inf)
+               ~signatories:[] ();
+             i 0;
+             b "not-constr" ]))
+    [ arts; arts_o1 ]
+
+(** B3 (lane 90 r4): the unread payload node is validated as on the older
+    route (ruling 18 ledger-context class). A well-formed Nothing passes
+    (the datum-less-spend rule: ignorers accept); a malformed Maybe node
+    is a named reject. *)
+let spending_payload_ignorer_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  require[\"payload ignored\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let spending_maybe_ctx ~maybe () =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 2000) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[ fb pkh_a ] ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag [ constr 0 [ b "in_tx"; i 0 ]; maybe ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+(** Ledger-context off drops the B3 payload validations (ruling 18):
+    the same malformed nodes the default route rejects are accepted, and
+    well-formed rows stay accepted. *)
+let compile_ledger_off ~label src =
+  let cli =
+    match
+      Cabol_common.Check_policy.(add_unchecked empty_cli "ledger-context")
+    with
+    | Ok cli -> cli
+    | Error message ->
+        assert_failure (label ^ ": unchecked class: " ^ message)
+  in
+  let policy = Cabol_common.Check_policy.(merge ~cli ~source:[]) in
+  let outcome =
+    Karda.Surface.with_check_policy policy (fun () ->
+        compile_auto ~path:(label ^ "-ledger-off.karda") src)
+  in
+  artifacts_of ~label:(label ^ "-ledger-off") outcome
+
+let compile_ledger_off_o1 ~label src =
+  let cli =
+    match
+      Cabol_common.Check_policy.(add_unchecked empty_cli "ledger-context")
+    with
+    | Ok cli -> cli
+    | Error message ->
+        assert_failure (label ^ ": unchecked class: " ^ message)
+  in
+  let policy = Cabol_common.Check_policy.(merge ~cli ~source:[]) in
+  artifacts_of ~label:(label ^ "-ledger-off-O1")
+    (try
+       Ok
+         (Karda.Surface.with_check_policy policy (fun () ->
+              Surface.compile_auto_with
+                ~requested_optimization:Cabol_common.Optimization_level.O1
+                ~path:(label ^ "-ledger-off-O1.karda") src))
+     with Invalid_argument message -> Error message)
+
+(* Extension F unchecked-scope (lane 90 r9 F3): an upper validity fence
+   under ledger-context OFF takes the unchecked walk, whose finite and
+   infinite continuation copies are sibling lambdas. Each copy builds
+   isolated (as validity_checked does): openings and view-memo entries
+   recorded while building one copy stay in that copy, so a raw datum
+   read after the fence compiles instead of failing with [BE-CPS-WF]
+   Free variable in CPS. Cells pin the --unchecked=ledger-context flag
+   form and the in-source unchecked header form, at default and -O1,
+   with accept/reject verdicts on the compiled artifacts. *)
+let upper_fence_datum_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  rawDatum: s`datum;";
+      "  require[\"datum must be present\"; 0 = constrTag[rawDatum]];";
+      "  maybeFields: constrFields[rawDatum];";
+      "  require[\"datum must be present\"; 1 = count[maybeFields]];";
+      "  datum: first[maybeFields];";
+      "  require[\"before\"; ctx`tx[`validity;`to] <= 5000];";
+      "  beneficiary: field[datum; 0];";
+      "  signed: beneficiary in ctx`tx`signatories;";
+      "  require[\"field vesting\"; signed];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let upper_fence_datum_ctx ~signatories upper =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true upper)
+      ~signatories ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag
+      [ constr 0 [ b "in_tx"; i 0 ];
+        just (vesting_datum ~beneficiary:pkh_a ~deadline:2000) ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+let test_eval_upper_fence_datum_off _ =
+  let label = "eval-upper-fence-datum" in
+  let src_off = "unchecked:`ledgerContext;\n" ^ upper_fence_datum_source in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 upper_fence_datum_source));
+      ("-O1", compile_o1 ~label upper_fence_datum_source);
+      ("-off", compile_ledger_off ~label upper_fence_datum_source);
+      ("-off-O1", compile_ledger_off_o1 ~label upper_fence_datum_source);
+      ("-src-off", artifacts_of ~label:(label ^ "-src-off")
+                      (compile_auto ~path:(label ^ "-src-off.karda") src_off));
+      ("-src-off-O1", compile_o1 ~label:(label ^ "-src-off") src_off) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-finite-signed") arts
+        (upper_fence_datum_ctx ~signatories:[ fb pkh_a ] (Finite 4000));
+      assert_reject ~label:(label ^ tag ^ "-posinf") arts
+        (upper_fence_datum_ctx ~signatories:[ fb pkh_a ] Pos_inf);
+      assert_reject ~label:(label ^ tag ^ "-unsigned") arts
+        (upper_fence_datum_ctx ~signatories:[ fb pkh_b ] (Finite 4000)))
+    sets
+
+(* Program-scope TxInfo field floats (lane 90 r9 N1): a repeatedly read
+   field is projected once at program scope, right after the TxInfo
+   arity check that validated the shape. With ledger-context OFF the
+   arity check is skipped but the float still binds, so a
+   malformed-arity TxInfo faults at the float — even on a dispatch arm
+   the taken path never reads — where the inline walk would have
+   accepted (the taken arm reads nothing). Both configurations reject
+   fail-closed (ON names the arity gate, OFF faults at the float);
+   the stricter-OFF direction on malformed inputs in the opt-out class
+   is pinned here. *)
+let float_arms_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  A: Constr 0 [];";
+      "  B: Constr 1 [];";
+      "  Cc: Constr 2 [];";
+      ("  s: Spending $ ctx`scriptInfo;");
+      "  on[ctx`redeemer;";
+      ("     A: [require[\"a\"; 0x" ^ pkh_a ^ " in ctx`tx`signatories];];");
+      ("     B: [require[\"b\"; 0x" ^ pkh_b ^ " in ctx`tx`signatories];];");
+      "     Cc: [require[\"c\"; 1b];];";
+      "     other: reject \"unknown\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** An 8-field (malformed-arity) TxInfo: fields 0-7 of the teaching
+    shape, so the signatories projection (field 8) has nothing to
+    open. *)
+let txinfo_8field ~valid_range () =
+  let empty_list = dlist [] in
+  let empty_map = U.Map [] in
+  constr P.TxInfo.constr_tag
+    [ dlist [ txin pkh_b (value_map 10) ];
+      empty_list;
+      dlist [ txout pkh_b (value_map 5) ];
+      i 0;
+      empty_map;
+      empty_list;
+      empty_map;
+      valid_range ]
+
+let float_arms_ctx () =
+  let txinfo_data =
+    txinfo_8field
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag
+      [ constr 0 [ b "in_tx"; i 0 ]; nothing ]
+  in
+  constr P.ScriptContext.constr_tag
+    [ txinfo_data; constr 2 []; script_info ]
+
+let test_eval_float_arms_malformed_off _ =
+  let label = "eval-float-arms" in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 float_arms_source));
+      ("-O1", compile_o1 ~label float_arms_source);
+      ("-off", compile_ledger_off ~label float_arms_source);
+      ("-off-O1", compile_ledger_off_o1 ~label float_arms_source) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_reject ~label:(label ^ tag ^ "-malformed-arity") arts
+        (float_arms_ctx ()))
+    sets
+
+let test_eval_spending_narrow_payload_verdicts _ =
+  let label = "eval-spending-payload" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") spending_payload_ignorer_source)
+  in
+  let arts_o1 = compile_o1 ~label spending_payload_ignorer_source in
+  let arts_off = compile_ledger_off ~label spending_payload_ignorer_source in
+  let good_just = just (constr 0 [ b "datum-bytes" ]) in
+  let malformed =
+    [ constr 5 [ b "x" ];
+      constr 0 [ b "a"; b "b" ];
+      constr 1 [ b "a" ];
+      i 5;
+      b "raw" ]
+  in
+  List.iter
+    (fun arts ->
+      assert_accept ~label:(label ^ "-just-accept") arts
+        (spending_maybe_ctx ~maybe:good_just ());
+      assert_accept ~label:(label ^ "-nothing-accept") arts
+        (spending_maybe_ctx ~maybe:nothing ());
+      assert_reject ~label:(label ^ "-wrong-tag-reject") arts
+        (spending_maybe_ctx ~maybe:(constr 5 [ b "x" ]) ());
+      assert_reject ~label:(label ^ "-just-arity-reject") arts
+        (spending_maybe_ctx ~maybe:(constr 0 [ b "a"; b "b" ]) ());
+      assert_reject ~label:(label ^ "-nothing-arity-reject") arts
+        (spending_maybe_ctx ~maybe:(constr 1 [ b "a" ]) ());
+      assert_reject ~label:(label ^ "-int-reject") arts
+        (spending_maybe_ctx ~maybe:(i 5) ());
+      assert_reject ~label:(label ^ "-bytes-reject") arts
+        (spending_maybe_ctx ~maybe:(b "raw") ()))
+    [ arts; arts_o1 ];
+  (* Ledger-context off: the payload validations are gone — every
+     malformed node accepts — while well-formed rows still accept. *)
+  assert_accept ~label:(label ^ "-off-just-accept") arts_off
+    (spending_maybe_ctx ~maybe:good_just ());
+  assert_accept ~label:(label ^ "-off-nothing-accept") arts_off
+    (spending_maybe_ctx ~maybe:nothing ());
+  List.iter
+    (fun maybe ->
+      assert_accept ~label:(label ^ "-off-malformed-accept") arts_off
+        (spending_maybe_ctx ~maybe ()))
+    malformed
+
+(** Lane 90 r10: an unread narrow binding keeps the purpose gate but drops
+    its nominal casts under ledger-context off. The [s] binding above is
+    never read, so the off artifact no longer validates the unread
+    TxOutRef: malformed outref nodes accept (as on the older route),
+    while the default route still named-rejects them (ruling-18
+    strictness stands) and a non-Spending purpose still rejects
+    everywhere (the tag require stays). Before the skip, the off builds
+    below rejected the malformed outref rows (scratch si_probe,
+    off=reject/evaluator); after, they accept like the older route. *)
+let spending_outref_ctx ~outref ~maybe () =
+  let txinfo_data =
+    txinfo
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 2000) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[ fb pkh_a ] ()
+  in
+  let script_info =
+    constr P.ScriptInfo.spending_tag [ outref; maybe ]
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+
+let test_eval_spending_narrow_unused_cast_off _ =
+  let label = "eval-spending-unused-cast" in
+  let good_outref = constr 0 [ b "in_tx"; i 0 ] in
+  let good_just = just (constr 0 [ b "datum-bytes" ]) in
+  let malformed_outrefs =
+    [ constr 0 [ b "in_tx"; b "not-an-int" ];
+      constr 0 [ i 999; i 0 ];
+      i 7 ]
+  in
+  let wrong_purpose_ctx () =
+    let txinfo_data =
+      txinfo
+        ~valid_range:
+          (interval_data ~lower_closed:true (Finite 2000)
+             ~upper_closed:true Pos_inf)
+        ~signatories:[ fb pkh_a ] ()
+    in
+    let script_info =
+      constr P.ScriptInfo.minting_tag [ b "policy-bytes" ]
+    in
+    constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+  in
+  let sets =
+    [ ("", artifacts_of ~label
+          (compile_auto ~path:(label ^ ".karda")
+             spending_payload_ignorer_source));
+      ("-o1", compile_o1 ~label spending_payload_ignorer_source);
+      ("-off", compile_ledger_off ~label spending_payload_ignorer_source);
+      ("-off-O1", compile_ledger_off_o1 ~label spending_payload_ignorer_source) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-wellformed-accept") arts
+        (spending_outref_ctx ~outref:good_outref ~maybe:good_just ());
+      assert_reject ~label:(label ^ tag ^ "-wrong-purpose-reject") arts
+        (wrong_purpose_ctx ()))
+    sets;
+  List.iter
+    (fun (tag, arts) ->
+      List.iter
+        (fun outref ->
+          assert_reject ~label:(label ^ tag ^ "-lock-malformed-outref-reject")
+            arts
+            (spending_outref_ctx ~outref ~maybe:good_just ()))
+        malformed_outrefs)
+    (List.filter (fun (tag, _) -> tag = "" || tag = "-o1") sets);
+  List.iter
+    (fun (tag, arts) ->
+      List.iter
+        (fun outref ->
+          assert_accept ~label:(label ^ tag ^ "-off-malformed-accept") arts
+            (spending_outref_ctx ~outref ~maybe:good_just ()))
+        malformed_outrefs)
+    (List.filter (fun (tag, _) -> tag = "-off" || tag = "-off-O1") sets)
+
+(** Lane 90 r10: a dead context-cell cast shadowed by a dead alias (the
+    V2-skeleton shape — an unread narrow chain under a constant body) must
+    still compile under ledger-context off. The emitted cast keeps the
+    shadowed bind alive; the name-keyed fixpoint once let the alias
+    silence the cast's mention and died with [unbound name rawCtx]. *)
+let skeleton_shadow_source =
+  String.concat "\n"
+    [ "/ skeleton shadow.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  require[\"skeleton\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let skeleton_ctx () =
+  let txinfo_data =
+    mint_txinfo ~inputs:[] ~mint:(U.Map [])
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[] ()
+  in
+  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; constr 0 [] ]
+
+let test_eval_skeleton_shadow_off _ =
+  let label = "eval-skeleton-shadow" in
+  let sets =
+    [ ("-off", compile_ledger_off ~label skeleton_shadow_source);
+      ("-off-O1", compile_ledger_off_o1 ~label skeleton_shadow_source) ]
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-accept") arts (skeleton_ctx ()))
+    sets
+
+(** Lane 90 r10 F-A: an element-wise `=`/`<>` leg over a bare name
+    bound to a `where` result resolves to the nest (the A2b inline path).
+    Cells at default/-O1, checks ON and ledger-context off. *)
+let where_alias_eq_source =
+  String.concat "\n"
+    [ "/ where-alias eq (F-A A2).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+      "  ones: sel = 1;";
+      "  n: +/ int[ones];";
+      "  require[\"n\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let where_alias_ne_source =
+  String.concat "\n"
+    [ "/ where-alias ne (F-A A2c).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+      "  twos: sel <> 1;";
+      "  n: +/ int[twos];";
+      "  require[\"n2\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let where_alias_inline_reduce_source =
+  String.concat "\n"
+    [ "/ where-alias inline reduce (F-A third leg).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = m`currencySymbol);";
+      "  n: +/ int[sel = 1];";
+      "  require[\"n3\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** Lane 90 r10 N3: scalar-left element-wise legs normalize list-first
+    (equality is symmetric; the emitter's eq fold assumes the list on
+    the left). Cells at default/-O1, checks ON and ledger-context off. *)
+let scalar_left_eq_source =
+  String.concat "\n"
+    [ "/ scalar-left eq (N3 R1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  n: +/ int[0 = ctx`tx[`inputs;`index]];";
+      "  require[\"r1\"; n = 0];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let scalar_left_ne_source =
+  String.concat "\n"
+    [ "/ scalar-left ne (N3 R4 shape).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  n: +/ int[2 <> ctx`tx[`mint;`quantity]];";
+      "  require[\"r5\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let where_alias_ctx ~policy ~mint () =
+  minting_ctx ~policy ~inputs:[] ~mint ~signatories:[] ~lower:(Finite 0) ()
+
+let test_eval_where_alias_eq _ =
+  let label = "eval-where-alias-eq" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 where_alias_eq_source));
+      ("-O1", compile_o1 ~label where_alias_eq_source);
+      ("-off", compile_ledger_off ~label where_alias_eq_source);
+      ("-off-O1", compile_ledger_off_o1 ~label where_alias_eq_source) ]
+  in
+  let qty1 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 1) ]) ]) () in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  let two_ones =
+    where_alias_ctx ~policy
+      ~mint:(mint_map [ (policy, [ ("a", 1); ("b", 1) ]) ]) ()
+  in
+  let empty = where_alias_ctx ~policy ~mint:(mint_map []) () in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty1-accept") arts qty1;
+      assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2;
+      assert_reject ~label:(label ^ tag ^ "-two-ones-reject") arts two_ones;
+      assert_reject ~label:(label ^ tag ^ "-empty-reject") arts empty)
+    sets
+
+let test_eval_where_alias_ne _ =
+  let label = "eval-where-alias-ne" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 where_alias_ne_source));
+      ("-O1", compile_o1 ~label where_alias_ne_source);
+      ("-off", compile_ledger_off ~label where_alias_ne_source);
+      ("-off-O1", compile_ledger_off_o1 ~label where_alias_ne_source) ]
+  in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  let qty1 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 1) ]) ]) () in
+  let mixed =
+    where_alias_ctx ~policy
+      ~mint:(mint_map [ (policy, [ ("a", 1); ("b", 2) ]) ]) ()
+  in
+  let empty = where_alias_ctx ~policy ~mint:(mint_map []) () in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty2-accept") arts qty2;
+      assert_accept ~label:(label ^ tag ^ "-mixed-accept") arts mixed;
+      assert_reject ~label:(label ^ tag ^ "-qty1-reject") arts qty1;
+      assert_reject ~label:(label ^ tag ^ "-empty-reject") arts empty)
+    sets
+
+let test_eval_where_alias_inline_reduce _ =
+  let label = "eval-where-alias-inline" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 where_alias_inline_reduce_source));
+      ("-O1", compile_o1 ~label where_alias_inline_reduce_source);
+      ("-off", compile_ledger_off ~label where_alias_inline_reduce_source);
+      ("-off-O1", compile_ledger_off_o1 ~label where_alias_inline_reduce_source) ]
+  in
+  let qty1 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 1) ]) ]) () in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty1-accept") arts qty1;
+      assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2)
+    sets
+
+let test_eval_scalar_left_eq _ =
+  let label = "eval-scalar-left-eq" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 scalar_left_eq_source));
+      ("-O1", compile_o1 ~label scalar_left_eq_source);
+      ("-off", compile_ledger_off ~label scalar_left_eq_source);
+      ("-off-O1", compile_ledger_off_o1 ~label scalar_left_eq_source) ]
+  in
+  let no_inputs =
+    minting_ctx ~policy ~inputs:[] ~mint:(mint_map []) ~signatories:[]
+      ~lower:(Finite 0) ()
+  in
+  let idx0 =
+    minting_ctx ~policy
+      ~inputs:[ txin_ref ~txid:(String.make 64 '1') ~index:0 ]
+      ~mint:(mint_map []) ~signatories:[] ~lower:(Finite 0) ()
+  in
+  let idx5 =
+    minting_ctx ~policy
+      ~inputs:[ txin_ref ~txid:(String.make 64 '1') ~index:5 ]
+      ~mint:(mint_map []) ~signatories:[] ~lower:(Finite 0) ()
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-no-inputs-accept") arts no_inputs;
+      assert_accept ~label:(label ^ tag ^ "-idx5-accept") arts idx5;
+      assert_reject ~label:(label ^ tag ^ "-idx0-reject") arts idx0)
+    sets
+
+let test_eval_scalar_left_ne _ =
+  let label = "eval-scalar-left-ne" in
+  let policy = String.make 56 '7' in
+  let sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
+                                 scalar_left_ne_source));
+      ("-O1", compile_o1 ~label scalar_left_ne_source);
+      ("-off", compile_ledger_off ~label scalar_left_ne_source);
+      ("-off-O1", compile_ledger_off_o1 ~label scalar_left_ne_source) ]
+  in
+  let qty3 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 3) ]) ]) () in
+  let qty2 = where_alias_ctx ~policy ~mint:(mint_map [ (policy, [ ("a", 2) ]) ]) () in
+  let mixed23 =
+    where_alias_ctx ~policy
+      ~mint:(mint_map [ (policy, [ ("a", 2); ("b", 3) ]) ]) ()
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-qty3-accept") arts qty3;
+      assert_accept ~label:(label ^ tag ^ "-mixed-accept") arts mixed23;
+      assert_reject ~label:(label ^ tag ^ "-qty2-reject") arts qty2)
+    sets
+
+(** Lane 90 r11 B1: the fused single-needle count computes MEMBERSHIP
+    (0/1), exactly like the unfused one-flag vector sum — 1 iff the
+    needle is present, however many times the haystack repeats it.
+    (The r10 fuse counted haystack occurrences: n = 2 on [k;k].)
+    Cells over the ledger signatories: needle absent / present once /
+    present many times (including interleaved); n = 0/1/2 compared
+    with =, <=, >=, <>; default and -O1, checks ON and
+    ledger-context off. Expectations compute membership (0/1)
+    independently of the compiler. *)
+let sn_ledger_source ~op ~const =
+  String.concat "\n"
+    [ "/ single-needle membership count (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  k: 0x" ^ pkh_a ^ ";";
+      "  needles: [k];";
+      "  hits: needles in ctx`tx`signatories;";
+      "  n: +/ int[hits];";
+      "  require[\"sn\"; n " ^ op ^ " " ^ string_of_int const ^ "];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** The same fused shape with the needle inlined at the use site. *)
+let sn_inline_source =
+  String.concat "\n"
+    [ "/ single-needle membership count, inline needle (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  k: 0x" ^ pkh_a ^ ";";
+      "  n: +/ int[[k] in ctx`tx`signatories];";
+      "  require[\"sn inline\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** The fused shape over plain bytes (a quoted needle tests bytewise). *)
+let sn_plain_source =
+  String.concat "\n"
+    [ "/ single-needle membership count, plain-bytes needle (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  needles: [\"cust\"];";
+      "  hits: needles in ctx`tx`signatories;";
+      "  n: +/ int[hits];";
+      "  require[\"sn plain\"; n = 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_eval_single_needle_count_ledger _ =
+  let label = "eval-sn-ledger" in
+  let key = fb pkh_a in
+  let other = fb pkh_b in
+  let rows =
+    [ ("empty", []); ("other", [ other ]); ("once", [ key ]);
+      ("once-other", [ other; key ]); ("twice", [ key; key ]);
+      ("interleaved", [ other; key; other; key ]) ]
+  in
+  let present = function
+    | "empty" | "other" -> 0
+    | _ -> 1
+  in
+  let ctx signers =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:signers ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let run_source ~tag src accept =
+    let sets =
+      [ ("", artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src));
+        ("-O1", compile_o1 ~label src);
+        ("-off", compile_ledger_off ~label src);
+        ("-off-O1", compile_ledger_off_o1 ~label src) ]
+    in
+    List.iter
+      (fun (cfgtag, arts) ->
+        List.iter
+          (fun (name, signers) ->
+            let l = Printf.sprintf "%s%s-%s-%s" label tag cfgtag name in
+            if accept (present name) then assert_accept ~label:l arts (ctx signers)
+            else assert_reject ~label:l arts (ctx signers))
+          rows)
+      sets
+  in
+  List.iter
+    (fun (tag, op, const, accept) ->
+      run_source ~tag:(tag ^ op ^ string_of_int const)
+        (sn_ledger_source ~op ~const)
+        accept)
+    [ ("eq", "=", 0, fun v -> v = 0); ("eq", "=", 1, fun v -> v = 1);
+      ("eq", "=", 2, fun v -> v = 2); ("le", "<=", 1, fun v -> v <= 1);
+      ("ge", ">=", 1, fun v -> v >= 1); ("ge", ">=", 2, fun v -> v >= 2);
+      ("ne", "<>", 1, fun v -> v <> 1) ];
+  run_source ~tag:"inline-eq1" sn_inline_source (fun v -> v = 1);
+  let plain_sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-plain.karda")
+                                  sn_plain_source));
+      ("-O1", compile_o1 ~label:(label ^ "-plain") sn_plain_source);
+      ("-off", compile_ledger_off ~label:(label ^ "-plain") sn_plain_source);
+      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-plain") sn_plain_source) ]
+  in
+  List.iter
+    (fun (cfgtag, arts) ->
+      assert_accept ~label:(label ^ "-plain" ^ cfgtag ^ "-once") arts
+        (ctx [ b "cust" ]);
+      assert_accept ~label:(label ^ "-plain" ^ cfgtag ^ "-twice") arts
+        (ctx [ b "cust"; b "cust" ]);
+      assert_reject ~label:(label ^ "-plain" ^ cfgtag ^ "-empty") arts (ctx []))
+    plain_sets
+
+(** Lane 90 r11 B1: the fused single-needle membership over a
+    datum-read haystack (ledger-reachable duplicates: the same key
+    listed twice must still count 1). Cells at default and -O1,
+    checks ON and ledger-context off. *)
+let sn_datum_source ~op ~const =
+  String.concat "\n"
+    [ "/ single-needle membership count over a datum list (lane 90 r11 B1).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  raw: s`datum;";
+      "  require[\"datum present\"; 0 = constrTag[raw]];";
+      "  d: first[constrFields[raw]];";
+      "  hay: field[d; 0];";
+      "  k: 0x" ^ pkh_a ^ ";";
+      "  needles: [k];";
+      "  hits: needles in hay;";
+      "  n: +/ int[hits];";
+      "  require[\"sn datum\"; n " ^ op ^ " " ^ string_of_int const ^ "];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_eval_single_needle_count_datum _ =
+  let label = "eval-sn-datum" in
+  let key = fb pkh_a in
+  let other = fb pkh_b in
+  let rows =
+    [ ("once", [ key ]); ("twice", [ key; key ]);
+      ("dup-other", [ other; key; key ]); ("empty", []); ("other", [ other ]) ]
+  in
+  let present = function
+    | "once" | "twice" | "dup-other" -> 1
+    | _ -> 0
+  in
+  let ctx keys =
+    spending_ctx
+      ~datum:(Some (constr 0 [ dlist keys ]))
+      ~tag_override:None ~signatories:[] ~lower_closed:true (Finite 2000)
+      ()
+  in
+  List.iter
+    (fun (tag, op, const, accept) ->
+      let src = sn_datum_source ~op ~const in
+      let sets =
+        [ ("", artifacts_of ~label (compile_auto ~path:(label ^ tag ^ ".karda") src));
+          ("-O1", compile_o1 ~label:(label ^ tag) src);
+          ("-off", compile_ledger_off ~label:(label ^ tag) src);
+          ("-off-O1", compile_ledger_off_o1 ~label:(label ^ tag) src) ]
+      in
+      List.iter
+        (fun (cfgtag, arts) ->
+          List.iter
+            (fun (name, keys) ->
+              let l =
+                Printf.sprintf "%s-%s%s-%s" label tag cfgtag name
+              in
+              if accept (present name) then
+                assert_accept ~label:l arts (ctx keys)
+              else assert_reject ~label:l arts (ctx keys))
+            rows)
+        sets)
+    [ ("eq1", "=", 1, fun v -> v = 1); ("eq2", "=", 2, fun v -> v = 2) ]
+
+(** Lane 90 r11: cells for the exact small-count fuse (lane 90 r10
+    ITEM 2, c43085ffb: [n = count l] for 2 <= n <= 8 lowers as a
+    null-guarded spine probe inside a user require; anything else
+    keeps the length walk) alongside the unfused out-of-range
+    controls. Signatory counts, a disjunction, a bound (non-require)
+    count, a datum-arity count and a redeemer-arity count; default
+    and -O1, checks ON and ledger-context off. *)
+let ec_sig_source cond =
+  String.concat "\n"
+    [ "/ exact small count over signatories (lane 90 r11).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  require[\"ec\"; " ^ cond ^ "];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let ec_datum_source =
+  String.concat "\n"
+    [ "/ exact small count over datum arity (lane 90 r11).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  raw: s`datum;";
+      "  require[\"datum present\"; 0 = constrTag[raw]];";
+      "  d: first[constrFields[raw]];";
+      "  require[\"shape\"; 4 = count[constrFields[d]]];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let ec_redeemer_source =
+  String.concat "\n"
+    [ "/ exact small count over redeemer arity (lane 90 r11).";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  require[\"redeemer two fields\"; count[constrFields[ctx`redeemer]] = 2];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_eval_exact_small_count _ =
+  let label = "eval-exact-count" in
+  let sig_key j = fb (Printf.sprintf "%056x" j) in
+  let sig_rows =
+    List.init 11 (fun n ->
+        (Printf.sprintf "n%d" n, List.init n sig_key))
+  in
+  let sig_ctx signers =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:signers ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let run_sig ~tag src accept =
+    let sets =
+      [ ("", artifacts_of ~label (compile_auto ~path:(label ^ tag ^ ".karda") src));
+        ("-O1", compile_o1 ~label:(label ^ tag) src);
+        ("-off", compile_ledger_off ~label:(label ^ tag) src);
+        ("-off-O1", compile_ledger_off_o1 ~label:(label ^ tag) src) ]
+    in
+    List.iter
+      (fun (cfgtag, arts) ->
+        List.iter
+          (fun (name, signers) ->
+            let l = Printf.sprintf "%s-%s%s-%s" label tag cfgtag name in
+            if accept (List.length signers) then
+              assert_accept ~label:l arts (sig_ctx signers)
+            else assert_reject ~label:l arts (sig_ctx signers))
+          sig_rows)
+      sets
+  in
+  run_sig ~tag:"eq3-left" (ec_sig_source "3 = count[ctx`tx`signatories]")
+    (fun c -> c = 3);
+  run_sig ~tag:"eq2-right" (ec_sig_source "count[ctx`tx`signatories] = 2")
+    (fun c -> c = 2);
+  run_sig ~tag:"eq8-right" (ec_sig_source "count[ctx`tx`signatories] = 8")
+    (fun c -> c = 8);
+  run_sig ~tag:"eq9-left" (ec_sig_source "9 = count[ctx`tx`signatories]")
+    (fun c -> c = 9);
+  run_sig ~tag:"eq1-right" (ec_sig_source "count[ctx`tx`signatories] = 1")
+    (fun c -> c = 1);
+  run_sig ~tag:"eq0-right" (ec_sig_source "count[ctx`tx`signatories] = 0")
+    (fun c -> c = 0);
+  run_sig ~tag:"or23"
+    (ec_sig_source "(count[ctx`tx`signatories] = 2) | (3 = count[ctx`tx`signatories])")
+    (fun c -> c = 2 || c = 3);
+  run_sig ~tag:"bound3"
+    (String.concat "\n"
+       [ "/ exact small count, bound form (lane 90 r11).";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Spending $ ctx`scriptInfo;";
+         "  c: count[ctx`tx`signatories] = 3;";
+         "  require[\"bound\"; c];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+    (fun c -> c = 3);
+  (* Datum arity: s`datum yields the Maybe cell (Constr 0 [datum]), so
+     one first/constrFields step peels one level: d is the Constr 0 of
+     arity n below, exactly the FC05/FC06-port datum-arity shape. *)
+  let datum_rows =
+    List.init 7 (fun n ->
+        (Printf.sprintf "arity%d" n, constr 0 (List.init n (fun j -> i j))))
+    @ [ ("first-int", constr 0 [ constr 0 [ i 5 ] ]); ("raw-int", i 4);
+        ("raw-list", dlist [ i 1; i 2 ]) ]
+  in
+  let datum_ctx datum =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories:[]
+      ~lower_closed:true (Finite 2000) ()
+  in
+  let datum_sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-datum.karda")
+                                  ec_datum_source));
+      ("-O1", compile_o1 ~label:(label ^ "-datum") ec_datum_source);
+      ("-off", compile_ledger_off ~label:(label ^ "-datum") ec_datum_source);
+      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-datum") ec_datum_source) ]
+  in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, datum) ->
+          let l = label ^ "-datum" ^ cfgtag ^ "-" ^ name in
+          if name = "arity4" then assert_accept ~label:l arts (datum_ctx datum)
+          else assert_reject ~label:l arts (datum_ctx datum))
+        datum_rows)
+    datum_sets;
+  (* Redeemer arity. *)
+  let redeemer_rows =
+    List.init 5 (fun n ->
+        (Printf.sprintf "arity%d" n, constr 0 (List.init n (fun j -> i j))))
+    @ [ ("int", i 2) ]
+  in
+  let redeemer_ctx redeemer =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[] ~lower_closed:true (Finite 2000)
+      ~redeemer ()
+  in
+  let redeemer_sets =
+    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-redeemer.karda")
+                                  ec_redeemer_source));
+      ("-O1", compile_o1 ~label:(label ^ "-redeemer") ec_redeemer_source);
+      ("-off", compile_ledger_off ~label:(label ^ "-redeemer") ec_redeemer_source);
+      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-redeemer") ec_redeemer_source) ]
+  in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, redeemer) ->
+          let l = label ^ "-redeemer" ^ cfgtag ^ "-" ^ name in
+          if name = "arity2" then
+            assert_accept ~label:l arts (redeemer_ctx redeemer)
+          else assert_reject ~label:l arts (redeemer_ctx redeemer))
+        redeemer_rows)
+    redeemer_sets
+
+(** Lane 90 r14 B1: the fused mint (count, sum) memo keys by resolved
+    denotation, not spelling. A policy expression containing a name
+    rebound one level down — or a helper lambda parameter at a second
+    call site — must not reuse the first leg's walk. Each program below
+    has an accept-on-mintA-only twin (c2eq0 / q2eq0 / r16) and an
+    accept-on-mintA+B twin (c2eq1 / q2eq3 / r17); pre-fix HEAD flipped
+    both twins (accept<->reject) at default and -O1, checks ON and
+    ledger-context off, while R11 matched truth on every row. The
+    sources below are byte-identical to the pluc-verified review
+    probes (including the doubled imports line where the probe
+    concatenates a helper prelude); expectations were cross-checked
+    under the pinned pluc against R11 (see the lane report). *)
+let shadow_pol_a = Bytes.make 28 'A'
+let shadow_pol_b = Bytes.make 28 'B'
+
+let shadow_mint_a = U.Map [ (U.B shadow_pol_a, U.Map [ (b "t", i 7) ]) ]
+
+let shadow_mint_ab =
+  U.Map
+    [ (U.B shadow_pol_a, U.Map [ (b "t", i 7) ]);
+      (U.B shadow_pol_b, U.Map [ (b "u", i 3) ]) ]
+
+let shadow_datum =
+  constr 0 [ U.B shadow_pol_a; constr 0 [ U.B shadow_pol_b ] ]
+
+let shadow_vest pol = constr 0 [ U.B pol; i 1000 ]
+
+let shadow_vest_datum =
+  constr 0 [ just (shadow_vest shadow_pol_a); just (shadow_vest shadow_pol_b) ]
+
+let shadow_ctx ~mint ~datum () =
+  spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories:[]
+    ~mint:(Some mint) ~lower_closed:true (Finite 0) ()
+
+let shadow_sets ~label ~tag src =
+  [ ("", artifacts_of ~label (compile_auto ~path:(label ^ tag ^ ".karda") src));
+    ("-O1", compile_o1 ~label:(label ^ tag) src);
+    ("-off", compile_ledger_off ~label:(label ^ tag) src);
+    ("-off-O1", compile_ledger_off_o1 ~label:(label ^ tag) src) ]
+
+let shadow_run ~label ~tag ~datum src accept =
+  let rows = [ ("mintA-only", shadow_mint_a); ("mintA+B", shadow_mint_ab) ] in
+  let sets = shadow_sets ~label ~tag src in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, mint) ->
+          let l = Printf.sprintf "%s-%s%s-%s" label tag cfgtag name in
+          if accept name then
+            assert_accept ~label:l arts (shadow_ctx ~mint ~datum ())
+          else assert_reject ~label:l arts (shadow_ctx ~mint ~datum ()))
+        rows)
+    sets
+
+let shadow_prelude_body =
+  [ "  s: Spending $ ctx`scriptInfo;";
+    "  rawDatum: s`datum;";
+    "  require[\"datum must be present\"; 0 = constrTag[rawDatum]];";
+    "  maybeFields: constrFields[rawDatum];";
+    "  require[\"datum must be present\"; 1 = count[maybeFields]];" ]
+
+let shadow_tail =
+  [ "  1b";
+    " };";
+    "compiledValidator:PlutusV3.anyValidator[p];";
+    "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let shadow_plain_prelude = [ "imports:`PlutusV3;"; "p:{[ctx]" ]
+
+(** The review's p_shadow2 program: the second leg reads field[d; 0]
+    after d is rebound to field[d; 1]. *)
+let shadow_rebind_count_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  c1: +/ int[ctx`tx[`mint;`policy] = field[d; 0]];";
+        "  d: field[d; 1];";
+        "  c2: +/ int[ctx`tx[`mint;`policy] = field[d; 0]];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_rebind_count _ =
+  let label = "eval-shadow-rebind-count" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"c2eq0"
+    (shadow_rebind_count_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_rebind_count_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** The review's p_shadow2 sum form: quantity sums masked by the
+    rebound policy. Truth on mintA-only is q2 = 0, on mintA+B q2 = 3. *)
+let shadow_rebind_sum_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  q1: +/ (ctx`tx[`mint;`quantity] where \
+         (ctx`tx[`mint;`policy] = field[d; 0]));";
+        "  d: field[d; 1];";
+        "  q2: +/ (ctx`tx[`mint;`quantity] where \
+         (ctx`tx[`mint;`policy] = field[d; 0]));";
+        "  require[\"q1\"; q1 = 7];";
+        Printf.sprintf "  require[\"q2\"; q2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_rebind_sum _ =
+  let label = "eval-shadow-rebind-sum" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"q2eq0"
+    (shadow_rebind_sum_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"q2eq3"
+    (shadow_rebind_sum_source ~expected:3)
+    (fun name -> String.equal name "mintA+B")
+
+(** The review's p_shadow2 helper-lambda form: the parameter denotes a
+    different policy at each inlined call site. *)
+let shadow_lambda_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "cnt:{[pols;pol]";
+       "  +/ int[pols = pol]";
+       " };";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  c1: cnt[ctx`tx[`mint;`policy]; field[d; 0]];";
+        "  d: field[d; 1];";
+        "  c2: cnt[ctx`tx[`mint;`policy]; field[d; 0]];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_lambda _ =
+  let label = "eval-shadow-lambda" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"c2eq0"
+    (shadow_lambda_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_lambda_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r14 mutant M1: rebinding inside a nested scope — the helper
+    rebinds its own parameter between the two fused legs, so the
+    nested q inside field[q; 0] denotes a different value per leg. *)
+let shadow_nested_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "cnt:{[pols;q;other]";
+       "  c1: +/ int[pols = field[q; 0]];";
+       "  q: other;";
+       "  c2: +/ int[pols = field[q; 0]];";
+       "  c1 * 16 + c2";
+       " };";
+       "imports:`PlutusV3;";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  r: cnt[ctx`tx[`mint;`policy]; d; field[d; 1]];";
+        Printf.sprintf "  require[\"r\"; r = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_nested_rebind _ =
+  let label = "eval-shadow-nested-rebind" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"r16"
+    (shadow_nested_source ~expected:16)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"r17"
+    (shadow_nested_source ~expected:17)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r14 mutant M2: the same helper called with two different
+    policy args and no rebinding — each inlined call site walks its
+    own policy. *)
+let shadow_two_calls_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "cnt:{[pols;pol]";
+       "  +/ int[pols = pol]";
+       " };";
+       "imports:`PlutusV3;";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pa: field[d; 0];";
+        "  pb: field[field[d; 1]; 0];";
+        "  c1: cnt[ctx`tx[`mint;`policy]; pa];";
+        "  c2: cnt[ctx`tx[`mint;`policy]; pb];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_two_calls _ =
+  let label = "eval-shadow-two-calls" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"c2eq0"
+    (shadow_two_calls_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_two_calls_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r14 mutant M3: the same v`beneficiary spelling under two
+    different $ narrows — v is rebound through a second VestingDatum
+    narrow of a different Maybe cell. *)
+let shadow_two_narrows_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3`VestingDatumV1;"; "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  x: field[d; 0];";
+        "  v: VestingDatumV1.VestingDatum $ x;";
+        "  c1: +/ int[ctx`tx[`mint;`policy] = v`beneficiary];";
+        "  x: field[d; 1];";
+        "  v: VestingDatumV1.VestingDatum $ x;";
+        "  c2: +/ int[ctx`tx[`mint;`policy] = v`beneficiary];";
+        "  require[\"c1\"; c1 = 1];";
+        Printf.sprintf "  require[\"c2\"; c2 = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_shadow_two_narrows _ =
+  let label = "eval-shadow-two-narrows" in
+  let run = shadow_run ~label ~datum:shadow_vest_datum in
+  run ~tag:"c2eq0"
+    (shadow_two_narrows_source ~expected:0)
+    (fun name -> String.equal name "mintA-only");
+  run ~tag:"c2eq1"
+    (shadow_two_narrows_source ~expected:1)
+    (fun name -> String.equal name "mintA+B")
+
+(** Lane 90 r15 B2: alias substitution captures a later rebinding. The
+    checker freshens every SBind (and lambda parameter, dispatch arm
+    field) to a unique internal binder at check time, so a stored
+    expression denotes its definition's bindings and may be substituted
+    at any use. Each program below has an accept-on-mintA-only twin
+    (c2eq1 / qeq7 / ceq1) and a reject twin, or signatory twins for the
+    membership shape; pre-fix HEAD flipped the mintA-only (resp. signed)
+    rows. The sources below are byte-identical to the pluc-verified
+    review probes (p_break.py) and lane mutants (p_b2mut.py);
+    expectations were cross-checked under the pinned pluc against truth
+    (see the lane report). *)
+
+let b2_lit_a = String.make 28 'A'
+
+let b2_lit_b = String.make 28 'B'
+
+let b2_sig_a = String.concat "" (List.init 28 (fun _ -> "a1"))
+
+let b2_sig_b = String.concat "" (List.init 28 (fun _ -> "b2"))
+
+let b2_sig_ctx ~signatories () =
+  spending_ctx ~datum:(Some shadow_datum) ~tag_override:None ~signatories
+    ~lower_closed:true (Finite 0) ()
+
+let b2_sig_run ~label ~tag src accept =
+  let rows = [ ("signedA", [ fb b2_sig_a ]); ("signedB", [ fb b2_sig_b ]) ] in
+  let sets = shadow_sets ~label ~tag src in
+  List.iter
+    (fun (cfgtag, arts) ->
+      List.iter
+        (fun (name, sigs) ->
+          let l = Printf.sprintf "%s-%s%s-%s" label tag cfgtag name in
+          if accept name then assert_accept ~label:l arts (b2_sig_ctx ~signatories:sigs ())
+          else assert_reject ~label:l arts (b2_sig_ctx ~signatories:sigs ()))
+        rows)
+    sets
+
+(** The review's P1: pol denotes field[d; 0] with d = first[maybeFields];
+    the later rebinding of d must not change pol's value. *)
+let b2_alias_capture_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  d: field[d; 1];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_alias_capture _ =
+  let label = "eval-alias-capture" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_alias_capture_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_alias_capture_source ~expected:1)
+    (fun _ -> true)
+
+(** The review's P1c: a chain of two aliases crossing the rebinding. *)
+let b2_alias_chain_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  pol2: pol;";
+        "  d: field[d; 1];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol2];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_alias_chain _ =
+  let label = "eval-alias-chain" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_alias_chain_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_alias_chain_source ~expected:1)
+    (fun _ -> true)
+
+(** The review's P1L: a literal chain with no datum read at all. *)
+let b2_literal_chain_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;"; "p:{[ctx]" ]
+    @ [ "  b: \"" ^ b2_lit_a ^ "\";";
+        "  pol: b;";
+        "  b: \"" ^ b2_lit_b ^ "\";";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_literal_chain _ =
+  let label = "eval-literal-chain" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_literal_chain_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_literal_chain_source ~expected:1)
+    (fun _ -> true)
+
+(** The review's P1s control: the same rebinding read through scalar
+    equality (no vector leg) is correct with and without the fix. *)
+let b2_alias_scalar_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  d: field[d; 1];";
+        Printf.sprintf "  require[\"pol is still A\"; pol = \"%s\"];" b2_lit_a ]
+    @ shadow_tail)
+
+let test_eval_alias_scalar _ =
+  let label = "eval-alias-scalar" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ctl" b2_alias_scalar_source (fun _ -> true)
+
+(** The review's P13: the one-needle membership path over an alias chain
+    crossing a rebinding of the inner name. *)
+let b2_needle_chain_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;"; "p:{[ctx]" ]
+    @ [ "  authorized: [0x" ^ b2_sig_a ^ "];";
+        "  auth2: authorized;";
+        "  authorized: [0x" ^ b2_sig_b ^ "];";
+        "  signed: auth2 in ctx`tx`signatories;";
+        "  flags: int[signed];";
+        "  c: +/ flags;";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_needle_chain _ =
+  let label = "eval-needle-chain" in
+  let run = b2_sig_run ~label in
+  run ~tag:"ceq0"
+    (b2_needle_chain_source ~expected:0)
+    (fun name -> String.equal name "signedB");
+  run ~tag:"ceq1"
+    (b2_needle_chain_source ~expected:1)
+    (fun name -> String.equal name "signedA")
+
+(** The review's P14: rebinding pa (not d) leaves the nest's scalar with
+    no rebound free name — correct with and without the fix. *)
+let b2_where_nest_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pa: field[d; 0];";
+        "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = pa);";
+        "  pa: field[field[d; 1]; 0];";
+        "  q: +/ sel;";
+        "  require[\"q\"; q = 7];" ]
+    @ shadow_tail)
+
+let test_eval_where_nest _ =
+  let label = "eval-where-nest" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"qeq7" b2_where_nest_source (fun _ -> true)
+
+(** The review's P14b: the where nest names d itself; rebinding d must
+    not change the nest's value. *)
+let b2_where_nest_d_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  sel: ctx`tx[`mint;`quantity] where (ctx`tx[`mint;`policy] = field[d; 0]);";
+        "  d: field[d; 1];";
+        "  q: +/ sel;";
+        "  require[\"q\"; q = 7];" ]
+    @ shadow_tail)
+
+let test_eval_where_nest_d _ =
+  let label = "eval-where-nest-d" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"qeq7" b2_where_nest_d_source (fun _ -> true)
+
+(** Lane 90 r15 mutant M-a: rebinding inside a lambda body — y denotes
+    the pre-rebinding x, so c counts A on both contexts. *)
+let b2_lambda_rebind_source ~expected =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;";
+       "chk:{[pols;d]";
+       "  x: field[d; 0];";
+       "  y: x;";
+       "  x: field[field[d; 1]; 0];";
+       "  c: +/ int[pols = y];";
+       Printf.sprintf "  require[\"c\"; c = %d];" expected;
+       "  c";
+       " };";
+       "p:{[ctx]" ]
+    @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  c: chk[ctx`tx[`mint;`policy]; d];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_lambda_rebind _ =
+  let label = "eval-lambda-rebind" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_lambda_rebind_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_lambda_rebind_source ~expected:1)
+    (fun _ -> true)
+
+(** Lane 90 r15 mutant M-b: a three-step alias chain crossing the
+    rebinding. *)
+let b2_three_step_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  pol2: pol;";
+        "  pol3: pol2;";
+        "  d: field[d; 1];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol3];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_three_step _ =
+  let label = "eval-three-step" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_three_step_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_three_step_source ~expected:1)
+    (fun _ -> true)
+
+(** Lane 90 r15 mutant M-c: a where nest over a rebound list alias,
+    built after the rebinding through the earlier alias qb. *)
+let b2_where_rebound_source =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pa: field[d; 0];";
+        "  qb: pa;";
+        "  qs: ctx`tx[`mint;`quantity];";
+        "  d: field[d; 1];";
+        "  sel: qs where (ctx`tx[`mint;`policy] = qb);";
+        "  q: +/ sel;";
+        "  require[\"q\"; q = 7];" ]
+    @ shadow_tail)
+
+let test_eval_where_rebound _ =
+  let label = "eval-where-rebound" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"qeq7" b2_where_rebound_source (fun _ -> true)
+
+(** Lane 90 r15 mutant M-d: the same name rebound twice; pol still
+    denotes the first binding. *)
+let b2_rebind_twice_source ~expected =
+  String.concat "\n"
+    (shadow_plain_prelude @ shadow_prelude_body
+    @ [ "  d: first[maybeFields];";
+        "  pol: field[d; 0];";
+        "  d: field[d; 1];";
+        "  d: field[d; 0];";
+        "  c: +/ int[ctx`tx[`mint;`policy] = pol];";
+        Printf.sprintf "  require[\"c\"; c = %d];" expected ]
+    @ shadow_tail)
+
+let test_eval_rebind_twice _ =
+  let label = "eval-rebind-twice" in
+  let run = shadow_run ~label ~datum:shadow_datum in
+  run ~tag:"ceq0"
+    (b2_rebind_twice_source ~expected:0)
+    (fun _ -> false);
+  run ~tag:"ceq1"
+    (b2_rebind_twice_source ~expected:1)
+    (fun _ -> true)
+
+(** B3 (lane 90 r4): the unread Minting currency node is validated as on
+    the older route — a non-bytes currency is a named reject. *)
+let minting_payload_ignorer_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  m: Minting $ ctx`scriptInfo;";
+      "  require[\"payload ignored\"; 1b];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let minting_currency_ctx ~currency () =
+  let txinfo_data =
+    mint_txinfo ~inputs:[] ~mint:(U.Map [])
+      ~valid_range:
+        (interval_data ~lower_closed:true (Finite 0) ~upper_closed:true
+           Pos_inf)
+      ~signatories:[] ()
+  in
+  constr P.ScriptContext.constr_tag
+    [ txinfo_data; constr 0 []; constr 0 [ currency ] ]
+
+let test_eval_minting_narrow_payload_verdicts _ =
+  let label = "eval-minting-payload" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") minting_payload_ignorer_source)
+  in
+  let arts_o1 = compile_o1 ~label minting_payload_ignorer_source in
+  let arts_off = compile_ledger_off ~label minting_payload_ignorer_source in
+  List.iter
+    (fun arts ->
+      assert_accept ~label:(label ^ "-bytes-accept") arts
+        (minting_currency_ctx ~currency:(b "policy-bytes") ());
+      assert_reject ~label:(label ^ "-int-reject") arts
+        (minting_currency_ctx ~currency:(i 5) ());
+      assert_reject ~label:(label ^ "-constr-reject") arts
+        (minting_currency_ctx ~currency:(constr 0 []) ());
+      assert_reject ~label:(label ^ "-list-reject") arts
+        (minting_currency_ctx ~currency:(dlist []) ());
+      assert_reject ~label:(label ^ "-map-reject") arts
+        (minting_currency_ctx ~currency:(U.Map []) ()))
+    [ arts; arts_o1 ];
+  (* Ledger-context off: the currency check is gone — non-bytes accepts. *)
+  assert_accept ~label:(label ^ "-off-bytes-accept") arts_off
+    (minting_currency_ctx ~currency:(b "policy-bytes") ());
+  assert_accept ~label:(label ^ "-off-int-accept") arts_off
+    (minting_currency_ctx ~currency:(i 5) ())
+
+let test_eval_multiplication_verdicts _ =
+  (* B4: products over literals evaluate (3*4=12); `*` binds tighter
+     than `+` (2+3*4=14, not 20); parentheses override ((2+3)*4=20). *)
+  let compile_case ~label ~threshold =
+    let src =
+      multiply_source
+        ~body:
+          (Printf.sprintf
+             "  s: Spending $ ctx`scriptInfo;\n  require[\"product\";%s];\n  1b\n"
+             threshold)
+    in
+    ( artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src),
+      compile_o1 ~label src )
+  in
+  let ctx () =
+    spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
+      ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ()
+  in
+  let check ~label ~threshold ~expected =
+    let arts, arts_o1 = compile_case ~label ~threshold in
+    (match expected with
+    | `Accept ->
+        assert_accept ~label:(label ^ "-accept") arts (ctx ());
+        assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ())
+    | `Reject ->
+        assert_reject ~label:(label ^ "-reject") arts (ctx ());
+        assert_reject ~label:(label ^ "-reject-O1") arts_o1 (ctx ()))
+  in
+  check ~label:"eval-mul-basic" ~threshold:"3 * 4 >= 12" ~expected:`Accept;
+  check ~label:"eval-mul-short" ~threshold:"3 * 4 >= 13" ~expected:`Reject;
+  check ~label:"eval-mul-precedence" ~threshold:"2 + 3 * 4 >= 14"
+    ~expected:`Accept;
+  check ~label:"eval-mul-parens" ~threshold:"(2 + 3) * 4 >= 20"
+    ~expected:`Accept
+
+(* Extension G (lane 90 r2): positional subset projection field[cell;n].
+   The cell must be raw data (an unwrapped datum cell; never the script
+   info — R2 narrowing still gates purpose reads — and never a key list
+   or a nominal record, which keep their own readers); the index is a
+   static literal 0-255. The projection decodes like a nominal read
+   (any tag, arity at least n+1) so per-arm subset reads ignore the
+   other arms' fields, exactly like the retired constr-case route's
+   per-field reads. *)
+let field_program ~reads =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  rawDatum: s`datum;";
+      "  require[\"datum must be present\"; 0 = constrTag[rawDatum]];";
+      "  maybeFields: constrFields[rawDatum];";
+      "  require[\"datum must be present\"; 1 = count[maybeFields]];";
+      "  datum: first[maybeFields];";
+      reads;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let field_accept_source =
+  field_program
+    ~reads:
+      "  beneficiary: field[datum; 0];\n\
+      \  deadline: field[datum; 1];\n\
+      \  signed: beneficiary in ctx`tx`signatories;\n\
+      \  timely: ctx`tx[`validity;`from] >= deadline;\n\
+      \  ok: signed & timely;\n\
+      \  require[\"field vesting\"; ok];"
+
+let test_form_field_projection _ =
+  assert_check_positive_aux "form-field" field_accept_source
+
+let test_diag_field_computed_index _ =
+  assert_refusal ~label:"field-computed-index" ~code:"KARD-E2905"
+    ~contains:"literal"
+    (field_program
+       ~reads:
+         "  n: count[constrFields[datum]];\n\
+         \  v: field[datum; n];\n\
+         \  require[\"field vesting\"; v = v];")
+
+let test_diag_field_key_list _ =
+  assert_refusal ~label:"field-key-list" ~code:"KARD-E2905" ~contains:"field"
+    (field_program
+       ~reads:
+         ("  authorized: [0x" ^ pkh_a ^ "];\n\
+          \  v: field[authorized; 0];\n\
+         \  require[\"field vesting\"; v = v];"))
+
+let test_diag_field_script_info _ =
+  assert_refusal ~label:"field-script-info" ~code:"KARD-E2905"
+    ~contains:"field"
+    (field_program ~reads:"  v: field[s; 0];\n  require[\"field vesting\"; v = v];")
+
+let test_diag_field_arity _ =
+  assert_refusal ~label:"field-arity" ~code:"KARD-E2905" ~contains:"2 arguments"
+    (field_program
+       ~reads:"  v: field[datum];\n  require[\"field vesting\"; v = v];")
+
+let test_diag_field_index_range _ =
+  assert_refusal ~label:"field-index-range" ~code:"KARD-E2905"
+    ~contains:"literal"
+    (field_program
+       ~reads:"  v: field[datum; 256];\n  require[\"field vesting\"; v = v];")
+
+let test_eval_field_verdicts _ =
+  let label = "eval-field" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") field_accept_source)
+  in
+  let arts_o1 = compile_o1 ~label field_accept_source in
+  let good_datum = constr 0 [ fb pkh_a; i 2000 ] in
+  let good_ctx ~signatories ~lower =
+    spending_ctx ~datum:(Some good_datum) ~tag_override:None ~signatories
+      ~lower_closed:true lower ()
+  in
+  List.iter
+    (fun (tag, arts) ->
+      assert_accept ~label:(label ^ tag ^ "-accept") arts
+        (good_ctx ~signatories:[ fb pkh_b; fb pkh_a ] ~lower:(Finite 2000));
+      assert_reject ~label:(label ^ tag ^ "-wrong-signer") arts
+        (good_ctx ~signatories:[ fb pkh_b ] ~lower:(Finite 2000));
+      assert_reject ~label:(label ^ tag ^ "-too-early") arts
+        (good_ctx ~signatories:[ fb pkh_a ] ~lower:(Finite 1000)))
+    [ ("", arts); ("-O1", arts_o1) ];
+  (* A datum whose tag differs still projects positionally: the subset
+     read ignores the tag exactly like the retired per-field reads. *)
+  let tag1_datum = constr 1 [ fb pkh_a; i 2000 ] in
+  assert_accept ~label:(label ^ "-tag-1-projects") arts
+    (spending_ctx ~datum:(Some tag1_datum) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* Out-of-range and non-Constr cells fault at use, like the older
+     route's per-field reads: the evaluator reports failure. *)
+  let short_source =
+    field_program
+      ~reads:
+        "  v: field[datum; 5];\n\
+        \  require[\"field vesting\"; v = v];"
+  in
+  let short_arts =
+    artifacts_of ~label:"field-oob"
+      (compile_auto ~path:"field-oob.karda" short_source)
+  in
+  assert_reject ~label:(label ^ "-oob-faults") short_arts
+    (good_ctx ~signatories:[ fb pkh_a ] ~lower:(Finite 2000))
+
+(* A field can itself carry a list (the old route reads heads of nominal
+   list fields the same way): count/first over a field projection decode
+   through UnListData — a non-list field faults fail-closed. *)
+let field_list_source =
+  field_program
+    ~reads:
+      "  ks: field[datum; 1];\n\
+      \  n: count[ks];\n\
+      \  head: first[ks];\n\
+      \  signed: head in ctx`tx`signatories;\n\
+      \  ok: signed & (n >= 1);\n\
+      \  require[\"field list\"; ok];"
+
+let test_form_field_list_compose _ =
+  assert_check_positive_aux "form-field-list" field_list_source
+
+let test_eval_field_list_verdicts _ =
+  let label = "eval-field-list" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") field_list_source)
+  in
+  let with_keys keys = constr 0 [ fb pkh_a; dlist (List.map fb keys) ] in
+  assert_accept ~label:(label ^ "-accept") arts
+    (spending_ctx ~datum:(Some (with_keys [ pkh_a; pkh_b ]))
+       ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+       (Finite 2000) ());
+  assert_reject ~label:(label ^ "-head-unsigned") arts
+    (spending_ctx ~datum:(Some (with_keys [ pkh_b ])) ~tag_override:None
+       ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
+  (* An integer field is not a list: UnListData faults fail-closed. *)
+  let int_field_source =
+    field_program
+      ~reads:
+        "  ks: field[datum; 1];\n\
+        \  n: count[ks];\n\
+        \  require[\"field list\"; n >= 1];"
+  in
+  let int_arts =
+    artifacts_of ~label:"field-int-list"
+      (compile_auto ~path:"field-int-list.karda" int_field_source)
+  in
+  assert_reject ~label:(label ^ "-int-field-faults") int_arts
+    (spending_ctx
+       ~datum:(Some (constr 0 [ fb pkh_a; i 7 ]))
+       ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+       (Finite 2000) ())
+
 let () =
   run_test_tt_main
     (TestList
@@ -1273,11 +4213,23 @@ let () =
            [ "slash-comments" >:: test_form_slash_comments;
              "imports-resolution" >:: test_form_imports_resolution;
              "membership-idiom" >:: test_form_membership_idiom;
+             "pubkeyhash-literal" >:: test_form_pubkeyhash_literal;
              "validity-inclusive-fence" >:: test_form_validity_inclusive_fence;
              "validity-strict-fence" >:: test_form_validity_strict_fence;
              "boolean-atoms" >:: test_form_boolean_atoms;
+             "sha256-digest" >:: test_form_sha256_digest;
+             "dispatch-constr" >:: test_form_dispatch_constr;
+             "list-literal" >:: test_form_list_literal;
+             "field-projection" >:: test_form_field_projection;
+             "field-list-compose" >:: test_form_field_list_compose;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
+             "integer-multiplication" >:: test_form_integer_multiplication;
              "threshold-count" >:: test_form_threshold_count;
+             "spending-narrow-cast" >:: test_form_spending_narrow_cast;
+             "vault-cast" >:: test_form_vault_cast;
+             "mint-once" >:: test_form_mint_once;
+             "gov-narrow" >:: test_form_gov_narrow;
+             "rewarding-narrow" >:: test_form_rewarding_narrow;
              "module-case-collision" >::
              test_form_module_case_collision_resolves;
              "helper-record" >:: test_form_helper_record;
@@ -1290,12 +4242,50 @@ let () =
              "require-vector" >:: test_diag_require_vector;
              "require-non-boolean" >:: test_diag_require_non_boolean;
              "policy-non-boolean" >:: test_diag_policy_non_boolean;
+             "prefix-bar-reverse-refused"
+             >:: test_diag_prefix_bar_reverse_refused;
              "cross-unit-comparison" >:: test_diag_cross_unit_comparison;
+             "string-key-needle" >:: test_diag_string_key_needle;
+             "short-hash-literal" >:: test_diag_short_hash_literal;
+             "key-eq-string" >:: test_diag_key_eq_string;
+             "bare-symbol-value" >:: test_diag_bare_symbol_value;
              "bool-datum-field-equality" >:: test_diag_bool_datum_field_equality;
              "unknown-module" >:: test_diag_unknown_module;
              "collision-sibling-type" >::
              test_diag_collision_sibling_type_refuses_located;
              "unknown-function-call" >:: test_diag_unknown_function_call;
+             "sha256-int-operand" >:: test_diag_sha256_int_operand;
+             "dispatch-unknown-variant" >:: test_diag_dispatch_unknown_variant;
+             "dispatch-duplicate-arm" >:: test_diag_dispatch_duplicate_arm;
+             "field-computed-index" >:: test_diag_field_computed_index;
+             "field-key-list" >:: test_diag_field_key_list;
+             "field-script-info" >:: test_diag_field_script_info;
+             "field-arity" >:: test_diag_field_arity;
+             "field-index-range" >:: test_diag_field_index_range;
+             "list-empty" >:: test_diag_list_empty;
+             "list-mixed" >:: test_diag_list_mixed;
+             "unknown-datum-module" >:: test_diag_unknown_datum_module;
+             "unknown-datum-type" >:: test_diag_unknown_datum_type;
+             "narrow-non-view" >:: test_diag_narrow_non_view;
+             "unknown-input-view" >:: test_diag_unknown_input_view;
+             "row-width-mismatch" >:: test_diag_row_width_mismatch;
+             "row-ordering" >:: test_diag_row_ordering;
+             "mixed-and" >:: test_diag_mixed_and;
+             "where-scalar-mask" >:: test_diag_where_scalar_mask;
+             "cross-domain-and" >:: test_diag_cross_domain_and;
+             "cross-domain-where" >:: test_diag_cross_domain_where;
+             "nested-where" >:: test_diag_nested_where;
+             "filtered-and" >:: test_diag_filtered_and;
+             "where-lambda-arg" >:: test_diag_where_lambda_arg;
+             "bad-txid-literal" >:: test_diag_bad_txid_literal;
+             "near-txid-literal" >:: test_diag_near_txid_literal;
+             "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
+             "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
+             "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
+             "rewarding-narrow-non-view" >:: test_diag_rewarding_narrow_non_view;
+             "multiplication-non-integer" >:: test_diag_multiplication_non_integer;
+             "multiplication-posix" >:: test_diag_multiplication_posix;
+             "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
              "wrong-export-value" >:: test_diag_wrong_export_value;
@@ -1309,7 +4299,37 @@ let () =
              "datum-presence-fail-closed" >::
              test_eval_datum_presence_failclosed;
              "boolean-boundary" >:: test_eval_boolean_boundary;
+             "multiplication-verdicts" >:: test_eval_multiplication_verdicts;
+             "sha256-digest" >:: test_eval_sha256_digest;
+             "dispatch-verdicts" >:: test_eval_dispatch_verdicts;
+             "list-threshold" >:: test_eval_list_threshold;
              "threshold-count" >:: test_eval_threshold_count;
+             "htlc-claim-verdicts" >:: test_eval_htlc_claim_verdicts;
+             "vault-claim-verdicts" >:: test_eval_vault_claim_verdicts;
+             "field-verdicts" >:: test_eval_field_verdicts;
+             "field-list-verdicts" >:: test_eval_field_list_verdicts;
+             "upper-fence-datum-off" >:: test_eval_upper_fence_datum_off;
+             "float-arms-malformed-off" >:: test_eval_float_arms_malformed_off;
+             "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
+            "where-alias-fuses" >:: test_eval_where_alias_fuses;
+             "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
+             "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
+             "rewarding-narrow-verdicts" >:: test_eval_rewarding_narrow_verdicts;
+             "spending-payload-verdicts" >:: test_eval_spending_narrow_payload_verdicts;
+             "spending-unused-cast-off" >::
+             test_eval_spending_narrow_unused_cast_off;
+             "skeleton-shadow-off" >:: test_eval_skeleton_shadow_off;
+             "where-alias-eq" >:: test_eval_where_alias_eq;
+             "where-alias-ne" >:: test_eval_where_alias_ne;
+             "where-alias-inline" >:: test_eval_where_alias_inline_reduce;
+             "scalar-left-eq" >:: test_eval_scalar_left_eq;
+             "scalar-left-ne" >:: test_eval_scalar_left_ne;
+             "single-needle-count-ledger" >::
+             test_eval_single_needle_count_ledger;
+             "single-needle-count-datum" >::
+             test_eval_single_needle_count_datum;
+             "exact-small-count" >:: test_eval_exact_small_count;
+             "minting-payload-verdicts" >:: test_eval_minting_narrow_payload_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;
@@ -1318,6 +4338,23 @@ let () =
              "bound-signatories-view-member" >::
              test_eval_bound_signatories_view_member;
              "bound-view-reduce-sum" >:: test_eval_bound_view_reduce_sum;
-             "bound-view-needle-sum" >:: test_eval_bound_view_needle_sum ];
+             "bound-view-needle-sum" >:: test_eval_bound_view_needle_sum;
+             "shadow-rebind-count" >:: test_eval_shadow_rebind_count;
+             "shadow-rebind-sum" >:: test_eval_shadow_rebind_sum;
+             "shadow-lambda" >:: test_eval_shadow_lambda;
+             "shadow-nested-rebind" >:: test_eval_shadow_nested_rebind;
+             "shadow-two-calls" >:: test_eval_shadow_two_calls;
+             "shadow-two-narrows" >:: test_eval_shadow_two_narrows;
+             "alias-capture" >:: test_eval_alias_capture;
+             "alias-chain" >:: test_eval_alias_chain;
+             "literal-chain" >:: test_eval_literal_chain;
+             "alias-scalar" >:: test_eval_alias_scalar;
+             "needle-chain" >:: test_eval_needle_chain;
+             "where-nest" >:: test_eval_where_nest;
+             "where-nest-d" >:: test_eval_where_nest_d;
+             "lambda-rebind" >:: test_eval_lambda_rebind;
+             "three-step" >:: test_eval_three_step;
+             "where-rebound" >:: test_eval_where_rebound;
+             "rebind-twice" >:: test_eval_rebind_twice ];
          "fc00-fc07-regression" >:: test_fc00_fc07_regression;
          "locked-sourcemap-positions" >:: test_locked_sourcemap_positions ])

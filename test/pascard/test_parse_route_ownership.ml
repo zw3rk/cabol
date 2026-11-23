@@ -1,12 +1,11 @@
-(* WO-PASCARD-PARSE-ROUTE-OWNERSHIP-R1 (2026-09-08) — public `pascard parse`
-   must recognize the same supported current v2 syntax families that public
-   `check` / `compile` select: the script-record Menhir route (FC07 shape)
-   and the canonical current route. Parse stays syntax-only: a source whose
-   syntax parses but whose typing/lowering fails must still parse exit 0
-   while [Pascard.check_source] reports an Error. Route selection must come
-   from the product owner — the malformed script-record negative must carry
-   the owned located Menhir diagnostic, never the canonical fallback
-   ("PASC-P5-E010 … expected params") the shipped CLI emits today. *)
+(* WO-PASCARD-PARSE-ROUTE-OWNERSHIP-R1 (2026-09-08; retirement
+   disarmed lane 88 r10) — public `pascard parse` admits the older v2
+   syntax families: the script-record Menhir route (FC07 shape) and the
+   canonical current route both parse at the product route (exit 0,
+   summary on stdout). Route selection still comes from the product
+   owner, and the locked surface keeps parsing and checking (the
+   enrolled FC07 port carries the locked port, so [Pascard.check_source]
+   still accepts it with no Error). *)
 
 open OUnit2
 
@@ -45,11 +44,6 @@ let fc07_port =
       Filename.concat (Sys.getcwd ())
         "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
 
-let canonical_example =
-  match Sys.getenv_opt "PASCARD_CANONICAL_EXAMPLE" with
-  | Some p when Sys.file_exists p -> p
-  | _ -> Filename.concat (Sys.getcwd ()) "examples/pascard/shared_signer.pascard"
-
 let with_temp_source ~prefix source f =
   let path = Filename.temp_file prefix ".pascard" in
   let oc = open_out_bin path in
@@ -75,29 +69,79 @@ let cli_parse path =
 let errors_of diags =
   List.filter (fun d -> d.Diag.severity = Diag.Error) diags
 
-let has_code code diags =
-  List.exists (fun d -> String.equal d.Diag.code code) diags
+(** Retirement disarmed (lane 88 r10): [pascard parse] admits an
+    older-route source — exit 0, summary on stdout, never the retired
+    diagnostic on stderr. *)
+let assert_cli_parse_admits ~label source =
+  with_temp_source ~prefix:"pasc_parse_r1_adm_" source (fun path ->
+      let status, stdout, stderr = cli_parse path in
+      assert_equal ~msg:(label ^ ": admitted parse exits 0")
+        ~printer:string_of_int 0 status;
+      assert_bool (label ^ ": admitted parse prints a summary")
+        (String.trim stdout <> "");
+      assert_bool (label ^ ": admitted parse never retires, got: " ^ stderr)
+        (not (contains ~sub:"PASC-SURFACE-RETIRED" stderr)))
+
+(** r10 item 4: [pascard parse] refuses a source that parses on no route
+    with the precise located owned diagnostic (code + line + col) — never
+    the retired diagnostic. Stdout stays empty. *)
+let assert_cli_parse_precise ~label ~code ~line ~col source =
+  with_temp_source ~prefix:"pasc_parse_r1_prec_" source (fun path ->
+      let status, stdout, stderr = cli_parse path in
+      assert_bool
+        (label ^ ": precise parse must exit nonzero, got "
+        ^ string_of_int status)
+        (status <> 0);
+      assert_equal ~msg:(label ^ ": precise parse keeps stdout empty")
+        ~printer:(fun s -> s) "" (String.trim stdout);
+      assert_bool (label ^ ": precise code, got: " ^ stderr)
+        (contains ~sub:("[" ^ code ^ "]") stderr);
+      assert_bool
+        (label ^ ": located at " ^ string_of_int line ^ ":"
+        ^ string_of_int col ^ ", got: " ^ stderr)
+        (contains ~sub:(Printf.sprintf ":%d:%d:" line col) stderr))
+
+(** r10 item 4: [Pascard.check_source] refuses a source that parses on no
+    route with exactly the precise owned Error (code + line + col). *)
+let assert_check_source_precise ~label ~code ~line ~col source =
+  let diags = P.check_source source in
+  assert_bool (label ^ ": check_source reports an Error") (Diag.has_error diags);
+  let errors = errors_of diags in
+  let matching =
+    List.filter (fun (d : Diag.t) -> String.equal d.Diag.code code) errors
+  in
+  assert_bool
+    (label ^ ": check_source carries " ^ code ^ ", got: "
+    ^ String.concat ", " (List.map (fun d -> d.Diag.code) errors))
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      match d.Diag.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
+      | Some loc ->
+          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
+          assert_equal ~msg:(label ^ ": column") col loc.Diag.col_start)
+    matching
 
 (** Script-record family (FC07 shape): `plutus v3` tokens route to the
-    Menhir owner even when the body is malformed. [type Deadline = 1..;]
-    is the OX-E10 malformed subrange — owned diagnostic [PASC-E2001] at
-    line 4, columns 21..22. *)
-let malformed_script_record_source =
+    menhir owner. Retired — the product route names the menhir surface. *)
+let script_record_positive_source =
   String.concat "\n"
-    [ "program Malformed;";
+    [ "program FamilyGiftSimple;";
       "plutus v3";
       "purpose spending";
-      "type Deadline = 1..;";
-      "type VestingDatum record deadline:Deadline";
-      "params Context: ScriptContext of VestingDatum";
+      "type GiftDatum record beneficiary:PubKeyHash";
+      "params Context: ScriptContext of GiftDatum";
       "redeemer _";
       "begin";
+      "  require Context.Tx.SignedBy(Context.Datum.beneficiary);";
       "  accept";
       "end.";
       "" ]
 
-(** Script-record syntax that parses, then fails typing: the datum record
-    field names an undeclared type ([PASC-E2503] unknown type). *)
+(** Script-record syntax that parses, then fails typing ([PASC-E2503]
+    unknown type). The retired route retired it before typing; disarmed,
+    parse admits and check reports the owned error. *)
 let semantic_invalid_script_record_source =
   String.concat "\n"
     [ "program FamilyGiftBadType;";
@@ -112,8 +156,41 @@ let semantic_invalid_script_record_source =
       "end.";
       "" ]
 
-(** Canonical-current family: no script-argument tokens. Truncated before
-    [end.] — owned canonical diagnostic [PASC-P5-E012] at 5:1. *)
+(** Malformed script-record: [type Deadline = 1..;] is the OX-E10 malformed
+    subrange. Retired — the product route names the menhir surface at 1:1
+    instead of the old owned [PASC-E2001] at 4:21. *)
+let malformed_script_record_source =
+  String.concat "\n"
+    [ "program Malformed;";
+      "plutus v3";
+      "purpose spending";
+      "type Deadline = 1..;";
+      "type VestingDatum record deadline:Deadline";
+      "params Context: ScriptContext of GiftDatum";
+      "redeemer _";
+      "begin";
+      "  accept";
+      "end.";
+      "" ]
+
+(** Canonical-current positive (inline: the enrolled fixture now carries
+    the locked port, lane l88 b1). Retired — the product route names the
+    canonical v2 surface. *)
+let canonical_positive_source =
+  String.concat "\n"
+    [ "program SharedSigner;";
+      "params Context";
+      "const ben: PaymentKeyHash = \
+       \"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\";";
+      "begin";
+      "  require Context.Tx.SignedBy(ben);";
+      "  accept";
+      "end.";
+      "" ]
+
+(** Canonical-current family: no script-argument tokens. Retired — the
+    product route names the canonical v2 surface at 1:1 instead of the old
+    owned [PASC-P5-E012] at 5:1. *)
 let malformed_canonical_source =
   String.concat "\n"
     [ "program BrokenCanonical;";
@@ -122,120 +199,75 @@ let malformed_canonical_source =
       "  accept";
       "" ]
 
-(* —— 1. FC07 script-record positive through the public CLI —— *)
+(* —— 1. FC07 script-record positive through the public CLI: admits —— *)
 
-let test_cli_parse_accepts_fc07_script_record _ =
-  let status, stdout, stderr = cli_parse fc07_port in
-  assert_bool
-    ("parse FC07 must exit 0, got " ^ string_of_int status ^ "\n\
-      stderr:\n" ^ stderr)
-    (status = 0);
-  assert_bool "parse FC07 prints the program name"
-    (contains ~sub:"name: FamilyGiftSimple" stdout);
-  assert_bool "parse FC07 prints the params"
-    (contains ~sub:"params: [Context]" stdout)
+let test_cli_parse_admits_fc07_script_record _ =
+  assert_cli_parse_admits ~label:"parse FC07 script-record"
+    script_record_positive_source
 
-(* —— 2. Malformed script-record negative: owned located Menhir diagnostic —
-*)
+(* —— 2. Malformed script-record negative: precise, Menhir-owned —— *)
 
-let test_cli_parse_rejects_malformed_script_record _ =
-  with_temp_source ~prefix:"pasc_parse_r1_msr_"
+let test_cli_parse_precise_malformed_script_record _ =
+  (* r10 item 4: the malformed subrange parses nowhere, so [pascard parse]
+     reports the owned [PASC-E2001] at 4:21 (was retired in r9). *)
+  assert_cli_parse_precise ~label:"parse malformed script-record"
+    ~code:"PASC-E2001" ~line:4 ~col:21
     malformed_script_record_source
-    (fun path ->
-      let status, stdout, stderr = cli_parse path in
-      assert_bool "malformed script-record parse must exit nonzero"
-        (status <> 0);
-      assert_equal ~msg:"failure keeps stdout empty" ~printer:(fun s -> s) ""
-        (String.trim stdout);
-      assert_bool "owned Menhir syntax-error code"
-        (contains ~sub:"PASC-E2001" stderr);
-      assert_bool "owned located diagnostic points at 4:21"
-        (contains ~sub:":4:21" stderr);
-      assert_bool "must not fall through to the canonical route"
-        (not (contains ~sub:"PASC-P5-E010" stderr)))
 
-(* —— 3. Syntax-only guard: typing error still parses; check reports Error —
-*)
+(* —— 3. Parses before typing: parse admits, check reports the owned type error —— *)
 
-let test_cli_parse_stays_syntax_only _ =
-  with_temp_source ~prefix:"pasc_parse_r1_sem_"
+let test_cli_parse_admits_semantic_script_record _ =
+  (* Syntax parses on the menhir route, so [pascard parse] admits it;
+     typing still fails with the owned unknown-type error. *)
+  assert_cli_parse_admits ~label:"parse semantic-invalid script-record"
+    semantic_invalid_script_record_source;
+  assert_check_source_precise ~label:"check semantic-invalid script-record"
+    ~code:"PASC-E2503" ~line:4 ~col:35
     semantic_invalid_script_record_source
-    (fun path ->
-      let status, stdout, stderr = cli_parse path in
-      assert_bool
-        ("syntactically valid script-record must parse exit 0, got "
-       ^ string_of_int status ^ "\n\
-         stderr:\n" ^ stderr)
-        (status = 0);
-      assert_bool "semantic-invalid parse still prints the program name"
-        (contains ~sub:"name: FamilyGiftBadType" stdout);
-      let errors =
-        errors_of (P.check_source ~filename:path
-                     semantic_invalid_script_record_source)
-      in
-      assert_bool "check_source reports the unknown-type Error"
-        (has_code "PASC-E2503" errors))
 
-(* —— 4. Canonical-current positive through the public CLI —— *)
+(* —— 4. Canonical-current positive through the public CLI: admits —— *)
 
-let test_cli_parse_accepts_canonical_current _ =
-  let status, stdout, stderr = cli_parse canonical_example in
-  assert_bool
-    ("parse canonical current must exit 0, got " ^ string_of_int status
-   ^ "\n\
-     stderr:\n" ^ stderr)
-    (status = 0);
-  assert_bool "canonical parse prints the program name"
-    (contains ~sub:"name: SharedSigner" stdout);
-  assert_bool "canonical parse prints the params"
-    (contains ~sub:"params: [Context]" stdout)
+let test_cli_parse_admits_canonical_current _ =
+  assert_cli_parse_admits ~label:"parse canonical current"
+    canonical_positive_source
 
-(* —— 5. Malformed canonical-current negative —— *)
+(* —— 5. Malformed canonical-current negative: precise (item 4) —— *)
 
-let test_cli_parse_rejects_malformed_canonical_current _ =
-  with_temp_source ~prefix:"pasc_parse_r1_mcan_" malformed_canonical_source
-    (fun path ->
-      let status, stdout, stderr = cli_parse path in
-      assert_bool "malformed canonical parse must exit nonzero" (status <> 0);
-      assert_equal ~msg:"failure keeps stdout empty" ~printer:(fun s -> s) ""
-        (String.trim stdout);
-      assert_bool "owned canonical diagnostic code"
-        (contains ~sub:"PASC-P5-E012" stderr);
-      assert_bool "owned canonical diagnostic points at 5:1"
-        (contains ~sub:":5:1" stderr))
+let test_cli_parse_precise_malformed_canonical_current _ =
+  (* r10 item 4: the truncated source parses nowhere, so [pascard parse]
+     reports the owned [PASC-P5-E012] at 5:1 (was retired in r9). *)
+  assert_cli_parse_precise ~label:"parse malformed canonical"
+    ~code:"PASC-P5-E012" ~line:5 ~col:1
+    malformed_canonical_source
 
 (* —— 6. Controller family-census contract (acceptance guard): check_source
-   accepts FC07, rejects both malformed current shapes with their owned
-   diagnostics. —— *)
+   accepts the locked FC07 port, and reports precise owned errors (never
+   retirement) on both malformed older-route shapes. —— *)
 
 let test_check_source_family_census _ =
   let fc07 = read_text fc07_port in
-  assert_bool "check_source accepts FC07 with no Error"
+  assert_bool "check_source accepts locked FC07 with no Error"
     (errors_of (P.check_source ~filename:fc07_port fc07) = []);
-  with_temp_source ~prefix:"pasc_parse_r1_cmsr_"
-    malformed_script_record_source
-    (fun path ->
-      assert_bool "check_source rejects malformed script-record (E2001)"
-        (has_code "PASC-E2001"
-           (errors_of
-              (P.check_source ~filename:path malformed_script_record_source))));
-  with_temp_source ~prefix:"pasc_parse_r1_cmcan_" malformed_canonical_source
-    (fun path ->
-      assert_bool "check_source rejects malformed canonical (P5-E012)"
-        (has_code "PASC-P5-E012"
-           (errors_of
-              (P.check_source ~filename:path malformed_canonical_source))))
+  (* r10 item 4: both malformed shapes parse nowhere — precise owned
+     errors, not retirement (were retired in r9). *)
+  assert_check_source_precise ~label:"check malformed script-record"
+    ~code:"PASC-E2001" ~line:4 ~col:21
+    malformed_script_record_source;
+  assert_check_source_precise ~label:"check malformed canonical"
+    ~code:"PASC-P5-E012" ~line:5 ~col:1
+    malformed_canonical_source
 
 let () =
   run_test_tt_main
     ("parse-route-ownership-r1"
-    >::: [ "cli_parse_accepts_fc07_script_record"
-           >:: test_cli_parse_accepts_fc07_script_record;
-           "cli_parse_rejects_malformed_script_record"
-           >:: test_cli_parse_rejects_malformed_script_record;
-           "cli_parse_stays_syntax_only" >:: test_cli_parse_stays_syntax_only;
-           "cli_parse_accepts_canonical_current"
-           >:: test_cli_parse_accepts_canonical_current;
-           "cli_parse_rejects_malformed_canonical_current"
-           >:: test_cli_parse_rejects_malformed_canonical_current;
+    >::: [ "cli_parse_admits_fc07_script_record"
+           >:: test_cli_parse_admits_fc07_script_record;
+           "cli_parse_precise_malformed_script_record"
+           >:: test_cli_parse_precise_malformed_script_record;
+           "cli_parse_admits_semantic_script_record"
+           >:: test_cli_parse_admits_semantic_script_record;
+           "cli_parse_admits_canonical_current"
+           >:: test_cli_parse_admits_canonical_current;
+           "cli_parse_precise_malformed_canonical_current"
+           >:: test_cli_parse_precise_malformed_canonical_current;
            "check_source_family_census" >:: test_check_source_family_census ])

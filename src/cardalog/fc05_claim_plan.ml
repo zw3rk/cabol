@@ -65,6 +65,20 @@ type candidate = t
 
 let canonical_filename = "fc05_claim_live.clog"
 
+(* FAM-2 (lane 91): the canonical beneficiary is a validated 28-byte key
+   (printable short name padded with '_'), spelled as 56-hex in the
+   source. *)
+let beneficiary_key = "ben" ^ String.make 25 '_'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let beneficiary_hex = hex_of_bytes beneficiary_key
+
 let canonical_source =
   String.concat "\n"
     [ "pred tx_signatory(payment_key_hash::out) is nondet.";
@@ -72,7 +86,7 @@ let canonical_source =
       "pred tx_validity_lower(integer::out) is semidet.";
       "pred tx_output(payment_key_hash::out, integer::out) is nondet.";
       "pred fc05_claim(integer::out, integer::out) is semidet.";
-      "beneficiary(ben).";
+      "beneficiary(\"" ^ beneficiary_hex ^ "\").";
       "fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 5, tx_validity_lower(Lower), Lower >= 100." ]
 
 let default_bounds =
@@ -367,10 +381,15 @@ let fact_atom (checked : Checked.program) span =
       (match atom.arguments with
        | [ term ] when term.typ = Checked.Named "payment_key_hash" ->
            (match term.source with
-            | Syntax.Atom beneficiary -> Ok (atom, fact_span, beneficiary)
-            | Syntax.Variable _ | Syntax.Integer_literal _ | Syntax.String_literal _
+            (* FAM-2 (lane 91): the canonical beneficiary is a validated
+               56-hex key literal; it decodes to the 28 key bytes. *)
+            | Syntax.String_literal hex -> (
+                match Checked.decode_payment_key_hash_literal hex with
+                | Ok beneficiary -> Ok (atom, fact_span, beneficiary)
+                | Error msg -> error "CLOG-E2754" term.span msg)
+            | Syntax.Atom _ | Syntax.Variable _ | Syntax.Integer_literal _
             | Syntax.Compound _ ->
-                error "CLOG-E2754" atom.span "beneficiary fact is not a typed atom")
+                error "CLOG-E2754" atom.span "beneficiary fact is not a typed key literal")
        | _ -> error "CLOG-E2754" atom.span "canonical beneficiary fact changed")
   | [] -> error "CLOG-E2754" span "canonical beneficiary fact is missing"
   | _ -> error "CLOG-E2754" span "beneficiary fact is not unique"

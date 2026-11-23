@@ -180,45 +180,52 @@
    role-token presentation in the source - a token-bearing tx without
    the party key's signature is rejected here and accepted there; a
    signed tx without the token is accepted here and rejected there.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
 *)
-
 program MarloweExampleGuaranteedCouponBond;
-params Context
-purpose spending
-const principal: Integer = 50000000;
-const interest: Integer = 4000000;
-const finalRepayment: Integer = 54000000;
-type GuaranteedCouponBondDatum record
-  guarantor: PaymentKeyHash;
-  lender: PaymentKeyHash;
-  borrower: PaymentKeyHash;
-end;
-type GuaranteedCouponBondInput = (GuarantorDeposit, LenderAdvance, BorrowerInterestOne, BorrowerInterestTwo, BorrowerFinalRepayment);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  GuaranteedCouponBondDatum = record
+    guarantor: PaymentKeyHash;
+    lender: PaymentKeyHash;
+    borrower: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: GuaranteedCouponBondDatum;
+
 begin
-  case Context.Redeemer of
-  GuarantorDeposit: begin
-    require Context.Tx.SignedBy(Datum.guarantor);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as GuaranteedCouponBondDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.guarantor));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.lender));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.borrower, 50000000));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.borrower));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.guarantor, 4000000));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.borrower));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.guarantor, 4000000));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, D.borrower));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.guarantor, 54000000));
+      accept;
   end;
-  LenderAdvance: begin
-    require Context.Tx.SignedBy(Datum.lender);
-    require Context.Tx.ValuePaidToAtLeast(Datum.borrower, principal);
-    accept
-  end;
-  BorrowerInterestOne: begin
-    require Context.Tx.SignedBy(Datum.borrower);
-    require Context.Tx.ValuePaidToAtLeast(Datum.guarantor, interest);
-    accept
-  end;
-  BorrowerInterestTwo: begin
-    require Context.Tx.SignedBy(Datum.borrower);
-    require Context.Tx.ValuePaidToAtLeast(Datum.guarantor, interest);
-    accept
-  end;
-  BorrowerFinalRepayment: begin
-    require Context.Tx.SignedBy(Datum.borrower);
-    require Context.Tx.ValuePaidToAtLeast(Datum.guarantor, finalRepayment);
-    accept
-  end
-  end
 end.

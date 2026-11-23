@@ -32,6 +32,7 @@ Lane uncertainties for the reviewer: Parse not run — interlock I-6 reserves co
 - Parse gate not run by this lane (controller verifies); shell mirrors accepted route-register shell-4 forms (CU-084:48-54, CU-104:57-63, CU-201:31-39)
 
 Lane uncertainties for the reviewer: Two judgment calls for the controller/reviewer: (1) which leg of the dual-purpose source to render - I chose spending because the source's own build command is `opshin build spending` (:66) and the spending leg owns the address whose credential hash is the policy id (:33-39); the minting leg is disclosed as the dropped alternative (PAS-20) and per-unit cross-language reconciliation is controller-owned. (2) Parse gate not run: lanes are barred from running parsers/builds (controller verifies); the shell is the exact accepted shell-4 form, so route-register parse is expected but unverified here.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-113-opshin-example-wrapped-token agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 
 ## adabasic
 
@@ -65,6 +66,12 @@ Lane uncertainties for the reviewer: 1) Purpose header value: source is dual-pur
 - Source comment's --force-three-params is stale at the pinned commit (flag absent; opshin requires exactly one on-chain parameter, opshin/__main__.py:217-236,394-399) - recorded, no translation impact.
 
 Lane uncertainties for the reviewer: Posture judgment: chose no-export over reject-all because a spendingValidator application needs a declarable required-Just datum type and none exists here without invention (no attested PlutusV3 byte-string field type; KRD-19(3) parameters-as-datum relocation declined as policy-changing - it would unbind the parameters baked into the one script shared by both deployments). A reviewer could instead favor a reject-all export over an invented minimal datum type; flagged for senior review. The dune exec karda -- check route was NOT run: the lane forbids running parsers/compilers; the artifact is comment-only and route verification is the controller's A6 gate (the base-commit route rejects the locked surface regardless, per the style guide's verification note). The source comment's --force-three-params flag does not exist at the pinned commit; I state opshin's actual rule (exactly one on-chain parameter, the three parameters applied as compile-time applications, opshin/__main__.py:217-236,394-399).
+
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-113-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired for the minting path). The DUAL-PURPOSE leg is stated as code up to the per-input out_ref projection: `karda check` exits 1 with the located `KARD-E2827 line 109 ... unknown TxInfo view `tx[`inputs;`out_ref]`` (the recorded-gap note's traversal need). The recorded gap stays a gap; nothing is fabricated.
+- Behind the refusal: the vault-outputs whole-list read (would-be KARD-E2827), the MINT-INVARIANT computed "w" + token_name slot (would-be KARD-E2801; the token name is a deployment parameter), and the three compile-time parameters (identity/bytes values unsanctioned in source AND sidecar, KRD-12/SUB-PARAM-1; no params block on the locked route; no literals pinned). A spending host stays declined (required-Just datum fabrication; no dyadic purpose-branching).
+- Net acceptance: the checker refuses the module, so it admits nothing; the source rule is contract prose. No weaker surrogate.
 
 ## cardalog
 

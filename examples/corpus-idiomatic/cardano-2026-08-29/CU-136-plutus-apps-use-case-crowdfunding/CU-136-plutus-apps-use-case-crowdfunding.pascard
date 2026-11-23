@@ -53,28 +53,42 @@
    equivalent to the source; the Collect branch is strictly weaker
    (the upper-window leg is missing) — on its own datum ABI the
    artifact is strictly weaker than the source (see lane limitations).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program PlutusAppsUseCaseCrowdfunding;
-params Context
-type CrowdfundingDatum record
-  contributor: PaymentKeyHash;
-  deadline: Integer;
-  collectionDeadline: Integer;
-  owner: PaymentKeyHash;
-end;
-type CampaignAction = (Collect, Refund);
-begin
-  case Context.Redeemer of
-  Collect: begin
-    require Context.Validity.StartsAtOrAfter(Datum.deadline);
-    require Context.Tx.SignedBy(Datum.owner);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CrowdfundingDatum = record
+    contributor: PaymentKeyHash;
+    deadline: Integer;
+    collectionDeadline: Integer;
+    owner: PaymentKeyHash;
   end;
-  Refund: begin
-    require Context.Validity.StartsAtOrAfter(Datum.collectionDeadline);
-    require Context.Tx.SignedBy(Datum.contributor);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: CrowdfundingDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as CrowdfundingDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 1:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.collectionDeadline));
+      require(SignedBy(ctx.TxInfo, D.contributor));
+      accept;
+  end;
 end.

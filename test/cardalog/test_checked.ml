@@ -127,6 +127,19 @@ let test_malformed_payment_key_hash_literal_distinct_code _ =
        (Printf.sprintf
           "pred p(payment_key_hash::in) is det.\np(\"%s\").\n" bad))
 
+(** FAM-2/LD-D4: a free atom is never a key, in facts and in rule bodies. *)
+let test_free_atom_in_payment_key_hash_fact_refused _ =
+  ignore
+    (assert_code "CLOG-E2013"
+       "pred p(payment_key_hash::in) is det.\np(alice).\n")
+
+let test_free_atom_in_payment_key_hash_body_goal_refused _ =
+  ignore
+    (assert_code "CLOG-E2013"
+       "pred p(payment_key_hash::in) is det.\n\
+        pred q(integer::out) is semidet.\n\
+        q(1) :- p(alice).\n")
+
 let test_type_mismatch _ =
   ignore (assert_code "CLOG-E2002" "pred p(integer::in) is det.\np(\"x\").\n")
 
@@ -421,6 +434,10 @@ let suite =
          >:: test_payment_key_hash_admits_exact_56_hex_quoted;
          "malformed payment_key_hash literal distinct code"
          >:: test_malformed_payment_key_hash_literal_distinct_code;
+         "free atom in payment_key_hash fact refused"
+         >:: test_free_atom_in_payment_key_hash_fact_refused;
+         "free atom in payment_key_hash body goal refused"
+         >:: test_free_atom_in_payment_key_hash_body_goal_refused;
          "type mismatch" >:: test_type_mismatch;
          "variable type conflict" >:: test_variable_type_conflict;
          "fact groundness priority" >:: test_fact_groundness_has_priority;

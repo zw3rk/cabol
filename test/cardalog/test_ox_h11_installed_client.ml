@@ -308,7 +308,18 @@ let baseline_interfaces =
        ([--blueprint FILE]). Additive only; digest re-pinned through this
        test's own pipeline (request-variant strip + the three approved
        removals, md5 of the remaining baseline text). *)
-    ("cardalog_tooling.mli", "a3fb19f034426c7f141dc6661bcfc0b9");
+    (* Lane 91 (CardaLog FAM-1, 2026-11-17, R4-P1, lane 91 r9, commit
+       071d573a0): re-pinned for the two locked `:- param` deployment-fact
+       readers ([locked_declared_param_names], [locked_cost_refusal]).
+       Additive only (11 added lines, no deletions; R3-B3 shows the .mli
+       diff). Assertion strength unchanged (the same exact-digest pin,
+       now with the approved r9 locked-param strip). Digest derived
+       through this test's own pipeline: fresh `dune build @install`,
+       request-variant strip + the six approved removals, md5 of the
+       remaining baseline text of the installed
+       _build/install/default/lib/cabol/cardalog/cardalog_tooling.mli,
+       which equals the source src/cardalog/cardalog_tooling.mli. *)
+    ("cardalog_tooling.mli", "1d26aece106e7e7f56d885d7438cff6a");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
        for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
        I-L merged: cardano_relations.mli re-pinned for the own-script identity
@@ -376,15 +387,15 @@ let baseline_interfaces =
     ("constr_redeemer_head.mli", "3c9cc851bb3881200b69e1d345ea9d96");
     ("fact_catalog.mli", "111fed8d52f8e6e3e8d50bd498965730");
     ("fc01_live_cps.mli", "143a78aaf4b94f830860472962930dea");
-    ("fc01_live_plan.mli", "724adfc0aeedf0cf0380a7b7c9a71c73");
+    ("fc01_live_plan.mli", "b7a29714c256b2f65fa7e2f398729c63");
     ("fc03_fixture_cps.mli", "b9c9a9749358f60f86ffe53b651a7375");
-    ("fc03_fixture_plan.mli", "72fa22c1900606832546ad322f85c8a7");
+    ("fc03_fixture_plan.mli", "542674a777464f03a93e6726705ade18");
     ("fc03_live_cps.mli", "0f4fa4790be701d125aa9b8d23830d90");
-    ("fc03_live_plan.mli", "2dd890b3fa8a747309e813f0d94b8c73");
+    ("fc03_live_plan.mli", "c00cf993399d23ad00f71718154f3767");
     ("fc05_cancel_cps.mli", "3ef6e9f28e67194f0f38b0c6351bdc8a");
-    ("fc05_cancel_plan.mli", "76a8ce374b52a4d98abb7613d9bb5d99");
+    ("fc05_cancel_plan.mli", "32bc1e050a58b4876842345136728d66");
     ("fc05_claim_cps.mli", "c0e326ef9907c98090f5713209d855db");
-    ("fc05_claim_plan.mli", "01a7adb9aae8d49dbbb76d6a948b75dc");
+    ("fc05_claim_plan.mli", "d7c382435f5440fb3011bf8415a1306a");
     ("fc05_dispatch_cps.mli", "cfbf84cbb89da787f9a4ab81c0bf1928");
     ("fc05_dispatch_family.mli", "808fb25c7e788eb1af6fdf93d73e0da5");
     ("fc05_dispatch_plan.mli", "f1d5ecf7ac8c3591121fdfd2c68062fe");
@@ -492,6 +503,25 @@ let approved_tooling_lane48_fail_closed_val =
    \    JSON document under [\"fail_closed\"], following the ruling-20\n\
    \    [Check_policy.annotate_json] pattern. *)\n"
 
+(* Lane 91 (CardaLog FAM-1, 2026-11-17, R4-P1, lane 91 r9): the locked
+   `:- param` deployment-fact readers ([locked_declared_param_names] and
+   [locked_cost_refusal]). Strip the exact approved addition before
+   comparing the pre-r9 baseline digest; do not replace the whole digest.
+   (The cost-refusal doc comment carries a UTF-8 em-dash; the needle is
+   byte-exact against the installed file.) *)
+let approved_tooling_r9_locked_param_addition =
+  {|
+(** The locked [:- param(name/1).] declarations of a source, in
+    declaration order as bare binder names (R4-P1, CLG-28, lane 91 r9).
+    Empty for non-locked sources and for sources that do not check. *)
+val locked_declared_param_names : string -> string list
+
+(** [Some failure] when [cost] cannot run on the source: a locked module
+    that declares deployment parameters only has the curried AUDIT form
+    without a sidecar, which is not evaluable — the caller must compile
+    with [--params] first. [None] otherwise. *)
+val locked_cost_refusal : input_file:string -> source:string -> compile_failure option|}
+
 (* Q-R approved syntax additions (gap-closure 2026-10-03, route landing):
    the shared token stream ([token_kind]/[token]/[lex_tokens]) and the
    1x1 [point_span] helper. Strip the exact approved additions before
@@ -524,6 +554,7 @@ let approved_syntax_qr_tokens_addition =
    \  | Question\n\
    \  | Greater_equal_token\n\
    \  | Less_equal_token\n\
+   \  | Equals_token\n\
    \  | Eof\n\n\
    type token = {\n\
    \  kind : token_kind;\n\
@@ -870,6 +901,11 @@ let test_exact_public_api_delta _ =
                  "installed cardalog_tooling interface lost the approved \
                   lane-48 fail-closed stub annotator"
                ~needle:approved_tooling_lane48_fail_closed_val
+          |> remove_once
+               ~lost_message:
+                 "installed cardalog_tooling interface lost the approved \
+                  r9 locked-param addition"
+               ~needle:approved_tooling_r9_locked_param_addition
         else if String.equal filename "syntax.mli" then
           remove_once
             ~lost_message:

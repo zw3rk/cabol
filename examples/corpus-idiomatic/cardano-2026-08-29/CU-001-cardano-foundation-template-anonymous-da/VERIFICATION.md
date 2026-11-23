@@ -40,6 +40,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateAnonymousData | params: [Context] | body: [accept]
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2.json CU-001-cardano-foundation-template-anonymous-da: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
 ## R4-P2 R4P2K provenance
 
@@ -64,3 +66,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-001-karda): locked rewrite — anyValidator with the Minting purpose cast. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2827 line 90 ... unknown TxInfo view `tx`mint`` (was exit 1, `karda vector: empty`). COMMIT C1 as code up to the whole-mint read; C2-C3 and the REVEAL half are contract prose. State stays recorded-gap.

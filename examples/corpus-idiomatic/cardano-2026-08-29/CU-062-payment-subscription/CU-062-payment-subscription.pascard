@@ -140,31 +140,39 @@
    twist, not translate, a burn demand - the CU-092 Burn wording). The
    source has no key signers and no surviving expressible deadline at the
    spend endpoints; none is added beyond the placeholder.
-
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program PaymentSubscription;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type SpendAction = (Extend, MerchantWithdraw, Unsubscribe, SubscriberWithdraw);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
 begin
-  case Context.Redeemer of
-  Extend: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  MerchantWithdraw: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  Unsubscribe: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  SubscriberWithdraw: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

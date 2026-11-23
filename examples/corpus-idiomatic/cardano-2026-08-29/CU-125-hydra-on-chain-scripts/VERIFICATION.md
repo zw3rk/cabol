@@ -32,6 +32,8 @@ Round-2 binaries, used for every command in the round-2 section:
 - exit: 1
 - mechanical state: parse-rejected-route-prelock
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard:44:12: error: [PASC-P5-E010] expected a type name
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE at 44:12, self-documented in the artifact header), so the verdict rule is vacuous; the rewrite is the first compiling version. HEAD artifact evaluates the documented accept-all-under-spending on all 9 contexts at default and -O1 (pinned pluc): spending rows accept, other purposes reject.
 
 ## adabasic
 
@@ -194,3 +196,7 @@ The proposal file is `.../scratchpad/takeover/grok/cc0125/CC-0125-ledger-proposa
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda, pascard blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-125-karda): locked rewrite — spendingValidator host with the DepositDatumV1 import. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2810 line 85 ... unknown datum module `DepositDatumV1`` (was exit 1, `karda vector: empty`). Claim legs as code behind the import refusal; Recover, redeemer dispatch, input-value/redeemer-map views and the hash are contract prose. State stays recorded-gap.

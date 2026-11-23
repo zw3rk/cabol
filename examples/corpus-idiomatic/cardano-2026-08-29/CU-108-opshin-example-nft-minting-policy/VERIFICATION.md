@@ -23,6 +23,8 @@
   before `purpose minting` — the v3+mint-forms composition is not a grammar combination;
   the body now matches the accepted CU-020/CU-137 minting shell verbatim. Lane require lines unchanged;
   re-parsed clean. Recorded here and in the coverage row; senior reviewers re-review the final bytes.
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-5.json CU-108: BASE-vs-HEAD agree (pinned pluc, default and -O1, 10 contexts).
 
 ## adabasic
 
@@ -84,3 +86,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-108-karda): locked rewrite — mintingValidator combinator over GiftDatumV1.GiftDatum (PURPOSE as code). Route: `dune exec karda -- check` exit 1 with the located `KARD-E2821 line 82 ... unknown name `redeemer`` (was exit 1, `karda vector: empty`). Single-name census as code; derivation payload projection and ONE-SHOT out_ref stand behind it. State stays recorded-gap.

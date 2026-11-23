@@ -286,7 +286,8 @@ let lower_require operands scope binders ~leg_prefix ?(d2_checks = false) span
                    ~preimage_var:(use "preimage" preimage_var preimage)
                    ~digest_var:(use "digest" digest_var digest)
                    ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+                   ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed"
+                   ?fail_term:None ~success)
           | _ ->
               error_at span malformed_core
                 "SHA2_256_EQ does not name exact live field bindings")
@@ -422,10 +423,11 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
           | Some deadline_var ->
               let deadline_use = use "deadline" deadline_var deadline in
               Ok (fun context success ->
-                Fragment.validity_starts_at_or_after_bound_in_context ~context
-                  ~deadline_var:deadline_use
+                Fragment.validity_starts_at_or_after_bound_in_context_d2
+                  ~context ~deadline_var:deadline_use
                   ~site:(fragment_site (leg_prefix ^ "-validity") span)
-                  ~reject:"AdaBasic CONTEXT validity REQUIRE failed" ~success)))
+                  ~reject:"AdaBasic CONTEXT validity REQUIRE failed"
+                  ~d2_checks ~success)))
   | Core.Transaction_validity_starts_after { deadline } -> (
       match name_binding deadline with
       | None ->
@@ -439,11 +441,11 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
           | Some deadline_var ->
               let deadline_use = use "deadline" deadline_var deadline in
               Ok (fun context success ->
-                Fragment.validity_starts_after_bound_in_context ~context
+                Fragment.validity_starts_after_bound_in_context_d2 ~context
                   ~deadline_var:deadline_use
                   ~site:(fragment_site (leg_prefix ^ "-validity-after") span)
                   ~reject:"AdaBasic CONTEXT strict validity REQUIRE failed"
-                  ~success)))
+                  ~d2_checks ~success)))
   | Core.Value_paid_to_at_least { beneficiary; minimum } -> (
       match name_binding beneficiary, name_binding minimum with
       | Some beneficiary_binding, Some minimum_binding -> (
@@ -457,7 +459,7 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
               in
               let minimum_use = use "minimum" minimum_var minimum in
               Ok (fun context success ->
-                Enrolled.bounded_value_paid_to_at_least_bound_in_context
+                Enrolled.bounded_value_paid_to_at_least_bound_in_context_d2
                   ~bounds:Enrolled.bounds ~context
                   ~beneficiary_var:beneficiary_use ~minimum_var:minimum_use
                   ~loop_site:(fragment_site (leg_prefix ^ "-paid-loop") span)
@@ -470,7 +472,8 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
                   ~overflow_site:
                     (fragment_site (leg_prefix ^ "-paid-overflow") span)
                   ~reject:"AdaBasic CONTEXT paid REQUIRE failed"
-                  ~overflow_reject:"AdaBasic CONTEXT output overflow" ~success)
+                  ~overflow_reject:"AdaBasic CONTEXT output overflow"
+                  ~d2_checks ~success)
           | _ ->
               error_at span malformed_core
                 "VALUE_PAID_TO_AT_LEAST does not name exact live field bindings")
@@ -491,7 +494,8 @@ let lower_require_step operands scope binders ~leg_prefix ?(d2_checks = false)
                 Fragment.sha2_256_bound_equals ~scope ~context_var:"ctx"
                   ~preimage_var:preimage_use ~digest_var:digest_use
                   ~site:(fragment_site (leg_prefix ^ "-hashlock") span)
-                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed" ~success)
+                  ~reject:"AdaBasic CONTEXT hashlock REQUIRE failed"
+                  ?fail_term:None ~success)
           | _ ->
               error_at span malformed_core
                 "SHA2_256_EQ does not name exact live field bindings")
@@ -646,6 +650,7 @@ let lower_arm operands ~scope ?(d2_checks = false) ~datum_binders
                 (Fragment.with_redeemer_field ~purpose:Fragment.Guard_spending
                    ~scope ~context_var:"ctx" ~index ~element ~site
                    ~reject:"AdaBasic CONTEXT redeemer field unreadable"
+                   ~d2_checks
                    ~body:(fun _ -> Ok inner)))
     in
     bind_fields datum_binders ordered
@@ -722,7 +727,7 @@ let lower_arm_in_context operands ~scope ?(d2_checks = false) ~datum_binders
             let* rest_fragment = wrap inner rest in
             Fragment.with_redeemer_field_in_context ~context ~index ~element
               ~site ~reject:"AdaBasic CONTEXT redeemer field unreadable"
-              ~body:(fun _ -> Ok rest_fragment)
+              ~d2_checks ~body:(fun _ -> Ok rest_fragment)
       in
       wrap legs_fragment field_specs)
 
@@ -836,10 +841,10 @@ let[@warning "-16"] lower_match_in_context operands ~scope
             :: reversed))
         (Ok []) (List.rev branch_closures)
     in
-    Fragment.dispatch_redeemer_constr_in_context ~context
+    Fragment.dispatch_redeemer_constr_in_context_d2 ~context
       ~branches:(List.rev branches)
       ~dispatch_site:(fragment_site "redeemer-dispatch" match_path.span)
-      ~reject:reject_message)
+      ~reject:reject_message ~d2_checks)
 
 (* The datum walk runs once for every declared field: the shared Spending
    envelope (constructor tag and arity) is decoded and checked a single time
@@ -1126,8 +1131,11 @@ let flat_legs_body (body : Core.statement list) =
    outputs; the purpose gate discharges tag-only at [term]. Reject
    strings, site names and nesting order match [lower_requires]
    exactly; only the repeated envelope decodes are gone. *)
-let lower_flat_requires_in_context _operands _scope ~leg_prefix success
-    statements =
+(* Lane 99 r12 (review r11 N4): the projected flat paid arm carries the
+   decided kind checks like the decoded arm: with ledger-context off the
+   outputs kind probe still names a non-list outputs at -O0/-O1/-O2. *)
+let lower_flat_requires_in_context _operands _scope ~leg_prefix
+    ?(d2_checks = false) success statements =
   let role (expression : Core.expr) =
     match expression.node with
     | Core.Value_paid_to_at_least _ -> "paid"
@@ -1153,9 +1161,10 @@ let lower_flat_requires_in_context _operands _scope ~leg_prefix success
               when Bytes.length credential = 28 ->
                 Ok
                   ((fun context inner ->
-                     Enrolled.bounded_value_paid_to_at_least_in_context
+                     Enrolled.bounded_value_paid_to_at_least_in_context_d2
                        ~bounds:Enrolled.bounds ~context
                        ~beneficiary_credential:credential ~minimum:need
+                       ~d2_checks
                        ~loop_site:
                          (fragment_site (prefix ^ "-paid-loop") expr.Core.span)
                        ~projection_site:
@@ -1221,7 +1230,7 @@ let lower_flat_validator ?(check_policy = Cabol_common.Check_policy.all_on)
   if ledger_projected check_policy then
     let* steps =
       lower_flat_requires_in_context operands scope ~leg_prefix:"flat"
-        success legs
+        ~d2_checks success legs
     in
     let* fragment =
       fragment_result validator.span

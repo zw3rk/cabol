@@ -37,6 +37,7 @@ Lane uncertainties for the reviewer: Provenance verified: I ran shasum -a 256 on
 - License BSD-3-Clause is the user-ruling value recorded verbatim per the W7 caveat (snapshot has no LICENSE file; the cabal corroborates); the promotion is disclosed in uncertainties.
 
 Lane uncertainties for the reviewer: License: BSD-3-Clause recorded exactly as the work order gives; per the W7 caveat this row is a user-ruling promotion disclosed here — the pinned snapshot carries no LICENSE file, but plinth-plutarch-paper-code.cabal declares license: BSD-3-Clause, corroborating the value. Posture judgment: PAS-19(b) fail-closed (CU-143/CU-162/CU-166 convention) was chosen over the CU-052/CU-160 fail-open dead-branch posture because the subject authorizes token transfers and third-party seizures; same-domain CU-160 took (c) for its spending base-spend subject — a reviewer could prefer (c) here. Subject choice (mkProgrammableLogicGlobal over mkProgrammableLogicBase) is per PAS-20; the controller reconciles across the unit's languages. Parse gate NOT run (the ask forbids parser/compiler execution by lanes; controller verifies). Reviewer is queued; senior review pending; never self-accepted.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(signatory); 2-arm constr dispatch. Verdict battery pairs-3.json CU-161 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 
 ## adabasic
 

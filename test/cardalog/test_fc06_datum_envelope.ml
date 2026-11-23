@@ -26,29 +26,46 @@ module Compile = Cabol_backend.Compile
 module Pluc = Cabol_backend.Pluc_process
 module OL = Cabol_common.Optimization_level
 
-let project_root =
-  let rec loop directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then failwith "could not find project root"
-      else loop parent
-  in
-  loop (Filename.dirname Sys.executable_name)
+(* The shipped dispatch.clog is a locked module since the FAM-1 Item-4
+   rewrite; the envelope pins run on this byte-identical pre-rewrite
+   program (md5 6b20d97d8b02fb33e9bab14689b80d64, verified against the
+   HEAD blob) on the older public route until parity. *)
+let legacy_fc06_dispatch =
+  "% FC06 HTLC — one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
+  ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
+  ^ "% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n"
+  ^ "% Claim: sha2_256(preimage)=hashlock and buyer signed. Refund: lower > deadline and seller signed.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred refund_tag(integer::in) is semidet.\n"
+  ^ "pred claim_preimage(string::out) is semidet.\n"
+  ^ "pred htlc_datum(payment_key_hash::out, payment_key_hash::out, string::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_strict_after(integer::in) is semidet.\n"
+  ^ "pred sha256_eq(string::in, string::in) is semidet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_refund(integer::out) is semidet.\n"
+  ^ "pred fc06_claim(payment_key_hash::out) is semidet.\n"
+  ^ "pred fc06_refund(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "refund_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).\n"
+  ^ "fc06_claim(Buyer) :- selected_claim(Action), claim_preimage(Preimage), htlc_datum(Seller, Buyer, Hashlock, Deadline), sha256_eq(Preimage, Hashlock), tx_signatory(Buyer).\n"
+  ^ "fc06_refund(Seller) :- selected_refund(Action), htlc_datum(Seller, Buyer, Hashlock, Deadline), tx_signatory(Seller), tx_validity_strict_after(Deadline).\n"
 
-let dispatch_path =
-  List.fold_left Filename.concat project_root
-    [ "examples"; "family"; "contracts"; "FC06-htlc-hashlock"; "cardalog";
-      "dispatch.clog" ]
+let dispatch_source = legacy_fc06_dispatch
+let dispatch_name = "fc06-dispatch-legacy.clog"
 
 let dispatch_artifacts ?level label =
-  let source = In_channel.with_open_text dispatch_path In_channel.input_all in
   let out =
     match level with
-    | None -> Cabol_cardalog.Surface.compile ~name:dispatch_path source
+    | None -> Cabol_cardalog.Surface.compile ~name:dispatch_name dispatch_source
     | Some requested_optimization ->
         Cabol_cardalog.Surface.compile_with ~requested_optimization
-          ~name:dispatch_path source
+          ~name:dispatch_name dispatch_source
   in
   match out.Compile.artifacts with
   | Some arts
@@ -58,7 +75,7 @@ let dispatch_artifacts ?level label =
       arts
   | _ ->
       assert_failure
-        (label ^ ": FC06 dispatch.clog failed to compile: "
+        (label ^ ": FC06 legacy dispatch failed to compile: "
         ^ String.concat "\n"
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
@@ -465,14 +482,13 @@ let policy_off name =
   | Ok cli -> CP.merge ~cli ~source:[]
 
 let dispatch_artifacts_unchecked ?level label =
-  let source = In_channel.with_open_text dispatch_path In_channel.input_all in
   let out =
     FP.with_policy (policy_off "ledger-context") (fun () ->
         match level with
-        | None -> Cabol_cardalog.Surface.compile ~name:dispatch_path source
+        | None -> Cabol_cardalog.Surface.compile ~name:dispatch_name dispatch_source
         | Some requested_optimization ->
             Cabol_cardalog.Surface.compile_with ~requested_optimization
-              ~name:dispatch_path source)
+              ~name:dispatch_name dispatch_source)
   in
   match out.Compile.artifacts with
   | Some arts
@@ -482,7 +498,7 @@ let dispatch_artifacts_unchecked ?level label =
       arts
   | _ ->
       assert_failure
-        (label ^ ": FC06 dispatch.clog failed to compile: "
+        (label ^ ": FC06 legacy dispatch failed to compile: "
         ^ String.concat "\n"
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))

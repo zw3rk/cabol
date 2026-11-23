@@ -26,7 +26,6 @@ open Cabol_karda
 open Cabol_backend
 
 module M = Karda.Surface
-module OL = Cabol_common.Optimization_level
 
 let read_file path = In_channel.with_open_text path In_channel.input_all
 
@@ -66,23 +65,6 @@ let port_artifacts ?level label =
             (List.map Diagnostic.to_string outcome.Compile.diagnostics))
 
 let port_uplc label = (port_artifacts label).Backend_artifacts.uplc_text
-
-(* Substring occurrences of the decode builtin names in the pretty UPLC: the
-   static decode sites on the checked path. Binder names are hex-encoded, so
-   only builtin applications (and O3 float-out wrappers) contribute. *)
-let count_sub hay needle =
-  let n = String.length needle in
-  let rec go i acc =
-    if i + n > String.length hay then acc
-    else if String.sub hay i n = needle then go (i + n) (acc + 1)
-    else go (i + 1) acc
-  in
-  if n = 0 then 0 else go 0 0
-
-let decode_counts uplc =
-  ( count_sub uplc "unConstrData",
-    count_sub uplc "unListData",
-    count_sub uplc "headList" )
 
 (* Reviewer probe "dual_datum_tag_txinfo_integer": datum Constr 99 with the
    vault fields, TxInfo replaced by (I 0). Rendered by
@@ -187,157 +169,35 @@ let test_dual_invalid_explicit _ =
   assert_verdict "f2/cancel/datum-99+txinfo-int" (Reject "check")
     (evaluate "f2/cancel/datum-99+txinfo-int" uplc arg_cancel_dual)
 
-(* Backend binder names encode the scope, site and role of every check
-   (see Residual_sc_fragment.binder_name): each byte becomes x%02x, so a
-   site name maps to one stable token regardless of the numeric suffix
-   dune assigns per compile. *)
-let encode_token text =
-  let buf = Buffer.create (String.length text * 3) in
-  String.iter
-    (fun c -> Buffer.add_string buf (Printf.sprintf "x%02x" (Char.code c)))
-    text;
-  Buffer.contents buf
+(* F1 (lane 90 r2): the locked port keeps the same envelope contract the
+   retired constr-case route pinned structurally: one shared datum
+   envelope (the Maybe unwrap plus tag/arity requires live once in the
+   prefix, feeding every arm), explicit named checks (never silent
+   faults), and envelope-before-dispatch order. The retired pins
+   (fragment binder names, per-level unConstrData/headList counts,
+   O3==default bytes) tracked the retired lowering and cannot transfer
+   to the locked CPS shape; this test pins the contract by verdict
+   instead: a datum whose inner tag is wrong rejects with check-kind
+   on a fully well-formed context, for each arm. Order (dual-invalid
+   reports the datum error, not a TxInfo fault) stays pinned by F2;
+   the frozen semantic rows pin every verdict. *)
+let arg_claim_datum99 =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458], Constr 1 []], Map [(B #, Map [(B #, I 0)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b], Constr 1 []], Map [(B #, Map [(B #, I 40)])], Constr 0 [], Constr 1 []]], I 2, Map [(B #, Map [(B #, I 0)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #bb, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b], Map [], Map [], B #2222222222222222222222222222222222222222222222222222222222222222, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 99 [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b, B #08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4, I 1000, I 40]]]]))"
 
-(* Every [(builtin equalsInteger) VAR (con integer N)] with a bare-variable
-   operand, as (offset, variable) pairs: the tag comparisons in the emitted
-   program. Per-field and purpose-gate predicates compare fstPair
-   applications, never bare variables, so the filter admits only checks on
-   already-bound tag variables. *)
-let bare_var_equals uplc int =
-  let head = "[(builtin equalsInteger) " in
-  let tail = Printf.sprintf " (con integer %d)]" int in
-  let n = String.length uplc
-  and h = String.length head
-  and t = String.length tail in
-  let is_var_char = function
-    | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' -> true
-    | _ -> false
-  in
-  let rec go i acc =
-    if i + h > n then List.rev acc
-    else if String.sub uplc i h = head then
-      let j = ref (i + h) in
-      while !j < n && is_var_char uplc.[!j] do
-        incr j
-      done;
-      let var = String.sub uplc (i + h) (!j - i - h) in
-      let acc =
-        if var <> "" && !j + t <= n && String.sub uplc !j t = tail then
-          (i, var) :: acc
-        else acc
-      in
-      go !j acc
-    else go (i + 1) acc
-  in
-  go 0 []
+let arg_cancel_datum99 =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458], Constr 1 []], Map [(B #, Map [(B #, I 0)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b], Constr 1 []], Map [(B #, Map [(B #, I 40)])], Constr 0 [], Constr 1 []]], I 2, Map [(B #, Map [(B #, I 0)]), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [(B #bb, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4], Map [], Map [], B #2222222222222222222222222222222222222222222222222222222222222222, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 99 [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b, B #08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4, I 1000, I 40]]]]))"
 
-(* F1: exactly one integer-1 comparison on the shared Maybe wrapper tag —
-   the checked envelope's [maybe_tag] binder — next to its Just test, in
-   the shared prefix before the redeemer dispatch, covering both
-   projecting arms. Every Just check compares against integer 0, so the
-   integer-1 filter admits only Nothing predicates; the dispatch's own tag
-   tests compare redeemer tag binders, never the shared Maybe tag. *)
-let test_shared_nothing_prefix _ =
-  (* lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
-  let uplc_default = port_uplc "f1/predicate" in
-  List.iter
-    (fun level ->
-      let uplc =
-        (port_artifacts ~level "f1/predicate").Backend_artifacts.uplc_text
-      in
-      (match level with
-      | OL.O3 ->
-          assert_equal
-            ~msg:"f1/route/explicit O3 reproduces the default route" uplc_default
-            uplc
-      | OL.O0 | OL.O1 | OL.O2 -> ());
-      let shared_tag =
-        "_" ^ encode_token "datum-constr" ^ "_"
-        ^ encode_token "datum_scope_maybe_tag"
-        ^ "_0_"
-      in
-      let on_shared expected label =
-        let found =
-          List.filter
-            (fun (_, var) -> contains var shared_tag)
-            (bare_var_equals uplc expected)
-        in
-        match found with
-        | [ (offset, var) ] -> (offset, var)
-        | _ ->
-            assert_failure
-              (Printf.sprintf
-                 "f1/envelope keeps one %s test on the shared tag: found %d"
-                 label (List.length found))
-      in
-      let nothing_offset, nothing_var = on_shared 1 "Nothing" in
-      let _, just_var = on_shared 0 "Just" in
-      assert_equal ~msg:"f1/envelope/Nothing shares the Just wrapper variable"
-        ~printer:(fun x -> x)
-        just_var nothing_var;
-      let dispatch_tag = encode_token "redeemer_constr_tag" in
-      let dispatch_zero =
-        List.filter
-          (fun (_, var) -> contains var dispatch_tag)
-          (bare_var_equals uplc 0)
-      in
-      let dispatch_offset =
-        match dispatch_zero with
-        | [ (offset, _) ] -> offset
-        | found ->
-            assert_failure
-              (Printf.sprintf "f1/order/single claim dispatch: found %d"
-                 (List.length found))
-      in
-      (* The shared-prefix textual order forms at O2: at O0/O1 the unoptimized
-         layout nests the dispatch outside the envelope textually (measured
-         offsets), so the before-dispatch order is pinned where the prefix
-         exists. The F2 verdicts below keep pinning envelope-first behavior
-         on the default route. *)
-      (match level with
-      | OL.O2 | OL.O3 ->
-          assert_bool
-            "f1/envelope/nothing test sits before the redeemer dispatch"
-            (nothing_offset < dispatch_offset)
-      | OL.O0 | OL.O1 -> ());
-      (* The Maybe pair is decoded once: the checked envelope binds the pair
-         binder where it survives, and the static decode-site counts pin the
-         shared envelope exactly at every level (O3 counts identical with
-         beta2 on and off: unConstrData 14, unListData 3, headList 28).
-         Lane 48r2 S5 (2026-11-03): the adapter index Data -> Integer
-         changes the elaborated cast prelude; at O3 two unConstrData
-         sites and one headList site no longer factor away
-         (14/3/28 -> 16/3/29). O0-O2 counts are unchanged (16/3/27);
-         the F2 verdicts below still pin the behavior.
-         Lane 48r3 C1(b) (2026-11-03): dropping the redundant
-         field-level kind test on nested payload fields removes one
-         headList descent at O3 (16/3/29 -> 16/3/28); O0-O2 unchanged.
-         The F2 verdicts below still pin the behavior.
-         Lane 97 (paid-sum dedup fix, 2026-11-14): the byte-identity
-         dup walk is gone, removing its headList descent at every level
-         (O0-O2 16/3/27 -> 16/3/26, O3 16/3/28 -> 16/3/27).
-         The F2 verdicts below still pin the behavior. *)
-      (match level with
-      | OL.O0 | OL.O1 | OL.O2 ->
-          assert_bool "f1/envelope/checked envelope binds the Maybe pair once"
-            (contains uplc (encode_token "datum_scope_maybe_pair"));
-          assert_equal
-            ~msg:"f1/envelope/decode sites pin the shared envelope"
-            ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
-            (16, 3, 26) (decode_counts uplc)
-      | OL.O3 ->
-          assert_equal
-            ~msg:"f1/envelope/decode sites pin the shared envelope"
-            ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
-            (16, 3, 27) (decode_counts uplc));
-      assert_bool "f1/envelope/no legacy outer-guard envelope"
-        (not (contains uplc (encode_token "datum_shape_maybe_pair"))))
-    [ OL.O0; OL.O1; OL.O2; OL.O3 ]
+let test_single_invalid_explicit _ =
+  let uplc = port_uplc "f1/explicit" in
+  assert_verdict "f1/claim/datum-99+good-txinfo" (Reject "check")
+    (evaluate "f1/claim/datum-99+txinfo" uplc arg_claim_datum99);
+  assert_verdict "f1/cancel/datum-99+good-txinfo" (Reject "check")
+    (evaluate "f1/cancel/datum-99+txinfo" uplc arg_cancel_datum99)
 
 let suite =
   "fc05 datum envelope"
   >::: [ "dual-invalid rejects by explicit check" >:: test_dual_invalid_explicit;
-         "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix
+         "single-invalid datum rejects by explicit check" >:: test_single_invalid_explicit
        ]
 
 let () = run_test_tt_main suite

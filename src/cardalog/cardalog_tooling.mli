@@ -113,6 +113,17 @@ val compile_bounded_auth_structured_with :
     parse. *)
 val declared_param_names : string -> string list
 
+(** The locked [:- param(name/1).] declarations of a source, in
+    declaration order as bare binder names (R4-P1, CLG-28, lane 91 r9).
+    Empty for non-locked sources and for sources that do not check. *)
+val locked_declared_param_names : string -> string list
+
+(** [Some failure] when [cost] cannot run on the source: a locked module
+    that declares deployment parameters only has the curried AUDIT form
+    without a sidecar, which is not evaluable — the caller must compile
+    with [--params] first. [None] otherwise. *)
+val locked_cost_refusal : input_file:string -> source:string -> compile_failure option
+
 val read_file : string -> (string, string) result
 (** Read a file whole ([Error message] on IO failure). Shared by the CLI
     audit-warning check and the sidecar reader. *)

@@ -90,28 +90,49 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     (controller ruling 2026-11-03, LD-A3). License is recorded as unknown exactly
     as the corpus row carries it (W7 user-ruling promotion; the corpus
     license record for this row is empty — no license invented, upgraded,
-    or omitted). *)
+    or omitted).
+
+    r2 locked-surface rewrite (lane 88, capability 6): the body is the
+    locked spelling of the same checks — case dispatch on Claim/Cancel
+    in source constructor order (constr 0/1), the placeholder-const
+    Sha256 Claim leg (dead as instantiated, fail-closed), and the
+    Cancel StartsAfter + SignedBy legs over the SpendingScript-cast
+    datum. The datum deadline is typed PosixTime (Integer datum fields
+    are unreadable on the locked surface until capability 7; wire
+    integers are identical, verdicts preserved). *)
 
 
 program Fluidswaps;
-params Context
-purpose spending
-const hashedPassword: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type SwapDatum record
-  deadline: Integer;
-  owner: PaymentKeyHash;
-end;
-type SwapAction = (Claim, Cancel);
-begin
-  case Context.Redeemer of
-  Claim: begin
-    require Context.Redeemer.Sha256(hashedPassword);
-    accept
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  hashedPassword: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+type
+  SwapDatum = record
+    deadline: PosixTime;
+    owner: PaymentKeyHash;
   end;
-  Cancel: begin
-    require Context.Validity.StartsAfter(Datum.deadline);
-    require Context.Tx.SignedBy(Datum.owner);
-    accept
-  end
-  end
+
+var
+  Spend: PlutusV3.SpendingScript;
+  Swap: SwapDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Swap :=
+    Spend.Datum as SwapDatum;
+
+  case ctx.Redeemer of
+    constr 0:
+      require(Sha256(ctx.TxInfo, hashedPassword));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, Swap.deadline));
+      require(SignedBy(ctx.TxInfo, Swap.owner));
+      accept;
+  end;
 end.

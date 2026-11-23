@@ -154,7 +154,10 @@ let baseline_interfaces =
     (* Lane 99 r2 item 3: [check_subcommand_outcome] joins the interface
        (shared check/compile check-echo home). Additive only; digest
        re-pinned. *)
-    ("adabasic_canonical_cli.mli", "ca628a7883b70191063f50007f782e7a");
+    (* Lane 99 r10 (review r9 N1): [canonical_parse_error_outcome] joins
+       the interface (shared check/compile parse-error home). Additive
+       only; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "c1dd14201659b838926bf2340be7f9bc");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -164,7 +167,15 @@ let baseline_interfaces =
        [?skip_single_validator_rule] gate, plus [detailed_error] and
        [check_with_filename_detailed] for the multi-hint echo channel.
        Additive only; digest re-pinned. *)
-    ("basic_check.mli", "017e0d3e570cc6879539555701ac368d");
+    (* Lane 99 r8 (class (iii)): [check_with_filename_detailed] gains
+       the optional [?skip_route_admission] gate (default false), plus
+       the evaluation-semantics entries [typecheck_for_eval] and
+       [check_source_for_eval] (same checks, no route admission; never
+       used by `adabasic check` or `compile`). Call-site compatible —
+       every existing caller still links unchanged — but not
+       type-identical (an optional argument was inserted, so the value's
+       type changed); digest re-pinned. *)
+    ("basic_check.mli", "b5a422712db6391088993b723a5c8732");
     ("basic_check_reduction.mli", "244e33b2443f82c58d3dd0ac80c51300");
     (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35): the
        sanctioned PARAMETER section — compile_source/compile_source_for_

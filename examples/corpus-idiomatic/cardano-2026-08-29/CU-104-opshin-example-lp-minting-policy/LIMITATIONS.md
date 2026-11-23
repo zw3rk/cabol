@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: No parse/build was run (lane law: controlle
 - Parse gate not run (ask forbids parsers/compilers; controller verifies): shell 4 spelling is byte-shape identical to accepted CU-084/CU-201 but unverified on today's route.
 
 Lane uncertainties for the reviewer: Program name OpshinExampleLpMintingPolicy derived from the unit slug per PAS-14 (CU-201/CU-084 precedent: numeric prefix dropped); no work order pinned it. OpShin normalizes Value dicts; whether a zero-quantity entry could appear in tx.mint[own_symbol].keys() is opshin-runtime-dependent - translated as written (every key must be backed); the source has no zero-quantity special case. Parse gate NOT run: the ask forbids running parsers/compilers (controller verifies); shell 4 spelling is byte-shape identical to accepted CU-084/CU-201 (route-register, expected to parse) but unverified on today's route. The net acceptance relation is stated in the artifact header and limitations; whether the controller also restates it in the unit's LIMITATIONS.md is controller-owned. Sibling .abas/.clog/.karda artifacts in the unit directory are other lanes' work, untouched; PAS-20 subject consistency needs no reconciliation here (the source has exactly one policy).
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (minting-purpose-gated accept-all). Verdict battery pairs-2.json CU-104-opshin-example-lp-minting-policy agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
 
 ## adabasic
 
@@ -60,6 +61,11 @@ Lane uncertainties for the reviewer: minted_names (tx.mint[own_symbol].keys()) c
 
 Lane uncertainties for the reviewer: Provenance verified by my own run: shasum -a 256 of the read-only source matched 5747b066...59d972d exactly. Authority readings spot-checked directly in PHASE8-DESIGN-ACTIONS.html (Karda actions section, sed lines 860-990 and 1260-1300): frozen extension list, spending-only guard in spendingValidatorApply, open identity-literal decision. The syntax route (dune exec karda -- check) was NOT run: the ask forbids running parsers/compilers; the artifact also contains no code, only slash comments, so route acceptance would exercise comment surface only (style-guide verification note defers locked-form artifacts to A6 accepted-pending-route at the integration gate). One semantic judgment: I read opshin tx.mint[own_symbol].keys() as including burnt negative entries and empty-mint passing vacuously, grounded in the opshin Value dict model, not executed. Whether senior review prefers an explicit reject-all lambda over this no-export form is left open; both are permitted KRD-17 postures.
 
+
+## karda — Lane 90 r18 rewrite (2026-11-22, lane l90-r18-cu-104-karda)
+
+- Locked rewrite landed: anyValidator with the Minting purpose cast (own policy id from the ScriptInfo; R3 purpose blocker retired). LP-PURPOSE is stated as code (the cast + m`currencySymbol; the strict-subscript corner is subsumed by walking only existing rows). The module is refused at the LP-MINTED-NAMES enumeration: `karda check` exits 1 with the located `KARD-E2827 line 92 ... unknown TxInfo view `tx[`mint;`names]`` (the recorded-gap note's enumeration need: scalar views and censuses exist, but no name enumeration over the inner map). The recorded gap stays a gap; nothing is fabricated.
+- LP-POOL-NFT rides unchecked behind the refusal: the per-input resolved-output value access (ctx`tx[`inputs;`value]) would surface KARD-E2827 (only txid/index are declared inputs keys), and the parameter key pool_nft_cs would surface KARD-E2821 (identity values unsanctioned in source AND sidecar, KRD-12/SUB-PARAM-1; FAM-2 unchanged; no params block on the locked route). No concrete key pinned (that would invent a deployment). No weaker surrogate.
 
 ## cardalog
 

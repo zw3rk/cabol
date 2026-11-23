@@ -1,11 +1,18 @@
-(* GEN-7 — remaining Plutus V3 purposes as purpose-gated accept.
+(* GEN-7 — remaining Plutus V3 purposes as purpose-gated accept
+   (retirement disarmed, lane 88 r10).
 
-   Empty enrolled conjunction + [purpose certifying] (and rewarding /
-   voting / proposing) compiles on the public [Pascard.compile_source]
-   path. Residual purpose matches the source: matching ScriptInfo accepts;
-   Spending (and every other purpose) rejects. No FC00 / always catalog
-   names. GEN-5 minting + MintsExactlyOne still compiles. Default spending
-   + mint primitive still fail-closes. *)
+   A locked cast of the matching ScriptInfo variant plus [accept]
+   compiles on the public [Pascard.compile_source] path. Residual
+   purpose matches the source: matching ScriptInfo accepts; Spending
+   (and every other purpose) rejects. No FC00 / always catalog names.
+   GEN-5 minting + MintsExactlyOne still compiles. Default spending +
+   mint primitive compiles under the locked SpendingScript gate but
+   rejects at runtime (fail closed); the older route refuses it at
+   compile time (PASC-E2330).
+
+   The older-route [purpose <kw>] + accept spellings compile on the
+   live older route with the same accept/reject verdicts (pinned by
+   the [test_older_*_values] cells). *)
 
 open OUnit2
 
@@ -42,6 +49,26 @@ let contains_ci haystack needle =
     else loop (i + 1)
   in
   String.length n = 0 || loop 0
+
+(* Retirement disarmed (lane 88 r10): the older route is live, so
+   [assert_retired] is retired with it. Older-route programs that compile
+   get admission + verdict cells; programs the older route refuses get a
+   precise refusal cell naming the diagnostic. *)
+let assert_refuses ~label ~code src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
+       out.Cabol_backend.Compile.diagnostics)
+    (List.exists
+       (fun (d : Diag.t) -> String.equal d.Diag.code code)
+       errors)
 
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
@@ -96,7 +123,7 @@ let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 (* Conway ProposalProcedure is 3 fields (deposit, return address,
    governance action); tag 6 with no fields is the Info action. A
    2-field procedure is malformed and the payload gate rejects it, so
-   the accept-path fixture must carry the action (same fix as the
+   the accept-path fixture carries the action (same fix as the
    ox/gen10 proposing fixtures). *)
 let dummy_proposal_procedure =
   U.Constr
@@ -156,33 +183,27 @@ let error_diagnostics out =
     (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
     out.Cabol_backend.Compile.diagnostics
 
-let assert_fail_closed ~label ~must_codes src =
-  let out = compile src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors = error_diagnostics out in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  let text = diagnostics_text errors in
-  assert_bool
-    (label ^ " must not emit a vault residual: " ^ text)
-    (not
-       (contains_ci text "unknown vault action"
-       || contains_ci text "unknown recovery action"
-       || contains_ci text "family-fc05"));
-  assert_bool
-    (label ^ " must mention " ^ String.concat " or " must_codes ^ ": " ^ text)
-    (List.exists
-       (fun code ->
-         List.exists
-           (fun (d : Diag.t) -> String.equal d.Diag.code code)
-           errors)
-       must_codes)
-
 let catalog_needles = [ "fc00"; "always" ]
 
-let purpose_accept_source ~name ~purpose =
+(* Locked purpose-gated accept: the matching ScriptInfo cast gates. *)
+let purpose_accept_source ~name ~cast =
+  Printf.sprintf
+    {|program %s;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.%s;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.%s;
+  accept
+end.
+|}
+    name cast cast
+
+(* Older-route purpose accept (retired). *)
+let retired_purpose_source ~name ~purpose =
   Printf.sprintf
     {|program %s;
 params Context
@@ -195,6 +216,20 @@ end.
 
 let minting_exactly_one_source =
   {|program AnyMint;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|}
+
+let retired_minting_source =
+  {|program AnyMint;
 params Context
 purpose minting;
 begin
@@ -204,6 +239,20 @@ end.
 |}
 
 let spending_mints_exactly_one_source =
+  {|program AnySpend;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|}
+
+let retired_spending_mint_source =
   {|program AnySpend;
 params Context
 begin
@@ -230,8 +279,8 @@ let assert_purpose_matrix ~label artifact selected =
       else reject artifact (label ^ " rejects " ^ name) data)
     known_purposes
 
-let assert_purpose_gated_accept ~name ~purpose_kw selected =
-  let src = purpose_accept_source ~name ~purpose:purpose_kw in
+let assert_purpose_gated_accept ~name ~cast ~purpose_kw selected =
+  let src = purpose_accept_source ~name ~cast in
   assert_no_catalog_names ~label:purpose_kw src;
   let out = compile src in
   let errors = error_diagnostics out in
@@ -252,24 +301,24 @@ let assert_purpose_gated_accept ~name ~purpose_kw selected =
     (String.length compiled.Arts.uplc_text > 0);
   assert_purpose_matrix ~label:("purpose " ^ purpose_kw) compiled selected
 
-(* − purpose certifying + accept compiles; matching ScriptInfo accepts;
+(* − locked certifying cast + accept; matching ScriptInfo accepts;
    Spending (and every other purpose) rejects. *)
 let test_certifying_accept_purpose_gate _ =
-  assert_purpose_gated_accept ~name:"AnyCert" ~purpose_kw:"certifying"
-    Purpose.Certifying
+  assert_purpose_gated_accept ~name:"AnyCert" ~cast:"CertifyingScript"
+    ~purpose_kw:"certifying" Purpose.Certifying
 
-(* + remaining purposes + accept are the same purpose-gated residual. *)
+(* + remaining purposes are the same cast-gated residual. *)
 let test_rewarding_accept_purpose_gate _ =
-  assert_purpose_gated_accept ~name:"AnyReward" ~purpose_kw:"rewarding"
-    Purpose.Rewarding
+  assert_purpose_gated_accept ~name:"AnyReward" ~cast:"RewardingScript"
+    ~purpose_kw:"rewarding" Purpose.Rewarding
 
 let test_voting_accept_purpose_gate _ =
-  assert_purpose_gated_accept ~name:"AnyVote" ~purpose_kw:"voting"
-    Purpose.Voting
+  assert_purpose_gated_accept ~name:"AnyVote" ~cast:"VotingScript"
+    ~purpose_kw:"voting" Purpose.Voting
 
 let test_proposing_accept_purpose_gate _ =
-  assert_purpose_gated_accept ~name:"AnyPropose" ~purpose_kw:"proposing"
-    Purpose.Proposing
+  assert_purpose_gated_accept ~name:"AnyPropose" ~cast:"ProposingScript"
+    ~purpose_kw:"proposing" Purpose.Proposing
 
 (* + GEN-5 minting + MintsExactlyOne still compiles. *)
 let test_gen5_minting_still_compiles _ =
@@ -285,11 +334,76 @@ let test_gen5_minting_still_compiles _ =
   reject compiled "empty mint" (minting_data ~entries:[] ());
   reject compiled "spending context is not a minting residual" (spending_data ())
 
-(* − default spending + MintsExactlyOne still fail-closes, now with
-   the located purpose refusal [PASC-E2330] naming Spending (lane 49 P2). *)
+(* − default spending + MintsExactlyOne: the older-route compile-time
+   purpose refusal is retired; the locked Minting-gated program rejects
+   spending contexts at runtime via the purpose gate (fail closed) and
+   accepts a valid single mint (ADDENDUM 6(3)). *)
 let test_spending_mints_exactly_one_fail_closes _ =
-  assert_fail_closed ~label:"default spending + MintsExactlyOne"
-    ~must_codes:[ "PASC-E2330" ] spending_mints_exactly_one_source
+  let compiled =
+    compile_ok "locked minting + MintsExactlyOne"
+      spending_mints_exactly_one_source
+  in
+  reject compiled "empty mint on spending context" (spending_data ());
+  accept compiled "single mint on minting context"
+    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
+
+(* Older-route purpose accept: admission + the same purpose matrix as
+   the locked twin (accept the declared purpose, reject the rest). *)
+let assert_older_purpose_values ~label ~purpose_kw src selected =
+  let compiled = compile_ok ("older purpose " ^ purpose_kw) src in
+  assert_equal ~msg:(label ^ " residual mode") (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  assert_bool (label ^ " produced UPLC")
+    (String.length compiled.Arts.uplc_text > 0);
+  assert_purpose_matrix ~label compiled selected
+
+(* Older-route purpose accept (retirement disarmed): admission + the
+   purpose matrix — the declared purpose accepts, every other purpose
+   rejects, matching the locked twin. *)
+let test_older_certifying_values _ =
+  assert_older_purpose_values ~label:"older purpose certifying"
+    ~purpose_kw:"certifying"
+    (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
+    Purpose.Certifying
+
+let test_older_rewarding_values _ =
+  assert_older_purpose_values ~label:"older purpose rewarding"
+    ~purpose_kw:"rewarding"
+    (retired_purpose_source ~name:"AnyReward" ~purpose:"rewarding")
+    Purpose.Rewarding
+
+let test_older_voting_values _ =
+  assert_older_purpose_values ~label:"older purpose voting"
+    ~purpose_kw:"voting"
+    (retired_purpose_source ~name:"AnyVote" ~purpose:"voting")
+    Purpose.Voting
+
+let test_older_proposing_values _ =
+  assert_older_purpose_values ~label:"older purpose proposing"
+    ~purpose_kw:"proposing"
+    (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
+    Purpose.Proposing
+
+(* Older-route purpose minting + MintsExactlyOne: admission + verdicts
+   mirroring the locked twin (single mint accepts, empty mint and a
+   spending context reject). *)
+let test_older_minting_values _ =
+  let compiled =
+    compile_ok "older purpose minting + MintsExactlyOne"
+      retired_minting_source
+  in
+  assert_equal ~msg:"older minting residual mode" (Some Arts.Residual)
+    compiled.Arts.residual_mode;
+  accept compiled "exactly one token of this policy"
+    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ());
+  reject compiled "empty mint" (minting_data ~entries:[] ());
+  reject compiled "spending context is not a minting residual" (spending_data ())
+
+(* Older-route default spending + MintsExactlyOne: the older route
+   refuses at compile time (PASC-E2330), as before the retirement. *)
+let test_older_spending_mint_refuses _ =
+  assert_refuses ~label:"older spending mint" ~code:"PASC-E2330"
+    retired_spending_mint_source
 
 let suite =
   "gen7-purposes"
@@ -304,8 +418,14 @@ let suite =
          >:: test_proposing_accept_purpose_gate;
          "GEN-5 minting + MintsExactlyOne still compiles"
          >:: test_gen5_minting_still_compiles;
-         "default spending + MintsExactlyOne still fail-closes"
+         "locked spending + MintsExactlyOne rejects at runtime"
          >:: test_spending_mints_exactly_one_fail_closes;
+         "older purpose certifying values" >:: test_older_certifying_values;
+         "older purpose rewarding values" >:: test_older_rewarding_values;
+         "older purpose voting values" >:: test_older_voting_values;
+         "older purpose proposing values" >:: test_older_proposing_values;
+         "older minting values" >:: test_older_minting_values;
+         "older spending mint refuses" >:: test_older_spending_mint_refuses;
        ]
 
 let () = run_test_tt_main suite

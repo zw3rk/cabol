@@ -18,7 +18,8 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateEditableNft | params: [Context] | body: [case]
+- diagnostic: name: CardanoFoundationTemplateEditableNft | params: [ctx] | body: [case]
+- compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_dispatch_case, 10 redeemers x default/-O1, locked rewrite vs verbatim original) all agree
 
 ## adabasic
 
@@ -68,3 +69,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## r2 capability-1 provenance
+
+- 2026-11-13 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, r2 capability 1): `case ctx.Redeemer of constr 0/1: accept` with the same verdicts as the canonical original (bare accept on Spend/Burn, reject on every other redeemer). LIMITATIONS.md pascard section re-baselined to the locked body; the remaining gaps (minting, value/mint views, output indexing, ByteString/datum fields, equality) persist pending capabilities 2-9. Mechanical bullets above re-baselined from the route result.

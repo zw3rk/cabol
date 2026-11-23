@@ -44,7 +44,7 @@ let expect_ident (p : parser_state) what =
   | None -> pfail (point_span ~line:1 ~col:1) ("expected " ^ what)
 
 (* Expression precedence (low → high): | ; & ; comparisons + in ; + ;
-   reductions; atoms with postfix key lookup / index-at-depth. *)
+   * ; reductions; atoms with postfix key lookup / index-at-depth. *)
 let rec parse_expr p = parse_or p
 and parse_or p =
   let rec loop left =
@@ -70,29 +70,53 @@ and parse_and p =
   loop (parse_cmp p)
 and parse_cmp p =
   let left = parse_add p in
-  match ppeek p with
-  | Some (TGe | TGt | TLe | TLt | TEq | TNe | TIn) ->
-      let t = Option.get (pcurrent p) in
-      ignore (ptake p);
-      let right = parse_add p in
-      (match t.tok with
-       | TGe -> ECmp (Ge, left, right, tok_span t)
-       | TGt -> ECmp (Gt, left, right, tok_span t)
-       | TLe -> ECmp (Le, left, right, tok_span t)
-       | TLt -> ECmp (Lt, left, right, tok_span t)
-       | TEq -> ECmp (Eq, left, right, tok_span t)
-       | TNe -> ECmp (Ne, left, right, tok_span t)
-       | TIn -> EIn (left, right, tok_span t)
-       | _ -> assert false)
-  | _ -> left
+  let node =
+    match ppeek p with
+    | Some (TGe | TGt | TLe | TLt | TEq | TNe | TIn) ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_add p in
+        (match t.tok with
+         | TGe -> ECmp (Ge, left, right, tok_span t)
+         | TGt -> ECmp (Gt, left, right, tok_span t)
+         | TLe -> ECmp (Le, left, right, tok_span t)
+         | TLt -> ECmp (Lt, left, right, tok_span t)
+         | TEq -> ECmp (Eq, left, right, tok_span t)
+         | TNe -> ECmp (Ne, left, right, tok_span t)
+         | TIn -> EIn (left, right, tok_span t)
+         | _ -> assert false)
+    | _ -> left
+  in
+  (* Extension F: LIST where MASK selects per-row (the older masked-quantity
+     leg). Comparison-level like `in`: the mask reads at `&` level so a
+     conjunction mask needs no parens. *)
+  (match ppeek p with
+   | Some TWhere ->
+       let t = Option.get (pcurrent p) in
+       ignore (ptake p);
+       EWhere (node, parse_and p, tok_span t)
+   | _ -> node)
 and parse_add p =
   let rec loop left =
     match ppeek p with
     | Some TPlus ->
         let t = Option.get (pcurrent p) in
         ignore (ptake p);
-        let right = parse_reduce p in
+        let right = parse_mul p in
         loop (EAdd (left, right, tok_span t))
+    | _ -> left
+  in
+  loop (parse_mul p)
+and parse_mul p =
+  (* B4: `*` binds tighter than `+`, mirroring the older route's
+     precedence (WO-M-K product over sum). *)
+  let rec loop left =
+    match ppeek p with
+    | Some TStar ->
+        let t = Option.get (pcurrent p) in
+        ignore (ptake p);
+        let right = parse_reduce p in
+        loop (EMul (left, right, tok_span t))
     | _ -> left
   in
   loop (parse_reduce p)
@@ -239,6 +263,33 @@ and parse_postfix p =
                      in
                      ignore t2;
                      loop (EMintCount sp)
+                 | Some (TSym "paid_to") when k1 = "outputs"
+                    && p.idx + 1 < Array.length p.toks
+                    && (match p.toks.(p.idx + 1).tok with
+                       | TLParen -> true
+                       | _ -> false) -> (
+                     (* The outputs paid-to view (extension A, r2 lane 90):
+                        tx[`outputs;`paid_to(KEY)] — the lovelace sum over
+                        distinct outputs whose payment credential is KEY
+                        (bytewise).  KEY parses as a full expression (a 0x
+                        literal, a declared key field, a name, or quoted
+                        bytes — a bytewise filter value, not a key slot).
+                        Without the argument paren the path falls through
+                        to the generic index arm: the checker refuses it
+                        (the view needs its filter key). *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the paid-to view spells tx[`outputs;`paid_to(KEY)])");
+                     let key = parse_expr p in
+                     ignore
+                       (pexpect p TRParen
+                          "`)` closing the paid-to view's key argument");
+                     let close = pexpect p TRbrack "`]` closing the paid-to view" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EPaidTo (key, sp)))
                  | Some (TSym k2) ->
                      ignore (ptake p);
                      (* Further `;`symbol keys extend the depth path (M1: the
@@ -351,6 +402,47 @@ and parse_atom p =
   | Some ({ tok = TStr v; line; col; end_col; _ } as t) ->
       ignore t;
       EStr (v, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = THash hex; line; col; end_col; _ } as t) ->
+      ignore t;
+      (* FAM-2: the PubKeyHash literal is validated here — exactly 56 hex
+         characters (28 bytes). The lexer guarantees hex digits, so the
+         decode below cannot fail. *)
+      let span = span_of ~line ~start_col:col ~end_col in
+      if String.length hex <> 56 then
+        pfail span
+          (Printf.sprintf
+             "a PubKeyHash literal is 0x followed by exactly 56 hex \
+              characters (28 bytes), as in \
+              0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; \
+              this literal has %d hex characters"
+             (String.length hex))
+      else
+        let byte i =
+          let v c =
+            match c with
+            | '0' .. '9' -> Char.code c - Char.code '0'
+            | 'a' .. 'f' -> Char.code c - Char.code 'a' + 10
+            | 'A' .. 'F' -> Char.code c - Char.code 'A' + 10
+            | _ -> assert false
+          in
+          Char.chr (v hex.[i] * 16 + v hex.[i + 1])
+        in
+        let bytes = Bytes.init 28 (fun i -> byte (2 * i)) in
+        EHash (bytes, span)
+  | Some ({ tok = TSym name; line; col; end_col; _ } as t) ->
+      ignore t;
+      (* FAM-2: a bare backtick symbol is not a value — and in particular
+         never a key. Symbols name record keys, check classes and validator
+         entries; a payment key hash in value position spells 0x followed
+         by 56 hex characters. *)
+      pfail (span_of ~line ~start_col:col ~end_col)
+        (Printf.sprintf
+           "a backtick symbol (`%s) is not a value on the locked surface: \
+            symbols name record keys, check classes and validator entries, \
+            never values. A payment key hash in value position spells 0x \
+            followed by 56 hex characters (28 bytes), as in 0x070a...; a \
+            datum key reads through its record, as in datum`%s (FAM-2)"
+           name name)
   | Some ({ tok = TIdent name; line; col; end_col; _ } as t) ->
       ignore t;
       EName (name, span_of ~line ~start_col:col ~end_col)
@@ -364,6 +456,45 @@ and parse_atom p =
        | Some _ ->
            pfail (tok_span (Option.get (pcurrent p))) "expected `)`"
        | None -> pfail (point_span ~line:1 ~col:1) "expected `)`")
+  | Some ({ tok = TBar; line; col; end_col; _ } as t) ->
+      ignore t;
+      (* LD-K1: a prefix `|` is q/K reverse, which the locked expression
+         grammar does not support (`|` is infix or). Name the refusal
+         instead of the generic "expected an expression". *)
+      pfail (span_of ~line ~start_col:col ~end_col)
+        "`|` (reverse) is not supported in Karda"
+  | Some ({ tok = TLbrack; line; col; _ } as open_t) ->
+      ignore open_t;
+      (* Extension D: [e1; e2; …] is a byte-list literal. Elements parse at
+         expression level and separate with `;`; the list is never empty
+         (the older array route refuses [] the same way). *)
+      (match ppeek p with
+       | Some TRbrack ->
+           pfail
+             (span_of ~line ~start_col:col ~end_col:(col + 1))
+             "array literals must be nonempty"
+       | _ ->
+           let rec loop acc =
+             let e = parse_expr p in
+             (match ppeek p with
+              | Some TSemi ->
+                  ignore (ptake p);
+                  loop (e :: acc)
+              | Some TRbrack ->
+                  ignore (ptake p);
+                  EList
+                    ( List.rev (e :: acc),
+                      span_of ~line ~start_col:col
+                        ~end_col:(col + 1) )
+              | Some _ ->
+                  pfail
+                    (tok_span (Option.get (pcurrent p)))
+                    "expected `;` or `]` in a list literal"
+              | None ->
+                  pfail (point_span ~line:1 ~col:1)
+                    "expected `;` or `]` in a list literal")
+           in
+           loop [])
   | Some t -> pfail (tok_span t) "expected an expression"
   | None -> pfail (point_span ~line:1 ~col:1) "expected an expression"
 
@@ -490,13 +621,32 @@ let parse_sym_vector (p : parser_state) : (string * S.span) list =
   loop []
 
 (** Parse one lambda body: statements and optional final expression. *)
-let parse_lambda_body (p : parser_state) :
+let rec parse_lambda_body (p : parser_state) :
     (stmt * S.span) list * (expr * S.span) option =
+  parse_block p ~close:TRbrace ~what:"the lambda body" ~allow_final:true
+
+(** Parse one dispatch arm body: statements only (no trailing value). *)
+and parse_arm_block (p : parser_state) : (stmt * S.span) list =
+  let (stmts, final) =
+    parse_block p ~close:TRbrack ~what:"the arm body" ~allow_final:false
+  in
+  match final with
+  | None -> stmts
+  | Some _ -> assert false (* [parse_block] refuses finals when asked *)
+
+(** Parse a statement block ending at [close]: a lambda body (final bare
+    expression allowed) or a dispatch arm body (statements only). *)
+and parse_block (p : parser_state) ~(close : token) ~(what : string)
+    ~(allow_final : bool) : (stmt * S.span) list * (expr * S.span) option =
   let stmts = ref [] in
   let final = ref None in
+  let close_msg = Printf.sprintf "expected `%s` closing %s"
+    (match close with TRbrace -> "}" | TRbrack -> "]" | _ -> "?") what in
+  let seq_msg = Printf.sprintf "expected `;` or `%s` in %s"
+    (match close with TRbrace -> "}" | TRbrack -> "]" | _ -> "?") what in
   let rec unit_loop () =
     match ppeek p with
-    | Some TRbrace -> ignore (ptake p)
+    | Some t when t = close -> ignore (ptake p)
     | Some (TIdent "require") -> (
         let kw_t = Option.get (pcurrent p) in
         let kw_span = tok_span kw_t in
@@ -524,7 +674,23 @@ let parse_lambda_body (p : parser_state) :
           p.idx + 1 < Array.length p.toks
           && (match p.toks.(p.idx + 1).tok with TColon -> true | _ -> false)
         in
-        if colon_next then begin
+        let bracket_next =
+          p.idx + 1 < Array.length p.toks
+          && (match p.toks.(p.idx + 1).tok with TLbrack -> true | _ -> false)
+        in
+        let on_next =
+          (match name_t.tok with TIdent "on" -> true | _ -> false)
+          && bracket_next
+        in
+        if on_next then begin
+          (* Extension C: [on[…]] is a statement keyword like [require]:
+             redeemer Constr dispatch, never a call (KRD-06). *)
+          ignore (ptake p);
+          let on_span = tok_span name_t in
+          parse_on_stmt p ~on_span stmts;
+          after_unit ()
+        end
+        else if colon_next then begin
           ignore (ptake p);
           ignore (ptake p);
           let name =
@@ -532,25 +698,47 @@ let parse_lambda_body (p : parser_state) :
             | TIdent name -> name
             | _ -> assert false
           in
-          let value = parse_expr p in
-          stmts :=
-            (SBind (name, value, tok_span name_t), tok_span name_t) :: !stmts;
-          after_unit ()
+          (match ppeek p with
+           | Some (TIdent "Constr") when constr_decl_next p ->
+               (* Extension C: [Name: Constr TAG […]] declares a redeemer
+                  variant; it emits nothing. *)
+               parse_constr_decl p ~name ~name_span:(tok_span name_t) stmts;
+               after_unit ()
+           | Some (TIdent _) when cast_spending_next p ->
+               (* Extension E: [Name: Spending $ subject] narrows the
+                  script info to the spending purpose. *)
+               parse_cast_spending p ~name ~name_span:(tok_span name_t)
+                 stmts;
+               after_unit ()
+           | Some (TIdent _) when cast_nominal_next p ->
+               (* Extension E: [Name: M.T $ subject] casts the cell to the
+                  declared datum type. *)
+               parse_cast_nominal p ~name ~name_span:(tok_span name_t) stmts;
+               after_unit ()
+           | _ ->
+               let value = parse_expr p in
+               stmts :=
+                 (SBind (name, value, tok_span name_t), tok_span name_t)
+                 :: !stmts;
+               after_unit ())
         end
         else begin
           (* An expression unit headed by a name: the lambda's final
-             expression before `}`, a bare expression statement before `;`
-             (M2: evaluated for its effects, e.g. a helper call). *)
+             expression before the closer, a bare expression statement
+             before `;` (M2: evaluated for its effects, e.g. a helper
+             call). *)
           let value = parse_expr p in
           let span =
             match value with
-            | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+            | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
             | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
-            | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
-            | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+            | EPaidTo (_, sp) | EList (_, sp)
+            | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp)
+            | EOr (_, _, sp) | EAdd (_, _, sp) | EMul (_, _, sp)
+            | EReduce (_, _, sp)
             | EByteView (_, _, sp)
-            | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+            | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
             | ETypeRef ((_, sp), _) -> sp
           in
           (match ppeek p with
@@ -558,29 +746,34 @@ let parse_lambda_body (p : parser_state) :
                ignore (ptake p);
                stmts := (SExpr (value, span), span) :: !stmts;
                unit_loop ()
-           | Some TRbrace ->
-               final := Some (value, span);
-               ignore (ptake p)
+           | Some t when t = close ->
+               if allow_final then begin
+                 final := Some (value, span);
+                 ignore (ptake p)
+               end
+               else
+                 pfail span
+                   "an arm body is a statement list: every unit ends with \
+                    `;`, and a trailing bare expression is not a value"
            | Some _ ->
-               pfail (tok_span (Option.get (pcurrent p)))
-                 "expected `;` or `}` after the expression"
-           | None ->
-               pfail (point_span ~line:1 ~col:1)
-                 "expected `}` closing the lambda body")
+               pfail (tok_span (Option.get (pcurrent p))) seq_msg
+           | None -> pfail (point_span ~line:1 ~col:1) close_msg)
         end
     | Some _ ->
         (* A non-name expression unit (1b, 0b, a comparison, …): final
-           before `}`, a bare statement before `;` (M2). *)
+           before the closer, a bare statement before `;` (M2). *)
         let value = parse_expr p in
         let span =
           match value with
-          | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+          | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
           | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
-          | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
-          | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
+          | EPaidTo (_, sp) | EList (_, sp)
+          | EIn (_, _, sp) | ECmp (_, _, _, sp) | EWhere (_, _, sp) | EAnd (_, _, sp)
+          | EOr (_, _, sp) | EAdd (_, _, sp) | EMul (_, _, sp)
+          | EReduce (_, _, sp)
           | EByteView (_, _, sp)
-          | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+          | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
           | ETypeRef ((_, sp), _) -> sp
         in
         (match ppeek p with
@@ -588,29 +781,257 @@ let parse_lambda_body (p : parser_state) :
              ignore (ptake p);
              stmts := (SExpr (value, span), span) :: !stmts;
              unit_loop ()
-         | Some TRbrace ->
-             final := Some (value, span);
-             ignore (ptake p)
+         | Some t when t = close ->
+             if allow_final then begin
+               final := Some (value, span);
+               ignore (ptake p)
+             end
+             else
+               pfail span
+                 "an arm body is a statement list: every unit ends with \
+                  `;`, and a trailing bare expression is not a value"
          | Some _ ->
-             pfail (tok_span (Option.get (pcurrent p)))
-               "expected `;` or `}` after the expression"
-         | None ->
-             pfail (point_span ~line:1 ~col:1)
-               "expected `}` closing the lambda body")
-    | None -> pfail (point_span ~line:1 ~col:1) "expected `}` closing the lambda body"
+             pfail (tok_span (Option.get (pcurrent p))) seq_msg
+         | None -> pfail (point_span ~line:1 ~col:1) close_msg)
+    | None -> pfail (point_span ~line:1 ~col:1) close_msg
   and after_unit () =
     match ppeek p with
     | Some TSemi ->
         ignore (ptake p);
         unit_loop ()
-    | Some TRbrace -> ignore (ptake p)
+    | Some t when t = close -> ignore (ptake p)
     | Some _ ->
-        pfail (tok_span (Option.get (pcurrent p))) "expected `;` or `}` in the lambda body"
+        pfail (tok_span (Option.get (pcurrent p))) seq_msg
     | None ->
-        pfail (point_span ~line:1 ~col:1) "expected `}` closing the lambda body"
+        pfail (point_span ~line:1 ~col:1) close_msg
   in
   unit_loop ();
   (List.rev !stmts, !final)
+
+(** Extension C lookahead: [Constr TAG [] with a tag integer and a field
+    list open next, so [Name: Constr …] is a redeemer variant declaration
+    and not a binding whose value merely starts with a name. *)
+and constr_decl_next (p : parser_state) : bool =
+  p.idx + 2 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TInt _ -> true | _ -> false)
+  && (match p.toks.(p.idx + 2).tok with TLbrack -> true | _ -> false)
+
+(** Extension E lookahead: [Purpose $] with a name purpose and the dollar
+    next, so [Name: Spending $ subject] is a purpose narrowing and not a
+    binding whose value merely starts with a name. *)
+and cast_spending_next (p : parser_state) : bool =
+  p.idx + 1 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TDollar -> true | _ -> false)
+
+(** Extension E lookahead: [M.T $] with the dotted type and the dollar
+    next, so [Name: M.T $ subject] is a datum cast. *)
+and cast_nominal_next (p : parser_state) : bool =
+  p.idx + 3 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TDot -> true | _ -> false)
+  && (match p.toks.(p.idx + 2).tok with TIdent _ -> true | _ -> false)
+  && (match p.toks.(p.idx + 3).tok with TDollar -> true | _ -> false)
+
+(** Extension E: parse [Spending $ subject] after [Name:] (the purpose is
+    current). Pushes the narrowing binding; the caller runs [after_unit]. *)
+and parse_cast_spending (p : parser_state) ~(name : string)
+    ~(name_span : S.span) (stmts : (stmt * S.span) list ref) : unit =
+  let purpose_t = Option.get (ptake p) in
+  let purpose_span = tok_span purpose_t in
+  let purpose =
+    match purpose_t.tok with TIdent purpose -> purpose | _ -> assert false
+  in
+  ignore (pexpect p TDollar "`$` (a purpose narrowing spells Purpose $ cell)");
+  let subject = parse_expr p in
+  let target =
+    if String.equal purpose "Spending" then CastSpending purpose_span
+    else if String.equal purpose "Minting" then CastMinting purpose_span
+    else if String.equal purpose "Certifying" then CastCertifying purpose_span
+    else if String.equal purpose "Voting" then CastVoting purpose_span
+    else if String.equal purpose "Proposing" then CastProposing purpose_span
+    else if String.equal purpose "Rewarding" then CastRewarding purpose_span
+    else
+      pfail purpose_span
+        (Printf.sprintf
+           "purpose `%s` does not narrow on the locked surface: only \
+            Spending, Minting, Rewarding, Certifying, Voting and Proposing \
+            narrow (other purposes are a located refusal, not a fallback)"
+           purpose)
+  in
+  stmts :=
+    (SBind (name, ECast (target, subject, purpose_span), name_span), name_span)
+    :: !stmts
+
+(** Extension E: parse [M.T $ subject] after [Name:] (the module is
+    current). Pushes the datum-cast binding; the caller runs [after_unit]. *)
+and parse_cast_nominal (p : parser_state) ~(name : string)
+    ~(name_span : S.span) (stmts : (stmt * S.span) list ref) : unit =
+  let module_t = Option.get (ptake p) in
+  let module_span = tok_span module_t in
+  let modname =
+    match module_t.tok with TIdent modname -> modname | _ -> assert false
+  in
+  ignore (ptake p);
+  let (tname, tspan) = expect_ident p "the declared type name" in
+  ignore (pexpect p TDollar "`$` (a datum cast spells M.T $ cell)");
+  let subject = parse_expr p in
+  stmts :=
+    ( SBind
+        ( name,
+          ECast
+            ( CastNominal ((modname, module_span), (tname, tspan)), subject,
+              module_span ),
+          name_span ),
+      name_span )
+    :: !stmts
+
+(** Extension C: parse [Constr TAG [f: TYPE; …]] after [Name:] (the
+    [Constr] keyword is current). Pushes [SConstrDecl]; the caller runs
+    [after_unit] for the trailing separator. *)
+and parse_constr_decl (p : parser_state) ~(name : string)
+    ~(name_span : S.span) (stmts : (stmt * S.span) list ref) : unit =
+  ignore (ptake p);
+  let tag =
+    match pcurrent p with
+    | Some ({ tok = TInt n; _ } as t) ->
+        ignore (ptake p);
+        let span = tok_span t in
+        if Z.lt n Z.zero then
+          pfail span
+            "a Constr tag is a natural number: negative tags have no ledger \
+             meaning";
+        if not (Z.fits_int n) then
+          pfail span
+            "a Constr tag fits in an integer: this tag is too large for any \
+             ledger constructor";
+        Z.to_int n
+    | Some t ->
+        pfail (tok_span t)
+          "a Constr declaration spells its tag as an integer: \
+           `Name: Constr TAG [field: Type; …]`"
+    | None ->
+        pfail name_span
+          "a Constr declaration spells its tag as an integer: \
+           `Name: Constr TAG [field: Type; …]`"
+  in
+  ignore (pexpect p TLbrack "`[` opening the Constr field list");
+  let rec fields_loop acc =
+    match ppeek p with
+    | Some TRbrack ->
+        ignore (ptake p);
+        List.rev acc
+    | Some (TIdent fname) ->
+        ignore (ptake p);
+        let fspan = tok_span (Option.get (pcurrent p)) in
+        ignore (pexpect p TColon "`:` between the field name and its type");
+        let ftype =
+          match ppeek p with
+          | Some (TIdent "ByteString") -> FTBytes
+          | Some (TIdent "Integer") -> FTInt
+          | Some (TIdent "Boolean") -> FTBool
+          | Some (TIdent other) ->
+              pfail
+                (tok_span (Option.get (pcurrent p)))
+                (Printf.sprintf
+                   "unknown Constr field type `%s`: redeemer fields are \
+                    ByteString, Integer or Boolean" other)
+          | _ ->
+              pfail
+                (match pcurrent p with
+                 | Some t -> tok_span t
+                 | None -> fspan)
+                "a Constr field spells its type by name: `field: ByteString`, \
+                 `field: Integer` or `field: Boolean`"
+        in
+        ignore (ptake p);
+        (match ppeek p with
+         | Some TSemi ->
+             ignore (ptake p);
+             fields_loop ((fname, ftype, fspan) :: acc)
+         | Some TRbrack ->
+             ignore (ptake p);
+             List.rev ((fname, ftype, fspan) :: acc)
+         | _ ->
+             pfail
+               (match pcurrent p with
+                | Some t -> tok_span t
+                | None -> fspan)
+               "expected `;` between Constr fields or `]` closing the field \
+                list")
+    | _ ->
+        pfail
+          (match pcurrent p with
+           | Some t -> tok_span t
+           | None -> name_span)
+          "a Constr field list holds `name: Type` fields: `[]` declares an \
+           empty (tag-only) variant"
+  in
+  let fields = fields_loop [] in
+  stmts :=
+    ( SConstrDecl { cdname = name; cdtag = tag; cdfields = fields; cdspan = name_span },
+      name_span )
+    :: !stmts
+
+(** Extension C: parse [on[SCRUT; Name: [stmts]; …; other: reject "msg"]]
+    after [on] (the bracket is current). Pushes [SOn]; the caller runs
+    [after_unit] for the trailing separator. *)
+and parse_on_stmt (p : parser_state) ~(on_span : S.span)
+    (stmts : (stmt * S.span) list ref) : unit =
+  ignore (pexpect p TLbrack "`[` opening the dispatch scrutinee");
+  let scrut = parse_expr p in
+  ignore (pexpect p TSemi "`;` between the dispatch scrutinee and its arms");
+  let rec arms_loop acc =
+    match ppeek p with
+    | Some (TIdent arm) ->
+        let arm_t = Option.get (pcurrent p) in
+        let arm_span = tok_span arm_t in
+        ignore (ptake p);
+        ignore (pexpect p TColon "`:` after the arm name");
+        if arm = "other" then (
+          (match ppeek p with
+           | Some (TIdent "reject") -> ignore (ptake p)
+           | _ ->
+               pfail
+                 (match pcurrent p with
+                  | Some t -> tok_span t
+                  | None -> arm_span)
+                 "the fallback arm spells `other: reject \"message\"`");
+          match ppeek p with
+          | Some (TStr message) ->
+              ignore (ptake p);
+              ignore
+                (pexpect p TRbrack
+                   "`]` closing the dispatch after the reject message");
+              (List.rev acc, (message, arm_span))
+          | _ ->
+              pfail
+                (match pcurrent p with
+                 | Some t -> tok_span t
+                 | None -> arm_span)
+                "the fallback arm spells `other: reject \"message\"`")
+        else (
+          ignore (pexpect p TLbrack "`[` opening the arm body");
+          let body = parse_arm_block p in
+          ignore (pexpect p TSemi "`;` between the dispatch arms");
+          arms_loop ((arm, body, arm_span) :: acc))
+    | _ ->
+        pfail
+          (match pcurrent p with
+           | Some t -> tok_span t
+           | None -> on_span)
+          "a dispatch arm spells `Name: [statements; …]`, closed by \
+           `other: reject \"message\"`"
+  in
+  let (arms, reject_msg) = arms_loop [] in
+  stmts :=
+    ( SOn
+        {
+          on_scrut = (scrut, span_of_expr scrut);
+          on_arms = arms;
+          on_reject = reject_msg;
+          on_span;
+        },
+      on_span )
+    :: !stmts
 
 (** Parse a lambda definition tail: `{[params] body}` after the already
     consumed `name:`. Shared by programs and M4 libraries. *)

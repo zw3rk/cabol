@@ -167,38 +167,47 @@
    window gates match the source's own inclusive lower-bound
    direction (Semantics.hs:627), so they weaken nothing the source
    allows.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
-
 program MarloweExampleCfdWithOracle;
-params Context
-purpose spending
-const firstWindowOpens: Integer = 1645590825000;
-const secondWindowOpens: Integer = 1645590885000;
-type CfdWithOracleDatum record
-  party: PaymentKeyHash;
-  counterparty: PaymentKeyHash;
-  oracle: PaymentKeyHash;
-end;
-type CfdWithOracleInput = (PartyMarginDeposit, CounterpartyMarginDeposit, FirstPriceReport, SecondPriceReport);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CfdWithOracleDatum = record
+    party: PaymentKeyHash;
+    counterparty: PaymentKeyHash;
+    oracle: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: CfdWithOracleDatum;
+
 begin
-  case Context.Redeemer of
-  PartyMarginDeposit: begin
-    require Context.Tx.SignedBy(Datum.party);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as CfdWithOracleDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.party));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.counterparty));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590825000));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590885000));
+      accept;
   end;
-  CounterpartyMarginDeposit: begin
-    require Context.Tx.SignedBy(Datum.counterparty);
-    accept
-  end;
-  FirstPriceReport: begin
-    require Context.Tx.SignedBy(Datum.oracle);
-    require Context.Validity.StartsAtOrAfter(firstWindowOpens);
-    accept
-  end;
-  SecondPriceReport: begin
-    require Context.Tx.SignedBy(Datum.oracle);
-    require Context.Validity.StartsAtOrAfter(secondWindowOpens);
-    accept
-  end
-  end
 end.

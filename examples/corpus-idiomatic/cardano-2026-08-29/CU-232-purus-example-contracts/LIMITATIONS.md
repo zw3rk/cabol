@@ -24,6 +24,7 @@ Lane uncertainties for the reviewer: 1) purpose=spending is inferred: the file h
 - Parse gate `dune exec pascard -- parse` not run (barred by the ask); controller verifies per A5/A6.
 
 Lane uncertainties for the reviewer: Purpose `spending` is inferred from the three-BuiltinData (datum, redeemer, context) validator shape; the source names no purpose (CU-148 posture, disclosed in header). Const named `owner` per the CU-019:40/CU-039:66 allowed-spender convention; the source's where-name is pkh (purs:53) - a disclosed relabel with no ABI effect. Parse gate NOT run: the ask bars parsers/compilers; shell-2 route-register forms (same shape as accepted CU-019/CU-169) are expected to parse but the check is the controller's (accepted-pending-route posture, A5/A6). Lane id `w6-cu-232-pascard` follows the same-wave sibling form (w6-cu-169-pascard, w6-cu-175-pascard) rather than the longer PAS-21(2) literal; both are unit-based.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(owner zero-key const). Verdict battery pairs-2.json CU-232-purus-example-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

@@ -522,14 +522,16 @@ let test_fixture_matrix _ =
 
 let test_eval_classifies_r1 _ =
   match Karda_cli_honesty.classify_route r1_accept_source with
-  | Karda_cli_honesty.Teaching_locked _ -> ()
+  | Karda_cli_honesty.Teaching_locked _
+  | Karda_cli_honesty.Teaching_locked_source _ -> ()
   | Karda_cli_honesty.Unsupported reason ->
       assert_failure ("r1 eval unsupported: " ^ reason)
   | _ -> assert_failure "r1 eval classified to a non-locked route"
 
 let test_eval_classifies_r2 _ =
   match Karda_cli_honesty.classify_route r2_timelock_source with
-  | Karda_cli_honesty.Teaching_locked _ -> ()
+  | Karda_cli_honesty.Teaching_locked _
+  | Karda_cli_honesty.Teaching_locked_source _ -> ()
   | Karda_cli_honesty.Unsupported reason ->
       assert_failure ("r2 eval unsupported: " ^ reason)
   | _ -> assert_failure "r2 eval classified to a non-locked route"
@@ -538,7 +540,8 @@ let test_eval_fixture_accepts _ =
   let src = read_file locked_fixture_path in
   let route = Karda_cli_honesty.classify_route src in
   (match route with
-   | Karda_cli_honesty.Teaching_locked _ -> ()
+   | Karda_cli_honesty.Teaching_locked _
+  | Karda_cli_honesty.Teaching_locked_source _ -> ()
    | Karda_cli_honesty.Unsupported reason ->
        assert_failure ("fixture eval unsupported: " ^ reason)
    | _ -> assert_failure "fixture eval classified to a non-locked route");

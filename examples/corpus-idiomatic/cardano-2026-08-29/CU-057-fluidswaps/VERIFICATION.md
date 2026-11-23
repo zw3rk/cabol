@@ -17,8 +17,9 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: Fluidswaps | params: [Context] | body: [case]
+- mechanical state: parsed-clean (controller re-gate 2026-09-30; re-baselined 2026-11-13 for the locked-surface rewrite — see r2 capability-6 provenance below)
+- diagnostic: name: Fluidswaps | params: [ctx] | body: [case]
+- compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_starts_after, enrolled rewrite vs verbatim original on Claim/Cancel redeemers across the closed/open battery, default and -O1) all agree
 
 - controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
@@ -73,6 +74,10 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## r2 capability-6 provenance
+
+- 2026-11-13 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, placeholder-const Sha256, strict StartsAfter, SignedBy) with the same verdicts as the canonical original (Claim arm dead fail-closed as instantiated on both; Cancel arm follows the strict bound and the owner signature on both; unmatched/non-Constr redeemers reject on both). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (signature verb, framings, or-disjunction, keccak, placeholder instantiation) persist. Mechanical bullets above re-baselined from the route result.
 
 ## compile-examples provenance
 

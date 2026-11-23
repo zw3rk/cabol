@@ -23,8 +23,17 @@ let project_root =
 let locked_fixture_path =
   Filename.concat project_root "test/family/locked_fc01/family_vesting_claim.clog"
 
-let older_port_path =
-  Filename.concat project_root "examples/family/contracts/FC01-vesting/cardalog/claim.clog"
+(** Pre-rewrite FC01 claim (m8 narrowing: spending just-datum). The shipped
+    claim.clog is a locked module since the FAM-1 rewrite; the
+    locked-vs-older agreement cells run on this byte-identical pre-rewrite
+    program (9ac9e44bf^) until parity. *)
+let legacy_fc01_claim =
+  "% FC01 claim \xe2\x80\x94 m8 narrowing: spending just-datum, vesting_datum fields.\n"
+  ^ ":- plutus(v3).\n" ^ ":- context(Ctx).\n" ^ "\n"
+  ^ "script(Ctx, spending(_Ref, just(D))),\n"
+  ^ "datum(D, vesting_datum(Beneficiary, Deadline)),\n"
+  ^ "tx(Ctx, Tx),\n" ^ "signatories(Tx, Signers), member(Beneficiary, Signers),\n"
+  ^ "validity_from(Tx, From), From >= Deadline.\n"
 
 let read_file path =
   let channel = open_in_bin path in
@@ -116,8 +125,10 @@ let locked_artifacts =
 
 let older_artifacts =
   lazy
-    (let source = read_file older_port_path in
-     let outcome = Cabol_cardalog.Surface.compile ~name:"FC01-claim" source in
+    (let source = legacy_fc01_claim in
+     let outcome =
+       Cabol_cardalog.Surface.compile ~name:"FC01-claim-legacy" source
+     in
      match outcome.Cabol_backend.Compile.artifacts with
      | Some arts -> arts
      | None ->

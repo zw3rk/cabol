@@ -1312,6 +1312,8 @@ target the **locked** surface; where the current route rejects a locked form,
 use `accepted-pending-route` (checklist A6) — never rewrite the artifact into
 pre-lock spelling to please the route (HARNESS.md §Surface-baseline caveat).
 
+*Historical (lane 90 r19, 2026-11-22): the older plan-shaped route is retired — every non-locked source refuses located `KARD-SURFACE-RETIRED` and writes no artifact; only the locked surface above compiles.*
+
 ## Rules
 
 **KRD-01 — One layer per artifact.** DO: model the whole file on the locked

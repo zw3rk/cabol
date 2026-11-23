@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: NftMultisig | params: [Context] | body: [require; require; require; require; require; accept]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-5.json CU-203: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
 
 ## adabasic
 
@@ -70,3 +72,7 @@
 ## compile-examples provenance
 
 - 2026-10-15 (lane family/compile-examples): SELECT UTXO-REFERENCE literal pins the disclosed all-zero txid + index 0 instantiation stand-in (banner updated); the TO_BE_FILLED_BY_COMPILER spelling is refused (slot needs hash#index) and the source carries no fixed value (wallet-picked at runtime, index.tsx 170-172; upstream file hash-verified). Same stand-in as the unit's pascard artifact; deployment re-pins. LIMITATIONS.md cabol bullet refreshed. Artifact now compiles at -O 1.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-203-karda): locked rewrite — anyValidator with the Minting purpose cast. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2801 line 104 ... expected the token name string in the mint view` (was exit 1, `karda vector: empty`). Census legs stated as code; ADMIN now a spellable 0x literal (unchecked behind the refusal); FUNDING E2827 and BUYER/SELLER E2821 stand behind it. State stays recorded-gap.

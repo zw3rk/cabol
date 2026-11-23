@@ -11,11 +11,27 @@ module Tool = Cabol_cardalog.Cardalog_tooling.For_test
 
 let tx = "pred tx_signatory(payment_key_hash::out) is nondet."
 
+(* FAM-2 (lane 91): typed key positions take 56-hex string literals,
+   never free atoms. Short fixture names are zero-padded to 28 bytes. *)
+let pad28 name =
+  let length = String.length name in
+  if length = 0 || length >= 28 then failwith "fixture key must be 1-27 bytes";
+  name ^ String.make (28 - length) '\000'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let key_lit name = "\"" ^ hex_of_bytes (pad28 name) ^ "\""
+
 let analyze ?(bounds = [ { P.predicate = "tx_signatory"; maximum = Z.of_int 3 } ])
     ?(signatories = []) source =
   match
     R.analyze_source ~filename:"c4b.clog" ~bounds
-      ~signatories:(List.map T.Pub_key_hash.of_string signatories) source
+      ~signatories:(List.map (fun name -> T.Pub_key_hash.of_string (pad28 name)) signatories) source
   with
   | Ok value -> value
   | Error error -> assert_failure (R.format_error error)
@@ -67,7 +83,8 @@ let test_external_lookup_and_proof _ =
 
 let test_source_and_external_are_separate _ =
   let source =
-    tx ^ "\npred ordinary(payment_key_hash::out) is nondet.\nordinary(alice)."
+    tx ^ "\npred ordinary(payment_key_hash::out) is nondet.\nordinary("
+    ^ key_lit "alice" ^ ")."
   in
   let result =
     execute ~signatories:[ "alice" ]

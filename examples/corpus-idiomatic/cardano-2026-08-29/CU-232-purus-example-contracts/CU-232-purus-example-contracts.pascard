@@ -66,13 +66,28 @@
    instantiation deviation, not a policy-shape change. Every
    accepting path is guarded by the signature require (fail-closed
    on a missing signature); no source leg is dropped.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-232-purus-example-contracts
+    (pinned pluc, default and -O1).
 *)
-
 program PurusExampleContracts;
-params Context
-purpose spending
-const owner: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  owner: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(owner);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, owner));
   accept
 end.

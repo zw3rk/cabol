@@ -73,6 +73,7 @@ type detailed_error = { error : error; multi_notes : string list option }
 val check_with_filename_detailed :
   ?filename:string ->
   ?skip_single_validator_rule:bool ->
+  ?skip_route_admission:bool ->
   Syntax_ast.program ->
   (Basic_core.contract, detailed_error) result
 
@@ -85,3 +86,16 @@ val check_source :
   ?skip_single_validator_rule:bool ->
   string ->
   (Basic_core.contract, error) result
+
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. Runs the same
+   parse, type, flow and FUNCTION checks as [check_source], but not the
+   LD-A2 route-admission post-pass, so tests of LET / IF / IN / enum /
+   arithmetic evaluation semantics keep driving the evaluator on the typed
+   program without claiming public-check acceptance of an uncompilable
+   shape. Never used by `adabasic check` or `compile`. *)
+val typecheck_for_eval :
+  ?filename:string ->
+  Syntax_ast.program -> (Basic_core.contract, error) result
+
+val check_source_for_eval :
+  filename:string -> string -> (Basic_core.contract, error) result

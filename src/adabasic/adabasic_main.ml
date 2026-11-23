@@ -17,7 +17,7 @@
         [--mode=host|residual]
       adabasic eval FILE.abas
       adabasic cost FILE.abas
-      adabasic check FILE.abas
+      adabasic check [--unchecked=CLASS,...] [--checked=CLASS|all] FILE.abas
       adabasic parse FILE.abas
       adabasic explain FILE.abas
       adabasic format FILE.abas
@@ -72,7 +72,7 @@ let usage () =
       "    (the flag set per factory policy; --validator NAME is a source identifier, not a closed enum)";
       "  adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N]";
       "  adabasic cost FILE.abas";
-      "  adabasic check FILE.abas";
+      "  adabasic check [--unchecked=CLASS,...] [--checked=CLASS|all] FILE.abas";
       "  adabasic parse FILE.abas";
       "  adabasic explain FILE.abas";
       "  adabasic format FILE.abas";
@@ -709,38 +709,47 @@ let cmd_compile_public_profile ?requested_optimization
     teaching CONTRACT whose statements have no residual artifact — the
     structured-property sample among them. PARITY GAP (lane 89 r2):
     narrowing sources take the compile-based check as on main (their
-    grammar has no separate static checker). *)
-let cmd_check path ~family_diagnostic =
-  match read_file path with
-  | Error msg ->
-      prerr_endline msg;
-      1
-  | Ok src when reject_legacy_program ~command:"check" ~filename:path src -> 1
-  | Ok src -> (
-      match Adabasic_canonical_cli.route_source ~filename:path src with
-      | Adabasic_canonical_cli.Canonical -> (
-          let checked =
-            match Syntax_parser.parse ~filename:path src with
-            | Error error ->
-                Error (Adabasic_canonical_cli.check_error_outcome error)
-            | Ok program -> (
-                (* Lane 99 r2 item 3 (q2 multi): report check-detected
-                   refusals exactly as `compile` reports them (the
-                   chain-equivalent and contract-route wraps), so the two
-                   subcommands agree triple-for-triple. The check itself
-                   runs filename-free, exactly as before. *)
-                match Basic_check.check_with_filename_detailed program with
-                | Ok contract -> Ok contract
-                | Error detailed ->
-                    Error
-                      (Adabasic_canonical_cli.check_subcommand_outcome
-                         ~filename:path program detailed))
-          in
-          match checked with
-          | Ok _ ->
-              print_endline (Printf.sprintf "ok: %s" path);
-              0
-          | Error out ->
+    grammar has no separate static checker).
+
+    Lane 99 r9 (class (ii)): [check] is policy-aware exactly as [compile]
+    is. The [--unchecked]/[--checked] flags use the shared
+    [Check_policy.consume_compile] parser (same aliases and forms as
+    [compile], not a copy); the in-source [PRAGMA SUPPRESS] directives merge
+    through the shared [Check_policy.merge] (as [cmd_compile] merges them).
+    Once the static check passes, [check] runs the same owning-route
+    admission compile runs, so a program [compile] refuses under the same
+    flags fails [check] with compile's code, text and span — and a program
+    [compile] accepts under the same flags passes [check] too. *)
+let cmd_check args ~family_diagnostic =
+  match
+    Cabol_common.Check_policy.consume_compile ~tool:"adabasic check"
+      ~legacy_values:[] args
+  with
+  | Error status -> status
+  | Ok (check_cli, rest) -> (
+      let target =
+        match rest with
+        | [ path ] -> Some (path, family_diagnostic)
+        | [ "--family-diagnostic"; path ] -> Some (path, true)
+        | _ -> None
+      in
+      match target with
+      | None ->
+          (* Lane 99 r10 (review r9 N4): the fallback names the flags and
+             the PRAGMA policy exactly as `compile` documents them
+             ([usage] below). *)
+          prerr_endline
+            "Usage: adabasic check [--unchecked=CLASS,...] \
+             [--checked=CLASS|all] FILE.abas";
+          prerr_endline
+            "  --unchecked/--checked take the same check classes as \
+             compile (--checked wins);";
+          prerr_endline
+            "  in-source PRAGMA SUPPRESS directives merge as in compile.";
+          1
+      | Some (path, family_diagnostic) -> (
+          let report_outcome (out : Compile.compile_outcome) =
+            if Diagnostic.has_error out.diagnostics then (
               if family_diagnostic then (
                 emit_machine_diagnostic out.diagnostics;
                 1)
@@ -748,27 +757,85 @@ let cmd_check path ~family_diagnostic =
                 prerr_endline (Printf.sprintf "fail: %s" path);
                 print_diagnostics out.diagnostics;
                 1))
-      | _ -> (
-      let out = Adabasic_canonical_cli.compile_source ~filename:path src in
-      if Diagnostic.has_error out.diagnostics then (
-        if family_diagnostic then (
-          emit_machine_diagnostic out.diagnostics;
-          1)
-        else (
-          prerr_endline (Printf.sprintf "fail: %s" path);
-          print_diagnostics out.diagnostics;
-          1))
-      else
-        match out.artifacts with
-        | None ->
-            prerr_endline (Printf.sprintf "fail: %s" path);
-            prerr_endline
-              "adabasic check: no artifacts without Error diagnostics (internal)";
-            print_diagnostics out.diagnostics;
-            1
-        | Some _ ->
-            print_endline (Printf.sprintf "ok: %s" path);
-            0))
+            else
+              match out.artifacts with
+              | None ->
+                  prerr_endline (Printf.sprintf "fail: %s" path);
+                  prerr_endline
+                    "adabasic check: no artifacts without Error diagnostics \
+                     (internal)";
+                  print_diagnostics out.diagnostics;
+                  1
+              | Some _ ->
+                  print_endline (Printf.sprintf "ok: %s" path);
+                  0
+          in
+          match read_file path with
+          | Error msg ->
+              prerr_endline msg;
+              1
+          | Ok src when reject_legacy_program ~command:"check" ~filename:path src ->
+              1
+          | Ok src -> (
+              (* Same policy [compile] runs under: the flag CLI merged with
+                 the in-source PRAGMA directives, keyed to the effective
+                 level ([check] takes no [-O], so the backend default, as a
+                 bare [compile]). With no flags and no PRAGMA this is
+                 exactly the previous default. *)
+              let check_policy =
+                Cabol_common.Check_policy.with_d2_for_level
+                  Cabol_common.Optimization_level.default
+                  (merged_policy ~filename:path src check_cli)
+              in
+              Cabol_common.Check_policy.report check_policy;
+              match Adabasic_canonical_cli.route_source ~filename:path src with
+              | Adabasic_canonical_cli.Canonical -> (
+                  let checked =
+                    match Syntax_parser.parse ~filename:path src with
+                    | Error error ->
+                        (* Lane 99 r10 (review r9 N1): the shared
+                           parse-error home — the same admission order
+                           `compile` uses, so `check` reports compile's
+                           code, text and span. *)
+                        Error
+                          (Adabasic_canonical_cli
+                           .canonical_parse_error_outcome error)
+                    | Ok program -> (
+                        (* Lane 99 r2 item 3 (q2 multi): report check-detected
+                           refusals exactly as `compile` reports them (the
+                           chain-equivalent and contract-route wraps), so the
+                           two subcommands agree triple-for-triple.
+                           Lane 99 r10 (USES siblings): the static pass
+                           takes the importing filename exactly as
+                           `compile` does (`compile_source_with` runs
+                           `check_with_filename_detailed ~filename`), so a
+                           file-backed sibling USES resolves the same way
+                           and nowhere-USES text names the same tried
+                           path — the same admission, not a special case. *)
+                        match
+                          Basic_check.check_with_filename_detailed
+                            ~filename:path program
+                        with
+                        | Ok contract -> Ok contract
+                        | Error detailed ->
+                            Error
+                              (Adabasic_canonical_cli.check_subcommand_outcome
+                                 ~filename:path program detailed))
+                  in
+                  match checked with
+                  | Error out -> report_outcome out
+                  | Ok _ ->
+                      (* The static check passed: run the same owning-route
+                         admission compile runs, and mirror the outcome, so
+                         [check] never passes a program [compile] refuses
+                         under the same flags. *)
+                      report_outcome
+                        (Adabasic_canonical_cli.compile_source_with
+                           ~check_policy ~filename:path src))
+              | _ ->
+                  report_outcome
+                    (Adabasic_canonical_cli.compile_source_with ~check_policy
+                       ~filename:path src))))
 
 (** Eval: parse + compile + run [Eval_reference] over the compiled artifact.
 
@@ -1147,12 +1214,7 @@ let main () =
   | _ :: "format" :: _ ->
       prerr_endline "Usage: adabasic format FILE.abas";
       1
-  | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
-      cmd_check path ~family_diagnostic:true
-  | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
-  | _ :: "check" :: _ ->
-      prerr_endline "Usage: adabasic check FILE.abas";
-      1
+  | _ :: "check" :: rest -> cmd_check rest ~family_diagnostic:false
   | _ :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "eval" :: _ ->
       prerr_endline "Usage: adabasic eval FILE.abas [--tx-signer NAME] ... [--tx-validity-lower N] [--params SIDECAR.json]";
@@ -1176,10 +1238,7 @@ let main () =
   | _ :: "program" :: "parse" :: path :: [] -> cmd_parse path
   | _ :: "program" :: "explain" :: path :: [] -> cmd_explain path
   | _ :: "program" :: "format" :: path :: [] -> cmd_format path
-  | _ :: "program" :: "check" :: "--family-diagnostic" :: path :: [] ->
-      cmd_check path ~family_diagnostic:true
-  | _ :: "program" :: "check" :: path :: [] ->
-      cmd_check path ~family_diagnostic:false
+  | _ :: "program" :: "check" :: rest -> cmd_check rest ~family_diagnostic:false
   | _ :: "program" :: "eval" :: path :: rest -> cmd_eval path rest
   | _ :: "program" :: "cost" :: path :: [] -> cmd_cost path
   | _ :: "program" :: "compile" :: rest -> (

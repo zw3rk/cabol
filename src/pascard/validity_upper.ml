@@ -275,15 +275,17 @@ let check_fence_operands ~records (body : (P.v2_predicate * S.span) list) :
 (* The CPS walk — the upper-bound mirror of validity_starts_core       *)
 (* ------------------------------------------------------------------ *)
 
-let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
-    C.term =
-  (* [compare eff] against the fence bound, then success/reject: strict is
-     [eff < bound], non-strict is [eff <= bound]. *)
+let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
+    ~success : C.term =
+  (* [compare eff] against the fence bound, then success/leg_false:
+     strict is [eff < bound], non-strict is [eff <= bound]. A missed
+     fence runs [leg_false] (the B1 verdict site); malformed shapes
+     stay located rejects. *)
   let compare_eff eff =
     let cmp_k = Vp.fresh b "vu_cmp" in
     let met = Vp.fresh b "vu_met" in
     Vp.lc b cmp_k [ met ]
-      (C.TIf (Vp.v b met, success, reject))
+      (C.TIf (Vp.v b met, success, leg_false))
       (C.TPrimApp
          ( (if strict then C.PLt else C.PLte),
            [ Vp.v b eff; bound_term ],
@@ -415,7 +417,7 @@ let ends_leg b ~context_var ~(operands : Vp.operands) ~span ~strict
   let term =
     ends_upper_core b ~strict ~context_var
       ~bound_term:(Vp.int_term_of b bound_int)
-      ~reject ~success
+      ~reject ~leg_false:reject ~success
   in
   Ok (C.TLocated (Vp.loc_of_span span, term))
 

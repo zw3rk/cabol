@@ -276,6 +276,30 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
   let variants = ref [] in
   let subranges = ref [] in
   let arrays = ref [] in
+  (* In-file type names share one namespace across records, variants,
+     subranges and arrays (BL-1 item 4: the older route refuses
+     duplicates with PASC-E2502; the locked surface used to accept
+     with first-wins). The second declaration is refused. *)
+  let seen_type_names = ref [] in
+  let claim_type_name (name : ident) =
+    let key = String.lowercase_ascii name.text in
+    if List.mem key !seen_type_names then
+      Error
+        {
+          message =
+            Printf.sprintf "duplicate type declaration '%s'" name.text;
+          at = name.at;
+        }
+    else (
+      seen_type_names := key :: !seen_type_names;
+      Ok ())
+  in
+  let decl_name : type_decl -> ident = function
+    | Record { name; _ } -> name
+    | Variant { name; _ } -> name
+    | Subrange { name; _ } -> name
+    | Array { name; _ } -> name
+  in
   let convert_fields fields =
     let seen = ref [] in
     let conv (fname, ftype) =
@@ -309,7 +333,10 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
         match acc with
         | Error _ as e -> e
         | Ok () -> (
-            match decl with
+            match claim_type_name (decl_name decl) with
+            | Error _ as e -> e
+            | Ok () -> (
+                match decl with
             | Record { name; constr_tag; fields } -> (
                 match convert_fields fields with
                 | Error _ as e -> e
@@ -398,7 +425,7 @@ let env_of_unit_source (u : unit_source) : (unit_env, error) result =
                             element;
                           };
                         ];
-                    Ok ())))
+                    Ok ())) ))
       (Ok ()) u.type_decls
   in
   match result with

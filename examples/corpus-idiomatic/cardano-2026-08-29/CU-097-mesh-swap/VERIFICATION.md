@@ -40,6 +40,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: MeshSwap | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-4.json CU-097: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
 
 ## R1 K4 provenance
 

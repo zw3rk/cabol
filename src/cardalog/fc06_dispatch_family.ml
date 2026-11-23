@@ -577,6 +577,7 @@ let build_dispatch ?output_file
                           ~element:Fragment.Datum_bytes
                           ~site:(site "fc06_claim_preimage" claim.preimage_goal.span)
                           ~reject:"FC06 claim: preimage unreadable"
+                          ~d2_checks:false
                           ~body:(fun preimage ->
                             let* hash_ok =
                               Fragment.sha2_256_bound_equals ~scope
@@ -584,7 +585,7 @@ let build_dispatch ?output_file
                                 ~digest_var:hashlock
                                 ~site:(site "fc06_claim_hash" claim.hash_goal.span)
                                 ~reject:"FC06 claim: hashlock mismatch"
-                                ~success:claim_done
+                                ?fail_term:None ~success:claim_done
                             in
                             Enrolled.signer_present_bound_in_context
                               ~bounds:Enrolled.bounds ~context

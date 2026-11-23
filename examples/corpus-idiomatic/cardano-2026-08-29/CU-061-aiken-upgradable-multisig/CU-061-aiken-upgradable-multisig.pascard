@@ -91,32 +91,48 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: w1-cu-061-pascard
-    reviewer: queued (a senior review is pending; you never self-accept) *)
-
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
 program AikenUpgradableMultisig;
-params Context
-purpose spending
-const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
-type MultisigDatum record
-  min_signatures: Integer;
-  fund_policy_id: PaymentKeyHash;
-  fund_asset_name: PaymentKeyHash;
-  spending_limit: Integer;
-end;
-type MultisigAction = (Sign, Update, Remove);
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  MultisigDatum = record
+    min_signatures: Integer;
+    fund_policy_id: PaymentKeyHash;
+    fund_asset_name: PaymentKeyHash;
+    spending_limit: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: MultisigDatum;
+
 begin
-  case Context.Redeemer of
-  Sign: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as MultisigDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
   end;
-  Update: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end;
-  Remove: begin
-    require Context.Tx.SignedBy(nobody);
-    accept
-  end
-  end
 end.

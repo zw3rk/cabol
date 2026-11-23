@@ -56,6 +56,12 @@ type call_kind =
   | K_imported of Locked_core.signature
   | K_declared of Locked_core.signature
   | K_defined
+  (* R4-P1 (CLG-28, lane 91 r9): a call to a declared deployment fact
+     (`:- param(name/1).`). The payload is the position-1 declared value
+     type from `:- argument(name/1, 1, TYPE, MODE).`, if any; [None]
+     lowers the parameter as opaque Data. The parser's unary law keeps
+     every param call single-argument. *)
+  | K_param of Locked_core.ltyp option
 
 type goal =
   | G_call of {
@@ -68,6 +74,13 @@ type goal =
   | G_compare of {
       left : call_arg;
       op : [ `Ge | `Gt | `Le ];
+      right : call_arg;
+      span : Syntax.span;
+    }
+  (* G6 (lane 91): `Left = Right` over one nominal type (bytes,
+     integers), or Data-carried bytes tested against a bytes side. *)
+  | G_equal of {
+      left : call_arg;
       right : call_arg;
       span : Syntax.span;
     }
@@ -100,10 +113,26 @@ type program = {
   (* EP-F1 M3: checked library clauses (one group per relation), inlined
      at imported-relation call sites. User helpers never merge here. *)
   libraries : ((string * int) * clause list) list;
+  (* G7 (lane 91): program-level `:- primitive` wirings ((name, arity),
+     builtin name), sorted for determinism. The lowerer resolves them
+     through Locked_primitive and lowers wired calls via the builtin. *)
+  user_primitives : ((string * int) * string) list;
   bounds : (string * int) list;
   imports : string list;
   missing_imports : (string * Syntax.span) list;
   (* `:- unchecked(class).` directives, in source order. The first
      directive for a class is the warning location. *)
   unchecked : (Cabol_common.Check_policy.klass * Syntax.span) list;
+  (* R4-P1 (CLG-28, lane 91 r9): declared deployment facts
+     (`:- param(name/1).`), in declaration order with their directive
+     spans. The lowerer binds one leading script-parameter binder per
+     entry, in this order. *)
+  params : (string * Syntax.span) list;
+  (* Lane 91 r12 (N1): the declared deployment facts with their
+     resolved position-1 `:- argument(name/1, 1, TYPE, MODE).` value
+     types, in the same declaration order ([None] when the source
+     declares no argument type). The type gate reads this list, so
+     every declared parameter is checked whether or not a clause
+     calls it. *)
+  param_types : (string * Locked_core.ltyp option) list;
 }

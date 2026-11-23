@@ -27,6 +27,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run (L-4 forbids; controller
 - Parse gate NOT run — forbidden by the ask; controller verifies per A5/A6. Shell-2 route-register artifact in the style guide's expected-to-parse class (static token census and clause-order grep run instead).
 
 Lane uncertainties for the reviewer: One semantic seam, inherited from accepted CU-105 and flagged there for senior review: ValuePaidToAtLeast's pinned aggregation (per-output vs summed) vs the source's per-output lovelace-bucket scan (txo.value.get(b'').get(b'') >= price, marketplace.py:33). Mapping follows CU-105/CU-094 precedent. vendor-as-PaymentKeyHash matches only the payment credential of the source Address; no full-Address form exists on this surface. No coverage.jsonl exists in the repo yet; lane id w6-cu-234-pascard follows W6 sibling CU-233's header convention — controller owns ledger registration. Source hash re-verified this session (exact match); resolve_spent_utxo semantics grounded in hebi/prelude.py:60-62 (read this session).
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 2-arm constr dispatch. Verdict battery pairs-4.json CU-234 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 ## adabasic
 

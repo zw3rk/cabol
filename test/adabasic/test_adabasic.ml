@@ -6396,7 +6396,10 @@ let test_w8_002_flat_paid_twin _ =
     assert_bool (label ^ ": expected a fault, got " ^ text)
       (Eval_reference.is_failure outcome && text <> named_reject)
   in
-  let check_cells label arts =
+  (* Lane 99 r11 closes the DEBT-ABAS-D2-FAULTS residue: the -O1 outputs
+     kind gate now names the reject (D2 rule), while default keeps the raw
+     builtin fault with zero byte change. *)
+  let check_cells label arts check_outputs_not_list =
     check_accept (label ^ " funded") arts funded;
     check_named_reject (label ^ " underfunded") arts underfunded;
     check_named_reject (label ^ " other-payee") arts other_payee;
@@ -6404,10 +6407,10 @@ let test_w8_002_flat_paid_twin _ =
     check_accept (label ^ " exactly-40") arts exactly_40;
     check_named_reject (label ^ " exactly-39") arts exactly_39;
     check_named_reject (label ^ " script-payee") arts script_payee;
-    check_fault (label ^ " outputs-not-list") arts not_a_list
+    check_outputs_not_list (label ^ " outputs-not-list") arts not_a_list
   in
-  check_cells "default" (compile `Default);
-  check_cells "o1" (compile `O1);
+  check_cells "default" (compile `Default) check_fault;
+  check_cells "o1" (compile `O1) check_named_reject;
   (* A negative or out-of-range literal minimum never reaches lowering. *)
   List.iter
     (fun (label, minimum) ->
@@ -7267,6 +7270,18 @@ let a3a_checked ~filename source =
         (Printf.sprintf "A3a check failed: %s"
            (Basic_check.error_to_string error))
 
+(* Lane 99 r8 (class (iii)): the type-shape characterization entry. These
+   sources spell uncompilable bodies (public check refuses them with
+   compile's E2401 triple), so declaration/contract-shape pins run
+   through the evaluation-semantics entry instead of public check. *)
+let a3a_eval_checked ~filename source =
+  match Basic_check.check_source_for_eval ~filename source with
+  | Ok contract -> contract
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "A3a eval-check failed: %s"
+           (Basic_check.error_to_string error))
+
 let a3a_error ~filename source =
   match Basic_check.check_source ~filename source with
   | Ok _ -> assert_failure "A3a check unexpectedly succeeded"
@@ -7614,7 +7629,7 @@ let test_abas_id_04_mixed_case_typed_references _ =
      END VALIDATOR\n\
      END CONTRACT\n"
   in
-  let shape = a3a_core_shape (a3a_checked ~filename:"refs.abas" source) in
+  let shape = a3a_core_shape (a3a_eval_checked ~filename:"refs.abas" source) in
   assert_bool "declared parameter spelling and type"
     (contains ~affix:"Amount:Integer:PARAMETER" shape);
   assert_bool "declared local spelling and inferred type"
@@ -7668,7 +7683,15 @@ let test_abas_id_04_typed_conditions_and_comparisons _ =
      END VALIDATOR\n\
      END CONTRACT\n"
   in
-  ignore (a3a_checked ~filename:"typed.abas" source)
+  (* Lane 99 r8 (class (iii)): mixed comparison legs over parameters
+     with a TRUE leg have no lowering, so public check refuses them
+     with compile's E2401 triple at the first REQUIRE (14:1). *)
+  a3a_assert_error ~label:"typed-conditions" ~filename:"typed.abas"
+    ~code:"ABAS-E2401" ~line:14 ~column:1 source;
+  (* Lane 99 r9b (review r8 N4): E2401 is the route-admission post-pass
+     that runs only after type checking succeeded, so the
+     evaluation-semantics entry still accepts the same source. *)
+  ignore (a3a_eval_checked ~filename:"typed.abas" source)
 
 let test_abas_id_04_stable_checker_codes _ =
   let cases =
@@ -8119,7 +8142,7 @@ let test_abas_id_05_a3b_core_nominal_shapes _ =
      END VALIDATOR\n\
      END CONTRACT\n"
   in
-  let contract = a3a_checked ~filename:"a3b-core.abas" source in
+  let contract = a3a_eval_checked ~filename:"a3b-core.abas" source in
   let validator =
     match contract.validators with
     | [ validator ] -> validator
@@ -8224,7 +8247,9 @@ let test_abas_id_05_a3b_bidirectional_equality_and_forward_shapes _ =
      END VALIDATOR\n\
      END CONTRACT\n"
   in
-  let equality = a3a_checked ~filename:"a3b-equality.abas" equality_source in
+  let equality =
+    a3a_eval_checked ~filename:"a3b-equality.abas" equality_source
+  in
   let validator =
     match equality.validators with
     | [ validator ] -> validator
@@ -8298,7 +8323,7 @@ let test_abas_id_05_a3b_bidirectional_equality_and_forward_shapes _ =
      END CONTRACT\n"
   in
   let projection =
-    a3a_checked ~filename:"a3b-projection-spans.abas" projection_source
+    a3a_eval_checked ~filename:"a3b-projection-spans.abas" projection_source
   in
   let projection_value =
     match projection.validators with
@@ -8346,7 +8371,7 @@ let test_abas_id_05_a3b_bidirectional_equality_and_forward_shapes _ =
      END VALIDATOR\n\
      END CONTRACT\n"
   in
-  ignore (a3a_checked ~filename:"a3b-forward.abas" forward_source)
+  ignore (a3a_eval_checked ~filename:"a3b-forward.abas" forward_source)
 
 let test_abas_id_05_a3b_projection_and_type_errors _ =
   let checked_error label code source =
@@ -8727,7 +8752,7 @@ let test_abas_id_06_a3c_parse_format_and_core _ =
   let reparsed = a3a_parse ~filename:"a3c-roundtrip.abas" formatted in
   assert_equal (a3c_program_shape program) (a3c_program_shape reparsed);
   assert_equal formatted (Syntax_format.format reparsed);
-  let contract = a3a_checked ~filename:"a3c.abas" a3c_source in
+  let contract = a3a_eval_checked ~filename:"a3c.abas" a3c_source in
   (match contract.functions with
    | add :: zero :: echo :: [] ->
        assert_equal "Add" add.signature.name;
@@ -8944,7 +8969,7 @@ let test_abas_id_06_a3c_namespace_policy _ =
     END VALIDATOR\n\
     END CONTRACT\n"
   in
-  let contract = a3a_checked ~filename:"a3c-names.abas" source in
+  let contract = a3a_eval_checked ~filename:"a3c-names.abas" source in
   (match contract.functions with
   | open_function :: _ ->
       (match open_function.body.node with
@@ -8999,8 +9024,11 @@ let test_abas_id_06_a3c_forward_calls_and_nominal_types _ =
     ^ "PARAMETER State AS Status\nREQUIRE first() = 7\n\
        REQUIRE Echo(state) = state\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
   in
+  (* Lane 99 r8 (class (iii)): the call-bearing legs spell an
+     uncompilable body, so forward-call resolution is pinned through the
+     evaluation-semantics entry instead of public check. *)
   let contract =
-    match Basic_check.check_source ~filename:"forward.abas" source with
+    match Basic_check.check_source_for_eval ~filename:"forward.abas" source with
     | Ok contract -> contract
     | Error error -> assert_failure (Basic_check.error_to_string error)
   in

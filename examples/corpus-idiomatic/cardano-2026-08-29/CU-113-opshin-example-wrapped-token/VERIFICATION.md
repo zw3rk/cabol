@@ -19,6 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: OpshinExampleWrappedToken | params: [Context] | body: [accept]
+- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-2.json CU-113-opshin-example-wrapped-token: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
 ## adabasic
 
@@ -68,3 +70,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-113-karda): locked rewrite — anyValidator with the Minting purpose cast. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2827 line 109 ... unknown TxInfo view `tx[`inputs;`out_ref]`` (was exit 1, `karda vector: empty`). DUAL-PURPOSE resolution as code; vault outputs, computed-name mint leg and parameters behind it; spending host declined. State stays recorded-gap.

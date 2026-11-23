@@ -14,8 +14,13 @@ let source =
    END VALIDATOR\n\
    END CONTRACT\n"
 
+(* Lane 99 r8 (class (iii)): the evaluation-semantics entry. The
+   param-keyed IN-membership source spells an uncompilable body (public
+   check refuses it with compile's E2401 triple), so membership
+   evaluation drives the typed program without claiming
+   public-check acceptance. *)
 let checked_source value =
-  match Basic_check.check_source ~filename:"signer-present.abas" value with
+  match Basic_check.check_source_for_eval ~filename:"signer-present.abas" value with
   | Ok contract -> contract
   | Error error -> assert_failure (Basic_check.error_to_string error)
 

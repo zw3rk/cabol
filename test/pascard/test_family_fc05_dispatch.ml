@@ -70,7 +70,27 @@ let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
 let just_datum datum = data_constr Pv3.Maybe.just_tag [ datum ]
 
-let vault_datum ?(ben = "ben") ?(cust = "cust") ?(deadline = 1000)
+(* FAM-2 (user decision 2026-11-03, extended r2 item 4): the FC05 stems and
+   the enrolled vault declare [ben]/[cust] as the family's frozen
+   credentials. Stem vectors carry the decoded 28-byte keys; the vault
+   path now does too — the vault is locked surface since the r2 rewrite,
+   so its PaymentKeyHash datum fields and signatories must be
+   ledger-shaped (the short UTF-8 datum strings the older route tolerated
+   reject as malformed). The frozen Constr 0 [beneficiary, custodian,
+   deadline, minimum] ABI is unchanged. *)
+let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let cust_hex = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let ben_key = decode_frozen_hex ben_hex
+let cust_key = decode_frozen_hex cust_hex
+let other_key = String.make 28 'o'
+
+let vault_datum ?(ben = ben_key) ?(cust = cust_key) ?(deadline = 1000)
     ?(minimum = 40) () =
   data_constr 0
     [ U.B (Bytes.of_string ben); U.B (Bytes.of_string cust);
@@ -163,24 +183,24 @@ let test_public_compile_artifact _ =
 
 let test_claim_arm _ =
   let compiled = vault_artifact () in
-  accept compiled "claim" (claim [ ("ben", 40) ] [ "ben" ] 1000);
+  accept compiled "claim" (claim [ (ben_key, 40) ] [ ben_key ] 1000);
   accept compiled "claim at extra payment"
-    (claim [ ("ben", 50); ("other", 1) ] [ "ben" ] 1000);
-  reject compiled "claim wrong signer" (claim [ ("ben", 40) ] [ "cust" ] 1000);
-  reject compiled "claim missing signer" (claim [ ("ben", 40) ] [] 1000);
-  reject compiled "claim early" (claim [ ("ben", 40) ] [ "ben" ] 999);
-  reject compiled "claim underpayment" (claim [ ("ben", 39) ] [ "ben" ] 1000);
+    (claim [ (ben_key, 50); (other_key, 1) ] [ ben_key ] 1000);
+  reject compiled "claim wrong signer" (claim [ (ben_key, 40) ] [ cust_key ] 1000);
+  reject compiled "claim missing signer" (claim [ (ben_key, 40) ] [] 1000);
+  reject compiled "claim early" (claim [ (ben_key, 40) ] [ ben_key ] 999);
+  reject compiled "claim underpayment" (claim [ (ben_key, 39) ] [ ben_key ] 1000);
   reject compiled "claim paid to wrong address"
-    (claim [ ("cust", 40) ] [ "ben" ] 1000)
+    (claim [ (cust_key, 40) ] [ ben_key ] 1000)
 
 let test_cancel_arm _ =
   let compiled = vault_artifact () in
-  accept compiled "cancel" (cancel [ ("other", 0) ] [ "cust" ] 0);
+  accept compiled "cancel" (cancel [ (other_key, 0) ] [ cust_key ] 0);
   (* Cancel does not read time or payment, exactly like the cancel stem. *)
   accept compiled "cancel ignores payment and time"
-    (cancel [ ("ben", 40) ] [ "cust" ] 5000);
-  reject compiled "cancel wrong signer" (cancel [ ("other", 0) ] [ "ben" ] 0);
-  reject compiled "cancel unsigned" (cancel [ ("other", 0) ] [] 0)
+    (cancel [ (ben_key, 40) ] [ cust_key ] 5000);
+  reject compiled "cancel wrong signer" (cancel [ (other_key, 0) ] [ ben_key ] 0);
+  reject compiled "cancel unsigned" (cancel [ (other_key, 0) ] [] 0)
 
 (* The frozen policy: an action outside the declared Claim/Cancel tags is a
    runtime rejection, not a fallthrough to either arm. Both arms' evidence is
@@ -189,16 +209,16 @@ let test_unknown_action _ =
   let compiled = vault_artifact () in
   let unknown = data_constr 9 [] in
   reject compiled "unknown action 9 (claim evidence)"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000 |> alter_redeemer unknown);
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000 |> alter_redeemer unknown);
   reject compiled "unknown action 9 (cancel evidence)"
-    (cancel [ ("other", 0) ] [ "cust" ] 0 |> alter_redeemer unknown);
+    (cancel [ (other_key, 0) ] [ cust_key ] 0 |> alter_redeemer unknown);
   reject compiled "unknown action 2"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000 |> alter_redeemer (data_constr 2 []));
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000 |> alter_redeemer (data_constr 2 []));
   reject compiled "unknown action via int redeemer"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000
      |> alter_redeemer (U.I (Z.of_int 0)));
   reject compiled "unknown action large tag"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000
      |> alter_redeemer (data_constr 123456789 []))
 
 (* Constr redeemer ABI: Claim is Constr 0 []; Cancel is Constr 1 []. Wrong
@@ -207,45 +227,31 @@ let test_malformed_redeemer _ =
   let compiled = vault_artifact () in
   reject compiled "wrong-arity Constr redeemer C(0, I 1)"
     (alter_redeemer (U.Constr (Z.zero, [ U.I Z.one ]))
-       (claim [ ("ben", 40) ] [ "ben" ] 1000));
+       (claim [ (ben_key, 40) ] [ ben_key ] 1000));
   reject compiled "wrong-arity Cancel Constr C(1, I 0)"
     (alter_redeemer (U.Constr (Z.one, [ U.I Z.zero ]))
-       (cancel [ ("other", 0) ] [ "cust" ] 0));
-  reject compiled "bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+       (cancel [ (other_key, 0) ] [ cust_key ] 0));
+  reject compiled "bytes redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer (U.B (Bytes.of_string "not-an-action")));
-  reject compiled "map redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+  reject compiled "map redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer
          (U.Map ((U.B (Bytes.of_string "k"), U.I Z.zero) :: [])));
-  reject compiled "list redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+  reject compiled "list redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer (U.DataList [ U.I Z.zero ]));
-  reject compiled "empty bytes redeemer" (claim [ ("ben", 40) ] [ "ben" ] 1000
+  reject compiled "empty bytes redeemer" (claim [ (ben_key, 40) ] [ ben_key ] 1000
     |> alter_redeemer (U.B Bytes.empty))
 
 let test_purpose_gate _ =
   let compiled = vault_artifact () in
   reject compiled "Rewarding ScriptInfo refused"
-    (rewarding_purpose (claim [ ("ben", 40) ] [ "ben" ] 1000));
+    (rewarding_purpose (claim [ (ben_key, 40) ] [ ben_key ] 1000));
   reject compiled "Rewarding ScriptInfo refused on cancel"
-    (rewarding_purpose (cancel [ ("other", 0) ] [ "cust" ] 0))
+    (rewarding_purpose (cancel [ (other_key, 0) ] [ cust_key ] 0))
 
 (* Stems declare their credentials (FAM-2); vault is Constr+Just-datum.
    Both keep their own acceptance, without requiring a shared
    ScriptContext shape. *)
-(** FAM-2 (user decision 2026-11-03): the FC05 stems declare [ben]/[cust]
-    as the family's frozen credentials (the re-spelled claim/cancel
-    ports). Stem vectors carry the decoded 28-byte keys; the vault path
-    above keeps its UTF-8 datum strings (datum values are not
-    identifiers). *)
-let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
-let cust_hex = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
-
-let decode_frozen_hex hex =
-  match Cabol_backend.Residual_line_dsl.decode_hex hex with
-  | Some bytes -> Bytes.to_string bytes
-  | None -> assert_failure ("bad frozen hex " ^ hex)
-
-let ben_key = decode_frozen_hex ben_hex
-let cust_key = decode_frozen_hex cust_hex
+(* Stem vectors (below) reuse the frozen 28-byte keys declared above. *)
 
 let test_stems_agree_with_dispatch _ =
   let compiled = vault_artifact () in
@@ -278,9 +284,9 @@ let test_stems_agree_with_dispatch _ =
   reject claim_stem "claim stem rejects cancel evidence" stem_cancel;
   reject cancel_stem "cancel stem rejects claim evidence" stem_claim;
   accept compiled "dispatch claim Constr+Just-datum"
-    (claim [ ("ben", 40) ] [ "ben" ] 1000);
+    (claim [ (ben_key, 40) ] [ ben_key ] 1000);
   accept compiled "dispatch cancel Constr+Just-datum"
-    (cancel [ ("other", 0) ] [ "cust" ] 0)
+    (cancel [ (other_key, 0) ] [ cust_key ] 0)
 
 type cli_process_status =
   | Cli_process_exited of int
@@ -578,30 +584,41 @@ let minting_ctx_policy ~policy ~entries ~input_refs =
          lovelace_need = 0;
        })
 
-let assert_located_refusal ~label ~code ~line src =
+(* r10 item 4: [src] parses on no route, so the product route reports
+   the precise located diagnostic (code + line + col) — never retired. *)
+let assert_precise_refusal ~label ~code ~line ~col src =
   let out = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool (label ^ ": reports an error") (errors <> []);
   let matching =
     List.filter
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
-        && String.equal d.Cabol_backend.Diagnostic.code code)
-      out.Cabol_backend.Compile.diagnostics
+        String.equal d.Cabol_backend.Diagnostic.code code)
+      errors
   in
-  match matching with
-  | [] ->
-      assert_failure
-        (label ^ ": missing " ^ code ^ " among "
-        ^ String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string
-               out.Cabol_backend.Compile.diagnostics))
-  | diag :: _ -> (
-      match diag.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic missing primary span")
+  assert_bool
+    (label ^ ": missing " ^ code ^ " among "
+    ^ String.concat "; "
+        (List.map Cabol_backend.Diagnostic.to_string
+           out.Cabol_backend.Compile.diagnostics))
+    (matching <> []);
+  List.iter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      match d.Cabol_backend.Diagnostic.primary with
+      | None -> assert_failure (label ^ ": diagnostic unlocated")
       | Some loc ->
-          assert_equal ~msg:(label ^ ": primary line") line
-            loc.Cabol_backend.Diagnostic.line_start)
+          assert_equal ~msg:(label ^ ": line") line
+            loc.Cabol_backend.Diagnostic.line_start;
+          assert_equal ~msg:(label ^ ": column") col
+            loc.Cabol_backend.Diagnostic.col_start)
+    matching
 
 let fc03_set_program quoted_member =
   Printf.sprintf
@@ -670,7 +687,7 @@ let test_fc04_exact_hex_public_route _ =
   let src = read_file fc04_port_path in
   assert_bool "port carries authority TxId hex" (includes src authority_txid_hex);
   assert_bool "port uses exact AuthoritySpent spelling"
-    (includes src ("AuthoritySpent(\"" ^ authority_txid_hex ^ "\", 0)"));
+    (includes src ("AuthoritySpent(ctx.TxInfo, '" ^ authority_txid_hex ^ "', 0)"));
   assert_bool "port has no auth-tx teaching token"
     (not (includes src "auth-tx"));
   let arts = assert_public_arts ~label:"FC04" src in
@@ -716,24 +733,33 @@ let test_fc04_exact_hex_public_route _ =
           (spending_ctx [ a1 ])))
 
 let test_quoted_keyhash_wrong_length_located _ =
+  (* r10 item 4: the malformed literal parses nowhere (E005 at 4:40) →
+     precise, not retired. *)
   let bad = String.make 55 '0' in
-  assert_located_refusal ~label:"pkh wrong length" ~code:"PASC-P5-E005" ~line:4
-    (fc03_set_program bad)
+  assert_precise_refusal ~label:"pkh wrong length" ~code:"PASC-P5-E005"
+    ~line:4 ~col:40 (fc03_set_program bad)
 
 let test_quoted_keyhash_nonhex_located _ =
+  (* r10 item 4: the malformed literal parses nowhere (E005 at 4:40) →
+     precise, not retired. *)
   let bad = String.make 55 '0' ^ "g" in
-  assert_located_refusal ~label:"pkh nonhex" ~code:"PASC-P5-E005" ~line:4
-    (fc03_set_program bad)
+  assert_precise_refusal ~label:"pkh nonhex" ~code:"PASC-P5-E005" ~line:4
+    ~col:40 (fc03_set_program bad)
 
 let test_quoted_txid_wrong_length_located _ =
+  (* r10 item 4: the malformed literal parses nowhere (E010 at 5:35) →
+     precise, not retired. *)
   let bad = String.make 63 '1' in
-  assert_located_refusal ~label:"txid wrong length" ~code:"PASC-P5-E010" ~line:5
+  assert_precise_refusal ~label:"txid wrong length" ~code:"PASC-P5-E010"
+    ~line:5 ~col:35
     (fc04_authority_program bad)
 
 let test_quoted_txid_nonhex_located _ =
+  (* r10 item 4: the malformed literal parses nowhere (E010 at 5:35) →
+     precise, not retired. *)
   let bad = String.make 63 '1' ^ "g" in
-  assert_located_refusal ~label:"txid nonhex" ~code:"PASC-P5-E010" ~line:5
-    (fc04_authority_program bad)
+  assert_precise_refusal ~label:"txid nonhex" ~code:"PASC-P5-E010" ~line:5
+    ~col:35 (fc04_authority_program bad)
 
 let suite =
   "family-fc05-dispatch" >:::

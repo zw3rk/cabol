@@ -554,8 +554,32 @@ let test_locked_param_predicate_collision_refused _ =
         (Printf.sprintf "expected a directive-class refusal, got %s" error.code)
         (error.code = "CLOG-E3022" || error.code = "CLOG-E3006")
 
-let test_locked_param_module_still_refused_on_compile _ =
-  (* CLG-25 unchanged: the locked surface checks; it does not lower. *)
+let test_locked_param_module_compiles_on_public_route _ =
+  (* ADDENDUM 6(4) (user decision 2026-11-17, lane 91 r9): `:- param(p/n)`
+     compiles on the locked route (R4-P1, CLG-28); without a sidecar the
+     public route serves the curried audit form. CLG-25 "does not lower"
+     is superseded for param modules. *)
+  let source =
+    locked_module "r4p1l_locked_route_ok"
+      ~extra:":- argument(fee_pkh/1, 1, payment_key_hash, out)."
+      ~claim:
+        "claim(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, \
+         just(_D)))) :-\n\
+        \    fee_pkh(Required),\n\
+        \    tx_signer(TxInfo, Required)."
+  in
+  let input_file = write_temp "r4p1l_locked_route_ok_" source in
+  let result = cli_compile ?params_sidecar:None ~input_file () in
+  delete_temp input_file;
+  match result with
+  | None -> ()
+  | Some failure ->
+      assert_failure ("locked param module must compile, got: " ^ failure.code)
+
+let test_locked_body_error_surfaces_located _ =
+  (* The r4p1l_locked_route fixture calls the undeclared `d/1`: the public
+     route lowers locked modules now, so the body error surfaces located
+     (CLOG-E3103) instead of the old CLOG-LOCKED-ROUTE boundary. *)
   let input_file =
     write_temp "r4p1l_locked_route_" (locked_module "r4p1l_locked_route")
   in
@@ -563,8 +587,8 @@ let test_locked_param_module_still_refused_on_compile _ =
   delete_temp input_file;
   match result with
   | Some failure ->
-      assert_equal ~msg:"CLOG-LOCKED-ROUTE unchanged" "CLOG-LOCKED-ROUTE" failure.code
-  | None -> assert_failure "locked modules must not lower"
+      assert_equal ~msg:"locked body error surfaces" "CLOG-E3103" failure.code
+  | None -> assert_failure "undeclared d/1 must refuse"
 
 (* ------------------------------------------------------------------ *)
 
@@ -637,8 +661,10 @@ let suite =
          >:: test_locked_param_duplicate_refused;
          "locked: param + predicate declaration collide"
          >:: test_locked_param_predicate_collision_refused;
-         "locked: CLOG-LOCKED-ROUTE unchanged on compile"
-         >:: test_locked_param_module_still_refused_on_compile;
+         "locked: param module compiles on the public route (ADDENDUM 6(4))"
+         >:: test_locked_param_module_compiles_on_public_route;
+         "locked: body error surfaces located (CLOG-E3103)"
+         >:: test_locked_body_error_surfaces_located;
        ]
 
 let () = run_test_tt_main suite

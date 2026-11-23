@@ -1,15 +1,13 @@
-% FC00 always accept — the enrolled always-accept policy.
-%
-% Policy: no condition of its own. The program is still a genuine on-chain
-% residual: it takes the ScriptContext and decides, refusing any context
-% whose purpose is not Spending through the shared S-02 gate, and accepting
-% everything else about the context unconditionally.
-%
-% `require_always_accept` is the array language's canonical spelling of that
-% policy — the same statement family as require["..."], naming the enrolled
-% policy instead of stating a predicate. The obvious spellings remain
-% unavailable on purpose: `&/ ()` is not an expression, `&/ []` is refused
-% because array literals must be nonempty, and a comparison over live
-% context data (a 0-of-1 threshold count) says "no condition" only by
-% surrogate — it teaches a threshold where the policy states none.
-require_always_accept["always accept"]
+/ FC00 always accept — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: no condition of its own. The Spending narrow keeps the S-02
+/ purpose gate (a non-Spending ScriptInfo rejects); every Spending
+/ context is accepted unconditionally.
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

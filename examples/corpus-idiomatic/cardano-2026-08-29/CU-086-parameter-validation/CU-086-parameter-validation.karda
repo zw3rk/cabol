@@ -47,18 +47,13 @@
 / dependent minting example -- the CU-084 twin precedent from this
 / same library and commit.
 /
-/ Mapping: the source declares no validator entry, no datum, and no
-/ identity literals, so the fixture's four-part validator skeleton
-/ has no counterpart and nothing is exported. A spendingValidator
-/ registration would fabricate an entry and a required-Just datum
-/ the source does not have (the recorded CU-084 disposition; a
-/ datum-less spending validator is unattested on this surface), and
-/ the frozen locked extension list is exactly module, imports:,
-/ constrType, cast, spendingValidator, exportValidator -- no other
-/ combinator exists to state either half. Both helper families are
-/ therefore kept as their contract, not as code; every leg they
-/ contain is outside the sanctioned locked construct set, and no
-/ weaker surrogate replaces them.
+/ Mapping (lane 90 r18): the wrapper family's on-chain leg is stated
+/ as code on the locked host -- anyValidator with the Spending purpose
+/ cast (no datum is declared: the library is generic over user datums,
+/ and pinning one would fabricate a constraint the source does not
+/ have). The checker stops at the first facility the surface cannot
+/ spell (KARD-E2905 below); no weaker surrogate replaces the legs (a
+/ hash-less callback skeleton would accept any redeemer).
 /
 / Wrapper family, the on-chain leg kept as its contract: destructure
 / the outer redeemer record into the resolved parameter(s) and the
@@ -98,11 +93,24 @@
 / would compute a different address than the source's byte-exact
 / one.
 /
-/ Net acceptance relation: no entry is registered, so the artifact
-/ admits nothing on-chain -- it accepts nothing and rejects nothing.
-/ Against the source the relation is neither weaker nor stronger as
-/ a policy: the source defines no endpoint of its own, its checks
-/ live only inside user validators built on this library, and no
-/ surrogate predicate replaces them; the omission is of library
-/ machinery (hashing, byte building, generics, callbacks), not of an
-/ expressible policy leg.
+/ Net acceptance relation (lane 90 r18): the checker refuses this
+/ module, so the artifact admits nothing on-chain -- it accepts
+/ nothing and rejects nothing. Against the source the relation is
+/ neither weaker nor stronger as a policy: the source defines no
+/ endpoint of its own, its checks live only inside user validators
+/ built on this library, and no surrogate predicate replaces them;
+/ the omission is of library machinery (hashing, byte building,
+/ generics, callbacks), not of an expressible policy leg. The apply
+/ family stays contract prose (off-chain codegen; integer_to_bytearray
+/ and byte literals unsanctioned).
+imports:`PlutusV3;
+paramWrapper:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  outer: first constrFields ctx`redeemer;
+  hashed: blake2b_224(serialised_param);
+  ok: hashed = expected_hash;
+  require["parameter validation: wrapper"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[paramWrapper];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
