@@ -93,7 +93,6 @@ val fc03_source : string
 val flagship_name : flagship -> string
 val expectation_name : expectation -> string
 val observation_name : observation -> string
-val residual_route : string
 
 (** Parse and conservatively validate a Source Map v3 JSON document. *)
 val validate_source_map_v3 : string -> (source_map_metrics, string) result

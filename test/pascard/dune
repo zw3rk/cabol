@@ -528,7 +528,6 @@
  (deps
   ../../examples/pascard/v2_const_elements_client.ml
   ../../examples/pascard/v2_set_members_client.ml
-  ../../examples/pascard/v2_teaching_validity_datum_client.ml
   (package cabol))
  (package cabol)
  (action
@@ -690,15 +689,14 @@
  (modules test_m26_hex)
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
    ounit2)
- (deps ../../src/pascard/v2_teaching.ml ../../src/pascard/v2_teaching_core.ml
-   ../../src/pascard/canonical_v2.ml)
+; Lane 88 r22 DO(2): v2_teaching.ml and canonical_v2.ml are deleted; the
+; single-decoder census now covers only the surviving sealed teaching core.
+ (deps ../../src/pascard/v2_teaching_core.ml)
  (package cabol)
  (action
-  (setenv PASCARD_M26_TEACHING_SRC %{dep:../../src/pascard/v2_teaching.ml}
-   (setenv PASCARD_M26_CORE_SRC %{dep:../../src/pascard/v2_teaching_core.ml}
-    (setenv PASCARD_M26_CANONICAL_SRC %{dep:../../src/pascard/canonical_v2.ml}
-     (setenv OUNIT_RUNNER sequential
-      (run %{test})))))))
+  (setenv PASCARD_M26_CORE_SRC %{dep:../../src/pascard/v2_teaching_core.ml}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 ; M28 (2026-09-12 defect campaign): internal faults carry a distinct code.
 ; Injects the bridge source for the no-laundering census.
@@ -706,12 +704,12 @@
  (name test_m28_internal_errors)
  (modules test_m28_internal_errors)
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
- (deps ../../src/pascard/surface_bridge.ml)
+; Lane 88 r22 DO(2): the bridge-source census legs went with pass-2; the
+; surface_bridge.ml dep is deleted with the product module.
  (package cabol)
  (action
-  (setenv PASCARD_M28_BRIDGE_SRC %{dep:../../src/pascard/surface_bridge.ml}
-   (setenv OUNIT_RUNNER sequential
-    (run %{test})))))
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 ; L27 (2026-09-12 defect campaign): two sequential parses must not leak
 ; ambient parse state; ordering independence pinned via fingerprints.

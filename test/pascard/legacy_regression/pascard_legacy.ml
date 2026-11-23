@@ -108,22 +108,17 @@ let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
                       diagnostics = [];
                     }
                 | Error _ -> (
-                    match
-                      Canonical_v2.compile_source ?config ?purpose ~filename src
-                    with
-                    | { artifacts = Some _; _ } as vault_out -> vault_out
-                    | _ -> (
-                        match Residual_sc_surface.classify ?purpose src with
-                        | Residual_sc_surface.Classified_error (msg, line) ->
-                            let scanner =
-                              Residual_sc_surface.error_outcome ?line msg
-                            in
-                            {
-                              general_out with
-                              diagnostics =
-                                general_out.diagnostics @ scanner.diagnostics;
-                            }
-                        | _ -> general_out))))
+                    match Residual_sc_surface.classify ?purpose src with
+                    | Residual_sc_surface.Classified_error (msg, line) ->
+                        let scanner =
+                          Residual_sc_surface.error_outcome ?line msg
+                        in
+                        {
+                          general_out with
+                          diagnostics =
+                            general_out.diagnostics @ scanner.diagnostics;
+                        }
+                    | _ -> general_out)))
 
 let compile_file_v1 ?config ?purpose ?output_file:_ (path : string) :
     Compile.compile_outcome =

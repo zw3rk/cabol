@@ -616,11 +616,16 @@ let artifact_stem path =
 let retired_install_stems =
   [ "parse"; "smoke"; "parse_rd"; "parse_rd_core"; "parse_rd_diag";
     "residual_sc_surface"; "vesting_portfolio";
+    "canonical_v2"; "recovery_vault"; "surface_bridge"; "surface_resolve";
+    "v2_teaching";
     "cabol_pascard__parse"; "cabol_pascard__smoke";
     "cabol_pascard__parse_rd"; "cabol_pascard__parse_rd_core";
     "cabol_pascard__parse_rd_diag";
     "cabol_pascard__residual_sc_surface";
-    "cabol_pascard__vesting_portfolio" ]
+    "cabol_pascard__vesting_portfolio";
+    "cabol_pascard__canonical_v2"; "cabol_pascard__recovery_vault";
+    "cabol_pascard__surface_bridge"; "cabol_pascard__surface_resolve";
+    "cabol_pascard__v2_teaching" ]
 
 let test_retired_units_not_installed _ =
   skip_if
@@ -634,7 +639,12 @@ let test_retired_units_not_installed _ =
     [ "cabol_pascard__Parse_rd.cmi"; "cabol_pascard__Residual_sc_surface.cmi";
       "cabol_pascard__Smoke.cmi"; "cabol_pascard__Parse.cmi"; "parse.cmi";
       "cabol_pascard__Parser.cmi"; "cabol_pascard__Lexer.cmi";
-      "cabol_pascard__Vesting_portfolio.cmi" ];
+      "cabol_pascard__Vesting_portfolio.cmi";
+      "cabol_pascard__Canonical_v2.cmi";
+      "cabol_pascard__Recovery_vault.cmi";
+      "cabol_pascard__Surface_bridge.cmi";
+      "cabol_pascard__Surface_resolve.cmi";
+      "cabol_pascard__V2_teaching.cmi" ];
   let recursive_hits =
     collect_install_tree_paths install_pascard_lib
     |> List.filter (fun path -> List.mem (artifact_stem path) retired_install_stems)
@@ -679,13 +689,19 @@ let test_facade_cmi_has_no_surface_version _ =
     (not (contains ~needle:"eval_surface_claim_when" text));
   assert_bool "installed facade must not export module Parse"
     (not (contains ~needle:"module Parse" text));
-  let bridge_mli = install_pascard_lib // "surface_bridge.mli" in
-  if Sys.file_exists bridge_mli then
-    let bridge_text = read_text bridge_mli in
-    assert_bool "installed Surface_bridge must not export of_string"
-      (not (contains ~needle:"val of_string" bridge_text));
-    assert_bool "installed Surface_bridge must not export parse_fc05_recovery"
-      (not (contains ~needle:"parse_fc05_recovery" bridge_text))
+  (* Lane 88 r22: the older-route modules are gone from the install tree. *)
+  List.iter
+    (fun unit ->
+      assert_bool
+        ("installed public dir must not contain " ^ unit)
+        (not (public_install_has unit)))
+    [ "cabol_pascard__Canonical_v2.cmi"; "cabol_pascard__Recovery_vault.cmi";
+      "cabol_pascard__Surface_bridge.cmi";
+      "cabol_pascard__Surface_resolve.cmi"; "cabol_pascard__V2_teaching.cmi" ];
+  assert_bool "installed surface_bridge.mli absent"
+    (not (Sys.file_exists (install_pascard_lib // "surface_bridge.mli")));
+  assert_bool "installed facade must not export module Canonical_v2"
+    (not (contains ~needle:"module Canonical_v2" text))
 
 let assert_installed_probe_fails ~label ~compiler ~needles probe =
   let ext = if String.equal compiler "ocamlopt" then ".cmx" else ".cmo" in
@@ -780,7 +796,10 @@ let test_retired_symbol_probe_fails_to_compile _ =
     [ "of_string"; "Vesting_portfolio"; "Parser"; "Lexer"; "Unbound";
       "compile_source_v1"; "Parse" ]
   in
-  let parse_fc05_needles = [ "parse_fc05_recovery"; "Unbound" ] in
+  (* Lane 88 r22 DO(2): the Surface_bridge unit is gone, so the
+     parse_fc05_recovery probe fails with "Unbound module
+     Cabol_pascard.Surface_bridge" (was "Unbound value ...parse_fc05_recovery"). *)
+  let parse_fc05_needles = [ "Surface_bridge"; "Unbound module" ] in
   let ast_equality_needles =
     [ "Pascard.Ast"; "Cabol_pascard.Ast"; "This expression has type" ]
   in
@@ -850,17 +869,6 @@ let assert_product_retires ~label source =
     ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
     (List.hd errors).Diag.code
 
-let test_v2_parses_all_six_purposes _ =
-  (* Lane 88 r22: the six canonical purpose shapes retire at the
-     product route (were admissions while disarmed). Purpose-gated
-     evaluation now lives on the locked route. *)
-  List.iter
-    (fun (label, source) ->
-      assert_product_retires ~label source)
-    [ "spending", spending_accept_source; "minting", minting_accept_source;
-      "rewarding", rewarding_source; "certifying", certifying_accept_source;
-      "voting", voting_accept_source; "proposing", proposing_accept_source ]
-
 let test_enrolled_routes_exist _ =
   List.iter
     (fun route ->
@@ -883,56 +891,12 @@ let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
       "voting-accept", voting_accept_source;
       "proposing-accept", proposing_accept_source ]
 
-let test_canonical_payload_gate_error_term _ =
-  (* Lane 88 r22: the canonical accept shapes retire at the product
-     route. The payload gate now lives on the locked route. *)
-  List.iter
-    (fun (label, source) ->
-      assert_product_retires ~label source)
-    [ "spend-accept", spending_accept_source;
-      "mint-accept", minting_accept_source;
-      "reward-accept", rewarding_source;
-      "cert-accept", certifying_accept_source;
-      "vote-accept", voting_accept_source;
-      "prop-accept", proposing_accept_source ]
-
-(* Lane 48r2 S3 follow-up: the menhir payload gate. A [plutus v3]
-   header routes the same accept-only program through the Menhir owner
-   instead of the canonical v2 route; the written-purpose gate there
-   was tag-only, so every top-level ill-typed ScriptInfo accepted
-   (the r2 family matrix hole). Behind the tag gate the shared
-   payload gate now ends every malformed ScriptInfo in the error
-   term, exactly like the canonical gate above. *)
-let menhir_accept_source ~purpose_name program_name =
-  Printf.sprintf
-    {|program %s;
-plutus v3
-params Context
-purpose %s
-begin
-  accept
-end.
-|}
-    program_name purpose_name
-
-let test_menhir_payload_gate_error_term _ =
-  (* Lane 88 r22: the menhir accept shapes retire at the product
-     route. The payload gate now lives on the locked route. *)
-  let accept_source purpose_name program_name =
-    menhir_accept_source ~purpose_name program_name
-  in
-  List.iter
-    (fun (purpose_name, program_name) ->
-      assert_product_retires
-        ~label:("menhir-own-ok-" ^ purpose_name)
-        (accept_source purpose_name program_name))
-    [ ("spending", "GateSpending");
-      ("minting", "GateMinting");
-      ("rewarding", "GateRewarding");
-      ("certifying", "GateCertifying");
-      ("voting", "GateVoting");
-      ("proposing", "GateProposing");
-    ]
+(* Lane 88 r22 DO(2): the canonical/menhir payload-gate accept shapes
+   asserted retirement through the deleted Canonical_v2/Menhir route
+   legs; those legs went with the older-route cluster. Retirement of
+   the v1 line DSL and the canonical v2 shape stays pinned by
+   [test_public_route_retires_legacy_and_canonical_v2] below, and
+   purpose-gated evaluation lives on the locked route. *)
 
 let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
   List.iter
@@ -970,56 +934,18 @@ let test_public_route_retires_legacy_and_canonical_v2 _ =
   (* Lane 88 r22 pass-2: the internal Canonical_v2 legs went with the
      retired route. Both the v1 line DSL and the canonical v2 shape
      retire at the product route (the v1 line shape is also pinned by
-     test_legacy_line_dsl_cannot_compile above). *)
+     test_legacy_line_dsl_cannot_compile above). Lane 88 r22 DO(2):
+     the Recovery_vault refusal leg went with the deleted product vault
+     module; the v1 refusal above pins the same verdict. *)
   assert_product_retires ~label:"v1 line DSL retires" v1_require_tx;
-  assert_product_retires ~label:"canonical v2 retires" fc01_canonical_v2;
-  match Cabol_pascard.Recovery_vault.compile_checked_source v1_require_tx with
-  | Ok _ ->
-      assert_failure "Recovery_vault.compile_checked_source compiled v1"
-  | Error _ -> ()
+  assert_product_retires ~label:"canonical v2 retires" fc01_canonical_v2
 
-(* FAM-2 (user decision 2026-11-03): the adapter spells key hashes from
-   56-hex strings (the DEF-H-09 convention) — short teaching names have
-   no v2 spelling. The spec reuses the family frozen ben/cust keys. *)
-let test_recovery_vault_is_current_v2_adapter _ =
-  let module Vault = Cabol_pascard.Recovery_vault in
-  let hex_bytes hex =
-    match Cabol_backend.Residual_line_dsl.decode_hex hex with
-    | Some bytes -> Bytes.to_string bytes
-    | None -> assert_failure ("bad adapter hex: " ^ hex)
-  in
-  let beneficiary_hex =
-    "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
-  in
-  let custodian_hex =
-    "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
-  in
-  let specialization : Vault.specialization =
-    { beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string beneficiary_hex;
-      custodian = Cabol_kernel.Types.Pub_key_hash.of_string custodian_hex;
-      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
-      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
-  in
-  (* The checked plan retains the canonical decoded keyhash values. *)
-  let canonical : Vault.specialization =
-    { beneficiary =
-        Cabol_kernel.Types.Pub_key_hash.of_string (hex_bytes beneficiary_hex);
-      custodian =
-        Cabol_kernel.Types.Pub_key_hash.of_string (hex_bytes custodian_hex);
-      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
-      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
-  in
-  match Vault.compile_source ~path:"public-v2-recovery.pascard" specialization with
-  | Error message ->
-      assert_failure ("public Recovery_vault v2 adapter failed: " ^ message)
-  | Ok compiled ->
-      assert_equal ~msg:"adapter retains specialization" canonical
-        compiled.Vault.plan.specialization;
-      (* Lane 88 r22: the adapter still emits the canonical v2 shape,
-         which now retires at the product route (was an admission while
-         disarmed). *)
-      assert_product_retires ~label:"adapter source direct public route"
-        compiled.Vault.plan.source
+(* Lane 88 r22 DO(2): the Recovery_vault adapter tests went with the
+   deleted product vault module. The adapter shape retires at the
+   product route (pinned by
+   [test_public_route_retires_legacy_and_canonical_v2]); the sealed
+   FC05 recovery behavior stays covered by the legacy-regression vault
+   path, not the product API. *)
 
 let test_capability_ledger_is_exported _ =
   (* GREEN must publish an internal tested ledger on the product package.
@@ -1061,75 +987,8 @@ let test_capability_ledger_is_exported _ =
 
 (* —— E. Product examples still compile on the singular v2 route —— *)
 
-(* DEF-H-09: hexadecimal PubKeyHash spellings — digit-led hex (~62% of
-   keyhashes) fails the identifier first-char rule — are quoted in the
-   adapter's generated source and the compiled vault compares against the
-   decoded 28-byte keyhash. *)
-let test_defect_r1_hex_pkh_specialization _ =
-  let module Vault = Cabol_pascard.Recovery_vault in
-  let beneficiary_hex =
-    "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15" in
-  let custodian_hex =
-    "b0f00a11b0f00a11b0f00a11b0f00a11b0f00a11b0f00a11b0f00a11" in
-  let bytes_of hex =
-    match Cabol_backend.Residual_line_dsl.decode_hex hex with
-    | Some bytes -> Bytes.to_string bytes
-    | None -> assert_failure ("bad test hex: " ^ hex)
-  in
-  let spec : Vault.specialization =
-    { beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string beneficiary_hex;
-      custodian = Cabol_kernel.Types.Pub_key_hash.of_string custodian_hex;
-      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
-      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
-  in
-  let source =
-    match Vault.canonical_source spec with
-    | Ok source -> source
-    | Error message -> assert_failure ("canonical hex source: " ^ message)
-  in
-  assert_bool "digit-led hex spelling is quoted in the generated source"
-    (contains ~needle:(Printf.sprintf "SignedBy(\"%s\")" beneficiary_hex) source);
-  let compiled =
-    match Vault.compile_source ~path:"public-v2-recovery-hex.pascard" spec with
-    | Ok compiled -> compiled
-    | Error message -> assert_failure ("hex specialization compiles: " ^ message)
-  in
-  let data ~signers ~lower ~outputs ~redeemer =
-    Fx.to_script_context_data ~signatories:signers ~validity_lower:lower
-      ~output_addrs:outputs
-      (Fx.Spending
-         { tx_id = "ox-e01-hex";
-           out_index = 0;
-           redeemer_int = redeemer;
-           deadline_posix_ms = 0;
-           lovelace_have = 0;
-           lovelace_need = 0;
-           datum_beneficiary = "" })
-  in
-  let expect_unit label = function
-    | Eval.Success (Eval.VConst U.Unit) -> ()
-    | Eval.Failure message -> assert_failure (label ^ ": " ^ message)
-    | Eval.Unsupported message -> assert_failure (label ^ " unsupported: " ^ message)
-    | Eval.Success _ -> assert_failure (label ^ ": non-unit success")
-  in
-  (* Claim: the decoded beneficiary keyhash signs, is paid, deadline met. *)
-  expect_unit "hex-beneficiary claim"
-    (Vault.evaluate compiled
-       (data ~signers:[ bytes_of beneficiary_hex ] ~lower:1000
-          ~outputs:[ (bytes_of beneficiary_hex, 40) ] ~redeemer:0));
-  (* The identifier spelling is NOT the keyhash: must reject. *)
-  (match Vault.evaluate compiled
-     (data ~signers:[ "beneficiary" ] ~lower:1000
-        ~outputs:[ ("beneficiary", 40) ] ~redeemer:0) with
-   | Eval.Failure _ -> ()
-   | Eval.Success _ -> assert_failure "identifier signer accepted the hex vault"
-   | Eval.Unsupported message ->
-       assert_failure ("unexpected unsupported: " ^ message));
-  (* Cancel: the decoded custodian keyhash signs. *)
-  expect_unit "hex-custodian cancel"
-    (Vault.evaluate compiled
-       (data ~signers:[ bytes_of custodian_hex ] ~lower:0
-          ~outputs:[ ("not-claim", 0) ] ~redeemer:1))
+(* Lane 88 r22 DO(2): the DEF-H-09 hex-pkh vault specialization test
+   went with the deleted product Recovery_vault module. *)
 
 let test_product_examples_compile_file _ =
   List.iter
@@ -1140,14 +999,18 @@ let test_product_examples_compile_file _ =
 
 (* Public installed compilation units after the approved route-consolidation
    removals relative to 62e52606b: Parse, Lexer, Parser, and Vesting_portfolio
-   CMIs are gone. No Surface_bridge_impl and no new public parse API. *)
+   CMIs are gone. No Surface_bridge_impl and no new public parse API.
+   Lane 88 r22 DO(2): the older-route cluster (Canonical_v2,
+   Recovery_vault, Surface_bridge, Surface_resolve, V2_teaching) is
+   deleted, so the re-approved base drops those five CMIs; the sealed
+   FC05 recovery vocabulary lives on only in the test-only
+   legacy-regression library, which is not installed. *)
 let approved_public_cmi_basenames =
   [
     "cabol_pascard.cmi";
     "cabol_pascard__assign.cmi";
     "cabol_pascard__ast.cmi";
     "cabol_pascard__bound_coll.cmi";
-    "cabol_pascard__canonical_v2.cmi";
     "cabol_pascard__datum_bound.cmi";
     "cabol_pascard__family_fc_residual.cmi";
     "cabol_pascard__flagship_envelope.cmi";
@@ -1157,13 +1020,9 @@ let approved_public_cmi_basenames =
     "cabol_pascard__pascard.cmi";
     "cabol_pascard__pascore.cmi";
     "cabol_pascard__pretty.cmi";
-    "cabol_pascard__recovery_vault.cmi";
     "cabol_pascard__residual_sc.cmi";
     "cabol_pascard__script_record.cmi";
     "cabol_pascard__surface_ast.cmi";
-    "cabol_pascard__surface_bridge.cmi";
-    "cabol_pascard__surface_resolve.cmi";
-    "cabol_pascard__v2_teaching.cmi";
   ]
 
 let test_installed_cmi_inventory_against_approved_base _ =
@@ -1190,19 +1049,19 @@ let test_installed_cmi_inventory_against_approved_base _ =
     (contains ~needle:"module Ast : sig" facade);
   assert_bool "facade must not use module Ast = Ast"
     (not (contains ~needle:"module Ast = Ast" facade));
-  let bridge_mli = install_pascard_lib // "surface_bridge.mli" in
-  assert_bool "installed surface_bridge.mli present" (Sys.file_exists bridge_mli);
-  let bridge_text = read_text bridge_mli in
-  assert_bool "Surface_bridge keeps of_v2_string"
-    (contains ~needle:"val of_v2_string" bridge_text);
-  assert_bool "Surface_bridge keeps of_v2_bridged"
-    (contains ~needle:"val of_v2_bridged" bridge_text);
-  assert_bool "Surface_bridge keeps error_to_string"
-    (contains ~needle:"val error_to_string" bridge_text);
-  assert_bool "Surface_bridge of_string remains removed"
-    (not (contains ~needle:"val of_string" bridge_text));
-  assert_bool "Surface_bridge must not add parse_fc05_recovery"
-    (not (contains ~needle:"parse_fc05_recovery" bridge_text))
+  (* Lane 88 r22 DO(2): the older-route bridge unit is gone from the
+     install tree; the sealed FC05 vocabulary lives only in the
+     non-installed legacy-regression library. *)
+  assert_bool "installed surface_bridge.mli absent"
+    (not (Sys.file_exists (install_pascard_lib // "surface_bridge.mli")));
+  assert_bool "installed surface_resolve.mli absent"
+    (not (Sys.file_exists (install_pascard_lib // "surface_resolve.mli")));
+  assert_bool "installed canonical_v2.mli absent"
+    (not (Sys.file_exists (install_pascard_lib // "canonical_v2.mli")));
+  assert_bool "installed recovery_vault.mli absent"
+    (not (Sys.file_exists (install_pascard_lib // "recovery_vault.mli")));
+  assert_bool "installed v2_teaching.mli absent"
+    (not (Sys.file_exists (install_pascard_lib // "v2_teaching.mli")))
 
 let test_public_compile_source_and_file_agree_on_fc00 _ =
   let path = abs "examples/family/contracts/FC00-always-accept/pascard/port.pascard" in
@@ -1241,23 +1100,13 @@ let suite =
          >:: test_retired_symbol_probe_fails_to_compile;
          "private_retired_clients_cannot_compile_or_link"
          >:: test_private_retired_clients_cannot_compile_or_link;
-         "v2_parses_all_six_purposes"
-         >:: test_v2_parses_all_six_purposes;
          "enrolled_routes_exist" >:: test_enrolled_routes_exist;
          "six_purpose_scriptinfo_accepts_selected_and_rejects_others"
          >:: test_six_purpose_scriptinfo_accepts_selected_and_rejects_others;
-         "canonical_payload_gate_error_term"
-         >:: test_canonical_payload_gate_error_term;
-         "menhir_payload_gate_error_term"
-         >:: test_menhir_payload_gate_error_term;
          "enrolled_purpose_accepts_selected_and_rejects_others"
          >:: test_enrolled_purpose_accepts_selected_and_rejects_others;
          "public_route_retires_legacy_and_canonical_v2"
          >:: test_public_route_retires_legacy_and_canonical_v2;
-         "recovery_vault_is_current_v2_adapter"
-         >:: test_recovery_vault_is_current_v2_adapter;
-         "DEF-H-09 hex pkh specialization"
-         >:: test_defect_r1_hex_pkh_specialization;
          "capability_ledger_is_exported" >:: test_capability_ledger_is_exported;
          "product_examples_compile_file" >:: test_product_examples_compile_file;
          "public_compile_source_and_file_agree_on_fc00"

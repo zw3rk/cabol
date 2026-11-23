@@ -373,32 +373,9 @@ end.|};
   assert_unit ~label:"deleted second accepts 1500" deleted
     (spending_ctx ~validity_lower:1500 ())
 
-(* —— 2b. Installed-shaped public compile_legs: exact find_map RED ——
-   Old V2_teaching.compile_legs used List.find_map on Validity and kept only
-   the first deadline (1000). Retained eval at lower=1500 would then wrongly
-   accept. Compositional bridge must keep both legs. *)
-
-let test_public_compile_legs_two_validity_no_find_map _ =
-  let module T = Cabol_pascard.V2_teaching in
-  let out = T.compile_legs [ T.Validity 1000; T.Validity 2000 ] in
-  let arts =
-    match out.Cabol_backend.Compile.artifacts with
-    | Some a -> a
-    | None ->
-        assert_failure
-          ("public compile_legs two Validity: expected artifacts; diagnostics="
-          ^ String.concat "; "
-              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
-  in
-  assert_fail
-    ~label:"public compile_legs rejects Spending lower=1500 (second Validity)"
-    arts
-    (spending_ctx ~validity_lower:1500 ());
-  assert_fail
-    ~label:"public compile_legs rejects lower=1000 (meets first only)" arts
-    (spending_ctx ~validity_lower:1000 ());
-  assert_unit ~label:"public compile_legs accepts Spending lower=2000" arts
-    (spending_ctx ~validity_lower:2000 ())
+(* Lane 88 r22 DO(2): the installed-shaped public compile_legs pin went
+   with the deleted V2_teaching facade. Two-validity composition now
+   lives on the locked route. *)
 
 (* —— 3. Two paid legs —— *)
 
@@ -2784,8 +2761,6 @@ let suite =
          "minting purpose rejects Spending / accepts Minting"
          >:: test_minting_purpose_not_spending_guard;
          "two validity legs conjunction" >:: test_two_validity_conjunction;
-         "public compile_legs two Validity no find_map"
-         >:: test_public_compile_legs_two_validity_no_find_map;
          "two paid legs conjunction" >:: test_two_paid_conjunction;
          "two message legs conjunction" >:: test_two_message_conjunction;
          "two sha256 legs conjunction (twin)" >:: test_two_sha256_conjunction;

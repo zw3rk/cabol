@@ -1,21 +1,13 @@
 open OUnit2
 
 module S = Cabol_pascard.Surface_ast
-module P = Cabol_pascard.Pascore
-module R = Cabol_pascard.Surface_resolve
 module E = Cabol_pascard.Flagship_envelope
-module Ast = Cabol_pascard.Ast
-module L = Cabol_pascard.Lower
 module Smoke = Cabol_pascard.Pascard
-module Arts = Cabol_backend.Backend_artifacts
-module Eval = Cabol_backend.Eval_reference
-module Fixture = Cabol_kernel.Sc_fixture
 
-let ok_result label = function
-  | Ok value -> value
-  | Error ds ->
-      assert_failure
-        (label ^ ": " ^ String.concat " | " (List.map S.diagnostic_to_string ds))
+(* Lane 88 r22 DO(2): the Surface_resolve legs (mixed-case, duplicates,
+   scoped constructors, parallel determinism) went with the deleted
+   product module. The Surface_ast span pin above and the product-route
+   retirement pins below are unchanged. *)
 
 let position ?(offset = 0) line column = { S.offset; line; column }
 
@@ -25,30 +17,6 @@ let span ?(filename = "surface.pas") line column width =
     start_pos = position ~offset:0 line column;
     end_pos = position ~offset:width line (column + width);
   }
-
-let id ?(filename = "surface.pas") line column spelling =
-  { S.spelling; span = span ~filename line column (String.length spelling) }
-
-let int ?(filename = "surface.pas") line column value =
-  S.Integer_literal
-    { value = Z.of_int value; span = span ~filename line column (string_of_int value |> String.length) }
-
-let named line column spelling = S.Named (id line column spelling)
-
-let parameter line column spelling typ : S.parameter =
-  { name = id line column spelling; typ; span = span line column (String.length spelling) }
-
-let declaration ?(mutable_ = true) line column spelling typ : S.declaration =
-  { name = id line column spelling; typ; mutable_; span = span line column (String.length spelling) }
-
-let accept line column = S.Accept (span line column 6)
-
-let program ?(parameters = []) ?(types = []) ?(declarations = []) body : S.program =
-  let pspan = span 1 1 1 in
-  { name = id 1 1 "P"; parameters; types; declarations; body;
-    purpose = None; span = pspan }
-
-let has_code code diagnostics = List.exists (fun (d : S.diagnostic) -> d.code = code) diagnostics
 
 let contains ~needle haystack =
   let needle_length = String.length needle in
@@ -232,207 +200,6 @@ let test_exact_spans_and_z _ =
   assert_equal (Z.of_string "12345678901234567890")
     (match e with S.Integer_literal { value; _ } -> value | _ -> Z.zero)
 
-let test_mixed_case_nested_and_unknown _ =
-  let variable = declaration 2 3 "Amount" (S.Scalar S.Integer) in
-  let body =
-    [ S.Assign
-        {
-          target = id 5 5 "aMoUnT";
-          value = int 5 14 7;
-          span = span 5 5 16;
-        } ]
-  in
-  let resolved = ok_result "mixed case" (R.resolve (program ~declarations:[ variable ] body)) in
-  (match resolved.body with
-  | [ P.Assign { target; value = P.Integer_literal (n, _); _ } ] ->
-      assert_equal "Amount" target.spelling;
-      assert_equal (Z.of_int 7) n
-  | _ -> assert_failure "mixed-case assignment did not resolve");
-  let outer = declaration 2 3 "X" (S.Scalar S.Integer) in
-  let inner = declaration 4 5 "x" (S.Scalar S.Integer) in
-  let nested =
-    S.Block
-      {
-        declarations = [ inner ];
-        body =
-          [ S.Assign
-              {
-                target = id 6 7 "X";
-                value = int 6 9 2;
-                span = span 6 7 4;
-              } ];
-        span = span 4 1 20;
-      }
-  in
-  let nested_result = ok_result "nested scope" (R.resolve (program ~declarations:[ outer ] [ nested ])) in
-  (match nested_result.body with
-  | [ P.Block { body = [ P.Assign { target = inner_target; _ } ]; _ } ] ->
-      assert_equal "x" inner_target.spelling
-  | _ -> assert_failure "nested scope did not select inner declaration");
-  let unknown =
-    S.Assign
-      {
-        target = id 8 4 "missing";
-        value = int 8 14 1;
-        span = span 8 4 11;
-      }
-  in
-  match R.resolve (program [ unknown ]) with
-  | Error diagnostics -> assert_bool "unknown name" (has_code "PASC-P3-E002" diagnostics)
-  | Ok _ -> assert_failure "unknown name was accepted"
-
-let test_duplicates_immutable_and_nominal_mismatch _ =
-  let duplicate =
-    program
-      ~parameters:[ parameter 2 3 "Value" (S.Scalar S.Integer);
-                    parameter 3 3 "vALue" (S.Scalar S.Integer) ]
-      [ accept 5 1 ]
-  in
-  (match R.resolve duplicate with
-  | Error diagnostics ->
-      assert_bool "duplicate diagnostic" (has_code "PASC-P3-E001" diagnostics);
-      let duplicate = List.find (fun (d : S.diagnostic) -> d.code = "PASC-P3-E001") diagnostics in
-      assert_equal (Some (span 2 3 5)) duplicate.related
-  | Ok _ -> assert_failure "case-only duplicate was accepted");
-  let parameter = parameter 2 3 "Amount" (S.Scalar S.Integer) in
-  let assignment =
-    S.Assign
-      {
-        target = id 7 2 "AMOUNT";
-        value = int 7 11 4;
-        span = span 7 2 13;
-      }
-  in
-  (match R.resolve (program ~parameters:[ parameter ] [ assignment ]) with
-  | Error diagnostics ->
-      let d = List.find (fun (d : S.diagnostic) -> d.code = "PASC-P3-E003") diagnostics in
-      assert_equal (span 7 2 6) d.primary;
-      assert_equal (Some (span 2 3 6)) d.related;
-      assert_bool "immutable assignment says binding"
-        (contains ~needle:"immutable binding" d.message);
-      assert_bool "immutable assignment does not claim parameter"
-        (not (contains ~needle:"immutable parameter" d.message))
-  | Ok _ -> assert_failure "parameter assignment was accepted");
-  let immutable_declaration = declaration ~mutable_:false 2 1 "fee" (S.Scalar S.Lovelace) in
-  let immutable_assignment =
-    S.Assign
-      {
-        target = id 7 2 "FEE";
-        value = S.Lovelace_literal { value = Z.of_int 4; span = span 7 6 1 };
-        span = span 7 2 7;
-      }
-  in
-  (match R.resolve (program ~declarations:[ immutable_declaration ] [ immutable_assignment ]) with
-  | Error diagnostics ->
-      let d = List.find (fun (d : S.diagnostic) -> d.code = "PASC-P3-E003") diagnostics in
-      assert_bool "immutable declaration says binding"
-        (contains ~needle:"immutable binding" d.message)
-  | Ok _ -> assert_failure "immutable declaration assignment was accepted");
-  let mismatch =
-    S.Assign
-      {
-        target = id 6 2 "fee";
-        value = int 6 8 4;
-        span = span 6 2 10;
-      }
-  in
-  match R.resolve (program ~declarations:[ declaration 2 1 "fee" (S.Scalar S.Lovelace) ] [ mismatch ]) with
-  | Error diagnostics -> assert_bool "ledger nominal mismatch" (has_code "PASC-P3-E004" diagnostics)
-  | Ok _ -> assert_failure "Integer was implicitly accepted as Lovelace"
-
-let variant_type line column name labels : S.type_decl =
-  let constructors =
-    List.map
-      (fun (label, fields) : S.constructor ->
-        { label = id line column label; fields; span = span line column (String.length label) })
-      labels
-  in
-  { name = id line column name; kind = S.Variant constructors; span = span line column (String.length name) }
-
-let case_arm line column label body : S.case_arm =
-  { label = id line column label; bindings = []; body; span = span line column (String.length label) }
-
-let test_scrutinee_scoped_constructors _ =
-  let left = variant_type 2 1 "Left" [ ("Ready", []); ("Done", []) ] in
-  let right = variant_type 3 1 "Right" [ ("Ready", []); ("Other", []) ] in
-  let item = parameter 5 1 "item" (named 5 8 "LEFT") in
-  let scrutinee = S.Identifier (id 8 3 "ITEM") in
-  let case =
-    S.Case
-      {
-        scrutinee;
-        arms = [ case_arm 9 5 "READY" [ accept 9 14 ] ];
-        default = [ accept 10 5 ];
-        span = span 8 1 35;
-      }
-  in
-  (match left with
-  | { S.name; _ } ->
-      assert_equal (2, 1) (name.S.span.start_pos.line, name.S.span.start_pos.column));
-  (match case with
-  | S.Case { arms = [ arm ]; _ } ->
-      assert_equal (9, 5) (arm.S.label.span.start_pos.line, arm.S.label.span.start_pos.column)
-  | _ -> assert_failure "case construction failed");
-  let resolved = ok_result "scoped constructor" (R.resolve (program ~parameters:[ item ] ~types:[ left; right ] [ case ])) in
-  (match resolved.body with
-  | [ P.Case { arms = [ { constructor; _ } ]; _ } ] ->
-      assert_equal "Ready" constructor.spelling;
-      assert_equal 0 constructor.owner.id;
-      assert_equal "Left" constructor.owner.spelling
-  | _ -> assert_failure "scoped constructor did not resolve");
-  let wrong =
-    match case with
-    | S.Case fields ->
-        S.Case { fields with arms = [ case_arm 9 5 "Other" [ accept 9 14 ] ] }
-    | _ -> assert_failure "case construction failed"
-  in
-  (match R.resolve (program ~parameters:[ item ] ~types:[ left; right ] [ wrong ]) with
-  | Error diagnostics -> assert_bool "wrong constructor type" (has_code "PASC-P3-E008" diagnostics)
-  | Ok _ -> assert_failure "wrong-type constructor was accepted");
-  let duplicate =
-    match case with
-    | S.Case fields ->
-        S.Case
-          { fields with
-            arms =
-              [ case_arm 9 5 "Ready" [ accept 9 14 ];
-                case_arm 10 5 "ready" [ accept 10 14 ] ] }
-    | _ -> assert_failure "case construction failed"
-  in
-  (match R.resolve (program ~parameters:[ item ] ~types:[ left; right ] [ duplicate ]) with
-  | Error diagnostics -> assert_bool "duplicate case label" (has_code "PASC-P3-E009" diagnostics)
-  | Ok _ -> assert_failure "duplicate case label was accepted");
-  let unknown =
-    match case with
-    | S.Case fields ->
-        S.Case { fields with arms = [ case_arm 9 5 "Missing" [ accept 9 14 ] ] }
-    | _ -> assert_failure "case construction failed"
-  in
-  (match R.resolve (program ~parameters:[ item ] ~types:[ left; right ] [ unknown ]) with
-  | Error diagnostics -> assert_bool "unknown constructor" (has_code "PASC-P3-E007" diagnostics)
-  | Ok _ -> assert_failure "unknown constructor was accepted");
-  let duplicate_type = variant_type 12 1 "Duplicate" [ ("Ready", []); ("ready", []) ] in
-  match R.resolve (program ~types:[ duplicate_type ] [ accept 14 1 ]) with
-  | Error diagnostics -> assert_bool "duplicate constructor" (has_code "PASC-P3-E006" diagnostics)
-  | Ok _ -> assert_failure "duplicate constructor was accepted"
-
-let parallel_fixture () =
-  let variable = declaration 2 1 "n" (S.Scalar S.Integer) in
-  program ~declarations:[ variable ]
-    [ S.Assign
-        {
-          target = id 4 1 "N";
-          value = int 4 5 42;
-          span = span 4 1 5;
-        } ]
-
-let test_parallel_determinism _ =
-  let source = parallel_fixture () in
-  let jobs = Array.init 16 (fun _ -> Domain.spawn (fun () -> R.resolve source)) in
-  let results = Array.map Domain.join jobs |> Array.to_list in
-  match results with
-  | [] -> assert_failure "no parallel results"
-  | first :: rest -> List.iter (fun result -> assert_equal first result) rest
 
 let test_public_flagship_parallel_determinism _ =
   (* Lane 88 r22: the public route retires the canonical flagship
@@ -504,16 +271,14 @@ let test_public_flagship_parallel_determinism _ =
 
 (* Lane 88 r22 pass-2: the Surface_bridge / Canonical_v2 legs went with
    the retired route (bridge error shapes, V2.parse shapes, V2.pretty
-   round-trips). The product-route retirement pins above are unchanged. *)
+   round-trips). Lane 88 r22 DO(2): the Surface_resolve legs went with
+   the deleted product module. The product-route retirement pins above
+   are unchanged. *)
 
 let suite =
   "p3-surface-core"
   >::: [
          "exact spans and Z" >:: test_exact_spans_and_z;
-         "mixed case nested unknown" >:: test_mixed_case_nested_and_unknown;
-         "duplicates immutable nominal" >:: test_duplicates_immutable_and_nominal_mismatch;
-         "scoped constructors" >:: test_scrutinee_scoped_constructors;
-         "parallel determinism" >:: test_parallel_determinism;
          "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
          "public FC01 typed artifact identity" >:: test_public_fc01_typed_artifact_identity;
          "public FC01 same-artifact differential" >:: test_public_fc01_same_artifact_differential;

@@ -180,7 +180,7 @@ let client_source =
    77f7a63cb2e899029c2c8a7863181972 (verified on the same fresh
    install tree); Surface_bridge's row in Pascard's import table is
    still 24c801bb1e880035ed297c678475e207. *)
-let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
+let lower_cmi_digest = "f7f11c229d75527c27b64cb6cb2d361f"
 (* Lane 60 r3 (P4 roundtrip-keep bisection switch): Part A adds
    [p4_roundtrip_keep] to [Check_policy] (.mli), so the Check_policy
    interface CRC moves and every CMI naming [Check_policy.t] moves
@@ -225,11 +225,16 @@ let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
    changed in a26f2e900..HEAD, so this is an imported-CRC move with no
    PasCard interface change; Lower and bridge name no Check_policy type
    in their interfaces, so Lower and bridge are unchanged. *)
-let pascard_cmi_digest = "5bb8d7b656cb49bfb64578551b135b3b"
-let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
+(* Lane 88 r22 DO(2): re-pinned after the older-route cluster deletion
+   (Canonical_v2, Recovery_vault, Surface_bridge, Surface_resolve,
+   V2_teaching removed from the library; Canonical_v2 sig removed from
+   pascard.mli). The library alias CRC moves with the member set, so the
+   alias row inside the Lower and Pascard import tables moves and both
+   digests move with it; neither interface changed shape otherwise. The
+   Surface_bridge digest pin went with the deleted unit. *)
+let pascard_cmi_digest = "50f647b8cbaeca299fe37f1196b6df69"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
-let surface_bridge_unit = "Cabol_pascard__Surface_bridge"
 
 let run_capture cmd =
   let stdout_path = Filename.temp_file "pc03_inst_out_" ".txt" in
@@ -398,15 +403,13 @@ let test_approved_lower_pascard_cmi_digests _ =
   let pascard_crc =
     unit_crc ~unit_name:pascard_unit (imported_interfaces pascard_info)
   in
-  let bridge_cmi =
-    match find_install_cmi ~suffix_ci:"cabol_pascard__surface_bridge.cmi" with
-    | Some path -> path
-    | None -> assert_failure "installed Cabol_pascard__Surface_bridge.cmi missing"
-  in
-  let bridge_info = ocamlobjinfo_text bridge_cmi in
-  let bridge_crc =
-    unit_crc ~unit_name:surface_bridge_unit (imported_interfaces bridge_info)
-  in
+  (* Lane 88 r22 DO(2): the Surface_bridge CMI is gone with the deleted
+     unit; its digest pin and parse_fc05_recovery absence pin go with it. *)
+  (match find_install_cmi ~suffix_ci:"cabol_pascard__surface_bridge.cmi" with
+  | Some path ->
+      assert_failure
+        ("retired Cabol_pascard__Surface_bridge.cmi still installed: " ^ path)
+  | None -> ());
   assert_equal
     ~msg:
       (Printf.sprintf "Cabol_pascard__Lower CMI digest must match PC-03\n%s"
@@ -416,15 +419,7 @@ let test_approved_lower_pascard_cmi_digests _ =
     ~msg:
       (Printf.sprintf "Cabol_pascard__Pascard CMI digest must match PC-03\n%s"
          pascard_info)
-    pascard_cmi_digest pascard_crc;
-  assert_equal
-    ~msg:
-      (Printf.sprintf
-         "Cabol_pascard__Surface_bridge CMI digest must match PC-03\n%s"
-         bridge_info)
-    surface_bridge_cmi_digest bridge_crc;
-  assert_bool "installed Surface_bridge CMI must not mention parse_fc05_recovery"
-    (not (contains bridge_info "parse_fc05_recovery"))
+    pascard_cmi_digest pascard_crc
 
 let test_bound_operand_source_client _ =
   skip_if (not (install_ready ()))
