@@ -41,6 +41,22 @@ module Public_profile = Adabasic_public_profile_private
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
+(** Lane 99 r21 (ADDENDUM 13(6)): [check] surfaces language warnings
+    (ABAS-W codes) on the success path - today exactly the R1
+    always-accept warning - so [check] and [compile] agree. Backend
+    structural notes (BE-UPLC-STRUCT-W) stay compile-only; a Warning
+    never changes the exit status. *)
+let is_language_warning (d : Diagnostic.t) =
+  d.Diagnostic.severity = Diagnostic.Warning
+  && String.length d.Diagnostic.code >= 6
+  && String.sub d.Diagnostic.code 0 6 = "ABAS-W"
+
+let print_check_warnings (diags : Diagnostic.t list) =
+  List.iter
+    (fun d ->
+      if is_language_warning d then prerr_endline (Diagnostic.to_string d))
+    diags
+
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
@@ -767,6 +783,7 @@ let cmd_check args ~family_diagnostic =
                   1
               | Some _ ->
                   print_endline (Printf.sprintf "ok: %s" path);
+                  print_check_warnings out.diagnostics;
                   0
           in
           match read_file path with

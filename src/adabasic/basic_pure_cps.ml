@@ -26,7 +26,44 @@ module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
 module Artifacts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
+module Diagnostic = Cabol_backend.Diagnostic
 module Runtime = Basic_signer_runtime
+
+(** Lane 99 r21 (ADDENDUM 13(6)): the R1 always-accept warning. R1 is the
+    no-purpose validator whose body reads no ledger context: it compiles
+    here (the pure route) to an argument-ignoring artifact. The warning
+    fires exactly when the source is unconditionally accepting — no
+    [Require] and no [Reject] on any path (through [If] arms and
+    [Select] cases): then every evaluation reaches [Accept] on pure
+    (terminating) values, so the script accepts every transaction. A
+    [Require] makes acceptance conditional at source level (even a
+    tautology the optimizer may fold away at some -O level but not at
+    others), and a [Reject] path never accepts: both stay silent, as do
+    purposeful validators, which never reach this route. *)
+let r1_warning_code = "ABAS-W2406"
+
+let r1_warning_text =
+  "this script accepts every transaction (no purpose declared)"
+
+let rec statement_accept_only (statement : Core.statement) : bool =
+  match statement.Core.node with
+  | Core.Accept -> true
+  | Core.Declare _ | Core.Bind _ | Core.Assign _ -> true
+  | Core.If (_, then_body, else_body) ->
+      List.for_all statement_accept_only then_body
+      && List.for_all statement_accept_only else_body
+  | Core.Select (_, cases, default_body) ->
+      List.for_all
+        (fun (case : Core.case) ->
+          List.for_all statement_accept_only case.Core.body)
+        cases
+      && (match default_body with
+         | None -> true
+         | Some body -> List.for_all statement_accept_only body)
+  | Core.Require _ | Core.Reject _ -> false
+  | Core.For_each _ | Core.Reduce_transaction_outputs _ | Core.With_as _
+  | Core.Match_as _ ->
+      false
 
 type attempt =
   | Not_applicable
@@ -705,7 +742,29 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
               source_map_locs = Some locs;
             }
           in
-          Compiled (Compile.compile_from_cps ?requested_optimization (backend_config ()) input)
+          let outcome =
+            Compile.compile_from_cps ?requested_optimization
+              (backend_config ()) input
+          in
+          (* Lane 99 r21 (ADDENDUM 13(6)): append the located R1 warning —
+             artifacts and exit status are untouched (a Warning never
+             trips [Diagnostic.has_error]), at every -O level. Appended
+             after the backend's own diagnostics so existing
+             first-diagnostic pins keep their target. *)
+          if List.for_all statement_accept_only validator.Core.body then
+            let warning =
+              Diagnostic.warning ~code:r1_warning_code
+                ~message:r1_warning_text
+                ~primary:(Runtime.builder_span validator.Core.span)
+                ~origin:Diagnostic.Lowering ~language_id:"adabasic" ()
+            in
+            Compiled
+              {
+                outcome with
+                Compile.diagnostics =
+                  outcome.Compile.diagnostics @ [ warning ];
+              }
+          else Compiled outcome
       with Unlowered error -> Lowering_error error)
 let try_compile ~output_file ~filename ~source __p1 __p2 =
   try_compile_with ~output_file ~filename ~source __p1 __p2

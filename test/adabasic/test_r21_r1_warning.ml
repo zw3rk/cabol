@@ -1,0 +1,336 @@
+(* Lane 99 r21 (ADDENDUM 13(6)): R1 always-accept scripts keep compiling,
+   with a located compile WARNING [ABAS-W2406]
+   "this script accepts every transaction (no purpose declared)".
+
+   The warning fires exactly on the R1 set: a validator that declares no
+   purpose and whose body reads no context and is unconditionally
+   accepting (no REQUIRE, no REJECT on any path) — i.e. the shapes the
+   pure route lowers to an argument-ignoring artifact:
+   - `VALIDATOR Main` + bare `ACCEPT`
+   - the same with an unused `CONTEXT ... AS SCRIPTCONTEXT` declaration
+   - the same with `PARAMETER` bindings (curried accept artifact)
+   in either TARGET spelling.
+   It fires on `compile`, on `check` and at every -O level; exit stays 0
+   and the artifact is byte-identical to the unwarned build. REJECT,
+   REQUIRE-guarded, R2 (ANY CONTEXT) and purposeful bodies stay silent. *)
+
+open OUnit2
+
+module Cli = Cabol_adabasic.Adabasic_canonical_cli
+module Diagnostic = Cabol_backend.Diagnostic
+module Compile = Cabol_backend.Compile
+
+let warning_code = "ABAS-W2406"
+
+let warning_text = "this script accepts every transaction (no purpose declared)"
+
+let r1_accept =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r1_accept_context_decl =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nCONTEXT Ctx AS SCRIPTCONTEXT\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r1_accept_params =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nPARAMETER X AS INTEGER\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r1_accept_dotted =
+  "CONTRACT T\nTARGET Cardano.PlutusV3\nVALIDATOR Main\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r1_reject =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nREJECT \"no\"\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r1_require =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nREQUIRE 1 = 1\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r2_accept =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nANY CONTEXT Ctx\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let spending_accept =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let certifying_accept =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main CERTIFYING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let minting_accept =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main MINTING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let compile ~filename source = Cli.compile_source ~filename source
+
+let compile_o1 ~filename source =
+  Cli.compile_source_with
+    ~requested_optimization:Cabol_common.Optimization_level.O1 ~filename
+    source
+
+let warnings outcome =
+  List.filter
+    (fun (d : Diagnostic.t) ->
+      d.Diagnostic.severity = Diagnostic.Warning
+      && String.equal d.Diagnostic.code warning_code)
+    outcome.Compile.diagnostics
+
+let assert_warns ~label ~filename ~line ~column source =
+  let check level outcome =
+    (match outcome.Compile.artifacts with
+    | None ->
+        assert_failure
+          (label ^ " " ^ level ^ ": expected an artifact, diagnostics: "
+          ^ String.concat "; "
+              (List.map Diagnostic.to_string outcome.Compile.diagnostics))
+    | Some _ -> ());
+    (match warnings outcome with
+    | [ warning ] ->
+        assert_equal ~msg:(label ^ " " ^ level ^ ": text")
+          ~printer:(fun x -> x) warning_text warning.Diagnostic.message;
+        (match warning.Diagnostic.primary with
+        | None -> assert_failure (label ^ " " ^ level ^ ": unlocated warning")
+        | Some loc ->
+            assert_equal ~msg:(label ^ " " ^ level ^ ": file")
+              ~printer:(fun x -> x) filename loc.Diagnostic.filename;
+            assert_equal ~msg:(label ^ " " ^ level ^ ": line")
+              ~printer:string_of_int line loc.Diagnostic.line_start;
+            assert_equal ~msg:(label ^ " " ^ level ^ ": column")
+              ~printer:string_of_int column loc.Diagnostic.col_start)
+    | _ ->
+        assert_failure
+          (label ^ " " ^ level ^ ": expected exactly one " ^ warning_code))
+  in
+  check "default" (compile ~filename source);
+  check "o1" (compile_o1 ~filename source)
+
+let assert_silent ~label ~filename source =
+  let check level outcome =
+    assert_equal ~msg:(label ^ " " ^ level ^ ": no " ^ warning_code)
+      ~printer:string_of_int 0
+      (List.length (warnings outcome))
+  in
+  check "default" (compile ~filename source);
+  check "o1" (compile_o1 ~filename source)
+
+let test_bare_accept_warns _ =
+  assert_warns ~label:"bare ACCEPT" ~filename:"r21.abas" ~line:3 ~column:1
+    r1_accept
+
+let test_context_decl_warns _ =
+  assert_warns ~label:"unused CONTEXT" ~filename:"r21.abas" ~line:3 ~column:1
+    r1_accept_context_decl
+
+let test_params_warn _ =
+  assert_warns ~label:"PARAMETER ACCEPT" ~filename:"r21.abas" ~line:3
+    ~column:1 r1_accept_params
+
+let test_dotted_target_warns _ =
+  assert_warns ~label:"dotted TARGET" ~filename:"r21.abas" ~line:3 ~column:1
+    r1_accept_dotted
+
+let test_reject_silent _ =
+  (* Compiles (always rejects) but never accepts: no warning. *)
+  let outcome = compile ~filename:"r21.abas" r1_reject in
+  (match outcome.Compile.artifacts with
+  | None -> assert_failure "REJECT body did not compile"
+  | Some _ -> ());
+  assert_silent ~label:"REJECT" ~filename:"r21.abas" r1_reject
+
+let test_require_silent _ =
+  assert_silent ~label:"REQUIRE ACCEPT" ~filename:"r21.abas" r1_require
+
+let test_r2_silent _ =
+  assert_silent ~label:"R2 ANY" ~filename:"r21.abas" r2_accept
+
+let test_spending_silent _ =
+  assert_silent ~label:"SPENDING ACCEPT" ~filename:"r21.abas" spending_accept
+
+let test_certifying_silent _ =
+  assert_silent ~label:"CERTIFYING ACCEPT" ~filename:"r21.abas"
+    certifying_accept
+
+let test_minting_refused _ =
+  (* MINTING + bare ACCEPT is the ABAS-E2402 refusal, not an accept: silent. *)
+  let outcome = compile ~filename:"r21.abas" minting_accept in
+  assert_equal ~msg:"MINTING ACCEPT has no artifact" None
+    (Option.map (fun _ -> ()) outcome.Compile.artifacts);
+  assert_silent ~label:"MINTING ACCEPT" ~filename:"r21.abas" minting_accept
+
+let test_rendered_line _ =
+  (* The exact stderr line `compile` and `check` print. *)
+  let outcome = compile ~filename:"r21.abas" r1_accept in
+  (match warnings outcome with
+  | [ warning ] ->
+      assert_equal ~msg:"rendered warning line" ~printer:(fun x -> x)
+        ("r21.abas:3:1: warning: [" ^ warning_code ^ "] " ^ warning_text)
+        (Diagnostic.to_string warning)
+  | _ -> assert_failure "expected exactly one ABAS-W2406")
+
+let test_artifact_ignores_argument _ =
+  (* The warned artifact still accepts any argument (unit here; the matrix
+     lives in test_ep_m1_purpose). *)
+  let outcome = compile ~filename:"r21.abas" r1_accept in
+  (match outcome.Compile.artifacts with
+  | None -> assert_failure "R1 ACCEPT did not compile"
+  | Some arts ->
+      let text = arts.Cabol_backend.Backend_artifacts.uplc_text in
+      assert_equal ~msg:"R1 artifact" ~printer:(fun x -> x)
+        "(program 1.1.0 (lam ctx_0\n  (con unit ())))" text;
+      (match
+         Cabol_backend.Eval_reference.evaluate_validator_with_data arts
+           (Cabol_uplc.Uplc_ast.Constr (Z.zero, []))
+       with
+      | Cabol_backend.Eval_reference.Success _ -> ()
+      | Cabol_backend.Eval_reference.Failure message ->
+          assert_failure ("R1 artifact rejected unit: " ^ message)
+      | Cabol_backend.Eval_reference.Unsupported message ->
+          assert_failure ("R1 artifact unsupported: " ^ message)))
+
+(* CLI-spawned cells: the warning reaches stderr on `compile`, `check`
+   and every -O level with exit 0 and byte-identical artifacts. *)
+
+let required env =
+  match Sys.getenv_opt env with
+  | Some path -> path
+  | None -> assert_failure (env ^ " is not set")
+
+let cli = required "ADABASIC_R21_CLI"
+
+let status_code = function
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED signal | Unix.WSTOPPED signal -> 128 + signal
+
+let read_all channel =
+  let buffer = Buffer.create 1024 in
+  (try
+     while true do
+       Buffer.add_channel buffer channel 4096
+     done
+   with End_of_file -> ());
+  Buffer.contents buffer
+
+let run_cli args =
+  let argv = Array.of_list (cli :: args) in
+  let out_c, in_c, err_c =
+    Unix.open_process_args_full cli argv (Unix.environment ())
+  in
+  close_out in_c;
+  let stdout = read_all out_c in
+  let stderr = read_all err_c in
+  let status = status_code (Unix.close_process_full (out_c, in_c, err_c)) in
+  (status, stdout, stderr)
+
+let contains haystack needle =
+  let n = String.length needle in
+  let rec loop i =
+    i + n <= String.length haystack
+    && (String.sub haystack i n = needle || loop (i + 1))
+  in
+  n = 0 || loop 0
+
+let write path text =
+  Out_channel.with_open_bin path (fun c -> output_string c text)
+
+let read path = In_channel.with_open_bin path In_channel.input_all
+
+let with_dir f =
+  let dir = Filename.temp_dir "adabasic-r21-" "" in
+  let cwd = Sys.getcwd () in
+  Fun.protect
+    ~finally:(fun () ->
+      Sys.chdir cwd;
+      Array.iter
+        (fun name ->
+          try Sys.remove (Filename.concat dir name) with Sys_error _ -> ())
+        (try Sys.readdir dir with Sys_error _ -> [||]);
+      try Sys.rmdir dir with Sys_error _ -> ())
+    (fun () -> f dir)
+
+let expected_line name = name ^ ":3:1: warning: [" ^ warning_code ^ "] " ^ warning_text
+
+let test_cli_compile_warns _ =
+  with_dir (fun dir ->
+      Sys.chdir dir;
+      write "r1.abas" r1_accept;
+      let status, _, stderr = run_cli [ "compile"; "r1.abas"; "-o"; "r1.uplc" ] in
+      assert_equal ~msg:("compile status: " ^ stderr) 0 status;
+      assert_bool
+        ("compile stderr carries the warning, got: " ^ stderr)
+        (contains stderr (expected_line "r1.abas"));
+      assert_equal ~msg:"R1 artifact bytes" ~printer:(fun x -> x)
+        "(program 1.1.0 (lam ctx_0\n  (con unit ())))\n"
+        (read "r1.uplc"))
+
+let test_cli_check_warns _ =
+  with_dir (fun dir ->
+      Sys.chdir dir;
+      write "r1.abas" r1_accept;
+      let status, stdout, stderr = run_cli [ "check"; "r1.abas" ] in
+      assert_equal ~msg:("check status: " ^ stderr) 0 status;
+      assert_equal ~msg:"check stdout" "ok: r1.abas\n" stdout;
+      assert_bool
+        ("check stderr carries the warning, got: " ^ stderr)
+        (contains stderr (expected_line "r1.abas")))
+
+let test_cli_all_levels _ =
+  with_dir (fun dir ->
+      Sys.chdir dir;
+      write "r1.abas" r1_accept;
+      let artifacts =
+        List.map
+          (fun level ->
+            let out = Printf.sprintf "r1_o%s.uplc" level in
+            let status, _, stderr =
+              run_cli [ "compile"; "-O"; level; "r1.abas"; "-o"; out ]
+            in
+            assert_equal
+              ~msg:("compile -O " ^ level ^ " status: " ^ stderr)
+              0 status;
+            assert_bool
+              ("compile -O " ^ level ^ " warns, got: " ^ stderr)
+              (contains stderr (expected_line "r1.abas"));
+            read out)
+          [ "0"; "1"; "2"; "3" ]
+      in
+      List.iter
+        (fun artifact ->
+          assert_equal ~msg:"artifact identical across -O levels"
+            ~printer:(fun x -> x) (List.hd artifacts) artifact)
+        artifacts)
+
+let test_cli_purposeful_silent _ =
+  with_dir (fun dir ->
+      Sys.chdir dir;
+      write "sp.abas" spending_accept;
+      let status, _, stderr =
+        run_cli [ "compile"; "sp.abas"; "-o"; "sp.uplc" ]
+      in
+      assert_equal ~msg:("compile status: " ^ stderr) 0 status;
+      assert_bool
+        ("purposeful compile stays silent, got: " ^ stderr)
+        (not (contains stderr warning_code));
+      write "r2.abas" r2_accept;
+      let r2_status, _, r2_stderr =
+        run_cli [ "compile"; "r2.abas"; "-o"; "r2.uplc" ]
+      in
+      assert_equal ~msg:("R2 compile status: " ^ r2_stderr) 0 r2_status;
+      assert_bool
+        ("R2 compile stays silent, got: " ^ r2_stderr)
+        (not (contains r2_stderr warning_code)))
+
+let suite =
+  "r21-r1-warning"
+  >::: [
+         "bare ACCEPT warns" >:: test_bare_accept_warns;
+         "unused CONTEXT warns" >:: test_context_decl_warns;
+         "PARAMETER ACCEPT warns" >:: test_params_warn;
+         "dotted TARGET warns" >:: test_dotted_target_warns;
+         "REJECT silent" >:: test_reject_silent;
+         "REQUIRE silent" >:: test_require_silent;
+         "R2 silent" >:: test_r2_silent;
+         "SPENDING silent" >:: test_spending_silent;
+         "CERTIFYING silent" >:: test_certifying_silent;
+         "MINTING refused silent" >:: test_minting_refused;
+         "rendered line" >:: test_rendered_line;
+         "artifact ignores argument" >:: test_artifact_ignores_argument;
+         "CLI compile warns" >:: test_cli_compile_warns;
+         "CLI check warns" >:: test_cli_check_warns;
+         "CLI all -O warn, artifacts identical" >:: test_cli_all_levels;
+         "CLI purposeful and R2 silent" >:: test_cli_purposeful_silent;
+       ]
+
+let () = run_test_tt_main suite

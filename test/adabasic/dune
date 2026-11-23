@@ -1122,3 +1122,16 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Lane 99 r21 (ADDENDUM 13(6)): R1 always-accept warning ABAS-W2406.
+(test
+ (name test_r21_r1_warning)
+ (modules test_r21_r1_warning)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix zarith)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (package cabol)
+ (action
+  (setenv ADABASIC_R21_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
