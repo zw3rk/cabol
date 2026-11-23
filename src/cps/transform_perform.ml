@@ -10090,12 +10090,9 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
       value would win. The sibling is then dropped and the resolved
       [e] (which already evaluates the hole once, with fresh
       bindings) is the whole term. Otherwise the sibling is kept
-      exactly as today.
-      Lane 86 r19 (safety net): a loop-exit transfer ([TContApp])
-      never falls through to a continuation, so a paste ending in
-      one owns its rest through lane 44's machinery, not through
-      this splice — the hole check below exempts transfer-ending
-      pastes. *)
+      exactly as today. [hole_used] is resolution behaviour (which copy
+      of the rest a resolved path runs), not the splice soundness
+      check: the net below is structural ([splice_covers]). *)
   let rec hole_used t =
     match t with
     | TVar v -> (
@@ -10120,24 +10117,13 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     | THalt _ | TError _ -> true
     | _ -> false
   in
-  (* Lane 86 r19 (safety net): true iff [t] applies a loop-exit join
-     continuation anywhere. Such a transfer never falls through, so
-     the caller rest after it is dead on every path through it —
-     dropping the hole there is correct and the net below stays
-     silent. *)
-  let rec has_transfer t =
-    match strip_located_term t with
-    | TContApp _ -> true
-    | TLet (_, e, body) -> has_transfer e || has_transfer body
-    | TLetCont (_, _, c, a) -> has_transfer c || has_transfer a
-    | TIf (c, th, el) ->
-        has_transfer c || has_transfer th || has_transfer el
-    | TApp (f, args) -> has_transfer f || List.exists has_transfer args
-    | TPrimApp (_, args, _) -> List.exists has_transfer args
-    | TSelect (e, _) -> has_transfer e
-    | THalt t -> has_transfer t
-    | _ -> false
-  in
+  (* Lane 86 r21 (review r19 B2): [has_transfer] is gone. A loop-exit
+     transfer ([TContApp]) falls through to its join — the join body runs
+     next (the loop continues, exits to the paragraph rest, or returns
+     into the range) — so a paste containing one still needs the caller
+     rest on every completion path. The structural check below
+     ([splice_covers]) treats transfers as fall-throughs to their join
+     body instead of exempting their pastes. *)
   let mem_ident u v = Transform_expr.same_ident u v in
   (* Lane 86 r17 (review r15 N1): every qualified-field binder the
      entry preamble installs. Mirrors [build_var_init_list]'s
@@ -11099,6 +11085,106 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
     | TValue (VBuiltin "lambda") -> true
     | _ -> false
   in
+  (* Lane 86 r21 (review r19 B2): structural splice check.
+     [splice_covers busy env fns lens repl carried t] is true iff every
+     completion path through the pasted body [t] runs the caller-rest
+     hole (or provably never falls through to it). [env] binds the
+     [TLetCont] join continuations enclosing the current position to
+     their bodies with the replacement/carried flags at the definition
+     site, so a transfer ([TContApp]/[TPrimApp] to [k]) is covered
+     exactly when [k]'s join body is covered — EXIT PERFORM / EXIT
+     PERFORM CYCLE transfers fall through to the join and must carry
+     the hole there. [fns] holds the self binders of enclosing [fix]
+     loops: applying one re-enters the loop, so that path completes
+     only via the loop's exits (checked where they occur textually).
+     [lens] binds [let]-bound loop variables to their loop bodies: an
+     application completes with the loop-exit value. [repl] mirrors
+     [Utils.replace_terminal_unit]'s traversal: only
+     continuation-reachable terminal units become the hole. [carried]
+     mirrors [res_tail]'s hole threading: positions resolved hole-lessly
+     (transfer/primitive arguments, halt/condition payloads, [TLet] RHS
+     positions, which never embed the hole) cannot embed it. A
+     [TLetCont] needs every path through both sides; halts and errors
+     never fall through; anything else (values, unbound continuations,
+     unselected markers) carries nothing. Nested selected markers
+     count: resolving them embeds the hole on that path (their own
+     splice is netted recursively during resolution). [busy] guards the
+     join/loop chains: a transfer cycle that loops back without
+     completing never falls through. *)
+  let rec splice_covers busy env fns lens repl carried t =
+    match strip_located_term t with
+    | TValue VUnit -> repl
+    | TVar v -> (
+        match perform_marker_name v with
+        | Some name ->
+            carried && (match find name with Some _ -> true | None -> false)
+        | None -> (
+            match List.find_opt (fun (w, _) -> w = v) lens with
+            | Some (_, body) ->
+                (* A [let]-bound loop applied: it completes with its
+                   loop-exit value, so it carries exactly what the loop
+                   exits carry. A loop already on the current chain
+                   re-enters without completing. *)
+                if List.mem v busy then true
+                else
+                  splice_covers (v :: busy) env fns lens false carried body
+            | None -> VarSet.mem v fns))
+    | TLet (x, e, body) ->
+        let lens' =
+          match strip_located_term e with
+          | TApp (f, [ lam ]) -> (
+              match
+                (strip_located_term f, strip_located_term lam)
+              with
+              | TValue (VBuiltin "fix"), TApp (g, [ varg; inner ])
+                when is_lambda_head g -> (
+                  match strip_located_term varg with
+                  | TVar _ -> (x, inner) :: lens
+                  | _ -> lens)
+              | _ -> lens)
+          | _ -> lens
+        in
+        splice_covers busy env fns lens false false e
+        || splice_covers busy env fns lens' repl carried body
+    | TLetCont (k, _, c, a) ->
+        let env' = (k, (c, repl, carried)) :: env in
+        splice_covers busy env' fns lens repl carried c
+        && splice_covers busy env' fns lens false carried a
+    | TIf (_, th, el) ->
+        splice_covers busy env fns lens repl carried th
+        && splice_covers busy env fns lens repl carried el
+    | TApp (f, args) -> (
+        match (strip_located_term f, args) with
+        | TValue (VBuiltin "fix"), [ lam ] -> (
+            match strip_located_term lam with
+            | TApp (g, [ varg; inner ]) when is_lambda_head g -> (
+                match strip_located_term varg with
+                | TVar v ->
+                    splice_covers busy env (VarSet.add v fns) lens false
+                      carried inner
+                | _ -> splice_covers busy env fns lens false carried lam)
+            | _ -> splice_covers busy env fns lens false carried lam)
+        | _ ->
+            splice_covers busy env fns lens false carried f
+            || List.exists (splice_covers busy env fns lens false carried)
+                 args)
+    | TContApp (k, _) -> covers_join busy env fns lens k
+    | TPrimApp (_, _, k) -> covers_join busy env fns lens k
+    | THalt _ | TError _ -> true
+    | _ -> false
+  and covers_join busy env fns lens k =
+    match List.find_opt (fun (j, _) -> j = k) env with
+    | None -> false
+    | Some (_, (body, repl_def, carried_def)) ->
+        (* A transfer runs the join body next; the body carries the hole
+           exactly when it did at its definition site (resolution
+           threads the hole into every join body independently of the
+           jump sites). A join body already on the current transfer
+           chain loops back without completing: an infinite transfer
+           cycle never falls through, so it needs no hole. *)
+        if List.mem k busy then true
+        else splice_covers (k :: busy) env fns lens repl_def carried_def body
+  in
   let rec res_tail bound t hole site =
     match t with
     | TLocated (loc, t) -> TLocated (loc, res_tail bound t hole (Some loc))
@@ -11205,27 +11291,64 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                     TLetCont (f.spec.kname, f.spec.results, h, s1)
                   else s1
                 in
-                (* Lane 86 r19 (safety net, review r17 B2): the hole is
+                (* Lane 86 r21 (structural net, review r19 B2): the hole is
                    the caller rest, so it must run where the paste
-                   completes. A paste with no terminal unit and no
-                   shared return application offers no continuation
-                   slot; descending with the hole then drops it on the
-                   floor whenever the paste holds no nested marker to
-                   embed it — the resolved tree ends in a unit stub in
-                   place of the rest of the program (the r11 shape: a
-                   loop arm resolves with no hole). Refuse with a
-                   located error at the read that caused it instead of
-                   emitting the wrong value. Placed holes (terminal
-                   units), rebound return continuations, nested markers
-                   (which embed the hole, recursively netted), and
-                   transfer-ending pastes (whose rest is dead) keep
-                   today's behavior; a unit hole (program end) has
-                   nothing to run. *)
+                   completes. The splice is exempt only if EVERY
+                   completion path of the pasted body carries the hole
+                   ([splice_covers]): a placed hole at every
+                   continuation-reachable terminal unit, a rebound
+                   shared return continuation, a nested marker on every
+                   path (their own splices are netted recursively during
+                   resolution), or a path that provably never falls
+                   through (halt/error, or an infinite transfer cycle).
+                   EXIT PERFORM / EXIT PERFORM CYCLE transfers fall
+                   through to the join and never exempt by themselves;
+                   a [TLetCont] needs every path through both sides.
+                   Otherwise refuse with a located error at the read
+                   that caused it instead of emitting the wrong value
+                   (the r11 shape: a loop arm resolves with no hole; the
+                   r19 existence tests let nine such pastes through as
+                   unit stubs at budget 0). A unit hole (program end)
+                   has nothing to run. Test-only override
+                   [CABOL_DEBUG_STRUCT_NET=0] restores the r19 existence
+                   tests for the mutation check. *)
+                let legacy_net_ok () =
+                  (* Test-only override for the r21 mutation check:
+                     [CABOL_DEBUG_STRUCT_NET=0] restores the r19
+                     existence tests ([no_hole]/[hole_used]/transfer
+                     presence). Never set in normal builds. *)
+                  match Sys.getenv_opt "CABOL_DEBUG_STRUCT_NET" with
+                  | Some "0" ->
+                      let rec has_transfer t =
+                        match strip_located_term t with
+                        | TContApp _ -> true
+                        | TLet (_, e, body) ->
+                            has_transfer e || has_transfer body
+                        | TLetCont (_, _, c, a) ->
+                            has_transfer c || has_transfer a
+                        | TIf (c, th, el) ->
+                            has_transfer c || has_transfer th
+                            || has_transfer el
+                        | TApp (f, args) ->
+                            has_transfer f
+                            || List.exists has_transfer args
+                        | TPrimApp (_, args, _) ->
+                            List.exists has_transfer args
+                        | TSelect (e, _) -> has_transfer e
+                        | THalt t -> has_transfer t
+                        | _ -> false
+                      in
+                      no_hole || hole_used s1 || has_transfer s1
+                  | _ -> false
+                in
                 (match strip_located_term h with
                  | TValue VUnit -> ()
-                 | _ when no_hole || rebinds -> ()
-                 | _ when hole_used s1 -> ()
-                 | _ when has_transfer s1 -> ()
+                 | _ when rebinds -> ()
+                 | _
+                   when
+                     splice_covers [] [] VarSet.empty [] true true s'
+                     || legacy_net_ok () ->
+                     ()
                  | _ ->
                      let unsupplied =
                        List.filter
