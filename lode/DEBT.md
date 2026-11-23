@@ -4086,6 +4086,37 @@ Probes: `T/namecase/review-r14/probes/b2x-plain-read.cbl` (b0 refuses,
 default compiles), `b2-search-all-exact.cbl` (both routes compile),
 `b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
 
+Lane 86 r21 (review r19 B2) makes the safety net structural
+(`splice_covers`, `src/cps/transform_perform.ml`; the r19
+`has_transfer` existence test is deleted): a splice is exempt only if
+every completion path of the pasted body carries the caller-rest hole
+(a placed hole at every continuation-reachable terminal unit, a rebound
+shared return continuation, a nested marker on every path, or a path
+that provably never falls through); EXIT PERFORM / EXIT PERFORM CYCLE
+transfers fall through to the join and never exempt by themselves; a
+`TLetCont` needs every path through both sides. What ships: the nine
+B2 pastes refuse located on the shared route at b0 and b0O1 with the
+existing wording (`[CBL-84] K is read in the shared-route splice of
+paragraph S, whose body ends with no continuation for the rest of the
+program; the shared route cannot thread the caller rest past it.`,
+exact cells `r21-b2-*` in
+`test/reg_CBL86b_pasted_loop_writes.ml`): z02 21:52, z30 25:52, z31
+21:52, z32 21:52, n10 22:31 (b0/b0O1 were `(con unit ())`), z04 21:15,
+z13 22:17, z33 21:15, n14 21:15 (b0 was `(con unit ())`; b0O1 was lane
+69's located `[BE-CPS-WF]` J-read refusal at 22:48/23:48/24:48).
+def/O1/O0 keep the COBOL value on all nine (1313/11231123/12311231/
+1312313123/1313/123123/123123/123123/123123). Recorded, no code change
+(controller rulings on review r19 nonblocking items): N1 — the wider
+x27-like class refuses located `[CBL-84]` at b0/b0O1 where main gives
+the value, accepted under the r19 x27 ruling (a located refusal on the
+debug budget route, never a wrong value): z05, z06, z07, z10, z11, z17,
+z18, z20, n06 (def values 12371237/71237123/111111/123123/123123/
+123123123123/3333/12331233/12371237) and s15, s16, s18 (def values
+33/33/333). N2 — y02, y02b, y02c, y15, z19 stay in the decided rule-2
+class (located `[BE-CPS-WF]` refusal, unchanged since r17); the y02b
+(21:35) / z19 (19:52) span difference (read span instead of loop
+header) is recorded, not fixed.
+
 ### DEBT-NAMECASE-R15-TAKE-TEXT-PREEMPTION: r11 take guard's [CBL-84] text pre-empts lane 69's [BE-CPS-WF] text on loop-take refusals (open, diagnostics tier, recorded lane 86 r19 for review r15 N4)
 
 On 8 decision cells (`q1_c7_i{TAU,TAV}{1,3}_{cyc,pcyc}`) and the
