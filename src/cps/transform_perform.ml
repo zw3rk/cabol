@@ -4801,9 +4801,18 @@ let collect_search_stepped_indices ctx stmts =
         (Cabol_common.Ast.PerformThru { from_para; to_para }) ->
         List.fold_left collect_named acc
           (thru_range_names para_names from_para to_para)
-    | Cabol_common.Ast.AddStmt { not_on_size_error; _ }
-    | Cabol_common.Ast.SubtractStmt { not_on_size_error; _ }
-    | Cabol_common.Ast.ComputeStmt { not_on_size_error; _ } -> (
+    | Cabol_common.Ast.AddStmt { on_size_error; not_on_size_error; _ }
+    | Cabol_common.Ast.SubtractStmt { on_size_error; not_on_size_error; _ }
+    | Cabol_common.Ast.ComputeStmt { on_size_error; not_on_size_error; _ } -> (
+        (* Lane 86 r24 (review r22 B3): the ON SIZE ERROR body lowers
+           too (the size branch runs it on overflow), so a SEARCH in
+           it steps an index the enclosing loop must thread — exactly
+           like the NOT body. *)
+        let acc =
+          match on_size_error with
+          | Some stmts -> List.fold_left collect acc stmts
+          | None -> acc
+        in
         match not_on_size_error with
         | Some stmts -> List.fold_left collect acc stmts
         | None -> acc)
