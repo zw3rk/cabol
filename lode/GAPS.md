@@ -1,3 +1,42 @@
+## 2026-11-24 AdaBasic lane 99 r20 — r18 REVISE close-out (txid slot contract)
+
+**OPEN (recorded lane 99 r20, branch `family/adabasic-residuals-20261116`).**
+Review r18 (Claude Opus) found no wrong compile on the r18 txid rule —
+the nominal `TxId` type stops every non-`TxId` operand — but the shipped
+contract text advertised origins that do not exist. Controller ruling for
+the mechanism question: narrow the docs to what ships (no mechanism
+change); `ABA-49`, `examples/adabasic/README.md`, `USAGE.md` and the code
+comments now state exactly which routes give `ABAS-E2317`.
+
+- Recorded gap: `PARAMETER AS TxId` reaches no txid slot. `CONTEXT`
+  (needed for any `Ctx` read) and `PARAMETER` are mutually exclusive
+  (`ABAS-E2101`), so a script parameter is unreachable by construction.
+  Real compiler output (exit 1, no artifact; `check`, `compile` and `-O1`
+  agree): `p_param_eq.abas:6:1: error: [ABAS-LOWER] [ABAS-CTX-CORE]
+  CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH
+  REDEEMER`, `p_param_eq_ws.abas:5:1: error: [ABAS-E2101] CONTEXT and
+  PARAMETER are mutually exclusive in a validator`,
+  `p_param_auth_mw.abas:5:1: error: [ABAS-E2101] CONTEXT and PARAMETER
+  are mutually exclusive in a validator`, `p_param_auth_bare.abas:3:1:
+  error: [ABAS-E2402] checked validator purpose has no supported AdaBasic
+  lowering`.
+- Recorded gap: `SELECT CASE` on a `TxId` scrutinee takes no `CASE`
+  label value. A `CASE "<64hex>"` label is the located `ABAS-E2210`
+  refusal (`k_select_case_lit.abas:6:1: error: [ABAS-E2210] string
+  literals are diagnostic text, not a typed expression`); a `TxId`
+  `CONST` is not visible as a `CASE` label either
+  (`k_select_case_const.abas:7:6: error: [ABAS-E2204] undefined name
+  "T"`). Located refusals, no wrong compile; no mechanism change this
+  round.
+- Disclosure (ADDENDUM 13(7), ledger-impossible shapes): the shared
+  spent-reference check tests kinds only (`TxOutRef` Constr tag 0 and
+  two fields) but not the `TxId` value: 31-byte, 33-byte and empty ids,
+  and a negative index, all accept on every checked row
+  (`DEBT-ABAS-SPENT-REF-SHAPE`, now decided: no runtime check — a
+  ledger-issued reference always carries a 32-byte txid and a
+  non-negative index, so the shape is ledger-impossible, consistent with
+  the decoding-strictness decision).
+
 ## 2026-11-23 AdaBasic lane 99 r19 — ADDENDUM 12(5)(6) cost/parity ruling; older-route code deleted
 
 **OPEN (recorded lane 99 r19, branch `family/adabasic-residuals-20261116`).**

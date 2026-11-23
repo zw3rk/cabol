@@ -1640,7 +1640,7 @@ Claim -O1 ceilings re-pinned per the files' convention (pretty
 Cancel pins unchanged); whole test/adabasic green; parity-audit exit
 0.
 
-### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
+### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked — DECIDED, no runtime check)
 
 Fable r1 review N4 (pre-existing, shared builder, not this lane): the
 lane-96 item-2b `with_spent_ref_checked` intent (recorded on every
@@ -1651,10 +1651,13 @@ index, all accept at default and -O1 on every checked row
 (review-r1 q1-head.json `ref-id-long33` / `ref-id-short31` /
 `ref-id-empty` / `ref-idx-neg` cells). Pinned as the intended boundary
 in `test_eq_spent_ref.ml` (`test_fixture_accepts_well_formed`: "accepts
-a short id", "accepts a negative index"). If ruling 18's "well-formed
-reference" is meant to include the 32-byte id, the fix belongs in the
-shared `PP.Txoutref` set / `Basic_spent_ref` builder — not in this
-lane (lane l98 r2 item (d)).
+a short id", "accepts a negative index"). DECIDED per ADDENDUM 13(7)
+(user decision 2026-11-23, initial release; recorded lane 99 r20):
+ledger-impossible shapes get no runtime check — a ledger-issued
+reference always carries a 32-byte txid and a non-negative index — and
+the shape is disclosed in `lode/GAPS.md` (2026-11-24 r20 entry) instead,
+consistent with the decoding-strictness decision. Closed as a work item;
+the disclosure is the deliverable.
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 

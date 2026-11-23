@@ -571,10 +571,13 @@ older route's `PASC-E2502`).
   `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
   views and their positions"); every other position is a located
   check-time refusal on `check` and `compile` alike. The `TxId` slot
-  rule (only a 64-hex literal, a `TxId`-typed declared constant or
-  script parameter, or a ledger-context value; anything else
-  compile-time-known is `ABAS-E2317`) is documented in
-  `examples/adabasic/README.md` ("``TxId`` slot rule").
+  rule (only a 64-hex literal, a `TxId`-typed declared constant, or a
+  ledger-context value; `ABAS-E2317` fires only where the slot operand
+  resolves to compile-time-known bytes — known bytes through a
+  pass-through helper parameter or a `DIM` keep the nominal-`TxId`-type
+  refusals `ABAS-E2206` / `E2228` / `E2245`; no `PARAMETER AS TxId`
+  reaches a slot) is documented in `examples/adabasic/README.md`
+  ("``TxId`` slot rule").
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
