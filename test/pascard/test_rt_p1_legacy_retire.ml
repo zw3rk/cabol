@@ -1,19 +1,18 @@
-(* RT-P1 (2026-09-12 defect campaign) — dedicated legacy-surface retirement
-   diagnostic.
+(* RT-P1 (2026-09-12 defect campaign) — legacy-surface retirement.
 
    Legacy line-oriented PROGRAM sources (the retired W6-era surface:
    `program <Name>` without the current `;`/params/const headers, or
    `begin` directly after the header) used to die inside the canonical v2
    parser as a generic [PASC-P5-E010] "expected ';'" / "expected params".
-   The route owner now refuses them up front with
-   [PASC-CLI-LEGACY-RETIRE] naming the migration path (contrast AdaBasic's
-   ABAS-CLI-LEGACY-RETIRE).
+   Lane 88 r22 (ADDENDUM 12(3)(7)): the product route refuses every
+   non-locked source up front with the single [PASC-SURFACE-RETIRED]
+   naming the locked forward form — legacy, canonical and script-record
+   shapes all fold into the one refusal, no artifact.
 
    Tests (test law +/−/R), through the public [Pascard] facade:
    + rt_p1_pos_legacy_gets_retire_diagnostic — legacy sources get the
-     retirement diagnostic with migration guidance. Retirement disarmed
-     (lane 88 r10): the current-route controls (canonical +
-     script-record) compile with an artifact and no error.
+     retirement diagnostic naming the locked form; the older-route
+     controls (canonical + script-record) retire the same way.
    − rt_p1_neg_no_generic_e010_for_legacy — no legacy-class source reports
      the generic [PASC-P5-E010] anymore.
    R reg_RT_P1_expected_semicolon_gone — the review's captured refusal
@@ -25,7 +24,7 @@
      the 15 retired v1 fixture files themselves (every legacy-classified
      file under test/pascard/fixtures except require_chain.pascard,
      which the L31 fence already reads) are pinned as expected
-     [PASC-CLI-LEGACY-RETIRE] refusals, so the kept evidence is
+     [PASC-SURFACE-RETIRED] refusals, so the kept evidence is
      exercised. *)
 
 open OUnit2
@@ -34,7 +33,7 @@ module Diag = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module P = Cabol_pascard.Pascard
 
-let retire_code = "PASC-CLI-LEGACY-RETIRE"
+let retire_code = "PASC-SURFACE-RETIRED"
 
 (* The captured legacy refusal class: `program <Name>` + params/require
    lines without the current `;`-terminated headers. *)
@@ -83,20 +82,23 @@ begin
   accept
 end.|}
 
-(* Retirement disarmed (lane 88 r10) control: [src] is an older-route
-   program. It must compile through [P.compile_source] with an artifact
-   and no error. *)
-let assert_surface_admits ~label src =
+(* Lane 88 r22 control: [src] is an older-route program. It must refuse
+   through [P.compile_source] with exactly the single located retirement
+   diagnostic and no artifact. *)
+let assert_surface_retires ~label src =
   let outcome = P.compile_source src in
   (match outcome.Compile.artifacts with
-  | None ->
-      assert_failure
-        (label ^ ": admitted source must compile, got: "
-        ^ String.concat "; "
-            (List.map Diag.to_string outcome.Compile.diagnostics))
-  | Some _ -> ());
-  assert_bool (label ^ ": reports no error")
-    (not (Diag.has_error outcome.Compile.diagnostics))
+  | None -> ()
+  | Some _ -> assert_failure (label ^ ": retired source must not compile"));
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code (List.hd errors).Diag.code
 
 let test_rt_p1_pos_legacy_gets_retire_diagnostic _ =
   List.iter
@@ -119,7 +121,7 @@ let test_rt_p1_pos_legacy_gets_retire_diagnostic _ =
       with
       | None -> assert_failure (label ^ ": retire diagnostic missing")
       | Some d ->
-          assert_bool (label ^ ": names the migration path")
+          assert_bool (label ^ ": names the locked forward form")
             (let msg = d.Diag.message in
              let contains sub =
                let n = String.length sub and len = String.length msg in
@@ -130,17 +132,17 @@ let test_rt_p1_pos_legacy_gets_retire_diagnostic _ =
                in
                go 0
              in
-             contains "migrate" && contains "examples/pascard/legacy");
+             contains "locked surface"
+             && contains "examples/pascard/README.md");
           (* Located at the program header (line 1), not EOF. *)
           (match d.Diag.primary with
           | Some loc -> assert_equal ~msg:(label ^ ": primary line") 1 loc.Diag.line_start
           | None -> assert_failure (label ^ ": retire diagnostic unlocated"))))
     legacy_sources;
-  (* Retirement disarmed (lane 88 r10): the older-route controls
-     compile at the product route — the legacy retirement above is a
-     separate W6-era surface and still refuses. *)
-  assert_surface_admits ~label:"canonical control" canonical_source;
-  assert_surface_admits ~label:"script-record control" script_record_source
+  (* Lane 88 r22: the older-route controls retire at the product route
+     with the same single diagnostic as the legacy sources above. *)
+  assert_surface_retires ~label:"canonical control" canonical_source;
+  assert_surface_retires ~label:"script-record control" script_record_source
 
 let test_rt_p1_neg_no_generic_e010_for_legacy _ =
   List.iter
