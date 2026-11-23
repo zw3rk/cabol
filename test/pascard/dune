@@ -1278,3 +1278,14 @@
     %{dep:../../examples/family/contracts/FC01-vesting/pascard/port.pascard}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; R1 always-accept warning PASC-W001 (lane 88 r24, ADDENDUM 13(6)).
+; Dedicated stanza so the focused executable runs sequentially.
+(test
+ (name test_ep_r1_warning)
+ (modules test_ep_r1_warning)
+ (libraries cabol.pascard cabol.common cabol.backend ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+    (run %{test}))))
