@@ -133,13 +133,14 @@ type binding_kind =
   | Const
   | Loop_variable
 
-(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule): the
-   compile-time provenance of a bound value, for the allow-list gate at
-   every txid comparison slot. Only [Known_bytes]/[Known_key] mark a value
-   the slot must refuse with ABAS-E2317; every other origin is either an
-   allowed txid origin (gated 64-hex const, txid param, ledger read) or a
-   dynamic value the existing diagnostics keep. The lowering ignores this
-   field. *)
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE: the compile-time provenance of a
+   bound value for the txid slot gate. Only [Known_bytes]/[Known_key]
+   mark a value the slot refuses with ABAS-E2317; every other origin is
+   either an allowed txid origin (gated 64-hex const, ledger read, or a
+   value already typed TxId) or a dynamic value the existing diagnostics
+   keep (a helper parameter is always dynamic; a DIM assignment never
+   updates the origin). The lowering ignores this field. *)
 type binding_origin =
   | Origin_dynamic
   | Origin_known_bytes of int
@@ -164,9 +165,11 @@ type function_signature = {
   parameters : function_parameter list;
   return_type : typ;
   span : Syntax.span;
-  (* Lane 99 r18: the compile-time provenance of the RETURN value, so a
-     known byte literal laundered through a helper still reaches the
-     txid slot gate (ABAS-E2317). The lowering ignores this field. *)
+  (* Lane 99 r18, narrowed lane 99 r20: the compile-time provenance
+     of the RETURN value, so a known byte literal a helper RETURNS
+     still reaches the txid slot gate (ABAS-E2317). A value merely
+     passed through a helper PARAMETER is dynamic and keeps the
+     nominal-TxId-type refusals. The lowering ignores this field. *)
   return_origin : binding_origin;
 }
 

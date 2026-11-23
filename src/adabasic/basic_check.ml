@@ -109,15 +109,19 @@ let purpose = function
 type environment = Basic_core.binding String_map.t
 type function_environment = Basic_core.function_signature String_map.t
 
-(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule): the
-   compile-time provenance of a source expression, for the allow-list
-   gate at every txid comparison slot. Only [Known_bytes]/[Known_key]
-   mark a value the slot must refuse with ABAS-E2317; every other
-   origin is either an allowed txid origin (gated 64-hex const, txid
-   param, ledger read) or a dynamic value the existing diagnostics
-   keep. Names resolve through LET/CONST aliases; calls resolve to the
-   callee's recorded return origin (functions see only their params,
-   so a bare name in a helper body is dynamic). *)
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE: the compile-time provenance of a
+   source expression for the txid slot gate. Only [Known_bytes]/
+   [Known_key] mark a value the slot refuses with ABAS-E2317; every
+   other origin is either an allowed txid origin (gated 64-hex const,
+   ledger read, or a value already typed TxId) or a dynamic value the
+   existing diagnostics keep. A helper parameter is always dynamic, so
+   known bytes passed through a pass-through helper parameter, or stored
+   through a DIM assignment (which never updates the origin), keep the
+   nominal-TxId-type refusals (ABAS-E2206 / E2228 / E2245). Names resolve
+   through LET/CONST aliases; calls resolve to the callee's recorded
+   return origin (functions see only their params, so a bare name in a
+   helper body is dynamic). *)
 let rec txid_origin_of_source environment functions
     (source : Syntax_ast.expr) =
   match source.node with

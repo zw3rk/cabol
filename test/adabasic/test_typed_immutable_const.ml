@@ -345,8 +345,7 @@ let test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes _ =
       assert_equal
         "Authority holds 64 known bytes, not a decoded 32-byte TxId; a \
          txid slot takes a 64-hex literal (32 bytes), a declared TxId \
-         constant or script parameter, or a value read from the ledger \
-         context"
+         constant, or a value read from the ledger context"
         diagnostic.message
   | _ ->
       assert_failure

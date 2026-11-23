@@ -1,12 +1,18 @@
-(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule): every txid
-   comparison on the AdaBasic forward surface — the script's own TxOutRef
-   txid ([Ctx.Script.Ref.Id]) and the authority/spent-ref txid
-   ([TRANSACTION_AUTHORITY_SPENT]) — accepts only a 64-hex literal
-   (decoded to 32 bytes), a txid-typed declared constant or script
-   parameter, or a value read from the ledger context. Any other
-   compile-time-known byte value is the located ABAS-E2317 refusal.
-   There is no TxId membership slot ([IN] is PaymentKeyHash-only) and no
-   spent-inputs list read on the forward surface.
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE (controller ruling: docs, no mechanism
+   change): every txid comparison on the AdaBasic forward surface — the
+   script's own TxOutRef txid ([Ctx.Script.Ref.Id]) and the
+   authority/spent-ref txid ([TRANSACTION_AUTHORITY_SPENT]) — accepts
+   only a 64-hex literal (decoded to 32 bytes), a txid-typed declared
+   constant, or a value read from the ledger context. A txid-typed
+   script parameter is NOT accepted (CONTEXT and PARAMETER are mutually
+   exclusive, ABAS-E2101: no PARAMETER AS TxId reaches a slot). ABAS-E2317
+   fires only where the slot operand resolves to compile-time-known
+   bytes; known bytes through a pass-through helper parameter or a DIM
+   keep the nominal-TxId-type refusals (ABAS-E2206 / E2228 / E2245).
+   There is no TxId membership slot ([IN] is PaymentKeyHash-only), no
+   spent-inputs list read on the forward surface, and no CASE label
+   value on a TxId scrutinee (ABAS-E2210).
 
    Value-level evidence through the real compiler: exact codes, messages
    and spans at default and -O1, accept/reject rows on concrete
@@ -377,6 +383,202 @@ let test_unchanged_diagnostics _ =
        "REQUIRE Check(Ctx.Redeemer, T)")
 
 (* ------------------------------------------------------------------ *)
+(* Lane 99 r20 (r18 REVISE B1): PARAMETER AS TxId reaches no slot.    *)
+(* Each cell is a reviewer probe pinned verbatim (exact code + span   *)
+(* at default and -O1). A Ctx read needs CONTEXT, and CONTEXT and     *)
+(* PARAMETER are mutually exclusive (ABAS-E2101), so origin (ii)      *)
+(* parameter is unreachable by construction.                          *)
+
+let probe_source lines = String.concat "\n" (lines @ [ "" ])
+
+let test_parameter_gap _ =
+  (* Without a WITH block the CONTEXT body itself is refused first. *)
+  assert_code_and_span ~label:"param-eq" ~filename:"param-eq.abas"
+    ~code:"ABAS-LOWER" ~line:6 ~column:1
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx"; "PARAMETER P AS TxId";
+         "REQUIRE Ctx.Script.Ref.Id = P"; "ACCEPT"; "END VALIDATOR";
+         "END CONTRACT" ]);
+  (* CONTEXT + PARAMETER: mutually exclusive. *)
+  assert_code_and_span ~label:"param-eq-ws" ~filename:"param-eq-ws.abas"
+    ~code:"ABAS-E2101" ~line:5 ~column:1
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "VALIDATOR Main SPENDING"; "CONTEXT Ctx AS SCRIPTCONTEXT";
+         "PARAMETER P AS TxId"; "WITH Ctx.SCRIPT AS SPENDING";
+         "REQUIRE Ctx.Script.Ref.Id = P"; "ACCEPT"; "END WITH";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  assert_message_contains ~label:"param-exclusivity"
+    ~filename:"param-eq-ws.abas"
+    ~needle:"CONTEXT and PARAMETER are mutually exclusive"
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "VALIDATOR Main SPENDING"; "CONTEXT Ctx AS SCRIPTCONTEXT";
+         "PARAMETER P AS TxId"; "WITH Ctx.SCRIPT AS SPENDING";
+         "REQUIRE Ctx.Script.Ref.Id = P"; "ACCEPT"; "END WITH";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  assert_code_and_span ~label:"param-auth-mw"
+    ~filename:"param-auth-mw.abas" ~code:"ABAS-E2101" ~line:5 ~column:1
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "VALIDATOR Main MINTING"; "CONTEXT Ctx AS SCRIPTCONTEXT";
+         "PARAMETER P AS TxId"; "WITH Ctx.SCRIPT AS MINTING";
+         "REQUIRE TRANSACTION_AUTHORITY_SPENT(P, 0)";
+         "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "ACCEPT"; "END WITH";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  (* Bare PARAMETER with no CONTEXT: no supported lowering. *)
+  assert_code_and_span ~label:"param-auth-bare"
+    ~filename:"param-auth-bare.abas" ~code:"ABAS-E2402" ~line:3 ~column:1
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "VALIDATOR Main MINTING"; "PARAMETER P AS TxId";
+         "REQUIRE TRANSACTION_AUTHORITY_SPENT(P, 0)";
+         "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ])
+
+(* ------------------------------------------------------------------ *)
+(* Lane 99 r20 (r18 REVISE B2): shipped type errors. Known bytes that *)
+(* reach a txid slot only through a pass-through helper parameter or  *)
+(* a DIM assignment keep the nominal-TxId-type refusals, because the  *)
+(* TxId type stops every non-TxId operand. Each cell is a reviewer    *)
+(* probe pinned verbatim (exact code + span at default and -O1):      *)
+(* located refusals either way, never a wrong compile. ABAS-E2317     *)
+(* fires only where the operand resolves to compile-time-known bytes. *)
+
+let test_shipped_type_errors _ =
+  (* Known bytes through a pass-through helper parameter (equality). *)
+  assert_code_and_span ~label:"funid-bs" ~filename:"k-funid-bs.abas"
+    ~code:"ABAS-E2206" ~line:8 ~column:9
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION IdB(X AS ByteString) AS ByteString"; "RETURN X";
+         "END FUNCTION"; "VALIDATOR Main"; "SPENDING CONTEXT Ctx";
+         "REQUIRE Ctx.Script.Ref.Id = IdB(\"abc123\")"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  assert_code_and_span ~label:"funid-bs-let" ~filename:"k-funid-bs-let.abas"
+    ~code:"ABAS-E2206" ~line:9 ~column:9
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION IdB(X AS ByteString) AS ByteString"; "RETURN X";
+         "END FUNCTION"; "VALIDATOR Main"; "SPENDING CONTEXT Ctx";
+         "LET U = IdB(\"abc123\")"; "REQUIRE Ctx.Script.Ref.Id = U";
+         "ACCEPT"; "END VALIDATOR"; "END CONTRACT" ]);
+  assert_code_and_span ~label:"funid-bs-const"
+    ~filename:"k-funid-bs-const.abas" ~code:"ABAS-E2206" ~line:10
+    ~column:9
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION IdB(X AS ByteString) AS ByteString"; "RETURN X";
+         "END FUNCTION"; "VALIDATOR Main"; "SPENDING CONTEXT Ctx";
+         "CONST R = \"abc123\""; "LET U = IdB(R)";
+         "REQUIRE Ctx.Script.Ref.Id = U"; "ACCEPT"; "END VALIDATOR";
+         "END CONTRACT" ]);
+  (* A 28-byte key through a pass-through helper parameter. *)
+  assert_code_and_span ~label:"funid-key" ~filename:"k-funid-key.abas"
+    ~code:"ABAS-E2206" ~line:8 ~column:9
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION IdK(X AS PaymentKeyHash) AS PaymentKeyHash"; "RETURN X";
+         "END FUNCTION"; "VALIDATOR Main"; "SPENDING CONTEXT Ctx";
+         "REQUIRE Ctx.Script.Ref.Id = IdK(PaymentKeyHash(\"" ^ key_hex
+         ^ "\"))"; "ACCEPT"; "END VALIDATOR"; "END CONTRACT" ]);
+  (* Known bytes through a pass-through helper parameter (authority). *)
+  assert_code_and_span ~label:"auth-funid-bs"
+    ~filename:"k-auth-funid-bs.abas" ~code:"ABAS-E2245" ~line:7 ~column:37
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION IdB(X AS ByteString) AS ByteString"; "RETURN X";
+         "END FUNCTION"; "VALIDATOR Main MINTING";
+         "REQUIRE TRANSACTION_AUTHORITY_SPENT(IdB(\"abc123\"), 0)";
+         "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  (* Known bytes through a pass-through helper parameter (call arg). *)
+  assert_code_and_span ~label:"funarg-idb" ~filename:"k-funarg-idb.abas"
+    ~code:"ABAS-E2228" ~line:11 ~column:32
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION IsT(X AS TxId, Y AS TxId) AS Boolean"; "RETURN X = Y";
+         "END FUNCTION";
+         "FUNCTION IdB(X AS ByteString) AS ByteString"; "RETURN X";
+         "END FUNCTION"; "VALIDATOR Main"; "SPENDING CONTEXT Ctx";
+         "REQUIRE IsT(Ctx.Script.Ref.Id, IdB(\"abc123\"))"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  (* Known bytes stored through a DIM assignment (equality). *)
+  assert_code_and_span ~label:"dim-assign-bs"
+    ~filename:"k-dim-assign-bs.abas" ~code:"ABAS-E2206" ~line:7 ~column:9
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx"; "DIM D AS ByteString"; "D = \"abc123\"";
+         "REQUIRE Ctx.Script.Ref.Id = D"; "ACCEPT"; "END VALIDATOR";
+         "END CONTRACT" ]);
+  assert_code_and_span ~label:"dim-assign-bs-const"
+    ~filename:"k-dim-assign-bs-const.abas" ~code:"ABAS-E2206" ~line:8
+    ~column:9
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx"; "CONST R = \"abc123\"";
+         "DIM D AS ByteString"; "D = R"; "REQUIRE Ctx.Script.Ref.Id = D";
+         "ACCEPT"; "END VALIDATOR"; "END CONTRACT" ]);
+  (* Known bytes compared against a TxId parameter inside a helper. *)
+  assert_code_and_span ~label:"funbody-bsparam64"
+    ~filename:"k-funbody-bsparam64.abas" ~code:"ABAS-E2206" ~line:4
+    ~column:8
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION Mine(X AS TxId, Y AS ByteString) AS Boolean";
+         "RETURN X = Y"; "END FUNCTION"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx";
+         "REQUIRE Mine(Ctx.Script.Ref.Id, \"" ^ String.make 64 'a'
+         ^ "\")"; "ACCEPT"; "END VALIDATOR"; "END CONTRACT" ]);
+  (* Authority slot inside a helper body over a ByteString parameter. *)
+  assert_code_and_span ~label:"auth-funbody-bsparam"
+    ~filename:"k-auth-funbody-bsparam.abas" ~code:"ABAS-E2245" ~line:4
+    ~column:36
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3";
+         "FUNCTION AuthB(X AS ByteString) AS Boolean";
+         "RETURN TRANSACTION_AUTHORITY_SPENT(X, 0)"; "END FUNCTION";
+         "VALIDATOR Main MINTING"; "REQUIRE AuthB(\"abc123\")";
+         "REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ])
+
+(* ------------------------------------------------------------------ *)
+(* Lane 99 r20 (r18 REVISE N1): SELECT CASE on a TxId scrutinee takes *)
+(* no CASE label value. Each cell is a reviewer probe pinned verbatim *)
+(* (exact code + span at default and -O1). Located refusals, never a *)
+(* wrong compile. *)
+
+let test_select_case_gap _ =
+  assert_code_and_span ~label:"select-case-lit"
+    ~filename:"k-select-case-lit.abas" ~code:"ABAS-E2210" ~line:6 ~column:1
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx"; "SELECT CASE Ctx.Script.Ref.Id";
+         "CASE \"" ^ String.make 64 'a' ^ "\""; "REQUIRE 1 = 1";
+         "CASE ELSE"; "REQUIRE 1 = 1"; "END SELECT"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  assert_message_contains ~label:"select-case-lit-msg"
+    ~filename:"k-select-case-lit.abas"
+    ~needle:"string literals are diagnostic text"
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx"; "SELECT CASE Ctx.Script.Ref.Id";
+         "CASE \"" ^ String.make 64 'a' ^ "\""; "REQUIRE 1 = 1";
+         "CASE ELSE"; "REQUIRE 1 = 1"; "END SELECT"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ]);
+  (* A TxId CONST is not visible as a CASE label either. *)
+  assert_code_and_span ~label:"select-case-const"
+    ~filename:"k-select-case-const.abas" ~code:"ABAS-E2204" ~line:7
+    ~column:6
+    (probe_source
+       [ "CONTRACT Probe"; "TARGET Cardano.PlutusV3"; "VALIDATOR Main";
+         "SPENDING CONTEXT Ctx"; "CONST T AS TxId = \"" ^ hex_a ^ "\"";
+         "SELECT CASE Ctx.Script.Ref.Id"; "CASE T"; "REQUIRE 1 = 1";
+         "CASE ELSE"; "REQUIRE 1 = 1"; "END SELECT"; "ACCEPT";
+         "END VALIDATOR"; "END CONTRACT" ])
+
+(* ------------------------------------------------------------------ *)
 (* Value proofs: the 64-hex literal denotes the decoded 32 bytes      *)
 
 let spending_ctx ~tx_id =
@@ -580,6 +782,9 @@ let suite =
          "messages-and-spans" >:: test_messages_and_spans;
          "allowed-routes" >:: test_allowed_routes;
          "helper-known-bytes" >:: test_helper_known_bytes;
+         "parameter-gap" >:: test_parameter_gap;
+         "shipped-type-errors" >:: test_shipped_type_errors;
+         "select-case-gap" >:: test_select_case_gap;
          "no-membership-slot" >:: test_no_membership_slot;
          "unchanged-diagnostics" >:: test_unchanged_diagnostics;
          "refid-values" >:: test_refid_values;

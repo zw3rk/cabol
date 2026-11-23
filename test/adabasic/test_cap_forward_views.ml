@@ -432,9 +432,9 @@ let test_ref_id_forward_refused _ =
   (* Lane 89 r3: the forward Ref.Id view is TxId-typed (the 32-byte spent
      transaction id), so the PaymentKeyHash positions are located
      refusals: ABAS-E2207 for membership, ABAS-E2317 for the 28-byte key
-     literal in the equality slot (lane 99 r18 family txid rule). The
-     older narrowing route keeps comparing REF.ID raw bytes (see
-     test_ref_id_view above and test_eq_spent_ref). *)
+     literal in the equality slot (lane 99 r18 family txid rule, narrowed
+     lane 99 r20: E2317 fires only where the operand resolves to
+     compile-time-known bytes). *)
   assert_check_code "ref-id-in-signers" ~filename:"fwd-ref.abas"
     fwd_ref_source "ABAS-E2207";
   assert_check_code "ref-id-eq-key" ~filename:"fwd-ref-eq.abas"

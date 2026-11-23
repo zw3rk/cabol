@@ -37,17 +37,26 @@ let transaction_redeemer_message_type = "ABAS-E2243"
 let transaction_authority_spent_arity = "ABAS-E2244"
 let transaction_authority_spent_txid_type = "ABAS-E2245"
 let transaction_authority_spent_index_type = "ABAS-E2246"
-(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule): every txid
-   comparison or membership accepts only a 64-hex literal (decoded to
-   32 bytes), a txid-typed declared constant or script parameter, or a
-   value read from the ledger context. Any other compile-time-known
-   byte value is this located refusal. Wording modelled on Karda's
-   KARD-E2823. Shared with basic_check.ml, which gates the equality
-   slot, TxId call arguments and TxId RETURNs. *)
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE (controller ruling: docs, no mechanism
+   change): every txid comparison accepts only a 64-hex literal (decoded
+   to 32 bytes), a txid-typed declared constant, or a value read from
+   the ledger context. A declared script parameter is NOT accepted:
+   CONTEXT and PARAMETER are mutually exclusive (ABAS-E2101), so no
+   PARAMETER AS TxId reaches a txid slot (recorded gap, lode/GAPS.md).
+   ABAS-E2317 fires only for operands whose checked form resolves to
+   compile-time-known bytes of disallowed origin (direct literals, names
+   bound to known bytes, helper calls returning known bytes, known-byte
+   call arguments into TxId parameters). Known bytes that reach the slot
+   only through a pass-through helper parameter or a DIM assignment keep
+   the nominal-TxId-type refusals (ABAS-E2206 / E2228 / E2245): a helper
+   parameter is dynamic and Assign does not update the origin. Wording
+   modelled on Karda's KARD-E2823. Shared with basic_check.ml, which
+   gates the equality slot, TxId call arguments and TxId RETURNs. *)
 let txid_slot_code = "ABAS-E2317"
 let txid_slot_suffix =
   "a txid slot takes a 64-hex literal (32 bytes), a declared TxId \
-   constant or script parameter, or a value read from the ledger context"
+   constant, or a value read from the ledger context"
 let txid_slot_literal_message hex =
   if String.length hex <> 64 then
     Printf.sprintf

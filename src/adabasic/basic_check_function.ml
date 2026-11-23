@@ -14,12 +14,15 @@ let error_at span code message = Error { code; message; span }
 let parse_type resolver (name : Syntax_ast.type_name) =
   Basic_type_check.resolve_ordinary_type resolver name
 
-(* Lane 99 r18 (ADDENDUM 12(8)): the compile-time provenance of each
-   FUNCTION's RETURN value, so a known byte literal laundered through a
-   helper still reaches the txid slot gate. Computed from RETURN sources
-   alone (no checking): a literal is known, a name in a helper body can
-   only be a parameter (dynamic), a call resolves to the callee's origin
-   (a cycle, refused later as recursive, resolves dynamic here). *)
+(* Lane 99 r18 (ADDENDUM 12(8)), narrowed lane 99 r20: the
+   compile-time provenance of each FUNCTION's RETURN value, so a known
+   byte literal a helper RETURNS still reaches the txid slot gate
+   (ABAS-E2317). Computed from RETURN sources alone (no checking): a
+   literal is known, a name in a helper body can only be a parameter
+   (dynamic, so bytes passed through a parameter keep the
+   nominal-TxId-type refusals ABAS-E2206 / E2228 / E2245), a call
+   resolves to the callee's origin (a cycle, refused later as
+   recursive, resolves dynamic here). *)
 let compute_return_origins
     (declarations : Syntax_ast.function_declaration list) =
   let returns =
