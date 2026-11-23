@@ -84,9 +84,9 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* FAM-1 retirement DISARMED (Fable r9 BL-1): the older route compiles
-   again. [assert_refuses] pins precise refusals; value assertions run
-   the older artifacts on fixtures. *)
+(* Lane 88 r22: the older-route spellings below retire — the product
+   route reports the single located retirement diagnostic and no
+   artifact. Value assertions run on the locked twins. *)
 
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
@@ -562,76 +562,81 @@ let test_minting_plus_hashlock_composes _ =
   reject compiled "spending context is not a minting residual"
     (spending_ctx ~redeemer_bytes:secret_preimage ())
 
-(* FAM-1 retirement DISARMED (Fable r9 BL-1): the older-route spellings
-   compile again. Value-level assertions restored on the older route:
-   admission + accept/reject verdicts on fixtures, precise refusals
-   (PASC-E2330 purpose mismatch, PASC-P5-E022 unsupported teaching
-   lowering) where the older route refuses. *)
-let assert_refuses ~label ~code src =
-  let errors = error_diagnostics (compile src) in
-  assert_bool
-    (label ^ " must error: " ^ diagnostics_text
-       (compile src).Cabol_backend.Compile.diagnostics)
-    (errors <> []);
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]")
-    (List.exists (fun (d : Diag.t) -> String.equal d.Diag.code code) errors)
+(* Lane 88 r22: [out] is the product-route outcome of an older-route
+   program. It must carry exactly the single located retirement
+   diagnostic and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
+
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let check_retired ~label out =
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
+
+let assert_retired ~label src = check_retired ~label (compile src)
+
+let assert_retired_opt ~label opt src =
+  let out =
+    match opt with
+    | None -> compile src
+    | Some level ->
+        Cabol_pascard.Pascard.compile_source_with ~requested_optimization:level
+          src
+  in
+  check_retired ~label out
 
 let test_older_certifying_retired _ =
-  let compiled =
-    compile_ok "older purpose certifying"
-      (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
-  in
-  accept compiled "older certifying accepts its purpose"
-    (context_of_purpose Purpose.Certifying);
-  reject compiled "older certifying rejects spending"
-    (context_of_purpose Purpose.Spending)
+  assert_retired ~label:"older purpose certifying"
+    (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
 
 let test_older_proposing_retired _ =
-  let compiled =
-    compile_ok "older purpose proposing"
-      (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
-  in
-  accept compiled "older proposing accepts its purpose"
-    (context_of_purpose Purpose.Proposing);
-  reject compiled "older proposing rejects spending"
-    (context_of_purpose Purpose.Spending)
+  assert_retired ~label:"older purpose proposing"
+    (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
 
 let test_older_minting_retired _ =
-  let compiled = compile_ok "older minting" retired_minting_source in
-  accept compiled "older minting accepts a single mint"
-    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ());
-  reject compiled "older minting rejects an empty mint"
-    (minting_data ~entries:[] ());
-  reject compiled "older minting rejects a spending context"
-    (spending_data ())
+  assert_retired ~label:"older minting" retired_minting_source
 
 let test_older_sha256_retired _ =
-  let compiled = compile_ok "older sha256" retired_sha256_source in
-  accept compiled "older sha256 accepts the secret preimage"
-    (spending_ctx ~redeemer_bytes:secret_preimage ());
-  reject compiled "older sha256 rejects another preimage"
-    (spending_ctx ~redeemer_bytes:"other" ());
-  reject compiled "older sha256 rejects an empty preimage"
-    (spending_ctx ~redeemer_bytes:"" ())
+  assert_retired ~label:"older sha256" retired_sha256_source
 
 let test_older_spending_mint_retired _ =
-  assert_refuses ~label:"older spending mint" ~code:"PASC-E2330"
-    retired_spending_mint_source
+  assert_retired ~label:"older spending mint" retired_spending_mint_source
 
 let test_older_purpose_spending_mint_retired _ =
-  assert_refuses ~label:"older mint under spending" ~code:"PASC-E2330"
+  assert_retired ~label:"older mint under spending"
     retired_purpose_spending_mint_source
 
 let test_older_extra_ghost_retired _ =
-  assert_refuses ~label:"older extra ghost" ~code:"PASC-P5-E022"
-    retired_extra_ghost_source
+  assert_retired ~label:"older extra ghost" retired_extra_ghost_source
 
-(* MintLock twin battery (lane 88 r10): verdict agreement between the
-   older minting+hashlock program and the locked Minting-cast twin on
-   minting fixtures, at default and -O1, old/off/on all three. Cost caps
-   (twin-9 convention: old vs ledger-OFF twin) HOLD at both levels;
-   ledger-ON figures reported alongside. *)
+(* MintLock twin battery (Lane 88 r22): the older minting+hashlock
+   program retires (pinned at default and -O1); the locked
+   Minting-cast twin keeps the verdict rows on minting fixtures, at
+   default and -O1, ledger-OFF and ledger-ON. Cost figures are
+   reported alongside; the old-vs-twin caps are gone with the older
+   route. *)
 let mintlock_off_policy () =
   match Cabol_common.Check_policy.add_unchecked
     Cabol_common.Check_policy.empty_cli "ledger-context" with
@@ -658,17 +663,15 @@ let test_mintlock_twin_battery _ =
       ("spending-ctx", spending_ctx ~redeemer_bytes:secret_preimage (), false);
     ]
   in
-  (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
-     purpose/arity rows on the mint accept shape. The older Minting
-     route rejects a mistagged or resized TxInfo (audit); the checked
-     twin's TxInfo stage agrees, while ledger-off degrades the stage
-     and the mint/sha walks accept the resized shapes (a non-Constr
-     TxInfo faults the degraded unwrap). The Minting cast gates
-     ScriptInfo on every artifact (the tag gate stays under
-     ledger-context off; the Minting payload read rejects an extra
-     field and faults a missing field even there). Each row:
-     (name, older-accepts, twin-off-accepts, twin-on-accepts,
-     context). *)
+  (* Lane 88 r22 (BL-1/B2, r12 rows kept): TxInfo envelope and
+     ScriptInfo purpose/arity rows on the mint accept shape. The locked
+     twin's checked TxInfo stage rejects a mistagged or resized TxInfo,
+     while ledger-off degrades the stage and the mint/sha walks accept
+     the resized shapes (a non-Constr TxInfo faults the degraded
+     unwrap). The Minting cast gates ScriptInfo on every artifact (the
+     tag gate stays under ledger-context off; the Minting payload read
+     rejects an extra field and faults a missing field even there).
+     Each row: (name, twin-off-accepts, twin-on-accepts, context). *)
   let txinfo_fields ctx =
     match ctx with
     | U.Constr (_, U.Constr (_, fields) :: _) -> fields
@@ -700,20 +703,22 @@ let test_mintlock_twin_battery _ =
   let si tag fs = with_si (U.Constr (Z.of_int tag, fs)) accept_ctx in
   let party28 = U.B (Bytes.make 28 'q') in
   let cred28 = U.Constr (Z.zero, [ party28 ]) in
+  (* Lane 88 r22: the older-accepts column is gone with the older
+     route (every row rejected there; the retirement pin above covers
+     it). Each row: (name, twin-off-accepts, twin-on-accepts,
+     context). *)
   let tx_rows =
     [
-      ("txinfo-tag1", false, true, false, tx 1 tfields);
-      ("txinfo-arity15", false, true, false, tx 0 (drop_last tfields));
-      ("txinfo-arity17", false, true, false, tx 0 (tfields @ [ U.I Z.zero ]));
+      ("txinfo-tag1", true, false, tx 1 tfields);
+      ("txinfo-arity15", true, false, tx 0 (drop_last tfields));
+      ("txinfo-arity17", true, false, tx 0 (tfields @ [ U.I Z.zero ]));
       ( "txinfo-int",
         false,
         false,
-        false,
         with_txinfo (U.I (Z.of_int 7)) accept_ctx );
-      ("si-spending", false, false, false, si 1 [ party28 ]);
-      ("si-rewarding", false, false, false, si 2 [ cred28 ]);
+      ("si-spending", false, false, si 1 [ party28 ]);
+      ("si-rewarding", false, false, si 2 [ cred28 ]);
       ( "si-certifying",
-        false,
         false,
         false,
         si 3
@@ -724,14 +729,12 @@ let test_mintlock_twin_battery _ =
       ( "si-voting",
         false,
         false,
-        false,
         si 4
           [
             U.Constr
               (Z.one, [ U.B (Bytes.make 28 'p'); U.Constr (Z.zero, []) ]);
           ] );
       ( "si-proposing",
-        false,
         false,
         false,
         si 5
@@ -742,15 +745,12 @@ let test_mintlock_twin_battery _ =
       ( "si-arity-plus1",
         false,
         false,
-        false,
         si 0 (sfields @ [ U.I Z.zero ]) );
       ( "si-arity-minus1",
         false,
         false,
-        false,
         si 0 (drop_last sfields) );
       ( "si-int",
-        false,
         false,
         false,
         with_si (U.I (Z.of_int 7)) accept_ctx );
@@ -786,12 +786,9 @@ let test_mintlock_twin_battery _ =
     | Cost.Uncosted reason -> assert_failure (what ^ ": uncosted: " ^ reason)
   in
   let run_level ~label opt =
-    (* Cap convention (twin-9): old vs ledger-OFF twin; the ledger-ON
-       twin runs the verdict rows (extra envelope checks) but never the
-       cap. *)
-    let old_arts =
-      compile_with opt None retired_minting_plus_hashlock_source
-    in
+    (* Lane 88 r22: the older route is gone, so only the locked twin
+       runs the verdict rows (ledger-OFF and ledger-ON); costs are
+       reported alongside with no cap comparison. *)
     let off_arts =
       compile_with opt
         (Some (mintlock_off_policy ()))
@@ -819,12 +816,11 @@ let test_mintlock_twin_battery _ =
               assert_failure
                 (label ^ "/" ^ what ^ "/" ^ name ^ " non-unit success")
         in
-        check "old" old_arts;
         check "twin-off" off_arts;
         check "twin-on" on_arts)
       rows;
     List.iter
-      (fun (name, ctx, old_wants, off_wants, on_wants) ->
+      (fun (name, ctx, off_wants, on_wants) ->
         let check_side what wants arts =
           match Eval.evaluate_validator_with_data arts ctx with
           | Eval.Success (Eval.VConst U.Unit) ->
@@ -842,63 +838,29 @@ let test_mintlock_twin_battery _ =
               assert_failure
                 (label ^ "/" ^ what ^ "/" ^ name ^ " non-unit success")
         in
-        check_side "old" old_wants old_arts;
         check_side "twin-off" off_wants off_arts;
         check_side "twin-on" on_wants on_arts)
       (List.map
-         (fun (name, old_a, off_a, on_a, ctx) -> (name, ctx, old_a, off_a, on_a))
+         (fun (name, off_a, on_a, ctx) -> (name, ctx, off_a, on_a))
          tx_rows);
-    let old_cpu, old_mem = cost_of ~what:("old/" ^ label) old_arts in
     let off_cpu, off_mem = cost_of ~what:("twin-off/" ^ label) off_arts in
     let on_cpu, on_mem = cost_of ~what:("twin-on/" ^ label) on_arts in
     Printf.printf
-      "mintlock-twin cost %s accept: old=%d/%d off=%d/%d on=%d/%d\n%!" label
-      old_cpu old_mem off_cpu off_mem on_cpu on_mem;
-    (old_cpu, old_mem, off_cpu, off_mem)
+      "mintlock-twin cost %s accept: off=%d/%d on=%d/%d\n%!" label
+      off_cpu off_mem on_cpu on_mem
   in
-  let default_old_cpu, default_old_mem, default_twin_cpu, default_twin_mem =
-    run_level ~label:"default" None
-  in
-  let old_cpu, old_mem, twin_cpu, twin_mem =
-    run_level ~label:"-O1" (Some Opt.O1)
-  in
-  (* Default cap HOLDS (ADDENDUM 6(1) MAIN baseline: 12798367/48504).
-     The session-8 OPEN was a measurement artifact: that campaign cost
-     the ledger-ON twin (on=~9.9M/39k, still under old but closer);
-     the cap convention compares ledger-OFF (twin-9), which holds
-     with ~30% margin. *)
-  assert_bool
-    (Printf.sprintf "mintlock default: twin CPU %d <= old CPU %d"
-       default_twin_cpu default_old_cpu)
-    (default_twin_cpu <= default_old_cpu);
-  assert_bool
-    (Printf.sprintf "mintlock default: twin mem %d <= old mem %d"
-       default_twin_mem default_old_mem)
-    (default_twin_mem <= default_old_mem);
-  (* -O1 cap HOLDS (ADDENDUM 6(1) MAIN baseline: 30745569/118100). *)
-  assert_bool
-    (Printf.sprintf "mintlock -O1: twin CPU %d <= old CPU %d" twin_cpu old_cpu)
-    (twin_cpu <= old_cpu);
-  assert_bool
-    (Printf.sprintf "mintlock -O1: twin mem %d <= old mem %d" twin_mem old_mem)
-    (twin_mem <= old_mem)
+  (* Lane 88 r22: the older MintLock source retires at both levels;
+     the locked twin keeps the verdict rows below. *)
+  assert_retired_opt ~label:"old/default" None
+    retired_minting_plus_hashlock_source;
+  assert_retired_opt ~label:"old/-O1" (Some Opt.O1)
+    retired_minting_plus_hashlock_source;
+  run_level ~label:"default" None;
+  run_level ~label:"-O1" (Some Opt.O1)
 
 let test_older_minting_plus_hashlock_retired _ =
-  let compiled =
-    compile_ok "older minting + hashlock" retired_minting_plus_hashlock_source
-  in
-  accept compiled "older minting + hashlock accepts"
-    (minting_data
-       ~entries:[ (policy, [ ("tok", 1) ]) ]
-       ~redeemer_bytes:(Some secret_preimage) ());
-  reject compiled "older minting + hashlock rejects a wrong preimage"
-    (minting_data
-       ~entries:[ (policy, [ ("tok", 1) ]) ]
-       ~redeemer_bytes:(Some "other") ());
-  reject compiled "older minting + hashlock rejects an empty mint"
-    (minting_data ~entries:[] ~redeemer_bytes:(Some secret_preimage) ());
-  reject compiled "older minting + hashlock rejects a spending context"
-    (spending_ctx ~redeemer_bytes:secret_preimage ())
+  assert_retired ~label:"older minting + hashlock"
+    retired_minting_plus_hashlock_source
 
 let suite =
   "gen10-context-purpose"

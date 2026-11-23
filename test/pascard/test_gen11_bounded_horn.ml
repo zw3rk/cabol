@@ -1,5 +1,5 @@
-(* GEN-11 — helper + Sha256 in one program (FAM-1 retirement, lane 88
-   r9; no Horn, no FC06 catalog).
+(* GEN-11 — helper + Sha256 in one program (Lane 88 r22; no Horn,
+   no FC06 catalog).
 
    A locked [procedure] holding the Sha256 leg plus main-body requires
    compose enrolled legs; either the helper inlines an enrolled sha256
@@ -291,14 +291,17 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* FAM-1 retirement pin (lane 88 r9): [src] is an older-route program.
-   It must fail at the product route with located 1:1
-   [PASC-SURFACE-RETIRED] and produce no artifact. *)
-(* Retirement disarmed (lane 88 r10): [assert_retired] is retired
-   with it — the helper pins keep value cells; the extra ghost keeps
-   a precise E022 refusal. *)
+(* Lane 88 r22: [src] is an older-route program. It must refuse at the
+   product route with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
 
-let assert_precise ~label ~code ~line ~col src =
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_retired ~label src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -307,21 +310,20 @@ let assert_precise ~label ~code ~line ~col src =
       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  let matching =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code code)
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (matching <> []);
-  let d = List.hd matching in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
   (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
 
 let spending_ctx ?(signatories = [ pkh_ben ]) ?(validity_lower = 0)
     ?(outputs = [ (pkh_ben, 40) ]) ?(redeemer_bytes = "") () =
@@ -547,79 +549,27 @@ let test_recursive_helper_fail_closes _ =
   assert_fail_closed ~label:"recursive call Check inside procedure Check"
     ~must_codes:[ "PASC-EP-E014" ] recursive_helper_source
 
-(* Retirement disarmed: the older helper spellings admit on the live
-   older route and keep the verdicts; the extra-ghost mix has no
-   teaching lowerer (precise E022). *)
+(* Lane 88 r22: the older helper spellings retire with located 1:1
+   PASC-SURFACE-RETIRED and no artifact. *)
 let test_older_helper_sha256_retired _ =
-  let compiled =
-    compile_ok "older helper + Sha256" retired_helper_sha256_source
-  in
-  assert_equal ~msg:"older helper + Sha256 residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "older secret preimage accepts"
-    (spending_ctx ~redeemer_bytes:secret_preimage ());
-  reject compiled "older other bytes reject"
-    (spending_ctx ~redeemer_bytes:"other" ());
-  reject compiled "older empty redeemer rejects"
-    (spending_ctx ~redeemer_bytes:"" ())
+  assert_retired ~label:"older helper + Sha256" retired_helper_sha256_source
 
 let test_older_signed_by_plus_sha256_retired _ =
-  let compiled =
-    compile_ok "older SignedBy helper + Sha256"
-      retired_signed_by_plus_sha256_source
-  in
-  assert_equal ~msg:"older SignedBy helper + Sha256 residual mode"
-    (Some Arts.Residual) compiled.Arts.residual_mode;
-  let data ~signatories ~redeemer_bytes =
-    spending_ctx ~signatories ~outputs:[ (owner_pkh, 40) ] ~redeemer_bytes ()
-  in
-  accept compiled "older secret + Owner"
-    (data ~signatories:[ owner_pkh ] ~redeemer_bytes:secret_preimage);
-  reject compiled "older secret + wrong signer"
-    (data ~signatories:[ pkh_ben ] ~redeemer_bytes:secret_preimage);
-  reject compiled "older wrong bytes + Owner"
-    (data ~signatories:[ owner_pkh ] ~redeemer_bytes:"other")
+  assert_retired ~label:"older SignedBy helper + Sha256"
+    retired_signed_by_plus_sha256_source
 
 let test_older_single_helper_retired _ =
-  let compiled =
-    compile_ok "older single helper" retired_single_helper_source
-  in
-  assert_equal ~msg:"older single helper residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  let data ~signatories =
-    spending_data ~signatories ~outputs:[ (owner_pkh, 40) ] ()
-  in
-  accept compiled "older Owner signer" (data ~signatories:[ owner_pkh ]);
-  reject compiled "older wrong signer" (data ~signatories:[ pkh_ben ]);
-  reject compiled "older missing signer" (data ~signatories:[])
+  assert_retired ~label:"older single helper" retired_single_helper_source
 
 let test_older_minting_plus_hashlock_retired _ =
-  let compiled =
-    compile_ok "older minting + hashlock" retired_minting_plus_hashlock_source
-  in
-  assert_equal ~msg:"older minting + hashlock residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "older exactly one token and secret preimage"
-    (minting_data
-       ~entries:[ (policy, [ ("tok", 1) ]) ]
-       ~redeemer_bytes:(Some secret_preimage) ());
-  reject compiled "older matching mint, wrong preimage"
-    (minting_data
-       ~entries:[ (policy, [ ("tok", 1) ]) ]
-       ~redeemer_bytes:(Some "other") ());
-  reject compiled "older empty mint, secret preimage"
-    (minting_data ~entries:[] ~redeemer_bytes:(Some secret_preimage) ());
-  reject compiled "older spending context is not a minting residual"
-    (spending_ctx ~redeemer_bytes:secret_preimage ())
+  assert_retired ~label:"older minting + hashlock"
+    retired_minting_plus_hashlock_source
 
 let test_older_extra_ghost_retired _ =
-  assert_fail_closed ~label:"older extra ghost" ~must_codes:[ "PASC-P5-E022" ]
-    retired_extra_ghost_source
+  assert_retired ~label:"older extra ghost" retired_extra_ghost_source
 
 let test_older_recursive_retired _ =
-  (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
-  assert_precise ~label:"older recursive helper" ~code:"PASC-E2405" ~line:7
-    ~col:8 retired_recursive_source
+  assert_retired ~label:"older recursive helper" retired_recursive_source
 
 let suite =
   "gen11-bounded-horn"
@@ -636,14 +586,14 @@ let suite =
          >:: test_extra_ghost_composes;
          "self-call inside the same routine fail-closes"
          >:: test_recursive_helper_fail_closes;
-         "older helper Sha256 values" >:: test_older_helper_sha256_retired;
-         "older SignedBy helper + Sha256 values"
+         "older helper Sha256 retired" >:: test_older_helper_sha256_retired;
+         "older SignedBy helper + Sha256 retired"
          >:: test_older_signed_by_plus_sha256_retired;
-         "older single helper values" >:: test_older_single_helper_retired;
-         "older minting + hashlock values"
+         "older single helper retired" >:: test_older_single_helper_retired;
+         "older minting + hashlock retired"
          >:: test_older_minting_plus_hashlock_retired;
-         "older extra ghost refused" >:: test_older_extra_ghost_retired;
-         "older recursive helper refused" >:: test_older_recursive_retired;
+         "older extra ghost retired" >:: test_older_extra_ghost_retired;
+         "older recursive helper retired" >:: test_older_recursive_retired;
        ]
 
 let () = run_test_tt_main suite

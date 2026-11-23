@@ -1,5 +1,5 @@
 (* GEN-3 — user aliases (integer consts) and N-arm Constr dispatch
-   (retirement disarmed, lane 88 r10).
+   (Lane 88 r22).
 
    Three SignedBy+accept arms dispatch on locked constructor tags
    0/1/2. Integer deadlines are [PosixTime] consts on the locked surface
@@ -9,11 +9,11 @@
    default ([else]) arm has no locked spelling — unmatched tags reject
    by dispatch. A third arm carrying MintsExactlyOne compiles on the
    locked surface (under its Minting cast) and rejects at runtime on a
-   spending context; the older route refuses that composition at
-   compile time (PASC-P5-E022).
+   spending context.
 
-   The older-route spellings compile on the live older route with the
-   same verdicts (pinned by the [test_older_*_values] cells). *)
+   The older-route spellings are retired: they fail at the product
+   route with located 1:1 [PASC-SURFACE-RETIRED] and no artifact
+   (pinned by the [test_older_*] cells). *)
 
 open OUnit2
 
@@ -371,14 +371,17 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* Retirement disarmed (lane 88 r10): the older route is live, so
-   [assert_retired] is retired with it. Older-route programs that
-   compile get admission + verdict cells; the third-arm mint mix gets a
-   precise PASC-P5-E022 refusal, as before the retirement. *)
+(* Lane 88 r22: [src] is an older-route program. It must refuse at the
+   product route with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
 
-(* r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostic (code + line + col) — never retired. *)
-let assert_precise ~label ~code ~line ~col src =
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_retired ~label src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -387,23 +390,20 @@ let assert_precise ~label ~code ~line ~col src =
       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  let matching =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code code)
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (matching <> []);
-  List.iter
-    (fun (d : Diag.t) ->
-      match d.Diag.primary with
-      | None -> assert_failure (label ^ ": no primary location")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
-          assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
-    matching
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
 
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
 
@@ -544,95 +544,36 @@ let test_unsupported_third_arm_rejects_at_runtime _ =
   reject compiled "Wait + wait signer, empty mint"
     (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ])
 
-(* Older-route Go/Stop/Wait (retirement disarmed): admission + the
-   full dispatch matrix — matching tag and signer accept; other tags,
-   signers, and non-constructor redeemers reject. A default ([else])
-   arm has no locked spelling — unmatched tags reject by dispatch. *)
+(* Lane 88 r22: the older-route Go/Stop/Wait spelling retires with
+   located 1:1 PASC-SURFACE-RETIRED and no artifact. *)
 let test_older_go_stop_wait_values _ =
-  let compiled =
-    compile_ok "older Go/Stop/Wait SignedBy+accept" retired_go_stop_wait_source
-  in
-  assert_equal ~msg:"older Go/Stop/Wait residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  assert_bool "older Go/Stop/Wait produced UPLC"
-    (String.length compiled.Arts.uplc_text > 0);
-  accept compiled "Go + ben"
-    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_ben ]);
-  reject compiled "Go + cust"
-    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_cust ]);
-  reject compiled "Go + wait"
-    (ctx ~redeemer:go_redeemer ~signatories:[ pkh_wait ]);
-  accept compiled "Stop + cust"
-    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_cust ]);
-  reject compiled "Stop + ben"
-    (ctx ~redeemer:stop_redeemer ~signatories:[ pkh_ben ]);
-  accept compiled "Wait + wait"
-    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_wait ]);
-  reject compiled "Wait + ben"
-    (ctx ~redeemer:wait_redeemer ~signatories:[ pkh_ben ]);
-  reject compiled "unknown Constr 3"
-    (ctx ~redeemer:(data_constr 3 []) ~signatories:[ pkh_ben ]);
-  reject compiled "int redeemer is not a constructor"
-    (ctx ~redeemer:(U.I Z.zero) ~signatories:[ pkh_ben ])
+  assert_retired ~label:"older Go/Stop/Wait" retired_go_stop_wait_source
 
-(* Older-route third arm carrying MintsExactlyOne: the older route
-   refuses the mix at compile time (PASC-P5-E022), as before the
-   retirement; the locked twin compiles under its Minting cast and
-   rejects a spending context at runtime. *)
+(* Lane 88 r22: the older-route third arm carrying MintsExactlyOne
+   retires with the route; the locked twin compiles under its Minting
+   cast and rejects a spending context at runtime. *)
 let test_older_unsupported_third_arm_refuses _ =
-  assert_precise ~label:"older unsupported third arm" ~code:"PASC-P5-E022"
-    ~line:19 ~col:5 retired_unsupported_third_arm_source
+  assert_retired ~label:"older unsupported third arm"
+    retired_unsupported_third_arm_source
 
 let test_older_default_arm_retired _ =
-  (* r10 item 4: the default arm never parsed (E020) → precise. *)
-  assert_precise ~label:"older default case arm" ~code:"PASC-P5-E020"
-    ~line:21 ~col:3 retired_default_arm_source
+  assert_retired ~label:"older default case arm" retired_default_arm_source
 
-(* Older-route Floor const (retirement disarmed): admission + the
-   validity matrix — the owner accepts at or after the floor and
-   rejects before it; wrong and missing signers reject. *)
+(* Lane 88 r22: the older-route Floor const spelling retires. *)
 let test_older_floor_const_values _ =
-  let compiled =
-    compile_ok "older Floor PosixTime const + Owner PKH"
-      retired_floor_const_source
-  in
-  assert_equal ~msg:"older Floor residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  let data ~signatories ~validity_lower =
-    spending_data ~signatories ~validity_lower ~outputs:[ (owner_pkh, 40) ] ()
-  in
-  accept compiled "Owner + validity_lower = 1000"
-    (data ~signatories:[ owner_pkh ] ~validity_lower:1000);
-  accept compiled "Owner + validity_lower = 1001"
-    (data ~signatories:[ owner_pkh ] ~validity_lower:1001);
-  reject compiled "Owner + validity_lower = 999"
-    (data ~signatories:[ owner_pkh ] ~validity_lower:999);
-  reject compiled "wrong signer at time 1000"
-    (data ~signatories:[ pkh_ben ] ~validity_lower:1000);
-  reject compiled "missing signer at time 1000"
-    (data ~signatories:[] ~validity_lower:1000)
+  assert_retired ~label:"older Floor const" retired_floor_const_source
 
-(* Older-route two-arm vault record: admission, mirroring the locked
-   twin (which likewise pins compiles + UPLC and keeps verdicts on the
-   record arms). *)
+(* Lane 88 r22: the older-route two-arm vault record retires. *)
 let test_older_vault_record_values _ =
-  let compiled =
-    compile_ok "older two-arm vault record" retired_vault_record_source
-  in
-  assert_equal ~msg:"older vault-record residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  assert_bool "older vault-record produced UPLC"
-    (String.length compiled.Arts.uplc_text > 0)
+  assert_retired ~label:"older two-arm vault record"
+    retired_vault_record_source
 
 let test_older_unknown_const_retired _ =
-  (* r10 item 4: parses nowhere (unknown const) → precise E005. *)
-  assert_precise ~label:"older unknown const" ~code:"PASC-P5-E005" ~line:6
-    ~col:44 retired_unknown_const_source
+  assert_retired ~label:"older unknown const" retired_unknown_const_source
 
 let test_older_floor_as_signer_retired _ =
-  (* r10 item 4: parses nowhere (integer in key slot) → precise E005. *)
-  assert_precise ~label:"older Floor as signer" ~code:"PASC-P5-E005" ~line:5
-    ~col:31 retired_integer_const_as_signer_source
+  assert_retired ~label:"older Floor as signer"
+    retired_integer_const_as_signer_source
 
 let suite =
   "gen3-aliases-control"
@@ -648,13 +589,13 @@ let suite =
          >:: test_integer_const_used_as_signer_fail_closes;
          "MintsExactlyOne third arm rejects at runtime on spending"
          >:: test_unsupported_third_arm_rejects_at_runtime;
-         "older Go/Stop/Wait values" >:: test_older_go_stop_wait_values;
-         "older unsupported third arm refuses"
+         "older Go/Stop/Wait retired" >:: test_older_go_stop_wait_values;
+         "older unsupported third arm retired"
          >:: test_older_unsupported_third_arm_refuses;
          "older default case arm retired (no locked else)"
          >:: test_older_default_arm_retired;
-         "older Floor const values" >:: test_older_floor_const_values;
-         "older vault record values" >:: test_older_vault_record_values;
+         "older Floor const retired" >:: test_older_floor_const_values;
+         "older vault record retired" >:: test_older_vault_record_values;
          "older unknown const retired" >:: test_older_unknown_const_retired;
          "older Floor as signer retired"
          >:: test_older_floor_as_signer_retired ]

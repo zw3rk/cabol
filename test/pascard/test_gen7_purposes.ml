@@ -1,18 +1,17 @@
 (* GEN-7 — remaining Plutus V3 purposes as purpose-gated accept
-   (retirement disarmed, lane 88 r10).
+   (Lane 88 r22).
 
    A locked cast of the matching ScriptInfo variant plus [accept]
    compiles on the public [Pascard.compile_source] path. Residual
    purpose matches the source: matching ScriptInfo accepts; Spending
    (and every other purpose) rejects. No FC00 / always catalog names.
    GEN-5 minting + MintsExactlyOne still compiles. Default spending +
-   mint primitive compiles under the locked SpendingScript gate but
-   rejects at runtime (fail closed); the older route refuses it at
-   compile time (PASC-E2330).
+   mint primitive compiles under the locked MintingScript gate but
+   rejects at runtime (fail closed).
 
-   The older-route [purpose <kw>] + accept spellings compile on the
-   live older route with the same accept/reject verdicts (pinned by
-   the [test_older_*_values] cells). *)
+   The older-route [purpose <kw>] spellings are retired: they fail at
+   the product route with located 1:1 [PASC-SURFACE-RETIRED] and no
+   artifact (pinned by the [test_older_*] cells). *)
 
 open OUnit2
 
@@ -50,11 +49,17 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* Retirement disarmed (lane 88 r10): the older route is live, so
-   [assert_retired] is retired with it. Older-route programs that compile
-   get admission + verdict cells; programs the older route refuses get a
-   precise refusal cell naming the diagnostic. *)
-let assert_refuses ~label ~code src =
+(* Lane 88 r22: [src] is an older-route program. It must refuse at the
+   product route with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
+
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_retired ~label src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -63,12 +68,20 @@ let assert_refuses ~label ~code src =
       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (List.exists
-       (fun (d : Diag.t) -> String.equal d.Diag.code code)
-       errors)
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
 
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
@@ -347,63 +360,31 @@ let test_spending_mints_exactly_one_fail_closes _ =
   accept compiled "single mint on minting context"
     (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ())
 
-(* Older-route purpose accept: admission + the same purpose matrix as
-   the locked twin (accept the declared purpose, reject the rest). *)
-let assert_older_purpose_values ~label ~purpose_kw src selected =
-  let compiled = compile_ok ("older purpose " ^ purpose_kw) src in
-  assert_equal ~msg:(label ^ " residual mode") (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  assert_bool (label ^ " produced UPLC")
-    (String.length compiled.Arts.uplc_text > 0);
-  assert_purpose_matrix ~label compiled selected
-
-(* Older-route purpose accept (retirement disarmed): admission + the
-   purpose matrix — the declared purpose accepts, every other purpose
-   rejects, matching the locked twin. *)
+(* Lane 88 r22: the older-route purpose accept spellings retire with
+   located 1:1 PASC-SURFACE-RETIRED and no artifact. *)
 let test_older_certifying_values _ =
-  assert_older_purpose_values ~label:"older purpose certifying"
-    ~purpose_kw:"certifying"
+  assert_retired ~label:"older purpose certifying"
     (retired_purpose_source ~name:"AnyCert" ~purpose:"certifying")
-    Purpose.Certifying
 
 let test_older_rewarding_values _ =
-  assert_older_purpose_values ~label:"older purpose rewarding"
-    ~purpose_kw:"rewarding"
+  assert_retired ~label:"older purpose rewarding"
     (retired_purpose_source ~name:"AnyReward" ~purpose:"rewarding")
-    Purpose.Rewarding
 
 let test_older_voting_values _ =
-  assert_older_purpose_values ~label:"older purpose voting"
-    ~purpose_kw:"voting"
+  assert_retired ~label:"older purpose voting"
     (retired_purpose_source ~name:"AnyVote" ~purpose:"voting")
-    Purpose.Voting
 
 let test_older_proposing_values _ =
-  assert_older_purpose_values ~label:"older purpose proposing"
-    ~purpose_kw:"proposing"
+  assert_retired ~label:"older purpose proposing"
     (retired_purpose_source ~name:"AnyPropose" ~purpose:"proposing")
-    Purpose.Proposing
 
-(* Older-route purpose minting + MintsExactlyOne: admission + verdicts
-   mirroring the locked twin (single mint accepts, empty mint and a
-   spending context reject). *)
+(* Lane 88 r22: the older-route purpose minting retires. *)
 let test_older_minting_values _ =
-  let compiled =
-    compile_ok "older purpose minting + MintsExactlyOne"
-      retired_minting_source
-  in
-  assert_equal ~msg:"older minting residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "exactly one token of this policy"
-    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ());
-  reject compiled "empty mint" (minting_data ~entries:[] ());
-  reject compiled "spending context is not a minting residual" (spending_data ())
+  assert_retired ~label:"older purpose minting" retired_minting_source
 
-(* Older-route default spending + MintsExactlyOne: the older route
-   refuses at compile time (PASC-E2330), as before the retirement. *)
+(* Lane 88 r22: the older-route default spending mint mix retires. *)
 let test_older_spending_mint_refuses _ =
-  assert_refuses ~label:"older spending mint" ~code:"PASC-E2330"
-    retired_spending_mint_source
+  assert_retired ~label:"older spending mint" retired_spending_mint_source
 
 let suite =
   "gen7-purposes"
@@ -420,12 +401,12 @@ let suite =
          >:: test_gen5_minting_still_compiles;
          "locked spending + MintsExactlyOne rejects at runtime"
          >:: test_spending_mints_exactly_one_fail_closes;
-         "older purpose certifying values" >:: test_older_certifying_values;
-         "older purpose rewarding values" >:: test_older_rewarding_values;
-         "older purpose voting values" >:: test_older_voting_values;
-         "older purpose proposing values" >:: test_older_proposing_values;
-         "older minting values" >:: test_older_minting_values;
-         "older spending mint refuses" >:: test_older_spending_mint_refuses;
+         "older purpose certifying retired" >:: test_older_certifying_values;
+         "older purpose rewarding retired" >:: test_older_rewarding_values;
+         "older purpose voting retired" >:: test_older_voting_values;
+         "older purpose proposing retired" >:: test_older_proposing_values;
+         "older minting retired" >:: test_older_minting_values;
+         "older spending mint retired" >:: test_older_spending_mint_refuses;
        ]
 
 let () = run_test_tt_main suite
