@@ -1,3 +1,34 @@
+## 2026-11-23 lane 94 r18 CardaLog aggregate goal order ADDENDUM 11 (branch family/cardalog-count-20261114)
+
+- **DECIDED + IMPLEMENTED (user decision 2026-11-23, review r16 N2):**
+  a variable shared between an aggregate (`count/2`, `sum/3`) or
+  negation (`not/1`) and the rest of the clause that is bound only by
+  a LATER goal is a located `CLOG-E3103` at the variable occurrence in
+  the aggregate/negation, naming the variable, the aggregate/negation
+  and the later binding goal, with the fix suggestion. Real compiler
+  output: `` `K` is grouped by `count/2` here but bound only later by
+  `tx_output/2`; move the binding goal before the aggregate `` (span
+  `13:17-13:18` on `f_fresh_enum`). The check runs at lowering so it
+  is caller-sensitive (review r16 N1): an aggregate/negation over a
+  declared `Out` head variable that is unbound at that goal for this
+  caller refuses, while bound callers keep compiling with
+  main's per-key values (e.g. `h_count_headout_bound`). Variables that
+  occur only inside the aggregate/negation are local and unaffected.
+  The reordered twin (binding goal first) keeps compiling with the
+  per-key value. Stated in USAGE.md, dossier 09 §5.3, and pinned
+  in-tree in `test/cardalog/test_locked_range.ml` (7 cells at default
+  and -O1) plus the r18 battery against the declarative oracle.
+- **OPEN (review r16 N3, next round):** a `_` actual into a declared
+  `Out` head variable breaks the variable's joins (unsafe Accept on
+  main, e.g. `h_join_headout_wild`; `h_count_headout_wild` keeps its
+  main value in r18, recorded in the battery as the known N3 oracle
+  mismatch). Not this round.
+- **OPEN (review r16 N4, next round):** a `pkh('…')` literal actual
+  reaching an `=` in the callee crashes (`locked_lower_common.ml`
+  `lower_equal` assert, e.g. `b_in_alias_agg_lit`,
+  `c1_count_litcaller`). The r18 battery records the crash shape
+  (nonzero exit, no artifact) unchanged vs main. Not this round.
+
 ## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
 
 - **FIXED (main value defect, verdict flip in HEAD's favour; review r11

@@ -309,6 +309,29 @@ other unbound head variable, bind it with a positive body literal.
 `In`-declared head positions are caller-supplied and exempt. A bodyless
 clause whose head arguments are all ground literals is accepted as a fact.
 
+On the same route, an aggregate grouping variable or negation argument
+that is shared with the rest of the clause must already be bound at
+that goal (user decision 2026-11-23, ADDENDUM 11). A variable bound
+only by a LATER goal is a located `CLOG-E3103` at the variable
+occurrence in the aggregate/negation, naming the variable, the
+aggregate/negation, and the later binding goal, with the fix. The
+check runs at lowering, so it is caller-sensitive: a declared `Out`
+head variable counts as bound at check time, but a caller that passes
+an unbound actual still refuses, while a bound caller compiles with
+the per-key value. Variables that occur only inside the aggregate or
+negation are local and unaffected. Real compiler output (lane 94 r18
+battery, `f_fresh_enum`):
+
+```text
+CLOG-E3103: f_fresh_enum.clog:13:17-13:18: `K` is grouped by `count/2`
+here but bound only later by `tx_output/2`; move the binding goal
+before the aggregate
+```
+
+The reordered twin (`tx_output(K, _)` first) compiles and counts per
+key. The same rule covers `sum/3` and negation (`not/1`, worded "used
+by negation ... before the negation").
+
 The CardaLog typed purpose-gated path (an explicit
 `purpose(spending|minting|rewarding|certifying|voting|proposing).`
 fact, or a plain nullary user head with implicit Spending —
