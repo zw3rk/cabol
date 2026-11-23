@@ -2519,18 +2519,14 @@ and sum_keys scope (span : Builder.span) seen k =
 
 (* {1 The single Set fold} *)
 
-(* A wildcard actual in a fold is a value the caller does not read but
-   the fold must count: freshen it so the callee joins on a real
-   variable instead of matching everything vacuously. Wildcards at In
-   positions never reach lowering (the checker refuses them). *)
-let freshen_wildcards scope (actuals : T.call_arg list) : T.call_arg list =
-  List.map
-    (function
-      | T.A_var "_" -> T.A_var (fresh_src scope "wild")
-      | actual -> actual)
-    actuals
-
-(* What one count/sum leaf keys by. Marker needs no identity: the fold
+(* What one count/sum leaf keys by. A wildcard actual is a value the
+   caller does not read but the callee must join on, instead of matching
+   everything vacuously; [Locked_lower_common.freshen_wildcards]
+   freshens it per call at the fold call sites below and inside
+   [inline_prefix] itself, so every mode and inlining path joins the
+   same way (ADDENDUM 13(2)). Wildcards at In positions never reach
+   lowering (the checker refuses them). *)
+(* Marker needs no identity: the fold
    threads an integer counter (there is no seen-set and no membership
    test) exactly when counting every derivation is the Set count, i.e.
    derivations are provably distinct (ledger-distinct input rows,

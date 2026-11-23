@@ -2567,6 +2567,30 @@ let unify_entities scope (span : Builder.span) (loc : Syntax.span) bound left
 
 (* {1 Inline prefix} *)
 
+(* ADDENDUM 13(2) (lane 94 r19, review r16 N3): a `_` actual is a fresh
+   anonymous variable inside the callee (Datalog/Prolog reading). Freshen
+   every `_` actual per call before unifying with the head, so the callee
+   body joins on one real variable: without this the formal substitutes
+   to literal `_` and each body occurrence freshens independently
+   downstream ([out_unify] binds a fresh name per `_`), breaking the join
+   (`p(M) :- tx_output(M, 5), tx_output(M, 6)` with `go :- p(_)` wrongly
+   accepted wherever no key has both amounts). Each `_` occurrence gets
+   its own fresh name, so `p(_, _)` means `p(W1, W2)`, exactly like a named
+   fresh variable per position. The fold spine already freshened at its
+   call sites ([freshen_wildcards] in locked_fold.ml, now this shared
+   helper); the boolean spine ([inline_clause],
+   [share_record_alternatives]) did not, which was the unsafe Accept.
+   Freshening here, the single choke point for every callee inline
+   (Bool, fold, and, through [rewrite_goal]'s [rename], calls under
+   negation and aggregate bodies, recursive or not), gives every mode
+   and inlining path the joined meaning. *)
+let freshen_wildcards scope (actuals : T.call_arg list) : T.call_arg list =
+  List.map
+    (function
+      | T.A_var "_" -> T.A_var (fresh_src scope "wild")
+      | actual -> actual)
+    actuals
+
 (* The head/actuals work shared by the boolean spine and the fold
    spine: freshening, substitution, the rewritten body, suffix tests
    for aggregate results that substituted to literals, pattern
@@ -2582,6 +2606,9 @@ type inline_prefix = {
 
 let inline_prefix scope (span : Builder.span) (loc : Syntax.span) bound
     (clause : T.clause) actuals : (inline_prefix, error) result =
+  (* ADDENDUM 13(2): freshen `_` actuals per call before anything else,
+     so every inlining path joins on a real variable. *)
+  let actuals = freshen_wildcards scope actuals in
   (* Freshen every body and pattern variable that is not a formal. *)
   let formals =
     List.filter_map
