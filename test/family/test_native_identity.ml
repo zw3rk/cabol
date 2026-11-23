@@ -69,8 +69,6 @@ let get_result label show = function
   | Ok value -> value
   | Error error -> assert_failure (label ^ ": " ^ show error)
 
-let get_string_result label = get_result label (fun message -> message)
-
 let assert_outcome label expected = function
   | Eval.Success (Eval.VConst U.Unit) when expected -> ()
   | Eval.Failure _ when not expected -> ()
@@ -93,24 +91,85 @@ let pascard_context ~redeemer ~signatories ~validity_lower ~outputs =
          deadline_posix_ms = 1000; lovelace_have = 0; lovelace_need = 0;
          datum_beneficiary = "beneficiary" })
 
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then
+      directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let read_file path =
+  let ic = open_in_bin path in
+  let data = really_input_string ic (in_channel_length ic) in
+  close_in ic;
+  data
+
+let fc03_port_path =
+  Filename.concat project_root
+    "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard"
+
+let fc05_vault_path =
+  Filename.concat project_root
+    "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard"
+
+(** Locked vault datum: Constr 0 [beneficiary; custodian; deadline;
+    minimum]. The shared fixture datum carries beneficiary/deadline
+    only, so the vault cells swap the full datum in (mirrors the vp
+    twin setter in test_pascard). *)
+let with_vault_datum ~beneficiary ~custodian ~deadline ~minimum
+    ~redeemer_tag ctx =
+  let datum =
+    U.Constr
+      ( Z.of_int 0,
+        [
+          U.B beneficiary;
+          U.B custodian;
+          U.I (Z.of_int deadline);
+          U.I (Z.of_int minimum);
+        ] )
+  in
+  match ctx with
+  | U.Constr (sc_tag, [ txinfo; _; script_info ]) -> (
+      match script_info with
+      | U.Constr (si_tag, [ ref_; _ ]) ->
+          let just =
+            U.Constr
+              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ datum ])
+          in
+          let redeemer = U.Constr (Z.of_int redeemer_tag, []) in
+          U.Constr
+            ( sc_tag,
+              [ txinfo; redeemer; U.Constr (si_tag, [ ref_; just ]) ] )
+      | _ -> assert_failure "native identity: ScriptInfo not Spending")
+  | _ -> assert_failure "native identity: ScriptContext not 3-field Constr"
+
+let vault_context ~redeemer ~signatories ~validity_lower ~outputs =
+  with_vault_datum
+    ~beneficiary:(Bytes.of_string frozen_ben)
+    ~custodian:(Bytes.of_string frozen_cust) ~deadline:1000 ~minimum:40
+    ~redeemer_tag:redeemer
+    (pascard_context ~redeemer ~signatories ~validity_lower ~outputs)
+
+(** Lane 88 r22: PasCard native identity runs on the locked surface.
+    The retired canonical FC03 source (Flagship_envelope.fc03_source)
+    and the Recovery_vault adapter below went with the older route; the
+    cells below assert the same verdicts on the enrolled locked contracts:
+    FC03 2-of-3 quorum on the family frozen keys, FC05 claim/cancel on
+    the locked vault. Flagship measure has no locked spelling (it is a
+    canonical-artifact comparison), so the Native_report cells go with
+    the route; the retained-fingerprint check becomes a non-empty
+    build fingerprint on the locked artifact. *)
 let test_pascard _ =
-  let module E = Cabol_pascard.Flagship_envelope in
   let module P = Cabol_pascard.Pascard in
-  let fc03_source = E.fc03_source in
-  (match Cabol_pascard.Canonical_v2.parse ~filename:"FC03.pascard" fc03_source with
-   | Ok _ -> ()
-   | Error error ->
-       assert_failure
-         ("PasCard FC03 v2 parse: "
-         ^ Cabol_pascard.Surface_bridge.error_to_string error));
-  let fc03_accept_data =
-    pascard_context ~redeemer:0 ~signatories:[ frozen_a1; frozen_a2 ]
-      ~validity_lower:0 ~outputs:[]
-  in
-  let fc03_reject_data =
-    pascard_context ~redeemer:0 ~signatories:[ frozen_a1 ]
-      ~validity_lower:0 ~outputs:[]
-  in
+  let module Arts = Cabol_backend.Backend_artifacts in
+  (* FC03 multisig threshold on the locked enrolled port. The port
+     hardcodes the family frozen a1/a2/a3 keys, so the frozen
+     signatory vectors below exercise the 2-of-3 quorum natively. *)
+  let fc03_source = read_file fc03_port_path in
   let fc03_output = P.compile_source fc03_source in
   let fc03_artifact =
     match fc03_output.Compile.artifacts with
@@ -118,94 +177,58 @@ let test_pascard _ =
     | None ->
         let diagnostics =
           String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string fc03_output.diagnostics)
+            (List.map Cabol_backend.Diagnostic.to_string
+               fc03_output.Compile.diagnostics)
         in
-        assert_failure ("PasCard FC03 direct compile produced no artifact: " ^ diagnostics)
+        assert_failure
+          ("PasCard FC03 locked compile produced no artifact: " ^ diagnostics)
   in
-  assert_equal (Some Cabol_backend.Backend_artifacts.Residual)
-    fc03_artifact.residual_mode;
-  assert_outcome "PasCard FC03 direct accept" true
-    (Eval.evaluate_validator_with_data fc03_artifact fc03_accept_data);
-  assert_outcome "PasCard FC03 direct reject" false
-    (Eval.evaluate_validator_with_data fc03_artifact fc03_reject_data);
-  let fc03_measure scenario expected data =
-    get_string_result ("PasCard FC03 " ^ scenario)
-      (E.measure ~flagship:E.Fc03 ~scenario ~expected ~source:fc03_source
-         ~fixture_data:data)
+  assert_equal (Some Arts.Residual) fc03_artifact.Arts.residual_mode;
+  assert_bool "PasCard FC03 fingerprint"
+    (fc03_artifact.Arts.build_fingerprint <> "");
+  assert_outcome "PasCard FC03 2-of-3 accept" true
+    (Eval.evaluate_validator_with_data fc03_artifact
+       (pascard_context ~redeemer:0 ~signatories:[ frozen_a1; frozen_a2 ]
+          ~validity_lower:0 ~outputs:[]));
+  assert_outcome "PasCard FC03 1-of-3 reject" false
+    (Eval.evaluate_validator_with_data fc03_artifact
+       (pascard_context ~redeemer:0 ~signatories:[ frozen_a1 ]
+          ~validity_lower:0 ~outputs:[]));
+  (* FC05 vault on the locked enrolled contract. The locked datum is a
+     4-field record, so the vault cells swap the full datum in (the
+     shared fixture datum carries beneficiary/deadline only). *)
+  let fc05_source = read_file fc05_vault_path in
+  let fc05_output = P.compile_source fc05_source in
+  let fc05_artifact =
+    match fc05_output.Compile.artifacts with
+    | Some artifact -> artifact
+    | None ->
+        let diagnostics =
+          String.concat "; "
+            (List.map Cabol_backend.Diagnostic.to_string
+               fc05_output.Compile.diagnostics)
+        in
+        assert_failure
+          ("PasCard FC05 locked compile produced no artifact: " ^ diagnostics)
   in
-  let fc03_accept =
-    fc03_measure "accept" E.Accept fc03_accept_data
-  in
-  let fc03_reject =
-    fc03_measure "reject" E.Reject fc03_reject_data
-  in
-  let assert_fc03_report scenario expected = function
-    | E.Unavailable_report report ->
-        assert_failure ("PasCard FC03 " ^ scenario ^ " unavailable: " ^ report.reason)
-    | E.Native_report report ->
-        assert_equal ~msg:("PasCard FC03 " ^ scenario ^ " expected") expected
-          report.expected;
-        assert_bool ("PasCard FC03 " ^ scenario ^ " agreement") report.agreement;
-        assert_equal "canonical-v2-menhir" report.route;
-        assert_equal "residual" report.residual_mode;
-        assert_equal "[RESIDUAL-SC]" report.residual_stamp;
-        assert_bool ("PasCard FC03 " ^ scenario ^ " fingerprint")
-          (report.build_fingerprint <> "");
-        (match expected, report.observed with
-         | E.Accept, E.Observed_accept | E.Reject, E.Observed_reject _ -> ()
-         | _, E.Observed_evaluation_error message ->
-             assert_failure ("PasCard FC03 " ^ scenario ^ " evaluation error: " ^ message)
-         | E.Accept, E.Observed_reject message ->
-             assert_failure ("PasCard FC03 " ^ scenario ^ " rejected: " ^ message)
-         | E.Reject, E.Observed_accept ->
-             assert_failure ("PasCard FC03 " ^ scenario ^ " unexpectedly accepted"))
-  in
-  assert_fc03_report "accept" E.Accept fc03_accept;
-  assert_fc03_report "reject" E.Reject fc03_reject;
-  (match fc03_accept, fc03_reject with
-   | E.Native_report accept, E.Native_report reject ->
-       assert_equal ~msg:"PasCard FC03 retained artifact fingerprint"
-         accept.build_fingerprint reject.build_fingerprint
-   | _ -> assert_failure "PasCard FC03 reports were not native");
-
-  let module V = Cabol_pascard.Recovery_vault in
-  (* FAM-2 (user decision 2026-11-03): the v2 adapter spells only 56-hex
-     specs, so the vault specializes to the frozen family keys; vectors
-     below carry the decoded bytes. *)
-  let spec =
-    { V.beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string
-        "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
-      custodian = Cabol_kernel.Types.Pub_key_hash.of_string
-        "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4";
-      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
-      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
-  in
-  let source = get_string_result "PasCard FC05 canonical source" (V.canonical_source spec) in
-  let compiled = get_string_result "PasCard FC05 compile_checked_source"
-      (V.compile_checked_source source) in
-  let plan = compiled.V.plan in
-  assert_equal source plan.V.source;
-  assert_equal [ ("Claim", 0); ("Cancel", 1) ] plan.V.action_tags;
-  assert_bool "PasCard FC05 fingerprint" (compiled.V.artifact.V.fingerprint <> "");
-  assert_bool "PasCard FC05 source-map evidence"
-    (match V.source_map_evidence compiled.V.artifact with
-     | Ok sites -> sites <> []
-     | Error message -> assert_failure ("PasCard FC05 source-map evidence: " ^ message));
+  assert_equal (Some Arts.Residual) fc05_artifact.Arts.residual_mode;
+  assert_bool "PasCard FC05 fingerprint"
+    (fc05_artifact.Arts.build_fingerprint <> "");
   let evaluate scenario expected data =
     assert_outcome ("PasCard FC05 " ^ scenario) expected
-      (V.evaluate_artifact compiled.V.artifact data)
+      (Eval.evaluate_validator_with_data fc05_artifact data)
   in
   evaluate "Claim accept" true
-    (pascard_context ~redeemer:0 ~signatories:[ frozen_ben ]
+    (vault_context ~redeemer:0 ~signatories:[ frozen_ben ]
        ~validity_lower:1000 ~outputs:[ (frozen_ben, 40) ]);
   evaluate "Claim reject" false
-    (pascard_context ~redeemer:0 ~signatories:[ frozen_ben ]
+    (vault_context ~redeemer:0 ~signatories:[ frozen_ben ]
        ~validity_lower:1000 ~outputs:[ (frozen_ben, 39) ]);
   evaluate "Cancel accept" true
-    (pascard_context ~redeemer:1 ~signatories:[ frozen_cust ]
+    (vault_context ~redeemer:1 ~signatories:[ frozen_cust ]
        ~validity_lower:0 ~outputs:[ (frozen_other, 0) ]);
   evaluate "Cancel reject" false
-    (pascard_context ~redeemer:1 ~signatories:[] ~validity_lower:0
+    (vault_context ~redeemer:1 ~signatories:[] ~validity_lower:0
        ~outputs:[ (frozen_other, 0) ])
 
 let adabasic_fc03_source = {|CONTRACT MultisigThreshold
