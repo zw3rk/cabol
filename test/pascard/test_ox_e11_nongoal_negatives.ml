@@ -2,29 +2,26 @@
 
     FAM-1 retirement ARMED (lane 88 r22, ADDENDUM 12(3)(7)): only the
     locked surface ships at the product route. Precise-error rule for the
-    internal legs: non-goal sources parse nowhere, so the bridge
-    ([Surface_bridge.of_v2_string]), internal
-    ([Canonical_v2.compile_source], [Canonical_v2.compile_file]) and V1
-    host legs still report the precise located [PASC-E24xx]: pointers,
+    surviving internal leg: non-goal sources parse nowhere, so the V1
+    host leg still reports the precise located [PASC-E24xx]: pointers,
     [file of], [type … = object|class], exception/[raise], and direct
     unrestricted recursion fail with one located [PASC-E24xx] there.
     Every product-route leg ([Pascard.compile_source],
     [Pascard.compile_file], [pascard check], [pascard compile
     --source-map]) instead refuses with the single located
     [PASC-SURFACE-RETIRED] (1:1-1:2) and no artifact.
-    Multiple hits report the earliest source span (bridge leg).
-    Adjacent accepted Wirth (V1) fixtures cover each lexical neighborhood;
-    exact-word binders/callees prove syntax-context detection. Canonical
-    accept-neighborhoods still bridge-accept through the internals but
-    retire at the public product route. *)
+    Multiple hits report the earliest source span (V1 host leg).
+    Adjacent accepted Wirth (V1) fixtures cover each lexical neighborhood.
+    Lane 88 r22 pass-2: the bridge ([Surface_bridge.of_v2_string]) and
+    internal ([Canonical_v2.compile_source], [Canonical_v2.compile_file])
+    legs went with the retired route, with the canonical accept-neighborhood
+    and exact-word boundary tests (their verdicts exist only via the
+    retired classifier; see the pass-2 report for the GAP note). *)
 
 open OUnit2
 
-module B = Cabol_pascard.Surface_bridge
-module V2 = Cabol_pascard.Canonical_v2
 module Smoke = Cabol_pascard.Pascard
 module Pascard = Cabol_pascard.Pascard
-module S = Cabol_pascard.Surface_ast
 module D = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 
@@ -85,8 +82,6 @@ let wrap_v1 body =
   String.concat "\n"
     [ "program OxE11"; "params ctx"; "purpose spending"; body; "" ]
 
-let sample_pkh = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
-
 type expect = {
   code : string;
   line : int;
@@ -112,25 +107,6 @@ let with_temp_source ~prefix source f =
   Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
       f path)
 
-let assert_bridge_reject ~msg expect source =
-  match B.of_v2_string ~filename:expect.filename source with
-  | Ok _ -> assert_failure (msg ^ ": expected Surface_bridge rejection")
-  | Error (B.Diagnostics [ d ]) ->
-      assert_equal ~msg:(msg ^ ": bridge code") ~printer:(fun s -> s) expect.code
-        d.S.code;
-      assert_equal ~msg:(msg ^ ": bridge filename") ~printer:(fun s -> s)
-        expect.filename d.S.primary.filename;
-      assert_equal ~msg:(msg ^ ": bridge line") ~printer:string_of_int expect.line
-        d.S.primary.start_pos.line;
-      assert_equal ~msg:(msg ^ ": bridge column") ~printer:string_of_int
-        expect.column d.S.primary.start_pos.column
-  | Error (B.Diagnostics ds) ->
-      assert_failure
-        (msg ^ ": expected exactly one diagnostic, got "
-       ^ string_of_int (List.length ds))
-  | Error e ->
-      assert_failure (msg ^ ": unexpected bridge error " ^ B.error_to_string e)
-
 let assert_compile_reject ~msg ~route expect
     (outcome : Compile.compile_outcome) =
   assert_bool (msg ^ ": " ^ route ^ " no artifacts") (outcome.artifacts = None);
@@ -146,11 +122,6 @@ let assert_compile_reject ~msg ~route expect
     (msg ^ ": " ^ route ^ " located " ^ loc_token expect ^ " in " ^ text)
     (contains ~sub:(loc_token expect) text)
 
-let assert_canonical_reject ~msg expect source =
-  let outcome = V2.compile_source ~filename:expect.filename source in
-  assert_compile_reject ~msg ~route:"Canonical_v2.compile_source" expect
-    outcome
-
 (** Lane 88 r22: the V1 host is an internal/teaching route and keeps the
     precise E24xx for sources that parse nowhere. *)
 let assert_v1_source_reject ~msg expect source =
@@ -158,15 +129,11 @@ let assert_v1_source_reject ~msg expect source =
   assert_compile_reject ~msg ~route:"host Parse.of_string" expect
     (compile_host source)
 
-(** Located [compile_file] routes on a fresh temp path: the internal
-    canonical route keeps the precise E24xx pin; the public product route
+(** Located [compile_file] on a fresh temp path: the public product route
     retires (lane 88 r22: single located [PASC-SURFACE-RETIRED] at 1:1, no
-    artifact). *)
-let assert_compile_file_reject ~msg expect ~route_label:_ source =
+    artifact). The internal canonical leg went with the retired route. *)
+let assert_compile_file_reject ~msg _expect ~route_label:_ source =
   with_temp_source ~prefix:"ox_e11_lib_" source (fun path ->
-      let expect = { expect with filename = path } in
-      assert_compile_reject ~msg ~route:"Canonical_v2.compile_file" expect
-        (V2.compile_file path);
       assert_compile_reject ~msg ~route:"Pascard.compile_file"
         (retire_expect ~filename:path)
         (Pascard.compile_file path))
@@ -281,13 +248,11 @@ let assert_smoke_reject ~msg _expect source =
     (Smoke.compile_source source)
 
 let assert_reject_all_routes ~msg expect source =
-  (* Non-goal inputs parse nowhere: the bridge, internal canonical and V1
-     host legs report the precise located exclusion diagnostic, while
-     every product-route leg (Smoke, public compile_file, CLI check and
-     CLI compile) retires with the single located
-     [PASC-SURFACE-RETIRED]. *)
-  assert_bridge_reject ~msg expect source;
-  assert_canonical_reject ~msg expect source;
+  (* Non-goal inputs parse nowhere: the V1 host leg reports the precise
+     located exclusion diagnostic, while every product-route leg (Smoke,
+     public compile_file, CLI check and CLI compile) retires with the
+     single located [PASC-SURFACE-RETIRED]. The bridge and internal
+     canonical legs went with the retired route. *)
   assert_smoke_reject ~msg expect source;
   assert_v1_source_reject ~msg expect source;
   assert_compile_file_reject ~msg expect
@@ -305,13 +270,8 @@ let assert_outcome_accept ~msg ~route (outcome : Compile.compile_outcome) =
     (not (contains ~sub:"PASC-E2405" text))
 
 let assert_not_codes ~msg ~codes source =
-  let joined =
-    match B.of_v2_string ~filename:"ox-e11-boundary.pascard" source with
-    | Ok _ -> ""
-    | Error (B.Diagnostics ds) ->
-        String.concat "\n" (List.map S.diagnostic_to_string ds)
-    | Error e -> B.error_to_string e
-  in
+  (* Lane 88 r22 pass-2: the bridge leg went with the retired route; the
+     product-route legs below still pin the exclusion. *)
   let smoke = Smoke.compile_source source in
   let smoke_text =
     String.concat "\n" (List.map D.to_string smoke.diagnostics)
@@ -325,47 +285,20 @@ let assert_not_codes ~msg ~codes source =
                List.map D.to_string o.diagnostics)
              outs))
   in
-  let text = joined ^ "\n" ^ smoke_text ^ "\n" ^ file_text in
+  let text = smoke_text ^ "\n" ^ file_text in
   List.iter
     (fun code ->
       assert_bool (msg ^ ": must not classify " ^ code)
         (not (contains ~sub:code text)))
     codes
 
-type accept_surface = Canonical_v2 | Wirth_v1
-
-(** Public library accept. [Canonical_v2] uses bridge + internal canonical
-    compile routes; the public [Smoke]/[Pascard] routes retire
-    canonical-shaped sources (lane 88 r22). [Wirth_v1] uses the accepted
-    Menhir/[function combine…] surface via V1 [compile_source]/[compile_file].
-    Both exercise located [compile_file]. *)
-let assert_library_accept ?(surface = Canonical_v2) ~msg source =
-  match surface with
-  | Canonical_v2 ->
-      (match B.of_v2_string ~filename:"ox-e11-ok.pascard" source with
-       | Ok _ -> ()
-       | Error e ->
-           assert_failure
-             (msg ^ ": bridge reject " ^ B.error_to_string e));
-      (* Lane 88 r22: well-formed canonical neighborhoods still
-         bridge-accept through the internals, but the public product
-         routes retire with the single located [PASC-SURFACE-RETIRED]
-         and no artifact. *)
-      assert_compile_reject ~msg ~route:"Smoke.compile_source"
-        (retire_expect ~filename:"<input>")
-        (Smoke.compile_source source);
-      assert_outcome_accept ~msg ~route:"Canonical_v2.compile_source"
-        (V2.compile_source ~filename:"ox-e11-ok.pascard" source);
-      with_temp_source ~prefix:"ox_e11_ok_" source (fun path ->
-          assert_compile_reject ~msg ~route:"Pascard.compile_file"
-            (retire_expect ~filename:path)
-            (Pascard.compile_file path);
-          assert_outcome_accept ~msg ~route:"Canonical_v2.compile_file"
-            (V2.compile_file path))
-  | Wirth_v1 ->
-      assert_outcome_accept ~msg ~route:"host Parse.of_string"
-        (compile_host source);
-      assert_not_codes ~msg:(msg ^ " no E2405") ~codes:[ "PASC-E2405" ] source
+(** Accepted Wirth / Menhir line-oriented surface via the V1 host
+    [compile_source]/[compile_file]. Lane 88 r22 pass-2: the [Canonical_v2]
+    accept branch (bridge + internal canonical legs) went with the retired
+    route. *)
+let assert_library_accept ~msg source =
+  assert_outcome_accept ~msg ~route:"host Parse.of_string" (compile_host source);
+  assert_not_codes ~msg:(msg ^ " no E2405") ~codes:[ "PASC-E2405" ] source
 
 (* ------------------------------------------------------------------ *)
 (* Five dedicated negatives                                              *)
@@ -441,12 +374,12 @@ let test_wirth_adjacent_pointer_neighborhood _ =
        require-eq 0 0\n\
        accept\n"
   in
-  assert_library_accept ~surface:Wirth_v1
+  assert_library_accept
     ~msg:"Wirth record/schema (not pointer ^)" source
 
 let test_wirth_adjacent_file_neighborhood _ =
   let source = wrap_v1 "require-eq 1 1\naccept\n" in
-  assert_library_accept ~surface:Wirth_v1
+  assert_library_accept
     ~msg:"Wirth require-eq (not file of)" source
 
 let test_wirth_adjacent_object_neighborhood _ =
@@ -463,12 +396,12 @@ let test_wirth_adjacent_object_neighborhood _ =
        reject bad\n\
        end-case\n"
   in
-  assert_library_accept ~surface:Wirth_v1
+  assert_library_accept
     ~msg:"Wirth variant (not object/class)" source
 
 let test_wirth_adjacent_raise_neighborhood _ =
   let source = wrap_v1 "reject closed\n" in
-  assert_library_accept ~surface:Wirth_v1
+  assert_library_accept
     ~msg:"Wirth reject (not raise/exception)" source
 
 let test_wirth_adjacent_nonrecursive_routine _ =
@@ -484,195 +417,13 @@ let test_wirth_adjacent_nonrecursive_routine _ =
         "";
       ]
   in
-  assert_library_accept ~surface:Wirth_v1
+  assert_library_accept
     ~msg:"Wirth nonrecursive combine neighborhood" source
 
-let test_adjacent_set_type _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type AuthorizerSet = set of PaymentKeyHash max 3;";
-           "const Authorizers: AuthorizerSet = set(\"" ^ sample_pkh ^ "\");";
-           "begin";
-           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"V2 set-of neighborhood (not file of)" source
-
-let test_adjacent_require_reject _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "begin";
-           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"V2 require/accept (not raise/exception)" source
-
-let test_adjacent_action_type _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type Act = (Claim, Cancel);"; "begin"; "accept"; "" ])
-  in
-  assert_library_accept ~msg:"V2 action type (not object/class)" source
-
-(* Exact words as ordinary binders / callees — not prefix-only.
-   FAM-2 (user decision 2026-11-03): the words are declared consts spelling
-   the file's sample key, so the cells still prove the words lex as usable
-   identifiers rather than keywords. *)
-let const_of word =
-  Printf.sprintf "const %s: PaymentKeyHash = \"%s\";" word sample_pkh
-
-let test_exact_object_as_callee_arg _ =
-  let source =
-    wrap
-      (const_of "object"
-      ^ "\nbegin\nrequire Context.Tx.SignedBy(object);\naccept\n")
-  in
-  assert_library_accept ~msg:"SignedBy(object) exact binder" source;
-  assert_not_codes ~msg:"SignedBy(object)" ~codes:[ "PASC-E2403" ] source
-
-let test_exact_class_as_callee_arg _ =
-  let source =
-    wrap
-      (const_of "class"
-      ^ "\nbegin\nrequire Context.Tx.SignedBy(class);\naccept\n")
-  in
-  assert_library_accept ~msg:"SignedBy(class) exact binder" source;
-  assert_not_codes ~msg:"SignedBy(class)" ~codes:[ "PASC-E2403" ] source
-
-let test_exact_raise_as_callee_arg _ =
-  let source =
-    wrap
-      (const_of "raise"
-      ^ "\nbegin\nrequire Context.Tx.SignedBy(raise);\naccept\n")
-  in
-  assert_library_accept ~msg:"SignedBy(raise) exact binder" source;
-  assert_not_codes ~msg:"SignedBy(raise)" ~codes:[ "PASC-E2404" ] source
-
-let test_exact_exception_as_callee_arg _ =
-  let source =
-    wrap
-      (const_of "exception"
-      ^ "\nbegin\nrequire Context.Tx.SignedBy(exception);\naccept\n")
-  in
-  assert_library_accept ~msg:"SignedBy(exception) exact binder" source;
-  assert_not_codes ~msg:"SignedBy(exception)" ~codes:[ "PASC-E2404" ] source
-
-let test_exact_object_as_type_binder _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type object = set of PaymentKeyHash max 3;";
-           "const Keys: object = set(\"" ^ sample_pkh ^ "\");";
-           "begin";
-           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"type object = set … binder" source;
-  assert_not_codes ~msg:"type object binder" ~codes:[ "PASC-E2403" ] source
-
-let test_exact_raise_as_type_binder _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type raise = set of PaymentKeyHash max 3;";
-           "const Keys: raise = set(\"" ^ sample_pkh ^ "\");";
-           "begin";
-           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"type raise = set … binder" source;
-  assert_not_codes ~msg:"type raise binder" ~codes:[ "PASC-E2404" ] source
-
-let test_exact_exception_as_type_binder _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type exception = set of PaymentKeyHash max 3;";
-           "const Keys: exception = set(\"" ^ sample_pkh ^ "\");";
-           "begin";
-           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"type exception = set … binder" source;
-  assert_not_codes ~msg:"type exception binder" ~codes:[ "PASC-E2404" ] source
-
-let test_exact_class_as_type_binder _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type class = set of PaymentKeyHash max 3;";
-           "const Keys: class = set(\"" ^ sample_pkh ^ "\");";
-           "begin";
-           "require Context.Tx.SignedBy(\"" ^ sample_pkh ^ "\");";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"type class = set … binder" source;
-  assert_not_codes ~msg:"type class binder" ~codes:[ "PASC-E2403" ] source
-
-let test_exact_words_as_set_elements _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type S = set of PaymentKeyHash max 4;";
-           const_of "object";
-           const_of "class";
-           const_of "raise";
-           const_of "exception";
-           "const C: S = set(object, class, raise, exception);";
-           "begin";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"set(object, class, raise, exception)" source;
-  assert_not_codes ~msg:"set elements"
-    ~codes:[ "PASC-E2403"; "PASC-E2404" ]
-    source
-
-(** Prefix-only names are not a substitute for exact-word positives. *)
-let test_prefix_alone_not_sufficient_boundary _ =
-  let source =
-    wrap
-      (String.concat "\n"
-         [ "type S = set of PaymentKeyHash max 4;";
-           const_of "objectid";
-           const_of "classname";
-           const_of "raised";
-           const_of "exceptional";
-           "const C: S = set(objectid, classname, raised, exceptional);";
-           "begin";
-           "accept";
-           "" ])
-  in
-  assert_library_accept ~msg:"prefix identifiers compile" source;
-  assert_not_codes ~msg:"prefixes"
-    ~codes:[ "PASC-E2403"; "PASC-E2404" ]
-    source
-
-(** Non-recursive Wirth [function] later called from main: accepted, not E2405. *)
-let test_nonrecursive_later_call_not_e2405 _ =
-  let source =
-    String.concat "\n"
-      [ "program OxE11;";
-        "params ctx";
-        "function combine(left, right) = left + right;";
-        "begin";
-        "const total = combine(1, 2);";
-        "accept";
-        "end.";
-        "";
-      ]
-  in
-  assert_library_accept ~surface:Wirth_v1
-    ~msg:"function combine(left, right) = left + right; + main call" source
+(* Lane 88 r22 pass-2: the Canonical_v2 accept-neighborhood and
+   exact-word boundary tests went with the retired classifier route
+   (their accept verdicts exist only via bridge + internal canonical
+   legs). The Wirth (V1) neighborhood tests above are unchanged. *)
 
 (** Category priority would prefer [file of] over earlier [object]; earliest-span
     policy must still report [PASC-E2403] at the first construct. *)
@@ -714,20 +465,6 @@ let suite =
          "wirth_adjacent_file" >:: test_wirth_adjacent_file_neighborhood;
          "wirth_adjacent_object" >:: test_wirth_adjacent_object_neighborhood;
          "wirth_adjacent_raise" >:: test_wirth_adjacent_raise_neighborhood;
-         "wirth_adjacent_nonrecursive" >:: test_wirth_adjacent_nonrecursive_routine;
-         "adjacent_set_type" >:: test_adjacent_set_type;
-         "adjacent_require_reject" >:: test_adjacent_require_reject;
-         "adjacent_action_type" >:: test_adjacent_action_type;
-         "exact_object_callee" >:: test_exact_object_as_callee_arg;
-         "exact_class_callee" >:: test_exact_class_as_callee_arg;
-         "exact_raise_callee" >:: test_exact_raise_as_callee_arg;
-         "exact_exception_callee" >:: test_exact_exception_as_callee_arg;
-         "exact_object_type_binder" >:: test_exact_object_as_type_binder;
-         "exact_class_type_binder" >:: test_exact_class_as_type_binder;
-         "exact_raise_type_binder" >:: test_exact_raise_as_type_binder;
-         "exact_exception_type_binder" >:: test_exact_exception_as_type_binder;
-         "exact_words_set_elements" >:: test_exact_words_as_set_elements;
-         "prefix_not_boundary_proof" >:: test_prefix_alone_not_sufficient_boundary;
-         "nonrecursive_later_call" >:: test_nonrecursive_later_call_not_e2405 ]
+         "wirth_adjacent_nonrecursive" >:: test_wirth_adjacent_nonrecursive_routine ]
 
 let () = run_test_tt_main suite

@@ -1,40 +1,34 @@
 (** OX-E10 — PasCard nominal integer subranges (public Menhir script-record).
 
-    Pins parse/nominal Subrange identity, reversed-range Typing diagnostics,
-    Z-safe singleton / ±arbitrary-precision decls (incl. signed bound spans),
-    fingerprint / Pretty-emitted declaration round-trip, params-selected
-    datum record (not field+index inference), and retained-artifact boundary
-    evaluation.
+    Lane 88 r22: the Menhir script-record spellings below retire at the
+    product route (one retirement pin per old spelling). The
+    params-selected datum record, retained-artifact boundary, shape/arity,
+    adversarial, check/CLI agreement and locked-twin eval batteries are
+    unchanged.
 
-    Retirement disarmed (lane 88 r10): the Menhir script-record
-    spellings below admit on the live older route — one value cell per
-    old spelling. Subrange verdicts keep their assertions on locked
-    twins ([AttemptCount = 0 .. 100] in-file types +
-    SpendingScript/Datum casts, subrange enforced at decode) and replay
-    them on the older-route artifacts:
-
+    Lane 88 r22 pass-2: the Menhir-only legs went with the retired route
+    (nominal Subrange identity, singleton / ±arbitrary-precision /
+    signed-span parse pins, fingerprint / Pretty round-trip, builtin
+    E2202 mismatch pin, PC-ID-05 RD/Menhir arbitration, B1 AST-ctor pins,
+    B3 Menhir E1001 pins, duplicate-type parse pins, RD type-export pin).
+    See the pass-2 report for the covering locked tests and GAP notes:
     - nominal/retained/shape/arity/adversarial eval batteries keep their
-      verdicts on the locked twin (1/16 accept; 0/17/reversed-wrong-shape
-      reject).
-    - E2503 unknown-type: flat [PASC-E2503] → locked [PASC-EP-E013].
-    - malformed subrange: flat [PASC-E2001] → locked [PASC-EP-E002].
-    - subrange-at-SignedBy: flat [PASC-E2504] → locked [PASC-EP-E008].
-    - plutus-version: flat [BE-E011] → locked [PASC-EP-E010].
-    - FLAG (no locked spelling): reversed bounds (locked accepts),
-      duplicate types (locked accepts), forward references (locked
-      requires declaration before use), hyphenated type/field names
-      (locked lexes [-] as minus), [constr]-named fields ([constr] is a
-      locked constructor-tag keyword), case-arm datatypes, teaching
-      source-map site pins (lo8/hi8/fld8, grd34, purpose-guard counts),
-      residual-scanner arbitration classes, canonical membership maps. *)
+      verdicts on the locked twins in this file.
+    - E2503 unknown-type → locked [PASC-EP-E013] ([test_parse_meta_no_cross_contamination]).
+    - malformed subrange → locked [PASC-EP-E002] ([test_malformed_subrange_check_parser]).
+    - subrange-at-SignedBy → locked [PASC-EP-E008] ([test_invalid_subrange_use_typing]).
+    - plutus-version → locked [PASC-EP-E010] ([test_b1_plutus_span_ignores_comment_text]).
+    - builtin mismatch E2202 → covered by [test_datum_bound_wrong_field_type_located]
+      (test/pascard/test_pascard.ml).
+    - FLAG/GAP (no locked spelling): reversed bounds, duplicate types,
+      singleton/arbitrary-precision/signed bound identity, fingerprint /
+      Pretty round-trip, forward references, hyphenated type/field names,
+      [constr]-named fields, teaching source-map site pins, residual-scanner
+      arbitration classes, canonical membership maps. *)
 
 open OUnit2
 
 module Pascard = Cabol_pascard.Pascard
-module Opt = Cabol_common.Optimization_level
-module Ast = Pascard.Ast
-module Parse = Pascard_legacy_regression.Parse
-module Pretty = Pascard.Pretty
 module Eval = Cabol_backend.Eval_reference
 module Diag = Cabol_backend.Diagnostic
 module Fx = Cabol_kernel.Sc_fixture
@@ -184,90 +178,6 @@ let reversed_bounds_source =
       "end.";
       "" ]
 
-let singleton_source =
-  String.concat "\n"
-    [ "program SingletonRange;";
-      "plutus v3";
-      "purpose spending";
-      "type Exact = 7..7;";
-      "type Datum record n:Exact";
-      "params Context: ScriptContext of Datum";
-      "redeemer _";
-      "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.n);";
-      "  accept";
-      "end.";
-      "" ]
-
-(** Bounds outside machine [int] (2^63 on 64-bit OCaml): large positive upper
-    and large negative lower. *)
-let big_hi = Z.pow (Z.of_int 2) 63
-let big_lo_neg = Z.neg big_hi
-
-let arbitrary_precision_source =
-  String.concat "\n"
-    [ "program BigRange;";
-      "plutus v3";
-      "purpose spending";
-      Printf.sprintf "type Wide = 0..%s;" (Z.to_string big_hi);
-      "type Datum record n:Wide";
-      "params Context: ScriptContext of Datum";
-      "redeemer _";
-      "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.n);";
-      "  accept";
-      "end.";
-      "" ]
-
-(** [type WideNeg = -<2^63>..0;] — negative bound beyond machine int.
-    Line 4: [type WideNeg = -...] cols: lower token starts after [= ]. *)
-let arbitrary_precision_neg_source =
-  String.concat "\n"
-    [ "program BigNegRange;";
-      "plutus v3";
-      "purpose spending";
-      Printf.sprintf "type WideNeg = %s..0;" (Z.to_string big_lo_neg);
-      "type Datum record n:WideNeg";
-      "params Context: ScriptContext of Datum";
-      "redeemer _";
-      "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.n);";
-      "  accept";
-      "end.";
-      "" ]
-
-(** Signed lower/upper on one line for separate token-span pins.
-    [type Signed = -3..5;] — lower [-3] and upper [5] half-open cols. *)
-let signed_bound_span_source =
-  String.concat "\n"
-    [ "program SignedSpan;";
-      "plutus v3";
-      "purpose spending";
-      "type Signed = -3..5;";
-      "type Datum record n:Signed";
-      "params Context: ScriptContext of Datum";
-      "redeemer _";
-      "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.n);";
-      "  accept";
-      "end.";
-      "" ]
-
-(** Plain Integer field — fingerprint must differ from Deadline. *)
-let integer_field_source =
-  String.concat "\n"
-    [ "program PlainInteger;";
-      "plutus v3";
-      "purpose spending";
-      "type VestingDatum record deadline:Integer";
-      "params Context: ScriptContext of VestingDatum";
-      "redeemer _";
-      "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
-      "  accept";
-      "end.";
-      "" ]
-
 let mutated_bound_source =
   String.concat "\n"
     [ "program MutatedBound;";
@@ -347,31 +257,6 @@ let wrong_shape_ctx ~(validity_lower : int) : U.data =
           ] )
   | _ -> assert_failure "ox-e10: unexpected ScriptContext shape"
 
-let find_subrange name (types : Ast.type_decl list) =
-  List.find_map
-    (function
-      | Ast.Subrange
-          {
-            name = n;
-            lower;
-            upper;
-            lower_col_start;
-            lower_col_end;
-            upper_col_start;
-            upper_col_end;
-            _;
-          }
-        when String.equal n name ->
-          Some
-            ( lower,
-              upper,
-              lower_col_start,
-              lower_col_end,
-              upper_col_start,
-              upper_col_end )
-      | _ -> None)
-    types
-
 let assert_unit ~msg ev =
   assert_bool
     (Printf.sprintf "%s: expected unit; got %s" msg (Eval.string_of_outcome ev))
@@ -382,67 +267,6 @@ let assert_fail_ev ~msg ev =
     (Printf.sprintf "%s: expected Failure; got %s" msg
        (Eval.string_of_outcome ev))
     (Eval.is_failure ev)
-
-(* —— 1. Parse + explicit Subrange nominal identity —— *)
-
-let test_parse_nominal_deadline_subrange _ =
-  match Parse.of_string valid_bounded_vesting with
-  | Error msg ->
-      assert_failure
-        ("OX-E10: expected parse Ok for type Deadline = 1..16; got Error: "
-       ^ msg)
-  | Ok prog -> (
-      match find_subrange "Deadline" prog.Ast.types with
-      | None ->
-          assert_failure
-            "expected Ast.Subrange Deadline present in program.types"
-      | Some (lower, upper, lo_cs, lo_ce, hi_cs, hi_ce) ->
-          assert_bool "Deadline lower = 1" (Z.equal lower (Z.of_int 1));
-          assert_bool "Deadline upper = 16" (Z.equal upper (Z.of_int 16));
-          assert_equal ~msg:"lower_col_start" ~printer:string_of_int 17 lo_cs;
-          assert_equal ~msg:"lower_col_end" ~printer:string_of_int 18 lo_ce;
-          assert_equal ~msg:"upper_col_start" ~printer:string_of_int 20 hi_cs;
-          assert_equal ~msg:"upper_col_end" ~printer:string_of_int 22 hi_ce;
-          let vesting_deadline_field =
-            List.find_map
-              (function
-                | Ast.Record { name = "VestingDatum"; fields } ->
-                    List.find_map
-                      (fun (fname, tname) ->
-                        if String.equal fname "deadline" then Some tname
-                        else None)
-                      fields
-                | _ -> None)
-              prog.Ast.types
-          in
-          assert_equal ~msg:"VestingDatum.deadline field type"
-            ~printer:(fun s -> s) "Deadline"
-            (Option.value vesting_deadline_field ~default:"");
-          (match prog.Ast.body with
-           | Ast.Seq
-               ( Ast.Require_cardano
-                   (Ast.Cardano_validity_datum_record
-                     { record; field; index; _ }),
-                 _ ) ->
-               assert_equal ~msg:"params-selected record" ~printer:(fun s -> s)
-                 "VestingDatum" record;
-               assert_equal ~msg:"field" ~printer:(fun s -> s) "deadline" field;
-               assert_equal ~msg:"index" ~printer:string_of_int 0 index
-           | _ ->
-               assert_failure
-                 "expected Cardano_validity_datum_record on script-record \
-                  require");
-          List.iter
-            (function
-              | Ast.Enum { name = "Deadline"; _ }
-              | Ast.Variant { name = "Deadline"; _ }
-              | Ast.Record { name = "Deadline"; _ } ->
-                  assert_failure
-                    "Deadline must be Subrange, not Enum/Variant/Record"
-              | _ -> ())
-            prog.Ast.types)
-
-(* —— 2. Reversed bounds: Typing diagnostic fields —— *)
 
 (* FLAG (FAM-1, no locked spelling): reversed bounds. The locked
    surface accepts the reversed declaration (verified via the product CLI
@@ -455,172 +279,6 @@ let test_reversed_bounds_no_locked_spelling_flagged _ =
      retirement diagnostic). *)
   assert_cli_retired ~label:"reversed bounds older route"
     reversed_bounds_source
-
-(* —— 3. Singleton + arbitrary-precision (±) parse/type + signed spans —— *)
-
-let test_singleton_subrange _ =
-  match Parse.of_string singleton_source with
-  | Error msg -> assert_failure ("singleton parse: " ^ msg)
-  | Ok prog -> (
-      match find_subrange "Exact" prog.Ast.types with
-      | Some (lo, hi, _, _, _, _) ->
-          assert_bool "singleton 7..7" (Z.equal lo (Z.of_int 7) && Z.equal hi lo)
-      | None -> assert_failure "expected Subrange Exact")
-
-let test_arbitrary_precision_subrange _ =
-  match Parse.of_string arbitrary_precision_source with
-  | Error msg -> assert_failure ("arbitrary-precision parse: " ^ msg)
-  | Ok prog -> (
-      match find_subrange "Wide" prog.Ast.types with
-      | None -> assert_failure "expected Subrange Wide"
-      | Some (lo, hi, _, _, _, _) ->
-          assert_bool "Wide lower 0" (Z.equal lo Z.zero);
-          assert_bool "Wide upper = 2^63" (Z.equal hi big_hi);
-          assert_bool "upper outside machine int"
-            (Z.compare hi (Z.of_int max_int) > 0))
-
-let test_arbitrary_precision_negative_bound _ =
-  match Parse.of_string arbitrary_precision_neg_source
-  with
-  | Error msg -> assert_failure ("negative arbitrary-precision parse: " ^ msg)
-  | Ok prog -> (
-      match find_subrange "WideNeg" prog.Ast.types with
-      | None -> assert_failure "expected Subrange WideNeg"
-      | Some (lo, hi, lo_cs, _, hi_cs, _) ->
-          assert_bool "WideNeg lower = -(2^63)" (Z.equal lo big_lo_neg);
-          assert_bool "WideNeg upper 0" (Z.equal hi Z.zero);
-          assert_bool "lower outside machine int (negative)"
-            (Z.compare lo (Z.of_int min_int) < 0);
-          (* [type WideNeg = -<digits>..0;] — lower starts at col 17 (=+1). *)
-          assert_equal ~msg:"neg lower_col_start" ~printer:string_of_int 16
-            lo_cs;
-          assert_equal ~msg:"neg upper_col_start distinct from lower"
-            ~printer:string_of_int
-            (16 + String.length (Z.to_string big_lo_neg) + 2)
-            hi_cs)
-
-let test_signed_bound_token_spans _ =
-  match Parse.of_string signed_bound_span_source with
-  | Error msg -> assert_failure ("signed span parse: " ^ msg)
-  | Ok prog -> (
-      match find_subrange "Signed" prog.Ast.types with
-      | None -> assert_failure "expected Subrange Signed"
-      | Some (lo, hi, lo_cs, lo_ce, hi_cs, hi_ce) ->
-          assert_bool "Signed = -3..5"
-            (Z.equal lo (Z.of_int (-3)) && Z.equal hi (Z.of_int 5));
-          (* [type Signed = -3..5;] — "type Signed = " is 14 chars, so
-             lower [-3] at 15..17, upper [5] at 19..20 (1-based half-open). *)
-          assert_equal ~msg:"signed lower_col_start" ~printer:string_of_int 15
-            lo_cs;
-          assert_equal ~msg:"signed lower_col_end" ~printer:string_of_int 17
-            lo_ce;
-          assert_equal ~msg:"signed upper_col_start" ~printer:string_of_int 19
-            hi_cs;
-          assert_equal ~msg:"signed upper_col_end" ~printer:string_of_int 20
-            hi_ce;
-          assert_bool "lower/upper spans are distinct"
-            (lo_cs <> hi_cs || lo_ce <> hi_ce))
-
-(* —— 4. Fingerprint bound-sensitivity + Pretty declaration round-trip —— *)
-
-let test_fingerprint_and_formatter _ =
-  match
-    ( Parse.of_string valid_bounded_vesting,
-      Parse.of_string mutated_bound_source,
-      Parse.of_string integer_field_source )
-  with
-  | Error e, _, _ | _, Error e, _ | _, _, Error e ->
-      assert_failure ("fingerprint fixtures must parse: " ^ e)
-  | Ok bounded, Ok mutated, Ok plain -> (
-      let deadline_td =
-        List.find_map
-          (function
-            | Ast.Subrange { name = "Deadline"; _ } as td -> Some td
-            | _ -> None)
-          bounded.Ast.types
-      in
-      let deadline_mut =
-        List.find_map
-          (function
-            | Ast.Subrange { name = "Deadline"; _ } as td -> Some td
-            | _ -> None)
-          mutated.Ast.types
-      in
-      let vesting =
-        List.find_map
-          (function
-            | Ast.Record { name = "VestingDatum"; _ } as td -> Some td
-            | _ -> None)
-          bounded.Ast.types
-      in
-      let vesting_plain =
-        List.find_map
-          (function
-            | Ast.Record { name = "VestingDatum"; _ } as td -> Some td
-            | _ -> None)
-          plain.Ast.types
-      in
-      match (deadline_td, deadline_mut, vesting, vesting_plain) with
-      | Some d1, Some d2, Some v1, Some v2 -> (
-          let fp1 = Pascard.record_type_fingerprint d1 in
-          let fp2 = Pascard.record_type_fingerprint d2 in
-          let fp_rec =
-            Pascard.record_type_fingerprint_in_program ~types:bounded.Ast.types
-              v1
-          in
-          let fp_int =
-            Pascard.record_type_fingerprint_in_program ~types:plain.Ast.types v2
-          in
-          (match (fp1, fp2) with
-           | Some a, Some b ->
-               assert_bool "bound change changes Subrange fingerprint"
-                 (not (String.equal a b))
-           | _ -> assert_failure "Subrange fingerprint missing");
-          (match (fp_rec, fp_int) with
-           | Some a, Some b ->
-               assert_bool "Deadline field fingerprint ≠ Integer field"
-                 (not (String.equal a b))
-           | _ -> assert_failure "record fingerprint missing");
-          let printed = Pretty.of_program bounded in
-          assert_bool "pretty keeps type Deadline = 1..16"
-            (contains ~sub:"type Deadline = 1..16" printed);
-          (* Round-trip: reparse the *emitted* declaration text from Pretty,
-             not a hard-coded scaffold that ignores Pretty.of_program. *)
-          let emitted_decl =
-            printed |> String.split_on_char '\n'
-            |> List.find_opt (fun l -> contains ~sub:"type Deadline =" l)
-            |> Option.value ~default:""
-          in
-          assert_bool "Pretty emitted a Deadline type line"
-            (String.length emitted_decl > 0);
-          let round =
-            String.concat "\n"
-              [ "program RoundTrip;";
-                "plutus v3";
-                "purpose spending";
-                emitted_decl;
-                "type VestingDatum record deadline:Deadline";
-                "params Context: ScriptContext of VestingDatum";
-                "redeemer _";
-                "begin";
-                "  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
-                "  accept";
-                "end.";
-                "" ]
-          in
-          match Parse.of_string round with
-          | Error msg ->
-              assert_failure
-                (Printf.sprintf
-                   "formatter round-trip parse of emitted %S failed: %s"
-                   emitted_decl msg)
-          | Ok prog2 -> (
-              match find_subrange "Deadline" prog2.Ast.types with
-              | Some (lo, hi, _, _, _, _) ->
-                  assert_bool "round-trip bounds"
-                    (Z.equal lo (Z.of_int 1) && Z.equal hi (Z.of_int 16))
-              | None -> assert_failure "round-trip lost Subrange"))
-      | _ -> assert_failure "fingerprint fixtures missing decls")
 
 (* —— 5. Ambiguity: two records, same field+index, params selects RecA —— *)
 
@@ -1018,28 +676,6 @@ let test_invalid_subrange_use_typing _ =
      Claim.deadline at 32..46. *)
   assert_primary ~msg:"invalid subrange use" ~filename ~line:18 ~col_start:32
     ~col_end:46 d
-
-(** Built-in mismatch on the script-record route stays Parser PASC-E2202. *)
-let builtin_mismatch_source =
-  String.concat "\n"
-    [ "program BadBuiltin;";
-      "plutus v3";
-      "purpose spending";
-      "type VestingDatum record deadline:PubKeyHash";
-      "params Context: ScriptContext of VestingDatum";
-      "redeemer _";
-      "begin";
-      "  require Context.Validity.StartsAtOrAfter(Context.Datum.deadline);";
-      "  accept";
-      "end.";
-      "" ]
-
-let test_builtin_mismatch_remains_e2202 _ =
-  match Parse.of_string builtin_mismatch_source with
-  | Ok _ -> assert_failure "builtin mismatch must fail at parse (PASC-E2202)"
-  | Error msg ->
-      assert_bool "builtin PASC-E2202" (contains ~sub:"PASC-E2202" msg);
-      assert_bool "builtin located line 8" (contains ~sub:"line 8" msg)
 
 (** Forward reference: record before Subrange decl is OK. *)
 let forward_ref_source =
@@ -1707,36 +1343,6 @@ let test_v2_arb_same_line_appends_canonical _ =
       (try Sys.remove uplc with _ -> ());
       (try Sys.remove (uplc ^ ".map") with _ -> ()))
 
-(** PC-ID-05 characterization: legacy [accept @] without Wirth [begin] uses
-    RD fallback ("accept takes no arguments"), not retained E1001. *)
-let test_pc_id05_legacy_accept_at_rd_fallback _ =
-  match Pascard_legacy_regression.Parse.of_string "program Legacy\nparams ctx\naccept @\n" with
-  | Ok _ -> assert_failure "legacy accept @ parsed"
-  | Error msg ->
-      assert_bool ("want RD: " ^ msg) (contains ~sub:"accept takes no arguments" msg);
-      assert_bool ("no E1001: " ^ msg) (not (contains ~sub:"PASC-E1001" msg))
-
-(** PC-ID-05: [# begin end] comment must not count as Wirth framing. *)
-let test_pc_id05_comment_begin_still_rd _ =
-  match
-    Pascard_legacy_regression.Parse.of_string
-      "program Legacy\nparams ctx\n# begin end\naccept @\n"
-  with
-  | Ok _ -> assert_failure "comment begin/end parsed"
-  | Error msg ->
-      assert_bool ("want RD: " ^ msg) (contains ~sub:"accept takes no arguments" msg);
-      assert_bool ("no E1001: " ^ msg) (not (contains ~sub:"PASC-E1001" msg))
-
-(** Real Wirth begin/end keeps located E1001 for [accept @]. *)
-let test_pc_id05_wirth_begin_keeps_e1001 _ =
-  match
-    Pascard_legacy_regression.Parse.of_string
-      "program Bad;\nparams ctx\nbegin\naccept @\nend.\n"
-  with
-  | Ok _ -> assert_failure "wirth accept @ parsed"
-  | Error msg ->
-      assert_bool ("want E1001: " ^ msg) (contains ~sub:"PASC-E1001" msg)
-
 (** V1 residual arbitration: scanner-earlier keeps grammar [PC-PARSE] primary
     with structured span + scanner note (adv0821 contract). *)
 let test_v1_arb_scanner_earlier_pc_parse _ =
@@ -1776,49 +1382,6 @@ let test_v1_extra_params_grammar_route_pc_parse _ =
        (List.exists
           (fun d -> String.equal d.Diag.code "PC-RESIDUAL-SC")
           out.diagnostics))
-
-(** Blocker 1 — HEAD line/tuple AST constructors remain, with located twins. *)
-let test_b1_head_ast_ctors_and_located_twins _ =
-  let signed = Ast.Cardano_signed_by_name ("ben", 11) in
-  let validity = Ast.Cardano_validity_name ("dl", 12) in
-  let path = Ast.Narrow_path { root = "ctx"; selector = "script"; line = 13 } in
-  let name = Ast.Narrow_name { name = "datum"; line = 14 } in
-  (match signed with
-  | Ast.Cardano_signed_by_name (n, ln) when n = "ben" && ln = 11 -> ()
-  | _ -> assert_failure "Cardano_signed_by_name");
-  (match validity with
-  | Ast.Cardano_validity_name (n, ln) when n = "dl" && ln = 12 -> ()
-  | _ -> assert_failure "Cardano_validity_name");
-  (match path with
-  | Ast.Narrow_path { root; selector; line }
-    when root = "ctx" && selector = "script" && line = 13 ->
-      ()
-  | _ -> assert_failure "Narrow_path");
-  (match name with
-  | Ast.Narrow_name { name = n; line } when n = "datum" && line = 14 -> ()
-  | _ -> assert_failure "Narrow_name");
-  let _ =
-    Ast.Cardano_signed_by_name_located
-      { name = "x"; start_p = Lexing.dummy_pos; end_p = Lexing.dummy_pos }
-  in
-  let _ =
-    Ast.Cardano_validity_name_located
-      { name = "y"; start_p = Lexing.dummy_pos; end_p = Lexing.dummy_pos }
-  in
-  let _ =
-    Ast.Narrow_path_located
-      {
-        root = "ctx";
-        selector = "redeemer";
-        start_p = Lexing.dummy_pos;
-        end_p = Lexing.dummy_pos;
-      }
-  in
-  let _ =
-    Ast.Narrow_name_located
-      { name = "d"; start_p = Lexing.dummy_pos; end_p = Lexing.dummy_pos }
-  in
-  ()
 
 (** Blocker 2 — Script_record check and compile share BE-E011 target admission. *)
 let test_b2_script_record_v1_check_compile_be_e011 _ =
@@ -1897,56 +1460,18 @@ let test_b2_script_record_v1_check_compile_be_e011 _ =
   assert_equal ~msg:"same message" ~printer:(fun s -> s)
     (List.hd check_hits).Diag.message (List.hd compile_hits).Diag.message
 
-(** Blocker 3 — Menhir PASC-E1001 kept when RD would accept [program X@…]. *)
-let test_b3_at_sign_program_keeps_menhir_e1001 _ =
-  let src = "program X@\nparams ctx\naccept\n" in
-  match Parse.of_string src with
-  | Ok prog ->
-      assert_failure
-        (Printf.sprintf "must reject, got program name %S" prog.name)
-  | Error msg ->
-      assert_bool ("want E1001: " ^ msg) (contains ~sub:"PASC-E1001" msg);
-      assert_bool ("not silent X@: " ^ msg)
-        (not (contains ~sub:"program name \"X@\"" msg))
-
-(** Blocker 3 — lexer message must not duplicate the code prefix. *)
-let test_b3_lexer_e1001_message_no_dup_prefix _ =
-  match Parse.of_string "program Bad;\nparams ctx\nbegin\naccept @\nend.\n" with
-  | Ok _ -> assert_failure "accept @ should fail"
-  | Error msg ->
-      assert_bool ("want E1001: " ^ msg) (contains ~sub:"PASC-E1001" msg);
-      assert_bool ("no duplicated code prefix: " ^ msg)
-        (not (contains ~sub:"PASC-E1001: PASC-E1001" msg))
-
-(** Blocker 4 — public parse is syntax-only; Typing owns duplicate types.
-    Disarmed (Fable r9 BL-1): the E2502 check pin fires at the product
-    route again; it has no locked spelling (see note below); parsing
-    assertions are unchanged. *)
-let test_b4_duplicate_types_parse_ok_check_e2502 _ =
-  (match Parse.of_string duplicate_deadline_source with
-  | Error msg -> assert_failure ("parse must succeed: " ^ msg)
-  | Ok prog ->
-      assert_bool "two Deadline decls present"
-        (List.length
-           (List.filter
-              (function
-                | Ast.Subrange { name = "Deadline"; _ } -> true | _ -> false)
-              prog.types)
-         = 2));
-  (match Parse.menhir_of_string duplicate_deadline_source with
-  | Error msg -> assert_failure ("menhir parse must succeed: " ^ msg)
-  | Ok _ -> ());
-  (* Lane 88 r22: the duplicate-type spelling retires (was E2502 at
-     5:6 while disarmed; the locked surface refuses duplicate type
-     declarations too, [PASC-EP-E013] at 9:3). *)
+(** Blocker 4 — duplicate types: lane 88 r22 pass-2 deleted the Menhir
+    parse legs with the retired route (no locked battery pins the
+    duplicate-type refusal in-suite; see the pass-2 report GAP note). The
+    duplicate-type spelling retires at the product CLI. *)
+let test_b4_duplicate_types_retired _ =
   assert_cli_retired ~label:"duplicate types older route"
     duplicate_deadline_source
 
-(** Blocker 5 — RD parser is not a public product route (OX-E03/E09). *)
-let test_b5_parse_rd_public_exports _ =
-  let (_ : string -> (Pascard.Ast.program, string) result) =
-    Pascard_legacy_regression.Parse.of_string
-  in
+(** Blocker 5 — the retired line DSL has no public artifact (OX-E03/E09).
+    Lane 88 r22 pass-2: the Menhir type-export leg went with the retired
+    route; the retirement legs below are unchanged. *)
+let test_b5_retired_line_dsl_no_artifacts _ =
   let out =
     Pascard.compile_source "program Rd;\nparams ctx\naccept\n"
   in
@@ -2187,15 +1712,8 @@ let test_b2_site_namespace_no_locked_spelling_flagged _ =
 
 let suite =
   "ox-e10-subranges"
-  >::: [ "parse_nominal_deadline_subrange" >:: test_parse_nominal_deadline_subrange;
-         "reversed_bounds_has_no_locked_spelling_FLAG"
+  >::: [         "reversed_bounds_has_no_locked_spelling_FLAG"
          >:: test_reversed_bounds_no_locked_spelling_flagged;
-         "singleton_subrange" >:: test_singleton_subrange;
-         "arbitrary_precision_subrange" >:: test_arbitrary_precision_subrange;
-         "arbitrary_precision_negative_bound"
-         >:: test_arbitrary_precision_negative_bound;
-         "signed_bound_token_spans" >:: test_signed_bound_token_spans;
-         "fingerprint_and_formatter" >:: test_fingerprint_and_formatter;
          "params_selects_record_not_field_index"
          >:: test_params_selects_record_not_field_index;
          "retained_artifact_boundary_evaluations"
@@ -2205,7 +1723,6 @@ let suite =
          "malformed_subrange_check_parser"
          >:: test_malformed_subrange_check_parser;
          "invalid_subrange_use_typing" >:: test_invalid_subrange_use_typing;
-         "builtin_mismatch_remains_e2202" >:: test_builtin_mismatch_remains_e2202;
          "forward_ref_no_locked_spelling_FLAG"
          >:: test_forward_ref_no_locked_spelling_flagged;
          "retained_shape_and_arity_rejects"
@@ -2230,28 +1747,16 @@ let suite =
          >:: test_v2_arb_scanner_earlier_keeps_canonical;
          "v2_arb_same_line_appends_canonical"
          >:: test_v2_arb_same_line_appends_canonical;
-         "pc_id05_legacy_accept_at_rd_fallback"
-         >:: test_pc_id05_legacy_accept_at_rd_fallback;
-         "pc_id05_comment_begin_still_rd"
-         >:: test_pc_id05_comment_begin_still_rd;
-         "pc_id05_wirth_begin_keeps_e1001"
-         >:: test_pc_id05_wirth_begin_keeps_e1001;
          "v1_arb_scanner_earlier_pc_parse"
          >:: test_v1_arb_scanner_earlier_pc_parse;
          "v1_extra_params_grammar_route_pc_parse"
          >:: test_v1_extra_params_grammar_route_pc_parse;
-         "b1_head_ast_ctors_and_located_twins"
-         >:: test_b1_head_ast_ctors_and_located_twins;
          "b2_script_record_v1_check_compile_be_e011"
          >:: test_b2_script_record_v1_check_compile_be_e011;
-         "b3_at_sign_program_keeps_menhir_e1001"
-         >:: test_b3_at_sign_program_keeps_menhir_e1001;
-         "b3_lexer_e1001_message_no_dup_prefix"
-         >:: test_b3_lexer_e1001_message_no_dup_prefix;
          "b4_duplicate_types_parse_ok_check_e2502"
-         >:: test_b4_duplicate_types_parse_ok_check_e2502;
+         >:: test_b4_duplicate_types_retired;
          "b5_parse_rd_public_exports"
-         >:: test_b5_parse_rd_public_exports;
+         >:: test_b5_retired_line_dsl_no_artifacts;
          "b1_comment_neutrals_threshold_v2_route"
          >:: test_b1_comment_neutrals_threshold_v2_route;
          "b1_program_name_does_not_route"

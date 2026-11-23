@@ -3,7 +3,6 @@ open OUnit2
 module S = Cabol_pascard.Surface_ast
 module P = Cabol_pascard.Pascore
 module R = Cabol_pascard.Surface_resolve
-module B = Cabol_pascard.Surface_bridge
 module E = Cabol_pascard.Flagship_envelope
 module Ast = Cabol_pascard.Ast
 module L = Cabol_pascard.Lower
@@ -503,160 +502,9 @@ let test_public_flagship_parallel_determinism _ =
   | [] -> ()
   | failures -> assert_failure (String.concat "\n" failures)
 
-let bridge_ok label filename source =
-  match B.of_v2_string ~filename source with
-  | Ok program -> program
-  | Error error -> assert_failure (label ^ ": " ^ B.error_to_string error)
-
-(** V2 CountUnique FC03 is outside the V1 Menhir scalar bridge; admit via the
-    explicit P5 [of_v2_string] entry. *)
-let bridge_v2_ok label filename source =
-  match B.of_v2_string ~filename source with
-  | Ok program -> program
-  | Error error -> assert_failure (label ^ ": " ^ B.error_to_string error)
-
-let test_bridge_fc01_fc03_and_formatter _ =
-  let fc01 = bridge_ok "FC01" "fixtures/fc01.pascard" E.fc01_source in
-  let fc03 = bridge_v2_ok "FC03" "fixtures/fc03.pascard" E.fc03_source in
-  assert_equal "CanonicalClaimV2" fc01.name.spelling;
-  assert_equal "fixtures/fc01.pascard" fc01.name.span.filename;
-  (match fc01.parameters with
-  | [ param ] ->
-      assert_equal "Context" param.name.spelling;
-      (match param.typ with
-      | S.Scalar S.ScriptContext -> ()
-      | _ -> assert_failure "FC01 context parameter is not ScriptContext");
-      assert_equal "fixtures/fc01.pascard" param.span.filename
-  | _ -> assert_failure "FC01 context parameter shape changed");
-  assert_equal "CanonicalThresholdV2" fc03.name.spelling;
-  assert_equal "fixtures/fc03.pascard" fc03.name.span.filename;
-  (match fc03.parameters with
-  | [ param ] ->
-      assert_equal "Context" param.name.spelling;
-      (match param.typ with
-      | S.Scalar S.ScriptContext -> ()
-      | _ -> assert_failure "FC03 context parameter is not ScriptContext");
-      assert_equal "fixtures/fc03.pascard" param.span.filename;
-      assert_equal 2 param.span.start_pos.line;
-      assert_bool "FC03 context declaration span is useful"
-        (param.span.start_pos.column < param.span.end_pos.column)
-  | _ -> assert_failure "FC03 context parameter shape changed");
-  (* FAM-2: three scalar consts (a1/a2/a3) precede the Authorizers set. *)
-  (match fc03.sets, fc03.constants with
-  | [ set_decl ], [ a1_decl; a2_decl; a3_decl; const_decl ] ->
-      assert_equal "AuthorizerSet" set_decl.name.spelling;
-      assert_equal (Z.of_int 3) set_decl.capacity;
-      assert_equal "a1" a1_decl.name.spelling;
-      assert_equal "a2" a2_decl.name.spelling;
-      assert_equal "a3" a3_decl.name.spelling;
-      assert_equal "Authorizers" const_decl.name.spelling;
-      assert_equal [ "a1"; "a2"; "a3" ]
-        (List.map
-           (function
-             | S.Payment_key_hash_literal { value; _ } -> value
-             | _ -> "bad")
-           const_decl.elements)
-  | _ -> assert_failure "FC03 set/const shape changed");
-  (match fc01.body with
-  | [ S.V2_require _; S.V2_require _; S.V2_require _; S.V2_accept accept_span ]
-    ->
-      assert_equal "fixtures/fc01.pascard" accept_span.filename;
-      (* FAM-2: the ben const moves accept to line 8. *)
-      assert_equal 8 accept_span.start_pos.line
-  | _ -> assert_failure "FC01 v2 scalar shape changed");
-  (match fc03.body with
-  | [ S.V2_require
-        { requirement = S.V2_unique_count_at_least u; span = requirement_span };
-      S.V2_accept accept_span ] ->
-      assert_equal (Z.of_int 2) u.threshold;
-      assert_equal (Some (Z.of_int 8)) u.runtime_bound;
-      assert_equal "Authorizers" u.set_name.spelling;
-      assert_equal "Context" u.context.spelling;
-      assert_equal "fixtures/fc03.pascard" u.threshold_span.filename;
-      (* FAM-2: three scalar consts move the require to line 9. *)
-      assert_equal 9 u.threshold_span.start_pos.line;
-      assert_bool "FC03 threshold span is useful"
-        (u.threshold_span.start_pos.column < u.threshold_span.end_pos.column);
-      assert_equal "fixtures/fc03.pascard" requirement_span.filename;
-      assert_equal 9 requirement_span.start_pos.line;
-      assert_bool "FC03 requirement span is useful"
-        (requirement_span.start_pos.column < requirement_span.end_pos.column);
-      assert_equal "fixtures/fc03.pascard" accept_span.filename;
-      assert_equal 10 accept_span.start_pos.line
-  | _ -> assert_failure "FC03 typed scalar shape changed");
-  (* FAM-2 (user decision 2026-11-03): the canonical FC01 source declares
-     ben, which the legacy Menhir bridge never admitted (typed consts are
-     v2-surface only — fc03 was never legacy-bridged either). The
-     bridge-and-formatter roundtrip now runs over the v2 surface. *)
-  let module V2 = Cabol_pascard.Canonical_v2 in
-  let parsed_v2 =
-    match V2.parse ~filename:"fixtures/fc01.pascard" E.fc01_source with
-    | Ok value -> value
-    | Error error -> assert_failure ("FC01 v2: " ^ B.error_to_string error)
-  in
-  let formatted = V2.pretty parsed_v2.surface in
-  let reparsed_v2 =
-    match V2.parse ~filename:"fixtures/fc01.pascard" formatted with
-    | Ok value -> value
-    | Error error -> assert_failure ("FC01 v2 reparse: " ^ B.error_to_string error)
-  in
-  assert_bool "FC01 v2 typed semantic identity"
-    (P.equal_v2_semantic parsed_v2.typed reparsed_v2.typed);
-  let formatted_again = V2.pretty reparsed_v2.surface in
-  assert_equal formatted formatted_again;
-  let bridged_again = bridge_ok "FC01 again" "fixtures/fc01.pascard" E.fc01_source in
-  assert_equal fc01.name.spelling bridged_again.name.spelling
-
-let test_bridge_mixed_case_fc01 _ =
-  let source =
-    "PROGRAM CanonicalClaimV2;\n"
-    ^ "params Context\n"
-    ^ "BeGiN\n"
-    ^ "  ReQuIrE Context.Tx.SignedBy(ben);\n"
-    ^ "  ReQuIrE Context.Validity.StartsAtOrAfter(1000);\n"
-    ^ "  ReQuIrE Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
-    ^ "  AcCePt\n"
-    ^ "EnD.\n"
-  in
-  let program = bridge_ok "mixed-case FC01" "mixed/fc01.pascard" source in
-  assert_equal "CanonicalClaimV2" program.name.spelling;
-  (match program.parameters with
-  | [ param ] ->
-      (match param.typ with
-      | S.Scalar S.ScriptContext -> ()
-      | _ -> assert_failure "mixed-case context parameter is not ScriptContext");
-      assert_equal "Context" param.name.spelling
-  | _ -> assert_failure "mixed-case context parameter shape changed");
-  match program.body with
-  | [ S.V2_require _; S.V2_require _; S.V2_require _; S.V2_accept _ ] -> ()
-  | _ -> assert_failure "mixed-case FC01 v2 scalar shape changed"
-
-let assert_bridge_diag label source _code =
-  match B.of_v2_string ~filename:(label ^ ".pas") source with
-  | Error error ->
-      let rendered = B.error_to_string error in
-      List.iter
-        (fun forbidden ->
-          assert_bool (label ^ " diagnostic contains no " ^ forbidden)
-            (not (contains ~needle:forbidden rendered)))
-        [ "residual SC surface"; "Residual_sc_surface"; "residual-scanner";
-          "residual scanner"; "scanner route"; "residual route";
-          "scanner stamp"; "residual stamp" ]
-  | Ok _ -> assert_failure (label ^ ": unsupported source was admitted")
-
-let test_bridge_fail_closed _ =
-  assert_bridge_diag "legacy" "program CanonicalClaim;\nbegin\nrequire-tx-signed-by ben;\naccept\nend.\n" "PASC-P3-E900";
-  assert_bridge_diag "bound" "program Bounds\nbound xs 3\naccept\n" "PASC-P3-E900";
-  assert_bridge_diag "list" "program Lists\nbound xs 3\nlist xs 1 2\naccept\n" "PASC-P3-E900";
-  assert_bridge_diag "threshold" "program ThresholdCase\nparams ctx\nthreshold 1 of 2\naccept\n" "PASC-P3-E900";
-  assert_bridge_diag "scalar" "program Scalar\nrequire-eq 1 1\naccept\n" "PASC-P3-E900";
-  let malformed = "program Broken;\nbegin\n  require Context.Tx.SignedBy(ben)\n" in
-  match B.of_v2_string ~filename:"malformed.pas" malformed with
-  | Error error ->
-      let rendered = B.error_to_string error in
-      assert_bool "malformed v2 refusal names the file"
-        (contains ~needle:"malformed.pas" rendered)
-  | Ok _ -> assert_failure "malformed source was accepted"
+(* Lane 88 r22 pass-2: the Surface_bridge / Canonical_v2 legs went with
+   the retired route (bridge error shapes, V2.parse shapes, V2.pretty
+   round-trips). The product-route retirement pins above are unchanged. *)
 
 let suite =
   "p3-surface-core"
@@ -667,9 +515,6 @@ let suite =
          "scoped constructors" >:: test_scrutinee_scoped_constructors;
          "parallel determinism" >:: test_parallel_determinism;
          "public flagship parallel determinism" >:: test_public_flagship_parallel_determinism;
-         "canonical bridge and formatter" >:: test_bridge_fc01_fc03_and_formatter;
-         "mixed-case canonical bridge" >:: test_bridge_mixed_case_fc01;
-         "bridge fail closed" >:: test_bridge_fail_closed;
          "public FC01 typed artifact identity" >:: test_public_fc01_typed_artifact_identity;
          "public FC01 same-artifact differential" >:: test_public_fc01_same_artifact_differential;
          "public FC01 typed authority fail-closed" >:: test_public_fc01_typed_authority_fail_closed;

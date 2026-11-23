@@ -966,15 +966,13 @@ begin
 end.
 |}
 
-let test_public_cmis_cannot_compile_legacy _ =
-  let from_canonical =
-    Cabol_pascard.Canonical_v2.compile_source v1_require_tx
-  in
-  assert_equal ~msg:"Canonical_v2.compile_source artifacts" None
-    from_canonical.Compile.artifacts;
-  let from_v2_file = Cabol_pascard.Canonical_v2.compile_source fc01_canonical_v2 in
-  assert_bool "canonical v2 still compiles product v2"
-    (Option.is_some from_v2_file.Compile.artifacts);
+let test_public_route_retires_legacy_and_canonical_v2 _ =
+  (* Lane 88 r22 pass-2: the internal Canonical_v2 legs went with the
+     retired route. Both the v1 line DSL and the canonical v2 shape
+     retire at the product route (the v1 line shape is also pinned by
+     test_legacy_line_dsl_cannot_compile above). *)
+  assert_product_retires ~label:"v1 line DSL retires" v1_require_tx;
+  assert_product_retires ~label:"canonical v2 retires" fc01_canonical_v2;
   match Cabol_pascard.Recovery_vault.compile_checked_source v1_require_tx with
   | Ok _ ->
       assert_failure "Recovery_vault.compile_checked_source compiled v1"
@@ -1254,8 +1252,8 @@ let suite =
          >:: test_menhir_payload_gate_error_term;
          "enrolled_purpose_accepts_selected_and_rejects_others"
          >:: test_enrolled_purpose_accepts_selected_and_rejects_others;
-         "public_cmis_cannot_compile_legacy"
-         >:: test_public_cmis_cannot_compile_legacy;
+         "public_route_retires_legacy_and_canonical_v2"
+         >:: test_public_route_retires_legacy_and_canonical_v2;
          "recovery_vault_is_current_v2_adapter"
          >:: test_recovery_vault_is_current_v2_adapter;
          "DEF-H-09 hex pkh specialization"

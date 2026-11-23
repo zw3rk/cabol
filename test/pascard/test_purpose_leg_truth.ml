@@ -1376,7 +1376,6 @@ let test_nested_case_arm_no_locked_spelling_flagged _ =
 (* —— 11. Law 7: teaching source maps, purpose API, CLI atomic publish —— *)
 
 module Envelope = Cabol_pascard.Flagship_envelope
-module V2 = Cabol_pascard.Canonical_v2
 module Smr = Cabol_backend.Source_map_v3_reader
 
 let teaching_map_source =
@@ -1965,40 +1964,13 @@ let test_teaching_source_map_filename_and_uplc _ =
          own sites; the validity + filename-provenance law is kept above. *)
       ()
 
-let test_source_purpose_authoritative_over_api _ =
-  (* Declared minting must win over API Spending. *)
-  let declared =
-    V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Spending)
-      ~filename:"SrcMint.pascard" minting_accept_source
-  in
-  (match declared.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "declared minting: expected artifacts"
-  | Some arts ->
-      assert_fail ~label:"declared minting rejects Spending despite API"
-        arts (spending_ctx ());
-      assert_unit ~label:"declared minting accepts Minting" arts
-        (minting_ctx ()));
-  (* Omitted source purpose may be filled by API Minting. *)
-  let omitted_src =
-    {|program ApiFillMint;
-params Context
-begin
-  accept
-end.|}
-  in
-  let filled =
-    V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Minting)
-      ~filename:"ApiFillMint.pascard" omitted_src
-  in
-  match filled.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "API-filled minting: expected artifacts"
-  | Some arts ->
-      assert_fail ~label:"API-filled minting rejects Spending" arts
-        (spending_ctx ());
-      assert_unit ~label:"API-filled minting accepts Minting" arts
-        (minting_ctx ())
+(* Lane 88 r22 pass-2: [test_source_purpose_authoritative_over_api] went
+   with the retired route (it drove the retired internal canonical route
+   with the [~purpose] API override). The declared-purpose verdicts stay
+   covered by the locked twin in [test_minting_purpose_not_spending_guard]
+   above; the API-fills-omitted half has no locked spelling (the locked
+   route ignores [~purpose]: source wins by construction). See the pass-2
+   report GAP note. *)
 
 let run_pascard_cli ~cli ~args ~stdout_path ~stderr_path =
   let cmd =
@@ -2604,38 +2576,12 @@ let test_datum_shortcut_check_agrees_with_compile _ =
   assert_bool "compile produces artifacts for swapped-order record"
     (match out.Cabol_backend.Compile.artifacts with Some _ -> true | None -> false)
 
-let test_datum_shortcut_without_unique_record_refused _ =
-  (* D-6 backstop: with no unique declared record the shortcut must refuse
-     with a located diagnostic instead of assuming indices 0/1. *)
-  let parsed =
-    match Cabol_pascard.Canonical_v2.parse datum_swapped_record_source with
-    | Ok parsed -> parsed
-    | Error error ->
-        assert_failure
-          ("parse should succeed: "
-          ^ Cabol_pascard.Surface_bridge.error_to_string error)
-  in
-  let typed_bare =
-    {
-      parsed.Cabol_pascard.Canonical_v2.typed with
-      Cabol_pascard.V2_teaching.P.records = [];
-    }
-  in
-  let diags =
-    Cabol_pascard.Canonical_v2.check_typed ~source:datum_swapped_record_source
-      typed_bare
-  in
-  assert_bool
-    "check refuses the datum shortcut without a declared record"
-    (List.exists
-       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-       diags);
-  let out =
-    Cabol_pascard.Canonical_v2.compile_typed ~source:datum_swapped_record_source
-      typed_bare
-  in
-  assert_equal ~msg:"compile refuses without a declared record" None
-    out.Cabol_backend.Compile.artifacts
+(* Lane 88 r22 pass-2: [test_datum_shortcut_without_unique_record_refused]
+   went with the retired route (it drove the retired internal typed-route
+   APIs with a hand-mutated typed program). The D-6 no-unique-record
+   refusal has no locked spelling; the swapped-order admit path stays
+   covered by [test_datum_shortcut_check_agrees_with_compile] above. See
+   the pass-2 report GAP note. *)
 
 (* —— ADDENDUM 6(3): purpose-cast refusal —— *)
 (* A program that uses a purpose-specific leg without casting its
@@ -2877,8 +2823,6 @@ let suite =
          >:: test_datum_extra_field_reads_real_deadline;
          "DEF-H-01 check and compile agree on exact shortcut"
          >:: test_datum_shortcut_check_agrees_with_compile;
-         "DEF-H-01 shortcut without unique record is refused"
-         >:: test_datum_shortcut_without_unique_record_refused;
          "StartsAfter literal has no locked spelling (FLAG)"
          >:: test_starts_after_literal_no_locked_spelling_flagged;
          "accept-not-terminal is located E007 with file/CLI atomicity"
@@ -2889,8 +2833,6 @@ let suite =
          >:: test_teaching_source_map_filename_and_uplc;
          "PROGRAM mapping has no locked spelling (FLAG)"
          >:: test_teaching_program_mapping_no_locked_spelling_flagged;
-         "source purpose authoritative; API fills omitted only"
-         >:: test_source_purpose_authoritative_over_api;
          "atomic publish injected allocation/backup-2/publish-2"
          >:: test_atomic_publish_injected_failures;
          "CLI --source-map atomic publish / refuse without map"
