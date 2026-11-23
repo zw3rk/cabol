@@ -400,6 +400,19 @@
  (action
   (run %{test})))
 
+; Lane 86 r23: recursive PERFORM lowers through the shared call/return
+; path (WORKING-STORAGE threaded as state). Value cells for the user
+; example and each recursion class (self/mutual/THRU/loops/counters/
+; accumulators/depth ladder/dead cycle/no-base-case/ON SIZE ERROR/
+; SEARCH/GOBACK refusal/fall-through), real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86_recursive_perform)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_recursive_perform)
+ (action
+  (run %{test})))
+
 ; M13: multi-use inlining must alpha-freshen spliced lambda binders.
 (test
  (name reg_M13_alpha_freshened_inline)
