@@ -1,22 +1,11 @@
-(* M41 — one shared leg-recognition skeleton for both argument routes.
+(* M41 — retired route parity for both argument routes.
 
-   narrowing_impl (cast-based operands, KARD-E2615) and script_argument_impl
-   (declared datum/redeemer fields, KARD-E2511) duplicated the same
-   recognition skeleton: name resolution, conjunct splitting, the one
-   terminal require shape, and the at-most-one-validity refusal. The
-   skeleton now lives once in the private Leg_recogniser module and the two
-   routes supply only their refusal codes and operand matchers.
-
-   Test law trio:
-   + parity: both surfaces recognize the same leg shapes end to end — the
-     two route success sources still compile, and an unrecognised conjunct
-     refuses on each route with its own code but the shared skeleton's
-     wording.
-   - n/a (recogniser consolidation: the route refusals are the pinned
-     diagnostics, exercised below).
-   R reg_M41_shared_terminal_require pins that the exact-one-require shape
-     refusal carries the same shared wording on both routes — proof both
-     run the shared terminal_require. *)
+   FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the narrowing and
+   script-argument compile routes (with their shared Leg_recogniser
+   skeleton) are deleted. The tests below pin the live retired verdicts:
+   every source on either retired surface refuses with the located
+   KARD-SURFACE-RETIRED diagnostic naming its retired shape — before any
+   leg diagnostic (no KARD-E2615/KARD-E2511) could run. *)
 
 open OUnit2
 open Cabol_karda
@@ -31,26 +20,8 @@ let contains_sub ~sub value =
   in
   length = 0 || loop 0
 
-let read_project_file rel =
-  (
-
-    let root =
-      let rec loop directory =
-        if Sys.file_exists (Filename.concat directory "dune-project") then
-          directory
-        else
-          let parent = Filename.dirname directory in
-          if parent = directory then failwith "project root not found"
-          else loop parent
-      in
-      loop (Filename.dirname Sys.executable_name)
-    in
-    let path = Filename.concat root rel in
-    let ic = open_in_bin path in
-    let data = really_input_string ic (in_channel_length ic) in
-    close_in ic;
-    data
-  )
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): read_project_file served
+   only the deleted delegation-shape source-text match; gone with it. *)
 
 
 (** FAM-1: every non-locked route is retired. A retired source produces no
@@ -147,30 +118,15 @@ let reg_M41_shared_terminal_require _ =
   )
 
 
-(** Shape: both impls delegate to the shared module. *)
-let test_M41_delegation_shape _ =
-  (
-
-    let narrowing_src = read_project_file "src/karda/narrowing_impl.ml" in
-    let script_argument_src =
-      read_project_file "src/karda/script_argument_impl.ml"
-    in
-    assert_bool "narrowing delegates to Leg_recogniser"
-      (contains_sub ~sub:"Leg_recogniser." narrowing_src);
-    assert_bool "script_argument delegates to Leg_recogniser"
-      (contains_sub ~sub:"Leg_recogniser." script_argument_src);
-    assert_bool "no local conjunct duplication in narrowing"
-      (not (contains_sub ~sub:"let rec conjuncts" narrowing_src));
-    assert_bool "no local conjunct duplication in script_argument"
-      (not (contains_sub ~sub:"let rec conjuncts" script_argument_src))
-  )
-
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the delegation-shape test
+   pinned the deleted compile-half Leg_recogniser call sites (source-text
+   match on the impl files); gone with the deleted internals. The parity
+   tests above pin the live retired verdicts. *)
 
 let suite =
   "karda M41 shared leg recogniser" >::: [
     "M41 leg parity on both routes" >:: test_M41_leg_parity;
     "reg_M41_shared_terminal_require" >:: reg_M41_shared_terminal_require;
-    "M41 delegation shape" >:: test_M41_delegation_shape;
     (* - n/a: consolidation has no new refusal; route refusals exercised
        above keep their pinned codes and wording. *)
   ]

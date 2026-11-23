@@ -3,8 +3,8 @@
 
     Each test pins the fixed behavior at the nearest reachable seam:
     - J-01/J-02 through the public vector parser and the compiled UPLC bytes;
-    - J-03 through the private narrowing_impl / script_argument_impl CMIs
-      (the test_ox_single_route_internal include pattern);
+    (* J-03 pinned the deleted compile-half field_index helpers; gone with
+       the route (ADDENDUM 12, lane 90 r26). *)
     - J-05 through the exported Constr_dispatch.build_fragment;
     - J-06 through the exported fixture_data precondition;
     - J-07 through Reference.eval_checked_expr axis-cardinality behavior;
@@ -146,34 +146,9 @@ let test_j02_compile_canonical_bytes _ =
   )
 
 
-(** {1 J-03 — internal field invariants raise instead of defaulting} *)
-
-let test_j03_field_index_raises_on_unannounced_field _ =
-  (match
-     Narrowing_impl.field_index
-       { Narrowing_impl.record_name = "r"; fields = []; line = 1 }
-       "ghost"
-   with
-   | index ->
-       assert_failure
-         (Printf.sprintf
-            "J-03: narrowing field_index returned %d for an unannounced field"
-            index)
-   | exception Invalid_argument message ->
-       assert_bool ("J-03: names the missing field: " ^ message)
-         (contains ~sub:"ghost" message)
-   | exception exn ->
-       assert_failure ("J-03: unexpected " ^ Printexc.to_string exn));
-  match Script_argument_impl.field_index [] "ghost" with
-  | index ->
-      assert_failure
-        (Printf.sprintf
-           "J-03: script-argument field_index returned %d for an unannounced field"
-           index)
-  | exception Invalid_argument message ->
-      assert_bool ("J-03: names the missing field: " ^ message)
-        (contains ~sub:"ghost" message)
-  | exception exn -> assert_failure ("J-03: unexpected " ^ Printexc.to_string exn)
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): J-03 pinned the deleted
+   compile-half field_index helpers (narrowing_impl / script_argument_impl);
+   the test goes with the deleted internals. *)
 
 (** {1 J-04 — withdrawn, not patched}
 
@@ -403,7 +378,8 @@ let () =
         "J-02 REDEEMER-IS records canonical bytes"
         >:: test_j02_redeemer_is_unescaped_bytes;
         "J-02 compiled bytes are canonical" >:: test_j02_compile_canonical_bytes;
-        "J-03 field invariants raise" >:: test_j03_field_index_raises_on_unannounced_field;
+        (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): J-03 pinned the
+           deleted compile-half field_index helpers; gone with the route. *)
         "J-05 unbound redeemer binder is a typed error"
         >:: test_j05_unbound_redeemer_binder_is_typed_error;
         "J-06 fixture_data asserts its precondition"

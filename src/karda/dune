@@ -12,7 +12,7 @@
  ; family_policy_impl (located recognition sidecar — not installed API).
  ; Public Narrowing / Script_argument / Family_policy are thin mli-sealed facades.
  ; Installed .ml is not an API boundary; helpers have no public CMI.
- (private_modules array_live_impl compile_stage_probe leg_recogniser constr_case_impl
+ (private_modules array_live_impl compile_stage_probe constr_case_impl
    family_policy_impl fc01_cps fc01_live_core fc03_live_core
    fc03_residual_core fc05_live_core narrowing_impl reference_scalar
    script_argument_impl semantic_specialization locked_ast locked_lex
@@ -20,7 +20,7 @@
    locked_decode locked_lib
    locked_prim
    typed_refusal_boundary typed_schema)
- (modules array_core array_ir array_live array_live_impl audit_plan compatibility leg_recogniser
+ (modules array_core array_ir array_live array_live_impl audit_plan compatibility
    compile_stage_probe migration family_policy family_policy_impl fc01 fc01_cps
    fc01_live fc01_live_core fc01_residual fc03_live fc03_live_core fc03_residual
    fc03_residual_core fc05 fc05_cps fc05_live fc05_live_core fc05_residual
