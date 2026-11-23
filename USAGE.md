@@ -317,9 +317,18 @@ occurrence in the aggregate/negation, naming the variable, the
 aggregate/negation, and the later binding goal, with the fix. The
 check runs at lowering, so it is caller-sensitive: a declared `Out`
 head variable counts as bound at check time, but a caller that passes
-an unbound actual still refuses, while a bound caller compiles with
-the per-key value. Variables that occur only inside the aggregate or
-negation are local and unaffected. Real compiler output (lane 94 r18
+an unbound actual still refuses when the callee reads that variable
+at an aggregate/negation input while it is still unbound in the
+callee and a later goal in the caller binds it — the refusal is at
+the call, naming the variable and the later binding goal in the
+caller. A bound caller compiles with the per-key value, as does a
+caller whose callee binds the variable itself before reading it (a
+producer-first clause). The same rule fires through intermediate
+callers (the binder may live in an outer caller). A variable shared
+with later goals but never bound by any positive goal keeps main's
+behaviour: each aggregate reads it as local to its inner goal.
+Variables that occur only inside the aggregate or negation are local
+and unaffected. Real compiler output (lane 94 r18
 battery, `f_fresh_enum`):
 
 ```text
@@ -339,7 +348,12 @@ variable, so `p(M) :- tx_output(M, 5), tx_output(M, 6)` with `p(_)`
 rejects any ledger where no key holds both amounts — exactly like the
 named-fresh caller (before lane 94 r19 the wildcard caller wrongly
 accepted there). Each `_` occurrence is its own variable: `p(_, _)`
-means `p(W1, W2)`.
+means `p(W1, W2)`. The fresh variable obeys the late-binding rule
+above like any named variable: `p(M, N) :- count(q(M, _), N),
+tx_output(M, _)` with `p(_, N)` refuses (the fresh variable is grouped
+while unbound and bound only later), while the producer-first twin
+`p(M, N) :- tx_output(M, _), count(q(M, _), N)` with `p(_, N)`
+compiles with the per-key value.
 
 The CardaLog typed purpose-gated path (an explicit
 `purpose(spending|minting|rewarding|certifying|voting|proposing).`

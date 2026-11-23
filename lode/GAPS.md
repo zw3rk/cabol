@@ -9,15 +9,27 @@
   output: `` `K` is grouped by `count/2` here but bound only later by
   `tx_output/2`; move the binding goal before the aggregate `` (span
   `13:17-13:18` on `f_fresh_enum`). The check runs at lowering so it
-  is caller-sensitive (review r16 N1): an aggregate/negation over a
-  declared `Out` head variable that is unbound at that goal for this
-  caller refuses, while bound callers keep compiling with
-  main's per-key values (e.g. `h_count_headout_bound`). Variables that
-  occur only inside the aggregate/negation are local and unaffected.
-  The reordered twin (binding goal first) keeps compiling with the
-  per-key value. Stated in USAGE.md, dossier 09 §5.3, and pinned
-  in-tree in `test/cardalog/test_locked_range.ml` (7 cells at default
-  and -O1) plus the r18 battery against the declarative oracle.
+  is caller-sensitive (review r16 N1): a caller that passes an
+  unbound actual for a variable the callee reads at an
+  aggregate/negation input while still unbound refuses at the call
+  when a later goal in the caller binds it (lane 94 r20 closes the
+  intermediate-caller hole: an `In`-declared or undeclared callee
+  head variable receiving such an actual refuses, through any number
+  of intermediate callers; a bound caller, or a callee that binds
+  the variable itself before reading it, compiles with main's
+  per-key values, e.g. `h_count_headout_bound`). A variable shared
+  with later goals but never bound by any positive goal keeps main's
+  behaviour (each aggregate reads it as local to its inner goal, the
+  Prolog aggregate_all reading). A `_` actual is a fresh variable
+  (ADDENDUM 13(2), lane 94 r19) and obeys the same rule: the
+  late-grouped `p(_, N)` refuses while the producer-first twin
+  compiles. Variables that occur only inside the aggregate/negation
+  are local and unaffected. The reordered twin (binding goal first)
+  keeps compiling with the per-key value. Stated in USAGE.md,
+  dossier 09 §5.3, and pinned in-tree in
+  `test/cardalog/test_locked_range.ml` (7 r18 cells plus the r20
+  chain/never-bound/negation cells at default and -O1) plus the r18
+  battery against the declarative oracle.
 - **CLOSED (review r16 N3, lane 94 r19):** a `_` actual into a declared
   `Out` head variable broke the variable's joins (unsafe Accept on
   main, e.g. `h_join_headout_wild`). Decided by ADDENDUM 13(2): a `_`

@@ -761,7 +761,7 @@ p(M) :- tx_output(K, _), M = K, not(bad(K)).
    (`test_count_fresh_enum_rev_ok`) keeps compiling and carries the
    per-key value (pinned by the r18 battery against the declarative
    oracle). *)
-let test_count_fresh_enum_ok _ =
+let test_count_fresh_enum_refused _ =
   expect_lower_grouping_refusal ~line:16 ~col:17 ~end_col:18 ~var:"K"
     ~agg:"count/2" ~binder:"tx_output/2" ~tail:"aggregate"
     (skeleton "go/1"
@@ -802,7 +802,7 @@ p(N) :- tx_output(K, _), count(q(K, _), N).
    `=`), so the aggregate refuses with the ADDENDUM 11 diagnostic at
    the variable occurrence. The producer-first twin
    (`test_count_group_rev_ok`) carries the value. *)
-let test_count_alias_after_ok _ =
+let test_count_alias_after_refused _ =
   expect_lower_grouping_refusal ~line:17 ~col:20 ~end_col:21 ~var:"K"
     ~agg:"count/2" ~binder:"=/2" ~tail:"aggregate"
     (skeleton "go/1"
@@ -902,6 +902,261 @@ p(M, N) :- sum(q(M, A), A, N), tx_output(M, _).
 |}
     ^ go_count "p(W, N), N >= 11")
 
+(* Lane 94 r20 (review r18 B1, ADDENDUM 11 + 12(1)): an
+   In-declared callee head variable that receives an actual which is
+   unbound at that call in the caller refuses at the call with located
+   `CLOG-E3103` naming the variable and the later binding goal in the
+   caller. The intermediate caller binds its own head variable only
+   later, so the meaning depends on goal order; the author moves the
+   binding goal before the call. *)
+let test_inhead_mid_call_refused _ =
+  expect_lower_grouping_refusal ~line:20 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The same hole through two intermediate callers: the binder lives
+   in the outer caller, so the outermost call refuses (the inner
+   calls have no later binder in their own caller). *)
+let test_inhead_mid_chain2_refused _ =
+  expect_lower_grouping_refusal ~line:27 ~col:5 ~end_col:9 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- p(V), tx_output(V, _).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- r(U), tx_output(U, _).
+|}
+    ^ go_count "s(W), tx_output(W, _)")
+
+(* The negation twin through two intermediate callers. *)
+let test_inhead_mid_neg_chain_refused _ =
+  expect_lower_grouping_refusal ~line:26 ~col:5 ~end_col:9 ~var:"W"
+    ~agg:"not/1" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- not(bad(K)).
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- p(V), tx_output(V, _).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- r(U), tx_output(U, _).
+|}
+    ^ go_count "s(W), tx_output(W, _)")
+
+(* The sum twin through two intermediate callers. *)
+let test_inhead_mid_sum_chain_refused _ =
+  expect_lower_grouping_refusal ~line:27 ~col:5 ~end_col:9 ~var:"W"
+    ~agg:"sum/3" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- sum(q(K, A), A, S), S >= 11.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- p(V), tx_output(V, _).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- r(U), tx_output(U, _).
+|}
+    ^ go_count "s(W), tx_output(W, _)")
+
+(* Fold mode: a count over the intermediate caller with the binder
+   after the sensitive call refuses at that call. *)
+let test_inhead_mid_fold_refused _ =
+  expect_lower_grouping_refusal ~line:20 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "count(r(W), M), M >= 1")
+
+(* The undeclared-caller twin (review r18 A4): the intermediate
+   caller needs no directives for the hole to open. *)
+let test_inhead_mid_undeclared_caller_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The undeclared-callee twin: a defined-but-undeclared callee
+   that reads its head variable at an aggregate input while binding
+   it only later opens the same hole (the head variable is bound in
+   the clause, so the range rule passes and lowering decides). *)
+let test_inhead_mid_undeclared_callee_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+p(K) :- count(q(K, _), N), N >= 2, tx_output(K, _).
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The bound-early chain keeps compiling: every binder runs before
+   its call, so each aggregate reads a bound grouping variable. *)
+let test_inhead_mid_bound_chain_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- tx_output(V, _), p(V).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- tx_output(U, _), r(U).
+|}
+    ^ go_count "tx_output(W, _), s(W)")
+
+(* Lane 94 r20 (review r18 B2, controller ruling): a variable shared
+   by two aggregates but never bound by any positive goal keeps
+   main's behaviour — each aggregate reads it as local to its inner
+   goal — so all three never-bound shapes keep compiling. *)
+let test_two_aggs_shared_never_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+|}
+    ^ go_count
+        "count(q(K, _), N), sum(q(K, A), A, S), N >= 2, S >= 11")
+
+let test_two_aggs_shared_never_swapped_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+|}
+    ^ go_count
+        "sum(q(K, A), A, S), count(q(K, _), N), N >= 2, S >= 11")
+
+let test_two_counts_shared_never_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+|}
+    ^ go_count "count(q(K, _), N), count(q(K, _), M), N >= 2, M >= 2")
+
+(* Lane 94 r20 (review r18 N1): a negation over a variable bound only
+   by a later goal refuses at check time with the ADDENDUM 11 text
+   naming the later binding goal and the fix. *)
+let test_neg_bound_later_refused _ =
+  expect_code_refusal ~code:"CLOG-E3103"
+    ~suggest:"move the binding goal before the negation" ~var:"K"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "not(bad(K)), tx_output(K, _)")
+
 (* F12 (user decision 6(6)): the bodyless-equality suggestion now
    compiles as suggested — the `=` goal it names shipped with lane 91.
    This is the `r3_repeat` shape with the suggestion applied: the
@@ -974,13 +1229,28 @@ let suite =
       "sum group rev ok" >:: test_sum_group_rev_ok;
       "neg fwd refused" >:: test_neg_fwd_refused;
       "neg rev ok" >:: test_neg_rev_ok;
-      "count fresh enum refused" >:: test_count_fresh_enum_ok;
+      "count fresh enum refused" >:: test_count_fresh_enum_refused;
       "count fresh enum rev ok" >:: test_count_fresh_enum_rev_ok;
-      "count alias after refused" >:: test_count_alias_after_ok;
+      "count alias after refused" >:: test_count_alias_after_refused;
       "count headout late refused" >:: test_count_headout_late_refused;
       "count headout bound ok" >:: test_count_headout_bound_ok;
       "neg headout late refused" >:: test_neg_headout_late_refused;
       "sum late grouped refused" >:: test_sum_late_grouped_refused;
+      "inhead mid call refused" >:: test_inhead_mid_call_refused;
+      "inhead mid chain2 refused" >:: test_inhead_mid_chain2_refused;
+      "inhead mid neg chain refused" >:: test_inhead_mid_neg_chain_refused;
+      "inhead mid sum chain refused" >:: test_inhead_mid_sum_chain_refused;
+      "inhead mid fold refused" >:: test_inhead_mid_fold_refused;
+      "inhead mid undeclared caller refused"
+        >:: test_inhead_mid_undeclared_caller_refused;
+      "inhead mid undeclared callee refused"
+        >:: test_inhead_mid_undeclared_callee_refused;
+      "inhead mid bound chain ok" >:: test_inhead_mid_bound_chain_ok;
+      "two aggs shared never ok" >:: test_two_aggs_shared_never_ok;
+      "two aggs shared never swapped ok"
+        >:: test_two_aggs_shared_never_swapped_ok;
+      "two counts shared never ok" >:: test_two_counts_shared_never_ok;
+      "neg bound later refused" >:: test_neg_bound_later_refused;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;
