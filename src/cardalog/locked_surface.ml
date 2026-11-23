@@ -1104,6 +1104,26 @@ let render_later_binder = function
       | ASum -> "sum/3")
   | G_compare _ | G_not _ -> assert false
 
+(* Lane 94 r22 (review r20 N4): whether a later `=` goal would bind
+   [name] if moved before the negation. Exactly one side mentions
+   [name] and the other side is ground here (a literal, or a variable
+   already bound before the negation). A both-free `=` (`K = J` with
+   both sides unbound, `K = K`, `K = _`) binds nothing, so the move
+   still refuses — the diagnostic must advise a positive binding goal
+   instead of the move. *)
+let equal_grounds_here (env : var_env) name (equal : equal_goal) : bool =
+  let open Syntax in
+  match (equal.left.node, equal.right.node) with
+  | Variable left, Variable right
+    when String.equal left name || String.equal right name ->
+      (not (String.equal left right))
+      && StringSet.mem
+           (if String.equal left name then right else left)
+           env.bound
+  | Variable mine, _ when String.equal mine name -> true
+  | _, Variable mine when String.equal mine name -> true
+  | _ -> true
+
 (* EP-F1 M4: ground negation in the reference executor's shape. Every
    named argument is bound or a ground literal (`_` binds nothing and
    stays); the inner call runs in a child scope so no binding escapes,
@@ -1132,12 +1152,24 @@ let check_not (st : check_state) (env : var_env) (negation : not_goal)
                      (Printf.sprintf
                         "negated goal variable `%s` is not bound before this goal (M4: negation is ground — bind every variable first)"
                         name))
-            | Some binder ->
-                Error
-                  (err "CLOG-E3103" argument.span
-                     (Printf.sprintf
-                        "`%s` is used by negation `not/1` here but bound only later by `%s`; move the binding goal before the negation"
-                        name (render_later_binder binder))))
+            | Some binder -> (
+                match binder with
+                | G_equal equal when not (equal_grounds_here env name equal) ->
+                    (* Lane 94 r22 (review r20 N4): the later `=`
+                       binds nothing (both sides unbound), so moving
+                       it before the negation still refuses. Advise a
+                       fix that compiles instead of the move. *)
+                    Error
+                      (err "CLOG-E3103" argument.span
+                         (Printf.sprintf
+                            "`%s` is used by negation `not/1` here but the later `=/2` binds nothing (both sides are unbound); bind `%s` with a positive goal before the negation"
+                            name name))
+                | _ ->
+                    Error
+                      (err "CLOG-E3103" argument.span
+                         (Printf.sprintf
+                            "`%s` is used by negation `not/1` here but bound only later by `%s`; move the binding goal before the negation"
+                            name (render_later_binder binder)))))
         | _ -> Ok ())
       (Ok ())
       negation.inner.node.arguments

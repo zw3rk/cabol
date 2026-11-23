@@ -586,7 +586,7 @@ let rec lower_goals scope (goals : T.goal list) bound k =
       (* Lane 94 r20 (review r18 B1): the call-site half of the
          late-binding check runs here, where the goals after the call
          are in scope. *)
-      let* () = check_call_order scope.sens bound goal rest in
+      let* () = check_call_order scope bound goal rest in
       lower_goal scope goal bound (fun bound' -> lower_goals scope rest bound' k)
 
 and lower_goal scope (goal : T.goal) bound k =
@@ -1228,6 +1228,7 @@ let compile_program ~policy ~filename (program : T.program) =
           params = List.map fst program.T.params;
           user_primitives = program.T.user_primitives;
           filename;
+          src_names = Hashtbl.create 16;
           decoded = Hashtbl.create 16;
           si_proven = Hashtbl.create 8;
           policy;

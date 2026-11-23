@@ -2598,8 +2598,8 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
          late-binding check runs here, where the goals after the call
          are in scope (on the original actuals: a freshened wildcard
          has no later binder). *)
-      let* () = check_call_order scope.sens bound goal rest in
-      let args = freshen_wildcards scope args in
+      let* () = check_call_order scope bound goal rest in
+      let args = freshen_wildcards scope span args in
       match kind with
       | T.K_imported signature ->
           enum_imported scope builder_span span bound mode name
@@ -3208,7 +3208,7 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
     bound ~inner:(inner : T.goal) ~result:(result : string) ?(mode = Bool) k =
   match inner with
   | T.G_call { name; arity; args; kind; span = inner_span } -> begin
-      let args = freshen_wildcards scope args in
+      let args = freshen_wildcards scope loc args in
       let static =
         match kind with
         | T.K_imported _ | T.K_param _ -> None
@@ -3306,7 +3306,7 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
   match (inner, value) with
   | T.G_call { name; arity; args; kind; span = inner_span }, Some (T.A_var value_name)
     when not (String.equal value_name "_") -> begin
-      let args = freshen_wildcards scope args in
+      let args = freshen_wildcards scope loc args in
       let positions =
         List.filter_map
           (fun (index, arg) ->
@@ -3414,7 +3414,7 @@ and lower_negation scope ~mode (span : Builder.span)
     (loc : Syntax.span) bound ~inner:(inner : T.goal) k =
   match inner with
   | T.G_call { name; arity; args; kind; span = inner_span } -> (
-      let args = freshen_wildcards scope args in
+      let args = freshen_wildcards scope loc args in
       let static =
         match kind with
         | T.K_imported _ | T.K_param _ -> None
