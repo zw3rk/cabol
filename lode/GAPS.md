@@ -1883,17 +1883,24 @@ diagnostics.
   N3a DECIDED — a non-quoted 28-byte key against a txid refuses located
   `KARD-E2823` (`a payment-key literal (0x followed by 56 hex
   characters, 28 bytes) is not a transaction id: the txid slot accepts
-  only ...`; `k0x_eq/k0x_in/k0x_bound/k0x_arm/k0x_own`, default/-O1 and
+  only a 64-hex literal (32 bytes) or a value read from the ledger
+  context (Karda has no txid-typed constant or script-parameter
+  spelling)`; `k0x_eq/k0x_in/k0x_bound/k0x_arm/k0x_own`, default/-O1 and
   check, exit 1, no artifact). A 0x key of another width cannot reach
   the slot: the parser refuses it (`KARD-E2801`, `k0x_short_parse`).
+  Lane 90 r25: the message no longer offers (ii) — there is no Karda
+  spelling for it — and the rule text says so.
   N3b DECIDED — a concat/slice/sha256 result of known bytes against a
   txid refuses located `KARD-E2823` (`a compile-time-known
   bytes[`concat] result (6 bytes) is not a transaction id: the txid
-  slot accepts only ...`; `xc_concat_eq/xc_slice_eq/xc_sha_eq` and the
-  `in`/bound/arm/own routes, default/-O1 and check, exit 1, no
-  artifact). A concat with a ledger-read input is not known and still
-  compares (`xc_unknown_ok`, pluc: accepts exactly the crafted live
-  input).
+  slot accepts only a 64-hex literal (32 bytes) or a value read from
+  the ledger context (Karda has no txid-typed constant or
+  script-parameter spelling)`; `xc_concat_eq/xc_slice_eq/xc_sha_eq` and
+  the `in`/bound/arm/own routes, default/-O1 and check, exit 1, no
+  artifact). Lane 90 r25 extends the class to every constructor
+  (computed slice bounds, `first`, nested views) with the same tail. A
+  concat with a ledger-read input is not known and still compares
+  (`xc_unknown_ok`, pluc: accepts exactly the crafted live input).
   N4 DECIDED — the own spent `txOutRef` txid IS a txid slot: a short
   quoted literal against `field[sp`txOutRef; 0]` (or the bytes below
   it) refuses located `KARD-E2823` (`quoted authority TxId must be
@@ -1912,6 +1919,37 @@ diagnostics.
   programs untouched by the rule stay byte-identical to BASE (the old
   concat-of-literals reproducers now refuse by the decided N3b rule;
   ledger-read multi-use lists are byte-identical to BASE).
+  **Lane 90 r25 (review r24 REVISE, Opus 2026-11-23) closes the
+  widened-rule gaps B1-B5 as a real allow-list by leaves
+  (`src/karda/locked_check.ml`, `txid_has_ledger_leaf`):** a value
+  reaching the txid slot passes only as a 64-hex literal (decoded to 32
+  bytes — directly, bound, as a `first` head, or as an `in` element) or
+  with some ledger/datum/redeemer leaf; every other known value refuses
+  located `KARD-E2823` in the default arm. B1: slices with computed
+  bounds (`1+2`, `2*3`, `bytes[`len(...)]`), bound or inline, refuse
+  (`bytes[`slice] result (3 bytes)` etc.); B2: `first` of a literal
+  list refuses, except a 64-hex head which decodes (pluc: accepts
+  exactly `0x11*32`, rejects 64 ASCII); B3: `needle in [o]` with `o`
+  the own txid gates the needle element-wise; B4: the own TxOutRef
+  `id` is a txid source positionally, via
+  `cast[PlutusV3.TxOutRef; ...]`, and via `PlutusV3.TxOutRef $ ...`.
+  The `KARD-E2823` text and the docs (`examples/karda/README.md`,
+  `USAGE.md`, `karda.md`) now say (ii) has no Karda spelling today and
+  offer only what ships. Reviewer `z_*` probes plus per-shape OUnit
+  cells (`test/karda/test_karda_locked_route.ml`); pluc accept/reject
+  pairs at default and -O1 for every decode route.
+  **Lane 90 r25 N1 FIXED (was: fail-closed wrong reject):**
+  `r: PlutusV3.TxOutRef $ sp`txOutRef` faulted on every well-formed
+  spending context even when `r` was unused — the `CastNominal` `$`
+  branch mirrored `unwrapJust` (tag 0, exactly one field) for every
+  target, but a ledger cell is never Maybe-wrapped (a TxOutRef is tag
+  0 arity 2), so `Expected exactly one Just field` failed at runtime.
+  The `$` cast of a `PlutusV3` ledger nominal now checks the subject
+  cell directly, exactly like `cast[...]` (local to the `$` lowering;
+  datum-module targets keep the Just unwrap). Value-proven with pluc:
+  the unused-`r` program accepts on every txid, `r`id` against the
+  input txid accepts exactly on match, a short literal refuses located
+  `KARD-E2823`, a 64-hex literal decodes.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

@@ -2594,6 +2594,349 @@ let test_eval_txid_ownref_verdicts _ =
   check_route (label ^ "-vs-in") vs_in_source ~accept:true;
   check_route (label ^ "-own-64") own_64_source ~accept:false
 
+(* ADDENDUM 12 (8), lane 90 r25 (review r24 REVISE): the txid slot as a
+   real allow-list by leaves. A value reaching the slot passes only as
+   a 64-hex literal (decoded) or with a ledger/datum/redeemer leaf;
+   every other compile-time-known value refuses located KARD-E2823,
+   whatever its constructor. The reviewer z_* probes pin each class:
+   computed slice bounds (B1), first over a literal list (B2), a haystack
+   holding the own txid (B3), the own TxOutRef id through cast/$ (B4).
+   Refusal spans stay on the comparison/membership operator, as in r24. *)
+let r25_hex64 = String.make 64 '1'
+
+let r25_slice_inline bound =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  n: ctx`tx[`inputs;`txid] = bytes[`slice(\"" ^ r25_hex64
+      ^ "\";0;" ^ bound ^ ")];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r25_slice_bound_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  w: 1+2;";
+      "  n: ctx`tx[`inputs;`txid] = bytes[`slice(\"" ^ r25_hex64
+      ^ "\";0;w)];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r25_cat_nested_source =
+  mint_diag_source
+    "n: ctx`tx[`inputs;`txid] = bytes[`concat(\"ab\";bytes[`slice(\"cd\";0;0+1)])];"
+
+let r25_sha_nested_source =
+  mint_diag_source
+    "n: ctx`tx[`inputs;`txid] = sha256[bytes[`slice(\"abc\";0;1+2)]];"
+
+let r25_slice_in_source =
+  mint_diag_source
+    ("n: ctx`tx[`inputs;`txid] in [bytes[`slice(\"" ^ r25_hex64
+     ^ "\";0;1+2)]];")
+
+let r25_spending_source lines =
+  String.concat "\n"
+    ([ "imports:`PlutusV3;"; "p:{[ctx]";
+       "  sp: Spending $ ctx`scriptInfo;" ]
+    @ lines
+    @ [ " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let r25_slice_own_source =
+  r25_spending_source
+    [ "  n: field[sp`txOutRef; 0] = bytes[`slice(\"" ^ r25_hex64
+      ^ "\";0;1+2)];";
+      "  require[\"t\"; n];" ]
+
+let r25_slice_arm_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  Go: Constr 0 [];";
+      "  on[ctx`redeemer;";
+      "     Go: [n: ctx`tx[`inputs;`txid] = bytes[`slice(\"" ^ r25_hex64
+      ^ "\";0;1+2)]; require[\"t\"; (+/ int[n]) >= 1];];";
+      "     other: reject \"x\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r25_slice_helper_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "inner:{[c;t]";
+      "  c`tx[`inputs;`txid] = t";
+      " };";
+      "p:{[ctx]";
+      "  n: inner[ctx; bytes[`slice(\"" ^ r25_hex64
+      ^ "\";0;1+2)]];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_txid_computed_bounds _ =
+  (* Review r24 B1: a slice whose bound is an integer expression over
+     known leaves (1+2, 2*3, bytes[`len], a bound name) is still a known
+     value and refuses — inline, bound, nested, as an `in` element,
+     against the own txid, in a dispatch arm, and through a helper. *)
+  let slice3 =
+    "a compile-time-known bytes[`slice] result (3 bytes) is not a \
+     transaction id"
+  in
+  assert_txid_refusal_at ~label:"diag-txid-slice-add" ~line:3 ~expect:slice3
+    (r25_slice_inline "1+2");
+  assert_txid_refusal_at ~label:"diag-txid-slice-mul" ~line:3
+    ~expect:"a compile-time-known bytes[`slice] result (6 bytes) is not a transaction id"
+    (r25_slice_inline "2*3");
+  assert_txid_refusal_at ~label:"diag-txid-slice-len" ~line:3 ~expect:slice3
+    (r25_slice_inline "bytes[`len(\"abc\")]");
+  assert_txid_refusal_at ~label:"diag-txid-slice-32" ~line:3
+    ~expect:"a compile-time-known bytes[`slice] result (32 bytes) is not a transaction id"
+    (r25_slice_inline "16+16");
+  assert_txid_refusal_at ~label:"diag-txid-slice-bound" ~line:4
+    ~expect:slice3 r25_slice_bound_source;
+  assert_txid_refusal_at ~label:"diag-txid-cat-nested" ~line:3
+    ~expect:"a compile-time-known bytes[`concat] result (3 bytes) is not a transaction id"
+    r25_cat_nested_source;
+  assert_txid_refusal_at ~label:"diag-txid-sha-nested" ~line:3
+    ~expect:"a compile-time-known bytes[`sha256] result (32 bytes) is not a transaction id"
+    r25_sha_nested_source;
+  assert_txid_refusal_at ~label:"diag-txid-slice-in" ~line:3 ~expect:slice3
+    r25_slice_in_source;
+  assert_txid_refusal_at ~label:"diag-txid-slice-own" ~line:4 ~expect:slice3
+    r25_slice_own_source;
+  assert_txid_refusal_at ~label:"diag-txid-slice-arm" ~line:5 ~expect:slice3
+    r25_slice_arm_source;
+  assert_txid_refusal_at ~label:"diag-txid-slice-helper" ~line:3
+    ~expect:slice3 r25_slice_helper_source;
+  (* -O1 refuses the same way on the direct computed-bound route. *)
+  assert_txid_o1_refusal ~label:"diag-txid-slice-add-o1" ~line:3
+    ~expect:slice3 (r25_slice_inline "1+2")
+
+let r25_first_source decl =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  l: [\"abc123\"; \"x\"];";
+      "  " ^ decl;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r25_first_own_source =
+  r25_spending_source
+    [ "  l: [\"abc123\"; \"x\"];";
+      "  n: field[sp`txOutRef; 0] = first[l];";
+      "  require[\"t\"; n];" ]
+
+let r25_first_key_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  l: [0x" ^ String.make 56 'a' ^ "; 0x" ^ String.make 56 'b' ^ "];";
+      "  n: ctx`tx[`inputs;`txid] = first[l];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r25_first_64_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  l: [\"" ^ r25_hex64 ^ "\"; \"x\"];";
+      "  n: ctx`tx[`inputs;`txid] = first[l];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r25_first_helper_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "chk:{[c;t]";
+      "  c`tx[`inputs;`txid] = t";
+      " };";
+      "p:{[ctx]";
+      "  l: [\"abc123\"; \"x\"];";
+      "  n: chk[ctx; first[l]];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_txid_first _ =
+  (* Review r24 B2: `first` over a literal list is its head element — a
+     short head refuses with the width message on every route, a key
+     head refuses as a key, and a 64-hex head decodes like the direct
+     form (pluc: accepts exactly 0x11*32, rejects 64 ASCII bytes). *)
+  let short = "got 6 characters" in
+  assert_txid_refusal_at ~label:"diag-txid-first-call" ~line:4 ~expect:short
+    (r25_first_source "n: ctx`tx[`inputs;`txid] = first[l];");
+  assert_txid_refusal_at ~label:"diag-txid-first-bound" ~line:5 ~expect:short
+    (r25_first_source
+       "t: first l;\n  n: ctx`tx[`inputs;`txid] = t;\n  require[\"t\"; (+/ int[n]) >= 1];");
+  assert_txid_refusal_at ~label:"diag-txid-first-in" ~line:5 ~expect:short
+    (r25_first_source
+       "t: first[l];\n  n: ctx`tx[`inputs;`txid] in [t];\n  require[\"t\"; (+/ int[n]) >= 1];");
+  assert_txid_refusal_at ~label:"diag-txid-first-own" ~line:5 ~expect:short
+    r25_first_own_source;
+  assert_txid_refusal_at ~label:"diag-txid-first-keys" ~line:4
+    ~expect:"a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id"
+    r25_first_key_source;
+  assert_txid_refusal_at ~label:"diag-txid-first-helper" ~line:3
+    ~expect:short r25_first_helper_source;
+  (* -O1 refuses the same way on the direct first route. *)
+  assert_txid_o1_refusal ~label:"diag-txid-first-call-o1" ~line:4
+    ~expect:short
+    (r25_first_source "n: ctx`tx[`inputs;`txid] = first[l];");
+  (* A 64-hex head decodes: one literal, one meaning. *)
+  assert_check_positive_aux "txid-first-64" r25_first_64_source
+
+let r25_hay_needle_source needle lines =
+  r25_spending_source
+    ([ "  o: field[sp`txOutRef; 0];" ] @ lines
+    @ [ "  n: " ^ needle ^ ";"; "  require[\"t\"; n];" ])
+
+let test_diag_txid_haystack_own _ =
+  (* Review r24 B3: a haystack holding the own txid gates the needle
+     element-wise — a short, key, or known-list needle refuses, a 64-hex
+     needle decodes — whether the haystack is inline, bound, or holds a
+     second element. *)
+  let short = "got 6 characters" in
+  assert_txid_refusal_at ~label:"diag-txid-hay-own" ~line:5 ~expect:short
+    (r25_hay_needle_source "\"abc123\" in [o]" []);
+  assert_txid_refusal_at ~label:"diag-txid-hay-own-inline" ~line:4
+    ~expect:short
+    (r25_spending_source [ "  n: \"abc123\" in [field[sp`txOutRef; 0]];";
+                          "  require[\"t\"; n];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-hay-own-bound" ~line:6
+    ~expect:short
+    (r25_spending_source
+       [ "  o: field[sp`txOutRef; 0];";
+         "  h: [o];";
+         "  n: \"abc123\" in h;";
+         "  require[\"t\"; n];" ]);
+  assert_txid_refusal_at ~label:"diag-txid-hay-own-key" ~line:5
+    ~expect:"a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id"
+    (r25_hay_needle_source ("0x" ^ String.make 56 'a' ^ " in [o]") []);
+  assert_txid_refusal_at ~label:"diag-txid-hay-own-list" ~line:5
+    ~expect:"a compile-time-known value is not a transaction id"
+    (r25_hay_needle_source "[\"abc123\"] in [o]" []);
+  (* -O1 refuses the same way on the needle route. *)
+  assert_txid_o1_refusal ~label:"diag-txid-hay-own-o1" ~line:5 ~expect:short
+    (r25_hay_needle_source "\"abc123\" in [o]" []);
+  (* A 64-hex needle decodes against the live haystack. *)
+  assert_check_positive_aux "txid-hay-own-64"
+    (r25_hay_needle_source ("\"" ^ r25_hex64 ^ "\" in [o]") [])
+
+let r25_cast_source cast needle =
+  r25_spending_source
+    [ "  r: " ^ cast ^ ";";
+      "  n: " ^ needle ^ ";";
+      "  require[\"t\"; n];" ]
+
+let r25_cast_fn = "cast[PlutusV3.TxOutRef; sp`txOutRef]"
+
+let r25_cast_dollar = "PlutusV3.TxOutRef $ sp`txOutRef"
+
+let test_diag_txid_cast_own _ =
+  (* Review r24 B4: any value whose origin is the own TxOutRef id is a
+     txid source — positional, cast-fn, and $ spellings alike. Short
+     and key literals refuse, 64-hex decodes, ledger reads compare.
+     Lane 90 r25 N1: the $ spelling casts the ledger cell directly, so
+     an unused $ binding checks and evaluates cleanly. *)
+  let short = "got 6 characters" in
+  let key =
+    "a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id"
+  in
+  List.iter
+    (fun (tag, cast) ->
+      assert_txid_refusal_at ~label:("diag-txid-" ^ tag ^ "-short") ~line:5
+        ~expect:short (r25_cast_source cast "r`id = \"abc123\"");
+      assert_txid_refusal_at ~label:("diag-txid-" ^ tag ^ "-left") ~line:5
+        ~expect:short (r25_cast_source cast "\"abc123\" = r`id");
+      assert_txid_refusal_at ~label:("diag-txid-" ^ tag ^ "-in") ~line:5
+        ~expect:short (r25_cast_source cast "r`id in [\"abc123\"]");
+      assert_txid_refusal_at ~label:("diag-txid-" ^ tag ^ "-key") ~line:5
+        ~expect:key
+        (r25_cast_source cast ("r`id = 0x" ^ String.make 56 'a'));
+      assert_check_positive_aux ("txid-" ^ tag ^ "-64")
+        (r25_cast_source cast ("r`id = \"" ^ r25_hex64 ^ "\""));
+      assert_check_positive_aux ("txid-" ^ tag ^ "-vs-in")
+        (r25_spending_source
+           [ "  r: " ^ cast ^ ";";
+             "  n: ctx`tx[`inputs;`txid] = r`id;";
+             "  require[\"t\"; (+/ int[n]) >= 1];";
+             "  1b" ]))
+    [ ("castfn", r25_cast_fn); ("dollar", r25_cast_dollar) ];
+  assert_check_positive_aux "txid-dollar-unused"
+    (r25_spending_source [ "  r: PlutusV3.TxOutRef $ sp`txOutRef;"; "  1b" ]);
+  (* -O1 refuses the same way on both id spellings. *)
+  assert_txid_o1_refusal ~label:"diag-txid-castfn-short-o1" ~line:5
+    ~expect:short (r25_cast_source r25_cast_fn "r`id = \"abc123\"");
+  assert_txid_o1_refusal ~label:"diag-txid-dollar-short-o1" ~line:5
+    ~expect:short
+    (r25_cast_source r25_cast_dollar "r`id = \"abc123\"")
+
+let test_eval_txid_cast_own_verdicts _ =
+  (* The own TxOutRef id read through cast/$ compares by value: the
+     input-txid walk against r`id accepts exactly when some input spends
+     it. Both at default and -O1. The teaching spending context spends
+     "in_tx". *)
+  let wrap body_lines =
+    String.concat "\n"
+      ([ "imports:`PlutusV3;" ] @ body_lines
+      @ [ "compiledValidator:PlutusV3.anyValidator[p];";
+          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+  in
+  let check_route label src =
+    let arts =
+      artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src)
+    in
+    let arts_o1 = compile_o1 ~label src in
+    let ctx =
+      spending_ctx ~datum:None ~tag_override:None ~signatories:[]
+        ~lower_closed:true (Finite 2000) ()
+    in
+    assert_accept ~label:(label ^ "-spending") arts ctx;
+    assert_accept ~label:(label ^ "-spending-O1") arts_o1 ctx
+  in
+  check_route "eval-txid-castfn-vs-in"
+    (wrap
+       [ "p:{[ctx]";
+         "  sp: Spending $ ctx`scriptInfo;";
+         "  r: cast[PlutusV3.TxOutRef; sp`txOutRef];";
+         "  n: ctx`tx[`inputs;`txid] = r`id;";
+         "  require[\"t\"; (+/ int[n]) >= 1];";
+         "  1b";
+         " };" ]);
+  check_route "eval-txid-dollar-vs-in"
+    (wrap
+       [ "p:{[ctx]";
+         "  sp: Spending $ ctx`scriptInfo;";
+         "  r: PlutusV3.TxOutRef $ sp`txOutRef;";
+         "  n: ctx`tx[`inputs;`txid] = r`id;";
+         "  require[\"t\"; (+/ int[n]) >= 1];";
+         "  1b";
+         " };" ])
+
 let test_diag_minting_narrow_non_view _ =
   assert_refusal_at ~label:"diag-minting-narrow-non-view" ~code:"KARD-E2903"
     ~line:3
@@ -4928,6 +5271,10 @@ let () =
              "txid-known-views" >:: test_diag_txid_known_views;
              "txid-own-ref" >:: test_diag_txid_own_ref;
              "txid-dispatch-arm" >:: test_diag_txid_dispatch_arm;
+             "txid-computed-bounds" >:: test_diag_txid_computed_bounds;
+             "txid-first" >:: test_diag_txid_first;
+             "txid-haystack-own" >:: test_diag_txid_haystack_own;
+             "txid-cast-own" >:: test_diag_txid_cast_own;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
@@ -4962,6 +5309,7 @@ let () =
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "txid-in-routes-verdicts" >:: test_eval_txid_in_routes_verdicts;
              "txid-ownref-verdicts" >:: test_eval_txid_ownref_verdicts;
+             "txid-cast-own-verdicts" >:: test_eval_txid_cast_own_verdicts;
             "where-alias-fuses" >:: test_eval_where_alias_fuses;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;

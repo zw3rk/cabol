@@ -560,21 +560,29 @@ older route's `PASC-E2502`).
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
   and the locked rewrite direction; no artifact is written). The
   locked module form is Karda's one forward surface. The txid slot
-  (the spent inputs' txids and the script's own TxOutRef txid) is an
+  (the spent inputs' txids and the script's own TxOutRef txid — read
+  positionally, via `cast[PlutusV3.TxOutRef; ...]`, or via
+  `PlutusV3.TxOutRef $ ...`) is an
   allow-list by origin (ADDENDUM 12 (8), user decisions 2026-11-23;
-  closed over every route lane 90 r24 — direct `=`/`<>` in either
-  order, the `in` haystack, bound names, helper arguments at any
-  nesting depth, dispatch arms including nested dispatch and helpers
-  called from arms): only (i) a 64-hex literal (decoded to 32 bytes),
-  (ii) a txid-typed declared constant or script parameter, or
-  (iii) a value read from the ledger context is accepted; any other
+  closed over every route lane 90 r25 — direct `=`/`<>` in either
+  order, the `in` needle and any haystack element, bound names, helper
+  arguments at any nesting depth, dispatch arms including nested
+  dispatch and helpers called from arms, computed slices/concats/
+  sha256/`first` of known bytes): only (i) a 64-hex literal (decoded
+  to 32 bytes — directly, bound, as a `first` head, or as an `in`
+  element) or (iii) a value read from the ledger context (some
+  ledger/datum/redeemer leaf) is accepted; (ii) a txid-typed declared
+  constant or script parameter has no Karda spelling today. Any other
   compile-time-known byte value is a located `KARD-E2823` (a quoted
   literal of another width keeps `quoted authority TxId must be exactly
   64 hexadecimal characters (32 bytes), got 6 characters`, e.g.
   `"abc123"`; a 28-byte 0x key gives `a payment-key literal (0x followed
-  by 56 hex characters, 28 bytes) is not a transaction id: ...`; a
-  concat of known bytes gives `a compile-time-known bytes[`concat]
-  result (3 bytes) is not a transaction id: ...`).
+  by 56 hex characters, 28 bytes) is not a transaction id: the txid
+  slot accepts only a 64-hex literal (32 bytes) or a value read from
+  the ledger context (Karda has no txid-typed constant or
+  script-parameter spelling)`; a concat of known bytes gives
+  `a compile-time-known bytes[`concat] result (3 bytes) is not a
+  transaction id: ...` with the same tail).
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
