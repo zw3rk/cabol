@@ -245,10 +245,6 @@ val transitive_reads :
   (string * Cps_ast.term) list ->
   Transform_context.context ->
   (string, string list) Hashtbl.t
-val cyclic_paragraphs :
-  string list ->
-  (string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
-  string list
 val body_free_vars_list : Cps_ast.term -> string list
 val mentioned_identifiers :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> string list
@@ -267,11 +263,36 @@ type func_spec = {
   linkage_params : string list;
   linkage_unwrap : string list;
   results : string list;
+  stag : int option;
+}
+type scc_group = {
+  gmembers : string list;
+  gspecs : func_spec list;
+  gname : string;
+  gkname : string;
+  gtag : string;
+  gself : string;
 }
 type selection = {
   funcs : func_spec list;
   punts : (string * string) list;
+  groups : scc_group list;
+  rec_refusals : (string * string) list;
+  scc_info : (string * string list) list;
 }
+val scc_paragraphs :
+  string list ->
+  (string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
+  string list list
+val is_cycle_member :
+  string list list -> has_self_edge:(string -> bool) -> string -> bool
+val perform_site_locs :
+  string list ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  (string * Cabol_common.Ast.loc) list
+val build_scc_dispatch :
+  tagvar:Cps_ast.var ->
+  (int * Cps_ast.term * Cabol_common.Ast.loc option) list -> Cps_ast.term
 val select_functions :
   ctx:Transform_context.context ->
   para_stmts:(string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
@@ -306,4 +327,5 @@ val resolve_function_markers :
   ctx:Transform_context.context ->
   funcs:func_entry list ->
   top_hole:Cps_ast.term option ->
-  ?seed:string list -> Cps_ast.term -> Cps_ast.term
+  ?seed:string list ->
+  ?scc_info:(string * string list) list -> Cps_ast.term -> Cps_ast.term

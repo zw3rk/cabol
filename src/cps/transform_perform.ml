@@ -124,6 +124,57 @@ let direct_callees paragraph_names stmts =
   let tbl = direct_sites_in_stmts paragraph_names stmts in
   Hashtbl.fold (fun name _ acc -> name :: acc) tbl []
 
+(** (PERFORM target, site span) for every paragraph PERFORM and THRU
+    range member at any depth (lane 86 r23: locating cycle refusals).
+    Mirrors [direct_sites_in_stmts] so coverage matches by
+    construction. *)
+let perform_site_locs paragraph_names stmts =
+  let acc = ref [] in
+  let rec stmts_walk ss = List.iter stmt_walk ss
+  and opt_walk = function Some ss -> stmts_walk ss | None -> ()
+  and stmt_walk (s : statement node) =
+    match s.node with
+    | PerformStmt (PerformParagraph name) ->
+        acc := (name, s.loc) :: !acc
+    | PerformStmt (PerformThru { from_para; to_para }) ->
+        List.iter
+          (fun m -> acc := (m, s.loc) :: !acc)
+          (thru_range_names paragraph_names from_para to_para)
+    | PerformStmt
+        (PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
+        stmts_walk body
+    | PerformStmt (PerformTestAfter inner) -> (
+        match inner with
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+            stmts_walk body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        stmts_walk then_stmts;
+        opt_walk else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, ss) -> stmts_walk ss) when_clauses;
+        opt_walk when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter (fun arm -> stmts_walk arm.arm_stmts) arms;
+        opt_walk when_other
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        stmts_walk at_end;
+        List.iter (fun (_, ss) -> stmts_walk ss) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+        stmts_walk at_end;
+        stmts_walk ss
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        opt_walk on_size_error;
+        opt_walk not_on_size_error
+    | _ -> ()
+  in
+  stmts_walk stmts;
+  List.rev !acc
+
 (** All LINKAGE-declared names: every field at every level of every
     LINKAGE record plus the record binders. Used for parameter
     exclusion and LINKAGE classification throughout. *)
@@ -2934,6 +2985,17 @@ let substitute_paragraph_markers bodies term =
   let rewrap locs t =
     List.fold_right (fun loc acc -> TLocated (loc, acc)) locs t
   in
+  (* Lane 86 r23: paragraphs currently expanding on the [sub] stack.
+     Re-entering the same paragraph marker means the PERFORM graph has
+     a cycle through this position; expanding again would recurse
+     forever inside one substitution call (the compile hang on
+     recursive PERFORM). Cyclic paragraphs are routed to the shared
+     recursive path before substitution, so reaching this point means
+     an edge the cycle detector missed: refuse, located at the PERFORM
+     site, naming the paragraph — never hang, never an unlocated
+     refusal. DAG programs never re-enter a marker on one stack, so
+     their output is unchanged. *)
+  let expanding = ref [] in
   let rec sub t =
     match t with
     | TLocated (loc, term) -> TLocated (loc, sub term)
@@ -2941,7 +3003,19 @@ let substitute_paragraph_markers bodies term =
         let name = Option.get (marker_target e) in
         (match resolve_marker name with
          | Some body ->
+             if List.mem name !expanding then
+               Error.raise_located
+                 (match marker_locs e with
+                  | loc :: _ -> Some loc
+                  | [] -> !Utils.current_stmt_loc)
+                 (Printf.sprintf
+                    "PERFORM cycle through paragraph %s: recursive PERFORM \
+                     is supported only through the shared call/return path; \
+                     this cycle reaches the pasting substitution"
+                    name);
+             expanding := name :: !expanding;
              let body' = sub body in
+             expanding := List.filter (( <> ) name) !expanding;
              let rest' = sub rest in
              (* Lane 41: sequence [rest'] after every completion point
                 of the pasted body — plain terminals as before, plus
@@ -7673,8 +7747,9 @@ let call_budget () =
 (** Transitive WORKING-STORAGE writes per paragraph: direct writes
     ([collect_body_mutations], which already maps SET 88 names to
     their parents) plus everything the paragraph's callees write.
-    Iterated to a fixpoint; cyclic paragraphs are excluded from
-    function compilation before this map is consulted. *)
+    Iterated to a fixpoint; cycle members are lowered as one recursive
+    function per SCC, so this map covers them like any other
+    paragraph. *)
 let transitive_writes paragraph_names para_stmts condition_values =
   let direct name =
     match List.assoc_opt name para_stmts with
@@ -7727,9 +7802,9 @@ let transitive_writes paragraph_names para_stmts condition_values =
     body (nested IF/EVALUATE/SEARCH arms included — lane 65 r2 B3:
     WHEN/AT END arms and PERFORM TIMES/TestAfter bodies too), plus
     everything callees update. Iterated to a fixpoint like
-    [transitive_writes];
-    cyclic paragraphs are excluded from function compilation before
-    this map is consulted. A shared function returns these through
+    [transitive_writes]; cycle members are lowered as one recursive
+    function per SCC, so this map covers them like any other
+    paragraph. A shared function returns these through
     its continuation alongside [results] writes, so post-call index
     reads match the pasted form (which splices the rest inside the
     position TLets). Unlike [transitive_writes] this never feeds
@@ -7845,25 +7920,77 @@ let transitive_search_indices ~ctx paragraph_names para_stmts =
   done;
   indices
 
-(** Paragraphs that can reach themselves through PERFORM edges. These
-    keep today's behaviour: pasted, so the substitution fixed point
-    still rejects true cycles exactly as today. *)
-let cyclic_paragraphs paragraph_names para_stmts =
+(** Strongly connected components of the PERFORM call graph (Tarjan,
+    exact paragraph-name spelling, matching [substitute_paragraph_markers]
+    and [direct_callees]). Each SCC is sorted by name; the list is in
+    reverse topological order (a component's callees come first).
+    A non-trivial SCC (two or more members, or one member with a
+    self edge) is a PERFORM cycle: its members are lowered through the
+    shared call/return path with real recursion (one [fix] per SCC,
+    WORKING-STORAGE threaded as state) instead of pasting, so the
+    substitution fixed point never sees a cycle. Trivial SCCs behave
+    exactly as today. *)
+let scc_paragraphs paragraph_names para_stmts =
   let callees name =
     match List.assoc_opt name para_stmts with
     | Some stmts -> direct_callees paragraph_names stmts
     | None -> []
   in
-  let reaches_self start =
-    let rec visit seen name =
-      if name = start && seen <> [] then true
-      else if List.mem name seen then false
-      else
-        List.exists (visit (name :: seen)) (callees name)
-    in
-    List.exists (visit []) (callees start)
+  let names = List.sort_uniq String.compare (List.map fst para_stmts) in
+  let index = Hashtbl.create (max 16 (List.length names)) in
+  let low = Hashtbl.create (max 16 (List.length names)) in
+  let on_stack = Hashtbl.create (max 16 (List.length names)) in
+  let stack = ref [] in
+  let next = ref 0 in
+  let sccs = ref [] in
+  let rec strongconnect v =
+    Hashtbl.replace index v !next;
+    Hashtbl.replace low v !next;
+    incr next;
+    stack := v :: !stack;
+    Hashtbl.replace on_stack v true;
+    List.iter
+      (fun w ->
+        if not (Hashtbl.mem index w) then begin
+          strongconnect w;
+          Hashtbl.replace low v
+            (min (Hashtbl.find low v) (Hashtbl.find low w))
+        end
+        else if Hashtbl.find on_stack w then
+          Hashtbl.replace low v
+            (min (Hashtbl.find low v) (Hashtbl.find index w)))
+      (List.sort_uniq String.compare (callees v));
+    if Hashtbl.find low v = Hashtbl.find index v then begin
+      let comp = ref [] in
+      let stop = ref false in
+      while not !stop do
+        match !stack with
+        | [] -> stop := true
+        | w :: rest ->
+            stack := rest;
+            Hashtbl.replace on_stack w false;
+            comp := w :: !comp;
+            if w = v then stop := true
+      done;
+      sccs := List.sort_uniq String.compare !comp :: !sccs
+    end
   in
-  List.filter reaches_self (List.map fst para_stmts)
+  List.iter
+    (fun v -> if not (Hashtbl.mem index v) then strongconnect v)
+    names;
+  (* Tarjan emits sinks first; reverse for callers-first source order
+     determinism (names already sorted, so this is stable). *)
+  List.rev !sccs
+
+(** True iff [name] is in a non-trivial SCC: a PERFORM cycle member.
+    Multi-member components are always cycles; a singleton is a cycle
+    member only with a self edge ([has_self_edge]). *)
+let is_cycle_member sccs ~has_self_edge name =
+  List.exists
+    (fun comp ->
+      List.mem name comp
+      && (List.length comp > 1 || has_self_edge name))
+    sccs
 
 (** Lambda-aware free variables of a body ([TApp (VBuiltin "lambda",
     [TVar p; b])] binds [p], as do [TLet] and [TLetCont]). *)
@@ -7931,8 +8058,9 @@ let direct_body_reads ~ctx raw_body =
     everything its callees read — through pasted callees (whose bodies
     splice inline) and selected callees (whose reads must arrive as
     call-site values) alike. Iterated to a fixpoint exactly like
-    [transitive_writes]; cyclic paragraphs are excluded from function
-    compilation before this map is consulted. *)
+    [transitive_writes]; cycle members are lowered as one recursive
+    function per SCC, so this map covers them like any other
+    paragraph. *)
 let transitive_reads paragraph_names para_stmts raw_bodies ctx =
   let direct name =
     match List.assoc_opt name raw_bodies with
@@ -8511,6 +8639,27 @@ type func_spec = {
   (** subset of [linkage_params] arriving unwrapped (value-flavored);
       the rest pass raw chains (written-only). *)
   results : string list;  (** variables returned through [kname] *)
+  stag : int option;
+  (** Lane 86 r23: dispatch tag for PERFORM-cycle members sharing one
+      recursive function (one [fix] per SCC). [None] is an ordinary
+      shared function; [Some i] prepends the constant integer tag [i]
+      to the call arguments (external calls target the shared [fname],
+      internal calls reach it through the [TLet]-aliased self binder),
+      selecting member [i]'s body in the tag dispatch. *)
+}
+
+(** One PERFORM cycle lowered as a single recursive function (lane 86
+    r23): [gspecs] are the per-member specs sharing [gname]/[gkname],
+    the union signature, and dispatch tags 0..n-1 ([stag]); the body is
+    one [fix] over the tag dispatch with WORKING-STORAGE threaded as
+    state. Members are sorted by paragraph name for determinism. *)
+type scc_group = {
+  gmembers : string list;
+  gspecs : func_spec list;
+  gname : string;
+  gkname : string;
+  gtag : string;
+  gself : string;
 }
 
 (** Selection result: function specs in topological order (callees
@@ -8519,22 +8668,31 @@ type func_spec = {
 type selection = {
   funcs : func_spec list;
   punts : (string * string) list;
+  groups : scc_group list;
+  rec_refusals : (string * string) list;
+  scc_info : (string * string list) list;
 }
 
 (** Select function paragraphs: reached from at least two PERFORM
     sites AND fully pasted size above the budget, minus the guards
     below. Paragraphs that fail a guard are pasted exactly as today.
-    Guards: PERFORM cycles (today's rejection preserved); bodies that
-    can halt — GOBACK (with or without RETURNING), ACCEPT, EXIT
-    CIRCUIT — directly or through pasted transitive callees, whose
-    pasted verdict, error kind, and returned value a single return
-    continuation cannot reproduce; paragraphs whose largest single
-    top-level statement alone exceeds the body-chunk budget (or nests
-    past the parser-safe depth) and so cannot split; callers that directly
-    write a LINKAGE leaf a selected transitive callee takes as an
-    unwrapped value parameter (the caller's chain-typed rebinding
-    would not match); mixed-case spellings of one WORKING-STORAGE
-    variable in the parameter set (shadowing would split by spelling).
+    Lane 86 r23: PERFORM-cycle members (non-trivial SCCs of the call
+    graph) are always selected — pasting a cycle hangs the substitution
+    (compile hang) or refuses unlocated — and lowered as one recursive
+    function per cycle (shared call/return, WORKING-STORAGE threaded as
+    state). A cycle member failing a guard cannot paste, so it is a
+    located refusal ([rec_refusals]) naming the cycle instead of a punt.
+    Guards: bodies that can halt — GOBACK (with or without RETURNING),
+    ACCEPT, EXIT CIRCUIT — directly or through pasted transitive
+    callees, whose pasted verdict, error kind, and returned value a
+    single return continuation cannot reproduce; paragraphs whose
+    largest single top-level statement alone exceeds the body-chunk
+    budget (or nests past the parser-safe depth) and so cannot split;
+    callers that directly write a LINKAGE leaf a selected transitive
+    callee takes as an unwrapped value parameter (the caller's
+    chain-typed rebinding would not match); mixed-case spellings of one
+    WORKING-STORAGE variable in the parameter set (shadowing would
+    split by spelling).
 
     LINKAGE reads and writes follow the decided contract: every
     scalar LINKAGE leaf read or written (transitively) is a value
@@ -8580,7 +8738,28 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let trans_indices_of name =
     match Hashtbl.find_opt trans_i name with Some r -> r | None -> []
   in
-  let cyclic = cyclic_paragraphs paragraph_names para_stmts in
+  (* Lane 86 r23: PERFORM-cycle members are forced through the shared
+     recursive path (pasting a cycle hangs or refuses unlocated). *)
+  let sccs = scc_paragraphs paragraph_names para_stmts in
+  let has_self_edge name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> List.mem name (direct_callees paragraph_names stmts)
+    | None -> false
+  in
+  let is_rec name = is_cycle_member sccs ~has_self_edge name in
+  let scc_info =
+    List.filter_map
+      (fun comp ->
+        match comp with
+        | [] -> None
+        | [ single ] ->
+            if has_self_edge single then Some [ (single, [ single ]) ]
+            else None
+        | _ :: _ as members ->
+            Some (List.map (fun m -> (m, members)) members))
+      sccs
+    |> List.concat
+  in
   let linkage = linkage_declared_names ctx in
   let mem_ident v vs =
     List.exists (fun u -> Transform_expr.same_ident u v) vs
@@ -8619,6 +8798,15 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let rejected = Hashtbl.create 16 in
   let reject name reason =
     punt name reason;
+    Hashtbl.replace rejected (upper name) ()
+  in
+  (* Lane 86 r23: a cycle member failing a guard cannot paste, so the
+     name lands in [rec_refusals] (a located refusal upstream) instead
+     of the punt list. The rejected mark is still set so the repair
+     fixpoint never retries it. *)
+  let rec_refusals = ref [] in
+  let reject_rec name reason =
+    rec_refusals := (name, reason) :: !rec_refusals;
     Hashtbl.replace rejected (upper name) ()
   in
   (* One paragraph's function candidacy: every guard except the
@@ -8701,27 +8889,26 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                        max_est function_body_chunk_nodes)
                 else None)
   in
-  let try_candidate name =
-    if List.mem name cyclic then begin
-      reject name "PERFORM cycle reaches itself (rejected as today)";
+  let try_candidate ~is_rec name =
+    (* Lane 86 r23: cycle members skip the old cycle rejection (they
+       are forced through the recursive path); every other guard
+       routes to [reject_rec] for them (a located refusal upstream —
+       they cannot paste) and to [reject] otherwise. *)
+    let fail reason =
+      (if is_rec then reject_rec name reason else reject name reason);
       None
-    end
-    else
-      let single_punt = single_statement_punt name in
-      match List.assoc_opt name raw_bodies with
-      | None -> None
-      | Some _ when single_punt <> None ->
-          reject name (Option.get single_punt);
-          None
-      | Some raw_body when body_has_thalt raw_body ->
-          reject name
-            "body can halt (GOBACK/ACCEPT); pasted verdict preserved";
-          None
-      | Some _ when reaches_halt name ->
-          reject name
-            "transitively reaches a halting body (GOBACK/ACCEPT); \
-             pasted verdict preserved";
-          None
+    in
+    let single_punt = single_statement_punt name in
+    match List.assoc_opt name raw_bodies with
+    | None -> None
+    | Some _ when single_punt <> None ->
+        fail (Option.get single_punt)
+    | Some raw_body when body_has_thalt raw_body ->
+        fail "body can halt (GOBACK/ACCEPT); pasted verdict preserved"
+    | Some _ when reaches_halt name ->
+        fail
+          "transitively reaches a halting body (GOBACK/ACCEPT); pasted \
+           verdict preserved"
       | Some raw_body -> (
               let writes = trans_writes_of name in
               let mentions = trans_mentions_of name in
@@ -8825,11 +9012,8 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                   (List.filter (fun v -> not (is_linkage v)) guard_params)
               in
               let ws_uniq = List.sort_uniq String.compare ws_uppers in
-              if List.length ws_uniq <> List.length ws_uppers then begin
-                reject name
-                  "mixed-case spellings of one variable in parameters";
-                None
-              end
+              if List.length ws_uniq <> List.length ws_uppers then
+                fail "mixed-case spellings of one variable in parameters"
               else
                 Some
                   {
@@ -8842,6 +9026,7 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                        fully pasted. *)
                     fname = "";
                     kname = "";
+                    stag = None;
                     params;
                     overrides;
                     linkage_params;
@@ -8867,14 +9052,35 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                             (trans_indices_of name));
                   })
   in
+  let is_selected_name name specs =
+    List.exists (fun (c : func_spec) -> c.pname = name) specs
+  in
   let selected =
     ref
       (List.filter_map
          (fun (name, st) ->
-           if st.sites < 2 then None
+           if is_rec name then None
+           else if st.sites < 2 then None
            else if st.pasted_size <= budget then None
-           else try_candidate name)
+           else try_candidate ~is_rec:false name)
          stats)
+  in
+  (* Lane 86 r23: cycle members are forced through the shared recursive
+     path regardless of site count or pasted size — pasting them hangs
+     the substitution or refuses unlocated. Guard failures land in
+     [rec_refusals] (a located refusal upstream). *)
+  let () =
+    List.iter
+      (fun (name, _) ->
+        if
+          is_rec name
+          && (not (is_selected_name name !selected))
+          && not (Hashtbl.mem rejected (upper name))
+        then
+          match try_candidate ~is_rec:true name with
+          | Some spec -> selected := spec :: !selected
+          | None -> ())
+      stats
   in
   let stat_of name = List.assoc_opt name stats in
   let pasted_of name =
@@ -8962,6 +9168,13 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
     selected :=
       List.filter (fun (c : func_spec) -> c.pname <> name) !selected
   in
+  (* Lane 86 r23: punting a cycle member means a located refusal
+     upstream (it cannot paste); ordinary specs punt as today. *)
+  let punt_selected spec reason =
+    if is_rec spec.pname then reject_rec spec.pname reason
+    else reject spec.pname reason;
+    drop_selected spec.pname
+  in
   let progress = ref true in
   while !progress do
     progress := false;
@@ -8990,18 +9203,17 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                         (fun m -> Hashtbl.mem rejected (upper m))
                         needed
                     then (
-                      reject spec.pname
+                      punt_selected spec
                         (Printf.sprintf
                            "pastes %d nodes in one statement above the %d-node chunk budget for a paragraph that cannot become a function"
                            expansion function_body_chunk_nodes);
-                      drop_selected spec.pname;
                       progress := true)
                     else
                       let specs =
                         List.filter_map
                           (fun m ->
                             match stat_of m with
-                            | Some _st -> try_candidate m
+                            | Some _st -> try_candidate ~is_rec:(is_rec m) m
                             | None -> None)
                           needed
                       in
@@ -9009,11 +9221,10 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                         selected := specs @ !selected;
                         progress := true)
                       else (
-                        reject spec.pname
+                        punt_selected spec
                           (Printf.sprintf
                              "pastes %d nodes in one statement above the %d-node chunk budget for a paragraph that cannot become a function"
                              expansion function_body_chunk_nodes);
-                        drop_selected spec.pname;
                         progress := true))
                 (perform_positions stmts))
       (List.sort
@@ -9043,11 +9254,10 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
           match viol with
           | [] -> ()
           | w :: _ ->
-              reject spec.pname
+              punt_selected spec
                 (Printf.sprintf
                    "directly writes LINKAGE variable %s taken as a value parameter by a selected callee"
                    w);
-              drop_selected spec.pname;
               progress := true)
       (List.sort
          (fun (a : func_spec) (b : func_spec) ->
@@ -9097,7 +9307,128 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
     }
   in
   let funcs = List.map by_name (List.rev !ordered) in
-  { funcs; punts = List.rev !punts }
+  (* Lane 86 r23: group the selected cycle members into their SCCs.
+     Each group shares one function name/return continuation (minted
+     here, deterministically after the per-spec binders above), the
+     union signature, and dispatch tags 0..n-1 in member-name order.
+     Members whose cycle dissolved (a mate was refused) keep a
+     recursive shape with an untaken self edge: still sound, and only
+     reachable on programs that previously hung or refused. *)
+  let spec_of name =
+    List.find_opt (fun (c : func_spec) -> c.pname = name) funcs
+  in
+  let groups =
+    List.filter_map
+      (fun comp ->
+        let members =
+          List.filter_map
+            (fun m ->
+              match spec_of m with
+              | Some spec when is_rec m -> Some spec
+              | _ -> None)
+            comp
+        in
+        match members with
+        | [] -> None
+        | _ :: _ :: _ ->
+            let gname = fresh_var "__cabol_perf_scc" in
+            let gkname = fresh_var "__cabol_perf_ret" in
+            let gtag = fresh_var "__cabol_scc_tag" in
+            let gself = fresh_var "__cabol_scc_self" in
+            let union sorted =
+              List.sort_uniq String.compare (List.concat sorted)
+            in
+            let params =
+              union (List.map (fun (s : func_spec) -> s.params) members)
+            in
+            let overrides =
+              union (List.map (fun (s : func_spec) -> s.overrides) members)
+            in
+            let linkage_params =
+              union
+                (List.map (fun (s : func_spec) -> s.linkage_params) members)
+            in
+            let linkage_unwrap =
+              union
+                (List.map (fun (s : func_spec) -> s.linkage_unwrap) members)
+            in
+            let results =
+              union (List.map (fun (s : func_spec) -> s.results) members)
+            in
+            let gspecs =
+              List.mapi
+                (fun i (s : func_spec) ->
+                  {
+                    s with
+                    fname = gname;
+                    kname = gkname;
+                    params;
+                    overrides;
+                    linkage_params;
+                    linkage_unwrap;
+                    results;
+                    stag = Some i;
+                  })
+                (List.sort
+                   (fun (a : func_spec) (b : func_spec) ->
+                     String.compare a.pname b.pname)
+                   members)
+            in
+            Some
+              {
+                gmembers =
+                  List.map (fun (s : func_spec) -> s.pname) gspecs;
+                gspecs;
+                gname;
+                gkname;
+                gtag;
+                gself;
+              }
+        | [ _ ] ->
+            (* A lone selected cycle member (self edge, or mates
+               refused): keep the recursive shape — sound with an
+               untaken self edge, and only reachable where pasting
+               hung or refused before. *)
+            let solo = List.hd members in
+            let gname = fresh_var "__cabol_perf_scc" in
+            let gkname = fresh_var "__cabol_perf_ret" in
+            let gtag = fresh_var "__cabol_scc_tag" in
+            let gself = fresh_var "__cabol_scc_self" in
+            let gspec =
+              { solo with fname = gname; kname = gkname; stag = Some 0 }
+            in
+            Some
+              {
+                gmembers = [ gspec.pname ];
+                gspecs = [ gspec ];
+                gname;
+                gkname;
+                gtag;
+                gself;
+              })
+      sccs
+  in
+  (* Rewrite the flat spec list with the group specs (shared binders,
+     union signature, tags) so callers and the emission loop see one
+     consistent view. *)
+  let gspec_of name =
+    List.find_opt
+      (fun (s : func_spec) -> s.pname = name)
+      (List.concat_map (fun g -> g.gspecs) groups)
+  in
+  let funcs =
+    List.map
+      (fun (c : func_spec) ->
+        match gspec_of c.pname with Some s -> s | None -> c)
+      funcs
+  in
+  {
+    funcs;
+    punts = List.rev !punts;
+    groups;
+    rec_refusals = List.rev !rec_refusals;
+    scc_info;
+  }
 
 (* {2 Call construction and resolution} *)
 
@@ -9935,7 +10266,15 @@ let build_call ~ctx ?site spec rest =
                 build_args ps (fun args -> k (v :: args)))
           else build_args ps (fun args -> k (chain :: args))
   in
+  (* Lane 86 r23: cycle members prepend their constant dispatch tag
+     (an integer literal — no binder, nothing to supply). *)
+  let arg_terms_of args =
+    match spec.stag with
+    | None -> args
+    | Some tag -> mk_value (VInt tag) :: args
+  in
   build_args spec.params (fun arg_terms ->
+      let arg_terms = arg_terms_of arg_terms in
       (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
       | Some "1" ->
           let show_arg = function
@@ -9960,6 +10299,33 @@ let build_call ~ctx ?site spec rest =
       in
       List.iter (Utils.cbl84_tag_search_anchor call) search_copy_seqs;
       call)
+
+(** Lane 86 r23: tag dispatch over one PERFORM cycle's member bodies.
+    [tagged] is [(tag, body, loc)] in tag order (never empty); the
+    result runs the body whose tag equals [tagvar]. Every branch ends
+    in the shared return application, so the dispatch is pure
+    sequencing of closed branches. Integer tags compare with [PEq]
+    through the standard primop-continuation idiom; the last body is
+    the final else (tags are constants, so it always matches). *)
+let build_scc_dispatch ~tagvar tagged =
+  let rec go = function
+    | [] -> failwith "build_scc_dispatch: empty cycle"
+    | [ (_, body, _) ] -> body
+    | (tag, body, loc) :: rest ->
+        let k = fresh_cont "scc_tag" in
+        let t = fresh_var "__cabol_scc_cmp" in
+        (match loc with
+         | Some l ->
+             Hashtbl.replace Utils.fresh_var_locs t l;
+             Hashtbl.replace Utils.fresh_var_locs k l
+         | None -> ());
+        TLetCont
+          ( k,
+            [ t ],
+            TIf (TVar t, body, go rest),
+            TPrimApp (PEq, [ mk_var tagvar; mk_value (VInt tag) ], k) )
+  in
+  go tagged
 
 (** True iff some loop in [stmts] (at any depth) has a function
     paragraph in its transitive callee set. Such paragraphs must be
@@ -10050,9 +10416,36 @@ type func_entry = {
     is used downstream keeps the per-site pasted splice (a call never
     returns, so there is nothing to bind), with today's exact splice
     semantics. *)
-let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
+let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
+    ?(scc_info = []) term =
   let find name =
     List.find_opt (fun e -> e.spec.pname = name) funcs
+  in
+  (* Lane 86 r23: a PERFORM-cycle member ([stag] set) reaching a
+     pasted-splice fallback. Pasting a cycle member would reintroduce
+     the cycle into the substitution (hang or unlocated refusal), so
+     refuse here instead: located at the PERFORM site, naming the
+     cycle. [scc_info] maps a member name to its full cycle. *)
+  let refuse_scc_paste loc name =
+    let cycle =
+      match List.assoc_opt name scc_info with
+      | Some members -> members
+      | None -> [ name ]
+    in
+    let at =
+      match loc with Some _ as l -> l | None -> !Utils.current_stmt_loc
+    in
+    let path =
+      match cycle with
+      | [] -> name
+      | first :: _ -> String.concat " -> " (cycle @ [ first ])
+    in
+    Error.raise_located at
+      (Printf.sprintf
+         "PERFORM cycle (%s) through paragraph %s cannot be pasted at \
+          this PERFORM site: recursive PERFORM uses the shared \
+          call/return path, which needs no paste here"
+         path name)
   in
   let marker_func v =
     match perform_marker_name v with
@@ -11206,6 +11599,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                    && params_suppliable bound f.spec ->
                 rewrap locs (build_call ~ctx ?site:call_site f.spec body')
             | Some f ->
+                (* Lane 86 r23: a cycle member never pastes (its splice
+                   body carries the cycle). Refuse located instead. *)
+                (match f.spec.stag with
+                 | Some _ -> refuse_scc_paste call_site f.spec.pname
+                 | None -> ());
                 (* Lane 86 r11 (review r9 B2): the shared-route
                    fallback must never silently miscompile a loop
                    take (see below). Lane 86 r14b (controller ruling
@@ -11258,6 +11656,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
             | Some h when params_suppliable bound f.spec ->
                 build_call ~ctx ?site f.spec h
             | Some h ->
+                (* Lane 86 r23: a cycle member never pastes (its splice
+                   body carries the cycle). Refuse located instead. *)
+                (match f.spec.stag with
+                 | Some _ -> refuse_scc_paste site f.spec.pname
+                 | None -> ());
                 (* Lane 86 r9: the caller binds no parameter (see
                    above) — splice the pasted expansion around the
                    hole instead of building a call with a free
@@ -11397,6 +11800,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = []) term =
                               v )));
                 r
             | None ->
+                (* Lane 86 r23: a cycle member never pastes (its splice
+                   body carries the cycle). Refuse located instead. *)
+                (match f.spec.stag with
+                 | Some _ -> refuse_scc_paste site f.spec.pname
+                 | None -> ());
                 let s', _ =
                   substitute_paragraph_markers
                     [ (f.spec.pname, f.splice_body) ]

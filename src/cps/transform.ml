@@ -11781,6 +11781,45 @@ let transform_procedure ctx proc_div =
          opt-in (user ruling 25): a punted over-budget paragraph keeps
          today's expansion behaviour, and UPLC bytes are unaffected. *)
       Transform_perform.maybe_report_punts selection.punts;
+      (* Lane 86 r23: a PERFORM-cycle member failing a guard cannot
+         paste, so it is a located refusal naming the cycle (never an
+         unlocated "does not converge", never a hang). *)
+      (match selection.rec_refusals with
+       | [] -> ()
+       | (name, reason) :: _ ->
+           let cycle =
+             match List.assoc_opt name selection.scc_info with
+             | Some members -> members
+             | None -> [ name ]
+           in
+           let path =
+             match cycle with
+             | [] -> name
+             | first :: _ -> String.concat " -> " (cycle @ [ first ])
+           in
+           let all_stmts =
+             entry_stmts @ List.concat_map snd para_stmts
+           in
+           let sites =
+             Transform_perform.perform_site_locs ctx.paragraph_names
+               all_stmts
+           in
+           let at =
+             match
+               List.find_opt (fun (t, _) -> List.mem t cycle) sites
+             with
+             | Some (_, loc) -> Some loc
+             | None -> (
+                 match List.assoc_opt name para_stmts with
+                 | Some (s :: _) -> Some s.loc
+                 | _ -> !Utils.current_stmt_loc)
+           in
+           Error.raise_located at
+             (Printf.sprintf
+                "PERFORM cycle (%s): paragraph %s cannot use the shared \
+                 call/return path: %s. Recursive PERFORM needs every \
+                 cycle member on that path."
+                path name reason));
       (match selection.funcs with
       | [] ->
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
@@ -11887,11 +11926,203 @@ let transform_procedure ctx proc_div =
              re-transform with parameter shadowing, splice pasted
              callees, route exits through the return continuation,
              resolve nested function markers. *)
+          (* Lane 86 r23: one PERFORM cycle as a single recursive
+             function. All members share the union signature; the body
+             is one [fix] over the tag dispatch with WORKING-STORAGE
+             threaded as state. The shared name is [TLet]-aliased to
+             the fix self binder inside, so member bodies (built with
+             the ordinary chunk/resolve machinery, every cycle marker
+             resolving to a call) target it directly; external calls
+             target the shared name. Sequential-chunk helpers are bound
+             inside the fix (under the alias) so recursive calls inside
+             them stay in scope. *)
+          let group_of pname =
+            List.find_opt
+              (fun (g : Transform_perform.scc_group) ->
+                List.mem pname g.gmembers)
+              selection.groups
+          in
+          let built_groups = ref [] in
+          let build_group
+              (group : Transform_perform.scc_group) tab lams =
+            let rep = List.hd group.gspecs in
+            let member_entries =
+              List.map
+                (fun (spec : Transform_perform.func_spec) ->
+                  let raw = List.assoc spec.pname raw_bodies in
+                  let splice_body, _ =
+                    Transform_perform.substitute_paragraph_markers
+                      resolved_pasted raw
+                  in
+                  ({ spec; splice_body } : Transform_perform.func_entry))
+                group.gspecs
+            in
+            let fn_ctx =
+              { ctx_ext with
+                local_overrides =
+                  List.map
+                    (fun v ->
+                      ( v,
+                        ( v,
+                          Transform_expr.binding_kind_of ctx_ext v ) ))
+                    rep.overrides
+                  @ ctx_ext.local_overrides }
+            in
+            let kapp =
+              Transform_perform.return_app group.gkname rep.results
+            in
+            let build_member_chunk
+                (spec : Transform_perform.func_spec) chunk_stmts =
+              lane76_guard_para (fun () ->
+              List.iter
+                (Transform_context.lane76_invalidate_name_for_writes ctx)
+                spec.overrides;
+              let body =
+                transform_stmts_with_tail ~cps_tail:kapp fn_ctx
+                  chunk_stmts
+              in
+              let body, _ =
+                Transform_perform.substitute_paragraph_markers
+                  resolved_pasted body
+              in
+              let body = Utils.replace_terminal_unit body kapp in
+              Transform_perform.resolve_function_markers ~ctx:ctx_ext
+                ~funcs:(member_entries @ tab) ~top_hole:(Some kapp)
+                ~seed:(group.gtag :: spec.params @ [ spec.kname ])
+                ~scc_info:selection.scc_info body)
+            in
+            (* Split one member's statements into sequential chunk
+               bodies, each ending in [kapp] — the same splitter the
+               single path uses. *)
+            let rec chunk_member
+                (spec : Transform_perform.func_spec) = function
+              | [] -> []
+              | [ _ ] as single -> [ build_member_chunk spec single ]
+              | chunk_stmts ->
+                  let body = build_member_chunk spec chunk_stmts in
+                  if
+                    Transform_perform.cps_node_count body
+                    <= Transform_perform.function_body_chunk_nodes
+                  then [ body ]
+                  else
+                    let n = List.length chunk_stmts / 2 in
+                    let left, right =
+                      ( List.filteri (fun i _ -> i < n) chunk_stmts,
+                        List.filteri (fun i _ -> i >= n) chunk_stmts )
+                    in
+                    chunk_member spec left @ chunk_member spec right
+            in
+            (* One member's dispatch branch: a single chunk as-is, or
+               sequential helpers (non-recursive, same signature)
+               chained over [kapp]. Helpers are bound inside the fix
+               (under the self alias) so recursive calls in them stay
+               in scope. *)
+            let member_branch (spec : Transform_perform.func_spec) =
+              let stmts = List.assoc spec.pname para_stmts in
+              let para_loc =
+                match stmts with
+                | s :: _ -> Some s.loc
+                | [] -> None
+              in
+              match chunk_member spec stmts with
+              | [ body ] -> ([], body, para_loc)
+              | bodies ->
+                  let helper_pairs =
+                    List.map
+                      (fun chunk_body ->
+                        let hname =
+                          fresh_var
+                            ("__cabol_perf_chunk_" ^ spec.pname)
+                        in
+                        (match para_loc with
+                         | Some loc ->
+                             Hashtbl.replace Utils.fresh_var_locs hname
+                               loc
+                         | None -> ());
+                        let hspec =
+                          { spec with fname = hname; stag = None }
+                        in
+                        let hlam =
+                          Transform_perform.nest_lambdas
+                            (spec.params @ [ spec.kname ])
+                            chunk_body
+                        in
+                        Hashtbl.replace Utils.cbl84_func_body_occs
+                          hname
+                          (Transform_perform.cbl84_collect_body_occs
+                             ~kname:spec.kname ~results:hspec.results
+                             hlam);
+                        (hspec, hlam))
+                      bodies
+                  in
+                  let main_body =
+                    List.fold_right
+                      (fun (hspec, _) acc ->
+                        Transform_perform.build_call ~ctx:ctx_ext
+                          ?site:para_loc hspec acc)
+                      helper_pairs kapp
+                  in
+                  (helper_pairs, main_body, para_loc)
+            in
+            let branches =
+              List.map member_branch group.gspecs
+            in
+            let helpers =
+              List.concat_map
+                (fun (hs, _, _) -> hs)
+                branches
+            in
+            let tagged =
+              List.mapi
+                (fun i (_, body, loc) -> (i, body, loc))
+                branches
+            in
+            let dispatch =
+              Transform_perform.build_scc_dispatch ~tagvar:group.gtag
+                tagged
+            in
+            let with_helpers =
+              List.fold_right
+                (fun ((hspec : Transform_perform.func_spec), hlam) acc ->
+                  TLet (hspec.fname, hlam, acc))
+                helpers dispatch
+            in
+            (* The shared name aliases the fix self binder inside, so
+               every member-body call targets it directly. *)
+            let aliased =
+              TLet (group.gname, TVar group.gself, with_helpers)
+            in
+            let lam =
+              TApp
+                ( mk_value (VBuiltin "fix"),
+                  [
+                    TApp
+                      ( mk_value (VBuiltin "lambda"),
+                        [
+                          mk_var group.gself;
+                          Transform_perform.nest_lambdas
+                            (group.gtag :: rep.params @ [ rep.kname ])
+                            aliased;
+                        ] );
+                  ] )
+            in
+            Hashtbl.replace Utils.cbl84_func_body_occs group.gname
+              (Transform_perform.cbl84_collect_body_occs
+                 ~kname:group.gkname ~results:rep.results lam);
+            (member_entries @ tab, (rep, lam) :: lams)
+          in
           let func_tab, func_lams =
             List.fold_left
               (fun (tab, lams)
                    (spec : Transform_perform.func_spec) ->
-                let stmts = List.assoc spec.pname para_stmts in
+                match group_of spec.pname with
+                | Some group
+                  when not (List.mem group.gname !built_groups) ->
+                    built_groups := group.gname :: !built_groups;
+                    build_group group tab lams
+                | Some _ -> (tab, lams)
+                | None ->
+                    let stmts = List.assoc spec.pname para_stmts in
                 let fn_ctx =
                   { ctx_ext with
                     local_overrides =
@@ -11943,7 +12174,7 @@ let transform_procedure ctx proc_div =
                   Transform_perform.resolve_function_markers ~ctx:ctx_ext
                     ~funcs:(entry :: tab) ~top_hole:(Some kapp)
                     ~seed:(spec.params @ [ spec.kname ])
-                    body)
+                    ~scc_info:selection.scc_info body)
                 in
                 (* Split a statement list into chunk bodies of at most
                    [function_body_chunk_nodes] CPS nodes each. Every
@@ -12065,7 +12296,8 @@ let transform_procedure ctx proc_div =
           let entry_final =
             Transform_perform.resolve_function_markers ~ctx:ctx_ext
               ~funcs:func_tab
-              ~top_hole:(Some (Utils.mk_value VUnit)) entry_resolved
+              ~top_hole:(Some (Utils.mk_value VUnit))
+              ~scc_info:selection.scc_info entry_resolved
           in
           let program_body =
             List.fold_right
