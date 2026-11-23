@@ -367,20 +367,28 @@ name the route; all refusals are located `file:line:col` diagnostics):
   O3 is a no-op by the D2 rule, changes output at `-O1`). The locked
   surface (`uses PlutusV3;`, `plutus v3;`,
   `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
-  `test/family/locked_fc01/family_vesting_claim.pascard`) is the
-  forward form. The older-route retirement is DISARMED (Fable review r9
-  BL-1, lane 88 r10): canonical v2 and menhir script-record/narrowing
-  compile again until every older-route capability has a locked twin
-  with preserved verdicts (re-arm reinstates the located 1:1
-  `[PASC-SURFACE-RETIRED]` refusal, naming the locked form with no
-  artifact, for sources that parse on a retired older route). A source
-  that is neither valid locked nor parses on an older route —
+  `test/family/locked_fc01/family_vesting_claim.pascard`) is the ONLY
+  forward form since lane 88 r22 deleted the older-route cluster
+  (`canonical_v2`, `surface_bridge`, `surface_resolve`, `recovery_vault`,
+  `v2_teaching`, Menhir script-record/narrowing; commit `608edcfb2`).
+  Every source that is not the locked surface — canonical v2, menhir,
+  teaching, legacy line DSL — refuses on `compile`/`check`/`parse` with
+  ONE located diagnostic naming the locked form, exit 1, and no artifact
+  (14-cell injected-fault matrix `T/l88-pascard/r22/faults.md`: every
+  older fault refuses 1:1; locked faults fail located `PASC-EP-E001`):
+
+  ```
+  /tmp/old.pascard:1:1: error: [PASC-SURFACE-RETIRED] older PasCard surface is not supported; write the locked surface instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry casts - see examples/pascard/README.md for the supported shape
+  ```
+
+  A source that is neither valid locked nor parses on an older route —
   unlexable bytes, nongoal exclusions (`PASC-E24xx`), and any other
   lex/parse/resolve failure — refuses with its precise located
   lex/parse diagnostic (code, `file:line:col`) instead; the retired
   diagnostic never masks it. The
-  legacy line-DSL surface refuses with `[PASC-CLI-LEGACY-RETIRE]`
-  (archived samples under `examples/pascard/legacy/` are not compiled).
+  legacy line-DSL surface refuses with `[PASC-SURFACE-RETIRED]`
+  (archived samples under `examples/pascard/legacy/` — 41 files, excluded
+  from the sweep per scope — are not compiled).
   `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
   route ...` names the retired route), so the classes cannot be turned
   off there.

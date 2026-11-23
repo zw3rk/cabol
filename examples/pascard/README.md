@@ -15,9 +15,9 @@ Minimal **locked-surface** fixtures for the PasCard frontend
 
 | Piece | State |
 |-------|--------|
-| Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the product route on `pascard compile\|check\|parse` |
-| Canonical v2, Menhir script-record/narrowing, nongoal | **Disarmed** — the older-route retirement is DISARMED (Fable review r9 BL-1, lane 88 r10): older routes compile again until every older-route capability has a locked twin with preserved verdicts; twin-reference use only, see Family status below |
-| Legacy line DSL | **Retired** — refuses with `PASC-CLI-LEGACY-RETIRE`; archived under `legacy/` (non-build) |
+| Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the ONLY product route on `pascard compile\|check\|parse` (lane 88 r22) |
+| Older-route cluster (canonical v2, `surface_bridge`, `surface_resolve`, `recovery_vault`, `v2_teaching`, Menhir script-record/narrowing) | **Deleted** (lane 88 r22, commit `608edcfb2`) — every older source refuses with one located `[PASC-SURFACE-RETIRED]`, exit 1, no artifact; see below |
+| Legacy line DSL | **Retired** — refuses with `[PASC-SURFACE-RETIRED]`; archived under `legacy/` (non-build, 41 files, excluded from the sweep per scope) |
 | Family ports (FC00/FC01/FC03/FC05-cancel/FC07) + shared examples | **Live** — locked ports below |
 
 ## Locked surface sketch
@@ -128,10 +128,17 @@ authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must
 `shared_paid_to.pascard` are locked-surface programs and compile (they
 are the STOP pairs, with verdict agreement on the 33-context battery);
 the FC02/FC04/FC05-vault+claim/FC06 family ports are likewise locked
-and compile. The older-route retirement is DISARMED (Fable review r9
-BL-1, lane 88 r10): older routes compile again until every older-route
-capability has a locked twin with preserved verdicts, so no tracked
-source retires today.
+and compile. Nothing else compiles: since lane 88 r22 (commit
+`608edcfb2`) the older-route cluster is deleted, so any source that is
+not the locked surface — canonical v2, Menhir script-record/narrowing,
+teaching, legacy line DSL — refuses on the product route with ONE
+located diagnostic, exit 1, and no artifact (14-cell injected-fault
+matrix, `T/l88-pascard/r22/faults.md`: every older fault refuses 1:1;
+locked faults fail located `PASC-EP-E001`):
+
+```
+/tmp/old.pascard:1:1: error: [PASC-SURFACE-RETIRED] older PasCard surface is not supported; write the locked surface instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry casts - see examples/pascard/README.md for the supported shape
+```
 
 ## CLI
 
@@ -152,7 +159,9 @@ make test-pascard-examples   # alias gate
 
 Historical v1 line DSL, Wirth/teaching Pascal, and residual `require-tx-*`
 samples live under [`legacy/`](legacy/README.md). They are **not** compiled
-by the Makefile or the public CLI.
+by the Makefile or the public CLI; passed to `pascard compile`/`check` they
+refuse with the located `[PASC-SURFACE-RETIRED]` diagnostic above (exit 1,
+no artifact).
 
 ## Library path
 

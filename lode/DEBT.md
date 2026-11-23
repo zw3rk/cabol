@@ -4472,3 +4472,33 @@ lane 88 r11 section). RULING (ADDENDUM 12(5)(6), user decision
 optimisation track, NOT a release or retirement gate — this item no
 longer blocks the FAM-1 retirement; it closes when a dedicated
 optimisation lane shrinks each item (or review accepts the residue).
+
+## PasCard lane 88 r22 (2026-11-23, branch family/pascard-fam1-20261113)
+
+### DEBT-L88-R22-DEL: older-route cluster deletion (done)
+
+**DONE (recorded lane 88 r22).** Commit `608edcfb2` deletes the
+older-route product cluster: `src/pascard` loses `canonical_v2.{ml,mli}`,
+`surface_bridge.{ml,mli}`, `surface_resolve.{ml,mli}`,
+`recovery_vault.{ml,mli}`, `v2_teaching.{ml,mli}` plus the
+`v2_teaching` example client (`examples/pascard/` no longer ships
+`v2_teaching_validity_datum_client.ml`); zero live product users remain
+(in-tree references are comments). Flagship-envelope Fc01/Fc03 canonical
+measurement replaced by `Error "native artifact retired"`; dead
+`residual_route` removed (`.ml` + `.mli`). Kept and verified live:
+`script_record` (Lower.Script_record plans reachable from locked
+`product_compile`), the Menhir chain, `nongoal`,
+`surface_ast`/`pascore`, product entry points, `v2_teaching_core` +
+`datum_bound_core` as loose sealed-regression files.
+`surface_bridge`/`surface_resolve` vendored byte-identical into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only; the product
+no longer ships them). Evidence: 430-cell BASE-vs-HEAD sweep — 336
+locked artifact cells byte-identical, 92 refuse-to-`[PASC-SURFACE-RETIRED]`
+transitions (94 refuse→refuse total); 47/47 rewritten-CU `pluc` cells;
+94/94 OUnit suites green post-deletion
+(`T/l88-pascard/r22/matrix-{base,head}.tsv`, `corpus5-cells.log`,
+`suite-postdel-force.log`). Gap rows for the retired-only capabilities
+in `lode/GAPS.md` (2026-11-23 lane 88 r22 section); ADDENDUM 12(5)(6)
+ruling referenced there, not duplicated. Closes the DEBT-L88-FINAL-OPT
+retirement half: retirement is shipped, so the fee-classification item
+above stands as a pure measure-first optimisation track.

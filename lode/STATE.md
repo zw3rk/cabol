@@ -196,6 +196,36 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-23 — PasCard older-route deletion (lane 88 r22, DO(2) DONE)
+
+Lane 88 r22 deletes the older-route cluster (`src/pascard` loses
+`canonical_v2.{ml,mli}`, `surface_bridge.{ml,mli}`,
+`surface_resolve.{ml,mli}`, `recovery_vault.{ml,mli}`,
+`v2_teaching.{ml,mli}` plus the `v2_teaching` example client; commit
+`608edcfb2`). Only the locked `ep_*` surface ships: every older source
+refuses on the product route with ONE located `[PASC-SURFACE-RETIRED]`
+diagnostic, exit 1, no artifact (14-cell injected-fault matrix
+`T/l88-pascard/r22/faults.md`: every older fault refuses 1:1; locked
+faults fail located `PASC-EP-E001`; N1/N2 boundary dispositions
+recorded). Kept: `script_record` (reachable from locked
+`product_compile`), the Menhir chain, `nongoal`,
+`surface_ast`/`pascore`, product entry points; `surface_bridge` /
+`surface_resolve` survive byte-identical vendored into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only).
+Flagship-envelope Fc01/Fc03 canonical measurement is now
+`Error "native artifact retired"`; dead `residual_route` removed.
+DONE-state numbers: 430-sweep BASE-vs-HEAD (`matrix-base.tsv` /
+`matrix-head.tsv`) — 336 locked artifact cells byte-identical, 92
+refuse→`[PASC-SURFACE-RETIRED]` transitions (72 legacy-code cells, 20
+precise-code cells; 2 CU-201 same-code EP-E015 cells make 94
+refuse→refuse total); 5 rewritten CU units (019/022/024/141/142)
+value-proven 47/47 `pluc` cells (`corpus5-cells.log`); 94/94 OUnit
+suites green post-deletion (`suite-postdel-force.log`). Per ADDENDUM
+12(3)(5)(7) the fee cap and twin parity are NO LONGER gates (rulings
+already recorded in `lode/GAPS.md` and `lode/DEBT.md`). Gap rows for the
+retired-only capabilities live in `lode/GAPS.md` (2026-11-23 lane 88
+r22 section); deletion rows in `lode/DEBT.md`.
+
 ### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
 
 Lane l98 (branch `family/adabasic-followups-20261115`, from lane-96

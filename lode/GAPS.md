@@ -1,3 +1,149 @@
+## 2026-11-23 PasCard lane 88 r22 — older-route deletion (DO(2) DONE-state)
+
+Lane 88 r22 deletes the older-route cluster (commit `608edcfb2`:
+`canonical_v2.{ml,mli}`, `surface_bridge.{ml,mli}`,
+`surface_resolve.{ml,mli}`, `recovery_vault.{ml,mli}`,
+`v2_teaching.{ml,mli}` plus the `v2_teaching` example client;
+flagship-envelope Fc01/Fc03 canonical measurement now `Error "native
+artifact retired"`; dead `residual_route` removed). Only the locked
+`ep_*` surface ships — every older source refuses at the product route
+with ONE located `[PASC-SURFACE-RETIRED]`, exit 1, no artifact (14-cell
+injected-fault matrix `T/l88-pascard/r22/faults.md`: every older fault
+(clean + 5 injected) refuses 1:1; locked faults fail located
+`PASC-EP-E001`; N1/N2 boundary dispositions recorded; CLI probes in
+`probe-dispatch.log` / `probe-cli-paths.log`).
+
+DONE-state (quoted from the lane evidence; no new codes): 430-cell
+BASE-vs-HEAD sweep (`matrix-base.tsv` / `matrix-head.tsv`) — 336 locked
+artifact cells byte-identical; 92 refuse-to-retired transitions (72
+legacy-code cells BASE `[PASC-CLI-LEGACY-RETIRE]` → HEAD
+`[PASC-SURFACE-RETIRED]`; 20 precise-code cells → retired: CU-019
+PASC-E2330, CU-022/024/141/142 PASC-P5-E022, Wirth PASC-P5-E010/E012 —
+plus 2 CU-201 same-code EP-E015 cells, 94 refuse→refuse total). 5
+rewritten CU units (019/022/024/141/142) value-proven 47/47 `pluc` cells
+(`corpus5-cells.log`). 94/94 OUnit suites green post-deletion
+(`suite-postdel-force.log`). Kept: `script_record` (reachable from
+locked `product_compile`), the Menhir chain, `nongoal`,
+`surface_ast`/`pascore`, product entry points; `surface_bridge` /
+`surface_resolve` vendored byte-identical into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only).
+
+Rulings referenced (not duplicated): the ADDENDUM 12(5)(6)
+fee-cap/twin-parity no-longer-gates ruling stands as recorded in the r8
+N3 row below and in `lode/DEBT.md` (DEBT-L88-FINAL-OPT); ADDENDUM
+12(3)(7) likewise retire the fee cap and twin parity as gates.
+
+41-legacy disposition: the 41 files under `examples/pascard/legacy/`
+are non-build and excluded from the sweep per scope; each refuses at the
+CLI with the located retirement diagnostic (`probe-cli-paths.log` P3:
+`examples/pascard/legacy/always_accept.pascard:1:1: error:
+[PASC-SURFACE-RETIRED] ...`, exit 1, no artifact).
+
+Retired-only gaps below: every older spelling refuses with the single
+located 1:1 `[PASC-SURFACE-RETIRED]` (exit 1, no artifact) — the only
+diagnostics quoted per-row are locked-twin diagnostics actually
+observed. No new codes are introduced.
+
+- **ADD 12(6) shape gaps** (`g1`-`g6.pascard`, `probe-gaps.log` /
+  `probe-gaps2.log`). G1 constr field: older route accepted a datum
+  field literally named `constr`; locked refuses `g1.pascard:8:11:
+  error: [PASC-EP-E002] expected a constructor tag after 'constr'`, exit
+  1, no artifact. G2 hyphenated identifiers: older route accepted
+  `datum-X` / `X-subrange-lower`; locked refuses `g2.pascard:7:8:
+  error: [PASC-EP-E002] expected '=' after the type name`, exit 1, no
+  artifact. G3 residual site-fidelity maps: older script-record lowering
+  emitted lo8/hi8/fld8.* declaration/use sites; locked attaches no
+  residual site names — `g3.uplc.map` names are all backend-generated
+  (`f_nullList`, `iv_176`, `pv11_pair_a`, ...) with no `lo8`/`hi8`/`fld8`
+  sites. G4 reversed bounds: older `type Deadline = 16..1` refused
+  PASC-E2501 (4:17-22), now retires 1:1; locked ACCEPTS `Deadline = 16
+  .. 1` (`g4.pascard` compiles, exit 0) — no locked twin needed. G5
+  forward-ref ordering: older forward-ref spelling admitted; locked
+  refuses use-before-bind `g5.pascard:15:5: error: [PASC-EP-E007]
+  'SpendScript' is not bound yet; the entry casts run in order`, exit 1,
+  no artifact. G6 literal StartsAfter bound: older literal-StartsAfter
+  teaching refusal PASC-P5-E022 now retires 1:1; locked ACCEPTS
+  `StartsAtOrAfter(ctx.TxInfo.Validity, 1000)` (`g6.pascard` compiles,
+  exit 0) — no locked twin needed.
+- **Pass-2 group B gaps** (commit `e0eae178e`; xp/xr purpose batteries
+  moved to locked, older legs deleted): cross-purpose PASC-P5-E013 class
+  (`test_wrong_purpose_compile_refusal`), mixed-family PASC-P5-E025 law,
+  located E005/E009/E025 rows, dotted-path malformed-shape parse
+  refuses, case-dispatch flat-body law, negative-deposit E009 bound,
+  int-slot/digest operand rows, negative-minimum row — no locked
+  battery; locked twins cover foreign-purpose rejects (twin13 rows,
+  locked PASC-EP-E008) and quoted-key/unknown-tag/datum/arity verdicts
+  (locked PASC-P5-E005 / PASC-EP-E008 / PASC-EP-E009). RewardCred-subject
+  form (`[Context.RewardCred]` withdraws-from subject): no locked
+  spelling — locked `WithdrawsFrom` takes a const key. RewardCred
+  literal-key operands (quoted keys): no locked spelling — locked
+  refuses quoted keys PASC-P5-E005; the const spells the same bytes.
+  PASC-P5-E022 teaching-surface row: retired with the teaching route.
+- **Pass-2 group C gaps** (commit `34482aa63`; flagship verdicts moved
+  to locked, vault batteries + retired legs deleted): Fc01/Fc03
+  `Native_report` canonical measurement — now `Error "native artifact
+  retired"`; the canonical FC01 source retires 1:1 at the public route.
+  fc03 membership-map aggregate helpers (three-member map V2
+  source-map aggregate pins: surface/typed spans, membership-mapping
+  provenance) — deleted with the source-map aggregate tests; locked
+  const twins exist but carry no membership-mapping provenance.
+  Residual-scanner arbitration classes (V1 scanner-earlier-keeps-grammar;
+  garbled V2/E010 arbitration pin): the garbled body parses nowhere, so
+  both CLI and library report the single located retirement diagnostic;
+  the arbitration shape is kept (exactly one owned product error, never
+  the residual scanner). Teaching-route a4g site pins and purpose-gate
+  site pins (FAM-1): no locked spelling — the locked map uses its own
+  sites; the locked twin keeps a validating map with real filename
+  provenance.
+- **Pass-2 group D gaps** (commit `909ab0bc4`; arithmetic verdicts moved
+  to locked call-form): infix `*`/`div`/`mod` syntax over Integer slots
+  — no locked spelling; value verdicts moved to call-form
+  Mul/Div/Mod. Check-time PASC-P5-E026 (literal zero divisors), computed
+  zero-divisor runtime message, legacy PASC-P5-E027 (dynamic arithmetic
+  on a legacy predicate leg), static-fold residual pins (literal-only
+  trees folded at resolve), parse-positivity and malformed-use shapes
+  (STAR parse pins, PASC-P5-E005 resolve pins: arith in a bytes slot,
+  dangling `2 * `, unknown integer const leaf, bytes-datum leaf in an
+  int tree), additive FC05-vault/plain-operand legs — went with the
+  route. Two-negative operands: `Div(-7, -2) = 3` is inexpressible on
+  locked (no Integer consts — E005; negated literals elaborate to Calls,
+  and calls are not value operands — E008; one datum int only). Nested
+  call-form: the older composed two-site probe (`Mul(Div(Dd.x, 2), -2)`)
+  needs nesting, inexpressible on locked (E008). E009 stage/code
+  difference: the older battery pins check-time E009 (negative dividend
+  / negative divisor) where locked refuses dynamic negative bounds at
+  run time through the non-negative guard — refusal is the preserved
+  verdict, stage and code differ. Reversed-bounds / duplicate-type (retired; was E2502,
+  `[PASC-EP-E013]` at 9:3) / singleton /
+  ±arbitrary-precision / signed-span nominal Subrange identity pins and
+  the fingerprint / Pretty declaration round-trip went with the deleted
+  route (group A/C parse-identity coverage: builtin E2202 mismatch pin,
+  PC-ID-05 RD/Menhir arbitration, B1 AST-ctor pins, B3 Menhir E1001
+  pins, RD type-export pin, hyphenated type/field names, forward
+  references, arbitration classes, canonical membership maps); every
+  such source retires 1:1.
+- **DO(2) retired-API gaps** (product modules deleted; sealed snapshot
+  vendored byte-identical into `test/pascard/legacy_regression`):
+  PASC-P3-E001..E009 resolve codes with their module — E001 duplicate
+  scope, E002 duplicate context, E003, E004, E005, E006, E007, E008
+  (scrutinee/arm), E009 — live only in the vendored
+  `legacy_regression/surface_resolve.ml`. `V2_teaching.compile_legs`
+  two-validity API and the `Recovery_vault` adapter API — deleted with
+  their modules (the Menhir `vesting_script_record` and recovery-vault
+  adapter shapes retire instead of compiling;
+  `probe-dispatch.log` P2). `Canonical_v2.parse` / `compile` API —
+  deleted; canonical sources retire 1:1 at the public route.
+  `Surface_bridge.of_string` / `parse_fc05_recovery` — public client +
+  install test deleted (group A, commit `dc7e9e15c`); negative
+  installed-API probes pin the absence
+  (`test/pascard/retired_*_probe.ml`). Menhir payload-gate shapes (six
+  purposes + payload-gate evaluation) — retire instead of compiling;
+  purpose and payload-gate evaluation now lives on the locked route (the
+  enrolled locked fixtures keep accept/reject coverage). Fc01/Fc03
+  `Native_report` native measurement — `Error "native artifact
+  retired"`. The `v2_teaching` example client
+  (`examples/pascard/v2_teaching_validity_datum_client.ml`) — deleted.
+
 ## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
 
 - **FIXED (main value defect, verdict flip in HEAD's favour; review r11
