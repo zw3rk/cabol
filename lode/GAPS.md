@@ -466,7 +466,11 @@ cap outcome stands as measured. Full table:
   OFF 1441/73228.53 and 3240/161706.85 — OFF exceeds old by
   412 B / 929 B (cancel: old 50292.74/115127.94, ON 119784.85, OFF
   68635.26/156504.84). ADDENDUM 4/5 caps not met; retirement OFF so
-  this blocks the flip, not the merge. R2-B2.1: FC05 dispatch ON -O1
+  this blocks the flip, not the merge. RULING (ADDENDUM 12(5)(6),
+  user decision 2026-11-23, recorded lane 88 r22): the fee cap is NO
+  LONGER a release or retirement gate — twin parity is not required
+  either — so these misses no longer block; they stand as measured
+  cost-optimisation items on their own measure-first track. R2-B2.1: FC05 dispatch ON -O1
   (810756 B text) is unencodable by pinned pluc on the merged tree
   too (pre-existing since d50b29976; needs lane-94 fold work).
 - **ITEM 3 E2001 main defect (r8 archaeology, reported not fixed).**

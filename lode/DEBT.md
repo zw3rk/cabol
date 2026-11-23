@@ -4467,4 +4467,8 @@ twin15b-leg-{pays,paid,spends}-O1 (tolerance); twin1-O1, twin9-datum-O1,
 twin14-upper-{strict,nonstrict}-O1, twin15b-leg-{exact,mints}-O1,
 CU-117-O1, vault-O1 (fail). Evidence: `T/l88-pascard/r11/fee_r11.tsv`,
 `T/l88-pascard/r11/stop_r11.tsv`; GAPS rows in `lode/GAPS.md` (2026-11-18
-lane 88 r11 section). Retirement stays disarmed until this closes.
+lane 88 r11 section). RULING (ADDENDUM 12(5)(6), user decision
+2026-11-23, recorded lane 88 r22): cost is its own measure-first
+optimisation track, NOT a release or retirement gate — this item no
+longer blocks the FAM-1 retirement; it closes when a dedicated
+optimisation lane shrinks each item (or review accepts the residue).
