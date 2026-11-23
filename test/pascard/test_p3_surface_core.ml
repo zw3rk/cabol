@@ -81,38 +81,55 @@ let assert_public_v2_rejects label source =
   assert_bool (label ^ ": public v2 rejection")
     (Cabol_backend.Diagnostic.has_error outcome.Cabol_backend.Compile.diagnostics)
 
-(** FAM-1 retirement disarmed (lane 88 r10): the public route admits a
-    canonical-shaped source — it compiles with an artifact and no
-    errors. *)
-let assert_public_admits ~label source =
-  artifact_of_outcome label (Smoke.compile_source source)
+(** Lane 88 r22: every non-locked source retires at the product route
+    with the single located retirement diagnostic and no artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
 
-(** The public route runs the same compiler as the internal canonical
-    route: both artifacts must be byte-identical UPLC. *)
-let assert_public_matches_internal ~label source =
-  let public_uplc =
-    (assert_public_admits ~label:(label ^ " public") source)
-      .Cabol_backend.Backend_artifacts.uplc_text
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_public_retires ~label source =
+  let outcome = Smoke.compile_source source in
+  assert_equal ~msg:(label ^ ": retired source produces no artifact") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
   in
-  let internal_uplc =
-    (artifact_of_outcome (label ^ " internal")
-       (Cabol_pascard.Canonical_v2.compile_source source))
-      .Cabol_backend.Backend_artifacts.uplc_text
-  in
-  assert_equal ~msg:(label ^ ": public/internal UPLC identical") internal_uplc
-    public_uplc
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code
+    d.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": the retirement message")
+    ~printer:(fun s -> s) retire_message
+    d.Cabol_backend.Diagnostic.message;
+  match d.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": primary col start")
+        ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": primary col end") ~printer:string_of_int
+        2 loc.Cabol_backend.Diagnostic.col_end
 
 let test_public_fc01_typed_artifact_identity _ =
-  (* Retirement disarmed: the public route admits the canonical FC01
-     source and produces the identical artifact as the internal
-     canonical route (same compiler). *)
-  assert_public_matches_internal ~label:"FC01" E.fc01_source
+  (* Lane 88 r22: the canonical FC01 source is not the locked surface,
+     so the public route retires it with the single retirement
+     diagnostic and no artifact (the internal canonical route still
+     compiles it — the parity below is gone by design). *)
+  assert_public_retires ~label:"FC01" E.fc01_source
 
 let test_public_fc01_same_artifact_differential _ =
-  (* Retirement disarmed: the public route admits the canonical FC01
-     source. The accept/reject differential now lives on the locked
-     route. *)
-  ignore (assert_public_admits ~label:"public FC01 differential" E.fc01_source)
+  (* Lane 88 r22: the public route retires the canonical FC01 source.
+     The accept/reject differential now lives on the locked route. *)
+  assert_public_retires ~label:"public FC01 differential" E.fc01_source
 
 let test_public_fc01_typed_authority_fail_closed _ =
   (* FAM-2: the reordered twin declares ben as the frozen credential, so
@@ -128,20 +145,20 @@ let test_public_fc01_typed_authority_fail_closed _ =
     ^ "  accept\n"
     ^ "end.\n"
   in
-  (* Retirement disarmed: both the reordered twin and the
-     changed-payment variant admit at the public route. Plan comparison
-     and evaluation now live on the locked route. *)
-  ignore (assert_public_admits ~label:"public reordered FC01" reordered);
+  (* Lane 88 r22: both the reordered twin and the changed-payment
+     variant retire at the public route. Plan comparison and evaluation
+     now live on the locked route. *)
+  assert_public_retires ~label:"public reordered FC01" reordered;
   let changed_source =
     Str.global_replace (Str.regexp_string "(ben, 40)") "(ben, 41)" reordered
   in
-  ignore (assert_public_admits ~label:"changed FC01 payment" changed_source)
+  assert_public_retires ~label:"changed FC01 payment" changed_source
 
 let test_public_fc03_typed_artifact_identity_and_differential _ =
-  (* Retirement disarmed: the public route admits the canonical FC03
-     source and produces the identical artifact as the internal
-     canonical route (same compiler). *)
-  assert_public_matches_internal ~label:"FC03" E.fc03_source
+  (* Lane 88 r22: the canonical FC03 source is not the locked surface,
+     so the public route retires it with the single retirement
+     diagnostic and no artifact. *)
+  assert_public_retires ~label:"FC03" E.fc03_source
 
 let test_public_fc03_typed_authority_fail_closed _ =
   let near_miss =
@@ -419,19 +436,31 @@ let test_parallel_determinism _ =
   | first :: rest -> List.iter (fun result -> assert_equal first result) rest
 
 let test_public_flagship_parallel_determinism _ =
-  (* Retirement disarmed (lane 88 r10): the public route admits the
-     canonical flagship sources, so parallel compilation stays
-     deterministic by producing the identical artifact on every
-     worker. *)
-  let artifact_signature ~label outcome =
-    match outcome.Cabol_backend.Compile.artifacts with
-    | None -> assert_failure (label ^ ": admitted source produced no artifact")
-    | Some artifact -> artifact.Cabol_backend.Backend_artifacts.uplc_text
+  (* Lane 88 r22: the public route retires the canonical flagship
+     sources, so parallel compilation stays deterministic by reporting
+     the identical single retirement diagnostic with no artifact on
+     every worker. *)
+  let retire_signature ~label outcome =
+    (match outcome.Cabol_backend.Compile.artifacts with
+    | None -> ()
+    | Some _ ->
+        assert_failure (label ^ ": retired source produced an artifact"));
+    String.concat " | "
+      (List.map Cabol_backend.Diagnostic.to_string
+         outcome.Cabol_backend.Compile.diagnostics)
   in
-  let fc01_baseline = artifact_signature ~label:"FC01 sequential baseline"
+  let check_baseline ~label baseline =
+    assert_bool (label ^ ": baseline carries the retirement diagnostic")
+      (contains ~needle:retire_code baseline);
+    assert_bool (label ^ ": baseline names the locked surface")
+      (contains ~needle:"locked surface" baseline)
+  in
+  let fc01_baseline = retire_signature ~label:"FC01 sequential baseline"
       (Smoke.compile_source E.fc01_source) in
-  let fc03_baseline = artifact_signature ~label:"FC03 sequential baseline"
+  check_baseline ~label:"FC01 sequential baseline" fc01_baseline;
+  let fc03_baseline = retire_signature ~label:"FC03 sequential baseline"
       (Smoke.compile_source E.fc03_source) in
+  check_baseline ~label:"FC03 sequential baseline" fc03_baseline;
   let jobs =
     Array.init 32 (fun slot ->
         let kind, index, source =
@@ -460,7 +489,7 @@ let test_public_flagship_parallel_determinism _ =
       | Error message -> failures := (label ^ ": " ^ message) :: !failures
       | Ok outcome -> (
           match
-            (try Ok (artifact_signature ~label outcome)
+            (try Ok (retire_signature ~label outcome)
              with exn -> Error (Printexc.to_string exn))
           with
           | Error message -> failures := (label ^ ": " ^ message) :: !failures
@@ -468,7 +497,7 @@ let test_public_flagship_parallel_determinism _ =
               let baseline = if kind = "FC01" then fc01_baseline else fc03_baseline in
               if not (String.equal baseline signature) then
                 failures :=
-                  (label ^ ": artifact mismatch") :: !failures))
+                  (label ^ ": retirement signature mismatch") :: !failures))
     joined;
   match List.rev !failures with
   | [] -> ()

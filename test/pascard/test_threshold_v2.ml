@@ -1048,15 +1048,52 @@ let result_stderr result =
   | Ok bytes -> Bytes.to_string bytes
   | Error message -> assert_failure message
 
-(* FAM-1 retirement disarmed (lane 88 r10): the inline [fc01_source]
-   above is the older-route spelling and admits on the live older
-   route. The locked twin is the enrolled
-   [examples/pascard/canonical_claim_v2.pascard] (same checks, locked
-   spelling). *)
+(* Lane 88 r22: the inline [fc01_source] above is the older-route
+   spelling and retires at the product route. The locked twin is the
+   enrolled [examples/pascard/canonical_claim_v2.pascard] (same checks,
+   locked spelling). *)
 let locked_fc01_source () =
   read_text
     (Filename.concat (v2_project_root ())
        "examples/pascard/canonical_claim_v2.pascard")
+
+(* Lane 88 r22: [src] is a non-locked source. The product route retires
+   it with the single located retirement diagnostic and no artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_library_retires ~label src =
+  let outcome = Cabol_pascard.Pascard.compile_source src in
+  assert_equal ~msg:(label ^ ": retired source produces no artifact") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let diagnostic = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code
+    diagnostic.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": the retirement message")
+    ~printer:(fun s -> s) retire_message
+    diagnostic.Cabol_backend.Diagnostic.message;
+  match diagnostic.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": primary col start")
+        ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": primary col end") ~printer:string_of_int
+        2 loc.Cabol_backend.Diagnostic.col_end
 
 let test_v2_default_and_v1_internal_purpose _ =
   let locked = locked_fc01_source () in
@@ -1065,10 +1102,9 @@ let test_v2_default_and_v1_internal_purpose _ =
   let explicit_v2 = artifact "v2 explicit FC01"
       (Cabol_pascard.Pascard.compile_source locked) in
   assert_same_artifacts "v2 default/explicit" v2_artifact explicit_v2;
-  let _older =
-    artifact "FC01 older route admits"
-      (Cabol_pascard.Pascard.compile_source fc01_source)
-  in
+  (* Lane 88 r22: the inline older-route FC01 spelling retires at the
+     product route. *)
+  assert_library_retires ~label:"FC01 older route retires" fc01_source;
   let v1_line =
     "program LegacyClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\n\
      require-tx-value-paid-to ben 40\naccept\n"
@@ -1114,8 +1150,8 @@ let test_v2_cli_matrix _ =
   let cleanup () = List.iter (fun path -> try Sys.remove path with _ -> ()) !paths in
   Fun.protect ~finally:cleanup (fun () ->
       let source_path = temp ".pascard" in
-      (* FAM-1 retirement disarmed (lane 88 r10): the older-route
-         spelling admits on the live older route (pinned admitted in
+      (* Lane 88 r22: the older-route spelling retires at the product
+         route (pinned retired in
          [test_v2_default_and_v1_internal_purpose]); the locked twin
          is the enrolled canonical_claim_v2 example. *)
       write_text source_path (locked_fc01_source ());
@@ -1174,10 +1210,11 @@ let test_v2_cli_matrix _ =
    as the frozen 28-byte credential, so the UTF-8 default no longer
    satisfies it (default eval rejects); the explicit 28-byte key accepts;
    an alice-only transaction still rejects (no hidden default accept). *)
-(* FAM-1 retirement disarmed (lane 88 r10): the older-route EvalSigner
-   spelling admits and keeps the DEF-H-08 replace-not-append law: the
-   UTF-8 default and an alice-only transaction both reject the declared
-   28-byte key, while the explicit key accepts. *)
+(* Lane 88 r22: the older-route EvalSigner spelling is not the locked
+   surface, so the CLI retires it up front with the single located 1:1
+   [PASC-SURFACE-RETIRED] diagnostic naming the locked surface — on
+   every eval leg, including the explicit-key leg the older route used
+   to accept. *)
 let locked_eval_signer_source =
   "program EvalSigner;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
    PlutusV3.ScriptContext;\nconst\n  ben: PaymentKeyHash =\n    PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b5\
@@ -1196,15 +1233,29 @@ let test_defect_r1_eval_signer_default_replaced _ =
   write_text older_path retired_eval_signer_source;
   Fun.protect ~finally:(fun () -> try Sys.remove older_path with _ -> ())
     (fun () ->
-      (* Older route keeps the DEF-H-08 law: default and alice-only
-         reject; the explicit declared key accepts. *)
-      assert_equal ~msg:"older eval default signer rejects declared-key SignedBy(ben)" 1
-        (result_exit_code (cli_result [ "eval"; older_path ]));
-      let alice_only = cli_result [ "eval"; older_path; "--tx-signer"; "alice" ] in
-      assert_equal ~msg:"older eval --tx-signer alice must not carry default ben" 1
-        (result_exit_code alice_only);
-      assert_equal ~msg:"older eval --tx-signer <ben key> accepts" 0
-        (result_exit_code (cli_result [ "eval"; older_path; "--tx-signer"; ben_key ])));
+      (* Lane 88 r22: every older eval leg retires — nonzero exit with
+         the single located 1:1 [PASC-SURFACE-RETIRED] diagnostic naming
+         the locked surface, and no artifact. *)
+      let assert_eval_retires ~label args =
+        let result = cli_result ([ "eval"; older_path ] @ args) in
+        assert_bool (label ^ ": retired eval must exit nonzero")
+          (result_exit_code result <> 0);
+        let stderr = result_stderr result in
+        assert_bool
+          (label ^ ": retired eval names the retirement code: " ^ stderr)
+          (contains_substring stderr "[PASC-SURFACE-RETIRED]");
+        assert_bool
+          (label ^ ": retired eval is located at 1:1: " ^ stderr)
+          (contains_substring stderr ":1:1:");
+        assert_bool
+          (label ^ ": retired eval names the locked surface: " ^ stderr)
+          (contains_substring stderr "locked surface")
+      in
+      assert_eval_retires ~label:"older eval default signer retires" [];
+      assert_eval_retires ~label:"older eval --tx-signer alice retires"
+        [ "--tx-signer"; "alice" ];
+      assert_eval_retires ~label:"older eval --tx-signer <ben key> retires"
+        [ "--tx-signer"; ben_key ]);
   let source_path = Filename.temp_file "pascard_eval_signer_" ".pascard" in
   write_text source_path locked_eval_signer_source;
   Fun.protect ~finally:(fun () -> try Sys.remove source_path with _ -> ())

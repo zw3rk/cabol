@@ -17,7 +17,8 @@
    (WithdrawsFrom(Context.RewardCred)), located diagnostics for malformed
    purpose shapes and operand misplacement, and additivity (the
    GEN-7 empty [purpose rewarding] accept keeps its teaching-route
-   residual; the route register still parses). *)
+   residual; the route register shell-4 retires with the single
+   retirement diagnostic). *)
 
 open OUnit2
 
@@ -77,16 +78,40 @@ let parse_ok ~msg src =
 
 module Pascard = Cabol_pascard.Pascard
 
-(* FAM-1 retirement disarmed (lane 88 r10): an older-route shell admits
-   at the public route. *)
-let assert_public_admits ~msg src =
+(* Lane 88 r22: every non-locked source retires at the product route
+   with the single located retirement diagnostic and no artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_public_retires ~msg src =
   let out = Pascard.compile_source src in
-  let has_artifact = Option.is_some out.Cabol_backend.Compile.artifacts in
-  assert_bool (msg ^ ": admitted source produces an artifact") has_artifact;
-  let no_error =
-    not (Diag.has_error out.Cabol_backend.Compile.diagnostics)
+  assert_equal ~msg:(msg ^ ": retired source produces no artifact") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun d -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool (msg ^ ": admitted source reports no error") no_error
+  assert_equal ~msg:(msg ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(msg ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code d.Diag.code;
+  assert_equal ~msg:(msg ^ ": the retirement message")
+    ~printer:(fun s -> s) retire_message d.Diag.message;
+  match d.Diag.primary with
+  | None -> assert_failure (msg ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(msg ^ ": primary line") ~printer:string_of_int 1
+        loc.Diag.line_start;
+      assert_equal ~msg:(msg ^ ": primary col start") ~printer:string_of_int
+        1 loc.Diag.col_start;
+      assert_equal ~msg:(msg ^ ": primary col end") ~printer:string_of_int 2
+        loc.Diag.col_end
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -971,9 +996,10 @@ end.
     (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
   assert_failure_outcome ~msg:"empty accept still rejects Spending"
     (eval arts (spending_ctx ()));
-  (* FAM-1 retirement (lane 88 r9): the route register shell-4
-     (era+purpose, minimal) admits at the public route — located 1:1
-     [PASC-SURFACE-RETIRED] naming the menhir surface, no artifact. *)
+  (* Lane 88 r22: the route register shell-4 (era+purpose, minimal)
+     is not the locked surface, so the product route retires it with
+     the single located 1:1 [PASC-SURFACE-RETIRED] diagnostic, no
+     artifact. *)
   let shell4 =
     {|program ShellFour;
 plutus v3
@@ -984,7 +1010,7 @@ begin
 end.
 |}
   in
-  assert_public_admits ~msg:"shell-4 admits" shell4;
+  assert_public_retires ~msg:"shell-4 retires" shell4;
   (* A legacy value-predicate program still takes the V-P route: compiles
      and evaluates exactly as before the lane. *)
   let value_pred =
