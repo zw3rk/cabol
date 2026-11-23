@@ -232,7 +232,10 @@ let baseline_interfaces =
        purpose. *)
     (* Ruling 23, 2026-10-14: Transaction_outputs.max_outputs is a
        Z.t option. Omitted UP TO is None. Digest re-pinned. *)
-    ("basic_core.mli", "e399cd9b23384b80950c4e81d7bb527f");
+    (* Lane 99 r18 (ADDENDUM 12(8)): binding gains the txid-slot origin
+       and function_signature the return origin (lowering ignores both).
+       Additive only; digest re-pinned on purpose. *)
+    ("basic_core.mli", "fd653a7951f410903df7bdff0c699699");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     (* Lane 50 round 2 (R2): the FC01 vesting envelope predicate
        exact_envelope joins the interface for the plain-compile

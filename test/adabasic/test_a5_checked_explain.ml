@@ -401,7 +401,8 @@ let test_manual_core_seam _ =
   in
   let output_binding =
     { A.Basic_core.declared_name = "Output"; typ = A.Basic_core.TxOutput;
-      kind = A.Basic_core.Loop_variable; span }
+      kind = A.Basic_core.Loop_variable; span;
+      origin = A.Basic_core.Origin_dynamic }
   in
   let iterable =
     { A.Basic_core.node =
