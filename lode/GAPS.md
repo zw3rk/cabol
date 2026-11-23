@@ -1,3 +1,42 @@
+## 2026-11-23 AdaBasic lane 99 r19 — ADDENDUM 12(5)(6) cost/parity ruling; older-route code deleted
+
+**OPEN (recorded lane 99 r19, branch `family/adabasic-residuals-20261116`).**
+User decisions ADDENDUM 12(5)(6) (initial release, 2026-11-23): the fee
+cap against the older route is NOT a release or retirement gate, and
+twin parity is NOT required before retirement — the forward surface
+defines the language; older-only capabilities become recorded gaps.
+Cost is its own measure-first optimisation track. Consequences:
+
+- The r17 twin residues move to the FAM-1 final optimisation run
+  (`lode/DEBT.md`), not deleted: deadline twin -O1 +15.3% over its
+  older-route program, redeemer-msg twin +35.9% default / +52.2% -O1
+  (r17 report twin table; no decided-check allowance covers them), plus
+  the paid -O1 +1.74996% tolerance row below. They are optimisation
+  items; verdicts all match.
+- The older-route lowering is deleted this round
+  (`src/adabasic/residual_sc_narrowing.ml`,
+  `src/adabasic/residual_sc_record.ml`,
+  `src/adabasic/residual_sc_datum_binds.ml`, and the legs compilers
+  (`compile_legs_with`, `compile_redeemer_with`,
+  `compile_datum_deadline_with`, `compile_datum_bound_with`,
+  `compile_mint_with` and wrappers; `compile_count_with` stays as the
+  forward signer-counter lowering). Every older route refuses
+  unconditionally, located, with no
+  artifact: narrowing/record `ABAS-SURFACE-RETIRED` naming the forward
+  model (`examples/adabasic/identity/vesting_fc01.abas`); legs/bare
+  `PROGRAM` `ABAS-CLI-LEGACY-RETIRE` on the CLI
+  (`ABAS-SURFACE-RETIRED` through the installed facade). There is no
+  switch: no env var, flag or test hook re-enables an older route
+  (ADDENDUM 13(5)).
+- Recorded gap (ADDENDUM 12(6)): narrow REF.ID view. The old narrowing
+  route compiled a raw-bytes `REF.ID IN CTX.TX.SIGNATORIES` comparison
+  (old accept/reject fees 26931/82599 lovelace, r17 report). The forward
+  surface has no TxId membership (`IN` is PaymentKeyHash-only) and
+  refuses the twin located (real compiler output, exit 1, no artifact):
+  `refid.abas:5:11: error: [ABAS-E2207] IN membership requires
+  PaymentKeyHash IN LIST OF PaymentKeyHash` for `REQUIRE
+  Ctx.Script.Ref.Id IN Ctx.Signers` on a `SPENDING CONTEXT Ctx` body.
+
 ## 2026-11-22 AdaBasic lane 99 r15 — ADDENDUM 7 tolerance registration: paid -O1 (passes only by the tolerance)
 
 **OPEN (recorded lane 99 r15, branch `family/adabasic-residuals-20261116`).**

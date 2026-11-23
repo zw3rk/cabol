@@ -4457,6 +4457,12 @@ passes by 127.08; zero-allowance cap 40826.81 fails). GAPS row:
 there). Every other AdaBasic twin row passes with zero allowance.
 Closes when the final optimisation run shrinks paid -O1 below the cap
 (or the review accepts the residue).
+**Lane 99 r19 ADDENDUM 12(5)(6) ruling (2026-11-23).** The fee cap is
+no longer a release or retirement gate; the r17 twin residues join this
+optimisation track (verdicts all match, no allowance covers them):
+deadline twin -O1 +15.3%, redeemer-msg twin +35.9% default / +52.2%
+-O1, plus the paid -O1 +1.74996% above. GAPS row: `lode/GAPS.md`
+2026-11-23 AdaBasic lane 99 r19.
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`

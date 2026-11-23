@@ -16,12 +16,27 @@ holds retired PROGRAM surface samples plus historical ACCEPT-only name-route
 CONTRACT archives (`shared_paid_to`, `shared_signer_count`) that are
 **check-only/historical** and excluded from `make examples-adabasic`.
 
-## Retired routes (lane l96: FAM-1 flip armed)
+## Retired routes (lane l99 r19: older-route code deleted)
 
-The older routes refuse on every entry point (`ABAS-SURFACE-RETIRED`,
-located at the route construct): `PLUTUS V3` / `CONTEXT ... AS
-SCRIPTCONTEXT` narrowing, `WITH` record, legs, and bare `PROGRAM`
-sources. A parameterized no-`CONTEXT` `SPENDING` body no lowering
+The older routes refuse on every entry point, unconditionally (no
+switch, no env var, flag or test hook re-enables them): `PLUTUS V3` /
+`CONTEXT ... AS SCRIPTCONTEXT` narrowing and `WITH` record sources
+refuse with the located `ABAS-SURFACE-RETIRED` diagnostic naming the
+forward model; legs and bare `PROGRAM` sources refuse with
+`ABAS-CLI-LEGACY-RETIRE` on the CLI (`ABAS-SURFACE-RETIRED` through the
+installed facade). The lowering behind every refusal is deleted
+(`src/adabasic/residual_sc_narrowing.ml`,
+`src/adabasic/residual_sc_record.ml`,
+`src/adabasic/residual_sc_datum_binds.ml` and the legs compilers are
+gone); the refusal shells and the teaching-PROGRAM fallback are all
+that remain. Real compiler output (exit 1, no artifact either way):
+
+```text
+$ adabasic compile narrow.abas -o narrow.uplc
+narrow.abas:1:1: error: [ABAS-SURFACE-RETIRED] the narrowing surface (PLUTUS V3 / CONTEXT ... AS SCRIPTCONTEXT / WITH ...) is retired; rewrite on the forward surface CONTRACT ... TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: examples/adabasic/identity/vesting_fc01.abas)
+$ adabasic compile legs.abas -o legs.uplc
+[ABAS-CLI-LEGACY-RETIRE] adabasic compile: legacy PROGRAM surface is retired; migrate to CONTRACT … END CONTRACT (model: examples/adabasic/identity/vesting_fc01.abas) or archive under examples/adabasic/legacy/
+``` A parameterized no-`CONTEXT` `SPENDING` body no lowering
 route owns refuses bare `check`/`compile` identically: a catalog-named
 body the envelope admits (FC01 `Claim`, FC03 `Authorize`, FC05
 `Claim`/`Cancel`, vesting names) gets the contract-route hint

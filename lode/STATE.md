@@ -196,6 +196,24 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-23 — AdaBasic older-route deletion (lane l99 r19)
+
+ADDENDUM 12(7): the lowering behind every older route is deleted
+(`residual_sc_narrowing.ml`, `residual_sc_record.ml`,
+`residual_sc_datum_binds.ml`, the legs compilers); the refusal shells
+and the teaching-PROGRAM fallback remain. Every older route refuses
+unconditionally, located, with no artifact — narrowing/record
+`ABAS-SURFACE-RETIRED` naming the forward model
+(`examples/adabasic/identity/vesting_fc01.abas`), legs/bare `PROGRAM`
+`ABAS-CLI-LEGACY-RETIRE` on the CLI (`ABAS-SURFACE-RETIRED` through the
+installed facade). No switch: no env var, flag or test hook re-enables
+an older route (ADDENDUM 13(5)). Fee cap and twin parity are no longer
+gates (ADDENDUM 12(5)(6)): r17 residues (deadline -O1 +15.3%,
+redeemer-msg +35.9%/+52.2%, paid -O1 +1.74996%) move to the FAM-1 final
+optimisation run; narrow REF.ID view is a recorded gap (forward refuses
+`ABAS-E2207`, `IN` is PaymentKeyHash-only). `test/adabasic` +
+`test/family` green (100 exes, 1456 tests).
+
 ### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
 
 Lane l98 (branch `family/adabasic-followups-20261115`, from lane-96
