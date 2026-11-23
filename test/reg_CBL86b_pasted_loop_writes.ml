@@ -351,6 +351,71 @@ let cell_b0_refusal_only name ws body =
   name >:: fun _ ->
   check_b0_refusal_only ~label:name ~source:(prog ws body)
 
+(** Compile isolated, returning the refusal text instead of failing:
+    for exact located-refusal pins on the shared route. *)
+let refusal_isolated ~label ~source ~budget level =
+  let err_path = Filename.temp_file "reg_c86b_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let _uplc = compile_source ~label ~source level in
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () ->
+                let detail =
+                  match exn with
+                  | Transform_error.Error err ->
+                      Transform_error.to_string err
+                  | _ -> Printexc.to_string exn
+                in
+                output_string oc detail)
+          with Sys_error _ -> ());
+         exit 1))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      let text = try read_file err_path with Sys_error _ -> "" in
+      (try Sys.remove err_path with Sys_error _ -> ());
+      match status with
+      | Unix.WEXITED 0 -> `Compiled
+      | _ -> `Refused text)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+(** Assert the shared route (budget 0, O3 and O1) refuses with exactly
+    [expected] (the located [CBL-84] shared-route wording at the read
+    span): no assertion on the default route. Lane 86 r21 (review
+    r19 B2): continuation-less shared splices at budget 0. *)
+let check_b0_exact_refusal ~label ~source ~expected =
+  require_pluc ();
+  List.iter
+    (fun level ->
+      match refusal_isolated ~label ~source ~budget:(Some 0) level with
+      | `Compiled ->
+          assert_failure
+            (Printf.sprintf "%s (%s): shared route compiled (expected refusal)"
+               label (Opt.to_string level))
+      | `Refused text ->
+          assert_equal
+            ~msg:
+              (Printf.sprintf "%s (%s, budget 0): refusal text" label
+                 (Opt.to_string level))
+            expected text)
+    [ Opt.O3; Opt.O1 ]
+
+let cell_b0_exact_refusal name ws body expected =
+  name >:: fun _ ->
+  check_b0_exact_refusal ~label:name ~source:(prog ws body) ~expected
+
 let int n = Printf.sprintf "(program 1.1.0 (con integer %d))" n
 
 let ta_dead =
@@ -2190,6 +2255,180 @@ let suite =
     \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2\n\
     \           CONTINUE\n\
     \           END-PERFORM.\n" (int 10);
+         (* Lane 86 r21 (review r19 B2): shared splices whose pasted
+            body has a completion path with no continuation for the caller
+            rest (loop exits via EXIT PERFORM / EXIT PERFORM CYCLE, or a
+            loop buried in an IF/EVALUATE arm). The structural net refuses
+            them located on the shared route instead of emitting
+            (con unit ()). Exact [CBL-84] pins at budget 0, O3 and O1. *)
+         cell_b0_exact_refusal "r21-b2-z02" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           IF J = 2 EXIT PERFORM CYCLE END-IF\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM." "r21-b2-z02.cabol:21:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-z30" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           IF J = 2 EXIT PERFORM END-IF\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM." "r21-b2-z30.cabol:25:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-z31" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           IF J = 2 EXIT PERFORM END-IF\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM." "r21-b2-z31.cabol:21:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-z32" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           IF J = 2 EXIT PERFORM CYCLE END-IF\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM.\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM." "r21-b2-z32.cabol:21:52: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-n10" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           MOVE 0 TO M.\n\
+    \           PERFORM UNTIL M >= K\n\
+    \           ADD 1 TO M\n\
+    \           IF M = 2 EXIT PERFORM CYCLE END-IF\n\
+    \           COMPUTE QQ = QQ * 10 + M\n\
+    \           END-PERFORM." "r21-b2-n10.cabol:22:31: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-z04" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           IF K > 1\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM\n\
+    \           ELSE\n\
+    \           COMPUTE QQ = 9\n\
+    \           END-IF." "r21-b2-z04.cabol:21:15: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-z13" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           EVALUATE K\n\
+    \           WHEN 3\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM\n\
+    \           WHEN OTHER\n\
+    \           COMPUTE QQ = 9\n\
+    \           END-EVALUATE." "r21-b2-z13.cabol:22:17: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-z33" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           IF K > 5\n\
+    \           COMPUTE QQ = 9\n\
+    \           ELSE\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > K\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM\n\
+    \           END-IF." "r21-b2-z33.cabol:21:15: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
+         cell_b0_exact_refusal "r21-b2-n14" ws_big
+"       MAIN-LOGIC.\n\
+    \           COMPUTE QQ = 0.\n\
+    \           PERFORM P THRU S.\n\
+    \           PERFORM P THRU S.\n\
+    \           COMPUTE L = QQ.\n\
+    \           GOBACK RETURNING L.\n\
+    \       P.\n\
+    \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2\n\
+    \           CONTINUE\n\
+    \           END-PERFORM.\n\
+    \       S.\n\
+    \           IF K > 5\n\
+    \           COMPUTE QQ = 9\n\
+    \           ELSE\n\
+    \           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3\n\
+    \           COMPUTE QQ = QQ * 10 + J\n\
+    \           END-PERFORM\n\
+    \           END-IF." "r21-b2-n14.cabol:21:15: error: [CBL-84] K is read in the shared-route splice of paragraph S, whose body ends with no continuation for the rest of the program; the shared route cannot thread the caller rest past it.";
        ]
 
 let () = run_test_tt_main suite
