@@ -210,8 +210,9 @@ let test_dune_package_helpers_private _ =
       "cabol_karda__Family_policy_impl";
       "cabol_karda__Array_live_impl";
       "cabol_karda__Constr_case_impl";
-      "cabol_karda__Constr_dispatch_impl";
     ]
+    (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): Constr_dispatch_impl is
+       deleted with the constr-case route, so it is gone from dune-package. *)
 
 let test_meta_no_helper_package _ =
   skip_if (not (Sys.file_exists install_meta)) "META missing";

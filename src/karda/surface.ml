@@ -1248,6 +1248,25 @@ let retired_surface_error (src : string) : Typed.error =
                        (datalog-style legs). " ^ locked_forward_guidance }
               | None -> generic (retired_line_span 1))))
 
+(** The legacy [Invalid_argument] rendering of a retired refusal: the same
+    code, span and text the located outcome carries. Shared by the raising
+    entries ([compile_auto], [compile_without_header], [compile_expected_route])
+    so every retired route reports identically. *)
+let raise_legacy_refusal ~path (error : Typed.error) =
+  (* G2 (class 5, DEBT-DEFECTS-4): the legacy CLI string names the source
+     file. The default sentinel is not a real file, so it keeps the
+     historical rendering. *)
+  let legacy_path =
+    if String.equal path public_fc03_default_path then "" else path
+  in
+  let legacy =
+    if String.equal error.Typed.code "KARD-E2000" then
+      Syntax.string_of_parse_error ~path:legacy_path
+        { Syntax.span = error.Typed.span; message = error.Typed.message }
+    else Typed.string_of_error ~path:legacy_path error
+  in
+  raise (Invalid_argument legacy)
+
 (** Installed-API contract (gate r88): the legacy [Invalid_argument] strings on
     the public routes keep their exact historical rendering with no filename
     prefix. Filenames travel in the structured diagnostics
@@ -1264,23 +1283,18 @@ let compile_without_header_with ?requested_optimization ?(name = "Karda-surface-
   ignore
     ( requested_optimization,
       name,
-      path,
       fc01_specialization,
       fc05_specialization,
       residual_mode,
       params_sidecar );
-  refuse (retired_surface_error src)
+  raise_legacy_refusal ~path (retired_surface_error src)
 
 (** Shared compilation body. Owned parse/check/lowering failures raise
     {!Typed.Refuse} with a structural {!Typed.error}. [compile_auto] rewrites
     that to the legacy [Invalid_argument] string; [compile_located] keeps the
     structure. Migration is handled at the public entry points so
     [compile_auto] can emit [Migration.located ~path] while [compile_located]
-    keeps a structured [Migration.error].
-
-    Narrowing / Script_argument public [compile] calls are wrapped in
-    {!Typed_refusal_boundary.with_structured} so Surface keeps {!Typed.Refuse}
-    while installed clients still see [Invalid_argument]. *)
+    keeps a structured [Migration.error]. *)
 let compile_without_header ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1 =
   compile_without_header_with ?name ?path ?fc01_specialization ?fc05_specialization ?residual_mode ?params_sidecar __p1
 
@@ -1412,23 +1426,9 @@ let compile_auto_with ?requested_optimization ?(name = "Karda-surface-residual")
   match Migration.detect src with
   | Some hit -> raise (Invalid_argument (Migration.located ~path hit))
   | None -> (
-      try
-        compile_body ?requested_optimization ~path src
+      try compile_body ?requested_optimization ~path src
       with
-      | Typed.Refuse error ->
-          (* G2 (class 5, DEBT-DEFECTS-4): the legacy CLI string names the
-             source file. The default sentinel is not a real file, so it
-             keeps the historical rendering. *)
-          let legacy_path =
-            if String.equal path public_fc03_default_path then "" else path
-          in
-          let legacy =
-            if String.equal error.Typed.code "KARD-E2000" then
-              Syntax.string_of_parse_error ~path:legacy_path
-                { Syntax.span = error.Typed.span; message = error.Typed.message }
-            else Typed.string_of_error ~path:legacy_path error
-          in
-          raise (Invalid_argument legacy)
+      | Typed.Refuse error -> raise_legacy_refusal ~path error
       | Structured_refuse.Controlled error ->
           Structured_refuse.raise_invalid_argument error)
 
@@ -1531,8 +1531,8 @@ let compile_expected_route_with ?requested_optimization ~expected_route
       (* FAM-1 retirement (ADDENDUM 12): the flagship expected route is
          retired — every non-locked source refuses with the located
          KARD-SURFACE-RETIRED diagnostic (same code, span and text). *)
-      ignore (requested_optimization, expected_route, path, fc01_specialization, fc05_specialization);
-      refuse (retired_surface_error src)
+      ignore (requested_optimization, expected_route, fc01_specialization, fc05_specialization);
+      raise_legacy_refusal ~path (retired_surface_error src)
 let compile_expected_route ~expected_route ?path ?fc01_specialization ?fc05_specialization __p1 =
   compile_expected_route_with ~expected_route ?path ?fc01_specialization ?fc05_specialization __p1
 

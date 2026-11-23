@@ -948,29 +948,11 @@ let test_route_inventory _ =
          assert_bool
            ("surface FC01 expected canonical-array shape, got: " ^ message)
            (contains ~needle:"canonical array route" message));
-    (* Narrowing and Script_argument are public hand-built routes. Their maps
-       remain explicitly disabled, both directly and through Surface. *)
-    let narrowing =
-      match Narrowing.split narrowing_source with
-      | Ok (Some split) ->
-          artifacts_of "direct narrowing"
-            (Narrowing.compile ~path:"karda-narrowing-direct.karda" split)
-      | Ok None -> assert_failure "narrowing inventory source was not recognized"
-      | Error error -> fail_error "narrowing inventory: " error
-    in
-    assert_equal ~msg:"inventory direct narrowing map is disabled"
-      None narrowing.source_map_v3;
-    let script_argument =
-      match Script_argument.split script_argument_source with
-      | Ok (Some split) ->
-          artifacts_of "direct script_argument"
-            (Script_argument.compile ~path:"karda-script-direct.karda" split)
-      | Ok None ->
-          assert_failure "script_argument inventory source was not recognized"
-      | Error error -> fail_error "script_argument inventory: " error
-    in
-    assert_equal ~msg:"inventory direct script_argument map is disabled"
-      None script_argument.source_map_v3;
+    (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the narrowing and
+       script-argument direct compile entries are deleted with the route, so
+       their inventory blocks are gone. The retired verdict through Surface
+       is pinned by the FC01 case above and the retired-surface asserts in
+       the smoke test. *)
     (* Smoke is also hand-built and map-disabled. *)
     test_disabled_routes_none ()
   )

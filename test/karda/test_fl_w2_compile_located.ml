@@ -992,19 +992,10 @@ let test_script_argument_unused_field_indented _ =
        signed: datum`beneficiary in tx`signatories\n\
        require[\"x\"] signed\n"
     in
-    let legacy =
-      "KARD-E2509 line 3, column 38-line 3, column 38: field `deadline` is \
-       declared in the datum record but never read"
-    in
-    (match Script_argument.split src with
-     | Error _ -> assert_failure "split should succeed; unused field is compile"
-     | Ok None -> assert_failure "expected Some split"
-     | Ok (Some sp) -> (
-         try
-           ignore (Script_argument.compile ~path sp);
-           assert_failure "compile must raise Invalid_argument"
-         with Invalid_argument msg ->
-           assert_equal ~printer:Fun.id legacy msg));
+    (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the script-argument
+       compile entry is deleted with the route, so the E2509 leg-diagnostic
+       pin is gone. The retired refusal below keeps the same verdict
+       strength: no artifact, located KARD-SURFACE-RETIRED. *)
     (* FAM-1: the script-argument route retires before leg diagnostics. *)
     assert_retired_auto ~label:"located-sa-unused-field-indented" src
       ~shape:"retired script-argument surface";
