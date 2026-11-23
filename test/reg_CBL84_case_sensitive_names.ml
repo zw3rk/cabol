@@ -5089,12 +5089,14 @@ let r18b_cells =
             ~msg:(Printf.sprintf "%s: thru-use-before-loop pin" label)))
     budgets
 
-(** Lane 69 r19 (review r18 B1), mechanism replaced in r20: the
-    -nows twin of the R18B shape compiles on both compilers with
-    value 0. The read is exact, so it never becomes a candidate
-    (controller decision, rule 2) — no dead-write position test is
-    needed; the lowering proceeds exactly as on main. The
-    with-declaration twin above still refuses (rule 1). *)
+(** Lane 69 r19 (review r18 B1), re-pinned per controller ruling
+    2026-11-23 (lane 86 r20 Q1, option a): the -nows twin's read is a
+    GIGO read in lane 69's DECIDED class (no declaration; the only
+    counter is loop-local and before its loop), so both budgets refuse
+    with lane 69's exact [BE-CPS-WF] text at the recorded read span
+    (15:24) — the old value-0 pin recorded main's lucky zero and is
+    superseded. The with-declaration twin above still refuses
+    (rule 1). *)
 let r19_nows_cells =
   let budgets = [ ("", None); ("-b0", Some 0) ] in
   List.map
@@ -5114,15 +5116,20 @@ let r19_nows_cells =
       let label = id in
       (tag ^ suffix)
       >:: (fun _ ->
-            require_pluc ();
-            let uplc = compile_isolated ~label ~source ~budget in
-            let status, out = eval_uplc uplc "(con unit ())" in
+            (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
+            let text = refusal_text_isolated ~label ~source ~budget in
+            (* Backend-diagnostic refusal surfaces wrapped (as in
+               reg_CBL84_r21_probes' check_cell); the pinned bare
+               diagnostic must appear verbatim inside. *)
+            let want =
+              Printf.sprintf
+                "%s.cabol:15:24: error: [BE-CPS-WF] QQ is read \
+                 where no declaration or loop counter reaches it"
+                label
+            in
             assert_bool
-              (Printf.sprintf "%s: expected ACCEPT, got %d" id status)
-              (status = 0);
-            assert_equal "(program 1.1.0 (con integer 0))"
-              (first_line out)
-              ~msg:(id ^ ": -nows thru-before-loop value")))
+              (Printf.sprintf "%s: GIGO read refusal pin" label)
+              (contains_sub want text)))
     budgets
 
 let suite =
