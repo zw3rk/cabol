@@ -28,14 +28,14 @@
      authority-wrong-index, and ignores a foreign policy minting
      alongside (default, -O1).
    + mint_twin_agrees — the older-route twin (the verbatim FC04 port)
-     compiles again (retirement disarmed) and runs the whole battery
-     against the expected table at default and -O1, alongside the
-     locked side.
+     is retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1); the locked side keeps the whole battery against
+     the expected table.
    + mint_malformed_and_purpose — a malformed mint Value and a
      spending ScriptInfo reject on the locked route (fail closed).
    + mint_spending_gate — mint legs under a locked SpendingScript cast
-     are a located E008 refusal (ADDENDUM 6(3)); the older route keeps
-     its own purpose-mismatch refusal (E2330).
+     are a located E008 refusal (ADDENDUM 6(3)); the older route is
+     retired (PASC-SURFACE-RETIRED, no artifact, at default and -O1).
    + mint_or_terminal — an or-left mint leg runs the right branch on
      mismatch (B1): a mismatching mint with a satisfied right branch
      accepts.
@@ -45,8 +45,8 @@
    + mint_cross_purpose — purpose-bound legs without a cast are a
      located E008 refusal (B1; ADDENDUM 6(3) removed the runtime
      leg-false path, so the connective interplay never evaluates).
-   − mint_refusals — located checker refusals (E008/E015 locked,
-     E2330 on the old route), no artifact.
+   − mint_refusals — located checker refusals (E008/E015 locked; the
+     old route is retired), no artifact.
    + mint_txid_widths — every quoted width but 64 hex refuses located
      PASC-EP-E015 (default, -O1), no artifact; 64-hex upper/mixed
      compile.
@@ -60,10 +60,10 @@
      [and] and a [case] arm compiles (default, -O1) and runs the
      battery: real 32-byte txid accepts, other txids reject (pinned
      pluc).
-   R mint_exemplar — the older-route original compiles again
-     (retirement disarmed) and runs the same battery as the enrolled
-     FC04 port rewrite (locked): cross-route agreement (default,
-     -O1). *)
+   R mint_exemplar — the older-route original is retired
+     (PASC-SURFACE-RETIRED, no artifact, at default and -O1); the
+     enrolled FC04 port rewrite (locked) keeps the battery against
+     the expected table (default, -O1). *)
 
 open OUnit2
 
@@ -144,6 +144,45 @@ let compile_cli ~label ~opt src =
         (try Sys.remove uplc_path with Sys_error _ -> ());
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact (including the .uplc.map), and the single
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked form. *)
+(* Lane 88 r22: the older-route twin retires — it refuses at default
+   and -O1 with no artifact; the locked side keeps its battery. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_mint_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_mint_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      assert_bool
+        (label ^ ": no artifact map")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code src =
@@ -461,14 +500,11 @@ let test_mint_accepts_battery _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_mint_twin_agrees _ =
-  (* FAM-1 retirement DISARMED (Fable r9 BL-1): the older-route FC04
-     port compiles again. Cross-route agreement: the older artifact
-     runs the whole battery against the expected table at default
-     and -O1, alongside the locked twin. *)
-  let old_default = compile_cli ~label:"older/default" ~opt:"" twin_mint_src in
-  run_battery ~label:"older/default" old_default;
-  let old_o1 = compile_cli ~label:"older/-O1" ~opt:"1" twin_mint_src in
-  run_battery ~label:"older/-O1" old_o1;
+  (* Lane 88 r22: the older-route FC04 port is retired at default and
+     -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked
+     side keeps the whole battery against the expected table. *)
+  assert_cli_retired ~label:"older/default" ~opt:"" twin_mint_src;
+  assert_cli_retired ~label:"older/-O1" ~opt:"1" twin_mint_src;
   let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_mint_src in
   run_battery ~label:"locked/default" locked_default;
@@ -497,13 +533,12 @@ let test_mint_spending_gate _ =
      located compile-time error naming the needed cast (opt-independent:
      fires before optimization). The locked SpendingScript shape
      (AuthoritySpent + MintsExactlyOne under a Spending cast) is
-     PASC-EP-E008; the older route keeps its own purpose-mismatch
-     refusal (PASC-E2330). The old runtime leg-false-under-wrong-purpose
-     path is gone on both routes: no program the older route accepted
-     changes verdict. *)
+     PASC-EP-E008; the older route is retired (Lane 88 r22: located 1:1
+     PASC-SURFACE-RETIRED, no artifact, at default and -O1). *)
   assert_cli_refuses ~label:"spending+mint locked" ~code:"PASC-EP-E008"
     locked_spending_src;
-  assert_cli_refuses ~label:"spending+mint older" ~code:"PASC-E2330"
+  assert_cli_retired ~label:"spending+mint older" ~opt:"" old_spending_mint_src;
+  assert_cli_retired ~label:"spending+mint older -O1" ~opt:"1"
     old_spending_mint_src
 
 let test_mint_or_terminal _ =
@@ -1174,10 +1209,9 @@ let test_mint_arity _ =
        (Printf.sprintf "AuthoritySpent(ben, '%s', 0)" txid_hex))
 
 let test_mint_exemplar _ =
-  (* FAM-1 retirement DISARMED (Fable r9 BL-1): the verbatim original
-     (older route) compiles again. The enrolled FC04 port rewrite
-     (locked) keeps the battery against the expected table, and the
-     verbatim original runs the same battery: cross-route agreement. *)
+  (* Lane 88 r22: the verbatim original (older route) is retired at
+     default and -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact).
+     The enrolled FC04 port rewrite (locked) keeps the battery. *)
   assert_bool "enrolled FC04 port rewrite exists"
     (Sys.file_exists fc04_port_path);
   let src = read_file fc04_port_path in
@@ -1186,19 +1220,15 @@ let test_mint_exemplar _ =
     && contains src ("AuthoritySpent(ctx.TxInfo, '" ^ txid_hex ^ "', 0)"));
   let uplc = compile_cli ~label:"fc04/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc04/-O1" ~opt:"1" src in
-  let old = compile_cli ~label:"verbatim-original/default" ~opt:"" twin_mint_src in
-  let old_o1 = compile_cli ~label:"verbatim-original/-O1" ~opt:"1" twin_mint_src in
+  assert_cli_retired ~label:"verbatim-original/default" ~opt:"" twin_mint_src;
+  assert_cli_retired ~label:"verbatim-original/-O1" ~opt:"1" twin_mint_src;
   List.iter
     (fun (name, entries, refs, want) ->
       let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
       assert_verdict ("exemplar/default/" ^ name) want
         (evaluate ("exemplar/default/" ^ name) uplc arg);
       assert_verdict ("exemplar/-O1/" ^ name) want
-        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg);
-      assert_verdict ("original/default/" ^ name) want
-        (evaluate ("original/default/" ^ name) old arg);
-      assert_verdict ("original/-O1/" ^ name) want
-        (evaluate ("original/-O1/" ^ name) old_o1 arg))
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
     battery
 
 let () =
@@ -1207,11 +1237,11 @@ let () =
     >::: [
            "mint: battery accepts/rejects (default, -O1)"
            >:: test_mint_accepts_battery;
-           "mint: older-route twin agrees, locked battery holds"
+           "mint: older-route twin retired, locked battery holds"
            >:: test_mint_twin_agrees;
            "mint: malformed and purpose reject on the locked route"
            >:: test_mint_malformed_and_purpose;
-           "mint: spending gate fail-closed (both routes)"
+           "mint: spending gate fail-closed (locked E008, older retired)"
            >:: test_mint_spending_gate;
            "mint: or-left runs the right branch on mismatch"
            >:: test_mint_or_terminal;
@@ -1234,6 +1264,6 @@ let () =
            "mint: 64-hex through helpers/dispatch accepts"
            >:: test_mint_txid_helper_accepts;
            "mint: arity refused" >:: test_mint_arity;
-           "mint: FC04 port rewrite holds, original agrees"
+           "mint: FC04 port rewrite holds, original retired"
            >:: test_mint_exemplar;
          ])

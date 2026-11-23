@@ -29,29 +29,34 @@
    + strict_closed_control — the closed twin program accepts
      closed-1000 and open-999 where the strict leg rejects: the
      discriminator rows are the comparison, not the decode.
-   + strict_twin_agrees[_o1] — the older-route closed twin admits on
-     the live older route and runs the closed battery next to the
-     locked control (default, -O1).
-   + strict_case_agrees — the older-route Go/Nope case twin admits and
-     runs the strict rows next to the locked case against the expected
-     table (default, -O1), including Nope-accepts.
-   + strict_flat_loosening — the older route keeps the flat-strict
-     refusal (PASC-P5-E022, teaching walk has no strict leg); the
-     locked route compiles the shape with the shared strict walk
-     (one-directional loosening).
+   + strict_twin_retired — the older-route closed twin is retired
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact, at default
+     and -O1); the locked closed control keeps the closed battery
+     (default, -O1).
+   + strict_case_retired — the older-route Go/Nope case twin is
+     retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1); the locked case keeps the strict rows
+     against the expected table (default, -O1), including
+     Nope-accepts.
+   + strict_flat_loosening — the older-route flat-strict shape is
+     retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1); the locked route compiles the shape with
+     the shared strict walk (one-directional loosening).
    + strict_datum_cells — datum-deadline legs keep the expected table
-     on both routes (accept above, reject at); the older twin admits
-     and must agree.
+     on the locked route (accept above, reject at, default and -O1);
+     the older datum twin is retired (located 1:1
+     PASC-SURFACE-RETIRED, no artifact, at default and -O1).
    + strict_degenerate — NegInf and malformed ranges reject on the
      locked route.
    + strict_or_composes — a mismatching strict left with a satisfied
      signer runs the right branch (locked-only: the older routes
      have no connectives).
    − strict_refusals — located checker refusals (E008), no artifact.
-   R strict_exemplar — the verbatim original admits on the live older
-     route and runs the exemplar rows next to the enrolled CU-057
-     rewrite (locked), which keeps the Claim/Cancel rows against the
-     expected table across the closed/open battery (default, -O1).
+   R strict_exemplar — the verbatim original is retired (located 1:1
+     PASC-SURFACE-RETIRED, no artifact, at default and -O1) while the
+     enrolled CU-057 rewrite (locked) keeps the Claim/Cancel rows
+     against the expected table across the closed/open battery
+     (default, -O1).
 *)
 
 open OUnit2
@@ -149,12 +154,43 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
 
-(* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
-   must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the locked form, and produce no artifact. *)
-(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
-   with it — closed/case/datum/CU-057 twins admit and run their
-   batteries, the flat-strict twin keeps its E022 refusal. *)
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact (including no .uplc.map), and the single
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked form. *)
+(* Lane 88 r22: the older route is retired — every older-surface
+   source refuses this way at default and -O1. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_after_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_after_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      assert_bool (label ^ ": no .uplc.map artifact")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for starts-after cells"
@@ -566,25 +602,28 @@ let test_strict_closed_control _ =
   let uplc1 = compile_cli ~label:"locked closed -O1" ~opt:"1" locked_closed_src in
   run_battery ~label:"closed-O1" uplc1 `Closed
 
-(* + older-route closed twin agrees (default and -O1): the older
-   closed twin admits on the live older route and runs the closed
-   battery next to the locked control. *)
+(* + older-route closed twin retired (default and -O1): the older
+   closed twin refuses with located 1:1 PASC-SURFACE-RETIRED and no
+   artifact; the locked closed control keeps the closed battery. *)
 let test_strict_twin_agrees _ =
-  let twin = compile_cli ~label:"twin closed" ~opt:"" twin_closed_src in
-  run_battery ~label:"twin-closed" twin `Closed;
-  let twin1 = compile_cli ~label:"twin closed -O1" ~opt:"1" twin_closed_src in
-  run_battery ~label:"twin-closed-O1" twin1 `Closed;
+  (* Lane 88 r22: the older-route closed twin retires at default and
+     -O1; the locked side keeps the closed battery. *)
+  assert_cli_retired ~label:"twin closed/default" ~opt:"" twin_closed_src;
+  assert_cli_retired ~label:"twin closed/-O1" ~opt:"1" twin_closed_src;
   let locked = compile_cli ~label:"locked closed" ~opt:"" locked_closed_src in
   run_battery ~label:"locked-closed" locked `Closed;
   let locked1 = compile_cli ~label:"locked closed -O1" ~opt:"1" locked_closed_src in
   run_battery ~label:"locked-closed-O1" locked1 `Closed
 
-(* + case-arm twin agrees: the older case twin admits on the live
-   older route and runs the strict rows next to the locked case arms
-   (default, -O1); Nope accepts; non-Constr redeemers reject. *)
+(* + case-arm twin retired: the older case twin refuses with located
+   1:1 PASC-SURFACE-RETIRED and no artifact at default and -O1; the
+   locked case keeps the strict rows (default, -O1); Nope accepts;
+   non-Constr redeemers reject. *)
 let test_strict_case_agrees _ =
-  let twin = compile_cli ~label:"twin case" ~opt:"" twin_strict_src in
-  let twin1 = compile_cli ~label:"twin case -O1" ~opt:"1" twin_strict_src in
+  (* Lane 88 r22: the older-route case twin retires at default and
+     -O1; the locked side keeps the strict rows. *)
+  assert_cli_retired ~label:"twin case/default" ~opt:"" twin_strict_src;
+  assert_cli_retired ~label:"twin case/-O1" ~opt:"1" twin_strict_src;
   let locked = compile_cli ~label:"locked case" ~opt:"" locked_case_src in
   let locked1 =
     compile_cli ~label:"locked case -O1" ~opt:"1" locked_case_src
@@ -598,8 +637,6 @@ let test_strict_case_agrees _ =
         assert_verdict (tag ^ "/" ^ name) want
           (evaluate (tag ^ "/" ^ name) uplc arg)
       in
-      run "twin-case" twin;
-      run "twin-case-O1" twin1;
       run "locked-case" locked;
       run "locked-case-O1" locked1)
     [
@@ -617,16 +654,22 @@ let test_strict_case_agrees _ =
       ("int-reject", test_interval ~lower:1001 ~closed:true, U.I Z.zero, Reject);
     ]
 
-(* + flat strict loosening refused: the older route keeps the
-   flat-strict refusal (PASC-P5-E022, teaching walk); the locked route
-   compiles the shape with the shared strict walk. *)
+(* + flat strict loosening retired: the older-route flat-strict shape
+   refuses with located 1:1 PASC-SURFACE-RETIRED and no artifact at
+   default and -O1; the locked route compiles the shape with the
+   shared strict walk (covered by the locked strict battery). *)
 let test_strict_flat_loosening _ =
-  assert_cli_refuses ~label:"older flat strict refused" ~code:"PASC-P5-E022"
+  (* Lane 88 r22: the older-route flat strict retires at default and
+     -O1. *)
+  assert_cli_retired ~label:"older flat strict retired" ~opt:""
+    twin_flat_strict_src;
+  assert_cli_retired ~label:"older flat strict retired -O1" ~opt:"1"
     twin_flat_strict_src
 
-(* + datum-deadline legs agree on both routes: the datum carries a
-   28-byte owner and deadline 1000 (the cast rejects short owners, so
-   the beneficiary is ledger-accurate). *)
+(* + datum-deadline legs hold on the locked route: the datum carries
+   a 28-byte owner and deadline 1000 (the cast rejects short owners,
+   so the beneficiary is ledger-accurate). The older datum twin
+   retires at default and -O1. *)
 let datum_base =
   Fx.to_script_context_data
     (Fx.Spending
@@ -641,10 +684,11 @@ let datum_base =
        })
 
 let test_strict_datum_cells _ =
-  (* Retirement disarmed: the older datum twin admits on the live older
-     route and runs the rows next to the locked datum leg. *)
-  let twin = compile_cli ~label:"twin datum" ~opt:"" twin_datum_src in
-  let twin1 = compile_cli ~label:"twin datum -O1" ~opt:"1" twin_datum_src in
+  (* Lane 88 r22: the older datum twin retires at default and -O1
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked datum
+     leg keeps the rows. *)
+  assert_cli_retired ~label:"twin datum/default" ~opt:"" twin_datum_src;
+  assert_cli_retired ~label:"twin datum/-O1" ~opt:"1" twin_datum_src;
   let uplc = compile_cli ~label:"locked datum" ~opt:"" locked_datum_src in
   let uplc1 = compile_cli ~label:"locked datum -O1" ~opt:"1" locked_datum_src in
   (* The locked datum program is flat: every row uses the Go redeemer
@@ -660,10 +704,6 @@ let test_strict_datum_cells _ =
               U.Constr (sc_tag, [ txinfo; go; si ])
           | _ -> assert_failure "context is not Constr")
       in
-      assert_verdict ("twin-datum/" ^ name) want
-        (evaluate ("twin-datum/" ^ name) twin arg);
-      assert_verdict ("twin-datum-O1/" ^ name) want
-        (evaluate ("twin-datum-O1/" ^ name) twin1 arg);
       assert_verdict ("locked-datum/" ^ name) want
         (evaluate ("locked-datum/" ^ name) uplc arg);
       assert_verdict ("locked-datum-O1/" ^ name) want
@@ -794,26 +834,22 @@ let exemplar_ctx ~range ~signatories ~redeemer =
   | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
 
 let test_strict_exemplar _ =
-  (* Retirement disarmed: the verbatim CU-057 original (older route)
-     admits on the live older route and runs the exemplar rows next to
-     the enrolled rewrite. *)
+  (* Lane 88 r22: the verbatim CU-057 original (older route) retires
+     at default and -O1 (located 1:1 PASC-SURFACE-RETIRED, no
+     artifact); the enrolled rewrite keeps the exemplar rows. *)
+  assert_cli_retired ~label:"CU-057 original/default" ~opt:"" twin_cu057_src;
+  assert_cli_retired ~label:"CU-057 original/-O1" ~opt:"1" twin_cu057_src;
   let locked_src = read_file cu057_path in
   let locked = compile_cli ~label:"enrolled CU-057" ~opt:"" locked_src in
   let locked1 =
     compile_cli ~label:"enrolled CU-057 -O1" ~opt:"1" locked_src
   in
-  let twin = compile_cli ~label:"CU-057 original" ~opt:"" twin_cu057_src in
-  let twin1 = compile_cli ~label:"CU-057 original -O1" ~opt:"1" twin_cu057_src in
   let claim_empty = U.Constr (Z.zero, []) in
   let claim_payload = U.Constr (Z.zero, [ U.B (Bytes.of_string "secret") ]) in
   let cancel = U.Constr (Z.of_int 1, []) in
   List.iter
     (fun (name, range, signatories, redeemer, want) ->
       let arg = arg_of_data (exemplar_ctx ~range ~signatories ~redeemer) in
-      assert_verdict ("twin-cu057/" ^ name) want
-        (evaluate ("twin-cu057/" ^ name) twin arg);
-      assert_verdict ("twin-cu057-O1/" ^ name) want
-        (evaluate ("twin-cu057-O1/" ^ name) twin1 arg);
       assert_verdict ("locked-cu057/" ^ name) want
         (evaluate ("locked-cu057/" ^ name) locked arg);
       assert_verdict ("locked-cu057-O1/" ^ name) want
@@ -878,20 +914,20 @@ let suite =
          >:: test_strict_literal_battery_o1;
          "closed control accepts the discriminator rows"
          >:: test_strict_closed_control;
-         "older-route closed twin agrees, locked battery holds"
+         "older-route closed twin retired, locked battery holds"
          >:: test_strict_twin_agrees;
-         "case-arm twin agrees, locked rows hold incl. Nope-accepts"
+         "case-arm twin retired, locked rows hold incl. Nope-accepts"
          >:: test_strict_case_agrees;
-         "flat-strict refusal kept on the older route"
+         "flat-strict retired on the older route"
          >:: test_strict_flat_loosening;
-         "datum-deadline legs agree on twin and locked (default, -O1)"
+         "datum-deadline legs hold on locked, retired on twin (default, -O1)"
          >:: test_strict_datum_cells;
          "degenerate ranges reject on the locked route"
          >:: test_strict_degenerate;
          "or-left strict composes (locked-only)"
          >:: test_strict_or_composes;
          "checker refusals (E008 locked)" >:: test_strict_refusals;
-         "enrolled CU-057 rewrite agrees with the original"
+         "enrolled CU-057 rewrite holds, original retired"
          >:: test_strict_exemplar;
        ]
 

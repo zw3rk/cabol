@@ -24,8 +24,9 @@
    runtime-rejects (fail closed), while the older route refuses the
    non-Rewarding purpose at compile time (PASC-P5-E013) — a
    one-directional loosening, no accepted program changes verdict.
-   (Retirement disarmed: the older twins admit and keep the locked
-   verdict tables; the E013 refusal stays.)
+   (Lane 88 r22: the older twins retire — located 1:1
+   PASC-SURFACE-RETIRED, no artifact — and the locked verdict tables
+   stay; the older E013 refusal retires with the route.)
    Reward-credential legs honor the connective continuations (B1): a
    well-formed-but-wrong purpose/variant or a bytes mismatch runs
    [fail] under [or]/[not]/[if], while the envelope and
@@ -39,16 +40,16 @@
    Tests (cells, all through the pinned pluc under direnv):
    + cred_agrees[_o1] — const credential keeps the expected table on
      the locked route (match/mismatch/script-same-bytes/malformed);
-     the verbatim older twin keeps the same table (default, -O1).
+     the verbatim older twin is retired (default, -O1).
    + lit_refused — a quoted-literal credential is refused (B2,
      PASC-P5-E005 naming PaymentKeyHash); the older hex-literal twin
-     admits and keeps the match/mismatch verdicts.
+     is retired.
    + spending_si_agrees[_o1] — a Spending ScriptInfo rejects on the
-     locked route (runtime gate; default, -O1); the older twin
-     rejects too.
+     locked route (runtime gate; default, -O1); the older twin is
+     retired.
    + spending_cast_loosening — RewardCredIs under a SpendingScript
-     cast compiles on locked but runtime-rejects; the older route's
-     non-Rewarding-purpose refusal (E013) stays.
+     cast compiles on locked but runtime-rejects; the older
+     non-Rewarding-purpose source retires (PASC-SURFACE-RETIRED).
    + or_terminal — a mismatching or-left RewardCredIs runs the right
      branch (B1; locked-only, the older routes have no connectives).
    + reward_connectives — [not] and [if]/[else] over the
@@ -121,6 +122,44 @@ let compile_cli ~label ~opt src =
         (try Sys.remove uplc_path with Sys_error _ -> ());
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact, and the single located 1:1
+   [PASC-SURFACE-RETIRED] naming the locked form. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_reward_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_reward_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      (* Lane 88 r22 strict strengthening: the source map is absent too. *)
+      assert_bool
+        (label ^ ": no source map")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code ?message src =
@@ -389,12 +428,10 @@ let rewarding_base =
 let rewarding_ctx cred = set_scriptinfo (U.Constr (Z.of_int 2, [ cred ]))
 
 (* + the const credential keeps the expected table on the locked
-   route; the verbatim older twin keeps the same table (retirement
-   disarmed: the older spelling admits on the live older route). *)
+   route. Lane 88 r22: the verbatim older twin retires (located 1:1
+   PASC-SURFACE-RETIRED, no artifact) at the covered opt. *)
 let run_cred_agrees ~label ~opt =
-  let twin =
-    compile_cli ~label:("older cred twin " ^ label) ~opt twin_const_src
-  in
+  assert_cli_retired ~label:("older cred twin " ^ label) ~opt twin_const_src;
   let locked =
     compile_cli ~label:("locked cred " ^ label) ~opt locked_const_src
   in
@@ -402,9 +439,7 @@ let run_cred_agrees ~label ~opt =
     (fun (name, cred, want) ->
       let arg = arg_of_data (rewarding_ctx cred rewarding_base) in
       assert_verdict ("locked-cred/" ^ name) want
-        (evaluate ("locked-cred/" ^ name) locked arg);
-      assert_verdict ("older-cred/" ^ name) want
-        (evaluate ("older-cred/" ^ name) twin arg))
+        (evaluate ("locked-cred/" ^ name) locked arg))
     [
       ("match-accepts", pubkey_cred target_bytes, Accept);
       ("mismatch-rejects", pubkey_cred other_bytes, Reject);
@@ -417,13 +452,12 @@ let run_cred_agrees ~label ~opt =
       ("non-bytes-payload-rejects", U.Constr (Z.zero, [ U.I Z.zero ]), Reject);
     ];
   (* Lane 88 r12 (BL-1/B2): TxInfo envelope and ScriptInfo
-     purpose/arity rows on the match shape. Neither route reads TxInfo
-     on the reward-credential path (every TxInfo mutant accepts on
-     both); the Spending-default older route and the Rewarding-cast
-     twin gate ScriptInfo identically (wrong-purpose and malformed
-     arity reject on both; a non-Constr ScriptInfo faults the unwrap
-     on both). Uniform on both artifacts (default and -O1 share the
-     row list). *)
+     purpose/arity rows on the match shape. The locked route does not
+     read TxInfo on the reward-credential path (every TxInfo mutant
+     accepts); the Rewarding-cast twin gates ScriptInfo
+     (wrong-purpose and malformed arity reject; a non-Constr
+     ScriptInfo faults the unwrap). Uniform on both artifacts
+     (default and -O1 share the row list). *)
   let env_base = rewarding_ctx (pubkey_cred target_bytes) rewarding_base in
   let env_txinfo_fields =
     match env_base with
@@ -457,9 +491,7 @@ let run_cred_agrees ~label ~opt =
     (fun (name, ctx, want) ->
       let arg = arg_of_data ctx in
       assert_verdict ("locked-cred/" ^ name) want
-        (evaluate ("locked-cred/" ^ name) locked arg);
-      assert_verdict ("older-cred/" ^ name) want
-        (evaluate ("older-cred/" ^ name) twin arg))
+        (evaluate ("locked-cred/" ^ name) locked arg))
     [
       ("envelope-txinfo-tag1", env_tx 1 env_txinfo_fields, Accept);
       ( "envelope-txinfo-arity15",
@@ -494,29 +526,22 @@ let test_cred_agrees_o1 _ = run_cred_agrees ~label:"-O1" ~opt:"1"
 let test_lit_refused _ =
   assert_cli_refuses ~label:"locked literal credential"
     ~code:"PASC-P5-E005" ~message:"PaymentKeyHash" locked_lit_src;
-  (* The older hex-literal twin admits and keeps the verdicts. *)
-  let twin = compile_cli ~label:"older lit twin" ~opt:"" twin_lit_src in
-  let arg = arg_of_data (rewarding_ctx (pubkey_cred target_bytes) rewarding_base) in
-  assert_verdict "older-lit/match-accepts" Accept
-    (evaluate "older-lit/match-accepts" twin arg);
-  let arg = arg_of_data (rewarding_ctx (pubkey_cred other_bytes) rewarding_base) in
-  assert_verdict "older-lit/mismatch-rejects" Reject
-    (evaluate "older-lit/mismatch-rejects" twin arg)
+  (* Lane 88 r22: the older hex-literal twin retires with the route
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact). *)
+  assert_cli_retired ~label:"older lit twin" ~opt:"" twin_lit_src
 
 (* + a Spending ScriptInfo rejects on the locked route (the runtime
-   gate: the Rewarding-shape walk); the older twin rejects too. *)
+   gate: the Rewarding-shape walk). Lane 88 r22: the older twin
+   retires (located 1:1 PASC-SURFACE-RETIRED, no artifact) at the
+   covered opt. *)
 let run_spending_si_agrees ~label ~opt =
-  let twin =
-    compile_cli ~label:("older spending-si twin " ^ label) ~opt twin_const_src
-  in
+  assert_cli_retired ~label:("older spending-si twin " ^ label) ~opt twin_const_src;
   let locked =
     compile_cli ~label:("locked spending-si " ^ label) ~opt locked_const_src
   in
   let arg = arg_of_data rewarding_base in
   assert_verdict "locked-spending-si/rejects" Reject
-    (evaluate "locked-spending-si/rejects" locked arg);
-  assert_verdict "older-spending-si/rejects" Reject
-    (evaluate "older-spending-si/rejects" twin arg)
+    (evaluate "locked-spending-si/rejects" locked arg)
 
 let test_spending_si_agrees _ = run_spending_si_agrees ~label:"default" ~opt:""
 
@@ -524,15 +549,17 @@ let test_spending_si_agrees_o1 _ =
   run_spending_si_agrees ~label:"-O1" ~opt:"1"
 
 (* + RewardCredIs under a locked SpendingScript cast compiles (the
-   one-directional loosening) but runtime-rejects; the older route's
-   non-Rewarding-purpose refusal (E013) is retired with the route. *)
+   one-directional loosening) but runtime-rejects. Lane 88 r22: the
+   older non-Rewarding-purpose source retires with the route
+   (located 1:1 PASC-SURFACE-RETIRED, no artifact). *)
 let test_spending_cast_loosening _ =
-  (* ADDENDUM 6(3): the purpose-specific leg needs a Rewarding cast on
-     both routes — locked refuses E008, older refuses E013. *)
+  (* ADDENDUM 6(3): the purpose-specific leg needs a Rewarding cast —
+     locked refuses E008; the older non-Rewarding-purpose spelling
+     retires under lane 88 r22. *)
   assert_cli_refuses ~label:"locked spending-cast"
     ~code:"PASC-EP-E008" locked_spending_src;
-  assert_cli_refuses ~label:"older non-rewarding purpose"
-    ~code:"PASC-P5-E013" twin_spending_src
+  assert_cli_retired ~label:"older non-rewarding purpose" ~opt:""
+    twin_spending_src
 
 (* + a mismatching or-left RewardCredIs runs the right branch (B1):
    locked-only since the older routes have no connectives. *)

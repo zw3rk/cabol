@@ -139,9 +139,43 @@ let assert_cli_refuses ~label ~code src =
 (* FAM-1 retirement (lane 88 r9): [src] is an older-route program. It
    must fail at the public CLI with located 1:1 [PASC-SURFACE-RETIRED]
    naming the locked form, and produce no artifact. *)
-(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
-   with it — the claim/datum/exemplar twins admit and run their
-   batteries next to the locked port. *)
+(* Lane 88 r22: [assert_cli_retired] pins the retirement — the
+   claim/datum/exemplar twins refuse at default and -O1 with no
+   artifact (including the .uplc.map); the locked ports keep their
+   batteries. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_paid_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_paid_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      assert_bool
+        (label ^ ": no artifact map")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for paid cells"
@@ -502,23 +536,19 @@ let test_paid_accepts_exact _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_paid_twin_agrees _ =
-  (* Retirement disarmed: the older-route claim stem admits on the live
-     older route and runs the whole battery next to the locked side. *)
+  (* Lane 88 r22: the older-route claim stem is retired at default and
+     -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked
+     side keeps the whole battery against the expected table. *)
   let owner_hex = encode_hex (Bytes.of_string ben28) in
-  let twin_default =
-    compile_cli ~label:"twin/default" ~opt:"" (twin_claim_src owner_hex)
-  in
-  let twin_o1 =
-    compile_cli ~label:"twin/-O1" ~opt:"1" (twin_claim_src owner_hex)
-  in
+  assert_cli_retired ~label:"twin/default" ~opt:""
+    (twin_claim_src owner_hex);
+  assert_cli_retired ~label:"twin/-O1" ~opt:"1" (twin_claim_src owner_hex);
   let locked_default =
     compile_cli ~label:"locked/default" ~opt:"" (locked_claim_src owner_hex)
   in
   let locked_o1 =
     compile_cli ~label:"locked/-O1" ~opt:"1" (locked_claim_src owner_hex)
   in
-  run_battery ~label:"twin/default" twin_default;
-  run_battery ~label:"twin/-O1" twin_o1;
   run_battery ~label:"locked/default" locked_default;
   run_battery ~label:"locked/-O1" locked_o1
 
@@ -573,11 +603,11 @@ let datum_ctx ?(redeemer = data_constr 0 []) ~ben ~minimum outs =
           (base_ctx ())))
 
 let test_paid_datum_operands _ =
-  (* Datum beneficiary/minimum legs (the vault Claim-arm shape) keep the
-     expected table on both routes: the older-route datum twin admits
-     on the live older route and must agree. *)
-  let twin = compile_cli ~label:"twin-datum/default" ~opt:"" twin_datum_src in
-  let twin_o1 = compile_cli ~label:"twin-datum/-O1" ~opt:"1" twin_datum_src in
+  (* Lane 88 r22: the older-route datum twin is retired at default and
+     -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked
+     datum legs keep the expected table. *)
+  assert_cli_retired ~label:"twin-datum/default" ~opt:"" twin_datum_src;
+  assert_cli_retired ~label:"twin-datum/-O1" ~opt:"1" twin_datum_src;
   let locked = compile_cli ~label:"locked-datum/default" ~opt:"" locked_datum_src in
   let locked_o1 = compile_cli ~label:"locked-datum/-O1" ~opt:"1" locked_datum_src in
   let rows =
@@ -601,10 +631,6 @@ let test_paid_datum_operands _ =
   List.iter
     (fun (name, ctx, want) ->
       let arg = arg_of_data ctx in
-      assert_verdict ("datum/twin/default/" ^ name) want
-        (evaluate ("datum/twin/default/" ^ name) twin arg);
-      assert_verdict ("datum/twin/-O1/" ^ name) want
-        (evaluate ("datum/twin/-O1/" ^ name) twin_o1 arg);
       assert_verdict ("datum/locked/default/" ^ name) want
         (evaluate ("datum/locked/default/" ^ name) locked arg);
       assert_verdict ("datum/locked/-O1/" ^ name) want
@@ -717,9 +743,9 @@ let test_paid_arity _ =
     (neg_shell "ValuePaidToAtLeast(ctx.TxInfo, ben)")
 
 let test_paid_exemplar _ =
-  (* Retirement disarmed: the verbatim original (older route) admits on
-     the live older route and runs the exemplar battery next to the
-     enrolled FC05 claim stem rewrite (locked). *)
+  (* Lane 88 r22: the verbatim original (older route) is retired at
+     default and -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact).
+     The enrolled FC05 claim stem rewrite (locked) keeps the battery. *)
   assert_bool "enrolled FC05 claim rewrite exists" (Sys.file_exists fc05_claim_path);
   let src = read_file fc05_claim_path in
   assert_bool "rewrite reads the locked value view"
@@ -727,10 +753,10 @@ let test_paid_exemplar _ =
   let uplc = compile_cli ~label:"fc05/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc05/-O1" ~opt:"1" src in
   let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
-  let twin = compile_cli ~label:"verbatim original/default" ~opt:""
-    (twin_claim_src ben_hex) in
-  let twin_o1 = compile_cli ~label:"verbatim original/-O1" ~opt:"1"
-    (twin_claim_src ben_hex) in
+  assert_cli_retired ~label:"verbatim original/default" ~opt:""
+    (twin_claim_src ben_hex);
+  assert_cli_retired ~label:"verbatim original/-O1" ~opt:"1"
+    (twin_claim_src ben_hex);
   let at_ben outs =
     let hex_bytes hex =
       let n = String.length hex / 2 in
@@ -765,10 +791,6 @@ let test_paid_exemplar _ =
                  (with_signatories [ other28 ] (base_ctx ())))
         | _ -> arg_of_data (at_ben outs)
       in
-      assert_verdict ("exemplar/twin-default/" ^ name) want
-        (evaluate ("exemplar/twin-default/" ^ name) twin arg);
-      assert_verdict ("exemplar/twin-O1/" ^ name) want
-        (evaluate ("exemplar/twin-O1/" ^ name) twin_o1 arg);
       assert_verdict ("exemplar/default/" ^ name) want
         (evaluate ("exemplar/default/" ^ name) uplc arg);
       assert_verdict ("exemplar/-O1/" ^ name) want
@@ -781,13 +803,13 @@ let () =
     >::: [
            "paid: exact/over/split accept, rest reject (default, -O1)"
            >:: test_paid_accepts_exact;
-           "paid: older-route twin agrees, locked battery holds"
+           "paid: older-route twin retired, locked battery holds"
            >:: test_paid_twin_agrees;
            "paid: duplicate outputs count on the locked route"
            >:: test_paid_dedup_agrees;
            "paid: malformed and purpose reject on the locked route"
            >:: test_paid_malformed_and_purpose;
-           "paid: datum operands agree on twin and locked"
+           "paid: datum twin retired, locked operands hold"
            >:: test_paid_datum_operands;
            "paid: or-left runs the right branch on mismatch"
            >:: test_paid_or_terminal;
@@ -796,6 +818,6 @@ let () =
            "paid: negative minimum refused" >:: test_paid_negative_minimum;
            "paid: operand kinds refused" >:: test_paid_operand_kinds;
            "paid: arity refused" >:: test_paid_arity;
-           "paid: FC05 claim rewrite agrees with the original"
+           "paid: FC05 claim rewrite holds, original retired"
            >:: test_paid_exemplar;
          ])

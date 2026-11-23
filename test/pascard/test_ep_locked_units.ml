@@ -607,10 +607,11 @@ end.
     ~line:5 ~col:1 src
 
 (* An older-surface program (purpose line) with a [uses] line keeps its
-   route: it compiles to the same UPLC as without the line. The source is
-   inline: the pre-lane-88 CU-001 body (that file now carries the locked
-   port, lane l88 b2a). *)
-let test_dispatch_uses_older_surface_same_uplc _test_ctxt =
+   (non-locked) classification: both spellings retire at the product
+   route with the single located 1:1 PASC-SURFACE-RETIRED refusal and
+   no artifact. The sources are inline: the pre-lane-88 CU-001 body
+   (that file now carries the locked port, lane l88 b2a). *)
+let test_dispatch_uses_older_surface_retired _test_ctxt =
   let plain =
     {|program CardanoFoundationTemplateAnonymousData;
 plutus v3
@@ -633,26 +634,33 @@ end.
     String.concat "\n" (insert lines)
   in
   assert_bool "the uses line was inserted" (with_uses <> plain);
-  (* FAM-1 retirement disarmed (lane 88 r10): the older surface keeps
-     its (non-locked) classification with or without the uses line, and
-     both spellings admit and compile to the same UPLC. *)
+  (* Lane 88 r22: the older surface keeps its (non-locked)
+     classification with or without the uses line, and both spellings
+     retire with exactly one PASC-SURFACE-RETIRED error and no
+     artifact. *)
   assert_bool "older surface must not route locked"
     (not (Ep_compile.is_locked_surface plain));
   assert_bool "older surface with uses must not route locked"
     (not (Ep_compile.is_locked_surface with_uses));
-  let uplc_of label src =
+  let assert_retired label src =
     let outcome = Cabol_pascard.Pascard.compile_source src in
     assert_bool
-      (label ^ ": no errors")
-      (not (Cabol_backend.Diagnostic.has_error
-              outcome.Cabol_backend.Compile.diagnostics));
-    match outcome.Cabol_backend.Compile.artifacts with
-    | None -> assert_failure (label ^ ": no artifact")
-    | Some artifact -> artifact.Cabol_backend.Backend_artifacts.uplc_text
+      (label ^ ": refusal leaves no artifact")
+      (outcome.Cabol_backend.Compile.artifacts = None);
+    match outcome.Cabol_backend.Compile.diagnostics with
+    | [ d ] ->
+        assert_equal ~msg:(label ^ ": code") "PASC-SURFACE-RETIRED" d.Diag.code;
+        assert_equal ~msg:(label ^ ": severity") Diag.Error d.Diag.severity;
+        (match d.Diag.primary with
+        | None -> assert_failure (label ^ ": error has no primary location")
+        | Some loc ->
+            assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
+            assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start)
+    | [] -> assert_failure (label ^ ": expected an error, got none")
+    | _ :: _ :: _ -> assert_failure (label ^ ": expected exactly one error")
   in
-  let plain_uplc = uplc_of "plain older surface admits" plain in
-  let with_uses_uplc = uplc_of "older surface with uses admits" with_uses in
-  assert_equal ~msg:"uses line keeps the same UPLC" plain_uplc with_uses_uplc
+  assert_retired "plain older surface retires" plain;
+  assert_retired "older surface with uses retires" with_uses
 
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
@@ -939,8 +947,8 @@ let () =
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
           "check: StartsAfter admitted (P-1)" >:: test_check_starts_after_admitted;
-          "dispatch: older surface with uses keeps its route (same UPLC)"
-          >:: test_dispatch_uses_older_surface_same_uplc;
+          "dispatch: older surface with uses retires (PASC-SURFACE-RETIRED)"
+          >:: test_dispatch_uses_older_surface_retired;
           "dispatch: retired record spelling refused"
           >:: test_dispatch_retired_record_spelling_refused;
           "dispatch: single cast is locked (P-4)"
