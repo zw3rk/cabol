@@ -430,9 +430,11 @@ let test_boundaries _ =
 
 let test_ref_id_forward_refused _ =
   (* Lane 89 r3: the forward Ref.Id view is TxId-typed (the 32-byte spent
-     transaction id), so the PaymentKeyHash positions are located type
-     refusals. The older narrowing route keeps comparing REF.ID raw
-     bytes (see test_ref_id_view above and test_eq_spent_ref). *)
+     transaction id), so the PaymentKeyHash positions are located
+     refusals: ABAS-E2207 for membership, ABAS-E2317 for the 28-byte key
+     literal in the equality slot (lane 99 r18 family txid rule). The
+     older narrowing route keeps comparing REF.ID raw bytes (see
+     test_ref_id_view above and test_eq_spent_ref). *)
   assert_check_code "ref-id-in-signers" ~filename:"fwd-ref.abas"
     fwd_ref_source "ABAS-E2207";
   assert_check_code "ref-id-eq-key" ~filename:"fwd-ref-eq.abas"
@@ -445,7 +447,7 @@ let test_ref_id_forward_refused _ =
      \032 ACCEPT\n\
      END VALIDATOR\n\
      END CONTRACT\n")
-    "ABAS-E2206"
+    "ABAS-E2317"
 
 let suite =
   "cap-forward-views"

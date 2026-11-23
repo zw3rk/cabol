@@ -334,12 +334,19 @@ let test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes _ =
     outcome.Compile.artifacts;
   match outcome.Compile.diagnostics with
   | [ diagnostic ] ->
-      assert_equal "ABAS-E2245" diagnostic.Diagnostic.code;
+      (* Lane 99 r18 (ADDENDUM 12(8)): the raw (undecoded) 32 bytes in the
+         authority txid slot are compile-time-known bytes of disallowed
+         origin, so the family txid code ABAS-E2317 replaces ABAS-E2245.
+         Still exactly one diagnostic, still no artifact. *)
+      assert_equal "ABAS-E2317" diagnostic.Diagnostic.code;
       assert_equal Diagnostic.Typing diagnostic.origin;
       (* Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare problem
          text; the location travels in [primary]. *)
       assert_equal
-        "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
+        "Authority holds 64 known bytes, not a decoded 32-byte TxId; a \
+         txid slot takes a 64-hex literal (32 bytes), a declared TxId \
+         constant or script parameter, or a value read from the ledger \
+         context"
         diagnostic.message
   | _ ->
       assert_failure
