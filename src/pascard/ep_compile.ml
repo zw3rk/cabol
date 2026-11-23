@@ -188,6 +188,20 @@ let diagnostic_of_routine (e : Ep_routine.error) : Diag.t =
   Diag.error ~code:e.code ~message:e.message ~language_id
     ~origin:Diag.Typing ~primary:(Ep_syntax.to_loc e.at) ()
 
+(** R1 always-accept warning (ADDENDUM 13(6), user decision 2026-11-23):
+    a script that declares no purpose and reads no context compiles to
+    [(lam ctx (con unit ()))] and accepts every transaction. The warning
+    is located at the validator header (the program name) and is
+    additive: the artifact is unchanged byte-for-byte, exit stays 0. *)
+let r1_warning_code = "PASC-W001"
+
+let r1_warning_message =
+  "this script accepts every transaction (no purpose declared)"
+
+let r1_warning (at : Ep_syntax.span) : Diag.t =
+  Diag.warning ~code:r1_warning_code ~message:r1_warning_message
+    ~primary:(Ep_syntax.to_loc at) ~origin:Diag.Typing ~language_id ()
+
 (* M3 file units resolve beside a real source path; pseudo-filenames
    (<input> and friends) carry no directory. *)
 let unit_dir_of_filename filename =
@@ -271,7 +285,9 @@ let parse_and_check ~filename (src : string) :
 let check_source ?(filename = "<input>") (src : string) : Diag.t list =
   match parse_and_check ~filename src with
   | Error diags -> diags
-  | Ok _ -> []
+  | Ok checked ->
+      if checked.Ep_check.r1 then [ r1_warning checked.Ep_check.header_at ]
+      else []
 
 (* --- Script parameters (PAS-26 / SUB-PARAM-1). --- *)
 
@@ -425,7 +441,18 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                   source_map_locs = None;
                 }
               in
-              B.Compile.compile_from_cps ?requested_optimization config input)))
+              let out =
+                B.Compile.compile_from_cps ?requested_optimization config
+                  input
+              in
+              if checked.Ep_check.r1 then
+                {
+                  out with
+                  diagnostics =
+                    out.diagnostics
+                    @ [ r1_warning checked.Ep_check.header_at ];
+                }
+              else out)))
 let compile_source ?config ?params_sidecar ?purpose ?filename ?output_file
     ?check_policy __p1 =
   compile_source_with ?config ?params_sidecar ?purpose ?filename ?output_file

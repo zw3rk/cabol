@@ -282,6 +282,7 @@ type checked = {
   script_params : checked_param list;
   ctx_at : span;
   r1 : bool;
+  header_at : span;
   schema : Ep_schema.t option;
   purpose_gate : (Ep_units.purpose * span * Ep_schema.gate) option;
   datum : datum_need option;
@@ -3170,6 +3171,7 @@ and check_r1 prog units infile consts : (checked, error) result =
             script_params = [];
             ctx_at = prog.plutus_span;
             r1 = true;
+            header_at = prog.name.at;
             schema = None;
             purpose_gate = None;
             datum = None;
@@ -3525,6 +3527,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                   script_params = params_out scope;
                   ctx_at = pname.at;
                   r1 = false;
+                  header_at = prog.name.at;
                   schema = Some scope.schema;
                   purpose_gate =
                     Some
@@ -3569,6 +3572,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                     script_params = params_out scope;
                     ctx_at = pname.at;
                     r1 = false;
+                    header_at = prog.name.at;
                     schema = Some scope.schema;
                     purpose_gate =
                       Some (purpose, pspan, Ep_schema.gate_of_case case);
@@ -3592,6 +3596,7 @@ and assemble_r2 prog scope (pname : ident) (policy : policy_stmt list) :
           script_params = params_out scope;
           ctx_at = pname.at;
           r1 = false;
+          header_at = prog.name.at;
           schema = Some scope.schema;
           purpose_gate = None;
           datum = None;
