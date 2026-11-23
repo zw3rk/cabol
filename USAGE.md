@@ -230,10 +230,32 @@ purpose (R1) compiles to `(lam ctx (con unit ()))` and accepts any
 argument, under every flag. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
-- PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
+- PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params;
+  any name, layout, letter case, `(* … *)` comments, or a trailing `;` after
+  `accept`; a leading `{$…}` switch line stays R1).
 - AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
+
+R1 always-accept warning (user decision 2026-11-23, ADDENDUM 13(6)):
+every R1 `compile` and `check`, at every `-O` level, carries one located
+compile warning `[PASC-W001]` (PasCard; each language owns its code)
+`this script accepts every transaction (no purpose declared)`, located at
+the validator/purpose header. The warning goes to stderr, the exit stays 0,
+and the artifact is unchanged byte-for-byte. Real compiler output (exit 0,
+artifact `(program 1.1.0 (lam _ctx (con unit ())))`):
+
+```
+always_accept.pascard:1:9: warning: [PASC-W001] this script accepts every transaction (no purpose declared)
+warning: [BE-UPLC-STRUCT-W] summary: MissingErrorHandler x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+stamp=[RESIDUAL-SC] ok
+```
+
+R2 and purposeful scripts get no warning: PasCard `params`-without-cast
+(R2 envelope checks), entry-cast programs, and every refused shape
+(`reject`-alone, multi-statement or empty bodies, `vars`, `plutus v2`,
+retired surfaces) carry no `[PASC-W001]`.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps

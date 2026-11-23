@@ -145,6 +145,28 @@ locked faults fail located `PASC-EP-E001`):
 
 ## CLI
 
+## Always-accept scripts (R1)
+
+An R1 script declares no purpose and reads no context:
+`program AlwaysAccept; plutus v3; begin accept end.` (no `params`; any
+name, layout, letter case, `(* … *)` comments, or trailing `;` after
+`accept`). It compiles to `(lam ctx (con unit ()))` and accepts every
+transaction. Every `compile` (all `-O` levels) and `check` carries one
+located warning `[PASC-W001]` on stderr — exit stays 0 and the artifact
+is unchanged (user decision 2026-11-23, ADDENDUM 13(6); registered in
+`USAGE.md` Scope). R2 (`params` without cast) and entry-cast programs
+get no warning. Real compiler output (exit 0):
+
+```
+$ pascard compile always_accept.pascard -o always_accept.uplc
+always_accept.pascard:1:9: warning: [PASC-W001] this script accepts every transaction (no purpose declared)
+warning: [BE-UPLC-STRUCT-W] summary: MissingErrorHandler x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+stamp=[RESIDUAL-SC] ok
+```
+
+## CLI
+
 ```bash
 make pascard
 dune exec -- pascard compile examples/pascard/shared_signer.pascard -o /tmp/a.uplc
