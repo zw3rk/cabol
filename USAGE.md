@@ -242,8 +242,9 @@ warning (exit 0, artifact unchanged byte-for-byte) and is printed by
 `compile`, `check` and every `-O` level. AdaBasic reports
 `ABAS-W2406` at the `VALIDATOR` header, e.g.
 `always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)`.
-Scripts that declare a purpose, read the context, or guard/reject
-(`REJECT`, `REQUIRE`, R2) stay silent.
+Scripts that declare a purpose, read the context, guard/reject
+(`REJECT`, `REQUIRE`, R2), or evaluate a partial pure expression
+(`Divide`/`Mod` over a non-literal divisor) stay silent.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
