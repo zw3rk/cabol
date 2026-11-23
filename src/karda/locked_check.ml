@@ -168,6 +168,64 @@ let rec resolve_where_alias (env : cenv)
         | Some en -> resolve_where_alias env (n :: seen) en.cexpr)
   | _ -> e
 
+(** ADDENDUM 10, lane 90 r23 (B1/B2): txid-slot provenance. One
+    mechanism for every route: resolve each value reaching the txid
+    comparison through the check env AND the shared checked prefix.
+    Helper arguments evaluate once into [$aN] cells and caller bindings
+    ([SBind]) freshen to unique [$bN] internals ([check_call], lane 90
+    r15 B2); every internal is globally unique, so following both links
+    denotes the definition-site value at any helper nesting depth. A
+    quoted literal is exactly a use-site [TString] value resolving to
+    terminal [LBytes] ([EStr] is the only [TString]-typed [LBytes]
+    producer; a [0x] key is [TPubKeyHash] and keeps its bytes). The
+    [ECmp] scalar and each [EIn] haystack element of an all-quoted
+    ([BEPlain]) list gate every such value. *)
+let rec resolve_origin ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) : lexpr -> lexpr = function
+  | LName n ->
+      if List.mem n seen then LName n
+      else (
+        match env_find env n with
+        | Some en -> resolve_origin ~env ~prefix (n :: seen) en.cexpr
+        | None -> (
+            match
+              List.find_opt
+                (function
+                  | CBind (m, _, _) -> String.equal m n | _ -> false)
+                !prefix
+            with
+            | Some (CBind (_, lx, _)) ->
+                resolve_origin ~env ~prefix (n :: seen) lx
+            | _ -> LName n))
+  | e -> e
+
+let is_txid_view ~env ~(prefix : checked_stmt list ref) (e : lexpr) : bool
+    =
+  resolve_origin ~env ~prefix [] e = LInputsTxid
+
+(** ADDENDUM 10 gate shared by both txid comparison shapes: a quoted
+    literal reaching the input-txid slot refuses located [KARD-E2823]
+    unless it is exactly 64 hex characters, which decode to 32 bytes
+    exactly as the direct form does. *)
+let refuse_or_decode_txid ~span (raw : bytes) : lexpr =
+  let s = Bytes.to_string raw in
+  let len = String.length s in
+  if len = 64 then
+    (match Cabol_common.Hex.decode s with
+    | Some b when Bytes.length b = 32 -> LBytes b
+    | _ ->
+        refuse code_cmp_types span
+          (Printf.sprintf
+             "quoted authority TxId must be exactly 64 \
+              hexadecimal characters (32 bytes), got a \
+              64-character string that does not decode"))
+  else
+    refuse code_cmp_types span
+      (Printf.sprintf
+         "quoted authority TxId must be exactly 64 \
+          hexadecimal characters (32 bytes), got %d characters"
+         len)
+
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
     checked program never reaches an [invalid_arg] in code generation.
@@ -642,6 +700,30 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               element-wise with `=`"
        | _ -> ());
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
+      (* ADDENDUM 10, lane 90 r23 (B1): the txid slot as membership needle.
+         When the left side resolves to the input-txid view and the haystack
+         is an all-quoted ([BEPlain]) list, every haystack element resolving
+         to a quoted literal refuses located KARD-E2823 unless it is 64 hex,
+         and a 64-hex element decodes to 32 bytes exactly as the direct form
+         does. The span is the membership operator, as in the direct route.
+         Non-literal elements (declared lists, computed bytes) and key
+         ([BEHash28]) haystacks keep comparing bytewise, as before. *)
+      let re =
+        match rty with
+        | TBytesList BEPlain when is_txid_view ~env ~prefix le -> (
+            match resolve_origin ~env ~prefix [] re with
+            | LBytesList (elems, kind) ->
+                LBytesList
+                  ( List.map
+                      (fun e ->
+                        match resolve_origin ~env ~prefix [] e with
+                        | LBytes raw -> refuse_or_decode_txid ~span raw
+                        | _ -> e)
+                      elems,
+                    kind )
+            | _ -> re)
+        | _ -> re
+      in
       (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
          list) never tests a quoted string — even when its characters are
          hex, and even through a binding. Computed or declared plain bytes
@@ -716,34 +798,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          TUnknown, ...) keep comparing as before — only quoted literals
          are gated. Hoisted out of the arms: both orders share one
          decode. *)
-      let rec list_is_txid_view env = function
-        | LInputsTxid -> true
-        | LName n -> (
-            match env_find env n with
-            | Some en -> list_is_txid_view env en.cexpr
-            | None -> false)
-        | _ -> false
-      in
+      (* ADDENDUM 10: the input-txid slot is a strict key slot (module-level
+         [resolve_origin]/[is_txid_view]/[refuse_or_decode_txid], lane 90
+         r23: provenance through bindings and helper parameters at any
+         nesting depth). *)
       let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
-        match scalar_e, scalar_ty with
-        | LBytes raw, TString when list_is_txid_view env list_e ->
-            let s = Bytes.to_string raw in
-            let len = String.length s in
-            if len = 64 then
-              (match Cabol_common.Hex.decode s with
-              | Some b when Bytes.length b = 32 -> LBytes b
-              | _ ->
-                  refuse code_cmp_types span
-                    (Printf.sprintf
-                       "quoted authority TxId must be exactly 64 \
-                        hexadecimal characters (32 bytes), got a \
-                        64-character string that does not decode"))
-            else
-              refuse code_cmp_types span
-                (Printf.sprintf
-                   "quoted authority TxId must be exactly 64 \
-                    hexadecimal characters (32 bytes), got %d characters"
-                   len)
+        match resolve_origin ~env ~prefix [] scalar_e, scalar_ty with
+        | LBytes raw, TString when is_txid_view ~env ~prefix list_e ->
+            refuse_or_decode_txid ~span raw
         | _ -> scalar_e
       in
       let elem_eq =

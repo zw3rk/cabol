@@ -2121,6 +2121,169 @@ let test_diag_txid_const_and_param _ =
   assert_txid_refusal_at ~label:"diag-txid-param-short" ~line:3
     ~expect:"got 6 characters" param_short
 
+(* ADDENDUM 10, lane 90 r23 (B1/B2): one provenance mechanism closes every
+   route by which a quoted literal reaches the input-txid slot: the
+   membership needle, a bound list, a helper argument, and nested helpers.
+   The span is the comparison/membership operator (inside the helper for
+   helper routes), as in the r22 direct route. *)
+let txid_in_source lit =
+  mint_diag_source ("n: ctx`tx[`inputs;`txid] in [\"" ^ lit ^ "\"];")
+
+let txid_in_bound_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  ks: [\"" ^ lit ^ "\"; \"def\"];";
+      "  n: ctx`tx[`inputs;`txid] in ks;";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let txid_in_helper_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "chk:{[c;t]";
+      "  c`tx[`inputs;`txid] in [t]";
+      " };";
+      "p:{[ctx]";
+      "  r: chk[ctx; \"" ^ lit ^ "\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let txid_bound_helper_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "inner:{[l;t]";
+      "  l = t";
+      " };";
+      "p:{[ctx]";
+      "  ins: ctx`tx[`inputs;`txid];";
+      "  n: inner[ins; \"" ^ lit ^ "\"];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let txid_nested_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "inner:{[c;t]";
+      "  c`tx[`inputs;`txid] = t";
+      " };";
+      "outer:{[c;t]";
+      "  inner[c; t]";
+      " };";
+      "p:{[ctx]";
+      "  n: outer[ctx; \"" ^ lit ^ "\"];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let txid_nested_list_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "inner:{[l;t]";
+      "  l = t";
+      " };";
+      "outer:{[c;t]";
+      "  inner[c`tx[`inputs;`txid]; t]";
+      " };";
+      "p:{[ctx]";
+      "  n: outer[ctx; \"" ^ lit ^ "\"];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let txid_width_cases =
+  [ ("empty", "", "got 0 characters");
+    ("len-1", "1", "got 1 characters");
+    ("abc123", "abc123", "got 6 characters");
+    ("len-31", String.make 31 '1', "got 31 characters");
+    ("len-32", String.make 32 '1', "got 32 characters");
+    ("len-62", String.make 62 '1', "got 62 characters");
+    ("len-63", String.make 63 '1', "got 63 characters");
+    ("len-65", String.make 65 '1', "got 65 characters");
+    ("len-66", String.make 66 '1', "got 66 characters");
+    ("len-128", String.make 128 '1', "got 128 characters");
+    ("nonhex-64", String.make 64 'z', "got a 64-character string that does not decode") ]
+
+let assert_txid_o1_refusal ~label ~line ~expect src =
+  match
+    (try
+       Ok
+         (Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:(label ^ "-O1.karda") src)
+     with Invalid_argument message -> Error message)
+  with
+  | Ok _ -> assert_failure (label ^ ": expected -O1 refusal, compiled cleanly")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected code KARD-E2823 in: " ^ message)
+        (contains_sub ~sub:"KARD-E2823" message);
+      assert_bool
+        (label ^ ": expected located span at line " ^ string_of_int line
+         ^ " in: " ^ message)
+        (contains_sub ~sub:(Printf.sprintf "line %d," line) message);
+      assert_bool
+        (label ^ ": expected " ^ expect ^ " in: " ^ message)
+        (contains_sub ~sub:expect message)
+
+let test_diag_txid_in_width_table _ =
+  List.iter
+    (fun (name, lit, expect) ->
+      assert_txid_refusal_at ~label:("diag-txid-in-width-" ^ name) ~line:3
+        ~expect (txid_in_source lit);
+      assert_txid_refusal_at ~label:("diag-txid-in-helper-width-" ^ name)
+        ~line:3 ~expect (txid_in_helper_source lit))
+    txid_width_cases;
+  (* -O1 refuses the same way on the membership routes. *)
+  assert_txid_o1_refusal ~label:"diag-txid-in-width-o1-abc123" ~line:3
+    ~expect:"got 6 characters" (txid_in_source "abc123");
+  assert_txid_o1_refusal ~label:"diag-txid-in-helper-width-o1-abc123" ~line:3
+    ~expect:"got 6 characters" (txid_in_helper_source "abc123")
+
+let test_diag_txid_in_bound_list _ =
+  List.iter
+    (fun (name, lit, expect) ->
+      assert_txid_refusal_at ~label:("diag-txid-in-bound-" ^ name) ~line:4
+        ~expect (txid_in_bound_source lit))
+    [ ("empty", "", "got 0 characters");
+      ("abc123", "abc123", "got 6 characters");
+      ( "nonhex-64", String.make 64 'z',
+        "got a 64-character string that does not decode" ) ]
+
+let test_diag_txid_helper_routes _ =
+  (* Bound txid list into a one-level helper (=). *)
+  assert_txid_refusal_at ~label:"diag-txid-bound-helper" ~line:3
+    ~expect:"got 6 characters" (txid_bound_helper_source "abc123");
+  (* Two-level helper: the literal travels two call arguments. *)
+  assert_txid_refusal_at ~label:"diag-txid-nested" ~line:3
+    ~expect:"got 6 characters" (txid_nested_source "abc123");
+  (* Two-level helper carrying the txid view itself. *)
+  assert_txid_refusal_at ~label:"diag-txid-nested-list" ~line:3
+    ~expect:"got 6 characters" (txid_nested_list_source "abc123");
+  (* Width corners on the nested routes. *)
+  assert_txid_refusal_at ~label:"diag-txid-nested-empty" ~line:3
+    ~expect:"got 0 characters" (txid_nested_source "");
+  assert_txid_refusal_at ~label:"diag-txid-nested-64non" ~line:3
+    ~expect:"got a 64-character string that does not decode"
+    (txid_nested_source (String.make 64 'z'));
+  assert_txid_refusal_at ~label:"diag-txid-bound-helper-64non" ~line:3
+    ~expect:"got a 64-character string that does not decode"
+    (txid_bound_helper_source (String.make 64 'z'));
+  (* -O1 refuses the same way on the nested routes. *)
+  assert_txid_o1_refusal ~label:"diag-txid-nested-o1-abc123" ~line:3
+    ~expect:"got 6 characters" (txid_nested_source "abc123")
+
 let test_diag_minting_narrow_non_view _ =
   assert_refusal_at ~label:"diag-minting-narrow-non-view" ~code:"KARD-E2903"
     ~line:3
@@ -2234,6 +2397,88 @@ let test_eval_mint_once_verdicts _ =
        ());
   assert_reject ~label:(label ^ "-wrong-purpose") arts
     (ctx ~tag_override:(Some 1) ())
+
+let test_eval_txid_in_routes_verdicts _ =
+  (* ADDENDUM 10, lane 90 r23 (B1/B2): a 64-hex literal on every new route
+     decodes to 32 bytes exactly as the direct form does. Each program
+     accepts the real input txid, rejects a different txid, and rejects
+     the empty input list, at default and -O1. *)
+  let txhex = String.make 64 '1' in
+  let otherhex = String.make 64 '2' in
+  let wrap body_lines =
+    String.concat "\n"
+      ([ "imports:`PlutusV3;" ] @ body_lines
+      @ [ "compiledValidator:PlutusV3.anyValidator[p];";
+          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+  in
+  let in_source =
+    wrap
+      [ "p:{[ctx]";
+        "  n: ctx`tx[`inputs;`txid] in [\"" ^ txhex ^ "\"];";
+        "  require[\"t\"; (+/ int[n]) >= 1];";
+        "  1b";
+        " };" ]
+  in
+  let in_helper_source =
+    wrap
+      [ "chk:{[c;t]";
+        "  c`tx[`inputs;`txid] in [t]";
+        " };";
+        "p:{[ctx]";
+        "  n: chk[ctx; \"" ^ txhex ^ "\"];";
+        "  require[\"t\"; (+/ int[n]) >= 1];";
+        "  1b";
+        " };" ]
+  in
+  let bound_helper_source =
+    wrap
+      [ "inner:{[l;t]";
+        "  l = t";
+        " };";
+        "p:{[ctx]";
+        "  ins: ctx`tx[`inputs;`txid];";
+        "  n: inner[ins; \"" ^ txhex ^ "\"];";
+        "  require[\"t\"; (+/ int[n]) >= 1];";
+        "  1b";
+        " };" ]
+  in
+  let nested_source =
+    wrap
+      [ "inner:{[c;t]";
+        "  c`tx[`inputs;`txid] = t";
+        " };";
+        "outer:{[c;t]";
+        "  inner[c; t]";
+        " };";
+        "p:{[ctx]";
+        "  n: outer[ctx; \"" ^ txhex ^ "\"];";
+        "  require[\"t\"; (+/ int[n]) >= 1];";
+        "  1b";
+        " };" ]
+  in
+  let check_route label src =
+    let arts =
+      artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src)
+    in
+    let arts_o1 = compile_o1 ~label src in
+    let policy = String.make 56 '7' in
+    let authority = txin_ref ~txid:txhex ~index:0 in
+    let other = txin_ref ~txid:otherhex ~index:0 in
+    let ctx ?(inputs = [ authority ]) () =
+      minting_ctx ~tag_override:None ~policy ~inputs
+        ~mint:(mint_map [ (policy, [ ("nft", 1) ]) ])
+        ~signatories:[] ~lower:(Finite 0) ()
+    in
+    assert_accept ~label:(label ^ "-accept") arts (ctx ());
+    assert_accept ~label:(label ^ "-accept-O1") arts_o1 (ctx ());
+    assert_reject ~label:(label ^ "-wrong-txid") arts
+      (ctx ~inputs:[ other ] ());
+    assert_reject ~label:(label ^ "-no-inputs") arts (ctx ~inputs:[] ())
+  in
+  check_route "eval-txid-in-list" in_source;
+  check_route "eval-txid-in-helper" in_helper_source;
+  check_route "eval-txid-bound-helper" bound_helper_source;
+  check_route "eval-txid-nested" nested_source
 
 let test_eval_where_alias_fuses _ =
   (* Fusing alias transparency (lane 90 r9 ITEM 3, FC04 P2b): a bare-name
@@ -4366,6 +4611,9 @@ let () =
              "near-txid-literal" >:: test_diag_near_txid_literal;
              "txid-width-table" >:: test_diag_txid_width_table;
              "txid-const-and-param" >:: test_diag_txid_const_and_param;
+             "txid-in-width-table" >:: test_diag_txid_in_width_table;
+             "txid-in-bound-list" >:: test_diag_txid_in_bound_list;
+             "txid-helper-routes" >:: test_diag_txid_helper_routes;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
@@ -4398,6 +4646,7 @@ let () =
              "upper-fence-datum-off" >:: test_eval_upper_fence_datum_off;
              "float-arms-malformed-off" >:: test_eval_float_arms_malformed_off;
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
+             "txid-in-routes-verdicts" >:: test_eval_txid_in_routes_verdicts;
             "where-alias-fuses" >:: test_eval_where_alias_fuses;
              "gov-narrow-verdicts" >:: test_eval_gov_narrow_verdicts;
              "gov-narrow-subject-shapes" >:: test_eval_gov_narrow_subject_shapes;
