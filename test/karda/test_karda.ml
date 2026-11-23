@@ -5407,10 +5407,6 @@ let test_mode_flag_and_directive_agreement _ =
   )
 
 
-(** The CLI [karda compile --mode] flag drives the same selector end to end:
-    stamp=fixture-residual on stdout, and a clear refusal when combined with
-    --flagship fc05. (Defined after [karda_exe]; see below. *)
-
 (** {1 K4 — karda CLI (version / compile / eval / cost)} *)
 
 (** Project root (where [dune-project] lives), found by walking parents of the
@@ -5430,65 +5426,11 @@ let karda_project_root =
 let karda_exe =
   Filename.concat karda_project_root "_build/default/src/karda/karda_main.exe"
 
-(** The CLI [karda compile --mode] flag drives the same selector end to end:
-    stamp=fixture-residual on stdout, and a clear refusal when combined with
-    --flagship fc05. *)
-let test_cli_mode_flag _ =
-  (
-
-    skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
-    let src = k5_vector_src () in
-    let tmp = Filename.temp_file "karda_cli_mode" ".karda" in
-    let out_tmp = tmp ^ ".out" in
-    Fun.protect
-      ~finally:(fun () ->
-        (try Sys.remove tmp with _ -> ());
-        (try Sys.remove out_tmp with _ -> ()))
-      (fun () ->
-        let oc = open_out tmp in
-        output_string oc src;
-        close_out oc;
-        let status =
-          Sys.command
-            (Printf.sprintf "%s compile %s --mode fixture-residual >%s 2>&1"
-               (Filename.quote karda_exe) (Filename.quote tmp)
-               (Filename.quote out_tmp))
-        in
-        let ic = open_in out_tmp in
-        let len = in_channel_length ic in
-        let buf = Bytes.create len in
-        really_input ic buf 0 len;
-        close_in ic;
-        let out = Bytes.sub_string buf 0 len in
-        (* Slice (c), FAM-1: the vector source retires; the CLI refuses with
-           KARD-SURFACE-RETIRED instead of stamping. *)
-        assert_bool "karda compile --mode fixture-residual exits nonzero"
-          (status <> 0);
-        assert_bool ("retirement diagnostic expected, got: " ^ out)
-          (contains_sub ~sub:"KARD-SURFACE-RETIRED" out));
-    (* --mode is refused under --flagship fc05 with a clear message. *)
-    Fun.protect
-      ~finally:(fun () ->
-        (try Sys.remove out_tmp with _ -> ()))
-      (fun () ->
-        let status =
-          Sys.command
-            (Printf.sprintf
-               "%s compile %s --flagship fc05 --beneficiary b --custodian c \
-                --minimum 5 --deadline 10 --mode residual >%s 2>&1"
-               (Filename.quote karda_exe) (Filename.quote tmp)
-               (Filename.quote out_tmp))
-        in
-        let ic = open_in out_tmp in
-        let len = in_channel_length ic in
-        let buf = Bytes.create len in
-        really_input ic buf 0 len;
-        close_in ic;
-        let out = Bytes.sub_string buf 0 len in
-        assert_bool "--mode with --flagship exits non-zero" (status <> 0);
-        assert_bool ("--mode with --flagship explains itself, got: " ^ out)
-          (contains_sub ~sub:"--mode is not accepted with --flagship" out))
-  )
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the CLI --mode flag is
+   deleted with the vector route it stamped. The vector retirement itself
+   stays pinned by the Surface retired tests (test_cli_compile and the
+   compat client); the caller-side library selector stays pinned by
+   test_mode_flag_and_directive_agreement. *)
 
 
 (** {1 S6 fixes (2026-08-21 review) — located digest diagnostics, missing
@@ -7939,8 +7881,7 @@ let suite =
              >:: test_vector_mode_directive_errors;
            "S4: --mode flag and MODE directive must agree"
              >:: test_mode_flag_and_directive_agreement;
-           "S4: karda compile --mode drives the stamp end to end"
-             >:: test_cli_mode_flag;
+           (* S4 --mode CLI test retired with the flag (ADDENDUM 12, r26). *)
            "S3: fixed-tuple shapes refuse with located errors"
              >:: test_fixed_tuple_shapes_refuse_located;
            "FC00: shipped port compiles to the shared accept-all"
