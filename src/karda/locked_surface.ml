@@ -240,7 +240,21 @@ let compile_with ?requested_optimization ?(output_file : string option)
                 (if backend_message = "" then
                    "the locked-surface backend produced no artifact"
                  else backend_message)
-          | Some _ -> outcome
+          | Some _ ->
+              (* ADDENDUM 13(6): the R1 always-accept warning is additive:
+                 it rides the outcome's diagnostics (stderr, exit 0) and
+                 never touches the artifact. *)
+              if checked.cp_r1_warn then
+                {
+                  outcome with
+                  Compile.diagnostics =
+                    outcome.Compile.diagnostics
+                    @ [
+                        Locked_program.r1_warning_at ~path
+                          checked.cp_combinator_span;
+                      ];
+                }
+              else outcome
 let compile ?output_file ~path __p1 =
   compile_with ?output_file ~path __p1
 

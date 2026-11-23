@@ -41,6 +41,9 @@ let code_byte_view = "KARD-E2833"
 let code_check_route = "KARD-E2840"
 
 (* M1 (EP-KARDA): the R1/R2 code block. *)
+let code_r1_warning = "KARD-W001"
+(* ADDENDUM 13(6): the R1 always-accept warning. The first Karda warning
+   code (no KARD-W code is emitted anywhere else). *)
 let code_r1_arity = "KARD-E2900"
 let code_r2_arity = "KARD-E2901"
 let code_ctx_path = "KARD-E2902"
@@ -665,6 +668,10 @@ type checked_program = {
                                    context, policy included *)
   cp_final : lexpr option;   (* the Boolean result expression *)
   cp_policy_span : S.span;
+  cp_r1_warn : bool; (* ADDENDUM 13(6): KNoPurpose and unconditionally
+                        accepting (the KARD-W001 warning fires; the
+                        artifact is unchanged). Computed by
+                        Locked_program from the user policy. *)
   cp_combinator_span : S.span;
     (* the spelled combinator name in the USER source. Inlined library
        guards carry library-text spans, which do not exist in the compiled

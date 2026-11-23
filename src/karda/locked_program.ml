@@ -71,6 +71,388 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
   in
   (List.rev !prefix, Some final)
 
+(* ------------------------------------------------------------------ *)
+(* R1 always-accept gate (ADDENDUM 13(6))                              *)
+(* ------------------------------------------------------------------ *)
+
+(** ADDENDUM 13(6) (user decision 2026-11-23): an R1 script — no purpose
+    declared, no context read — compiles to [(lam ctx (con unit ()))] and
+    accepts every transaction. Every such compile and check carries one
+    located warning [KARD-W001] at the validator header; the artifact is
+    unchanged (exit 0).
+
+    The gate below decides, from the USER policy (before library
+    inlining), whether the nullary R1 policy unconditionally accepts.
+    R1 bodies are closed (a nullary policy binds no context; every name
+    resolves to a binding, a helper, or a literal), so the policy
+    denotes a closed computation that accepts, rejects, or faults. The
+    folder evaluates exactly the total closed forms the lowering keeps
+    total, mirroring lowering semantics:
+
+    - [EAnd]/[EOr] short-circuit like the emitter (a false left makes
+      [EAnd] false without touching the right; a true left makes [EOr]
+      true);
+    - integer comparison/arithmetic is unbounded [Z] (like
+      [addInteger]/[multiplyInteger]);
+    - byte equality is bytewise (width mismatch is false, like
+      [equalsData]);
+    - [bytes[`len/`concat]] are total; [`at] faults out of bounds (like
+      [indexByteString]); [`slice] clamps (like [sliceByteString]:
+      [start] into [[0,len]], [to] into [[start,len]]);
+    - [bytes[`int]] is the big-endian decode; [sha256] is SHA-256;
+    - scalar [in] over a literal list is bytewise membership;
+      list-left [in] is per-needle presence; [+/] counts trues (the
+      fused count fold), [&/] tests all-present (the all-match fold);
+      [count] is the list length; [first] is the head ([headList]
+      faults on empty);
+    - helper calls inline (arguments evaluate once, strictly); a
+      [require] must hold [true]; a bare statement must be total (a
+      faulting bare expression rejects at runtime);
+    - [SOn] dispatch, casts, key/index/mint/paid-to reads, projections
+      over unknown shapes and anything unlisted stay silent: dispatch
+      over a closed value cannot match (the scrutinee is never a
+      Constr, so [other: reject] runs), context reads have no closed
+      spelling, and the rest is unreachable in a checked nullary
+      policy. Silence is never a false positive; every accept-everything
+      shape the surface spells folds to [true] (probed at default,
+      [-O1] and [--no-optimize] with pluc). *)
+
+let r1_warning_message =
+  "this script accepts every transaction (no purpose declared)"
+
+type r1_value =
+  | RBool of bool
+  | RInt of Z.t
+  | RBytes of string
+  | RVec of bool list
+  | RList of r1_value list
+  | RClosure of
+      string
+      * (string * r1_value) list
+      * string list
+      * (stmt * S.span) list
+      * (expr * S.span) option
+  | RType
+
+let r1_find_lambda (prog : program) (name : string) : lambda option =
+  List.find_opt (fun (l : lambda) -> String.equal l.lname name) prog.plambdas
+
+let r1_slice (s : string) (from_ : Z.t) (to_ : Z.t) : string =
+  let len = String.length s in
+  let clamp x =
+    if Z.lt x Z.zero then 0
+    else if Z.gt x (Z.of_int len) then len
+    else Z.to_int x
+  in
+  let start = clamp from_ in
+  let stop = max (clamp to_) start in
+  String.sub s start (stop - start)
+
+let r1_byteint (s : string) : Z.t =
+  let acc = ref Z.zero in
+  String.iter
+    (fun c -> acc := Z.(add (mul !acc (of_int 256)) (of_int (Char.code c))))
+    s;
+  !acc
+
+let r1_sha256 (s : string) : string =
+  Bytes.to_string (Cabol_common.Sha256.sha256_bytes (Bytes.of_string s))
+
+let rec r1_eval (prog : program) (env : (string * r1_value) list)
+    (ip : string list) (e : expr) : r1_value option =
+  match e with
+  | EBool (b, _) -> Some (RBool b)
+  | EInt (n, _) -> Some (RInt n)
+  | EStr (s, _) -> Some (RBytes s)
+  | EHash (b, _) -> Some (RBytes (Bytes.to_string b))
+  | ETypeRef _ -> Some RType
+  | EName (n, _) -> (
+      match List.assoc_opt n env with
+      | Some v -> Some v
+      | None -> (
+          match r1_find_lambda prog n with
+          | None -> None
+          | Some lam ->
+              Some (RClosure (lam.lname, [], lam.lparams, lam.lbody, lam.lfinal))))
+  | EList (es, _) -> (
+      let rec loop acc = function
+        | [] -> Some (RList (List.rev acc))
+        | h :: t -> (
+            match r1_eval prog env ip h with
+            | None -> None
+            | Some v -> loop (v :: acc) t)
+      in
+      loop [] es)
+  | EIn (l, r, _) -> (
+      match (r1_eval prog env ip l, r1_eval prog env ip r) with
+      | Some (RBytes needle), Some (RList hs) -> (
+          let rec bytes acc = function
+            | [] -> Some acc
+            | RBytes h :: t -> bytes (h :: acc) t
+            | _ -> None
+          in
+          match bytes [] hs with
+          | None -> None
+          | Some hbytes -> Some (RBool (List.mem needle hbytes)))
+      | Some (RList ns), Some (RList hs) -> (
+          let rec bytes acc = function
+            | [] -> Some acc
+            | RBytes h :: t -> bytes (h :: acc) t
+            | _ -> None
+          in
+          match (bytes [] ns, bytes [] hs) with
+          | Some nbytes, Some hbytes ->
+              Some (RVec (List.map (fun n -> List.mem n hbytes) nbytes))
+          | _ -> None)
+      | _ -> None)
+  | ECmp (op, l, r, _) -> (
+      match (op, r1_eval prog env ip l, r1_eval prog env ip r) with
+      | (Eq, Some (RBool a), Some (RBool b)) -> Some (RBool (a = b))
+      | (Ne, Some (RBool a), Some (RBool b)) -> Some (RBool (a <> b))
+      | (Eq, Some (RInt a), Some (RInt b)) -> Some (RBool (Z.equal a b))
+      | (Ne, Some (RInt a), Some (RInt b)) -> Some (RBool (not (Z.equal a b)))
+      | (Eq, Some (RBytes a), Some (RBytes b)) ->
+          Some (RBool (String.equal a b))
+      | (Ne, Some (RBytes a), Some (RBytes b)) ->
+          Some (RBool (not (String.equal a b)))
+      | (Ge, Some (RInt a), Some (RInt b)) -> Some (RBool (Z.geq a b))
+      | (Gt, Some (RInt a), Some (RInt b)) -> Some (RBool (Z.gt a b))
+      | (Le, Some (RInt a), Some (RInt b)) -> Some (RBool (Z.leq a b))
+      | (Lt, Some (RInt a), Some (RInt b)) -> Some (RBool (Z.lt a b))
+      | _ -> None)
+  | EAnd (l, r, _) -> (
+      match r1_eval prog env ip l with
+      | Some (RBool false) -> Some (RBool false)
+      | Some (RBool true) -> (
+          match r1_eval prog env ip r with
+          | Some (RBool b) -> Some (RBool b)
+          | _ -> None)
+      | _ -> None)
+  | EOr (l, r, _) -> (
+      match r1_eval prog env ip l with
+      | Some (RBool true) -> Some (RBool true)
+      | Some (RBool false) -> (
+          match r1_eval prog env ip r with
+          | Some (RBool b) -> Some (RBool b)
+          | _ -> None)
+      | _ -> None)
+  | EAdd (l, r, _) -> (
+      match (r1_eval prog env ip l, r1_eval prog env ip r) with
+      | Some (RInt a), Some (RInt b) -> Some (RInt (Z.add a b))
+      | _ -> None)
+  | EMul (l, r, _) -> (
+      match (r1_eval prog env ip l, r1_eval prog env ip r) with
+      | Some (RInt a), Some (RInt b) -> Some (RInt (Z.mul a b))
+      | _ -> None)
+  | EReduce (op, arg, _) -> (
+      match (op, r1_eval prog env ip arg) with
+      | RSum, Some (RVec bs) ->
+          Some
+            (RInt
+               (Z.of_int
+                  (List.fold_left
+                     (fun acc b -> if b then acc + 1 else acc)
+                     0 bs)))
+      | RAll, Some (RVec bs) -> Some (RBool (List.for_all Fun.id bs))
+      | RSum, Some (RList vs) -> (
+          let rec ints acc = function
+            | [] -> Some acc
+            | RInt n :: t -> ints (Z.add acc n) t
+            | _ -> None
+          in
+          match ints Z.zero vs with
+          | None -> None
+          | Some total -> Some (RInt total))
+      | RAll, Some (RList vs) -> (
+          let rec nonzero acc = function
+            | [] -> Some acc
+            | RInt n :: t -> nonzero (acc && not (Z.equal n Z.zero)) t
+            | _ -> None
+          in
+          match nonzero true vs with
+          | None -> None
+          | Some ok -> Some (RBool ok))
+      | _ -> None)
+  | EByteView (key, args, _) -> (
+      match (key, args) with
+      | "len", [ a ] -> (
+          match r1_eval prog env ip a with
+          | Some (RBytes s) -> Some (RInt (Z.of_int (String.length s)))
+          | _ -> None)
+      | "concat", [ a; b ] -> (
+          match (r1_eval prog env ip a, r1_eval prog env ip b) with
+          | Some (RBytes x), Some (RBytes y) -> Some (RBytes (x ^ y))
+          | _ -> None)
+      | "slice", [ s; f; t ] -> (
+          match
+            (r1_eval prog env ip s, r1_eval prog env ip f, r1_eval prog env ip t)
+          with
+          | Some (RBytes bs), Some (RInt from_), Some (RInt to_) ->
+              Some (RBytes (r1_slice bs from_ to_))
+          | _ -> None)
+      | "at", [ s; i ] -> (
+          match (r1_eval prog env ip s, r1_eval prog env ip i) with
+          | Some (RBytes bs), Some (RInt n) ->
+              if Z.geq n Z.zero && Z.lt n (Z.of_int (String.length bs)) then
+                Some (RInt (Z.of_int (Char.code bs.[Z.to_int n])))
+              else None
+          | _ -> None)
+      | "int", [ a ] -> (
+          match r1_eval prog env ip a with
+          | Some (RBytes s) -> Some (RInt (r1_byteint s))
+          | _ -> None)
+      | _ -> None)
+  | ECall (fname, args, _) -> (
+      match fname with
+      | "sha256" -> (
+          match args with
+          | [ a ] -> (
+              match r1_eval prog env ip a with
+              | Some (RBytes s) -> Some (RBytes (r1_sha256 s))
+              | _ -> None)
+          | _ -> None)
+      | "int" -> (
+          match args with
+          | [ a ] -> (
+              match r1_eval prog env ip a with
+              | Some (RVec bs) -> Some (RVec bs)
+              | _ -> None)
+          | _ -> None)
+      | "count" -> (
+          match args with
+          | [ a ] -> (
+              match r1_eval prog env ip a with
+              | Some (RList vs) ->
+                  Some (RInt (Z.of_int (List.length vs)))
+              | _ -> None)
+          | _ -> None)
+      | "first" -> (
+          match args with
+          | [ a ] -> (
+              match r1_eval prog env ip a with
+              | Some (RList (v :: _)) -> Some v
+              | _ -> None)
+          | _ -> None)
+      | _ -> (
+          match List.assoc_opt fname env with
+          | Some (RClosure (defname, bound, params, body, final)) ->
+              r1_apply prog env ip defname bound params body final args
+          | Some _ -> None
+          | None -> (
+              match r1_find_lambda prog fname with
+              | None -> None
+              | Some lam ->
+                  r1_apply prog env ip lam.lname [] lam.lparams lam.lbody
+                    lam.lfinal args)))
+  | EProj (fname, args, _) -> (
+      let target =
+        match List.assoc_opt fname env with
+        | Some (RClosure (defname, bound, params, _, _)) ->
+            Some (defname, bound, params)
+        | Some _ -> None
+        | None -> (
+            match r1_find_lambda prog fname with
+            | None -> None
+            | Some lam -> Some (lam.lname, [], lam.lparams))
+      in
+      match target with
+      | None -> None
+      | Some (defname, bound, params) ->
+          if List.length args >= List.length params then None
+          else
+            let taken, rest =
+              let rec split n acc xs =
+                if n = 0 then (List.rev acc, xs)
+                else
+                  match xs with
+                  | [] -> (List.rev acc, [])
+                  | h :: t -> split (n - 1) (h :: acc) t
+              in
+              split (List.length args) [] params
+            in
+            (match r1_eval_args prog env ip args with
+            | None -> None
+            | Some vals ->
+                let bound =
+                  bound @ List.combine taken vals
+                in
+                (match r1_find_lambda prog defname with
+                | None -> None
+                | Some lam ->
+                    Some (RClosure (defname, bound, rest, lam.lbody, lam.lfinal)))))
+  | EKey _ | EIndex _ | EMintAsset _ | EMintCountAt _ | EMintCount _
+  | EPaidTo _ | EWhere _ | ECast _ ->
+      None
+
+and r1_eval_args prog env ip args =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | h :: t -> (
+        match r1_eval prog env ip h with
+        | None -> None
+        | Some v -> loop (v :: acc) t)
+  in
+  loop [] args
+
+and r1_apply prog env ip defname bound params body final args =
+  if List.length args <> List.length params then None
+  else if List.mem defname ip then None
+  else
+    match r1_eval_args prog env ip args with
+    | None -> None
+    | Some vals ->
+        let callenv = List.combine params vals @ bound in
+        r1_body prog callenv (defname :: ip) body final
+
+and r1_fold_stmts prog env ip last = function
+  | [] -> Some (env, last)
+  | (SRequire (_, cond, _), _) :: rest -> (
+      match r1_eval prog env ip cond with
+      | Some (RBool true) -> r1_fold_stmts prog env ip last rest
+      | _ -> None)
+  | (SBind (n, v, _), _) :: rest -> (
+      match r1_eval prog env ip v with
+      | None -> None
+      | Some vv ->
+          r1_fold_stmts prog ((n, vv) :: env) ip (Some vv) rest)
+  | (SExpr (v, _), _) :: rest -> (
+      match r1_eval prog env ip v with
+      | None -> None
+      | Some _ -> r1_fold_stmts prog env ip last rest)
+  | (SConstrDecl _, _) :: rest -> r1_fold_stmts prog env ip last rest
+  | (SOn _, _) :: _ -> None
+
+and r1_body prog env ip body final =
+  match r1_fold_stmts prog env ip None body with
+  | None -> None
+  | Some (env', last) -> (
+      match final with
+      | Some (e, _) -> r1_eval prog env' ip e
+      | None -> last)
+
+(** Whether the nullary R1 policy unconditionally accepts. *)
+let r1_unconditional_accept (prog : program) (policy : lambda) : bool =
+  if policy.lparams <> [] then false
+  else
+    match r1_body prog [] [ policy.lname ] policy.lbody policy.lfinal with
+    | Some (RBool true) -> true
+    | _ -> false
+
+(** The located KARD-W001 warning at the validator header. *)
+let r1_warning_at ~(path : string) (span : S.span) : Cabol_backend.Diagnostic.t
+    =
+  Cabol_backend.Diagnostic.warning ~code:code_r1_warning
+    ~message:r1_warning_message
+    ~primary:
+      {
+        Cabol_backend.Diagnostic.filename = path;
+        line_start = span.S.start_pos.S.line;
+        line_end = span.S.end_pos.S.line;
+        col_start = span.S.start_pos.S.column;
+        col_end = span.S.end_pos.S.column;
+      }
+    ~origin:Cabol_backend.Diagnostic.Typing ~language_id:"karda" ()
+
 (* Check the whole program; raise a located refusal on the first law
    violation.  Returns the exported policy's checked shape. *)
 let check_program ~(dir : string) (prog : program) : checked_program =
@@ -332,4 +714,5 @@ let check_program ~(dir : string) (prog : program) : checked_program =
     cp_stmts = stmts;
     cp_final = final;
     cp_policy_span = policy.lspan;
+    cp_r1_warn = kind = KNoPurpose && r1_unconditional_accept prog policy;
     cp_combinator_span = comb_span }
