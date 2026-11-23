@@ -480,6 +480,13 @@ let rec is_ledger_read_path ~env ~(prefix : checked_stmt list ref)
   | LMintAsset _, _ | LPaidTo _, _ -> true
   | (LField (s, _) | LNominalField (s, _) | LFirst s), _ ->
       self seen (s, TUnknown)
+  | LConstrFields s, _ ->
+      (* The `$` datum/redeemer cast unwraps one `Just` layer as
+         [first (constrFields subject)] (lane 90 r27 B3): reading the
+         payload out of its Maybe wrapper is a decode step, not byte
+         computation, so the field-list read stays transparent exactly
+         like the projections above. *)
+      self seen (s, TUnknown)
   | LCast c, _ -> self seen (c.csubject, TUnknown)
   | _ -> false
 
