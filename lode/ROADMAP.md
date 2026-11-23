@@ -8336,7 +8336,9 @@ update via fix-combinator (and matching READ — GAP-N6), GAP-L7
 parser error accumulation, GAP-N4 PERFORM ... THRU via inline
 body splice over `ctx.paragraph_bodies`, GAP-N5 qualified WS field
 access via `<record>_q_<field>` bindings emitted alongside bare
-names.
+names. (Lane 86 r23: non-recursive paragraphs keep the inline
+splice; paragraphs in a PERFORM cycle lower through shared
+call/return instead.)
 
 ### 2026-05 Correctness Round III
 
@@ -8394,7 +8396,9 @@ no current blocker.
   sourcemaps (2026-05 expansion); preserved by `make test-golden-sourcemaps`.
 - **Forward references between paragraphs**: PERFORM N → M with
   M < N — resolved 2026-05-15 via deferred substitution. See
-  `transform_perform_*` markers in `transform.ml`.
+  `transform_perform_*` markers in `transform.ml`. Lane 86 r23:
+  cyclic references (PERFORM cycles) now compile through shared
+  call/return instead of refusing.
 - **GAP-L10 use-site source-map precision** — Largely resolved as
   of 2026-05-19: `collect_stmt_locs` now covers all 19 statement
   variants so identifiers in those positions attribute to their

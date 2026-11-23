@@ -1029,7 +1029,7 @@ the callee or loop-body write that overwrites it. Where two
 installations genuinely may reach (an unknown branch, a test-before
 loop, a runtime `n TIMES` count), the diagnostic names the
 deterministic textually-last one; the choice can differ between the
-default (pasted) and shared routes, and a shared paragraph and its
+default (pasted), shared, and recursive call/return routes, and a shared paragraph and its
 pasted twin can report different token pairs for the same program
 (first error in lowering order wins per route). An `IF` with a
 literal condition folds (a dead arm never binds); `EVALUATE`
@@ -1085,7 +1085,7 @@ prog.cabol:24:12: error: [CBL-85] cannot MOVE a USAGE DATA value into the group 
 ```
 
 instead. The diagnostic is located at the `MOVE` statement's span, on
-both the pasted and the shared-`PERFORM` path, at the default and the
+the pasted, the shared-`PERFORM`, and the recursive-`PERFORM` call/return path, at the default and the
 zero call budget.
 
 For `USAGE DATA` sources, `MOVE` is defined as follows: into a
@@ -1229,7 +1229,8 @@ case), shadowing by another binder, or a binder-form bind of the name
 anywhere in the program (`SEARCH VARYING`, an `EVALUATE MATCHING` arm
 bind, a nested `PERFORM VARYING ... IN` install, a `PERFORM VARYING`
 counter — including inside performed paragraphs, which the lowering
-pastes at the `PERFORM` site) ends the
+pastes at the `PERFORM` site (or threads through the shared
+call/return edge for recursive `PERFORM`)) ends the
 fact — so comparing one with a numeric or
 alphanumeric literal or item is refused the same way (at comparison
 positions; `FUNCTION`-argument and arithmetic positions keep their
@@ -1534,7 +1535,8 @@ KEY`), except the entry index is ignored: the scan always starts
 at position 1. On a miss the index holds the table size plus one
 (COBOL leaves the index unpredictable there; CABOL pins the
 serial-scan value deterministically). This holds on the pasted
-(inlined) path and the shared-`PERFORM` path, and for `LINKAGE`
+(inlined) path, the shared-`PERFORM` path, and through recursive
+`PERFORM` call/return edges, and for `LINKAGE`
 (datum) tables as well as `WORKING-STORAGE` tables — including a
 `SEARCH` nested in another `SEARCH`'s `WHEN`/`AT END` arm. A
 `SEARCH` inside an inline `PERFORM` loop (`VARYING`, `UNTIL`,
@@ -1820,10 +1822,36 @@ not a lane issue.
 
 with `01 WS-N PIC 9(3) VALUE 950.` leaves `WS-N` at `950` and sets
 `WS-F` to `7`; with `WS-N` at `0` it stores `100` and sets `WS-F` to
-`1`. The rule holds on the pasted and the shared-`PERFORM` path, at
+`1`. The rule holds on the pasted and the shared-`PERFORM` path, and
+through recursive `PERFORM` call/return edges, at
 the default and the zero call budget, and inside every inline loop
-form. `Midnight` targets are unaffected. Register entry: CBL-86 in
+form. A recursive `PERFORM` call is a call edge, not a new inline-loop
+level: the loop-depth count above does not include call edges, and
+handler writes thread through recursive calls. `Midnight` targets are unaffected. Register entry: CBL-86 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Recursive PERFORM uses call/return with shared WORKING-STORAGE
+
+`PERFORM P` runs the paragraph(s) and returns to the statement after
+the `PERFORM`, at any depth — including direct self-recursion
+(`P` performs `P`) and mutual recursion (`P` performs `R`, `R`
+performs `P` under an `IF`). A `PERFORM P THRU S` range that reaches
+a recursive paragraph runs the range with the same call/return
+edges; recursion inside `PERFORM n TIMES` / `UNTIL` / `VARYING`
+drivers, inside `ON SIZE ERROR` handlers, and inside `SEARCH ...
+WHEN` arms all lower to the COBOL value. `WORKING-STORAGE` is
+shared across entries (there are no per-call locals, as in COBOL),
+so counters and accumulators updated at one depth stay updated on
+unwind. Falling off the end of a performed paragraph returns to its
+caller instead of entering the next paragraph, so a paragraph
+textually after a performed one never runs by fall-through.
+Recursion depth is bounded only by the on-chain execution budget: a
+live cycle with no base case compiles and fails at evaluation (the
+budget runs out), never at compile time. Compile time stays bounded
+for every cycle shape. A `GOBACK` inside a live cycle cannot abandon
+the `PERFORM` stack, so it is a located compile refusal naming the
+cycle (paragraph names and `PERFORM` spans), never an unlocated
+diagnostic. Non-recursive programs lower byte-identically to before.
 
 ## Subcommands
 
@@ -2294,7 +2322,10 @@ CABOL_PHASE_TIMINGS=1 cabol compile mycontract.cabol -O 3 -o out.uplc
 # one stderr line per paragraph (PERFORM sites, pasted CPS size)
 CABOL_DEBUG_PERFORM_SIZES=1 cabol compile mycontract.cabol -o out.uplc
 # test-only: replace the hybrid-PERFORM size budget S (n=0 forces every
-# paragraph reached from 2+ sites into a shared function)
+# paragraph reached from 2+ sites into a shared function). The budget S
+# still governs non-cyclic sharing only: paragraphs in a PERFORM cycle
+# always lower through shared call/return (one fix per cycle, depth
+# bounded by the on-chain execution budget), regardless of S.
 CABOL_DEBUG_PERFORM_CALL_BUDGET=0 cabol compile mycontract.cabol -o out.uplc
 # opt-in only: one stderr line per punted paragraph (reason it stayed
 # pasted); successful compiles are otherwise silent (ruling 25)

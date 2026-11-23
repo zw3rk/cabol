@@ -715,10 +715,10 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 | COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE |
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
-| PERFORM paragraph | DONE | Simple paragraph invocation |
+| PERFORM paragraph | DONE | Simple paragraph invocation; recursive PERFORM (direct/mutual cycles) lowers to bounded shared call/return with WORKING-STORAGE threaded as state |
 | PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards, deterministic data-constr CALL, fixed-width STRING, and fixed-byte INSPECT TALLYING/REPLACING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
 | PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards, deterministic data-constr CALL, fixed-width STRING, and fixed-byte INSPECT TALLYING/REPLACING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
-| PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
+| PERFORM THRU | DONE | Execute range of paragraphs in declaration order; ranges reaching recursive paragraphs run with the same call/return edges |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |
 | SET | DONE | Variable assignment, index manipulation |

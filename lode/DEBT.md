@@ -420,15 +420,14 @@ successive FOLD-SPARSE levels with `CONTINUE`):
 Each restored level multiplies time/size ~5–12x. Parse is 0.16 s;
 the backend (UPLC opt/emit) is never reached.
 
-Not fixed: avoiding the blowup means compiling PERFORM to calls
-instead of inline expansion, but paragraph bodies mutate WS state
-threaded via TLet shadowing — the code notes UPLC lambdas would
-have to return every mutated variable, which is not threaded
-today. That is a paragraph-compilation redesign (with CPS
-cont-binding-invariant impact), not a local fix. Mitigation: the
-`compile-examples` target carries a per-file timeout
-(`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300) so the hang
-reports as a named failure instead of blocking `make test`.
+Superseded for cycles (lane 86 r23): paragraphs in a PERFORM cycle
+now compile to shared call/return through one fixpoint per cycle
+(WORKING-STORAGE threaded as state, depth bounded by the on-chain
+budget), so cyclic expansion no longer hangs or refuses unlocated.
+Mitigation history: the `compile-examples` target carries a
+per-file timeout (`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300)
+so a hang reports as a named failure instead of blocking `make
+test`.
 
 Fixed 2026-10-18: hybrid PERFORM (user decision 2026-10-18; branch
 `family/perform-calls`, commits `5aee02115`, `3d8257d0f`,
@@ -462,7 +461,9 @@ Functions are defined once, callees before callers, keeping the CPS
 continuation-binding invariant. Test-only override
 `CABOL_DEBUG_PERFORM_CALL_BUDGET=<n>` replaces S (`n=0`: every
 paragraph reached from >= 2 sites becomes a function); default-off,
-default output unchanged.
+default output unchanged. The budget S governs non-cyclic sharing
+only: paragraphs in a PERFORM cycle always take the shared
+call/return path regardless of S (lane 86 r23).
 
 CU-229 now compiles: `-O 1` transform 0.9 s, ~7.5 s CPU, 5.2 MB;
 `-O 3` transform 0.7 s, uplc-opt 13.7 s, 3.4 MB; both pass
@@ -475,7 +476,7 @@ Still pasted, by design: single-site paragraphs (a call would add
 overhead with no sharing); multi-site paragraphs at or under S
 (output must stay byte-identical); bodies that cannot be functions —
 non-terminal-VUnit exits (DEF-B-01 loop-application/THalt forms),
-transitive cycles, mixed-case parameter collisions, and single
+mixed-case parameter collisions, and single
 statements whose pasted expansion exceeds one body chunk for a
 paragraph that cannot become a function — each reported with a
 `cabol-perform-punt` stderr line only behind

@@ -9520,6 +9520,10 @@ source order and stashes their CPS bodies in `ctx.paragraph_bodies`.
 the call site — not via lambda application — so TLet shadows from
 ADD / MOVE flow forward through the sequence combinator.
 `perform_thru_test.cabol` exercises a 3-step accumulator.
+Non-recursive paragraphs keep this inline splice; paragraphs in a
+PERFORM cycle lower through shared call/return instead (lane 86
+r23), so the splice rule above no longer covers recursive
+paragraphs.
 
 ### GAP-N5: Qualified WS field access (Resolved)
 
