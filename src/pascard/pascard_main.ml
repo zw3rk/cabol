@@ -210,35 +210,11 @@ let cmd_version () =
   print_endline version_string;
   0
 
-let v2_body_kind = function
-  | Cabol_pascard.Pascore.V2_accept _ -> "accept"
-  | Cabol_pascard.Pascore.V2_require _ -> "require"
-  | Cabol_pascard.Pascore.V2_case _ -> "case"
-
-(** Flattened statement-kind labels for the script-record parse output. The
-    statement type here is the [Cabol_pascard.Ast] unit — what the private
-    [Product_compile.parse_source] returns — not the [Pascard.Ast] facade,
-    whose copied signature keeps the two deliberately distinct. *)
-let rec host_stmt_kinds acc (stmt : Cabol_pascard.Ast.stmt) : string list =
-  match stmt with
-  | Cabol_pascard.Ast.Seq (a, b) -> host_stmt_kinds (host_stmt_kinds acc a) b
-  | Cabol_pascard.Ast.Accept -> "accept" :: acc
-  | Cabol_pascard.Ast.Reject _ -> "reject" :: acc
-  | Cabol_pascard.Ast.If _ -> "if" :: acc
-  | Cabol_pascard.Ast.Let _ -> "let" :: acc
-  | Cabol_pascard.Ast.Require _ -> "require" :: acc
-  | Cabol_pascard.Ast.Require_cardano _ -> "require-cardano" :: acc
-  | Cabol_pascard.Ast.RequireLovelaceLeq _ -> "require-lovelace" :: acc
-  | Cabol_pascard.Ast.RequireValueLeq _ -> "require-value" :: acc
-  | Cabol_pascard.Ast.Call_stmt _ -> "call" :: acc
-  | Cabol_pascard.Ast.Case _ -> "case" :: acc
-  | Cabol_pascard.Ast.Narrow _ -> "narrow" :: acc
-
-(** Syntax-only parse through the shared current-route owner (the same
-    [Product_compile.select_current_route] as check/compile); the selected
-    owner's diagnostic is final. The seam stays private: this executable
-    resolves the [Product_compile] CMI through its local include flag, which
-    installed consumers do not get. *)
+(** Syntax-only parse with the locked owner (the same dispatch as
+    check/compile: locked sources parse, every other source refuses with
+    the single located retirement diagnostic). The seam stays private: this
+    executable resolves the [Product_compile] CMI through its local include
+    flag, which installed consumers do not get. *)
 let cmd_parse path =
   match In_channel.with_open_text path In_channel.input_all with
   | src -> (
@@ -246,17 +222,6 @@ let cmd_parse path =
       | Error diags ->
           print_diagnostics diags;
           1
-      | Ok Cabol_pascard.Product_compile.Parsed_canonical_current parsed ->
-          let prog = parsed.typed in
-          Printf.printf "name: %s\n" prog.name;
-          Printf.printf "params: [%s]\n"
-            (String.concat ", "
-               (List.map (fun (b : Cabol_pascard.Pascore.binding) -> b.spelling)
-                  prog.parameters));
-          Printf.printf "body: [%s]\n"
-            (String.concat "; "
-               (List.map v2_body_kind prog.body));
-          0
       | Ok (Cabol_pascard.Product_compile.Parsed_locked prog) ->
           let module S = Cabol_pascard.Ep_syntax in
           Printf.printf "name: %s\n" prog.name.S.text;
@@ -279,13 +244,6 @@ let cmd_parse path =
           in
           Printf.printf "body: [%s]\n"
             (String.concat "; " (List.filter_map kind prog.body));
-          0
-      | Ok Cabol_pascard.Product_compile.Parsed_script_record prog ->
-          Printf.printf "name: %s\n" prog.name;
-          Printf.printf "params: [%s]\n" (String.concat ", " prog.params);
-          Printf.printf "body: [%s]\n"
-            (String.concat "; "
-               (List.rev (host_stmt_kinds [] prog.body)));
           0)
   | exception Sys_error msg ->
       prerr_endline msg;

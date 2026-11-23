@@ -3035,8 +3035,8 @@ simple_require:
     }
   (* L31 FENCE (2026-09-12 defect campaign): these two legacy productions
      are reachable only from the retired line-oriented PROGRAM surface,
-     which the product route refuses up front with [PASC-CLI-LEGACY-RETIRE]
-     (Product_compile.looks_like_legacy_surface). They are accepted here —
+     which the product route refuses up front with [PASC-SURFACE-RETIRED]
+     (lane 88 r22: every non-locked source retires). They are accepted here —
      and in the legacy_regression vendored copy of this file, which the
      fence tests pin — so the sealed legacy host path keeps compiling its
      fixtures. They must never become reachable on a current product route;

@@ -562,258 +562,36 @@ let compile_program_with ?requested_optimization ?config ?purpose (prog : Ast.pr
 let compile_program ?config ?purpose __p1 =
   compile_program_with ?config ?purpose __p1
 
-let compile_parsed_source_with ?requested_optimization ?config ?purpose ?(filename = "<input>") ?output_file
-    ?detailed (src : string) (prog : Ast.program) : Compile.compile_outcome =
-  let diags =
-    match detailed with
-    | Some d -> Parse_checked.validate_detailed ~filename d
-    | None ->
-        (* No locked meta available on this path (e.g. pre-parsed program). *)
-        Subrange_typing.validate ~filename prog
-  in
-  match diags with
-  | diags when Diagnostic.has_error diags ->
-      { artifacts = None; diagnostics = diags }
-  | _ ->
-  (* Script-record owner: Menhir-checked program lowers once. Refusal is
-     final — no recovery-vault, canonical-v2, or residual fallback. *)
-  match detailed with
-  | Some d ->
-      compile_program_with_source_located_with ?requested_optimization ?config ?purpose ~filename
-        ?output_file ~source:src
-        ~plutus_primary:
-          (Parse_checked.plutus_primary_of_detailed ~filename d)
-        prog
-  | None ->
-      compile_program_with_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
-        ~source:src prog
-
-let compile_parsed_source ?config ?purpose ?filename ?output_file ?detailed __p1 __p2 =
-  compile_parsed_source_with ?config ?purpose ?filename ?output_file ?detailed __p1 __p2
-
-let nongoal_outcome (hit : Nongoal.hit) : Compile.compile_outcome =
-  let span = hit.Nongoal.span in
-  {
-    artifacts = None;
-    diagnostics =
-      [
-        Diagnostic.error ~code:hit.Nongoal.code ~message:hit.Nongoal.message
-          ~primary:
-            {
-              Diagnostic.filename = span.Surface_ast.filename;
-              line_start = span.Surface_ast.start_pos.line;
-              line_end = span.Surface_ast.end_pos.line;
-              col_start = span.Surface_ast.start_pos.column;
-              col_end = span.Surface_ast.end_pos.column;
-            }
-          ~language_id ~origin:Diagnostic.Parser ();
-      ];
-  }
-
-(** Token-fold over comment-aware lexer tokens (strings/comments skipped by
-    the lexer). Used for route ownership — never scan raw source text.
-
-    M24: the only intended scan failure is [Lexer.Error], which terminates
-    the fold with the tokens seen so far. Any other exception propagates to
-    the caller — the blanket catch that used to reset the whole fold
-    (silently degrading route selection to the canonical family) is gone on
-    purpose. Tokens accumulate by cons + [List.rev], never by appending to
-    the accumulated tail. *)
-let fold_surface_tokens (src : string) ~(f : 'a -> Parser.token -> 'a)
-    (init : 'a) : 'a =
-  let lexbuf = Lexing.from_string src in
-  let rec loop acc =
-    match Lexer.token lexbuf with
-    | exception Lexer.Error _ -> acc
-    | Parser.EOF -> acc
-    | tok -> loop (f acc tok)
-  in
-  loop init
-
-(** Script-argument / narrowing surface: real [plutus], [with…as…do], or
-    [params … : ScriptContext] tokens — not comment/string text. *)
-let looks_like_script_argument_surface (src : string) : bool =
-  let state =
-    List.rev (fold_surface_tokens src ~f:(fun st tok -> tok :: st) [])
-  in
-  let rec has_plutus = function
-    | [] -> false
-    | Parser.PLUTUS :: Parser.IDENT v :: _
-      when let n = String.lowercase_ascii v in
-           String.equal n "v1" || String.equal n "v2" || String.equal n "v3" ->
-        true
-    | _ :: rest -> has_plutus rest
-  in
-  let rec has_with_as_do = function
-    | [] | [ _ ] | [ _; _ ] -> false
-    | Parser.WITH :: rest ->
-        let rec after_with = function
-          | [] -> false
-          | Parser.AS :: rest ->
-              let rec after_as = function
-                | [] -> false
-                | Parser.DO :: _ -> true
-                | _ :: t -> after_as t
-              in
-              after_as rest
-          | _ :: t -> after_with t
-        in
-        after_with rest || has_with_as_do rest
-    | _ :: rest -> has_with_as_do rest
-  in
-  let rec has_params_scriptcontext = function
-    | [] -> false
-    | Parser.PARAMS :: rest ->
-        let rec scan = function
-          | [] -> false
-          | Parser.COLON :: Parser.IDENT typ :: _
-            when String.equal (String.lowercase_ascii typ) "scriptcontext" ->
-              true
-          | Parser.PARAMS :: _ as next -> has_params_scriptcontext next
-          | _ :: t -> scan t
-        in
-        scan rest || has_params_scriptcontext rest
-    | _ :: rest -> has_params_scriptcontext rest
-  in
-  has_plutus state || has_with_as_do state || has_params_scriptcontext state
-
-(* ------------------------------------------------------------------ *)
-(* RT-P1 / L31 (2026-09-12 defect campaign): retired legacy surface.    *)
-(* ------------------------------------------------------------------ *)
-
-(** Stable retirement diagnostic for the legacy line-oriented PROGRAM
-    surface (contrast AdaBasic's ABAS-CLI-LEGACY-RETIRE). *)
-let legacy_retire_code = "PASC-CLI-LEGACY-RETIRE"
-
-(** Migration guidance carried by the retirement diagnostic. The final
-    clause keeps honest guidance for an author who is writing {e current}
-    v2 syntax and merely dropped the [;] after the program name. *)
-let legacy_retire_message : string =
-  "legacy line-oriented PROGRAM surface is retired (v2-only product \
-   default); migrate to the current v2 syntax — see \
-   examples/pascard/README.md for the supported shape and \
-   examples/pascard/legacy/ for archived samples — or, if you are writing \
-   current v2 syntax, check the ';' after the program name and the \
-   params/const/begin headers"
-
-let legacy_retire_diagnostics ~filename : Diagnostic.t list =
-  [
-    Diagnostic.error ~code:legacy_retire_code ~message:legacy_retire_message
-      ~primary:
-        { filename; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
-      ~origin:Diagnostic.Parser ~language_id ();
-  ]
-
-(** FAM-1 (lane 88 r9): retirement of the older routes. The locked surface
-    is the one forward form; every other v2 route (the Menhir
-    script-record owner and the canonical v2 surface) retires at the
-    product route with a located diagnostic naming the locked forward
-    form, and never produces an artifact. Nongoal sources keep their
-    nongoal diagnostics (they belong to no route); legacy sources keep
-    the legacy retirement above. *)
+(** FAM-1 (lane 88 r22, ADDENDUM 12(3)(7)): only the locked surface ships.
+    Every source that is not the locked surface refuses at the product
+    route with ONE plain located [PASC-SURFACE-RETIRED] diagnostic naming
+    the locked forward form, and never produces an artifact. Legacy,
+    nongoal, Menhir script-record and canonical v2 shapes all fold into
+    this one refusal — no older route compiles. *)
 let surface_retire_code = "PASC-SURFACE-RETIRED"
 
-let surface_retire_message ~route : string =
-  Printf.sprintf
-    "%s surface is retired (FAM-1); migrate to the locked surface - see \
-     examples/pascard/README.md for the supported shape (uses PlutusV3;, \
-     typed params, entry casts) - or, if you are writing locked syntax, \
-     add the locked header the dispatch expects"
-    route
+let surface_retire_message : string =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
 
-let surface_retire_diagnostics ~filename ~route : Diagnostic.t list =
+let surface_retire_diagnostics ~filename : Diagnostic.t list =
   [
     Diagnostic.error ~code:surface_retire_code
-      ~message:(surface_retire_message ~route)
+      ~message:surface_retire_message
       ~primary:
         { filename; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
       ~origin:Diagnostic.Parser ~language_id ();
   ]
 
-
-let legacy_surface_tokens (src : string) : Parser.token list =
-  List.rev (fold_surface_tokens src ~f:(fun st tok -> tok :: st) [])
-
-(** Positive, token-shaped discriminator for the retired surface: the first
-    meaningful token is [PROGRAM] and the header does not match the current
-    shape [program <name>; <params|plutus|const …>] — either the [';']
-    after the program name is missing, or [begin] follows it directly with
-    no params/plutus header. Every source classified legacy is one the
-    current grammar would refuse anyway, so this diagnostic can never
-    shadow a compilable current source (RT-P1). *)
-let looks_like_legacy_surface (src : string) : bool =
-  let rec significant = function
-    | [] -> []
-    | Parser.NEWLINE :: rest -> significant rest
-    | tok :: rest -> tok :: significant rest
-  in
-  let rec skip_newlines = function
-    | Parser.NEWLINE :: rest -> skip_newlines rest
-    | toks -> toks
-  in
-  match significant (legacy_surface_tokens src) with
-  | Parser.PROGRAM :: Parser.IDENT _ :: rest -> (
-      (* After the program name: the current shape requires [';'] and then
-         a params/plutus/const header — [begin] directly after (even across
-         newlines) is the retired Wirth form; no [';'] at all is the retired
-         line-oriented form. *)
-      match rest with
-      | Parser.SEMI :: rest2 -> (
-          match skip_newlines rest2 with
-          | Parser.BEGIN_KW :: _ -> true
-          | _ -> false)
-      | _ -> true)
-  | _ -> false
-
-(** The two supported current v2 syntax families and the one deterministic
-    rule that picks between them (R1 parse-route repair). Shared by
-    [compile_source_v2], [check_source], and the shipped CLI parse via the
-    private [parse_source] below — the selector lives here so the entry
-    points cannot drift apart. *)
-type current_route =
-  | Route_script_record  (** Script-argument / narrowing tokens → Menhir owner. *)
-  | Route_canonical_current  (** Every other current v2 source → Canonical V2. *)
-
-(** Nongoal preflight, then the token-fold route owner. The selected owner's
-    result or diagnostic is final; callers never fall back to the other
-    family. *)
-let select_current_route ~(filename : string) (src : string) :
-    (current_route, Nongoal.hit) result =
-  match Nongoal.detect ~filename src with
-  | Some hit -> Error hit
-  | None ->
-      Ok
-        (if looks_like_script_argument_surface src
-            || Ep_compile.is_locked_shape_missing_plutus src
-            (* R16: the locked predicate (lenient over lex errors) is the
-               ownership rule. The two Menhir-prefix signals above miss a
-               fault before them, so a locked source with an early
-               unlexable character would escape to the canonical route;
-               send it to the script-record leg where the locked compiler
-               owns it and refuses with the located lex error. *)
-            || Ep_compile.is_locked_surface src
-         then Route_script_record
-         else Route_canonical_current)
-
 (** A route other than the locked surface. [None] means the locked
-    compiler owns [src] and may apply unchecked classes. *)
-let non_locked_route ~filename src =
-  if looks_like_legacy_surface src then Some "legacy"
-  else if Ep_compile.is_locked_surface src then None
-  else
-    match select_current_route ~filename src with
-    | Error _ -> Some "nongoal"
-    | Ok Route_script_record -> Some "menhir"
-    | Ok Route_canonical_current -> Some "canonical"
-
-(** Older-route classifier for retirement (ADDENDUM 4(1), r10 item 4):
-    DISARMED per Fable review r9 BL-1 (2026-11-17): every older-route
-    capability needs a locked twin before the retirement lands. The
-    classifier stays implemented but gated off so the older routes keep
-    compiling at the product route until parity; the r9 conversion
-    commits remain in history re-appliable (re-arm = revert this gate).
-    Legacy retirement above is unaffected. *)
-let retired_route ~filename:_ _src : string option = None
+    compiler owns [src] and may apply unchecked classes; [Some "retired"]
+    refuses [--unchecked] classes first with [PASC-CHECK-ROUTE] (the policy
+    refusal precedes the retirement, as documented). Lexer-free: the locked
+    predicate ([Ep_compile.is_locked_surface], lenient over lex errors per
+    R16) is the whole classifier — every other source retires. *)
+let non_locked_route ~filename:_ src =
+  if Ep_compile.is_locked_surface src then None else Some "retired"
 
 let switch_diagnostic (err : Ep_lex.error) =
   Diagnostic.error ~code:"PASC-CHECK-CLASS" ~message:err.message
@@ -911,86 +689,19 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
         | None -> Cabol_common.Optimization_level.default)
   in
   let policy = Cabol_common.Check_policy.with_d2_for_level level policy in
-  (* Singular v2 owner (OX-E03/E09): [select_current_route], then exactly
-     one parser. The chosen owner's error is final — no residual, RD,
-     recovery-vault, or Menhir-after-canonical fallback. RT-P1: retired
-     legacy-surface sources are refused up front with the named retirement
-     diagnostic instead of a generic [PASC-P5-E010] from the v2 parser. *)
-  (* A route whose surface declares no script parameters: a sidecar
-     carrying any entry is an arity mismatch, refused before compiling;
-     an explicitly empty sidecar changes nothing. *)
-  let with_no_declared_params ~surface (compile : unit -> Compile.compile_outcome)
-      : Compile.compile_outcome =
-    match params_sidecar with
-    | None -> compile ()
-    | Some (path, text) -> (
-        match Apply_params.parse_sidecar ~path ~text with
-        | Error diags -> { artifacts = None; diagnostics = diags }
-        | Ok sidecar ->
-            if sidecar.Apply_params.sc_entries <> [] then
-              {
-                artifacts = None;
-                diagnostics =
-                  [
-                    Diagnostic.error ~code:"BE-PARAM-ARITY"
-                      ~message:
-                        (Printf.sprintf
-                           "the sidecar supplies %d script parameter(s), \
-                            but this program declares none (%s)"
-                           (List.length sidecar.Apply_params.sc_entries)
-                           surface)
-                      ~origin:Diagnostic.Backend ~language_id ();
-                  ];
-              }
-            else compile ())
-  in
-  if looks_like_legacy_surface src then
+  (* ADDENDUM 12(3)(7): the locked compiler is the only route. A locked
+     source compiles with the Ep compiler (which binds the program's own
+     PAS-26 script parameters from the sidecar); every other source
+     refuses with the single located retirement diagnostic — no artifact,
+     no fallback, no params-sidecar arity question. *)
+  if Ep_compile.is_locked_surface src then
+    Ep_compile.compile_source_with ?requested_optimization ?config ?purpose
+      ?params_sidecar ~filename ?output_file ~check_policy:policy src
+  else
     {
       artifacts = None;
-      diagnostics = legacy_retire_diagnostics ~filename;
+      diagnostics = surface_retire_diagnostics ~filename;
     }
-  else
-    match retired_route ~filename src with
-    | Some route ->
-        {
-          artifacts = None;
-          diagnostics = surface_retire_diagnostics ~filename ~route;
-        }
-    | None -> (
-    match select_current_route ~filename src with
-  | Error hit -> nongoal_outcome hit
-  | Ok Route_script_record -> (
-      (* EP-PASCARD M1: the locked surface (uses + typed params + entry
-         casts) compiles with the new Ep compiler; every other
-         script-record source keeps the Menhir owner. The Ep compiler
-         binds the program's own PAS-26 script parameters from the
-         sidecar; a sidecar entry for a program that declares none is a
-         BE-PARAM-ARITY refusal. *)
-      if Ep_compile.is_locked_surface src then
-        Ep_compile.compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar ~filename
-          ?output_file ~check_policy:policy src
-      else
-        (* No Menhir-route surface declares script parameters. *)
-        with_no_declared_params
-          ~surface:
-            "this surface declares no script parameters: typed script \
-             parameters belong to the locked surface (add 'uses PlutusV3;')"
-          (fun () ->
-            match Parse_checked.menhir_of_string_detailed ~filename src with
-            | Ok d ->
-                compile_parsed_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
-                  ~detailed:d src (Parse_checked.program_of_detailed d)
-            | Error err ->
-                {
-                  artifacts = None;
-                  diagnostics = [ Parse_checked.diagnostic_of_parse_error err ];
-                }))
-  | Ok Route_canonical_current ->
-      with_no_declared_params
-        ~surface:"the canonical v2 surface has no params line"
-        (fun () ->
-          Canonical_v2.compile_source_with ?requested_optimization ?config ?purpose ~filename ?output_file
-            src))
 
 let compile_source_v2 ?config ?purpose ?filename ?output_file ?params_sidecar
     ?check_policy __p1 =
@@ -1004,99 +715,10 @@ let compile_source_with ?requested_optimization ?config ?purpose ?params_sidecar
 
 (** Static admission check — no backend compile / no UPLC emit.
 
-    Script-argument: structured Menhir [Parse_diag] + Typing + (when applicable)
-    [Script_record.check_with_source]. Non-script: [Canonical_v2.check_source]
-    admit seam (not bare parse→[]). Never scans formatted parse-exception text. *)
+    The locked surface checks with the Ep compiler; every other source
+    refuses with the single located retirement diagnostic. *)
 let compile_source ?config ?purpose ?params_sidecar ?check_policy __p1 =
   compile_source_with ?config ?purpose ?params_sidecar ?check_policy __p1
-
-let diagnostics_of_bridge_error ~(filename : string)
-    (error : Surface_bridge.error) : Diagnostic.t list =
-  match error with
-  | Surface_bridge.Diagnostics diagnostics ->
-      List.map
-        (fun (diagnostic : Surface_ast.diagnostic) ->
-          let notes =
-            match diagnostic.Surface_ast.related with
-            | None -> []
-            | Some span ->
-                let s = span.Surface_ast.start_pos in
-                let e = span.Surface_ast.end_pos in
-                [
-                  Printf.sprintf "related %s:%d:%d-%d:%d" span.Surface_ast.filename
-                    s.line s.column e.line e.column;
-                ]
-          in
-          let p = diagnostic.Surface_ast.primary.Surface_ast.start_pos in
-          let q = diagnostic.Surface_ast.primary.Surface_ast.end_pos in
-          Diagnostic.error ~code:diagnostic.Surface_ast.code
-            ~message:diagnostic.Surface_ast.message
-            ~primary:
-              {
-                Diagnostic.filename =
-                  diagnostic.Surface_ast.primary.Surface_ast.filename;
-                line_start = p.line;
-                line_end = q.line;
-                col_start = p.column;
-                col_end = q.column;
-              }
-            ~notes ~origin:Diagnostic.Typing ~language_id ())
-        diagnostics
-  | Surface_bridge.Parse_error { filename = fn; message } ->
-      (* Prefer not reconstructing spans from obsolete formatted text. *)
-      let file = if String.trim fn = "" then filename else fn in
-      [
-        Diagnostic.error ~code:"PC-PARSE" ~message ~language_id
-          ~origin:Diagnostic.Parser
-          ~primary:
-            {
-              Diagnostic.filename = file;
-              line_start = 1;
-              line_end = 1;
-              col_start = 1;
-              col_end = 2;
-            }
-          ();
-      ]
-
-let script_argument_lowering_check ~filename (src : string) (prog : Ast.program)
-    ~(plutus_primary : Diagnostic.loc) () : Diagnostic.t list =
-  match Lower.lower_program prog with
-  | Error msg ->
-      [
-        Diagnostic.error ~code:"PC-LOWER" ~message:msg ~language_id
-          ~origin:Diagnostic.Lowering ();
-      ]
-  | Ok (Lower.Cps _) -> []
-  | Ok (Lower.Cardano plan) -> (
-      match plan with
-      | Lower.Script_record
-          { purpose; target; redeemer; signer; validity; gated } ->
-          Script_record.check_with_source_located ~purpose ~target ~redeemer
-            ~gated ~signer ~validity ~filename ~output_file:"out.uplc"
-            ~source:src ~plutus_primary ()
-      | _ -> [])
-
-(** Script-record owner's check: Menhir [Parse_diag] + Typing + lowering.
-    Reached only on the [Route_script_record] leg of [select_current_route],
-    so no second token-fold selection here. EP-PASCARD M1: the locked
-    surface checks with the new Ep compiler instead. *)
-let menhir_check_source ~filename src =
-  if Ep_compile.is_locked_surface src then
-    Ep_compile.check_source ~filename src
-  else
-    match Parse_checked.menhir_of_string_detailed ~filename src with
-  | Error err -> [ Parse_checked.diagnostic_of_parse_error err ]
-  | Ok d -> (
-      let typing = Parse_checked.validate_detailed ~filename d in
-      if Diagnostic.has_error typing then typing
-      else
-        typing
-        @ script_argument_lowering_check ~filename src
-            (Parse_checked.program_of_detailed d)
-            ~plutus_primary:
-              (Parse_checked.plutus_primary_of_detailed ~filename d)
-            ())
 
 let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
   match
@@ -1105,33 +727,22 @@ let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
   | Error diag -> [ diag ]
   | Ok (policy, Some message) ->
       [ refusal_diagnostic ~filename policy message ]
-  | Ok _ -> (
-      if looks_like_legacy_surface src then legacy_retire_diagnostics ~filename
-      else
-        match retired_route ~filename src with
-        | Some route -> surface_retire_diagnostics ~filename ~route
-        | None -> (
-          match select_current_route ~filename src with
-          | Error hit -> (nongoal_outcome hit).diagnostics
-          | Ok Route_script_record -> menhir_check_source ~filename src
-          | Ok Route_canonical_current ->
-              Canonical_v2.check_source ~filename src))
+  | Ok _ ->
+      if Ep_compile.is_locked_surface src then
+        Ep_compile.check_source ~filename src
+      else surface_retire_diagnostics ~filename
 
-(** Syntax-only parse result for either supported current family. Private to
-    the product unit: the public facade ([Pascard]) does not re-export it, and
+(** Syntax-only parse result for the one forward surface. Private to the
+    product unit: the public facade ([Pascard]) does not re-export it, and
     the shipped executable binds it locally against this unit's private CMI. *)
 type parsed_current =
-  | Parsed_script_record of Ast.program
-        (** Menhir script-argument program (no typing/lowering ran). *)
-  | Parsed_canonical_current of Canonical_v2.parsed
-        (** Canonical current v2 program (surface + typed). *)
   | Parsed_locked of Ep_syntax.program
         (** Locked-surface program ([Ep_parse], syntax only). *)
 
-(** Parse [src] syntax-only under the same [select_current_route] owner as
-    [check_source] / [compile_source_v2]. The selected owner's parse result
-    or located parse diagnostic is final: no fallback to the other family,
-    and no typing, lowering, or backend compile runs here. *)
+(** Parse [src] syntax-only with the locked owner. A locked source parses
+    with [Ep_parse] (its located parse diagnostic is final — no typing,
+    lowering, or backend compile runs here); every other source refuses
+    with the single located retirement diagnostic. *)
 let parse_source ?(filename = "<input>") (src : string) :
     (parsed_current, Diagnostic.t list) result =
   match
@@ -1140,30 +751,12 @@ let parse_source ?(filename = "<input>") (src : string) :
   | Error diag -> Error [ diag ]
   | Ok (policy, Some message) ->
       Error [ refusal_diagnostic ~filename policy message ]
-  | Ok _ -> (
-  if looks_like_legacy_surface src then
-    Error (legacy_retire_diagnostics ~filename)
-  else
-    match retired_route ~filename src with
-    | Some route -> Error (surface_retire_diagnostics ~filename ~route)
-    | None -> (
-    match select_current_route ~filename src with
-    | Error hit -> Error (nongoal_outcome hit).diagnostics
-    | Ok Route_script_record when Ep_compile.is_locked_surface src ->
-        (* Same dispatch as check/compile: locked sources parse with
-           [Ep_parse], not the Menhir state machine. *)
+  | Ok _ ->
+      if Ep_compile.is_locked_surface src then
         Result.map
           (fun p -> Parsed_locked p)
           (Ep_compile.parse_source ~filename src)
-    | Ok Route_script_record -> (
-        match Parse_checked.menhir_of_string_detailed ~filename src with
-        | Ok d ->
-            Ok (Parsed_script_record (Parse_checked.program_of_detailed d))
-        | Error err -> Error [ Parse_checked.diagnostic_of_parse_error err ])
-    | Ok Route_canonical_current -> (
-        match Canonical_v2.parse ~filename src with
-        | Ok parsed -> Ok (Parsed_canonical_current parsed)
-        | Error err -> Error (diagnostics_of_bridge_error ~filename err))))
+      else Error (surface_retire_diagnostics ~filename)
 
 let check_file (path : string) : Diagnostic.t list =
   match
