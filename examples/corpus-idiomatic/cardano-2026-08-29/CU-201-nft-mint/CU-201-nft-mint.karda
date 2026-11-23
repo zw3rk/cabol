@@ -46,9 +46,10 @@
 / are a RECORDED GAP (lane 90 r20, review r18 B2): the source id
 / #abc123 is the three bytes ab c1 23, which have no locked spelling --
 / quoted strings support only \" and \\ escapes (KARD-E2800), 0x takes
-/ exactly 56 hex (28-byte keys, never a txid), and a short quoted
-/ literal such as "abc123" denotes six ASCII bytes, i.e. different
-/ bytes that accept a different authority. The code below attempts the
+/ exactly 56 hex (28-byte keys, never a txid), and in the input-txid
+/ slot a short quoted literal such as "abc123" refuses located
+/ KARD-E2823 (ADDENDUM 10: only a 64-hex literal decoding to 32 bytes
+/ is accepted). The code below attempts the
 / source bytes as hex escapes ("\xab\xc1\x23") so the unit refuses with
 / the located KARD-E2800 naming exactly what is missing. The source's
 / trace label "NFT2: " rides on the same require message.

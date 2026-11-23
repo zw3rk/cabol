@@ -1855,6 +1855,37 @@ diagnostics.
   and corrects the r19 "switch-conditional registration" count story:
   registration is switch-independent; 100/1693 vs 102/1722 is two unrerun
   output suites (C01 agreement 16 + residual-operation origins 13).
+  **Lane 90 r23 B1/B2/B3 close-out (2026-11-23, review r22 REVISE):** one
+  provenance mechanism (`resolve_origin` through the check env and the
+  shared checked prefix, sound by the r15 B2 unique-internal law;
+  `src/karda/locked_check.ml:171-230,703-730,800-810`) closes every
+  remaining route by which a quoted literal reaches the input-txid slot:
+  the `in` haystack, bound lists, helper arguments, and nested helpers
+  at any depth. A use-site `TString` resolving to terminal `LBytes` is a
+  quoted literal and refuses located `KARD-E2823` unless 64 hex; 64-hex
+  decodes to the same 32 bytes as the direct form (pluc: real txid
+  accepts, other txid and 64-ASCII reject; one `(con bytestring
+  #11..11)` in every artifact). Refusal span is the comparison /
+  membership operator, as in r22. OUnit: width tables for the `in`
+  needle, bound list, helper and nested-helper routes plus 64-hex
+  accept/reject verdicts on all four new routes
+  (`test/karda/test_karda_locked_route.ml`). Docs
+  (`examples/karda/README.md`, `USAGE.md`, register `karda.md`) state the
+  closed rule with the real compiler wording; CU-201's stale "six ASCII
+  bytes" note now states the slot refuses `KARD-E2823`.
+  Open questions (NOT this round, controller ruling needed — each ships
+  today, unchanged from BASE, with a replay probe under
+  `T/l90-karda/review-r22/probes/`):
+  N3a non-quoted 28-byte key against a txid
+  (`x_key_vs_txid.karda`: `ctx`tx[`inputs;`txid] = 0xab..(56 hex)`
+  compiles, exit 0);
+  N3b quoted bytes laundered through a byte view
+  (`x_concat_vs_txid.karda` `bytes[`concat("abc";"123")]`,
+  `x_slice_vs_txid.karda` `bytes[`slice(...)]` against a txid compile,
+  exit 0);
+  N4 the own spent `txOutRef` txid read as raw data
+  (`y_txoutref_field1.karda`: `field[sp`txOutRef; 0] = "abc123"`
+  compiles, exit 0 — not the `tx[`inputs;`txid]` slot of ADDENDUM 10).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

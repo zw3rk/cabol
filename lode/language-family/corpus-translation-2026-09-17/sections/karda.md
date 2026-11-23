@@ -23,7 +23,7 @@ pre-lock spelling to please the route (HARNESS.md §Surface-baseline caveat).
 
 *Historical (lane 90 r19, 2026-11-22): the older plan-shaped route is retired — every non-locked source refuses located `KARD-SURFACE-RETIRED` and writes no artifact; only the locked surface above compiles.*
 
-*Historical (lane 90 r22, ADDENDUM 10, user decision 2026-11-23): the locked input-txid slot (`tx[`inputs;`txid]`) is a strict key slot — only a quoted 64-hex literal (32 bytes) or a declared constant / script parameter of txid type is accepted; any other quoted literal refuses located `KARD-E2823` (`quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters`, e.g. `"abc123"`; `got 0 characters` for `""`; 64 non-hex keeps `got a 64-character string that does not decode`).*
+*Historical (lane 90 r22, ADDENDUM 10, user decision 2026-11-23; closed over every route lane 90 r23 — direct `=`/`<>` in either order, the `in` haystack, bound names, and helper arguments at any nesting depth): the locked input-txid slot (`tx[`inputs;`txid]`) is a strict key slot — only a quoted 64-hex literal (32 bytes) or a declared constant / script parameter of txid type is accepted; any other quoted literal refuses located `KARD-E2823` (`quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters`, e.g. `"abc123"`; `got 0 characters` for `""`; 64 non-hex keeps `got a 64-character string that does not decode`).*
 
 ## Rules
 
