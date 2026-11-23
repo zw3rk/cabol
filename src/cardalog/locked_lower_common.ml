@@ -205,17 +205,25 @@ let true_term (span : Builder.span) = Builder.bool span true
    keeps that equality, so an ordinary later miss still returns every
    row already counted. [with_fail] is the only override: the validity
    endpoint fold points a well-formed miss at the next clause. A
-   malformed closure is an error term and does not take that miss. *)
+   malformed closure is an error term and does not take that miss.
+   A count fold whose leaf never reads the rowkey (the integer counter
+   and the emptiness counter: no identity, no membership test) sets
+   [no_rowkey]: the walks thread the rowkey through untouched instead
+   of consing row identities onto it, and the fold entry needs no
+   rowkey value. A sum fold over a marker leaf takes the same path:
+   the plain cons-list leaf drops the rowkey. *)
 type mode =
   | Bool
   | Fold of {
       acc : C.term;
       value : string;
       fail : C.term;
+      no_rowkey : bool;
     }
   | Count of {
       acc : C.term;
       fail : C.term;
+      no_rowkey : bool;
     }
 
 let fail_term mode (span : Builder.span) =
@@ -233,8 +241,9 @@ let acc_of_mode loc mode =
 let with_acc loc mode acc =
   match mode with
   | Bool -> lower_error loc "cannot lower: fold lowering outside a fold"
-  | Fold { value; _ } -> Ok (Fold { acc; value; fail = acc })
-  | Count _ -> Ok (Count { acc; fail = acc })
+  | Fold { value; no_rowkey; _ } ->
+      Ok (Fold { acc; value; fail = acc; no_rowkey })
+  | Count count -> Ok (Count { count with acc; fail = acc })
 
 let with_fail mode fail =
   match mode with
@@ -2132,6 +2141,18 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
             match resolve_binding bound name with None -> true | Some _ -> false)
         | _ -> false
       in
+      (* F16 (lane 94 r16): a both-free `=` refuses here (r14 behaviour):
+         `ground` fails located (`CLOG-E3103`, naming the unbound side)
+         because neither side has a value yet. The r15 alias arm is gone:
+         aliasing let an aggregate or negation run over a still-unbound
+         variable and then read it back through the alias, assigning two
+         goal orders of one clause different verdicts. Goal order stays
+         declarative at check time (the F15 fixpoint in check_head_range
+         admits `M = N, N = 5` whatever the order); at lowering the body
+         runs left to right, so a both-free `=` needs a caller-bound
+         side, and a free caller refuses located `CLOG-E3103` at the `=`
+         (F17: the r16 positional check at the consumer is deleted; it
+         refused bound callers that main compiles with correct values). *)
       match (is_free left, is_free right) with
       | true, _ -> (
           let* rep, term = ground right in
