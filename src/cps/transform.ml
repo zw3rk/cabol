@@ -11925,7 +11925,16 @@ let transform_procedure ctx proc_div =
           (* Function paragraphs (topological order: callees first):
              re-transform with parameter shadowing, splice pasted
              callees, route exits through the return continuation,
-             resolve nested function markers. *)
+             resolve nested function markers.
+             Lane 86 r23: the entry table is TOTAL (every selected
+             spec, single or cycle member) before any body is built.
+             Topological order still emits callees outermost, but a
+             cycle group's external callees can sort after the group
+             (DFS order depends on the cycle's own edges); resolving
+             the group against a partial table would leave that
+             callee's marker in the dispatch, and the halt guard reads
+             an unresolved marker as may-halt. Singles are unaffected
+             (their markers only name earlier callees). *)
           (* Lane 86 r23: one PERFORM cycle as a single recursive
              function. All members share the union signature; the body
              is one [fix] over the tag dispatch with WORKING-STORAGE
@@ -11936,26 +11945,27 @@ let transform_procedure ctx proc_div =
              target the shared name. Sequential-chunk helpers are bound
              inside the fix (under the alias) so recursive calls inside
              them stay in scope. *)
-          let group_of pname =
-            List.find_opt
-              (fun (g : Transform_perform.scc_group) ->
-                List.mem pname g.gmembers)
-              selection.groups
+          (* Total entry table (see note above): every selected spec's
+             pasted splice, computed once before any body build. *)
+          let all_entries =
+            List.map
+              (fun (spec : Transform_perform.func_spec) ->
+                let raw = List.assoc spec.pname raw_bodies in
+                let splice_body, _ =
+                  Transform_perform.substitute_paragraph_markers
+                    resolved_pasted raw
+                in
+                ({ spec; splice_body } : Transform_perform.func_entry))
+              funcs
           in
-          let built_groups = ref [] in
           let build_group
               (group : Transform_perform.scc_group) tab lams =
             let rep = List.hd group.gspecs in
             let member_entries =
-              List.map
-                (fun (spec : Transform_perform.func_spec) ->
-                  let raw = List.assoc spec.pname raw_bodies in
-                  let splice_body, _ =
-                    Transform_perform.substitute_paragraph_markers
-                      resolved_pasted raw
-                  in
-                  ({ spec; splice_body } : Transform_perform.func_entry))
-                group.gspecs
+              List.filter
+                (fun (e : Transform_perform.func_entry) ->
+                  List.mem e.spec.pname group.gmembers)
+                all_entries
             in
             let fn_ctx =
               { ctx_ext with
@@ -12111,17 +12121,115 @@ let transform_procedure ctx proc_div =
                  ~kname:group.gkname ~results:rep.results lam);
             (member_entries @ tab, (rep, lam) :: lams)
           in
+          (* Lane 86 r23: build order for emission. Without groups this
+             is exactly [funcs] (today's order, byte-identical). With
+             groups, order the condensation (singles + groups)
+             topologically — DFS post-order from first-appearance
+             order — so every item builds after its external callees;
+             a group whose ordinary callee sorts after it (DFS order
+             depends on the cycle's own edges) would otherwise emit
+             outside that callee's binding. *)
+          let build_order =
+            if selection.groups = [] then
+              List.map
+                (fun (s : Transform_perform.func_spec) -> `Single s)
+                funcs
+            else begin
+              let group_of_member
+                  : (string, Transform_perform.scc_group) Hashtbl.t =
+                Hashtbl.create 8
+              in
+              List.iter
+                (fun (g : Transform_perform.scc_group) ->
+                  List.iter
+                    (fun m -> Hashtbl.replace group_of_member m g)
+                    g.gmembers)
+                selection.groups;
+              let items = ref [] in
+              let seen = Hashtbl.create 16 in
+              let note it k =
+                if not (Hashtbl.mem seen k) then (
+                  Hashtbl.replace seen k ();
+                  items := it :: !items)
+              in
+              List.iter
+                (fun (s : Transform_perform.func_spec) ->
+                  match Hashtbl.find_opt group_of_member s.pname with
+                  | Some g -> note (`Group g) ("g:" ^ g.gname)
+                  | None -> note (`Single s) ("s:" ^ s.pname))
+                funcs;
+              let items = List.rev !items in
+              let callees_of_item = function
+                | `Single (s : Transform_perform.func_spec) -> (
+                    match List.assoc_opt s.pname para_stmts with
+                    | Some ss ->
+                        Transform_perform.direct_callees
+                          ctx.paragraph_names ss
+                    | None -> [])
+                | `Group (g : Transform_perform.scc_group) ->
+                    List.concat_map
+                      (fun m ->
+                        match List.assoc_opt m para_stmts with
+                        | Some ss ->
+                            Transform_perform.direct_callees
+                              ctx.paragraph_names ss
+                        | None -> [])
+                      g.gmembers
+              in
+              let item_of_pname n =
+                match Hashtbl.find_opt group_of_member n with
+                | Some g -> Some (`Group g)
+                | None -> (
+                    match
+                      List.find_opt
+                        (fun (s : Transform_perform.func_spec) ->
+                          s.pname = n)
+                        funcs
+                    with
+                    | Some s -> Some (`Single s)
+                    | None -> None)
+              in
+              let visited = Hashtbl.create 16 in
+              let ordered = ref [] in
+              let rec visit (it : [ `Single of Transform_perform.func_spec
+                                   | `Group of Transform_perform.scc_group ]
+                  ) =
+                let k =
+                  match it with
+                  | `Single (s : Transform_perform.func_spec) ->
+                      "s:" ^ s.pname
+                  | `Group (g : Transform_perform.scc_group) ->
+                      "g:" ^ g.gname
+                in
+                if not (Hashtbl.mem visited k) then begin
+                  Hashtbl.replace visited k ();
+                  List.iter
+                    (fun d ->
+                      match item_of_pname d with
+                      | Some dit ->
+                          let dk =
+                            match dit with
+                            | `Single (s : Transform_perform.func_spec) ->
+                                "s:" ^ s.pname
+                            | `Group (g : Transform_perform.scc_group) ->
+                                "g:" ^ g.gname
+                          in
+                          if dk <> k then visit dit
+                      | None -> ())
+                    (List.sort_uniq String.compare
+                       (callees_of_item it));
+                  ordered := it :: !ordered
+                end
+              in
+              List.iter visit items;
+              List.rev !ordered
+            end
+          in
           let func_tab, func_lams =
             List.fold_left
-              (fun (tab, lams)
-                   (spec : Transform_perform.func_spec) ->
-                match group_of spec.pname with
-                | Some group
-                  when not (List.mem group.gname !built_groups) ->
-                    built_groups := group.gname :: !built_groups;
-                    build_group group tab lams
-                | Some _ -> (tab, lams)
-                | None ->
+              (fun (tab, lams) -> function
+                | `Group group -> build_group group tab lams
+                | `Single (spec : Transform_perform.func_spec) ->
                     let stmts = List.assoc spec.pname para_stmts in
                 let fn_ctx =
                   { ctx_ext with
@@ -12279,7 +12387,9 @@ let transform_procedure ctx proc_div =
                     ( entry :: tab,
                       (spec, main_lam)
                       :: List.rev helper_pairs @ lams )))
-              ([], []) funcs
+              ( (if selection.groups = [] then [] else all_entries),
+                [] )
+              build_order
           in
           (* Stage 3: entry with extended loop threading, Phase A
              with the pasted map, Phase B to calls, then one TLet
