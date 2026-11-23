@@ -269,7 +269,9 @@ The warning fires on every R1 shape: bare `ACCEPT`, an unused
 `Cardano.PlutusV3`). It stays silent on everything else: `REJECT`
 (always rejects), `REQUIRE`-guarded bodies (acceptance is conditional
 at source level — even a tautology the optimizer folds away at some
-`-O` level but not at others), R2 (`ANY CONTEXT`), and purposeful
+`-O` level but not at others), partial pure expressions
+(`Divide`/`Mod` over a non-literal divisor — a zero parameter rejects
+at runtime), R2 (`ANY CONTEXT`), and purposeful
 validators (a `SPENDING` purpose with `ACCEPT` lowers the full
 purpose-gated route, not R1).
 

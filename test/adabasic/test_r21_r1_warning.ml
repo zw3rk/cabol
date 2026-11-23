@@ -43,6 +43,12 @@ let r1_reject =
 let r1_require =
   "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nREQUIRE 1 = 1\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
+let r1_div_literal =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nCOMPUTE B AS Integer = 100 / 2\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r1_div_param =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nPARAMETER X AS INTEGER\nCOMPUTE B AS Integer = 100 / X\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
 let r2_accept =
   "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nANY CONTEXT Ctx\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
@@ -134,6 +140,19 @@ let test_reject_silent _ =
 let test_require_silent _ =
   assert_silent ~label:"REQUIRE ACCEPT" ~filename:"r21.abas" r1_require
 
+let test_div_literal_warns _ =
+  (* Total pure binding: still accepts every transaction. *)
+  assert_warns ~label:"literal division" ~filename:"r21.abas" ~line:3
+    ~column:1 r1_div_literal
+
+let test_div_param_silent _ =
+  (* A zero parameter rejects at runtime: conditional, so silent. *)
+  let outcome = compile ~filename:"r21.abas" r1_div_param in
+  (match outcome.Compile.artifacts with
+  | None -> assert_failure "param division body did not compile"
+  | Some _ -> ());
+  assert_silent ~label:"param division" ~filename:"r21.abas" r1_div_param
+
 let test_r2_silent _ =
   assert_silent ~label:"R2 ANY" ~filename:"r21.abas" r2_accept
 
@@ -189,7 +208,12 @@ let required env =
   | Some path -> path
   | None -> assert_failure (env ^ " is not set")
 
-let cli = required "ADABASIC_R21_CLI"
+(* Absolute: cases change the working directory. *)
+let absolute path =
+  if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path
+  else path
+
+let cli = absolute (required "ADABASIC_R21_CLI")
 
 let status_code = function
   | Unix.WEXITED code -> code
@@ -418,6 +442,8 @@ let suite =
          "dotted TARGET warns" >:: test_dotted_target_warns;
          "REJECT silent" >:: test_reject_silent;
          "REQUIRE silent" >:: test_require_silent;
+         "literal division warns" >:: test_div_literal_warns;
+         "param division silent" >:: test_div_param_silent;
          "R2 silent" >:: test_r2_silent;
          "SPENDING silent" >:: test_spending_silent;
          "CERTIFYING silent" >:: test_certifying_silent;

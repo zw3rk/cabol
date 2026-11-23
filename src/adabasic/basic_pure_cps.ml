@@ -29,41 +29,6 @@ module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Runtime = Basic_signer_runtime
 
-(** Lane 99 r21 (ADDENDUM 13(6)): the R1 always-accept warning. R1 is the
-    no-purpose validator whose body reads no ledger context: it compiles
-    here (the pure route) to an argument-ignoring artifact. The warning
-    fires exactly when the source is unconditionally accepting — no
-    [Require] and no [Reject] on any path (through [If] arms and
-    [Select] cases): then every evaluation reaches [Accept] on pure
-    (terminating) values, so the script accepts every transaction. A
-    [Require] makes acceptance conditional at source level (even a
-    tautology the optimizer may fold away at some -O level but not at
-    others), and a [Reject] path never accepts: both stay silent, as do
-    purposeful validators, which never reach this route. *)
-let r1_warning_code = "ABAS-W2406"
-
-let r1_warning_text =
-  "this script accepts every transaction (no purpose declared)"
-
-let rec statement_accept_only (statement : Core.statement) : bool =
-  match statement.Core.node with
-  | Core.Accept -> true
-  | Core.Declare _ | Core.Bind _ | Core.Assign _ -> true
-  | Core.If (_, then_body, else_body) ->
-      List.for_all statement_accept_only then_body
-      && List.for_all statement_accept_only else_body
-  | Core.Select (_, cases, default_body) ->
-      List.for_all
-        (fun (case : Core.case) ->
-          List.for_all statement_accept_only case.Core.body)
-        cases
-      && (match default_body with
-         | None -> true
-         | Some body -> List.for_all statement_accept_only body)
-  | Core.Require _ | Core.Reject _ -> false
-  | Core.For_each _ | Core.Reduce_transaction_outputs _ | Core.With_as _
-  | Core.Match_as _ ->
-      false
 
 type attempt =
   | Not_applicable
@@ -76,8 +41,107 @@ let unlowered span message =
   raise (Unlowered { Syntax.code = "ABAS-E2401"; span; message })
 
 module String_map = Map.Make (String)
-
 let key = String.lowercase_ascii
+
+(** Lane 99 r21 (ADDENDUM 13(6)): the R1 always-accept warning. R1 is the
+    no-purpose validator whose body reads no ledger context: it compiles
+    here (the pure route) to an argument-ignoring artifact. The warning
+    fires exactly when the source is unconditionally accepting — no
+    [Require] and no [Reject] on any path (through [If] arms and
+    [Select] cases), and every bound/tested/scrutinized expression total
+    ([expr_total]): then every evaluation reaches [Accept], so the
+    script accepts every transaction. A [Require] makes acceptance
+    conditional at source level (even a tautology the optimizer may fold
+    away at some -O level but not at others), a [Reject] path never
+    accepts, and a partial pure expression ([Divide]/[Mod] over a
+    non-literal divisor, e.g. a zero parameter) can reject at runtime:
+    all three stay silent, as do purposeful validators, which never
+    reach this route. *)
+let r1_warning_code = "ABAS-W2406"
+
+let r1_warning_text =
+  "this script accepts every transaction (no purpose declared)"
+
+(** Totality of a pure expression: literals, names (parameters and checked
+    locals are values), total operators, and calls to checked (hence
+    non-recursive, ABAS-E2230) FUNCTIONs. [Divide]/[Mod] are total only
+    over a non-zero literal divisor (a literal zero is refused at check,
+    ABAS-E2278; any other divisor can reject at runtime, e.g. a zero
+    parameter). Anything context-reading — and anything unlisted — is
+    conservatively non-total: such a body cannot reach a [Compiled]
+    outcome here anyway (the driver raises [Unlowered] first). *)
+let rec expr_total (functions : Core.expr String_map.t)
+    (in_progress : string list) (e : Core.expr) : bool =
+  match e.Core.node with
+  | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Time _
+  | Core.Keyhash _ | Core.Enum_constructor _ ->
+      true
+  | Core.Name _ -> true
+  | Core.Parenthesized inner -> expr_total functions in_progress inner
+  | Core.Unary (_, inner) -> expr_total functions in_progress inner
+  | Core.Binary (operator, left, right) -> (
+      match operator with
+      | Core.Divide | Core.Mod ->
+          expr_total functions in_progress left
+          && expr_total functions in_progress right
+          &&
+          (match right.Core.node with
+          | Core.Int n -> not (Z.equal n Z.zero)
+          | _ -> false)
+      | _ ->
+          expr_total functions in_progress left
+          && expr_total functions in_progress right)
+  | Core.Call (signature, arguments) ->
+      List.for_all (expr_total functions in_progress) arguments
+      && (if List.mem signature.Core.name in_progress then false
+          else
+            match
+              String_map.find_opt (key signature.Core.name) functions
+            with
+            | None -> false
+            | Some body ->
+                expr_total functions (signature.Core.name :: in_progress)
+                  body)
+  | Core.Field_projection (inner, _) ->
+      expr_total functions in_progress inner
+  | _ -> false
+
+let rec statement_accept_only (functions : Core.expr String_map.t)
+    (in_progress : string list) (statement : Core.statement) : bool =
+  match statement.Core.node with
+  | Core.Accept -> true
+  | Core.Declare _ -> true
+  | Core.Bind (_, value) | Core.Assign (_, value) ->
+      expr_total functions in_progress value
+  | Core.If (test, then_body, else_body) ->
+      expr_total functions in_progress test
+      && List.for_all
+           (statement_accept_only functions in_progress)
+           then_body
+      && List.for_all
+           (statement_accept_only functions in_progress)
+           else_body
+  | Core.Select (scrutinee, cases, default_body) ->
+      expr_total functions in_progress scrutinee
+      && List.for_all
+           (fun (case : Core.case) ->
+             expr_total functions in_progress case.Core.pattern
+             && List.for_all
+                  (statement_accept_only functions in_progress)
+                  case.Core.body)
+           cases
+      &&
+      (match default_body with
+      | None -> true
+      | Some body ->
+          List.for_all
+            (statement_accept_only functions in_progress)
+            body)
+  | Core.Require _ | Core.Reject _ -> false
+  | Core.For_each _ | Core.Reduce_transaction_outputs _ | Core.With_as _
+  | Core.Match_as _ ->
+      false
+
 
 type slot =
   | Unassigned
@@ -751,7 +815,19 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
              trips [Diagnostic.has_error]), at every -O level. Appended
              after the backend's own diagnostics so existing
              first-diagnostic pins keep their target. *)
-          if List.for_all statement_accept_only validator.Core.body then
+          let functions =
+            List.fold_left
+              (fun map (definition : Core.function_definition) ->
+                String_map.add
+                  (key definition.Core.signature.Core.name)
+                  definition.Core.body map)
+              String_map.empty contract.Core.functions
+          in
+          if
+            List.for_all
+              (statement_accept_only functions [])
+              validator.Core.body
+          then
             let warning =
               Diagnostic.warning ~code:r1_warning_code
                 ~message:r1_warning_text
