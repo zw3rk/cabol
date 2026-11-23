@@ -1,3 +1,89 @@
+## 2026-11-24 lane 94 r22 CardaLog review-r20 diagnostics close-out (branch family/cardalog-count-20261114)
+
+- **FIXED (review r20 B1):** dossier 09 §5.3 now states the shipped
+  rule including the never-bound shared-variable exception (each
+  aggregate reads it as local to its inner goal, controller ruling
+  2026-11-24), consistent with USAGE.md and the r18 GAPS row below.
+  Docs-only; no value change.
+- **FIXED (review r20 N1):** when the same call binds the variable
+  through another argument, the call-site refusal stays (each shape
+  breaks a decided rule) but names the true cause, never the
+  caller's later goal. An unbound actual into an `In` position
+  (reviewer probes V6 `p8(W, W)`, C15 `p2(W, V)` into a repeated
+  `p2(K, K)` head) refuses
+  `` `W` enters `p8/2` at In position 1 while unbound; an `In`
+  argument must be bound before the call (bind `W` with a positive
+  goal before the call) ``. A repeated actual into `Out` positions
+  whose callee binds the formal only later (V5 `p6(W, W)`, callee
+  clause `K` grouped by `count/2`, bound later by `K = M`) refuses
+  `` `W` is grouped by `count/2` in `p6/2` here but `p6/2` binds it
+  only later by `=/2`; bind `W` before the aggregate in `p6/2` ``
+  (the clause-level ADDENDUM 11 rule, with a fix that compiles).
+  Stated in USAGE.md; pinned in-tree in
+  `test/cardalog/test_locked_range.ml` (3 refusal cells plus 3
+  compiles-with-the-advised-fix twins at default and -O1).
+- **FIXED (review r20 N3):** no diagnostic prints an internal name.
+  `check_call_order` and the `lower_equal` both-free arm print the
+  source spelling with its span via the lowering scope's source-name
+  table (freshened `_` records `` `_` `` with the call span; inlined
+  body locals record the original variable, span unchanged). C13
+  `r(W) :- p(W), tx_output(W, _)` with `go :- r(_)` refuses
+  `` `_` is grouped by `count/2` in `p/1` here but bound only later
+  by `tx_output/2`; move the binding goal before the call `` at the
+  outer `r(_)` span; V4 `s(W) :- W = V, p(V)` refuses
+  `` cannot lower: `V` is not bound before this goal `` at the `=`
+  span. Pinned in-tree (2 refusal cells plus 2 advised-fix twins at
+  default and -O1).
+- **FIXED (review r20 N4):** the check-time negation message no
+  longer suggests moving a both-free `=` (which still refuses).
+  `go :- not(bad(K)), K = J, tx_output(J, _)` refuses
+  `` `K` is used by negation `not/1` here but the later `=/2` binds
+  nothing (both sides are unbound); bind `K` with a positive goal
+  before the negation `` (a fix that compiles; the reordered twin is
+  pinned). A later `=` against a bound variable or a literal still
+  grounds, so the move advice stays there. Pinned in-tree (refusal
+  cell, advised-fix twin, bound-other-side twin).
+- **RECORDED (review r20 N2, ADDENDUM 13(7)):** since lane 94 r19 a
+  freshened `_` actual is a real variable, so at a
+  `tx_output(_, A)`-shaped position the callee now decodes and
+  width-checks the payment-key field (one extra `unBData`, one
+  `lengthOfByteString`, one 28-byte `equalsInteger` per the
+  reviewer's builtin census). A ledger-impossible 27-byte key at a
+  `_` position therefore rejects where main accepted — covered by
+  the decoding-strictness decision and ADDENDUM 13(7) (no runtime
+  check for ledger-impossible shapes; disclosed, not a defect).
+  Measured fee rise on the idiomatic shape, values identical on all
+  13 reviewer contexts (review `logs/fee-echo.log`,
+  `logs/valcmp-r16.log`; corroborated on this tree: `q2_forward`
+  compiles to 1014 flat bytes at default and 2920 at -O1, exactly
+  the review's HEAD sizes): +0.3..0.8% at default, +0.8..2.7% at
+  -O1 on `tx_output(_, A)` shapes. Listed in the shared
+  `DEBT-FAM1-FINAL-OPTIMISATION-RUN` optimisation track. Scope note:
+  the r19 report's "alpha-equivalent" claim holds for the tracked
+  corpus (only CU-214 moves, same status, token-alpha-equivalent —
+  re-verified this round), not for those 16 probe programs (64
+  cells), whose bytes differ by the extra check; no doc copied the
+  broader claim, so no doc correction was needed.
+- **RECORDED (review r20 N5, pre-existing on both trees):** a valid
+  program is refused by the backend "Unused binding" warning
+  (`CLOG-E3104`), same on main. Reproducer (reviewer probe
+  `X1_srcnames_plain`, confirmed on this tree at default and -O1,
+  exit 1, no artifact):
+  ```prolog
+  :- module(x1, [go/1]).
+  :- use_module(cardano_plutus_v3).
+  :- plutus(v3).
+  :- export_validator(go/1).
+  :- predicate(p/1).
+  :- argument(p/1, 1, payment_key_hash, out).
+  :- determinism(p/1, nondet).
+  p(M) :- tx_output(M, 5), tx_output(M, 6).
+  go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(X1, 7), tx_output(X2, 7), tx_output(X3, 7), p(_).
+  ```
+  refuses `CLOG-E3104 ... backend: warning: [BE-UPLC-STRUCT-W]
+  [pre-opt] Unused binding: clog_psg_152_340198` at `1:1-1:1`
+  (freshened suffix varies). Not this lane (backend warning policy).
+
 ## 2026-11-23 lane 94 r18 CardaLog aggregate goal order ADDENDUM 11 (branch family/cardalog-count-20261114)
 
 - **DECIDED + IMPLEMENTED (user decision 2026-11-23, review r16 N2):**

@@ -4242,6 +4242,25 @@ blocking:
   3212 at -O1 (review r11 measured). Single-field head over a 28-byte
   key still carries the pair_up/merge_pairs/narrow_count sort
   machinery; the future size pass can reconsider single-field heads.
+
+Lane 94 r22 (review r20 N2) entries — decided cause: the r19
+ADDENDUM 13(2) `_` freshening (a `_` actual is a real variable, so a
+`tx_output(_, A)`-shaped position now decodes and width-checks the
+28-byte payment-key field: one extra `unBData`, one
+`lengthOfByteString`, one `equalsInteger`; verdicts identical on all
+13 reviewer contexts). Cause is a decided correctness rule, not the
+ledger-context class, so the rise is listed, not blocking:
+
+- `tx_output(_, A)` probe shapes (16 programs, 64 cells, none in the
+  tracked corpus): fee +0.3..0.8% at default, +0.8..2.7% at -O1
+  (review r20 measured: `T/l94-count/review-r20/logs/fee-echo.log`;
+  corroborated on this tree — `q2_forward` compiles to exactly the
+  review's HEAD sizes, 1014 flat bytes default / 2920 -O1). The
+  tracked corpus is unaffected (only CU-214 moves, renumbering only).
+  A future size pass can drop the key decode when the position is
+  never read (e.g. keep `_` unfolded when the callee formal occurs
+  exactly once and is unread by aggregates/negation, as the reviewer
+  suggests).
 ## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
 
 ### DEBT-NAMECASE-R3-TYPE004-HOMONYM: validation type checker keys data names case-insensitively (open)

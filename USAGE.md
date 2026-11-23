@@ -323,7 +323,13 @@ callee and a later goal in the caller binds it — the refusal is at
 the call, naming the variable and the later binding goal in the
 caller. A bound caller compiles with the per-key value, as does a
 caller whose callee binds the variable itself before reading it (a
-producer-first clause). The same rule fires through intermediate
+producer-first clause with distinct actuals at every sensitive
+position). A call that passes its unbound variable twice, or into a
+repeated callee-head variable, still refuses: the diagnostic then
+names the true cause instead of the caller's later goal — the
+`In`-mode violation for an unbound actual into an `In` position, or
+the callee's own later binder (the clause-level goal-order rule) with
+a fix that compiles. The same rule fires through intermediate
 callers (the binder may live in an outer caller). A variable shared
 with later goals but never bound by any positive goal keeps main's
 behaviour: each aggregate reads it as local to its inner goal.
