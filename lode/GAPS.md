@@ -1,3 +1,55 @@
+## 2026-11-24 lane 94 r24 CardaLog review-r22 diagnostics + FAM-2 key slots (branch family/cardalog-count-20261114)
+
+- **FIXED (review r22 B1):** the in-callee binder, its owner, and the
+  self-alias ride the sensitivity fixpoint through helper chains, so a
+  doubled unbound actual through intermediaries names the true cause
+  instead of the caller's later goal. `go :- r0(W, W),
+  tx_output(W, 5)` over the 10-helper chain refuses
+  `` `W` is grouped by `count/2` in `r0/2` here but `r10/2` binds it
+  only later by `=/2`; bind `W` before the aggregate in `r10/2` ``;
+  `r(W) :- p6(W, W)` with `go :- r(X), tx_output(X, 5)` refuses
+  naming `p6/2`'s `=/2`. Stated in USAGE.md; pinned in-tree in
+  `test/cardalog/test_locked_range.ml` (2 refusal cells plus 2
+  compiles-with-the-advised-fix twins at default and -O1) with
+  pluc-evaluated twin verdicts in
+  `test/cardalog/test_locked_literal_actual.ml` (fix and old-advice
+  follow agree on every context).
+- **FIXED (review r22 N1):** the negation both-free test counts goals
+  between the negation and the `=`: `not(bad(K)), tx_output(J, _),
+  K = J` refuses with the move advice (`` bound only later by `=/2`;
+  move the binding goal before the negation ``), since the `=` grounds
+  once moved; only a `=` whose other side is still unbound at the `=`
+  keeps the binds-nothing text. GAPS wording corrected: a later `=`
+  against a variable bound before the negation still grounds. Pinned
+  in-tree (refusal cell plus compiles-with-the-move twin).
+- **FIXED (review r22 N2):** a late-binding refusal over a
+  wildcard-derived actual is reported at the inner call where the
+  order must change, naming the callee formal: `r(W) :- p(W),
+  tx_output(W, _)` with `go :- r(_)` refuses
+  `` `K` is grouped by `count/2` in `p/1` here but bound only later
+  by `tx_output/2`; move the binding goal before the call `` at the
+  `p(W)` span — never at the outer `r(_)` call and never with an
+  internal name. Stated in USAGE.md; pinned in-tree (refusal cell
+  plus advised-fix twin). The r22 row below records the previous
+  outer-span/`_` spelling.
+- **FIXED (review r22 N4, ADDENDUM 12(1), FAM-2):** a
+  compile-time-known value joining a payment-key position must be
+  exactly `pkh('<56 hex>')` (28 bytes); anything else refuses at
+  check time with a located error naming the literal's position, the
+  key sink, and the widths. Undeclared heads/facts carrying
+  `pkh('<54 hex>')`, `pkh('')`, `"abc"`, `"<56 hex>"`, integers and
+  free atoms, call-arg literals at undeclared positions, and
+  `=`-joined literals (e.g. `h(K) :- K = "abc"`) joined through
+  helpers to `tx_output/2` owner (and the other key positions) move
+  from compiling a never-matching check to `CLOG-E3011` (free atoms:
+  `CLOG-E3012`). Ledger reads, declared key positions/params, valid
+  `pkh('<56 hex>')` heads, and non-key literals (amounts) keep
+  compiling with identical values. Pinned in-tree in
+  `test/cardalog/test_locked_literal_actual.ml` (11 refusal cells
+  with exact spans plus compiling twins at default and -O1). Tracked
+  sources that relied on a wrong-width key literal move to a located
+  refusal (see the round's sweep table in the lane report).
+
 ## 2026-11-24 lane 94 r22 CardaLog review-r20 diagnostics close-out (branch family/cardalog-count-20261114)
 
 - **FIXED (review r20 B1):** dossier 09 §5.3 now states the shipped
@@ -40,9 +92,11 @@
   `` `K` is used by negation `not/1` here but the later `=/2` binds
   nothing (both sides are unbound); bind `K` with a positive goal
   before the negation `` (a fix that compiles; the reordered twin is
-  pinned). A later `=` against a bound variable or a literal still
-  grounds, so the move advice stays there. Pinned in-tree (refusal
-  cell, advised-fix twin, bound-other-side twin).
+  pinned). A later `=` against a variable bound before the negation
+  still grounds, so the move advice stays there (corrected lane 94
+  r24: the test counts goals between the negation and the `=`).
+  Pinned in-tree (refusal cell, advised-fix twin, bound-other-side
+  twin).
 - **RECORDED (review r20 N2, ADDENDUM 13(7)):** since lane 94 r19 a
   freshened `_` actual is a real variable, so at a
   `tx_output(_, A)`-shaped position the callee now decodes and

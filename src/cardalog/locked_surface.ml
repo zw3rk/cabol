@@ -2091,6 +2091,336 @@ let check_facts (st : check_state) : (unit, locked_error) result =
         clauses)
     st.defined (Ok ())
 
+(* {2 Key-slot literal check (ADDENDUM 12(1), FAM-2)} *)
+
+(* Lane 94 r24 (review r22 N4): a compile-time-known value reaching a
+   payment-key position must be exactly `pkh('<56 hex>')` (28 bytes);
+   anything else compiles a check that can never match (a dead check,
+   ADDENDUM 12(1)). Declared and imported key positions already refuse
+   bad literals at the call walk (`CLOG-E3011`/`CLOG-E3012`); what
+   slips through is literals in undeclared heads and facts, call-arg
+   literals at undeclared positions, and literals joined through
+   variables. This pass unions the positions each clause-local
+   variable touches — head slots, call slots of user-defined
+   predicates, `=`-linked variables — with the known key positions
+   (payment_key_hash-typed imported/declared arguments), and refuses
+   the first bad literal in the key set with a located error naming
+   the literal's position, the key sink, and the widths. Runtime
+   values (ledger reads, variables, declared key params) stay as they
+   are: only ground literals attached to the key set refuse. The
+   analysis is flow-insensitive across call sites sharing one slot (a
+   may-analysis); non-key positions (amounts, datum fields) never
+   seed, so ordinary literals there keep compiling. Non-pkh compounds
+   destructure (their variables join, the compound itself is not a
+   key literal claim), so only their variables are tracked. *)
+let check_key_slots (st : check_state) : (unit, locked_error) result =
+  let open Syntax in
+  let is_key_ltyp typ = ltyp_equal typ (named "payment_key_hash") in
+  let pkh_ok value = String.length value = 56 && is_hex_string value in
+  (* Union-find over slot ids; id 0 is the key sink. *)
+  let parent : (int, int) Hashtbl.t = Hashtbl.create 64 in
+  let rec find id =
+    match Hashtbl.find_opt parent id with
+    | None -> id
+    | Some next when next = id -> id
+    | Some next ->
+        let root = find next in
+        Hashtbl.replace parent id root;
+        root
+  in
+  let union left right =
+    let left_root = find left and right_root = find right in
+    if left_root <> right_root then Hashtbl.replace parent left_root right_root
+  in
+  let key_node = 0 in
+  let slot_ids : (string * int * int, int) Hashtbl.t = Hashtbl.create 64 in
+  let slot_names : (int, string * int * int) Hashtbl.t = Hashtbl.create 64 in
+  let next_id = ref 1 in
+  let fresh_node () =
+    let id = !next_id in
+    incr next_id;
+    id
+  in
+  let slot_id key =
+    match Hashtbl.find_opt slot_ids key with
+    | Some id -> id
+    | None ->
+        let id = fresh_node () in
+        Hashtbl.add slot_ids key id;
+        Hashtbl.add slot_names id key;
+        id
+  in
+  (* Key-seed descriptions: the sinks the set joins, e.g.
+     "`tx_output/2` position 1". Resolution picks the
+     lexicographically first seed in the key set, so the choice is
+     independent of hash-table iteration order. *)
+  let seeds : (int * string) list ref = ref [] in
+  let mark_key node description =
+    union node key_node;
+    seeds := (node, description) :: !seeds
+  in
+  let sink_description () =
+    let key_root = find key_node in
+    let candidates =
+      List.filter_map
+        (fun (node, description) ->
+          if find node = key_root then Some description else None)
+        !seeds
+    in
+    match List.sort String.compare candidates with
+    | first :: _ -> first
+    | [] -> "a payment-key position"
+  in
+  (* Literal attachments: node, description, span, is-atom. *)
+  let attachments : (int * string * span * bool) list ref = ref [] in
+  let attach node description span is_atom =
+    attachments := (node, description, span, is_atom) :: !attachments
+  in
+  (* [None] for a valid `pkh('<56 hex>')`; otherwise the description
+     for the diagnostic plus whether it is a free atom (`CLOG-E3012`
+     family) or another bad value (`CLOG-E3011`). *)
+  let literal_problem (term : term located) : (string * bool) option =
+    match term.node with
+    | Compound { name; arguments = [ inner ]; _ } when String.equal name.node "pkh" -> (
+        match inner.node with
+        | Atom value when pkh_ok value -> None
+        | Atom value ->
+            let width =
+              if String.length value mod 2 = 0 && is_hex_string value then
+                Printf.sprintf "%d hex characters (%d bytes)"
+                  (String.length value) (String.length value / 2)
+              else
+                Printf.sprintf "%d characters (not even hexadecimal)"
+                  (String.length value)
+            in
+            Some (Printf.sprintf "pkh('%s') (%s)" value width, false)
+        | _ ->
+            Some
+              ( "pkh/1 with a non-atom argument (a key literal is pkh('<56 hex>)')",
+                false ))
+    | Integer_literal value ->
+        Some (Printf.sprintf "integer %s (not a 28-byte key)" (Z.to_string value), false)
+    | String_literal value ->
+        let shown =
+          if String.length value > 40 then String.sub value 0 40 ^ "..." else value
+        in
+        Some
+          ( Printf.sprintf "string \"%s\" (%d bytes, not a pkh/1 key literal)" shown
+              (String.length value),
+            false )
+    | Atom value -> Some (Printf.sprintf "free atom `%s`" value, true)
+    | _ -> None
+  in
+  (* Per-clause variable places: every node the variable touches. *)
+  let places : (string, int list) Hashtbl.t = Hashtbl.create 16 in
+  let add_place var node =
+    if not (String.equal var "_") then
+      let prev = Hashtbl.find_opt places var |> Option.value ~default:[] in
+      Hashtbl.replace places var (node :: prev)
+  in
+  (* Declared/imported payment-key positions of a call, when the
+     callee resolves to a signature (`None` for user-defined,
+     params, and unknown names). *)
+  let signature_key_positions name arity : bool list option =
+    match imported_signature st name with
+    | Some signature ->
+        if List.length signature.sargs <> arity then None
+        else Some (List.map (fun (typ, _) -> is_key_ltyp typ) signature.sargs)
+    | None -> (
+        match IndicatorMap.find_opt (name, arity) st.declarations with
+        | Some declaration ->
+            let d_args = Array.to_list declaration.d_args in
+            if List.length d_args <> arity then None
+            else
+              Some
+                (List.map
+                   (function
+                     | Some (typ, _, _) -> is_key_ltyp typ
+                     | None -> false)
+                   d_args)
+        | None -> None)
+  in
+  let is_defined name arity = Hashtbl.mem st.defined (name, arity) in
+  let is_param name arity = Hashtbl.mem st.params (name, arity) in
+  (* Variables inside a non-pkh compound still flow (destructuring);
+     the compound itself carries no key-literal claim. *)
+  let rec collect_compound_vars node (term : term located) =
+    match term.node with
+    | Variable var -> add_place var node
+    | Compound { arguments; _ } -> List.iter (collect_compound_vars node) arguments
+    | _ -> ()
+  in
+  let process_defined_arg pred arity position (argument : term located) =
+    let node = slot_id (pred, arity, position) in
+    match argument.node with
+    | Variable var -> add_place var node
+    | Compound { name; _ } when not (String.equal name.node "pkh") ->
+        collect_compound_vars node argument
+    | _ -> (
+        (match literal_problem argument with
+        | None -> ()
+        | Some (description, is_atom) -> attach node description argument.span is_atom);
+        collect_compound_vars node argument)
+  in
+  let process_call_args pred arity (args : term located list) =
+    match signature_key_positions pred arity with
+    | Some keys -> (
+        match List.combine args keys with
+        | combined ->
+            List.iteri
+              (fun position (argument, is_key) ->
+                match (argument.node, is_key) with
+                | Variable var, true ->
+                    add_place var key_node;
+                    mark_key key_node
+                      (Printf.sprintf "`%s/%d` position %d" pred arity (position + 1))
+                | _ -> ())
+              combined
+        | exception Invalid_argument _ -> ())
+    | None ->
+        if is_param pred arity then ()
+        else if is_defined pred arity then
+          List.iteri (process_defined_arg pred arity) args
+        else ()
+  in
+  (* One goal: calls join their arguments, `=` joins/unifies its
+     sides, aggregates and negations join their inner calls.
+     Comparisons bind nothing and move no values. *)
+  let process_goal = function
+    | G_call atom -> process_call_args atom.node.predicate.node (List.length atom.node.arguments) atom.node.arguments
+    | G_equal { left; right; _ } -> (
+        (* A per-goal bridge node: the two sides share one value in
+           this clause only. A literal side attaches to the bridge,
+           so it is refused exactly when the variable side joins a
+           key position. *)
+        match (left.node, right.node) with
+        | Variable left_var, Variable right_var
+          when (not (String.equal left_var "_"))
+               && not (String.equal right_var "_") ->
+            let node = fresh_node () in
+            add_place left_var node;
+            add_place right_var node
+        | Variable var, _ when not (String.equal var "_") -> (
+            let node = fresh_node () in
+            add_place var node;
+            match literal_problem right with
+            | None -> ()
+            | Some (description, is_atom) ->
+                attach node description right.span is_atom)
+        | _, Variable var when not (String.equal var "_") -> (
+            let node = fresh_node () in
+            add_place var node;
+            match literal_problem left with
+            | None -> ()
+            | Some (description, is_atom) ->
+                attach node description left.span is_atom)
+        | _ -> ())
+    | G_aggregate aggregate ->
+        process_call_args aggregate.inner.node.predicate.node
+          (List.length aggregate.inner.node.arguments)
+          aggregate.inner.node.arguments
+    | G_not negation ->
+        process_call_args negation.inner.node.predicate.node
+          (List.length negation.inner.node.arguments)
+          negation.inner.node.arguments
+    | G_compare _ -> ()
+  in
+  (* One clause: head arguments join their slots (literals attach),
+     body goals join through shared variables. The entry head is the
+     script context, not a key claim, so only entry bodies are
+     walked. *)
+  let process_clause is_entry pred arity (clause : locked_clause) =
+    Hashtbl.clear places;
+    (if not is_entry then
+       List.iteri
+         (fun position argument ->
+           let node = slot_id (pred, arity, position) in
+           (match argument.node with
+           | Variable var -> add_place var node
+           | Compound { name; _ } when not (String.equal name.node "pkh") ->
+               collect_compound_vars node argument
+           | _ -> (
+               (match literal_problem argument with
+               | None -> ()
+               | Some (description, is_atom) ->
+                   attach node description argument.span is_atom);
+               collect_compound_vars node argument));
+           (* A variable at a declared key head position holds a key. *)
+           (match argument.node with
+           | Variable var when not (String.equal var "_") -> (
+               match signature_key_positions pred arity with
+               | Some keys -> (
+                   match List.nth_opt keys position with
+                   | Some true ->
+                       add_place var key_node;
+                       mark_key key_node
+                         (Printf.sprintf "`%s/%d` head position %d" pred arity
+                            (position + 1))
+                   | _ -> ())
+               | None -> ())
+           | _ -> ()))
+         clause.head.node.arguments);
+    List.iter process_goal clause.body;
+    (* Union every place each variable touches. *)
+    Hashtbl.iter
+      (fun _ nodes ->
+        match nodes with
+        | [] | [ _ ] -> ()
+        | first :: rest -> List.iter (union first) rest)
+      places
+  in
+  let entry_name, entry_arity =
+    match st.entry with
+    | Some entry -> (entry.iname, entry.iarity)
+    | None -> ("", -1)
+  in
+  Hashtbl.iter
+    (fun (pred, arity) clauses ->
+      let is_entry = String.equal pred entry_name && arity = entry_arity in
+      List.iter (process_clause is_entry pred arity) clauses)
+    st.defined;
+  (* The first bad literal in the key set, in source order. *)
+  let keyed =
+    List.filter_map
+      (fun (node, description, span, is_atom) ->
+        if find node = find key_node then Some (description, span, is_atom, node)
+        else None)
+      !attachments
+  in
+  let compare_span (_, left_span, _, _) (_, right_span, _, _) =
+    compare
+      (left_span.start_pos.line, left_span.start_pos.column)
+      (right_span.start_pos.line, right_span.start_pos.column)
+  in
+  let ordered = List.sort compare_span keyed in
+  match ordered with
+  | [] -> Ok ()
+  | (description, span, is_atom, node) :: _ -> (
+      let slot_text =
+        match Hashtbl.find_opt slot_names node with
+        | Some (pred, arity, position) ->
+            Printf.sprintf "`%s/%d` position %d" pred arity (position + 1)
+        | None -> "The joined value"
+      in
+      let sink = sink_description () in
+      match is_atom with
+      | true ->
+          Error
+            (err "CLOG-E3012" span
+               (Printf.sprintf
+                  "%s joins payment-key position %s but carries %s: a key \
+                   position takes only pkh('<56 hex>') or a declared key \
+                   variable (FAM-2/LD-D4)"
+                  slot_text sink description))
+      | false ->
+          Error
+            (err "CLOG-E3011" span
+               (Printf.sprintf
+                  "%s joins payment-key position %s but carries %s: a payment-key \
+                   position takes only pkh('<56 hex>') (exactly 56 hexadecimal \
+                   characters, 28 bytes; FAM-2/LD-D4)"
+                  slot_text sink description)))
+
 (* {2 Directives} *)
 
 let check_directives (st : check_state) (program : module_program) :
@@ -3221,6 +3551,7 @@ let check ~filename (source : string) :
         let* () = check_determinism_overlap st in
         let* () = check_no_empty_called st in
         let* () = check_facts st in
+        let* () = check_key_slots st in
         let entry_clauses =
           match Hashtbl.find_opt st.defined (entry.iname, entry.iarity) with
           | Some clauses -> List.length clauses

@@ -263,10 +263,34 @@ let expect_call_callee_binder_refusal ~line ~col ~end_col ~var ~agg ~callee
         (contains text
            ("bind `" ^ var ^ "` before the " ^ tail ^ " in `" ^ callee ^ "`")))
 
-(* Lane 94 r22 (review r20 N3): a call-site refusal over a freshened
-   wildcard prints the source spelling `` `_` `` with its span, never
-   an internal `_llwild_N` name. *)
-let expect_call_wild_refusal ~line ~col ~end_col ~agg ~binder source =
+(* Lane 94 r24 (review r22 B1): the propagated in-callee-binder text:
+   through a helper chain the variable is still bound through itself,
+   so the diagnostic names the owner predicate holding the later
+   binder (`owner`), not the called predicate (`callee`) and not the
+   caller's later goal. *)
+let expect_call_owner_binder_refusal ~line ~col ~end_col ~var ~agg ~callee
+    ~owner ~binder ~tail source =
+  expect_call_true_cause_refusal ~line ~col ~end_col ~var ~callee source
+    (fun level text ->
+      assert_bool
+        (Printf.sprintf "%s names consumer: %s" level text)
+        (contains text ("`" ^ agg ^ "`"));
+      assert_bool
+        (Printf.sprintf "%s names owner binder: %s" level text)
+        (contains
+           text
+             ("`" ^ owner ^ "` binds it only later by `" ^ binder ^ "`"));
+      assert_bool
+        (Printf.sprintf "%s advises owner-side fix: %s" level text)
+        (contains text
+           ("bind `" ^ var ^ "` before the " ^ tail ^ " in `" ^ owner ^ "`")))
+
+(* Lane 94 r24 (review r22 N2): a call-site refusal over a
+   wildcard-derived actual prints the callee formal at the reporting
+   goal span (the position where the user acts: the inner call whose
+   order must change), never an internal `_llwild_N` name and never
+   the outer call span. *)
+let expect_call_wild_refusal ~line ~col ~end_col ~var ~agg ~binder source =
   List.iter
     (fun (level, opt) ->
       let out =
@@ -284,8 +308,11 @@ let expect_call_wild_refusal ~line ~col ~end_col ~agg ~binder source =
           assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
           let text = error.LL.message in
           assert_bool
-            (Printf.sprintf "%s prints wildcard spelling: %s" level text)
-            (contains text "`_`");
+            (Printf.sprintf "%s names callee formal: %s" level text)
+            (contains text ("`" ^ var ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s prints no wildcard spelling: %s" level text)
+            (not (contains text "`_`"));
           assert_bool
             (Printf.sprintf "%s prints no internal name: %s" level text)
             (not (contains text "_ll"));
@@ -1448,12 +1475,111 @@ r(W) :- tx_output(V, _), tx_output(W, _), p2(W, V).
 |}
     ^ go_count "r(W)")
 
-(* Lane 94 r22 (review r20 N3, C13 shape): a call-site refusal over a
-   freshened wildcard prints the source spelling `` `_` `` with the
-   outer call span, never an internal `_llwild_N` name. *)
-let test_wild_call_refusal_names_wildcard _ =
-  expect_call_wild_refusal ~line:23 ~col:5 ~end_col:9 ~agg:"count/2"
-    ~binder:"tx_output/2"
+(* Lane 94 r24 (review r22 B1, 10-helper chain): a doubled unbound
+   actual through a chain of intermediaries still binds through
+   itself, so the outer call names the owner predicate holding the
+   later binder (`r10/2`'s `=/2`), never the caller's later
+   `tx_output/2`. *)
+let test_chain_owner_binder_refused _ =
+  expect_call_owner_binder_refusal ~line:22 ~col:5 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~callee:"r0/2" ~owner:"r10/2" ~binder:"=/2"
+    ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+q(P, A) :- tx_output(P, A).
+r0(K, M) :- r1(K, M).
+r1(K, M) :- r2(K, M).
+r2(K, M) :- r3(K, M).
+r3(K, M) :- r4(K, M).
+r4(K, M) :- r5(K, M).
+r5(K, M) :- r6(K, M).
+r6(K, M) :- r7(K, M).
+r7(K, M) :- r8(K, M).
+r8(K, M) :- r9(K, M).
+r9(K, M) :- r10(K, M).
+r10(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.
+|}
+    ^ go_count "r0(W, W), tx_output(W, 5)")
+
+(* The chain fix the diagnostic advises (bind the grouping variable
+   before the aggregate in the owner) keeps compiling. *)
+let test_chain_owner_binder_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+q(P, A) :- tx_output(P, A).
+r0(K, M) :- r1(K, M).
+r1(K, M) :- r2(K, M).
+r2(K, M) :- r3(K, M).
+r3(K, M) :- r4(K, M).
+r4(K, M) :- r5(K, M).
+r5(K, M) :- r6(K, M).
+r6(K, M) :- r7(K, M).
+r7(K, M) :- r8(K, M).
+r8(K, M) :- r9(K, M).
+r9(K, M) :- r10(K, M).
+r10(K, M) :- tx_output(M, _), K = M, count(q(K, _), N), N >= 2.
+|}
+    ^ go_count "r0(W, W), tx_output(W, 5)")
+
+(* Lane 94 r24 (review r22 B1, N1f outer shape): the doubled actual
+   lives one level down (`r(W) :- p6(W, W)`), so the outer call
+   `r(X)` names `p6/2`'s `=/2` instead of the caller's later
+   `tx_output/2`. *)
+let test_chain_outer_alias_owner_refused _ =
+  expect_call_owner_binder_refusal ~line:24 ~col:5 ~end_col:9 ~var:"X"
+    ~agg:"count/2" ~callee:"r/1" ~owner:"p6/2" ~binder:"=/2"
+    ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p6/2).
+:- argument(p6/2, 1, payment_key_hash, out).
+:- argument(p6/2, 2, payment_key_hash, out).
+:- determinism(p6/2, nondet).
+p6(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p6(W, W).
+|}
+    ^ go_count "r(X), tx_output(X, 5)")
+
+(* The outer fix the diagnostic advises (bind before the aggregate in
+   the owner) keeps compiling. *)
+let test_chain_outer_alias_owner_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p6/2).
+:- argument(p6/2, 1, payment_key_hash, out).
+:- argument(p6/2, 2, payment_key_hash, out).
+:- determinism(p6/2, nondet).
+p6(K, M) :- tx_output(M, _), K = M, count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p6(W, W).
+|}
+    ^ go_count "r(X), tx_output(X, 5)")
+
+(* Lane 94 r24 (review r22 N2, C13 shape): a call-site refusal over a
+   wildcard-derived actual prints the callee formal (`K`, the variable
+   the aggregate reads) at the inner call span (`p(W)` in `r/1`, where
+   the binding goal must move), never an internal `_llwild_N` name
+   and never the outer `r(_)` call span. *)
+let test_wild_call_refusal_names_formal _ =
+  expect_call_wild_refusal ~line:20 ~col:9 ~end_col:13 ~var:"K"
+    ~agg:"count/2" ~binder:"tx_output/2"
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -1605,6 +1731,50 @@ bad(P) :- tx_output(P, 5).
 |}
     ^ go_count "tx_output(J, _), not(bad(K)), K = J")
 
+(* Lane 94 r24 (review r22 N1): the other side of the later `=` may
+   become bound between the negation and the `=` (`J` is bound by the
+   `tx_output` in between), so the `=` grounds when moved and the
+   binds-nothing text must not fire — only the move advice stays. *)
+let test_neg_later_eq_bound_between_moves _ =
+  let error =
+    check_refusal
+      (skeleton "go/1"
+      ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+      ^ go_count "not(bad(K)), tx_output(J, _), K = J")
+  in
+  assert_equal ~msg:"refusal code" "CLOG-E3103" error.LC.code;
+  let text = LS.format_error error in
+  assert_bool
+    (Printf.sprintf "names variable K: %s" text)
+    (contains text "`K`");
+  assert_bool
+    (Printf.sprintf "names =/2: %s" text)
+    (contains text "`=/2`");
+  assert_bool
+    (Printf.sprintf "no binds-nothing text: %s" text)
+    (not (contains text "binds nothing"));
+  assert_bool
+    (Printf.sprintf "advises the move: %s" text)
+    (contains text "move the binding goal before the negation")
+
+(* The between-fix the diagnostic advises (move the grounding `=`
+   before the negation) keeps compiling. *)
+let test_neg_later_eq_bound_between_fixed_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "tx_output(J, _), K = J, not(bad(K))")
+
 (* Lane 94 r20 (review r18 N1): a negation over a variable bound only
    by a later goal refuses at check time with the ADDENDUM 11 text
    naming the later binding goal and the fix. *)
@@ -1722,14 +1892,24 @@ let suite =
       "repeat actual in fixed ok" >:: test_repeat_actual_in_fixed_ok;
       "repeat head in refused" >:: test_repeat_head_in_refused;
       "repeat head in fixed ok" >:: test_repeat_head_in_fixed_ok;
-      "wild call refusal names wildcard"
-        >:: test_wild_call_refusal_names_wildcard;
+      "wild call refusal names formal"
+        >:: test_wild_call_refusal_names_formal;
       "wild call refusal fixed ok" >:: test_wild_call_refusal_fixed_ok;
       "equal body local names source" >:: test_equal_body_local_names_source;
       "equal body local fixed ok" >:: test_equal_body_local_fixed_ok;
       "neg bothfree eq binds nothing" >:: test_neg_bothfree_eq_binds_nothing;
       "neg bothfree eq fixed ok" >:: test_neg_bothfree_eq_fixed_ok;
       "neg later eq bound moves" >:: test_neg_later_eq_bound_moves;
+      "neg later eq bound between moves"
+        >:: test_neg_later_eq_bound_between_moves;
+      "neg later eq bound between fixed ok"
+        >:: test_neg_later_eq_bound_between_fixed_ok;
+      "chain owner binder refused" >:: test_chain_owner_binder_refused;
+      "chain owner binder fixed ok" >:: test_chain_owner_binder_fixed_ok;
+      "chain outer alias owner refused"
+        >:: test_chain_outer_alias_owner_refused;
+      "chain outer alias owner fixed ok"
+        >:: test_chain_outer_alias_owner_fixed_ok;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;

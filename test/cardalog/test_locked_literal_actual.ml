@@ -103,6 +103,112 @@ let src_atom_eq =
   ^ "p(M, N) :- M = K, K = someatom, count(q(K, _), N), tx_output(K, _).\n"
   ^ go_bound
 
+(* Lane 94 r24 (review r22 B1/N2): the advised-fix twins. Each one
+   compiles at default and -O1 and evaluates to the same oracle
+   verdicts as the old-advice follow twin (per-key counting with a
+   5-amount output: [count_matrix]). *)
+let w54 = String.make 54 'a'
+
+let chain_clauses fixed =
+  "r0(K, M) :- r1(K, M).\n\
+   r1(K, M) :- r2(K, M).\n\
+   r2(K, M) :- r3(K, M).\n\
+   r3(K, M) :- r4(K, M).\n\
+   r4(K, M) :- r5(K, M).\n\
+   r5(K, M) :- r6(K, M).\n\
+   r6(K, M) :- r7(K, M).\n\
+   r7(K, M) :- r8(K, M).\n\
+   r8(K, M) :- r9(K, M).\n\
+   r9(K, M) :- r10(K, M).\n"
+  ^ (if fixed then "r10(K, M) :- tx_output(M, _), K = M, count(q(K, _), N), N >= 2.\n"
+     else "r10(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.\n")
+
+let go_chain late_first =
+  "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+  \    "
+  ^ (if late_first then "tx_output(W, 5), r0(W, W).\n" else "r0(W, W), tx_output(W, 5).\n")
+
+let src_chain_fix = ":- module(l94_chain_fix, [go/1]).\n" ^ head ^ chain_clauses true ^ go_chain false
+let src_chain_follow = ":- module(l94_chain_follow, [go/1]).\n" ^ head ^ chain_clauses false ^ go_chain true
+
+let src_outer_fix =
+  ":- module(l94_outer_fix, [go/1]).\n" ^ head ^ pdecl_out
+  ^ "p6(K, M) :- tx_output(M, _), K = M, count(q(K, _), N), N >= 2.\n\
+     r(W) :- p6(W, W).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    r(X), tx_output(X, 5).\n"
+
+let src_outer_follow =
+  ":- module(l94_outer_follow, [go/1]).\n" ^ head ^ pdecl_out
+  ^ "p6(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.\n\
+     r(W) :- p6(W, W).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    tx_output(X, 5), r(X).\n"
+
+let src_c13_fix =
+  ":- module(l94_c13_fix, [go/1]).\n" ^ head
+  ^ ":- predicate(p/1).\n\
+     :- argument(p/1, 1, payment_key_hash, in).\n\
+     :- determinism(p/1, semidet).\n\
+     p(K) :- count(q(K, _), N), N >= 2.\n\
+     :- predicate(r/1).\n\
+     :- argument(r/1, 1, payment_key_hash, out).\n\
+     :- determinism(r/1, nondet).\n\
+     r(W) :- tx_output(W, _), p(W).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    r(_).\n"
+
+(* Lane 94 r24 (review r22 N4, ADDENDUM 12(1), FAM-2): undeclared heads
+   and facts carrying a compile-time-known value joined to a key
+   position refuse; only exactly pkh('<56 hex>') inhabits a key
+   position. Each cell pins the code, the position/width fragment,
+   and the exact span at default and -O1. *)
+let ks_head lit =
+  ":- module(l94_ks, [go/1]).\n" ^ head ^ "h(" ^ lit ^ ") :- tx_output(_, _).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    h(K), tx_output(K, 5).\n"
+
+let ks_fact lit =
+  ":- module(l94_ks, [go/1]).\n" ^ head ^ "h(" ^ lit ^ ").\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    h(K), tx_output(K, _).\n"
+
+let src_ks_head_pkh54 = ks_head ("pkh('" ^ w54 ^ "')")
+let src_ks_head_empty = ks_head "pkh('')"
+let src_ks_head_str = ks_head "\"abc\""
+let src_ks_head_dqhex = ks_head ("\"" ^ aa ^ "\"")
+let src_ks_head_atom = ks_head "someatom"
+let src_ks_head_int = ks_head "5"
+let src_ks_fact_str = ks_fact "\"abc\""
+let src_ks_fact_dqhex = ks_fact ("\"" ^ aa ^ "\"")
+
+let src_ks_disj =
+  ":- module(l94_ks, [go/1]).\n" ^ head ^ "h(pkh('" ^ w54
+  ^ "')) :- tx_output(_, _).\n\
+     h(pkh('"
+  ^ aa
+  ^ "')) :- tx_output(_, _).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    h(K), tx_output(K, 5).\n"
+
+let src_ks_call_str =
+  ":- module(l94_ks, [go/1]).\n" ^ head ^ "h(A) :- tx_output(A, _).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    h(\"abc\").\n"
+
+let src_ks_eqjoin =
+  ":- module(l94_ks, [go/1]).\n" ^ head ^ "h(K) :- K = \"abc\", tx_output(_, _).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    h(J), tx_output(J, 5).\n"
+
+(* Compiling twins: a valid 56-hex key head and a non-key integer
+   head keep compiling at both levels. *)
+let src_ks_good = ks_head ("pkh('" ^ aa ^ "')")
+let src_ks_nonkey =
+  ":- module(l94_ks, [go/1]).\n" ^ head ^ "h(5) :- tx_output(_, _).\n"
+  ^ "go(script_context(Tx, R, spending_script(_Ref, _Datum))) :-\n\
+    \    h(K), tx_output(_, K).\n"
+
 let src_tuple_actual =
   ":- module(l94_lit_tuple_actual, [go/1]).\n" ^ head ^ pdecl_out
   ^ "p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).\n"
@@ -310,9 +416,13 @@ let test_sum_fwd _ = run_matrix_raw "lit-sum-fwd" src_sum_fwd sum_matrix
 let test_count_rev _ = run_matrix_raw "lit-count-rev" src_count_rev count_matrix
 let test_in_alias _ = run_matrix_raw "lit-in-alias" src_in_alias count_matrix
 
+(* Lane 94 r24 (review r22 N4, ADDENDUM 12(1)): the atom side of the
+   `=` joins the counted key, so the check-time key-slot refusal
+   (`CLOG-E3012`, naming the key position) fires before the lowering
+   `E3103`. The atom still refuses, now located at check time. *)
 let test_atom_eq_refused _ =
-  run_located_refusal_raw "lit-atom-eq" src_atom_eq ~code:"CLOG-E3103"
-    ~var:(Some "someatom") ~fragment:"has no on-chain meaning"
+  run_located_refusal_raw "lit-atom-eq" src_atom_eq ~code:"CLOG-E3012"
+    ~var:(Some "someatom") ~fragment:"takes only pkh"
 
 let test_tuple_actual_refused _ =
   run_located_refusal_raw "lit-tuple-actual" src_tuple_actual ~code:"CLOG-E3015"
@@ -334,6 +444,139 @@ let test_cmp_pkh_refused _ =
   run_located_refusal_raw "lit-cmp-pkh" src_cmp_pkh ~code:"CLOG-LC2-E-PARSE"
     ~var:None ~fragment:"variable or integer operands"
 
+(* Lane 94 r24 key-slot cells: pin the code, a position/width
+   fragment, and the exact span at default and -O1. *)
+let run_keyslot_refusal_raw label source ~line ~col ~end_col ~code ~fragment =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> Cabol_cardalog.Locked_lower.compile ~filename:(label ^ "-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename:(label ^ "-" ^ level ^ ".clog")
+              source
+      in
+      match out with
+      | Ok _ -> assert_failure (label ^ "/" ^ level ^ ": expected " ^ code ^ " refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(label ^ "/" ^ level ^ " code") code error.Cabol_cardalog.Locked_lower.code;
+          let text = error.Cabol_cardalog.Locked_lower.message in
+          assert_bool
+            (label ^ "/" ^ level ^ " position/width fragment: " ^ text)
+            (contains fragment text);
+          let span = error.Cabol_cardalog.Locked_lower.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(label ^ "/" ^ level ^ " start line") line start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(label ^ "/" ^ level ^ " start col") col start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(label ^ "/" ^ level ^ " end line") line stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(label ^ "/" ^ level ^ " end col") end_col stop.Cabol_cardalog.Syntax.column)
+    levels
+
+(* The head line is line 10 in every ks_* source (module + 8 head
+   lines + the h-clause); the literal spans below count from `h(`. *)
+let test_ks_head_pkh54_refused _ =
+  run_keyslot_refusal_raw "ks-head-pkh54" src_ks_head_pkh54 ~line:10 ~col:3
+    ~end_col:64 ~code:"CLOG-E3011" ~fragment:"54 hex characters (27 bytes)"
+
+let test_ks_head_empty_refused _ =
+  run_keyslot_refusal_raw "ks-head-empty" src_ks_head_empty ~line:10 ~col:3
+    ~end_col:10 ~code:"CLOG-E3011" ~fragment:"pkh('') (0 hex characters (0 bytes))"
+
+let test_ks_head_str_refused _ =
+  run_keyslot_refusal_raw "ks-head-str" src_ks_head_str ~line:10 ~col:3
+    ~end_col:8 ~code:"CLOG-E3011" ~fragment:"\"abc\" (3 bytes, not a pkh/1 key literal)"
+
+let test_ks_head_dqhex_refused _ =
+  run_keyslot_refusal_raw "ks-head-dqhex" src_ks_head_dqhex ~line:10 ~col:3
+    ~end_col:61 ~code:"CLOG-E3011" ~fragment:"(56 bytes, not a pkh/1 key literal)"
+
+let test_ks_head_atom_refused _ =
+  run_keyslot_refusal_raw "ks-head-atom" src_ks_head_atom ~line:10 ~col:3
+    ~end_col:11 ~code:"CLOG-E3012" ~fragment:"free atom `someatom`"
+
+let test_ks_head_int_refused _ =
+  run_keyslot_refusal_raw "ks-head-int" src_ks_head_int ~line:10 ~col:3
+    ~end_col:4 ~code:"CLOG-E3011" ~fragment:"integer 5 (not a 28-byte key)"
+
+let test_ks_fact_str_refused _ =
+  run_keyslot_refusal_raw "ks-fact-str" src_ks_fact_str ~line:10 ~col:3
+    ~end_col:8 ~code:"CLOG-E3011" ~fragment:"\"abc\" (3 bytes, not a pkh/1 key literal)"
+
+let test_ks_fact_dqhex_refused _ =
+  run_keyslot_refusal_raw "ks-fact-dqhex" src_ks_fact_dqhex ~line:10 ~col:3
+    ~end_col:61 ~code:"CLOG-E3011" ~fragment:"(56 bytes, not a pkh/1 key literal)"
+
+let test_ks_disj_refused _ =
+  run_keyslot_refusal_raw "ks-disj" src_ks_disj ~line:10 ~col:3
+    ~end_col:64 ~code:"CLOG-E3011" ~fragment:"54 hex characters (27 bytes)"
+
+let test_ks_call_str_refused _ =
+  run_keyslot_refusal_raw "ks-call-str" src_ks_call_str ~line:12 ~col:7
+    ~end_col:12 ~code:"CLOG-E3011" ~fragment:"\"abc\" (3 bytes, not a pkh/1 key literal)"
+
+let test_ks_eqjoin_refused _ =
+  run_keyslot_refusal_raw "ks-eqjoin" src_ks_eqjoin ~line:10 ~col:13
+    ~end_col:18 ~code:"CLOG-E3011" ~fragment:"\"abc\" (3 bytes, not a pkh/1 key literal)"
+
+(* Compiling twins keep compiling at both levels. *)
+let test_ks_good_ok _ =
+  List.iter
+    (fun (level, opt) ->
+      match
+        (match opt with
+        | None -> Cabol_cardalog.Locked_lower.compile ~filename:("ks-good-" ^ level ^ ".clog") src_ks_good
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename:("ks-good-" ^ level ^ ".clog")
+              src_ks_good)
+      with
+      | Ok _ -> ()
+      | Error error ->
+          assert_failure
+            (level ^ ": expected acceptance, got refusal: "
+            ^ error.Cabol_cardalog.Locked_lower.code
+            ^ " " ^ error.Cabol_cardalog.Locked_lower.message))
+    levels
+
+let test_ks_nonkey_ok _ =
+  List.iter
+    (fun (level, opt) ->
+      match
+        (match opt with
+        | None -> Cabol_cardalog.Locked_lower.compile ~filename:("ks-nonkey-" ^ level ^ ".clog") src_ks_nonkey
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename:("ks-nonkey-" ^ level ^ ".clog")
+              src_ks_nonkey)
+      with
+      | Ok _ -> ()
+      | Error error ->
+          assert_failure
+            (level ^ ": expected acceptance, got refusal: "
+            ^ error.Cabol_cardalog.Locked_lower.code
+            ^ " " ^ error.Cabol_cardalog.Locked_lower.message))
+    levels
+
+(* The chain/outer twins demand a 5-amount output on the counted key,
+   so only a context with a twice-output key holding 5 accepts. *)
+let chain_matrix =
+  [ ("empty", ctx_empty, Reject);
+    ("a5", ctx_a5, Reject);
+    ("a1a5", ctx_a1a5, Reject);
+    ("a5a6", ctx_a5a6, Accept);
+    ("a5b6", ctx_a5b6, Reject);
+    ("a5b5", ctx_a5b5, Reject) ]
+
+(* Advised-fix twins evaluate to the oracle verdicts, identical to
+   the old-advice follows (fix and follow agree on every context). *)
+let test_chain_fix_values _ = run_matrix_raw "chain-fix" src_chain_fix chain_matrix
+let test_chain_follow_values _ = run_matrix_raw "chain-follow" src_chain_follow chain_matrix
+let test_outer_fix_values _ = run_matrix_raw "outer-fix" src_outer_fix chain_matrix
+let test_outer_follow_values _ = run_matrix_raw "outer-follow" src_outer_follow chain_matrix
+let test_c13_fix_values _ = run_matrix_raw "c13-fix" src_c13_fix count_matrix
+
 let suite =
   "locked-literal-actual" >::: [
       "count fwd literal caller value" >:: test_count_fwd;
@@ -346,6 +589,24 @@ let suite =
       "bad hex actual refused" >:: test_badhex_actual_refused;
       "int at key refused" >:: test_int_at_key_refused;
       "key in comparison refused" >:: test_cmp_pkh_refused;
+      "chain fix values" >:: test_chain_fix_values;
+      "chain follow values" >:: test_chain_follow_values;
+      "outer fix values" >:: test_outer_fix_values;
+      "outer follow values" >:: test_outer_follow_values;
+      "c13 fix values" >:: test_c13_fix_values;
+      "keyslot head pkh54 refused" >:: test_ks_head_pkh54_refused;
+      "keyslot head empty refused" >:: test_ks_head_empty_refused;
+      "keyslot head str refused" >:: test_ks_head_str_refused;
+      "keyslot head dqhex refused" >:: test_ks_head_dqhex_refused;
+      "keyslot head atom refused" >:: test_ks_head_atom_refused;
+      "keyslot head int refused" >:: test_ks_head_int_refused;
+      "keyslot fact str refused" >:: test_ks_fact_str_refused;
+      "keyslot fact dqhex refused" >:: test_ks_fact_dqhex_refused;
+      "keyslot disj refused" >:: test_ks_disj_refused;
+      "keyslot call str refused" >:: test_ks_call_str_refused;
+      "keyslot eqjoin refused" >:: test_ks_eqjoin_refused;
+      "keyslot good compiles" >:: test_ks_good_ok;
+      "keyslot nonkey compiles" >:: test_ks_nonkey_ok;
     ]
 
 let () = run_test_tt_main suite

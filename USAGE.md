@@ -320,7 +320,8 @@ example names the offending clause and its arity, so a 3-ary `eq3/3`
 suggests `eq3(A, B, C)`); for any
 other unbound head variable, bind it with a positive body literal.
 `In`-declared head positions are caller-supplied and exempt. A bodyless
-clause whose head arguments are all ground literals is accepted as a fact.
+clause whose head arguments are all ground literals is accepted as a fact,
+unless a literal joins a payment-key position (the key rule below).
 
 On the same route, an aggregate grouping variable or negation argument
 that is shared with the rest of the clause must already be bound at
@@ -343,11 +344,25 @@ names the true cause instead of the caller's later goal — the
 `In`-mode violation for an unbound actual into an `In` position, or
 the callee's own later binder (the clause-level goal-order rule) with
 a fix that compiles. The same rule fires through intermediate
-callers (the binder may live in an outer caller). A variable shared
+callers (the binder may live in an outer caller). Through a helper
+chain the diagnostic names the predicate holding the later binder:
+a doubled unbound actual into `r0/2` over a chain ending in a clause
+that reads the formal and binds it only later refuses naming that
+owner (`` `r10/2` binds it only later by `=/2` ``), because the
+variable is bound through itself. A variable shared
 with later goals but never bound by any positive goal keeps main's
 behaviour: each aggregate reads it as local to its inner goal.
 Variables that occur only inside the aggregate or negation are local
-and unaffected. Real compiler output (lane 94 r18
+and unaffected. A payment-key position takes only exactly
+`pkh('<56 hex>')` (28 bytes, FAM-2): any other compile-time-known
+value joined to one — a wrong-width `pkh('...')`, a quoted string
+such as `"abc"`, an integer, or a free atom, in an undeclared head
+or fact, in a call actual, or joined through `=` — is a located
+`CLOG-E3011` (free atoms: `CLOG-E3012`) naming the literal's
+position, the key position it joins, and the widths. Ledger reads
+(variables bound by `tx_output/2`, `tx_signer/2` and the other
+readers) and declared key parameters are values, not literals, and
+stay as they are. Real compiler output (lane 94 r18
 battery, `f_fresh_enum`):
 
 ```text
@@ -372,7 +387,12 @@ above like any named variable: `p(M, N) :- count(q(M, _), N),
 tx_output(M, _)` with `p(_, N)` refuses (the fresh variable is grouped
 while unbound and bound only later), while the producer-first twin
 `p(M, N) :- tx_output(M, _), count(q(M, _), N)` with `p(_, N)`
-compiles with the per-key value.
+compiles with the per-key value. A late-binding refusal over a
+wildcard-derived actual is reported at the inner call where the
+order must change, naming the callee formal — `r(W) :- p(W),
+tx_output(W, _)` with `go :- r(_)` refuses at the `p(W)` call naming
+`` `K` `` (the variable the aggregate reads) — never at the outer
+`r(_)` call and never with an internal name.
 
 The CardaLog typed purpose-gated path (an explicit
 `purpose(spending|minting|rewarding|certifying|voting|proposing).`
