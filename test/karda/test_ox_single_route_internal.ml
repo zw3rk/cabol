@@ -5,7 +5,7 @@
     directly on every gate; the old [-linkall] + env handshake is gone.
 
     It reads cabol.karda's private CMIs (Compile_stage_probe,
-    Semantic_specialization, Fc01_live_core) through the in-tree include
+    Semantic_specialization) through the in-tree include
     path into the library objs dir — the PAS M27 pattern
     (cf. pascard_main binding the private Product_compile seam). Installed
     consumers cannot resolve those CMIs; the modules stay sealed out of the
@@ -331,96 +331,21 @@ let aliased_fc01_source =
    claim_predicate: amount_reached & deadline_reached\n\
    require[\"renamed claim message\"] claim_predicate"
 
-let checked_binding_names checked =
-  List.filter_map
-    (function
-      | Typed.Checked_binding binding ->
-          Some binding.Typed.source_binding.Syntax.node.Syntax.name.Syntax.node
-      | Typed.Checked_require _
-      | Typed.Checked_require_always_accept _
-      | Typed.Checked_params _ -> None)
-    checked
-
+(** FAM-1: the retired Fc01 lowerer's source-checked provenance assertions are
+    gone with the route ([Fc01_live_core] deleted). The aliased FC01 shape
+    still pins retirement: the Expected FC01 entry raises the located
+    KARD-SURFACE-RETIRED and writes no artifact. *)
 let check_source_checked_provenance () =
-  let specialization : Fc01_live_core.specialization =
-    { beneficiary = pkh "single-route-provenance-ben";
+  let specialization =
+    { Fc01_live.beneficiary = pkh "single-route-provenance-ben";
       minimum = Z.of_int 5;
       deadline = Z.of_int 10 }
   in
-  let program =
-    match Syntax.parse aliased_fc01_source with
-    | Ok program -> program
-    | Error parse -> failwith parse.Syntax.message
-  in
-  let schema =
-    match
-      Typed.fc01_scalar_schema ~guard_id:"karda-public-fc01"
-        ~source:"tx.outputs length" ()
-    with
-    | Ok schema -> schema
-    | Error schema ->
-        failwith (Printf.sprintf "%s: %s" schema.Typed.code schema.message)
-  in
-  let checked =
-    match Typed.check_program ~schema program with
-    | Ok checked -> checked
-    | Error error ->
-        failwith (Printf.sprintf "%s: %s" error.Typed.code error.message)
-  in
-  (match
-     Semantic_specialization.normalize_checked Semantic_specialization.Fc01
-       checked
-   with
-   | None ->
-       failwith
-         "source-checked provenance: expected normalize_checked Some (proof)"
-   | Some normalized ->
-       let source_names = checked_binding_names checked in
-       let normalized_names = checked_binding_names normalized in
-       if source_names = normalized_names then
-         failwith
-           "source-checked provenance: expected source aliases to differ from \
-            canonical normalized names";
-       (match
-          Fc01_live_core.lower_checked ~path:"single-route-provenance.karda"
-            ~guard_id:"karda-public-fc01" ~specialization
-            ~source:aliased_fc01_source program checked
-        with
-        | Error error ->
-            failwith
-              (Printf.sprintf "source-checked provenance lower: %s: %s"
-                 error.Typed.code error.message)
-        | Ok plan ->
-            let retained = checked_binding_names (Fc01_live_core.checked_program plan) in
-            if retained <> source_names then
-              failwith
-                (Printf.sprintf
-                   "source-checked provenance: expected source aliases [%s] \
-                    but checked_program retained [%s]"
-                   (String.concat "; " source_names)
-                   (String.concat "; " retained));
-            (* Counterexample: passing normalized would overwrite source_checked. *)
-            (match
-               Fc01_live_core.lower_checked ~path:"single-route-provenance.karda"
-                 ~guard_id:"karda-public-fc01" ~specialization
-                 ~source:aliased_fc01_source program normalized
-             with
-             | Error _ -> ()
-             | Ok wrong ->
-                 let lost =
-                   checked_binding_names (Fc01_live_core.checked_program wrong)
-                 in
-                 if lost = source_names then
-                   failwith
-                     "source-checked provenance: passing normalized unexpectedly \
-                      retained source aliases";
-                 if lost <> normalized_names then
-                   failwith
-                     (Printf.sprintf
-                        "source-checked provenance counterexample: expected \
-                         canonical names [%s] after passing normalized, got [%s]"
-                        (String.concat "; " normalized_names)
-                        (String.concat "; " lost)))))
+  assert_retired_raise ~label:"source-checked-provenance"
+    ~phrase:"retired canonical array route" (fun () ->
+      Surface.compile_expected_route ~expected_route:`Fc01
+        ~path:"single-route-provenance.karda"
+        ~fc01_specialization:specialization aliased_fc01_source)
 
 
 (** R3: exact {!Surface.compile_located_for_output} on FC00 always-accept must
