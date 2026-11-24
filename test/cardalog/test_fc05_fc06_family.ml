@@ -503,54 +503,50 @@ let test_fc06_dispatch_vectors _ =
              ~redeemer:(U.Constr (Z.one, [ U.I Z.zero; U.I Z.one ]))
              ~signatories:[ fc06_seller ] ~lower:(fc06_deadline + 1))))
 
-(** FAM-2 (r7 B6): the split FC06 claim enrolls the validated buyer
-    key (no free atom), so it compiles on the public route. Claim-leg
-    verdicts are pinned here on the forward route with the 28-byte
-    buyer key as signatory (R2-B3 restores the five BASE assertions;
-    phase-8 rule 4: no behavioural assertion dropped). *)
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the split FC06 claim is a locked
+    module (claim leg over htlc_datum_v1). FAM-2: no enrolled keys, no
+    baked key bytes — keys come from the datum, so the stale
+    "#82fdbc92" pin is replaced by no-baked-key pins. Claim-leg
+    verdicts keep their strength (phase-8 rule 4: no behavioural
+    assertion dropped); redeemers are Constr-shaped on the locked
+    route. *)
 let test_fc06_claim_compiles _ =
-  let source = read_file fc06_claim_path in
-  let out = Cabol_cardalog.Surface.compile ~name:fc06_claim_path source in
-  let arts =
-    match out.Compile.artifacts with
-    | Some arts -> arts
-    | None ->
-        assert_failure
-          (Printf.sprintf "r7 claim produces no artifacts: %s"
-             (String.concat "; "
-                (List.map Cabol_backend.Diagnostic.to_string
-                   out.Compile.diagnostics)))
-  in
-  assert_bool "claim UPLC enrolls the validated buyer key"
-    (contains arts.uplc_text "#82fdbc92");
+  let arts, _ = compile_file fc06_claim_path in
+  assert_bool "claim UPLC carries no baked buyer key (FAM-2: keys from datum)"
+    (not (contains arts.uplc_text "#82fdbc92"));
+  assert_bool "no baked teaching atoms"
+    (not (contains arts.uplc_text "62656e")
+    && not (contains arts.uplc_text "63757374"));
   let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
+  let constr0 fields = U.Constr (Z.zero, fields) in
   let b v = U.B v in
   assert_bool "claim + preimage and buyer"
     (eval
-       (fc06_context ~redeemer:(b fc06_preimage) ~signatories:[ fc06_buyer ]
+       (fc06_context ~redeemer:fc06_claim_red ~signatories:[ fc06_buyer ]
           ~lower:0));
   assert_bool "claim -wrong preimage"
     (not
        (eval
-          (fc06_context ~redeemer:(b (Bytes.of_string "guess"))
+          (fc06_context
+             ~redeemer:(constr0 [ b (Bytes.of_string "guess") ])
              ~signatories:[ fc06_buyer ] ~lower:0)));
   assert_bool "claim -empty preimage"
     (not
        (eval
-          (fc06_context ~redeemer:(b Bytes.empty) ~signatories:[ fc06_buyer ]
+          (fc06_context ~redeemer:(constr0 []) ~signatories:[ fc06_buyer ]
              ~lower:0)));
   assert_bool "claim -buyer absent"
     (not
        (eval
-          (fc06_context ~redeemer:(b fc06_preimage)
+          (fc06_context ~redeemer:fc06_claim_red
              ~signatories:[ frozen_cust ] ~lower:0)));
-  (* Supplying the digest itself must not open the lock: the residual
-     hashes the redeemer rather than comparing it. *)
+  (* Supplying the digest itself must not open the lock: the locked leg
+     hashes the redeemer field rather than comparing it. *)
   assert_bool "claim -digest as preimage"
     (not
        (eval
-          (fc06_context ~redeemer:(b fc06_hashlock) ~signatories:[ fc06_buyer ]
-             ~lower:0)))
+          (fc06_context ~redeemer:(constr0 [ b fc06_hashlock ])
+             ~signatories:[ fc06_buyer ] ~lower:0)))
 
 (** The split FC06 refund is a locked module enrolling the frozen seller
     key with the 2000 deadline from the original. *)
