@@ -1233,7 +1233,7 @@ let rec cps_node_count term =
    the existing traversal and the tree is built identically. *)
 
 let cont_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 (** Sweep phase timers (lane 42 R4 P1): accumulated [Sys.time] CPU
     seconds per [sweep_shared_continuations] invocation ([scan]:
@@ -1327,7 +1327,7 @@ let loop_push_needed ?veto_scope ?(site = "") ?(paste = VarSet.empty) fixapp aft
   ||
   let bound = lambda_params fixapp VarSet.empty in
   let bound = tlet_bound fixapp bound in
-  (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_VETO" with
   | Some "1" ->
       Printf.eprintf "GATE site=%s registered=%b self=%b\n%!"
         site
@@ -1438,7 +1438,7 @@ let loop_push_needed ?veto_scope ?(site = "") ?(paste = VarSet.empty) fixapp aft
       | [] -> true
       | _ ->
           let unsafe = has_unsafe_counter_read fixapp counters scope in
-          (match Sys.getenv_opt "CABOL_DEBUG_VETO" with
+          (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_VETO" with
           | Some "1" ->
               let buf = Buffer.create 257 in
               let fmt = Format.formatter_of_buffer buf in
@@ -1508,7 +1508,7 @@ let as_bare_exit_transfer exit_conts t =
     statement currently being transformed — the same fallback the
     halt-erase refusal uses. *)
 let refuse_exit_unthreadable ?(site = "?") term =
-  (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
    | Some "1" -> Printf.eprintf "REFUSAL-SITE %s\n%!" site
    | _ -> ());
   let loc =
@@ -2047,12 +2047,12 @@ and append_tracked count ?(force_gate = false) ?(push = false)
     statement currently being transformed, else unlocated (still a
     refusal, via the generic unsupported-pattern rendering). *)
 let trace_drop site =
-  match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
   | Some "1" -> Printf.eprintf "DROP-SITE %s\n%!" site
   | _ -> ()
 
 let refuse_halt_erase ?para ?(site = "?") locs =
-  (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
    | Some "1" -> Printf.eprintf "REFUSAL-SITE %s\n%!" site
    | _ -> ());
   let msg =
@@ -2616,7 +2616,7 @@ let sweep_note_shared n = sweep_last_shared := n
    input unchanged (and records 0 shares). Read per call like the
    other [CABOL_DEBUG_*] knobs; normal builds are unaffected. *)
 let sweep_disabled_by_env () =
-  Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
 
 let sweep_suppressed_by_flag = ref false
 
@@ -2892,7 +2892,7 @@ let thread_tail_kapp ~site ?(exit_conts = []) rest_term k =
 let shared_tail_chunk_no = ref 0
 
 let shared_tail_thread_disabled () =
-  Sys.getenv_opt "CABOL_DEBUG_NO_SHARED_TAIL_THREAD" = Some "1"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_SHARED_TAIL_THREAD" = Some "1"
 
 (* Lane 86 r26 (review r22 B4): the first r26 attempt threaded the
    shared return continuation with the general loop appender, which
@@ -2970,7 +2970,7 @@ let shared_body_escapes_unit khead t =
           [] args
     | _ -> []
   in
-  (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
   | Some "1" ->
       Printf.eprintf "SHARED-TAIL escape-path=%s\n%!"
         (String.concat "/" (path false t))
@@ -3099,7 +3099,7 @@ let push_shared_tail ~site k t =
     let has = kernel_has_unit [] e in
     let gate = has && loop_push_needed ~site ~veto_scope:k ~paste e k in
     let changed, e' = if gate then splice_kernel [] e else (false, e) in
-    (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
     | Some "1" when has ->
         Printf.eprintf "SHARED-TAIL decide has=%b gate=%b changed=%b halts=%b\n%!"
           has gate changed (branch_halts node)
@@ -3181,13 +3181,13 @@ let thread_shared_tail ~site body k =
     | None -> false
   in
   let body1 = Utils.replace_terminal_unit body k in
-  (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
   | Some "1" ->
       Printf.eprintf "SHARED-TAIL site=%s units=%b already=%b disabled=%b\n%!"
         site (has_terminal_unit body1) already_returns
         (shared_tail_thread_disabled ())
   | _ -> ());
-  (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL_CHUNK" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL_CHUNK" with
   | Some dir ->
       let n = !shared_tail_chunk_no in
       incr shared_tail_chunk_no;
@@ -3200,7 +3200,7 @@ let thread_shared_tail ~site body k =
   if already_returns || shared_tail_thread_disabled () then body1
   else (
     let t = push_shared_tail ~site k body1 in
-    (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
     | Some "1" -> (
         match tail_cont_head k with
         | Some v ->
@@ -3213,7 +3213,7 @@ let thread_shared_tail ~site body k =
 
 let assert_shared_body_returns ~para ~khead site body =
   if shared_body_escapes_unit khead body then (
-    (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
     | Some "1" ->
         let rec skel d t =
           if d <= 0 then "…"
@@ -3309,7 +3309,7 @@ let extend_body_with_recurse ?(exit_conts = []) body_term recursive_call =
           trace_drop "extend-drop-dead-rec";
           body_term
       | None ->
-          (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+          (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
            | Some "1" ->
                let s =
                  try Cps_pp.term_to_string body_term
@@ -8027,7 +8027,7 @@ let paragraph_stats paragraph_names raw_bodies entry_stmts =
     compiles stay silent (user ruling 25), so the shipping-budget
     fallback to pasting never leaks a diagnostic. *)
 let maybe_report_punts punts =
-  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_PUNTS" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_PUNTS" with
   | Some "1" -> (
       try
         List.iter
@@ -8041,7 +8041,7 @@ let maybe_report_punts punts =
 (** Print one stderr line per paragraph when
     [CABOL_DEBUG_PERFORM_SIZES=1]. No output otherwise. *)
 let maybe_report_paragraph_sizes ~paragraph_names ~raw_bodies ~entry_stmts =
-  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_SIZES" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_SIZES" with
   | Some "1" -> (
       try
         let stats, converged =
@@ -8253,7 +8253,7 @@ and stmts_bulk ss =
     (0, 0) ss
 
 let call_budget () =
-  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
   | None -> default_call_budget
   | Some s -> (
       match int_of_string_opt (String.trim s) with
@@ -10561,7 +10561,7 @@ let return_app k results =
     written-only names pass the raw chain (never consumed through a
     name, so no unwrap is needed or valid). *)
 let build_call ~ctx ?site spec rest =
-  (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
   | Some "1" ->
       Printf.eprintf "PERFORM-CALL %s params=[%s]\n%!" spec.pname
         (String.concat ";" spec.params)
@@ -10791,7 +10791,7 @@ let build_call ~ctx ?site spec rest =
   in
   build_args spec.params (fun arg_terms ->
       let arg_terms = arg_terms_of arg_terms in
-      (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
+      (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
       | Some "1" ->
           let show_arg = function
             | TVar v -> "var:" ^ v
@@ -12151,7 +12151,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
             let call_site =
               match locs with loc :: _ -> Some loc | [] -> site
             in
-            (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+            (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
             | Some "1" -> (
                 match find name with
                 | Some f
@@ -12256,7 +12256,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
             | Some h when params_suppliable bound f.spec ->
                 build_call ~ctx ?site f.spec h
             | Some h -> (
-                (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+                (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
                 | Some "1" ->
                     Printf.eprintf
                       "SHARED-TAIL splice-fallback para=%s missing=[%s] \
@@ -12341,7 +12341,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                      [CABOL_DEBUG_STRUCT_NET=0] restores the r19
                      existence tests ([no_hole]/[hole_used]/transfer
                      presence). Never set in normal builds. *)
-                  match Sys.getenv_opt "CABOL_DEBUG_STRUCT_NET" with
+                  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_STRUCT_NET" with
                   | Some "0" ->
                       let rec has_transfer t =
                         match strip_located_term t with

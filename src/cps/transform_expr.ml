@@ -3545,7 +3545,7 @@ let check_cbl84_flow_scope ctx body =
        (generated plumbing only) instead of asserting it.
        Reported before the refusal below (which raises), so a
        refusing program still reports its gaps. *)
-    (match Sys.getenv_opt "CABOL_DEBUG_CBL84_GAPS" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CBL84_GAPS" with
     | None | Some "" -> ()
     | Some _ ->
         List.iter
@@ -9869,7 +9869,7 @@ let lane37_split_hook_names s =
 
 let lane37_debug_names : string list option Lazy.t =
   lazy
-    (match Sys.getenv_opt "CABOL_DEBUG_OPERAND_KIND" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_OPERAND_KIND" with
     | None -> None
     | Some s ->
         let names =

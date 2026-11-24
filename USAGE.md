@@ -2405,6 +2405,15 @@ CABOL_DEBUG_PERFORM_PUNTS=1 cabol compile mycontract.cabol -o out.uplc
 CABOL_DEBUG_PERFORM_CALLS=1 cabol compile mycontract.cabol -o out.uplc
 ```
 
+All `CABOL_DEBUG_*` variables (and the other compiler debug/dump/trace
+hooks listed in `src/common/debug_env.mli`: `CABOL_TOTALITY_TRACE*`,
+`CABOL_PHASE_TIMINGS`, `CABOL_BETA2_KEEPER_LOG`, `LANE90_DUMP_ELIDABLE`,
+the `CABOL_CARDALOG_TEST_FAIL_*` hooks) are test-only: the `dune test`
+builds honour them, while release builds (the nix flake, `--profile
+release`) ignore every one of them. A release binary compiled with
+`CABOL_DEBUG_PERFORM_CALL_BUDGET=0` in the environment emits the same
+artifact as without it; a test build honours the budget.
+
 ### Integration with pluc
 ```bash
 # Verify UPLC syntax

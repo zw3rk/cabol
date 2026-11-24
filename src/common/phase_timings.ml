@@ -47,7 +47,7 @@ let label = function
   | Print -> "print"
 
 let enabled () =
-  match Sys.getenv_opt "CABOL_PHASE_TIMINGS" with
+  match Debug_env.getenv_opt "CABOL_PHASE_TIMINGS" with
   | Some "1" -> true
   | _ -> false
 

@@ -141,7 +141,7 @@ let flatten_with_stack ~source_file:_ root =
 
 (* Debug print mappings *)
 let debug_print_mappings entries =
-  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
+  if Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
     Printf.eprintf "\n=== Flattened Mappings ===\n";
     List.iter (function
       | SourceMapping { pos; loc; name; span_type } ->

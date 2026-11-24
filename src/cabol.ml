@@ -284,13 +284,13 @@ let reset_direct_uplc_counters () =
    known (same code, same messages). Only programs where the sweep
    fires pay the second pipeline. *)
 let direct_cont_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 exception Direct_error of int
 
 let direct_sweep_suppressed_here () =
   !Cabol_cps.Transform_perform.sweep_suppressed_by_flag
-  || Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+  || Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
 
 (** Exact flat size in bytes of a complete final program (same bytes
     the CLI writes via pluc); [None] when unencodable or on any
@@ -377,7 +377,7 @@ let direct_optimized_uplc ~optimization program cps_prog =
             raise exn)
   in
   let run_swept () =
-    match Sys.getenv_opt "CABOL_DEBUG_SWEEP_FAIL" with
+    match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SWEEP_FAIL" with
     | Some mode when not (direct_sweep_suppressed_here ()) ->
         if mode = "raise" then
           raise
@@ -429,7 +429,7 @@ let direct_optimized_uplc ~optimization program cps_prog =
         | `Ok pair -> pair
         | `Fail code -> exit code)
     | `Ok pair ->
-        if Sys.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1" then pair
+        if Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1" then pair
         else if !Cabol_cps.Transform_perform.sweep_last_shared <= 0 then pair
         else
           (match run_plain () with

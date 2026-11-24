@@ -379,6 +379,16 @@
   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+; Lane 86 r27 item C: dev builds honour CABOL_DEBUG_PERFORM_CALL_BUDGET.
+(test
+ (name reg_debug_env_budget)
+ (libraries ounit2 unix)
+ (modules reg_debug_env_budget)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
 
 ; H5: the seven previously-unreachable UPLC builtins keep their CALL
 ; surface; this canary fails if any of them loses its route again.

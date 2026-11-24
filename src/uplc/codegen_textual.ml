@@ -27,7 +27,7 @@ let plutus_v3_uplc_version = (1, 1, 0)
     line to stderr. Normal builds (flag unset) only pay one
     environment lookup per continuation binding. *)
 let cont_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =

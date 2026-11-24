@@ -493,7 +493,7 @@ and is_goback_return ctx name =
 let generate_complete ?(pretty=false) ?(use_locs=[]) ~loc_map ~synthetic_names
     term =
   (* Debug: Print location map *)
-  if Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
+  if Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None then begin
     Printf.eprintf "\n=== Location Map ===\n";
     List.iter (fun (k, v) ->
       Printf.eprintf "  %s -> %s:%d:%d\n" k v.Ast.filename v.Ast.line_start v.Ast.col_start

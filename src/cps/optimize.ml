@@ -9,7 +9,7 @@ open Cps_ast
     so one test process can compile the same term with a pass enabled
     and disabled when bisecting optimizer behavior. *)
 let disabled_passes () =
-  match Sys.getenv_opt "CABOL_DEBUG_CPS_DISABLE" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CPS_DISABLE" with
   | None -> []
   | Some value ->
       List.filter_map
@@ -27,7 +27,7 @@ let gate name pass term = if pass_enabled name then pass term else term
     Normal builds (flag unset) only pay one environment lookup per
     round. *)
 let cont_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 let note_cps_pass tag round term =
   if cont_stats_enabled () then

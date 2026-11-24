@@ -91,7 +91,7 @@ let forced_builtin_head term =
     front-end classifier (CBL-67 Data proofs) stays on: only the
     optimizer totality rules are gated. *)
 let precision_enabled () =
-  match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
   | None -> true
   | Some value ->
       let names =
@@ -522,7 +522,7 @@ type trace_counters = {
 
 let trace_table : (string * false_class, trace_counters) Hashtbl.t = Hashtbl.create 64
 
-let trace_active () = Sys.getenv_opt "CABOL_TOTALITY_TRACE" <> None
+let trace_active () = Cabol_common.Debug_env.getenv_opt "CABOL_TOTALITY_TRACE" <> None
 
 (** Term sampling for the measurement step: when
     [CABOL_TOTALITY_TRACE_TERMS=1] (and tracing is active), the first
@@ -537,7 +537,7 @@ let term_sample_len = 2000
 let term_samples : (string * false_class, int) Hashtbl.t = Hashtbl.create 64
 
 let maybe_sample_term asker class_ term =
-  if Sys.getenv_opt "CABOL_TOTALITY_TRACE_TERMS" = None then ()
+  if Cabol_common.Debug_env.getenv_opt "CABOL_TOTALITY_TRACE_TERMS" = None then ()
   else
     let key = (asker, class_) in
     let n = match Hashtbl.find_opt term_samples key with Some n -> n | None -> 0 in

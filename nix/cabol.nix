@@ -15,9 +15,12 @@ ocamlPackages.buildDunePackage {
   ];
   # Build only the public compiler executable. Other project tools have separate
   # workflows and do not belong to the Midnight product closure.
+  # ADDENDUM 13(5): the release build uses the release profile, in which
+  # the compiler ignores every compiler debug env var (CABOL_DEBUG_* and
+  # friends); `dune test` builds keep them. See src/common/debug_env.mli.
   buildPhase = ''
     runHook preBuild
-    dune build -j 1 src/cabol.exe
+    dune build -j 1 --profile release src/cabol.exe
     runHook postBuild
   '';
   doCheck = false; # Controller gates exercise the assembled installed product.
