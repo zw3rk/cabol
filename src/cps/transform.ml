@@ -2752,10 +2752,14 @@ let lane86_exact_div_guard n2 zero rest =
 (** Lane 86 r25 (ADDENDUM 14(1)): the exact intermediate result as a
     rational [(num, den)] with [den > 0] by construction — the full
     COBOL intermediate, computed once and rounded once at the store.
-    [k] receives the num and den terms; every subterm is referenced
-    exactly once, so the built term stays linear without rebinding
-    below the top level. Reads reuse [transform_operand] (with the
-    same linkage-Data unwrap the classic lowering performs) at their
+    [k] receives the num term, the den term and a static flag telling
+    whether the den term is the constant 1; every num subterm is
+    referenced exactly once, so the built term stays linear without
+    rebinding below the top level. Den terms are always variable
+    references or the constant 1, hence free to reference twice (the
+    one-sided combinations below reuse the surviving den as the
+    result den). Reads reuse [transform_operand] (with the same
+    linkage-Data unwrap the classic lowering performs) at their
     picture scale; [AELengthOf] and FUNCTION leaves reuse the classic
     lowering (unit values). Every [AEBinary] node runs the classic
     direct-side check, so rounded statements refuse the same operands
@@ -2764,29 +2768,55 @@ let lane86_exact_div_guard n2 zero rest =
     divisor makes [den] zero, which the caller guards — the hoisted
     truncated guards (checked path) fire first on the classic value,
     and [lane86_exact_div_guard] below routes an exact-zero divisor
-    (whose classic value can be nonzero) to the zero handler. *)
+    (whose classic value can be nonzero) to the zero handler.
+    Lane 86 r25b (compile-time finding): a division-free all-integer
+    chain keeps den 1 throughout, so each Add/Sub/Mul costs one
+    primop bind — the same shape as the classic lowering. Without
+    this, every Add paid four primop binds (plus a constant-den bind
+    per leaf) and the backend's per-binder fixpoint walks turned the
+    over-budget ROUNDED paragraph quadratic (300-term exact chain:
+    ~10x transform, ~30x cps-optimize/codegen/uplc-optimize vs the
+    identical chain without ROUNDED; 1000 terms never finished). *)
 let rec lane86_exact ctx ~statement ~zero expr k =
   match expr.node with
   | AEOperand op ->
       let raw = Transform_expr.transform_operand ~loc:expr.loc ctx op in
       let is_data = Transform_expr.is_linkage_field_expr ctx expr in
-      let x = fresh_var "ex" in
-      let d = fresh_var "exden" in
-      TLet
-        ( x,
-          raw,
-          Transform_expr.maybe_unwrap_int is_data x (fun u ->
-              lane86_bind_pow10 (lane86_operand_scale ctx op) d
-                (k (TVar u) (TVar d))) )
+      let scale = lane86_operand_scale ctx op in
+      if scale = 0 then
+        (* Denominator one: no pow10 bind. A variable or constant
+           operand needs no read bind either (free to reference);
+           anything else is bound once so it still evaluates once. *)
+        let den = mk_value (VInt 1) in
+        (match raw with
+        | TVar y ->
+            Transform_expr.maybe_unwrap_int is_data y (fun u ->
+                k (TVar u) den true)
+        | TValue _ when not is_data -> k raw den true
+        | _ ->
+            let x = fresh_var "ex" in
+            TLet
+              ( x,
+                raw,
+                Transform_expr.maybe_unwrap_int is_data x (fun u ->
+                    k (TVar u) den true) ))
+      else
+        let x = fresh_var "ex" in
+        let d = fresh_var "exden" in
+        TLet
+          ( x,
+            raw,
+            Transform_expr.maybe_unwrap_int is_data x (fun u ->
+                lane86_bind_pow10 scale d (k (TVar u) (TVar d) false)) )
   | AEBinary (l, (Add | Subtract | Multiply as op), r) ->
       Transform_expr.check_cbl75_arith_sides ctx ~statement l r;
-      lane86_exact ctx ~statement ~zero l (fun n1 d1 ->
-          lane86_exact ctx ~statement ~zero r (fun n2 d2 ->
-              lane86_exact_combine op n1 d1 n2 d2 k))
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 one1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 one2 ->
+              lane86_exact_combine op n1 d1 one1 n2 d2 one2 k))
   | AEBinary (l, Divide, r) ->
       Transform_expr.check_cbl75_arith_sides ctx ~statement l r;
-      lane86_exact ctx ~statement ~zero l (fun n1 d1 ->
-          lane86_exact ctx ~statement ~zero r (fun n2 d2 ->
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 one1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 one2 ->
               (* Normalise the divisor sign (d2 > 0 invariant): when
                  n2 < 0 use -n2. The guard then proves den > 0: a
                  genuine exact-zero divisor routes to [zero], which
@@ -2802,32 +2832,58 @@ let rec lane86_exact ctx ~statement ~zero expr k =
                       ( n2n,
                         TIf (TVar neg, TVar n2_neg, n2),
                         lane86_exact_div_guard (TVar n2n) zero
-                          (lane86_exact_combine Divide n1 d1 (TVar n2n)
-                             d2 k) )))))
+                          (lane86_exact_combine Divide n1 d1 one1
+                             (TVar n2n) d2 one2 k) )))))
   | AELengthOf _ ->
       let t = Transform_expr.transform_arith_expr ~statement ctx expr in
-      k t (mk_value (VInt 1))
+      k t (mk_value (VInt 1)) true
 
-and lane86_exact_combine op n1 d1 n2 d2 k =
+and lane86_exact_combine op n1 d1 one1 n2 d2 one2 k =
   match op with
   | Add | Subtract ->
       let add = match op with Add -> PAdd | _ -> PSub in
-      let t1 = fresh_var "exa" and t2 = fresh_var "exb" in
-      let nv = fresh_var "exn" and dv = fresh_var "exd" in
-      lane86_binop PMul n1 d2 t1
-        (lane86_binop PMul n2 d1 t2
-           (lane86_binop add (TVar t1) (TVar t2) nv
-              (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv)))))
+      if one1 && one2 then
+        (* (n1/1) +/- (n2/1): one primop, den stays 1. *)
+        let nv = fresh_var "exn" in
+        lane86_binop add n1 n2 nv (k (TVar nv) (mk_value (VInt 1)) true)
+      else if one1 then
+        (* (n1/1) +/- (n2/d2) = (n1*d2 +/- n2)/d2. *)
+        let t1 = fresh_var "exa" and nv = fresh_var "exn" in
+        lane86_binop PMul n1 d2 t1
+          (lane86_binop add (TVar t1) n2 nv (k (TVar nv) d2 false))
+      else if one2 then
+        (* (n1/d1) +/- (n2/1) = (n1 +/- n2*d1)/d1. *)
+        let t2 = fresh_var "exb" and nv = fresh_var "exn" in
+        lane86_binop PMul n2 d1 t2
+          (lane86_binop add n1 (TVar t2) nv (k (TVar nv) d1 false))
+      else
+        let t1 = fresh_var "exa" and t2 = fresh_var "exb" in
+        let nv = fresh_var "exn" and dv = fresh_var "exd" in
+        lane86_binop PMul n1 d2 t1
+          (lane86_binop PMul n2 d1 t2
+             (lane86_binop add (TVar t1) (TVar t2) nv
+                (lane86_binop PMul d1 d2 dv
+                   (k (TVar nv) (TVar dv) false))))
   | Multiply ->
-      let nv = fresh_var "exn" and dv = fresh_var "exd" in
-      lane86_binop PMul n1 n2 nv
-        (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv)))
+      let nv = fresh_var "exn" in
+      if one1 && one2 then
+        lane86_binop PMul n1 n2 nv
+          (k (TVar nv) (mk_value (VInt 1)) true)
+      else if one1 then
+        (* (n1/1) * (n2/d2): den survives. *)
+        lane86_binop PMul n1 n2 nv (k (TVar nv) d2 false)
+      else if one2 then
+        lane86_binop PMul n1 n2 nv (k (TVar nv) d1 false)
+      else
+        let dv = fresh_var "exd" in
+        lane86_binop PMul n1 n2 nv
+          (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv) false))
   | Divide ->
       (* The divisor arrives normalised with den > 0 (see the walker):
          the combination is exact with no division primop. *)
       let nv = fresh_var "exn" and dv = fresh_var "exd" in
       lane86_binop PMul n1 d2 nv
-        (lane86_binop PMul d1 n2 dv (k (TVar nv) (TVar dv)))
+        (lane86_binop PMul d1 n2 dv (k (TVar nv) (TVar dv) false))
 
 (** Lane 86 r25 (ADDENDUM 14(1)): bind [rvar] to
     round-half-away-from-zero(num/den) at the receiver unit:
@@ -2876,15 +2932,26 @@ let lane86_bind_round num den slots tens rvar body =
 let lane86_addsub_round_chain is_add current_val scale_d src_val scale_s
     slots tens (numv, denv, rval) tIf =
   let op = if is_add then Add else Subtract in
-  let d1 = fresh_var "exd1" and d2 = fresh_var "exd2" in
-  lane86_bind_pow10 scale_d d1
-    (lane86_bind_pow10 scale_s d2
-       (lane86_exact_combine op current_val (TVar d1) src_val (TVar d2)
-          (fun num den ->
-            TLet (numv, num,
-            TLet (denv, den,
-            lane86_bind_round (TVar numv) (TVar denv) slots tens rval
-              tIf)))))
+  (* A zero-scale side has denominator 1: no pow10 bind, and the
+     combiner skips that side's denominator multiply (same static-one
+     rule as [lane86_exact]). *)
+  let d1v = fresh_var "exd1" and d2v = fresh_var "exd2" in
+  let den1, one1 =
+    if scale_d = 0 then (mk_value (VInt 1), true) else (TVar d1v, false)
+  in
+  let den2, one2 =
+    if scale_s = 0 then (mk_value (VInt 1), true) else (TVar d2v, false)
+  in
+  let body =
+    lane86_exact_combine op current_val den1 one1 src_val den2 one2
+      (fun num den _one ->
+        TLet (numv, num,
+        TLet (denv, den,
+        lane86_bind_round (TVar numv) (TVar denv) slots tens rval
+          tIf)))
+  in
+  let with_d2 = if scale_s = 0 then body else lane86_bind_pow10 scale_s d2v body in
+  if scale_d = 0 then with_d2 else lane86_bind_pow10 scale_d d1v with_d2
 
 (** Lane 86 r25 (ADDENDUM 14(1)): bind [ovf_var] to the overflow
     boolean for the ROUNDED value [result_var] against [bound] with
@@ -5760,7 +5827,7 @@ and transform_stmt_body ctx stmt =
             in
             let rounded_bare =
               lane86_exact ctx ~statement:"COMPUTE" ~zero:fault expr
-                (fun num den ->
+                (fun num den _one ->
                   let numv = fresh_var "exnum"
                   and denv = fresh_var "exden" in
                   TLet (numv, num,
@@ -6112,7 +6179,7 @@ and transform_stmt_body ctx stmt =
                 let checked = bind_checks tail in
                 let exacted =
                   lane86_exact ctx ~statement:"COMPUTE" ~zero expr
-                    (fun num den ->
+                    (fun num den _one ->
                       let numv = fresh_var "exnum"
                       and denv = fresh_var "exden" in
                       TLet (numv, num,
