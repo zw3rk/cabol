@@ -91,6 +91,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-064-cardano-ambassador-tool-validators
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27, ADDENDUM 13(3)): the unit ships no
+    artifact. The r22 bare-accept shell is fail-OPEN (accepts spends
+    lacking the oracle reference input or the exact burn, both rejected
+    by the source; value-proven by r27 battery CU-064.prefail). The burn
+    guard cannot be restored on the locked surface, so the unit declares
+    the honest burn predicate and `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located unknown-predicate
+    diagnostic and no artifact is written; `pascard parse` still
+    exits 0.
 *)
 program CardanoAmbassadorToolValidators;
 uses PlutusV3;
@@ -103,6 +112,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(ProposalTokenBurnt(ctx.TxInfo, ctx.Redeemer));
   accept
 end.
