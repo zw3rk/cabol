@@ -1014,9 +1014,11 @@ let data_nonzero_fit _ =
          \           GOBACK RETURNING WS-F.")
     ~expected:(int_result "1")
 
-(* USAGE DATA receiver: not PIC-bounded, always stores, NOT runs. *)
+(* Lane 86 r24 (review r22 B2): a USAGE DATA receiver has no PIC
+   bound, so a checked statement into it is refused with [CBL-86]
+   (the historical lowering would silently drop the ON body). *)
 let usage_data_receiver _ =
-  check_value ~label:"usage-data-receiver"
+  expect_transform_error ~label:"usage-data-receiver"
     ~source:
       (prog
          "       01 WS-D USAGE DATA.\n       01 WS-N PIC 9(8) VALUE 5."
@@ -1024,7 +1026,301 @@ let usage_data_receiver _ =
          \           COMPUTE WS-D = 1000000 ON SIZE ERROR MOVE 7 TO WS-N NOT \
           ON SIZE ERROR MOVE 1 TO WS-N END-COMPUTE.\n\
          \           GOBACK RETURNING WS-N.")
+    ~needle:"[CBL-86]"
+
+(* Lane 86 r24 (review r22 B2): an alphanumeric COMPUTE receiver
+   is refused by the [TYPE005] destination check before the size
+   plan runs, so the ON body cannot be dropped on that path
+   either. *)
+let unbounded_alphanumeric_receiver _ =
+  expect_transform_error ~label:"unbounded-alphanumeric-receiver"
+    ~source:
+      (prog
+         "       01 WS-X PIC X(5).\n       01 WS-N PIC 9(8) VALUE 5."
+         "       MAIN.\n\
+         \           COMPUTE WS-X = 4 ON SIZE ERROR MOVE 7 TO WS-N NOT \
+          ON SIZE ERROR MOVE 1 TO WS-N END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~needle:"[TYPE005]"
+
+(* Lane 86 r24 (review r22 B2): an undeclared receiver with no
+   divisor guard to run is refused (a zero divisor keeps the
+   guards-only plan and still runs the ON body). *)
+let unbounded_undeclared_receiver _ =
+  expect_transform_error ~label:"unbounded-undeclared-receiver"
+    ~source:
+      (prog "       01 WS-N PIC 9(8) VALUE 5."
+         "       MAIN.\n\
+         \           COMPUTE WS-U = 4 ON SIZE ERROR MOVE 7 TO WS-N NOT \
+          ON SIZE ERROR MOVE 1 TO WS-N END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~needle:"[CBL-86]"
+
+(* Lane 86 r24 (review r22 B1): sign-edited receivers are signed
+   with three integer digits: -5 fits and the NOT body runs. *)
+let edited_sign_minus _ =
+  check_value ~label:"edited-sign-minus"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC -999 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+let edited_sign_trailing _ =
+  check_value ~label:"edited-sign-trailing"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 999- VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+let edited_sign_plus _ =
+  check_value ~label:"edited-sign-plus"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC +999 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+let edited_sign_cr _ =
+  check_value ~label:"edited-sign-cr"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 999CR VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+let edited_sign_db _ =
+  check_value ~label:"edited-sign-db"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 999DB VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+let edited_float_minus _ =
+  check_value ~label:"edited-float-minus"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ---9 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+(* Lane 86 r24 (review r22 B1): the floating [$$$9] string counts
+   its positions minus one as digit positions: 50 fits. *)
+let edited_float_dollar_fit _ =
+  check_value ~label:"edited-float-dollar-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$$9 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 50 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "1")
+
+(* Lane 86 r24 (review r22 B1/B2): the editing point is the decimal
+   point: [ZZ9.99] has three integer digits, so 5000 overflows. *)
+let edited_point_overflow _ =
+  check_value ~label:"edited-point-overflow"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r24 (review r22 B1): [,] is an insertion character, not a
+   digit: [9,999] holds four digits, so 5000 fits. *)
+let edited_comma_fit _ =
+  check_value ~label:"edited-comma-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9,999 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r24 (review r22 B1): a trailing-sign-edited receiver from
+   an expression: 0 - 5 fits. *)
+let edited_trailing_sign_expr _ =
+  check_value ~label:"edited-trailing-sign-expr"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 999- VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 0 - 5 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r24 (review r22 B2): [ZZ9.99] is unsigned, so a negative
+   result is a size error by the 2026-11-13 decision. *)
+let edited_point_neg_unsigned _ =
+  check_value ~label:"edited-point-neg-unsigned"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r24 (review r22 B2): [ZZZ] has three digit positions and
+   gets the check: 5000 overflows. *)
+let edited_no9_zzz_overflow _ =
+  check_value ~label:"edited-no9-zzz-overflow"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZZ VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+let edited_no9_star_overflow _ =
+  check_value ~label:"edited-no9-star-overflow"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC *** VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r24 (review r22 B2): ADD into a no-9 edited field is
+   checked too: 5000 overflows three digits. *)
+let edited_no9_add_overflow _ =
+  check_value ~label:"edited-no9-add-overflow"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZZ VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           ADD 5000 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r24 (review r22 B2): [ZZZ] is unsigned and now binds
+   integer zero, so a preserved negative still reads as zero. *)
+let edited_no9_neg_unsigned _ =
+  check_value ~label:"edited-no9-neg-unsigned"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZZ VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-V PIC S9(5) VALUE -5."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = WS-V ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r24 (review r22 B3): a SEARCH in the ON SIZE ERROR body
+   inside an inline loop keeps its stepped index after the loop. *)
+let search_on_handler_in_loop _ =
+  check_value_budgets ~label:"search-on-handler-in-loop"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9(3) VALUE 950.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-G OCCURS 3 TIMES INDEXED BY WS-GI.\n\
+         \          05 WS-INPUT-N PIC 9(3) VALUE 0."
+         "       MAIN.\n\
+         \           MOVE 5 TO WS-INPUT-N(1).\n\
+         \           MOVE 7 TO WS-INPUT-N(2).\n\
+         \           MOVE 9 TO WS-INPUT-N(3).\n\
+         \           SET WS-GI TO 1.\n\
+         \           PERFORM 1 TIMES\n\
+         \           ADD 100 TO WS-N ON SIZE ERROR SEARCH WS-G WHEN WS-INPUT-N(WS-GI) = 7 MOVE 7 TO WS-F END-SEARCH END-ADD\n\
+         \           END-PERFORM.\n\
+         \           COMPUTE WS-L = WS-GI * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "27")
+
+let search_on_handler_in_varying _ =
+  check_value_budgets ~label:"search-on-handler-in-varying"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9(3) VALUE 950.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-G OCCURS 3 TIMES INDEXED BY WS-GI.\n\
+         \          05 WS-INPUT-N PIC 9(3) VALUE 0.\n\
+         \       01 WS-I PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           MOVE 5 TO WS-INPUT-N(1).\n\
+         \           MOVE 7 TO WS-INPUT-N(2).\n\
+         \           MOVE 9 TO WS-INPUT-N(3).\n\
+         \           SET WS-GI TO 1.\n\
+         \           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 1\n\
+         \           ADD 100 TO WS-N ON SIZE ERROR SEARCH WS-G WHEN WS-INPUT-N(WS-GI) = 7 MOVE 7 TO WS-F END-SEARCH END-ADD\n\
+         \           END-PERFORM.\n\
+         \           COMPUTE WS-L = WS-GI * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "27")
 
 (* ROUNDED is not a phrase: it parses as a second receiving field. *)
 let rounded_word_is_target _ =
@@ -2926,9 +3222,28 @@ let suite =
          "f6-r12-b2-times-tata-adds" >:: f6_r12_b2_times_tata_adds;
          "f6-r11-n1-array-checked-add" >:: f6_r11_n1_array_checked_add;
          "f6-r11-n1-array-move-raw" >:: f6_r11_n1_array_move_raw;
+         "unbounded-alphanumeric-receiver" >:: unbounded_alphanumeric_receiver;
+         "unbounded-undeclared-receiver" >:: unbounded_undeclared_receiver;
+         "edited-sign-minus" >:: edited_sign_minus;
+         "edited-sign-trailing" >:: edited_sign_trailing;
+         "edited-sign-plus" >:: edited_sign_plus;
+         "edited-sign-cr" >:: edited_sign_cr;
+         "edited-sign-db" >:: edited_sign_db;
+         "edited-float-minus" >:: edited_float_minus;
+         "edited-float-dollar-fit" >:: edited_float_dollar_fit;
+         "edited-point-overflow" >:: edited_point_overflow;
+         "edited-comma-fit" >:: edited_comma_fit;
+         "edited-trailing-sign-expr" >:: edited_trailing_sign_expr;
+         "edited-point-neg-unsigned" >:: edited_point_neg_unsigned;
+         "edited-no9-zzz-overflow" >:: edited_no9_zzz_overflow;
+         "edited-no9-star-overflow" >:: edited_no9_star_overflow;
+         "edited-no9-add-overflow" >:: edited_no9_add_overflow;
+         "edited-no9-neg-unsigned" >:: edited_no9_neg_unsigned;
+         "search-on-handler-in-loop" >:: search_on_handler_in_loop;
+         "search-on-handler-in-varying" >:: search_on_handler_in_varying;
        ]
 
 let () = run_test_tt_main suite
 
 (* TEMP r4 bisect only; WILL RESTORE: keep unregistered cells referenced. *)
-let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
+let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, unbounded_alphanumeric_receiver, unbounded_undeclared_receiver, edited_sign_minus, edited_sign_trailing, edited_sign_plus, edited_sign_cr, edited_sign_db, edited_float_minus, edited_float_dollar_fit, edited_point_overflow, edited_comma_fit, edited_trailing_sign_expr, edited_point_neg_unsigned, edited_no9_zzz_overflow, edited_no9_star_overflow, edited_no9_add_overflow, edited_no9_neg_unsigned, search_on_handler_in_loop, search_on_handler_in_varying, rounded_word_is_target, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
