@@ -1480,6 +1480,29 @@ begin
 end.|}
     thr_k1_hex thr_k2_hex thr_k3_hex
 
+(** Lane 88 r26 (FAM-1 rule 4, restored from deleted
+    test_fc03_author_bound_twelve): bound-12 twin — 9 signatories accept,
+    13 reject. *)
+let locked_threshold_source_12 =
+  Printf.sprintf
+    {|program Threshold2of3Bound12;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  a: PaymentKeyHash = PaymentKeyHash('%s');
+  b: PaymentKeyHash = PaymentKeyHash('%s');
+  c: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(CountUniqueAtLeast(ctx.TxInfo, 12, 2, a, b, c));
+  accept
+end.|}
+    thr_k1_hex thr_k2_hex thr_k3_hex
+
 let thr_artifact_of ~label outcome =
   match outcome.Cabol_backend.Compile.artifacts with
   | Some arts
@@ -1550,12 +1573,62 @@ let thr_cost_of ~label arts ctx =
   | Env.Uncosted reason ->
       assert_failure (label ^ ": uncosted: " ^ reason)
 
-let run_fc03_threshold_twin ~label ~opt =
+let j i = thr_junk i
+
+(* The 9-signatory edge: matches at scan positions 9+ were invisible
+   to the retired bounded walk. The keys-first row below decides the
+   edge at full strength (FAM-1 rule 4, lane 88 r26): with the
+   authorized keys first and 9 signatories over bound 8, the locked
+   walk rejects — a scan-only-first-8 implementation would accept. *)
+let nine_k1_7_k2_8 =
+  [ j 1; j 2; j 3; j 4; j 5; j 6; j 7; thr_k1; thr_k2 ]
+
+let ten_idx_8_9 =
+  [ j 1; j 2; j 3; j 4; j 5; j 6; j 7; j 8; thr_k1; thr_k2 ]
+
+let bound8_rows =
+  [
+    ("two-present", `Accept, [ thr_k1; thr_k2 ]);
+    ("three-present", `Accept, [ thr_k1; thr_k2; thr_k3 ]);
+    ("one-present", `Reject, [ thr_k1 ]);
+    ("none", `Reject, []);
+    ("extra-junk", `Accept, [ thr_k1; thr_k2; j 1; j 2 ]);
+    ("early-pair-nine-total", `Accept, [ thr_k1; thr_k2; j 1; j 2; j 3; j 4; j 5 ]);
+    ("dup-single", `Reject, [ thr_k1; thr_k1 ]);
+    ("nine-k1idx7-k2idx8", `Reject, nine_k1_7_k2_8);
+    ("ten-idx8-9", `Reject, ten_idx_8_9);
+    (* Lane 88 r26 (restored from deleted test_fc03_bound_and_unauthorized
+       "ninth signer rejects"): authorized keys first, 9 signatories over
+       bound 8 → reject. *)
+    ( "nine-keys-first-over-bound",
+      `Reject,
+      [ thr_k1; thr_k2; thr_k3; j 4; j 5; j 6; j 7; j 8; j 9 ] );
+  ]
+
+let bound12_rows =
+  [
+    ("two-present", `Accept, [ thr_k1; thr_k2 ]);
+    ("three-present", `Accept, [ thr_k1; thr_k2; thr_k3 ]);
+    ("one-present", `Reject, [ thr_k1 ]);
+    ("none", `Reject, []);
+    ("extra-junk", `Accept, [ thr_k1; thr_k2; j 1; j 2 ]);
+    ("dup-single", `Reject, [ thr_k1; thr_k1 ]);
+    (* Lane 88 r26 (restored from deleted test_fc03_author_bound_twelve):
+       bound 12 accepts 9 signatories and rejects 13. *)
+    ( "twelve-nine-accept",
+      `Accept,
+      [ thr_k1; thr_k2; thr_k3; j 4; j 5; j 6; j 7; j 8; j 9 ] );
+    ( "twelve-thirteen-reject",
+      `Reject,
+      [ thr_k1; thr_k2; thr_k3; j 4; j 5; j 6; j 7; j 8; j 9; j 10; j 11; j 12; j 13 ] );
+  ]
+
+let run_fc03_threshold_twin ~label ~opt ~src signatory_rows =
   (* Lane 88 r22: the older twin retires at the product route; the
      battery below agrees the two locked twins. *)
   compile_old_thr ~opt fc03_old_source;
-  let off_arts = compile_new_thr ~opt ~ledger:false locked_threshold_source in
-  let on_arts = compile_new_thr ~opt ~ledger:true locked_threshold_source in
+  let off_arts = compile_new_thr ~opt ~ledger:false src in
+  let on_arts = compile_new_thr ~opt ~ledger:true src in
   let check ~what wants ctx =
     let off_ev = Eval.evaluate_validator_with_data off_arts ctx in
     let on_ev = Eval.evaluate_validator_with_data on_arts ctx in
@@ -1569,30 +1642,10 @@ let run_fc03_threshold_twin ~label ~opt =
     assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
     assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
   in
-  let j i = thr_junk i in
-  (* The 9-signatory edge: matches at scan positions 9+ were invisible
-     to the retired bounded walk. Both rows assert raw agreement — the
-     battery decides whether the edge bites. *)
-  let nine_k1_7_k2_8 =
-    [ j 1; j 2; j 3; j 4; j 5; j 6; j 7; thr_k1; thr_k2 ]
-  in
-  let ten_idx_8_9 =
-    [ j 1; j 2; j 3; j 4; j 5; j 6; j 7; j 8; thr_k1; thr_k2 ]
-  in
   List.iter
     (fun (name, wants, signatories) ->
       check ~what:name wants (spending ~signatories))
-    [
-      ("two-present", `Accept, [ thr_k1; thr_k2 ]);
-      ("three-present", `Accept, [ thr_k1; thr_k2; thr_k3 ]);
-      ("one-present", `Reject, [ thr_k1 ]);
-      ("none", `Reject, []);
-      ("extra-junk", `Accept, [ thr_k1; thr_k2; j 1; j 2 ]);
-      ("early-pair-nine-total", `Accept, [ thr_k1; thr_k2; j 1; j 2; j 3; j 4; j 5 ]);
-      ("dup-single", `Reject, [ thr_k1; thr_k1 ]);
-      ("nine-k1idx7-k2idx8", `Reject, nine_k1_7_k2_8);
-      ("ten-idx8-9", `Reject, ten_idx_8_9);
-    ];
+    signatory_rows;
   (* Malformed-context rows (290 style): both locked twins validate
      the ScriptContext/TxInfo shape before the walk, so every
      misshapen context rejects on both artifacts. Rejection
@@ -1732,10 +1785,68 @@ let run_fc03_threshold_twin ~label ~opt =
   Printf.printf "thr-twin cost %s accept: off=%s on=%s\n%!" label
     (show off_cost) (show on_cost)
 
-let test_fc03_threshold_twin _ = run_fc03_threshold_twin ~label:"default" ~opt:None
+let test_fc03_threshold_twin _ =
+  run_fc03_threshold_twin ~label:"default" ~opt:None ~src:locked_threshold_source
+    bound8_rows
 
 let test_fc03_threshold_twin_o1 _ =
   run_fc03_threshold_twin ~label:"-O1" ~opt:(Some OL.O1)
+    ~src:locked_threshold_source bound8_rows
+
+let test_fc03_threshold_bound_twelve _ =
+  run_fc03_threshold_twin ~label:"bound12-default" ~opt:None
+    ~src:locked_threshold_source_12 bound12_rows
+
+let test_fc03_threshold_bound_twelve_o1 _ =
+  run_fc03_threshold_twin ~label:"bound12--O1" ~opt:(Some OL.O1)
+    ~src:locked_threshold_source_12 bound12_rows
+
+(** Lane 88 r26 (FAM-1 rule 4): the signatory-scan bound is a positive
+    host int at check time — bound 0 (the vacuous-count shape) and a
+    bound above the host int both refuse with PASC-EP-E008, so the
+    vacuous-count program never evaluates. *)
+let locked_threshold_source_bound bound_text =
+  Printf.sprintf
+    {|program Threshold2of3BoundEdge;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  a: PaymentKeyHash = PaymentKeyHash('%s');
+  b: PaymentKeyHash = PaymentKeyHash('%s');
+  c: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(CountUniqueAtLeast(ctx.TxInfo, %s, 2, a, b, c));
+  accept
+end.|}
+    thr_k1_hex thr_k2_hex thr_k3_hex bound_text
+
+let assert_threshold_bound_refuses ~label bound_text =
+  let outcome =
+    Cabol_pascard.Pascard.compile_source
+      (locked_threshold_source_bound bound_text)
+  in
+  assert_bool
+    (label ^ ": out-of-range bound must report an error")
+    (Cabol_backend.Diagnostic.has_error
+       outcome.Cabol_backend.Compile.diagnostics);
+  assert_bool
+    (label ^ ": out-of-range bound must carry PASC-EP-E008")
+    (List.exists
+       (fun (d : Cabol_backend.Diagnostic.t) ->
+         String.equal d.Cabol_backend.Diagnostic.code "PASC-EP-E008")
+       outcome.Cabol_backend.Compile.diagnostics)
+
+let test_fc03_threshold_bound_zero_refuses _ =
+  assert_threshold_bound_refuses ~label:"bound-0" "0"
+
+let test_fc03_threshold_bound_above_host_int_refuses _ =
+  assert_threshold_bound_refuses ~label:"bound-above-host-int"
+    "4611686018427387904"
 
 
 
@@ -1800,6 +1911,14 @@ let suite =
          "FC03 2-of-3 threshold twin agrees (twin 3)" >:: test_fc03_threshold_twin;
          "FC03 2-of-3 threshold twin agrees at -O1 (twin 3)"
          >:: test_fc03_threshold_twin_o1;
+         "FC03 bound-12 twin accepts 9 rejects 13"
+         >:: test_fc03_threshold_bound_twelve;
+         "FC03 bound-12 twin accepts 9 rejects 13 at -O1"
+         >:: test_fc03_threshold_bound_twelve_o1;
+         "FC03 bound 0 refuses (E008, vacuous count)"
+         >:: test_fc03_threshold_bound_zero_refuses;
+         "FC03 bound above host int refuses (E008)"
+         >:: test_fc03_threshold_bound_above_host_int_refuses;
        ]
 
 let () = run_test_tt_main suite

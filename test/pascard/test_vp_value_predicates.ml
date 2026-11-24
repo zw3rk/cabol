@@ -780,10 +780,76 @@ let test_mints_exact_twin _ =
   in
   run_twin ~label:"default" ~opt:None ~qty:4;
   run_twin ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1) ~qty:4
-(* Twin gap (not a verdict flip): the locked surface has no negative
-   integer literals (arithmetic is refused), so a -1 burn quantity is
-   inexpressible on the twin while the older route accepts it at
-   quantity -1. Exact non-negative quantities agree above. *)
+
+(** Lane 88 r26 (FAM-1 rule 4, restored from deleted
+    test_r4mv_mints_asset_exactly_burn): the -1 burn quantity IS
+    spellable on the locked surface — through a [PosixTime] const (the
+    locked integer-const spelling; const values admit unary minus while
+    inline arithmetic is refused). The value flows to Quantity_lit(-1),
+    the same lowering the deleted literal cell pinned. Burn census:
+    burn -1 = -1 accepts, mint +1 and the empty mint reject. *)
+let twin5_burn_source =
+  Printf.sprintf
+    {|program MintExactBurn;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  sym: PaymentKeyHash = PaymentKeyHash('%s');
+  burn: PosixTime = -1;
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(MintsAssetExactly(ctx.TxInfo, sym, "%s", burn));
+  accept
+end.|}
+    policyA_hex tokenA_hex
+
+let test_mints_exact_burn_twin _ =
+  let run_burn ~label ~opt =
+    let off_arts =
+      twin4_arts ~label:"off" ~opt ~ledger:false twin4_compile_new
+        twin5_burn_source
+    in
+    let on_arts =
+      twin4_arts ~label:"on" ~opt ~ledger:true twin4_compile_new
+        twin5_burn_source
+    in
+    let check ~what wants ctx =
+      let verdict ev =
+        if Eval.is_unit_success ev then `Accept
+        else if Eval.is_failure ev then `Reject
+        else
+          assert_failure
+            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+      in
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("burn-twin-off/" ^ what) ~printer:show wants
+        (verdict (eval off_arts ctx));
+      assert_equal ~msg:("burn-twin-on/" ^ what) ~printer:show wants
+        (verdict (eval on_arts ctx))
+    in
+    let ctx_with_mint mint =
+      Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
+    in
+    List.iter
+      (fun (name, wants, ctx) -> check ~what:name wants ctx)
+      [
+        ( "burn-minus1-accept",
+          `Accept,
+          ctx_with_mint (mint_value policyA [ (tokenA, -1) ]) );
+        ( "mint-plus1-reject",
+          `Reject,
+          ctx_with_mint (mint_value policyA [ (tokenA, 1) ]) );
+        ( "empty-reject",
+          `Reject,
+          Fix.to_script_context_data (Fix.c01_accept_fixture ()) );
+      ]
+  in
+  run_burn ~label:"default" ~opt:None;
+  run_burn ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
 (* ------------------------------------------------------------------ *)
 (* 6t. Twin 6 (lane 88 r10): locked SpendsAssetAtLeast forward spelling *)
@@ -1045,6 +1111,16 @@ let test_output_pays_asset_twin _ =
             (fun _ -> mint_value policyA [ ("tokenB", 10) ])
             (base_ctx ()) );
         ("script-credential-accept", `Accept, script_addr_ctx);
+        (* Lane 88 r26 (FAM-1 rule 4, restored from the deleted
+           duplicate-battery output cell): a duplicate cs-identical
+           entry in an output Value rejects — never merged. *)
+        ( "dup-cs-in-output-reject",
+          `Reject,
+          map_output_values
+            (fun _ ->
+              Fix.data_mint_value
+                [ (policyA, [ (tokenA, 10) ]); (policyA, [ (tokenA, 7) ]) ])
+            (base_ctx ()) );
       ];
     (* Party mismatch: a program paying out_addr9 rejects on out_addr0
        outputs, on both routes. *)
@@ -1258,8 +1334,9 @@ let test_asset_paid_to_at_least_twin _ =
    the mint duplicate-entry rejections are covered by
    "test_mints_asset_twin" (dup-entry-reject plus the single-entry
    controls); the unrelated-policy skip follows the pinned walk; the
-   output-route duplicate rejection follows the shared walk pinned by
-   the output-pays-asset twin rows. The shared sources retire via the
+   output-route duplicate rejection is restored on the locked twin
+   ("dup-cs-in-output-reject" in "test_output_pays_asset_twin",
+   lane 88 r26). The shared sources retire via the
    parse-positivity battery. *)
 
 (* ------------------------------------------------------------------ *)
@@ -1410,12 +1487,12 @@ let test_additive_fc05_retires _ =
    spelling ("test_zero_bound_trivially_met_locked" below). The shared
    sources retire via the parse-positivity battery. *)
 
-(* test_r4mv_mints_asset_exactly_burn — deleted lane 88 r22 pass-2:
-   the -1 burn quantity has NO locked spelling (locked refuses negative
-   integer literals, PASC-EP-E008, pinned by "test_twin15b_refusals") —
-   the twin-5 gap note above records the divergence, so the battery goes
-   with the route (GAP candidate: negative-quantity burn). The source
-   retires via the parse-positivity battery. *)
+(* test_r4mv_mints_asset_exactly_burn — deleted lane 88 r22 pass-2;
+   restored lane 88 r26 on the locked surface ("test_mints_exact_burn_twin"
+   above): the -1 burn quantity IS spellable through a [PosixTime] const
+   (the locked integer-const spelling; only inline arithmetic is refused
+   with PASC-EP-E008). The retired inline-literal source retires via the
+   parse-positivity battery. *)
 
 let test_r4mv_mints_asset_exactly_diagnostics_retire _ =
   (* Lane 88 r22 pass-2: the exact-arity/bad-literal sources retire (was
@@ -2448,13 +2525,13 @@ end.|}
   run_all ~tag:"O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
 (* Lane 88 r22 pass-2 (category (c)): the retired negative-live-minimum
-   guard keeps on the locked spelling as a compile-time fence. The locked
-   value legs need a finite non-negative integer bound at check time
-   (PASC-EP-E008), so a datum-driven bound ([Dd.minimum]) refuses at
-   compile on every value leg — fail-closed before any evaluation (the
-   dynamic-bound spelling is a GAP: no locked form). Static bounds keep
-   the runtime verdicts: bound == available accepts, bound == available+1
-   rejects. *)
+   guard keeps on the locked spelling as a compile-time fence. A bare
+   datum path ([Dd.minimum]) refuses at check time (PASC-EP-E008) on every
+   value leg — fail-closed before any evaluation. Call-form datum
+   arithmetic ([Mul(Dd.x, 2)]) IS the dynamic-bound locked spelling: the
+   bound slots admit [O_arith] and lower it (pinned by the twin-15b
+   batteries in this file). Static bounds keep the runtime verdicts:
+   bound == available accepts, bound == available+1 rejects. *)
 let test_negative_datum_guard_locked _ =
   let datum_src req =
     Printf.sprintf
@@ -2596,6 +2673,7 @@ let suite =
          >:: test_parse_positive_retires;
          "twin 4 MintsAssetAtLeast locked twin" >:: test_mints_asset_twin;
          "twin 5 MintsAssetExactly locked twin" >:: test_mints_exact_twin;
+         "twin 5 MintsAssetExactly -1 burn twin" >:: test_mints_exact_burn_twin;
          "R4MV exact diagnostics retire at the product route"
          >:: test_r4mv_mints_asset_exactly_diagnostics_retire;
          "twin 6 SpendsAssetAtLeast locked twin" >:: test_spends_asset_twin;

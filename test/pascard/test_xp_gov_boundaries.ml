@@ -552,6 +552,14 @@ let test_proposal_deposit_at_least _ =
                [ U.B key_bytes; pubkey_cred key_bytes; action_treasury_withdrawals ] ))
           ()))
 
+(* Lane 88 r26 (FAM-1 rule 4): the retired negative-deposit cell moves
+   to the locked surface — a negative bound is not a value operand, so
+   the program refuses at check time (PASC-EP-E008) and never evaluates. *)
+let test_proposal_deposit_negative_refuses _ =
+  assert_locked_refuses ~msg:"negative deposit bound"
+    ~code:"PASC-EP-E008"
+    (locked_proposal_deposit_at_least (-1))
+
 (* 7-8. Wrong-purpose gates and located diagnostics (retired).       *)
 (* ------------------------------------------------------------------ *)
 
@@ -566,9 +574,11 @@ let test_proposal_deposit_at_least _ =
    certifying reject, [test_twin13_proposal] spending reject), and the
    quoted-key / unknown-tag / datum / arity refusal verdicts are covered
    by [test_twin13_operand_laws] below (locked PASC-P5-E005 / PASC-EP-E008
-   / PASC-EP-E009). The case-dispatch flat-body law, the negative-deposit
-   bound, the int-slot/digest operand rows and the cross-purpose E013
-   class have no locked battery; see the pass-2 report GAP notes. *)
+   / PASC-EP-E009). The negative-deposit bound is covered by
+   [test_proposal_deposit_negative_refuses] above (locked PASC-EP-E008).
+   The case-dispatch flat-body law, the int-slot/digest operand rows and
+   the cross-purpose E013 class have no locked battery; see the pass-2
+   report GAP notes. *)
 
 (* 9. Additivity pins.                                                 *)
 (* ------------------------------------------------------------------ *)
@@ -1106,6 +1116,8 @@ let suite =
          >:: test_proposal_action_is;
          "ProposalDepositAtLeast bound (boundary 999/1000/2000)"
          >:: test_proposal_deposit_at_least;
+         "ProposalDepositAtLeast negative deposit refuses (E008)"
+         >:: test_proposal_deposit_negative_refuses;
          "twin 13 CertKindIs/CertCredIs locked twin"
          >:: test_twin13_cert;
          "twin 13 CertKindIs/CertCredIs locked twin -O1"

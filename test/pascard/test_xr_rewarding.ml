@@ -462,6 +462,36 @@ let test_withdraws_at_least _ =
           ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 5000 ]
        ()))
 
+(* Lane 88 r26 (FAM-1 rule 4): the retired negative-minimum cell moves
+   to the locked surface — a negative bound is not a value operand, so
+   the program refuses at check time (PASC-EP-E008) and never evaluates. *)
+let locked_withdraws_at_least_negative =
+  Printf.sprintf
+    {|program WdrlMinNeg;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(WithdrawsAtLeast(ctx.TxInfo, target, -1));
+  accept
+end.|}
+    target_hex
+
+let test_withdraws_at_least_negative_refuses _ =
+  let outcome = Pascard.compile_source locked_withdraws_at_least_negative in
+  assert_bool "negative minimum must report an error"
+    (Diag.has_error outcome.Cabol_backend.Compile.diagnostics);
+  assert_bool "negative minimum must carry PASC-EP-E008"
+    (List.exists
+       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-EP-E008")
+       outcome.Cabol_backend.Compile.diagnostics)
+
 (* Lane 88 r22 pass-2: [test_composite] (the pubkey-reward program gating
    on [RewardCredIsPubKey] plus [Context.RewardCred] withdrawals) has no
    locked spelling — the pubkey predicate and the rewarded-credential
@@ -1073,6 +1103,8 @@ let suite =
          >:: test_withdraws_from_literal;
          "WithdrawsAtLeast lovelace bound"
          >:: test_withdraws_at_least;
+         "WithdrawsAtLeast negative minimum refuses (E008)"
+         >:: test_withdraws_at_least_negative_refuses;
          "twin 10 WithdrawsFrom/AtLeast locked twin" >:: test_withdraws_twin;
          "twin 10 operand law (quoted E005)"
          >:: test_withdraws_twin_operand_law;

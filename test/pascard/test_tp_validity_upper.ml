@@ -1045,6 +1045,11 @@ let test_ends_twin _ =
         ("eff-below-accept", `Accept, ctx_with (Finite (4999, true)));
         ("eff-at-accept", `Accept, ctx_with (Finite (5000, true)));
         ("eff-above-reject", `Reject, ctx_with (Finite (5001, true)));
+        (* Lane 88 r26 (FAM-1 rule 4, restored from the deleted
+           infinite-upper cells): infinite uppers fail closed on the
+           non-strict leg too — never a finite bound. *)
+        ("posinf-reject", `Reject, ctx_with PosInf);
+        ("neginf-reject", `Reject, ctx_with NegInf);
       ];
   (* Open upper 5000 (eff 4999): the strict fence shifts down a tick. *)
   twin11_run_pair ~staged:false ~datum:false ~old_tag:`Reject ~old_ar:`Accept ~label:"before-open-default" ~opt:None

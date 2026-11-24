@@ -279,6 +279,34 @@ let test_minting_purpose_not_spending_guard _ =
   assert_unit ~label:"minting accept accepts Minting context" arts
     (minting_ctx ())
 
+let test_declared_purpose_authoritative_over_api _ =
+  (* Lane 88 r26 (FAM-1 rule 4, restored at full strength from deleted
+     [test_source_purpose_authoritative_over_api]): a declared Minting
+     purpose wins over the [~purpose] API argument — the locked route
+     ignores [~purpose] when the source declares one (source wins by
+     construction). The API-fills-omitted half has no locked spelling
+     (GAPS-recorded gap: a purpose-less locked source cannot take its
+     purpose from the argument). *)
+  let out =
+    Cabol_pascard.Pascard.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Spending)
+      locked_minting_accept_source
+  in
+  let arts =
+    match out.Cabol_backend.Compile.artifacts with
+    | Some a -> a
+    | None ->
+        assert_failure
+          ("declared purpose over API: expected artifacts; diagnostics="
+          ^ String.concat "; "
+              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+  in
+  assert_fail
+    ~label:"declared minting rejects Spending context despite API purpose"
+    arts (spending_ctx ());
+  assert_unit ~label:"declared minting accepts Minting context despite API purpose"
+    arts (minting_ctx ())
+
 (* —— 2. Two validity legs: both load-bearing; independent first/second mutants —— *)
 
 let two_validity_source ~d1 ~d2 =
@@ -1943,11 +1971,13 @@ let test_teaching_source_map_filename_and_uplc _ =
 
 (* Lane 88 r22 pass-2: [test_source_purpose_authoritative_over_api] went
    with the retired route (it drove the retired internal canonical route
-   with the [~purpose] API override). The declared-purpose verdicts stay
-   covered by the locked twin in [test_minting_purpose_not_spending_guard]
-   above; the API-fills-omitted half has no locked spelling (the locked
-   route ignores [~purpose]: source wins by construction). See the pass-2
-   report GAP note. *)
+   with the [~purpose] API override). Lane 88 r26 restores the
+   declared-wins half at full strength in
+   [test_declared_purpose_authoritative_over_api] above (locked
+   Minting-cast source compiled with [~purpose:(Some Spending)] still
+   rejects Spending and accepts Minting); the API-fills-omitted half has
+   no locked spelling (the locked route ignores [~purpose]: source wins
+   by construction) — GAPS-recorded gap. *)
 
 let run_pascard_cli ~cli ~args ~stdout_path ~stderr_path =
   let cmd =
@@ -2760,6 +2790,8 @@ let suite =
   >::: [
          "minting purpose rejects Spending / accepts Minting"
          >:: test_minting_purpose_not_spending_guard;
+         "declared purpose wins over API purpose argument"
+         >:: test_declared_purpose_authoritative_over_api;
          "two validity legs conjunction" >:: test_two_validity_conjunction;
          "two paid legs conjunction" >:: test_two_paid_conjunction;
          "two message legs conjunction" >:: test_two_message_conjunction;

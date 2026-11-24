@@ -290,16 +290,22 @@ EnD.|}
 (* test_fc03_bound_and_unauthorized — deleted lane 88 r22 pass-2: the
    public/direct parity pins are V2-route internals (a); the 2-of-3
    accept, unauthorized-reject and ninth-signer-reject verdicts are
-   covered by the locked threshold twin (b). *)
+   restored at full strength on the locked threshold twin in
+   test_scalar_pkh_const.ml (b): "nine-keys-first-over-bound" pins the
+   over-bound rejection with authorized keys first (lane 88 r26,
+   FAM-1 rule 4). *)
 
 (* test_fc03_runtime_differentials — deleted lane 88 r22 pass-2: the
    quorum differential verdicts are covered by the locked threshold twin
    (b); the malformed-signatory fail-closed cells go with the V2
    evaluator. *)
-(* test_fc03_author_bound_twelve — deleted (b): bounded-cap variants of
-   the pinned bounded walk (the twin pins the 9-signatory edge). *)
+(* test_fc03_author_bound_twelve — deleted (b): restored at full strength
+   on the locked bound-12 twin in test_scalar_pkh_const.ml
+   ("twelve-nine-accept", "twelve-thirteen-reject", lane 88 r26,
+   FAM-1 rule 4). *)
 (* test_fc03_author_bound_above_host_int — deleted (b): author-cap
-   variant of the pinned walk. *)
+   variant of the pinned walk (no locked spelling: the bound must fit
+   the host int — GAPS-recorded gap). *)
 
 (* test_fc03_source_map — deleted lane 88 r22 pass-2 (category (a)):
    Ruling-25 exact-site source-map pins of the retired route. *)

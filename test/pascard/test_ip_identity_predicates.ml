@@ -408,9 +408,10 @@ let test_parse_positive_retires _ =
 (* 2. OwnHashIs bytewise verdicts — covered by the twin-9 datum battery *)
 (*    ("twin 9 OwnHashIs locked twin": datum-equals-accept,              *)
 (*    datum-differs-reject, unresolved-reject, txid-mismatch-reject,     *)
-(*    pubkey-credential-reject, duplicate-reference-reject) and the      *)
-(*    const battery (const-equals-accept). The older-route legs are      *)
-(*    deleted; the shared sources retire (pinned in the twin test).      *)
+(*    index-mismatch-reject (lane 88 r26), pubkey-credential-reject,     *)
+(*    duplicate-reference-reject) and the const battery                 *)
+(*    (const-equals-accept). The older-route legs are deleted; the    *)
+(*    shared sources retire (pinned in the twin test).                   *)
 (* ------------------------------------------------------------------ *)
 
 (* The quoted-literal legs (quoted 56-hex accept) have NO locked twin:
@@ -734,6 +735,15 @@ let test_own_hash_is_twin _ =
             ctx_of own_ascii
               (U.DataList
                  [ txin ~tx_id:"wrong_tx" ~index:0
+                     ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]) );
+          (* Lane 88 r26 (FAM-1 rule 4, restored from the deleted
+             index-mismatch cell): an index mismatch on the carrying
+             input leaves the own reference unresolved — fail closed. *)
+          ( "index-mismatch-reject",
+            `Reject,
+            ctx_of own_ascii
+              (U.DataList
+                 [ txin ~tx_id:"c01tx" ~index:5
                      ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]) );
           ( "pubkey-credential-reject",
             `Reject,
