@@ -164,6 +164,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 90 r30 B3: installed entry-point table over every public entry.
+(test
+ (name test_installed_entry_points)
+ (modules test_installed_entry_points)
+ (libraries unix ounit2)
+ (deps clients/ox_entry_point_table_client.ml)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Final-review: refusal boundary + CLI honesty Z-safety.
 (test
  (name test_karda_cli_honesty)
