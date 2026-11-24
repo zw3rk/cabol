@@ -1,3 +1,45 @@
+## 2026-11-25 lane 94 r26 CardaLog CLI spelling, governance audit, purpose evidence (branch family/cardalog-count-20261114)
+
+- **FIXED (r26-A, DEBT-L94-R25-O1-SPELL):** attached `-O0`/`-O1`/`-O2`/
+  `-O3` restored in shared `extract_optimization_flags`
+  (`src/backend/backend_config.ml`, commit `909b6c9aa`; all four
+  hand-rolled CLIs accept them byte-identical to the split twins;
+  `-o -O1` and `-- -O1` keep old meanings, `-O4` still fails closed).
+  CABOL's `cli_args.ml` still rejects bare `-O1` (unchanged from r25;
+  CABOL lane's call). Pinned in
+  `test/cardalog/test_tooling_cli.ml` (`attached -O spelling`).
+- **FIXED (r26-B):** field-index audit of EVERY CardaLog
+  purpose/governance read vs Plutus V3 (ScriptInfo all six purposes,
+  TxCert/Voter/GovernanceActionId/ProposalProcedure shapes, TxInfo
+  withdrawals/certificates/votes/proposals, every library relation).
+  No `deposit = ScriptInfo field 0` confusion anywhere (CardaLog
+  values ride fixtures + the gate checks shapes; the only runtime
+  deposit read is the new `proposal_deposit/2` at Procedure field 0).
+  One declaration-only fix: `tx_info` pos1 `reference_inputs` is
+  `list(tx_in_info)` (was `list(tx_out_ref)`; no reader consumes pos1,
+  gate checks envelope only). Value proof: real proposal index 0 /
+  deposit 10^11 accepts, deposit 0 at index 7 rejects
+  (`test_purpose_evidence.ml` proposing row, both levels, pluc exit 6
+  on the reject).
+- **NEW (r26-C, ADDENDUM 12(4)):** per-purpose evidence on authentic
+  V3 encodings — 7 locked-library relations
+  (`certifying_cert/2`, `certificate_constr_tag/2`, `voting_voter/2`,
+  `voter_constr_tag/2`, `proposing_proposal/2`,
+  `proposal_field_integer/3`, `proposal_deposit/2`; all positional V3
+  indices) and 7 `examples/cardalog/` programs (spending, minting,
+  rewarding, certifying, voting, proposing + R1 with `CLOG-W3105`),
+  pinned by `test/cardalog/test_purpose_evidence.ml`
+  (`make test-cardalog-purpose-evidence`, 14/14: release-CLI compiles
+  default/-O1, pinned-pluc accept/reject with exit-6 rejects,
+  accept/reject mutants fail every row). README table in
+  `examples/cardalog/README.md`.
+- Sweep vs r25 HEAD `dbd69877d`: 271 tracked sources at default and
+  `-O1` (attached on HEAD) — 542 cells, 0 moves; ledgershape route
+  sweep 212 programs / 12256 rows, 0 head-vs-base mismatches, 0
+  compile failures. Only additions move (7 new relations, 7 new
+  examples, 2 new tests); sibling languages byte-identical old-vs-new
+  binaries at default and O1.
+
 ## 2026-11-24 lane 94 r25 CardaLog older-route retirement (branch family/cardalog-count-20261114)
 
 Three shipped-user-facing capabilities have no locked-surface equivalent

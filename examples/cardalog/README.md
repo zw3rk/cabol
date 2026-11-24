@@ -29,8 +29,8 @@ cardalog compile: CLOG-SURFACE-RETIRED: FILE:1:1-1:1: this source is not the loc
 
 ## Examples
 
-All six tracked examples are locked modules and compile at default and
-`-O 1`:
+All tracked examples are locked modules and compile at default and
+`-O 1` (attached `-O1` is byte-identical since lane 94 r26):
 
 | File | Policy | Notes |
 |------|--------|-------|
@@ -40,6 +40,27 @@ All six tracked examples are locked modules and compile at default and
 | `shared_signer.clog` | enrolled member signature | the locked forward form named by `CLOG-SURFACE-RETIRED`; model program |
 | `shared_valid_from.clog` | validity lower bound clears 1000 | cross-language shared example |
 | `line_always_accept.clog` | FC00 always-accept | L45: rewritten to a locked module; foreign purposes still refuse at the purpose gate |
+
+## Per-purpose evidence (ADDENDUM 12(4), lane 94 r26)
+
+One tracked program per claimed purpose tests a REAL condition of
+that purpose (not only the tag) on authentic Plutus V3 encodings.
+Each row compiles with the release CLI at default and `-O1` and
+evaluates with the pinned pluc: the accept context accepts, the
+wrong-condition context rejects (pluc exit 6); always-accept and
+always-reject mutants of every row fail. Pinned by
+`test/cardalog/test_purpose_evidence.ml`
+(`make test-cardalog-purpose-evidence`).
+
+| Purpose | Program | Real condition | Accept | Reject (exit 6) |
+|---------|---------|----------------|--------|-----------------|
+| spending | `spending_paid_to.clog` | outputs paying ben total ≥ 40 | 50 lovelace to ben | 10 lovelace to ben |
+| minting | `minting_one_shot.clog` | own policy mints exactly one token | qty 1 of one name | qty 2 |
+| rewarding | `rewarding_credential.clog` | ScriptInfo credential is enrolled | script credential 28×`w` | script credential 28×`x` |
+| certifying | `certifying_kind.clog` | TxCert tag is 2 (delegation) | `TxCertDelegStaking` at index 0 | `TxCertRegStaking` at index 7 |
+| voting | `voting_role.clog` | Voter tag is 1 (DRep) | `DRepVoter` | `CommitteeVoter` |
+| proposing | `proposing_deposit.clog` | `ProposalProcedure` deposit ≥ 5 | index 0, deposit 10¹¹ | index 7, deposit 0 |
+| R1 | `r1_always_accept.clog` | none (accepts everything) + `CLOG-W3105` | spending and minting contexts | n/a (mutants fail instead) |
 
 ## Locked route library (FAM-1)
 

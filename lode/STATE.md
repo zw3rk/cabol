@@ -196,6 +196,23 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-25 — CardaLog CLI spelling, governance audit, purpose evidence (lane 94 r26)
+
+Attached `-O0`/`-O1`/`-O2`/`-O3` restored in shared
+`extract_optimization_flags` (all four hand-rolled CLIs accept them
+byte-identical to the split twins; CABOL unchanged). Field-index audit
+of every CardaLog purpose/governance read vs Plutus V3: no
+deposit/index confusion; one declaration-only fix (`tx_info` pos1
+reference inputs are `tx_in_info`). Seven new locked-library
+governance readers and seven `examples/cardalog/` per-purpose evidence
+programs (real conditions on authentic V3 encodings, pluc exit-6
+rejects, mutants fail, R1 `CLOG-W3105`), pinned by
+`test_purpose_evidence.ml` (`make test-cardalog-purpose-evidence`).
+`test/cardalog` (102 suites) and `test/family` green uncached; 271-source
+default/`-O1` sweep 542 cells 0 moves vs r25 HEAD; ledgershape route
+sweep 212 programs / 12256 rows 0 head-vs-base mismatches; census
+re-pinned at 160 sources (CardaLog frontend 22).
+
 ### 2026-11-24 — CardaLog older-route retirement (lane 94 r25)
 
 Only the locked surface ships: locked modules (`:- module …`) through

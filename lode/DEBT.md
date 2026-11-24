@@ -4517,10 +4517,17 @@ helper, which the CLI must not reach. Close by re-establishing the B05:8
 and B05:11 pins against a locked module on `cardalog compile --map` if a
 locked validator ever needs shared-decode attribution in its `.uplc.map`.
 
-### DEBT-L94-R25-O1-SPELL: `-O1` single-dash spelling retired with the older CLI (closed)
+### DEBT-L94-R25-O1-SPELL: `-O1` single-dash spelling retired with the older CLI (fixed lane 94 r26)
 
-**CLOSED (lane 94 r25 gate).** The r25 CLI takes the O1 level as `-O 1`
-(like every `-O LEVEL` use); the old `-O1` spelling is `unknown flag`.
-No test pinned `-O1`, and the O1 level itself is covered at the library
-level (`Optimization_level.O1`), the 16-cell locked proof suite, and the
-271-source default/`-O 1` sweep. No action.
+**FIXED (lane 94 r26, commit `909b6c9aa`).** The r25 finding stood for
+one round: none of the four hand-rolled CLIs accepted bare `-O1`
+(only CABOL's `Arg` did). `extract_optimization_flags`
+(`src/backend/backend_config.ml`) now accepts attached `-O0`/`-O1`/
+`-O2`/`-O3` (CABOL Arg parity), placed head-driven so `-o -O1` and
+`-- -O1` keep their old meanings; `-O4` still fails closed. Shared
+argv-only change: no codegen touched, all five languages'
+artifacts byte-identical (271-source sweep 542 cells 0 moves;
+12256-row ledgershape sweep 0 mismatches). Pinned in-tree in
+`test/cardalog/test_tooling_cli.ml` (`attached -O spelling`: each
+attached spelling byte-identical to its split twin, `-O4` unknown
+flag, bare `-O` exit 2).
