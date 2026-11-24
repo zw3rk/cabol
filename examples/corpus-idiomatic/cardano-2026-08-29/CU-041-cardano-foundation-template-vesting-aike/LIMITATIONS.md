@@ -30,16 +30,27 @@ Lane uncertainties for the reviewer: The strict boundary is grounded in sidan-la
 
 ## karda
 
-- Source or{clawback, and{signed, time}} disjunction is inexpressible on the locked surface (KRD-15-class gap: no dyadic or, no Boolean-vector construction); translated as the expressible subset: the fixture-shaped beneficiary claim path (signature-membership require + strictly-after time require + 1b). The owner clawback path (vesting.ak:30-33, "unconditional clawback path") is dropped fail-closed: owner-signed clawback txs reject under this artifact, so the accept set is strictly narrower than the source on the clawback path (CU-041 pascard sibling precedent, pascard entry 1).
-- Clawback/unbounded consequence of the drop: on a tx with no finite validity lower bound the source still accepts via the clawback leg (vodka valid_after `_ -> False` arm, no abort); the artifact rejects every clawback-only tx, bounded or not. No sanctioned conditional/lazy spelling exists on the locked surface (KRD-07/15). Beneficiary leg on an unbounded tx: rejects in both source (valid_after `_ -> False`) and artifact (`tx[`validity;`from]` rejects infinite bounds on access) — same outcome, different stage.
-- Boundary reading: effective validity start strictly after lock_until (`tx[`validity;`from] > datum`lock_until`), grounded in sidan-lab/vodka 0.1.23 (pinned in vesting/onchain/aiken/aiken.lock, not vendored in the corpus snapshot; valid_after fetched externally at review/revise time): closed lower bound b gives `b > t`, open b gives `b >= t`; over the effective finite bound F (closed t->t, open t->t+1 ms) both reduce to `F > t`. The source's own tests do not discriminate the boundary (invalid_before exercised at lock_until+1 ms, vesting.ak:59,65). Deliberate divergence from the locked FC01 fixture's `>=` (family_vesting_claim.karda:5): the fixture's own source policy was inclusive, so `>=` is direction-faithful for FC01 but not for CC-0041.
-- Source's five mocktail tests (vesting.ak:46-139) are Aiken host-side test code; the locked karda surface has no test combinator, so untranslated.
-- Datum type is not declared in the artifact (KRD-14 forbids inline declarations): imported VestingDatumV1 must carry the source's three-field constrType (tag 0; lock_until POSIXTime; owner, beneficiary PubKeyHash) outside this single file.
-- Syntax check not run by the lane: the ask forbids running parsers/compilers and the controller verifies; base-commit route rejects the locked surface (karda.md verification note), so the artifact is accepted-pending-route per A6.
-- reviewer header token left 'queued'; no self-acceptance (round-2 senior review pending).
+## karda
 
-Lane uncertainties for the reviewer: 1) Module name VestingDatumV1 follows the CU-005/CU-017 <SourceTypeName>V1 convention but collides with the FC01 fixture module of the same name declaring a different two-field datum; the CU-041 module must declare tag 0 with lock_until (POSIXTime), owner and beneficiary (PubKeyHash). 2) Aiken ByteArray datum fields typed as PlutusV3.PubKeyHash — the source uses them only as key_signed signatory hashes.
-
+- FAITHFUL (lane 90 r36): the full or{clawback, and{signed, time}} policy (vesting.ak:29-39) on the source's
+  three-field Constr 0 [lock_until, owner, beneficiary] datum (vesting.ak:14-20), carried by the installed
+  TimeLockDatumV1.TimeLockDatum record (lockUntil POSIXTime, owner and beneficiary PubKeyHash, in source order).
+  The owner clawback arm (vesting.ak:33) is rendered, not dropped: the prior KRD-15 disjunction gap is closed by
+  the locked scalar-or over the two membership/time legs, with short-circuit evaluation keeping the time view
+  un-walked on pure-clawback spends. Battery r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
+  proves all 10 rows at default and -O1 (pinned pluc).
+- Net acceptance relation: identical to the source on every tested original-shaped input; the 2-field
+  Constr 0 [beneficiary, deadline] shape the prior form admitted is refused at the 3-field decode, matching the
+  source's rejection.
+- Boundary reading: effective validity start strictly after lock_until (`tx[`validity;`from] > datum`lockUntil`),
+  grounded in sidan-lab/vodka 0.1.23 valid_after (closed b -> b > t, open b -> b >= t, non-finite -> False; over
+  the effective finite bound both reduce to `F > t`). Deliberate divergence from the locked FC01 fixture's `>=`
+  (that fixture's source policy was inclusive).
+- Source's five mocktail tests (vesting.ak:46-139) are Aiken host-side test code; the locked karda surface has no
+  test combinator, so untranslated.
+- Datum type imported (KRD-14 forbids inline declarations): TimeLockDatumV1 resolved from the installed module
+  set like the fixture's VestingDatumV1.
+- reviewer header token left 'queued'; no self-acceptance.
 ## cabol
 
 ## Expressibility gaps
@@ -157,3 +168,7 @@ Lane uncertainties for the reviewer: Strictness of valid_after is the one judgme
 
 - PARTIAL: beneficiary-claim arm (vesting.ak and{beneficiary-signed, after-lock}): exact on the tested subset. owner-clawback arm (vesting.ak or-branch) unrendered: dyadic or has no locked form (KRD-15); owner-signed spends reject fail-closed; never accepts a source-reject.
 - Battery r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log + r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log (CLAIM-VERIFIED, default and -O1, pinned pluc).
+
+# lane-90-r36 addendum for CU-041-cardano-foundation-template-vesting-aike
+
+- FAITHFUL (vesting.ak:29-39, 10 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-041-cardano-foundation-template-vesting-aike/verdict.md; the rewritten `## karda` section above supersedes the prior section.

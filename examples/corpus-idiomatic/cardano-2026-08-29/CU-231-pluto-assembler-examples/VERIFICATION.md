@@ -46,3 +46,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## lane 90 r36 provenance
+
+- 2026-11-24 (lane 90 r36): artifact rewritten from the spendingValidator record-datum form (decoder rejected the bare-key source-accept, prior RECORDED-GAP) to the anyValidator + Spending-cast + Maybe-peel + membership form with no redeemer gate (redeemer-blind on both sides). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 7-row original-shaped battery via pluc: 7 MATCH at both levels, 0 wrong-accepts. LIMITATIONS.md karda section and battery section updated; header banner rewritten. Claim: FAITHFUL.

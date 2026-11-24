@@ -29,10 +29,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r36, verified this session)
+- exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- mechanical state: refused-located-gap
+- diagnostic: KARD-E2827 line 90, column 20-line 90, column 25: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, TxInfo.mint.policy, TxInfo.mint.quantity; unknown keys fail checking and there is no fallback to a global name (KRD-06)
 
 ## pascard
 

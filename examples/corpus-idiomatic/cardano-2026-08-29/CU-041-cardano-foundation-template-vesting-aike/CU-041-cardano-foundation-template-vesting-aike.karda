@@ -8,10 +8,18 @@
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 / date: 2026-09-22
-/ lane: pilot-cu-041-karda
-/ reviewer: queued
+/ lane: w1-cu-041-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): beneficiary-claim arm (vesting.ak and{beneficiary-signed, after-lock}): exact on the tested subset. owner-clawback arm (vesting.ak or-branch) unrendered: dyadic or has no locked form (KRD-15); owner-signed spends reject fail-closed; never accepts a source-reject. Battery r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log proves the subset at default and -O1 (pinned pluc).
+/ FAITHFUL (lane 90 r36): the full vesting/spend policy (vesting.ak:29-39)
+/ on the source's three-field wire shape Constr 0 [lock_until, owner,
+/ beneficiary] (vesting.ak:14-20). The owner clawback arm (vesting.ak:33)
+/ and the beneficiary claim arm (vesting.ak:34-36) combine with the
+/ locked disjunction below (KRD-07/KRD-08 scalar-or over the two
+/ membership/time legs; short-circuit evaluation keeps the time view
+/ un-walked on the pure-clawback path). Battery
+/ r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log proves
+/ the subset at default and -O1 (pinned pluc).
 
 / Time-locked vesting (Cardano Foundation Aiken template, validator
 / vesting/spend), translated onto the locked Karda surface. One script
@@ -24,36 +32,32 @@
 / source's expect Some(datum)), passes no redeemer (the source's
 / _redeemer is unused), and checks the spent output reference; the
 / spending purpose is stated by the spendingValidator call site.
-/ The beneficiary signature is checked by membership over the
-/ complete signatory list, and the time leg reads the datum's
-/ declared deadline field -- the unlock time (the source names it
-/ lock_until; the imported VestingDatumV1 record declares that
-/ POSIXTime slot `deadline`, R1 K4 alignment), never written into
-/ the source -- requiring the
-/ effective validity start strictly after it in POSIX
-/ milliseconds (pinned sidan-lab/vodka 0.1.23 valid_after:
-/ lower_bound > required_timestamp over the effective finite
-/ bound). The source's or{clawback, and{signed, time}} disjunction
-/ is inexpressible on the locked surface (KRD-15-class gap: no
-/ dyadic or, no Boolean-vector construction), so only the
-/ beneficiary claim path is translated; the owner clawback path is
-/ dropped fail-closed and owner-signed clawback txs reject
-/ (recorded gap). The source's five mocktail tests are host-side
-/ Aiken test code with no locked-surface counterpart.
+/ Signatures are membership over the complete signatory list
+/ (key_signed, vodka_extra_signatories.ak), and the time leg reads the
+/ datum's lockUntil field -- the unlock time -- requiring the effective
+/ validity start strictly after it in POSIX milliseconds (pinned
+/ sidan-lab/vodka 0.1.23 valid_after: closed lower bound b gives
+/ b > required_timestamp, open b gives b >= required_timestamp, non-finite
+/ gives False; over the effective finite bound F -- closed t -> t,
+/ open t -> t+1 ms -- both finite arms reduce to F > lock_until).
+/ Non-spending purposes fall through the combinator boundary
+/ (vesting.ak:41-43 else fail). The source's five mocktail tests are
+/ host-side Aiken test code with no locked-surface counterpart.
 
-imports:`PlutusV3`VestingDatumV1;
+imports:`PlutusV3`TimeLockDatumV1;
 
-/ Pure business logic receives checked TxInfo and VestingDatum values.
+/ Pure business logic receives checked TxInfo and TimeLockDatum values.
+/ or{clawback, and{signed, time}} (vesting.ak:32-38): the owner signs,
+/ or the beneficiary signs once the lock has passed.
 vestingLogic:{[tx;datum]
-  require["unauthorized";(datum`beneficiary) in tx`signatories];
-  require["too early";tx[`validity;`from]>datum`deadline];
+  require["unauthorized";(datum`owner) in tx`signatories|((datum`beneficiary) in tx`signatories&tx[`validity;`from]>datum`lockUntil)];
   1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,
 / and datum type.
 compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
+  TimeLockDatumV1.TimeLockDatum;
   vestingLogic
  ];
 

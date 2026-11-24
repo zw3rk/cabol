@@ -68,3 +68,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-148-plutus-apps-use-case-pubkey.abas: lane `pilot-cu-0148-adabasic` -> `pilot-cu-148-adabasic`; CU-148-plutus-apps-use-case-pubkey.cabol: lane `pilot-cu-0148-cabol` -> `pilot-cu-148-cabol`; CU-148-plutus-apps-use-case-pubkey.clog: lane `pilot-cu-0148-cardalog` -> `pilot-cu-148-cardalog`; CU-148-plutus-apps-use-case-pubkey.karda: lane `pilot-cu-0148-karda` -> `pilot-cu-148-karda`; CU-148-plutus-apps-use-case-pubkey.pascard: lane `pilot-cu-0148-pascard` -> `pilot-cu-148-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## lane 90 r36 provenance
+
+- 2026-11-24 (lane 90 r36): artifact rewritten from the spendingValidator form (datum decode rejected the ()-shaped source datum, prior RECORDED-GAP) to the anyValidator + Spending-cast + on[redeemer] dispatch form (Unit Constr 0 [] arm with the exact () datum gate and the deployment-key instance literal; other arm rejects). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 9-row original-shaped battery via pluc: 7 MATCH + 2 disclosed source-accept/artifact-reject decoder-leniency rows at both levels, 0 wrong-accepts. LIMITATIONS.md karda section and battery section updated; header banner rewritten. Claim: PARTIAL (decoder-leniency corner disclosed).

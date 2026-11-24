@@ -29,11 +29,16 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.karda
+## karda
 
+- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
+  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
+- exit: 0 at default and -O 1
+- mechanical state: parsed-clean
+- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
+- lane 90 r36: full 16-row original-wire battery run through the pinned pluc at both levels (spec.json +
+  verdict.md in T/l90-karda/r36/CU-111-opshin-example-simple-script/): all rows hold as specified; 0
+  undisclosed wrong-accepts (RELOC relocation disclosed; after-open-at confined to the ledger-unreachable shape).
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

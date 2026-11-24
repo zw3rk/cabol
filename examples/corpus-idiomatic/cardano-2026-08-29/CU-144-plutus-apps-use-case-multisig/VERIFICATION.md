@@ -70,3 +70,14 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-144-plutus-apps-use-case-multisig.cabol: lane `w1-cu-0144-cabol` -> `w1-cu-144-cabol`; CU-144-plutus-apps-use-case-multisig.clog: lane `w1-cu-0144-cardalog` -> `w1-cu-144-cardalog`; CU-144-plutus-apps-use-case-multisig.karda: lane `w1-cu-0144-karda` -> `w1-cu-144-karda`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## lane 90 r36 provenance
+
+- 2026-11-24 (lane 90 r36, batch W-A): artifact rewritten from the spendingValidator form to
+  the anyValidator + Spending-cast + on[redeemer] form (Unit = Constr 0 [] runs the N-of-M
+  count idiom with the verbatim >= and message; other arm rejects "bad redeemer").
+  Gates run by this lane: `karda compile` exit 0 at default and -O1 (UPLC byte-identical to the
+  verified probe); 13-row original-shaped battery via pluc (reviewer args, default and -O1):
+  12 MATCH, 0 wrong-accepts, 1 decoder-leniency source-accept rejected (disclosed PARTIAL
+  corner). LIMITATIONS.md karda section updated (redeemer-gate/net-relation bullets); header
+  banner rewritten.

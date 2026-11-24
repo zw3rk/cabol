@@ -54,19 +54,30 @@ Lane uncertainties for the reviewer: Purpose token: I record 'any' from __main__
 
 ## karda
 
-- In-policy constructor dispatch is pre-lock-route only (KRD-15(4)): only the RequireSignature decision path is rendered (the one path expressible exactly); the family idiom of separate artifacts per decision path is compressed to this lane's single artifact, and the other five constructors are dropped.
-- RequireAllOf, RequireAnyOf, RequireMOf need a recursive interpreter over heterogeneous List[Datum] children; recursion and list-typed datum fields are unattested on the locked surface — unrendered.
-- RequireBefore evaluates the validity-range upper bound; the only sanctioned time view is the effective finite lower bound tx[`validity;`from] (PHASE8-DESIGN-ACTIONS.html lines 234-238) — no upper-bound projection exists; unrendered (CU-089 precedent).
-- RequireAfter branches on the lower bound's closed-vs-open flag, which the effective view erases; no single spelling over the view is exact on both arms and the fail-open spelling was not taken (KRD-17) — unrendered.
-- RequireAfter's PosInf/NegInf lower-bound arms have no sanctioned view (the view rejects infinite bounds on access) — unrendered with the leg.
-- Net acceptance relation: strictly weaker than the source — exact on RequireSignature (tag 0) datums (accept iff vkeyhash is a signatory), rejecting every other datum shape at the fixed datum-type boundary where the source's interpreter may accept.
-- The script tree, a build-time contract parameter in the source (compile with --force-three-params to pass per spend), relocates to the spending datum (KRD-19(3)): tree selection moves to output-datum configuration and a spend additionally requires that datum on the spent UTxO.
-- vkeyhash: bytes (source comment: 'either a PubKeyHash or a VerificationKeyHash') is rendered as the locked PlutusV3.PubKeyHash field type; the surface has no distinct VerificationKeyHash type.
-- SimpleScriptV1 (constrType tag 0, field vkeyhash: PlutusV3.PubKeyHash) is assumed resolved from the installed module set like the fixture's VestingDatumV1 (CU-148 PubKeyDatumV1 precedent); this lane writes no module file.
-- Syntax check not run by this lane (lane law forbids builds/parsers; controller verifies); at the campaign base commit the route rejects the locked surface outright (style guide verification note), so the artifact ships accepted-pending-route (A6).
+## karda
 
-Lane uncertainties for the reviewer: SimpleScriptV1 module resolution is assumed from the installed module set (CU-112 VestingDatumV1 / CU-148 PubKeyDatumV1 precedent); no module file exists in-repo to inspect, and this lane ran no checker (lane law: controller verifies; the campaign-base karda route rejects the locked surface per the style guide's verification note, so the artifact ships accepted-pending-route, A6). Purpose recorded as spending from the source's simple-script emulation comment and the same-repo CU-112 precedent; opshin's exact default-purpose rule for the as-written two-parameter form was not re-verified against opshin docs. --force-three-params semantics paraphrased from the source comment only. Sibling .abas/.clog/.pascard files appeared in the unit directory from parallel lanes; untouched per I-6.
-
+- PARTIAL (lane 90 r36): the RequireSignature leaf (simple_script.py:60-61) and the RequireAfter fence
+  (simple_script.py:93-99) on the source's original wire shape, with redeemer-blind datum dispatch (`on[`
+  over the peeled datum; Sig = Constr 0 [bytes], After = Constr 5 [int], keeping the source CONSTR_IDs). The
+  script tree relocates from the build-time parameter to the spending datum (KRD-19(3)): a spend additionally
+  requires that datum on the spent UTxO. Battery
+  r36-batteries/CU-111-opshin-example-simple-script.log proves the rows at default and -O1 (pinned pluc).
+- Net acceptance relation: exact on RequireSignature datums (accept iff vkeyhash is a signatory) and on
+  RequireAfter datums over ledger-reachable lower bounds (`from >= t`: closed finite exact, NegInf both reject);
+  every other datum shape rejects at the dispatch miss (the source's assert False arm), where the source's
+  interpreter may accept.
+- Unrendered, disclosed: RequireAllOf/RequireAnyOf/RequireMOf (recursive interpreter over List[Datum] children;
+  recursion and list-typed datum fields unattested); RequireBefore (no validity upper-bound view); the
+  minting-purpose, datum-absent, and extra-field source-accepts (Spending narrow, required-Just datum, and
+  exact-arity decode); the open-lower-bound After tick (ledger-unreachable one-tick permissiveness).
+- The RELOC divergence (datum Sig(B) + B signs accepted while the build-time-parameter instance rejects) is the
+  disclosed KRD-19(3) relocation, not a defect.
+- vkeyhash: bytes rendered as a ByteString Constr field (the locked datum vocabulary has no plain-bytes field
+  distinction beyond ByteString); the source comment ('either a PubKeyHash or a VerificationKeyHash') needs no
+  length gate on this surface.
+- No module import is needed (inline Constr variants declare the two rendered datum shapes; KRD-14's module
+  requirement governs combinator datum types, and anyValidator declares none).
+- Syntax checked by compiling (this lane ran the locked route; controller re-verifies at the gate).
 ## pascard
 
 - Script tree parameter has no parameterized-contract form on this surface; instantiated statically as the simplest legal tree (RequireSignature leaf) — an instantiation deviation, disclosed in header. R4-P2 sharpening (2026-10-13): split verdict against the landed PAS-26 channel. The tree-shape parameter itself stays structure-valued — a script tree is not a Data value, and SUB-PARAM-1 carries decoded Data only (no function/structure values, CC-0238 posture) — so the static tree instantiation stands as the recorded deviation. But the LEAF's signer value (next bullet: the 56-zero PaymentKeyHash consumed by SignedBy) is exactly the shape PAS-26 parameterizes (`params ctx: PlutusV3.ScriptContext; vkeyhash: PaymentKeyHash;` + `require(SignedBy(ctx.TxInfo, vkeyhash));` on the era-clause route, value from the sidecar; probe-measured this session that the applied instance substitutes the constant and keeps `ctx` as the only value binder). The frozen artifact keeps the const.
@@ -81,3 +92,7 @@ Lane uncertainties for the reviewer: SimpleScriptV1 module resolution is assumed
 
 Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 exist yet in examples/corpus-idiomatic/cardano-2026-08-29/ (checked 2026-09-23), so PAS-20 cross-language subject reconciliation is controller-owned and pending. Purpose comes from opshin's default (the file states none), matching accepted sibling CU-112. The parse gate (dune exec pascard -- parse) was NOT run: the ask forbids running parsers/builds; every written form has a register precedent (shell 2 = CU-019:37-44; SignedBy-const = FC02:3,5), so route-register parse is expected but unverified here. PAS-21(3)'s default relocation target is the datum; the placeholder const was chosen because datum relocation would change the trust model (per-output policy choice vs build-time fix) and add a datum the source never reads — a reviewer could prefer the datum variant.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(vkeyhash zero-key const). Verdict battery pairs-2.json CU-111-opshin-example-simple-script agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+# lane-90-r36 addendum for CU-111-opshin-example-simple-script
+
+- PARTIAL (Sig leaf + After fence; other constructors unrendered, 16 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-111-opshin-example-simple-script/verdict.md; the rewritten `## karda` section above supersedes the prior section.

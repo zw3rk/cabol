@@ -43,13 +43,13 @@ Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids par
 
 ## karda
 
-- No syntax check run: the ask forbids parsers/compilers; controller verifies per A5/A6 — the base-commit route rejects locked forms (karda.md:239-252), so the artifact stands accepted-pending-route.
-- Only the .karda artifact written (lane law); unit LIMITATIONS.md/SOURCE.md/VERIFICATION.md are controller-assembled and not written by this lane.
-- Off-chain halves (contract clients, QuickCheck ContractModel tests, README.md:279-284) untranslated — no on-chain locked-surface counterpart (CU-148 posture).
-- Dropped as non-semantic: the source's debug traces and its dead library bindings (compose, cons, nil, fst, snd).
-- No CU-231 sibling-language artifacts exist yet; this lane is first into the unit directory, so cross-language reconciliation awaits the other four lanes.
+- Lane 90 r36 fix: the spendingValidator form (whose datum decode rejected the bare key-hash bytes the source carries as its datum, forcing the prior RECORDED-GAP) is rewritten to the purpose-agnostic PlutusV3.anyValidator form with an explicit Spending cast of ctx`scriptInfo and a single Maybe-cell peel of the spending datum. No datum module is used and no redeemer gate exists -- the inner cell is the datum exactly as the source binds it (validator.pluto:50), and both twins ignore the redeemer (validator.pluto:50; Haskell.hs:25). Non-spend purposes fail the cast -- the same boundary the source's spending validator owns.
+- The membership check is the source's own hasElem walk (validator.pluto:27-35,56): the peeled datum against the checked TxInfo signatory list, with the source's message ("beneficiary's sig missing", validator.pluto:58). The accept predicate is byte-identical to the source's EqualsData walk, so a non-bytes datum (e.g. Constr 0 [B #aa..]) matches no signatory on either side, and a missing datum fails the peel here exactly as the missing datum position fails there (validator.pluto:50). No explicit shape gate is needed.
+- Net acceptance relation: on spends of any redeemer shape, the decision is the source's own -- beneficiary membership over the bare-bytes datum, redeemer-blind on both sides. No undisclosed path remains. Claim: FAITHFUL.
+- The sample's off-chain halves (contract clients, QuickCheck ContractModel tests, README.md:279-284) have no on-chain locked-surface representation and are not translated.
+- Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 7-row original-shaped battery via pluc: 7 match at both levels, 0 wrong-accepts.
 
-Lane uncertainties for the reviewer: 1) ABI reading: the pluto file's own comment (validator.pluto:49) is informal; the datum/redeemer role split rests on the same-commit Haskell twin (first arg decoded as pkh). If a reviewer instead reads pkh as the redeemer, the datum would still be the only carrier on this surface (no redeemer inspection, KRD-15(6)) — but the disclosure should then be re-worded. 2) Datum-encoding wrapper (bare key-hash datum → tag-0 single-field record) changes which literal Data encodings are accepted; the header states the relation as neither-weaker-nor-stronger modulo datum re-encoding. 3) BeneficiaryDatumV1 is named, not a repo file — same status as the fixture's VestingDatumV1 (LD-K3 implementation contract). 4) Introduced names: module BeneficiaryDatumV1, type BeneficiaryDatum, field beneficiary (source datum is anonymous raw Data).
+Lane uncertainties for the reviewer: the Haskell twin (Haskell.hs:22-29) was read in a prior lane for the ABI pin only and not re-read here; the redeemer-blind reading rests on the on-chain Pluto term (validator.pluto:50), which is what executes. Controller owns accepted-pending-route per A5/A6.
 
 ## cardalog
 
@@ -62,8 +62,8 @@ Lane uncertainties for the reviewer: 1) ABI reading: the pluto file's own commen
 
 Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on the pinned driver's toBuiltinData round trip plus the CU-141 newtype-over-BuiltinByteString precedent; the pin's own PubKeyHash ToData derivation (plutus ae5f8b3, stack.yaml:176-185) is not locally checked out, so the instance line is unverifiable here - if it were Constr-wrapped, the one-field wrap would be wire-exact and the net relation tightens to neither-weaker-nor-stronger on the real ABI (disclosed in header for review). Cardalog route run by lane 91 r7 (exit 0, 651 flat bytes); the accepted-pending-route posture is closed. Datum modules are not resolvable products at the base commit (A6). The tree sweeps cite live counts (125 .clog files at final sweep) while concurrent sibling lanes were still landing; all four CU-231 siblings (pascard/adabasic/cabol/karda) were read post-landing and agree on ABI, subject, and net-relation shape - disclosed in a sibling note for controller reconciliation.
 
-## r31 appendix (lane 90 r31, CU-231-pluto-assembler-examples)
+## karda-r36 battery (CU-231-pluto-assembler-examples)
 
-- Proven subset (battery r34-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED at default and -O1 with the pinned pluc): the datum-key-in-signatories decision over the module datum encoding.
-- Unmodeled paths (fail closed or disclosed above, never proven): the bare key-hash datum encoding (module form is the only sanctioned datum shape, KRD-14) and the off-chain clients/tests.
-- Net acceptance relation: see the unit header; this battery proves only the stated subset.
+- Proven: full decision -- beneficiary-signed spends accept (including an I 0 redeemer, which the source ignores); stranger-signed, unsigned, datum-less, Constr-datum, and non-spending-purpose spends reject (exactly the source verdicts, validator.pluto:50-58).
+- Rows: 7 tested (default and -O1, pinned pluc); all match at both levels, 0 wrong-accepts (see spec.json and verdict.md).
+- Supersedes the r31 subset battery (module-datum encoding); the r34 RECORDED-GAP is overturned.

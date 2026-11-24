@@ -107,3 +107,8 @@ Lane uncertainties for the reviewer: Header `purpose: spending` chosen because u
   inexpressible operand and `karda check` / `karda compile` refuse with the
   located KARD-E2905 diagnostic (line 50), no artifact ships. Battery
   CU-005-cardano-foundation-template-auction-aike.json re-verifies the refusal (CLAIM-VERIFIED).
+
+## karda-r36 battery (CU-005-cardano-foundation-template-auction-aike)
+
+- Lane 90 r36 keeps RECORDED-GAP (refusal already located: KARD-E2905 `SettlementPaysSellerAtLeastBid`, line 50; re-verified this session at check/compile default/-O1).
+- Prefail triple adopts the reviewer group-C authentic-Aiken-context rows: r36-batteries/CU-005-cardano-foundation-template-auction-aike.prefail.{karda,json} — 5 original-shaped END/WITHDRAW rows (source rejects per auction.ak:179,198,200,225-228,232,234,236; pre-gap form admits), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.

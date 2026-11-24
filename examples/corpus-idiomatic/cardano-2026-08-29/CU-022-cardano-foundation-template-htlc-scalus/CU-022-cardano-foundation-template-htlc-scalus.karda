@@ -11,71 +11,91 @@
 / lane: w1-cu-022-karda
 / reviewer: queued
 
-/ PARTIAL (lane 90 r31): value battery CU-022-cardano-foundation-template-htlc-scalus (r34-batteries/CU-022-cardano-foundation-template-htlc-scalus.log, CLAIM-VERIFIED default and -O1) proves the Timeout-redeemer closed-bound subset: committer-signed spends at/after the timeout accept; receiver-only and pre-timeout spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
-
 / Hash Time-Locked Contract (Cardano Foundation Scalus template, validator
-/ HtlcValidator, spending purpose only), translated onto the locked Karda
-/ surface. The spending datum (the source's Config) carries the committer
-/ and receiver payment-key hashes, the sha3_256 image byte string, and the
-/ timeout as a POSIX millisecond time. The source redeemer Action dispatches
-/ two decision paths: Reveal(preimage) lets the receiver claim the funds
-/ before the timeout by revealing a preimage whose sha3_256 digest equals
-/ the image; Timeout lets the committer reclaim the funds at or after the
-/ timeout.
+/ HtlcValidator, HtlcValidator.scala:43-68), translated onto the locked
+/ Karda surface. The spending datum (the source's Config) carries the
+/ committer and receiver payment-key hashes, the sha3_256 image byte
+/ string, and the timeout as a POSIX millisecond time
+/ (HtlcValidator.scala:14-17). The source redeemer Action dispatches two
+/ decision paths (HtlcValidator.scala:23-25,55): Timeout lets the committer
+/ reclaim the funds at or after the timeout (HtlcValidator.scala:57-60),
+/ Reveal(preimage) lets the receiver claim the funds before the timeout by
+/ revealing a preimage whose digest equals the image, with the receiver
+/ signature (HtlcValidator.scala:62-66).
 
-/ Mapping: the spendingValidator combinator owns the source's
-/ spending-purpose refusal (MustBeSpending) and the required-Just datum
-/ decode (InvalidDatum), and it passes no redeemer, so the Action dispatch
-/ itself is inexpressible on this surface (KRD-15-class gap). Only the
-/ Timeout (committer reclaim) leg is expressible, and it is translated in
-/ the source's own order: first the inclusive time fence (the source
-/ compares timeout <= validFrom and its comment pins the equality case as
-/ correct, so the spelling is >= over the effective finite lower validity
-/ bound rather than a strict valid_after), then the committer signature as
-/ membership over the complete signatory list. The Reveal (receiver claim)
-/ leg needs the redeemer preimage, a sha3_256 view, and a finite upper
-/ validity bound view; the locked surface exposes none of them, so that
-/ leg is dropped. The drop is not fail-closed over all Reveal-redeemer
-/ transactions: because the policy never sees the redeemer, every spend
-/ is judged by the Timeout leg alone, so a committer-signed spend at or
-/ after the timeout is accepted here whatever its redeemer shape (Reveal
-/ or undecodable included), where the source rejects every non-Timeout
-/ redeemer (dispatch at :55, Reveal conjuncts at :62-66). Receiver-only
-/ claims (no committer signature) always reject.
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator cannot see
+/ the redeemer (KRD-15(4)), so the prior form judged every spend by the
+/ Timeout leg alone and wrong-accepted Reveal/malformed-redeemer spends.
+/ This form uses the purpose-agnostic combinator instead:
+/ PlutusV3.anyValidator with an explicit Spending cast of ctx`scriptInfo
+/ (non-spend ScriptInfo fails the cast -- the same boundary as the
+/ source's ScriptInfo match with MustBeSpending, HtlcValidator.scala:40-42,
+/ and its datum.getOrFail(InvalidDatum), :54), and dispatches on
+/ ctx`redeemer with the source's own two constructors -- Timeout as
+/ Constr 0 [] and Reveal as Constr 1 [preimage: ByteString] -- plus an
+/ other arm that rejects. A non-Constr redeemer (e.g. I 7) matches no arm
+/ and rejects, exactly as the source's redeemer.to[Action] decode
+/ (HtlcValidator.scala:55) fails it. The Timeout arm states the inclusive
+/ time fence (timeout <= validFrom, comment pins 10 <= 10 as correct,
+/ HtlcValidator.scala:57-59) and the committer-signature check
+/ (HtlcValidator.scala:60). The Reveal arm states the inclusive upper
+/ fence (validTo <= timeout, comment pins 10 <= 10 as correct,
+/ HtlcValidator.scala:62-64 -- spelled strict (d`timeout > to) because the
+/ locked to view normalizes open bounds (open t reads t-1ms) while the
+/ source reads the raw exclusive endpoint; strict on the normalized view
+/ coincides with raw <= on every ledger-constructed exclusive upper bound,
+/ where inclusive would wrong-accept open-hi = timeout+1), the
+/ receiver-signature check
+/ (HtlcValidator.scala:65), and the preimage check against the datum
+/ image (HtlcValidator.scala:66).
 
-/ Net acceptance relation against the source: neither weaker nor stronger.
-/ Stronger side: receiver-authorized claims reject, except the degenerate
-/ co-signed window (open lower bound timeout-1, upper bound timeout, valid
-/ preimage, both parties signing -- accepted by both, so no "always
-/ rejects" claim holds); and an infinite lower bound rejects on access
-/ where the source falls back to time 0 and accepts only a pre-epoch
-/ timeout. Weaker side: (i) the redeemer-blind class above; (ii) a
-/ one-tick wider class on open lower bounds (the effective-bound view
-/ spells the intent the source's raw comparison approximates). On
-/ Timeout-redeemer transactions with closed finite lower bounds the two
-/ are equivalent. The imported datum module is part of the product datum
-/ library's implementation contract, in the EscrowDatumV1 pattern:
-/ constructor tag 0 with fields committer, receiver, image, timeout in
-/ that order.
+/ Recorded deviations, forced by the locked surface:
+/ 1. Hash family (sha256 for sha3_256). The source checks
+/    sha3_256(preimage) == image (HtlcValidator.scala:66); the locked
+/    surface attests only sha256 (Extension B), so the Reveal arm states
+/    sha256[preimage] = datum`image. Over original-shaped datums (image
+/    a sha3_256 digest) the arm accepts only a preimage whose sha256
+/    equals that digest -- cryptographically unreachable for honest
+/    preimages, so source-accepted receiver claims reject here (PARTIAL
+/    direction); a self-crafted datum carrying a sha256 digest is the
+/    disclosed residual wrong-accept class (see verdict).
+/ 2. Timeout-arm infinite lower bound: the source defaults validFrom to 0
+/    via finite(0) (HtlcValidator.scala:57), accepting iff timeout <= 0;
+/    the checked from view rejects infinite bounds on access, so this
+/    form rejects that corner (stricter, pathological only).
+/ 3. Datum presence: the source fails only on a missing datum
+/    (getOrFail, HtlcValidator.scala:54) and decodes a present one; the
+/    locked form always requires a decodable Config on the spent UTxO.
+/ 4. Open-bound width: from reads the effective bound (open t -> t+1ms),
+/    to reads closed t -> t / open t -> t-1ms. Timeout fence: exact on
+/    every ledger-constructible lower bound (closed), one tick looser on
+/    non-ledger open lowers. Reveal fence (strict spelling): exact on
+/    every ledger-constructible upper bound (exclusive), one tick stricter
+/    on non-ledger closed uppers. The upper-infinite corner is
+/    fail-closed on both sides (source finiteOrFail rejects,
+/    HtlcValidator.scala:63; the to fence is FALSE on infinite).
+
+/ Net acceptance relation: PARTIAL. The Timeout arm coincides with the
+/ source on original-shaped Timeout spends; the Reveal arm is exact in
+/ signature and time but hash-narrowed (deviation 1); malformed redeemers
+/ and non-spend purposes reject on both sides. No source-rejected
+/ original-shaped spend is accepted except the disclosed self-crafted-datum
+/ sha256 class.
 
 imports:`PlutusV3`HtlcConfigV1;
-
-/ Pure business logic receives checked TxInfo and Config values.
-htlcLogic:{[tx;datum]
-  / Source Timeout leg: timeout <= validFrom (validFrom is inclusive;
-  / the source's comment pins 10 <= 10 as correct), then isSignedBy
-  / committer. Error strings are the source's own.
-  require["Must be exclusively after timeout";tx[`validity;`from]>=datum`timeout];
-  require["Must be signed by a committer";(datum`committer) in tx`signatories];
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  d: HtlcConfigV1.Config $ s`datum;
+  Timeout: Constr 0 [];
+  Reveal: Constr 1 [preimage: ByteString];
+  on[ctx`redeemer;
+     Timeout: [require["Must be exclusively after timeout";ctx`tx[`validity;`from]>=d`timeout];
+                require["Must be signed by a committer";(d`committer) in ctx`tx`signatories];];
+     Reveal: [require["Must be inclusively before timeout";d`timeout>ctx`tx[`validity;`to]];
+               require["Must be signed by a receiver";(d`receiver) in ctx`tx`signatories];
+               require["Invalid preimage";sha256[preimage]=d`image];];
+     other: reject "unknown action"];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  HtlcConfigV1.Config;
-  htlcLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

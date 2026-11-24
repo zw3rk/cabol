@@ -1,133 +1,59 @@
 / unit-id: CU-231-pluto-assembler-examples
 / corpus-row: CC-0231
 / source-repo: Plutonomicon/pluto
-/ source-commit: e0b3263702329be09a636a16b64251b15f5e1590
+/ source-commit: e0b3263702329be09a636a16b64251a5f5e1590
 / source-path: examples/contracts/sample/validator.pluto
-/ source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
+/ source-sha256: 98ce993ea539a6fed24bfcdb8ffd6077de97e8b27c58d768468d403a6cf20b74
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-30
+/ date: 2026-11-24
 / lane: w6-cu-231-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): value battery CU-231-pluto-assembler-examples (r34-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED default and -O1) proves the signature-decision subset (CU-148 pattern); datum travels as a tag-0 single-field record where the source takes a bare key hash (recorded encoding deviation, fails closed on bare datums at the decode). Unmodeled: the bare key-hash datum encoding (module form is the only sanctioned datum shape, KRD-14) and the off-chain clients/tests. Never accepts a source-reject within the proven subset; see LIMITATIONS.
+/ Pluto assembler sample validator (the repo's sample gift contract),
+/ translated onto the locked Karda surface. The term binds the datum
+/ position as the beneficiary key and ignores the redeemer, then accepts
+/ iff the datum-carried key is among the transaction signatories: txInfo
+/ is read off the context (validator.pluto:53), the signatory list off
+/ the TxInfo (validator.pluto:55), isBeneficiary is the hasElem walk
+/ (validator.pluto:56, defined validator.pluto:27-35), and the decision
+/ keeps the source's own failure message (validator.pluto:58). The
+/ same-commit Haskell twin pins the on-chain roles: the first argument
+/ decodes as the key (Haskell.hs:23-24), the second is ignored
+/ (Haskell.hs:25), and the check is txSignedBy (Haskell.hs:27).
 
-/ Pluto assembler sample validator (the repo's sample "gift" contract,
-/ README.md:277-279, sha256
-/ b0e354f50516dac5a652393ea99af3b60e0cc38e4627849e55962d0b12937456, read
-/ this session), translated onto the locked Karda surface (locked FC01
-/ fixture layer: slash comments, q-shaped bindings, the
-/ spendingValidator/exportValidator pair). The pinned file is a
-/ hand-assembled UPLC-style lambda term: one let block builds the library
-/ the policy needs by hand -- the fixpoint combinator fix
-/ (validator.pluto:2), compose (:3, unused by the validator body), the
-/ trace helpers (:6-8), the list utilities null/cons/nil/head/tail
-/ (:11-15), the recursion-based atIndex (:17-26) and hasElem (:28-36),
-/ the unused pair utilities fst/snd (:39-40), and the product utilities
-/ products/atProduct (:45-47) -- and then defines the validator itself
-/ (:49-62).
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator's datum
+/ decode rejects the bare key-hash bytes the source carries as its datum
+/ (validator.pluto:50 binds the datum position directly, with no
+/ wrapper), so the prior form wrongly rejected every original-shaped
+/ spend. This form uses the purpose-agnostic combinator instead:
+/ PlutusV3.anyValidator with an explicit Spending cast of ctx`scriptInfo
+/ (non-spend purposes fail the cast -- the same boundary the source's
+/ spending validator owns), and peels the Maybe datum cell once: the
+/ inner cell is the datum exactly as the source binds it. No redeemer
+/ gate exists here because the source has none: both twins ignore the
+/ redeemer (validator.pluto:50, Haskell.hs:25), so any redeemer shape --
+/ including I 0 -- is accepted exactly as the source accepts it. The
+/ membership check is the source's own hasElem walk: the peeled datum
+/ against the checked TxInfo signatory list, with the source's message.
+/ A non-bytes datum (e.g. Constr 0 [B #aa..]) matches no signatory under
+/ the source's EqualsData walk (validator.pluto:33) and matches none
+/ here; a missing datum fails the peel here exactly as the missing
+/ datum position fails there (validator.pluto:50).
 
-/ ABI. The source's own signature comment (validator.pluto:49) is
-/ informal; the same-commit Haskell twin of the same sample pins the
-/ on-chain roles (examples/contracts/sample/src/Sample/Validator/
-/ Haskell.hs, sha256
-/ 4310d3659b887ecd1b55dd75f1079da3c4bbe4007a210762d09bf894c68110dd,
-/ hashed and read this session for the ABI pin only):
-/ mkValidator :: BuiltinData -> BuiltinData -> BuiltinData -> ()
-/ (Haskell.hs:22) binds the FIRST argument as pkh via
-/ unsafeFromBuiltinData (:23-24), ignores the second (:25), and decodes
-/ the third as ScriptContext (:26); under mkValidatorScript (:32) the
-/ first position is the spending DATUM and the second the redeemer. The
-/ source's own datum is therefore the beneficiary key: the validator
-/ accepts iff the datum-carried PubKeyHash is among the transaction
-/ signatories -- txSignedBy (Haskell.hs:27) -- the same check the Pluto
-/ term spells by hand: txInfo = atProduct 0 ctx (validator.pluto:53,
-/ ScriptContext field 0), txInfoSignatories = UnListData (atProduct 7
-/ txInfo) (:55, TxInfo field 7), isBeneficiary = hasElem pkh
-/ txInfoSignatories (:56), then traceIfFalse "beneficiary's sig missing"
-/ ... else Error () (:58-60).
+/ Net acceptance relation: on spends of any redeemer shape, the decision
+/ is the source's own -- the beneficiary membership over the bare-bytes
+/ datum coincides, redeemer-blind on both sides. No undisclosed path
+/ remains. Claim: FAITHFUL.
 
-/ Mapping. Every hand-rolled utility has a locked-surface counterpart
-/ that owns it. The raw ctx decode (atProduct 0, :53) and the signatory
-/ pull (UnListData over field 7, :55) are boundary work the imported
-/ combinator owns (LD-K3: the policy has no raw boundary operations,
-/ authority lines 896-898); the checked TxInfo view tx`signatories is
-/ the sanctioned spelling of the same field (fixture:4). The fix-based
-/ hasElem traversal (:28-36) is membership: `in` traverses the complete
-/ decoded signatory list with its runtime length and no numeric cap,
-/ validating every element before the result is used (authority lines
-/ 969-971). traceIfFalse plus Error () (:58-60) is require -- one scalar
-/ Boolean, aborts on false, preserves statement order, returns ledger
-/ Unit on true (authority lines 936-940) -- which is the source's ()
-/ success (:59) and Error () failure (:60). The source's own failure
-/ message is preserved verbatim as the require message ("beneficiary's
-/ sig missing", :58). The utilities' own debug traces ("Head" :14,
-/ "Tail" :15, "hasElem: empty" :31, "hasElem: eq" :33) annotate the
-/ hand-rolled plumbing itself, have no require counterpart, and drop
-/ with it as non-semantic. fix (:2) is the recursion this surface does
-/ not have (KRD-13), needed only to define atIndex/hasElem, both
-/ replaced by the checked views and membership; compose, cons, nil, fst
-/ and snd (:3, :12-13, :39-40) are dead in the source's own validator
-/ body and drop with the plumbing. The Pluto term never decodes the
-/ datum -- hasElem compares raw Data with EqualsData (:33) -- which for
-/ well-formed key hashes coincides with the decoded membership spelled
-/ here; on malformed elements the decoded view is stricter (every
-/ element validated, authority lines 969-971), matching the Haskell
-/ twin's decoded txSignedBy rather than the raw walk.
-
-/ Datum module. BeneficiaryDatumV1 (the locked module form, resolved
-/ from the installed module set like the fixture's VestingDatumV1; named
-/ for the source's own vocabulary, the trace message "beneficiary's sig
-/ missing", :58) declares BeneficiaryDatum as constrType tag 0 with the
-/ single field beneficiary of type PlutusV3.PubKeyHash. The source datum
-/ is the bare key hash -- raw Data decoded directly at Haskell.hs:24,
-/ anonymous, with no field name -- so the tag-0 single-field record is a
-/ datum-encoding deviation (the module form is the only sanctioned datum
-/ shape, KRD-14); the introduced module and field names are recorded
-/ here. The datum is required content in the source -- it is the key the
-/ check consumes; a malformed datum errors at the decode (Haskell.hs:24)
-/ -- so the combinator's required-Just decode adds no requirement the
-/ source does not make beyond the wrapper shape (no KRD-15(3) datum-less
-/ spending arises). The redeemer is ignored by both twins (Haskell.hs:25
-/ / Pluto's `_` binder, :50), so no redeemer carrier arises (KRD-15(4)),
-/ and no validator parameter exists to relocate (KRD-19(3)): the key
-/ travels in the datum in the source itself, unlike the applied-parameter
-/ rows (the CU-148 posture). The sample's off-chain halves -- the
-/ Haskell/Pluto contract clients and QuickCheck ContractModel tests
-/ (README.md:279-284, Sample/Offchain.hs, Main.hs) -- have no on-chain
-/ locked-surface representation and are not translated; the on-chain
-/ validator subset is what is translated.
-
-/ Net acceptance relation against the source: neither weaker nor
-/ stronger as a policy. The accept condition is the source's own -- the
-/ datum-carried key is among the transaction signatories -- evaluated
-/ over the module's datum encoding (tag-0 single-field record) in place
-/ of the source's bare key-hash datum; the two accept exactly the same
-/ spends once the datum is re-encoded between the two forms, and this
-/ artifact is never more permissive: on malformed inputs it fails at the
-/ checked decode and the element-validating membership (authority lines
-/ 969-971), where the Pluto term's raw EqualsData walk (:33) could
-/ continue past a malformed element.
-
-imports:`PlutusV3`BeneficiaryDatumV1;
-
-/ Pure business logic receives checked TxInfo and BeneficiaryDatum
-/ values.
-beneficiaryLogic:{[tx;datum]
-  / Signature gate (source: txSignedBy over the datum-carried key,
-  / Haskell.hs:27; the Pluto term's hasElem walk, validator.pluto:56):
-  / the beneficiary's key must be among the transaction signatories.
-  require["beneficiary's sig missing";(datum`beneficiary) in tx`signatories];
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  md: s`datum;
+  beneficiary:first constrFields md;
+  require["beneficiary's sig missing";beneficiary in ctx`tx`signatories];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence, and
-/ datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  BeneficiaryDatumV1.BeneficiaryDatum;
-  beneficiaryLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

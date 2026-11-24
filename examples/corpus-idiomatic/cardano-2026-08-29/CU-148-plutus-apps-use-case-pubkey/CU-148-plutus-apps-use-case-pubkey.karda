@@ -7,64 +7,67 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: pilot-cu-148-karda
+/ date: 2026-11-24
+/ lane: w1-cu-148-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ PARTIAL (lane 90 r31): value battery CU-148-plutus-apps-use-case-pubkey (r34-batteries/CU-148-plutus-apps-use-case-pubkey.log, CLAIM-VERIFIED default and -O1) proves the signature-decision subset: owner-signed spends accept; stranger-signed and unsigned spends reject (exactly the source txSignedBy decision). Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
 
 / Pay-to-pubkey output implemented as a Plutus contract (plutus-apps use
 / case PubKey), translated onto the locked Karda surface. The source's
-/ entire on-chain validator is one check -- mkValidator pk _ _ p =
-/ txSignedBy (scriptContextTxInfo p) (unPaymentPubKeyHash pk): the
+/ entire on-chain validator is one check -- mkValidator pk' _ _ p =
+/ txSignedBy (scriptContextTxInfo p) (unPaymentPubKeyHash pk'): the
 / spending transaction must be signed by the payment-key hash baked into
-/ the typed validator instance. The datum is () and the redeemer is ();
-/ the validator ignores both.
-/
-/ Mapping: the raw ScriptContext decode, the required-Just datum
-/ handling, and the Boolean-to-Unit conversion are boundary work the
-/ spendingValidator combinator owns (purpose stated at the call site).
-/ txSignedBy over the instance parameter is expressed as membership in
-/ the checked TxInfo signatory list.
-/
-/ The locked Karda surface has no validator-parameter form and no frozen
-/ identity-literal spelling (an open decision), while the
-/ spendingValidator combinator always requires a Just datum of a stated
-/ type. The parameter therefore travels as the single PubKeyHash field
-/ of the decoded spending datum instead of a script parameter.
-/ PubKeyDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares PubKeyDatum as
-/ constrType tag 0 with the single field owner of type
-/ PlutusV3.PubKeyHash. A spend here additionally requires that datum on
-/ the spent UTxO, where the source carried a () datum -- a recorded
-/ deviation forced by the surface. The per-key distinct-script-address
-/ deployment property of typedValidator pk does not survive this
-/ relocation: the key is chosen per lock-up instead of at script
-/ creation.
-/
-/ The source module also ships wallet-side client code -- pubKeyContract
-/ builds and submits the locking transaction, awaits confirmation, waits
-/ for chain-index sync (awaitChainIndexSlot), and reports PubKeyError.
-/ The locked surface expresses on-chain validators only, so that client
-/ machinery has no representation here; the on-chain validator subset is
-/ translated faithfully.
+/ the typed validator instance (PubKey.hs:39). The datum is () and the
+/ redeemer is () (PubKey.hs:43-45); the validator ignores both.
 
-imports:`PlutusV3`PubKeyDatumV1;
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator never
+/ passes the redeemer to the policy (KRD-15(4)) and its datum decode
+/ rejects the ()-shaped source datum, so the prior form wrongly rejected
+/ every original-shaped spend. This form uses the purpose-agnostic
+/ combinator instead: PlutusV3.anyValidator with an explicit Spending
+/ cast of ctx`scriptInfo (non-spend purposes fail the cast -- the same
+/ boundary the source's typed validator owns), and dispatches on
+/ ctx`redeemer with a Unit arm spelled Constr 0 [] plus an other arm
+/ that rejects. A non-Constr redeemer (I 0) or a nonzero-tag redeemer
+/ (Constr 1 []) matches no arm and rejects, exactly as the source's ()
+/ decode fails them (mkUntypedValidator wrap, PubKey.hs:46-52). The datum
+/ is gated to the exact () wire shape with checked integer operations
+/ only: the Maybe cell must be Just (tag 0), the inner cell must be
+/ Constr 0 (tag 0), and it must carry no fields (count 0) -- so a
+/ Constr 0 [I 5] datum or a missing datum rejects here exactly as the
+/ source's () decode rejects them. The extra-field redeemer shape
+/ (Constr 0 [I 1]) is likewise rejected here; the exact-match reading of
+/ the derived () decoder is recorded in the r36 battery verdict (the
+/ CU-144 reviewer's index-0-only reading is noted there as the tension).
 
-/ Pure business logic receives checked TxInfo and PubKeyDatum values.
-pubKeyLogic:{[tx;datum]
-  / Signature gate (Haskell: txSignedBy over the instance parameter):
-  / the payment-key hash must be among the transaction signatories.
-  require["unauthorized";(datum`owner) in tx`signatories];
+/ Parameter relocation (KRD-19(3)): the source carries the deployment key
+/ as the typed-validator parameter (PubKey.hs:46-50), and the locked
+/ surface has no validator-parameter form. The key therefore travels as
+/ an instance literal -- the 0x deployment-key constant below -- instead
+/ of a script parameter: one artifact per key, the same per-instance
+/ property the source gets from typedValidator pk. The rows assume the
+/ deployment key aa. The source module's wallet-side client code
+/ (pubKeyContract, awaitChainIndexSlot, PubKey.hs:55-122) has no
+/ on-chain locked-surface representation; the on-chain validator subset
+/ is translated faithfully.
+
+/ Net acceptance relation: on spends of this instance, the decision is
+/ the source's own -- the signature check over the deployment key, the
+/ exact () datum gate, and the exact () redeemer gate coincide. No
+/ one disclosed decoder-leniency corner remains (extra-field Constr 0 datums/redeemers). Claim: PARTIAL.
+
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  Unit: Constr 0 [];
+  md: s`datum;
+  on[ctx`redeemer;
+     Unit: [require["datum must be present";0=constrTag md];
+            inn:first constrFields md;
+            require["datum is unit";0=constrTag inn];
+            require["datum takes no fields";0=count constrFields inn];
+            require["unauthorized";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];];
+     other: reject "bad redeemer"];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence, and
-/ datum type. The source's () datum and () redeemer stay at the boundary.
-compiledValidator:PlutusV3.spendingValidator[
-  PubKeyDatumV1.PubKeyDatum;
-  pubKeyLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

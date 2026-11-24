@@ -91,3 +91,8 @@ Lane uncertainties for the reviewer: 1) const deadline: Integer = 0 generalizes 
   operand and `karda check` / `karda compile` refuse with the located
   KARD-E2905 diagnostic (no artifact ships). Battery CU-011-cardano-foundation-template-crowdfund-ai.json re-verifies
   the refusal (CLAIM-VERIFIED).
+
+## karda-r36 battery (CU-011-cardano-foundation-template-crowdfund-ai)
+
+- Lane 90 r36 keeps RECORDED-GAP (refusal already located: KARD-E2905 `PotMeetsGoal`, line 126; re-verified this session at check/compile default/-O1).
+- Prefail triple adopts the reviewer group-C authentic-Aiken-context rows: r36-batteries/CU-011-cardano-foundation-template-crowdfund-ai.prefail.{karda,json} — 3 original-shaped rows (source rejects per crowdfund.ak:48,56-68,72-92; pre-gap form admits), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.

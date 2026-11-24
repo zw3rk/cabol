@@ -3,7 +3,7 @@
 / source-repo: OpShin/opshin
 / source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
 / source-path: examples/smart_contracts/vesting.py
-/ source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+/ source-sha256: 9bff7695d586b202fd1828810d345f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
@@ -11,45 +11,52 @@
 / lane: pilot-cu-112-karda
 / reviewer: queued
 
-/ PARTIAL (lane 90 r31): value battery CU-112-opshin-example-vesting (r34-batteries/CU-112-opshin-example-vesting.log, CLAIM-VERIFIED default and -O1) proves the closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+/ PARTIAL (lane 90 r36): the full vesting policy (vesting.py:31-37) on
+/ both the canonical OpShin wire shape (default CONSTR_ID 1441327542
+/ for VestingParams, which declares no CONSTR_ID) and the tag-0 shape
+/ the source's positional cast accepts. Exact for closed finite lower
+/ bounds (the only bounds the ledger builds); disclosed corners: the
+/ one-tick permissive open lower bound at exactly deadline-1
+/ (ledger-unreachable), the degenerate +inf lower bound reject, and
+/ the exact-arity miss on extra datum fields. Battery
+/ r36-batteries/CU-112-opshin-example-vesting.log proves the rows at
+/ default and -O1 (pinned pluc).
 
 / Time-locked vesting (OpShin example smart contract), translated onto
 / the locked Karda surface. One script UTxO holds one vesting: the
 / datum carries the beneficiary payment-key hash and the vesting
 / deadline; a spend is valid only when the beneficiary has signed and
 / the whole validity range lies at or after the deadline.
-/
-/ Mapping: the source's Spending purpose assertion, own_spent_utxo
-/ lookup, and resolve_datum_unsafe are boundary work the
-/ spendingValidator combinator owns (purpose stated at the call site,
-/ required-Just datum of the imported type). The helper predicates
-/ signed_by_beneficiary and deadline_reached become the two require
-/ guards below, keeping the source's assert messages. is_after's
-/ interval containment (contains(make_from(deadline), valid_range)) is
-/ expressed with the documented tx[`validity;`from] checked view (the
-/ effective finite lower bound: closed t -> t, open t -> t+1, infinite
-/ bounds reject): exact for closed finite lower bounds and open bounds
-/ with limit >= deadline; one tick permissive at an open lower bound of
-/ exactly deadline-1 (T-31 review, recorded in LIMITATIONS). The
-/ source's beneficiary: bytes is the payment-key hash role; it travels
-/ as the locked PubKeyHash field of VestingDatumV1.VestingDatum, whose
-/ single-constructor shape matches the source's VestingParams.
 
-imports:`PlutusV3`VestingDatumV1;
+/ Mapping: the anyValidator policy narrows the V3 ScriptInfo to the
+/ spending purpose (Spending $ ...: the source asserts Spending,
+/ vesting.py:33, so other purposes reject fail-closed on both sides),
+/ peels the required-Just datum cell to the raw VestingParams, and
+/ dispatches on its Constr tag. Both arms bind beneficiary and deadline
+/ and state the two source guards with the source's messages:
+/ signed_by_beneficiary (vesting.py:11-12) as membership over the
+/ complete signatory list, and deadline_reached/is_after (vesting.py:15-28,
+/ contains(make_from(deadline), valid_range)) as the documented
+/ tx[`validity;`from] checked view (the effective finite lower bound:
+/ closed t -> t, open t -> t+1, infinite bounds reject). Unmatched datum
+/ shapes fall to other: reject.
 
-/ Pure business logic receives checked TxInfo and VestingDatum values.
-vestingLogic:{[tx;datum]
-  require["beneficiary's signature missing";(datum`beneficiary) in tx`signatories];
-  require["deadline not reached";tx[`validity;`from]>=datum`deadline];
+imports:`PlutusV3;
+p:{[ctx]
+  / VestingParams datum variants: the canonical OpShin default tag and
+  / the tag-0 shape the positional cast also accepts.
+  Canonical: Constr 1441327542 [beneficiary: ByteString; deadline: Integer];
+  TagZero: Constr 0 [beneficiary: ByteString; deadline: Integer];
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  inner: first[constrFields[raw]];
+  on[inner;
+     Canonical: [require["beneficiary's signature missing";beneficiary in ctx`tx`signatories];
+                 require["deadline not reached";ctx`tx[`validity;`from]>=deadline];];
+     TagZero: [require["beneficiary's signature missing";beneficiary in ctx`tx`signatories];
+               require["deadline not reached";ctx`tx[`validity;`from]>=deadline];];
+     other: reject "unknown vesting datum"];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  VestingDatumV1.VestingDatum;
-  vestingLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

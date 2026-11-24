@@ -48,18 +48,32 @@ Lane uncertainties for the reviewer: License recorded exactly as given: unknown.
 
 ## karda
 
-- Diagnostic traces "found sigs", "checking sig", "sig valid" dropped — no trace construct on the locked surface (KRD-15 frozen extension list); no acceptance-relation change; failure-path message preserved as the require message.
-- Datum relocation (KRD-19(3)): source pkh is bare Data in the first ABI argument (spending datum position) compared with ==d; rendered as required-Just constrType record BeneficiaryDatum (tag 0) with single PubKeyHash field `pkh — datum-presence + record-shape strengthening, instance/trust-model change (datum construction moves to lock-up side).
-- Generated-code counting accumulator (valid_sigs fold, +i 1) not reproduced — degenerated to membership; identical acceptance predicate (count>=1 <=> at least one occurrence).
-- Entry-name gate ("main"/"VNI" error) mapped to explicit exportValidator registration; the invalid-name error path is unreachable by construction.
-- Unused redeemer parameter _ has no policy ABI on this surface ([tx;datum]); source never reads it — no behavior change.
-- Raw UnConstrData/SndPair/index-7 walk incl. generated "OOB" error mapped to the checked tx`signatories view — boundary work per LD-K3, not policy code.
-- Datum module BeneficiaryDatumV1 is a stand-in resolved from the installed module set (fixture convention, KRD-14), not declared in-artifact.
-- Net acceptance relation (KRD-17): identical to the source on the signature predicate, strictly stronger on the datum channel (required-Just, record-shaped datum).
-- Not compiled/parsed — ask forbids running builds/parsers; controller owns verification (A6 accepted-pending-route).
+## karda
 
-Lane uncertainties for the reviewer: License recorded exactly as given ("unknown"): CU-235 is a W7 post-acceptance user-ruling promotion whose corpus license record is empty — disclosed here per the ask, never upgraded. purpose=spending rests on pinned-repo sibling evidence (validator.plutus: "type": "PlutusScriptV1"; validator.addr: addr_test1... payment address), not on validator.pluto itself, which is purpose-agnostic. The pluto was hand-decoded against its imperator generator source validator.imp (same pinned commit; cited as evidence only, never executed — execution forbidden). A sibling .clog artifact for this unit appeared in the unit directory during my run (another language's lane); untouched. reviewer: queued; senior review pending, never self-accepted. Syntax check not run (forbidden; controller verifies; base route rejects the locked surface per style-guide verification note — A6 accepted-pending-route).
-
+- FAITHFUL (lane 90 r36): the whole single-gate policy (validator.imp:6-16) on the source's exact wire shape —
+  the datum is the bare key-hash Data in the first ABI argument, compared with ==d against each signatory.
+  The prior BeneficiaryDatumV1 record form is retired: the policy peels the required-Just datum cell to the raw
+  Data and states the valid_sigs fold as plain membership (KRD-10 single-signer idiom). Battery
+  r36-batteries/CU-235-imperator-proof-of-concept-contracts.log proves the rows at default and -O1 (pinned
+  pluc), each source verdict corroborated by the original PlutusScriptV1 program under pluc.
+- Net acceptance relation: identical to the source — accept iff the datum Data-equals a signatory; non-bytes
+  datums (Constr, Int, ...) refuse on both sides (source: ==d False; artifact: bytewise-membership fault).
+  No datum-presence/record-shape strengthening remains.
+- Diagnostic traces "found sigs", "checking sig", "sig valid" dropped — no trace construct on the locked
+  surface (KRD-15 frozen extension list); no acceptance-relation change; failure-path message preserved as the
+  require message.
+- Generated-code counting accumulator (valid_sigs fold, +i 1) degenerated to membership; identical acceptance
+  predicate (count >= 1 <=> at least one occurrence).
+- Entry-name gate ("main"/"VNI" error) mapped to explicit exportValidator registration; the invalid-name error
+  path is unreachable by construction (KRD-05).
+- Unused redeemer parameter _ has no policy ABI on this surface ([ctx] takes the context alone); source never
+  reads it — no behavior change.
+- Raw UnConstrData/SndPair/index-7 walk incl. the generated "OOB" error mapped to the checked signatory view
+  and the Maybe-cell peel — boundary work per LD-K3, not policy code.
+- Era note: the source ships PlutusScriptV1 (validator.plutus); the surface lowers to Plutus V3 ScriptContext
+  shapes. The policy reads only the signatories, whose V1/V3 encodings coincide as key-hash lists; every row's
+  source verdict was executed on the V1 original, artifact verdicts on V3 contexts.
+- reviewer header token left 'queued'; no self-acceptance.
 ## cardalog
 
 - Trace messages (VNI, found sigs, checking sig, sig valid, beneficiary sig missing, OOB) dropped as instrumentation — no trace spelling exists on any .clog code line (CU-231 precedent); no acceptance effect.
@@ -75,3 +89,6 @@ Lane uncertainties for the reviewer: License recorded exactly 'unknown' per the 
 
 Controller unit-level note (2026-09-30, W7 r1 revise adjudication): the pinned `examples/validator/validator.addr` is a testnet enterprise SCRIPT address (bech32 header 0x70 = CIP-19 type 7, verified by decode) — the karda section's 'payment address' reading below is corrected to 'script address' by this note. Additionally, the address credential matches none of the blake2b224 variants of the shipped validator.plutus (r1-reviewer finding, verified) — the shipped .addr is not demonstrably the on-chain address of that script file; recorded as an identity nuance, non-blocking (the artifact asserts only the address kind).
 
+# lane-90-r36 addendum for CU-235-imperator-proof-of-concept-contracts
+
+- FAITHFUL (single sig gate on bare key-hash datum, 7 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-235-imperator-proof-of-concept-contracts/verdict.md; the rewritten `## karda` section above supersedes the prior section.

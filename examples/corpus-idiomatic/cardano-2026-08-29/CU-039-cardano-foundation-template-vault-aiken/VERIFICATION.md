@@ -77,3 +77,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-039-cardano-foundation-template-vault-aiken.abas: lane `w1-cu-0039-adabasic` -> `w1-cu-039-adabasic`; CU-039-cardano-foundation-template-vault-aiken.cabol: lane `w1-cu-0039-cabol` -> `w1-cu-039-cabol`; CU-039-cardano-foundation-template-vault-aiken.clog: lane `w1-cu-0039-cardalog` -> `w1-cu-039-cardalog`; CU-039-cardano-foundation-template-vault-aiken.karda: lane `w1-cu-0039-karda` -> `w1-cu-039-karda`; CU-039-cardano-foundation-template-vault-aiken.pascard: lane `w1-cu-0039-pascard` -> `w1-cu-039-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## lane 90 r36 provenance
+
+- 2026-11-24 (lane 90 r36): artifact rewritten from the redeemer-blind FINALIZE-only spendingValidator form (prior RECORDED-GAP) to the anyValidator + Spending-cast + on[redeemer] dispatch form (WITHDRAW/CANCEL arms fail closed; FINALIZE arm with owner + cool-down fence; other arm rejects). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 11-row battery via pluc: 9 MATCH + 2 disclosed DIFFs at both levels, 0 wrong-accepts. LIMITATIONS.md karda section and battery section updated; header banner rewritten. Claim: PARTIAL.

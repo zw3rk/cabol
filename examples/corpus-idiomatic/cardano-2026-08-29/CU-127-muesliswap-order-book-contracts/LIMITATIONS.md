@@ -83,3 +83,9 @@ Lane uncertainties for the reviewer: License is recorded EXACTLY "unknown" per t
 - Proven subset: CancelOrder-arm subset: creator-signed spends accept (exactly the source CancelOrder-valid set); non-creator-signed spends reject.
 - Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-127-muesliswap-order-book-contracts.log).
 - Unmodeled: FullMatch arm unmodeled: output traversal, address-to-key-hash resolution, value construction, lovelace projection, own-input scan (KRD-15(5),(6)); creator-paid matches without creator signature are source-accepts this artifact rejects (liveness loss on the match path).
+
+## karda-r36 battery (CU-127-muesliswap-order-book-contracts)
+
+- Lane 90 r36 converts the unit to RECORDED-GAP: the r34 PARTIAL claim rested on flat artifact-shaped datums, but the source wire shape is nested Constr 0 [Constr 0 [creator, buyCurrency, buyToken, buyAmount]] (OrderValidator.hs:48-76), and flat datums are source-rejected (OrderValidator.hs:76,160-165). No nested datum read exists on the locked surface (KRD-06), and nominal nested fields have no importable constrType spelling (KRD-14).
+- Prefail proof: r36-batteries/CU-127-muesliswap-order-book-contracts.prefail.{karda,json} — 4 original-shaped rows (source rejects, pre-gap form admits) from the reviewer group-C value battery (FLAT/* WRONG-ACCEPT rows), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.
+- The shipped unit refuses: `karda check` / `karda compile` (default and -O1) exit 1 with the located KARD-E2905 (`NestedOrderCreatorSigns`) diagnostic; no artifact ships. Pre-gap karda-section subset claims describe the pre-gap form only and are superseded by this record.

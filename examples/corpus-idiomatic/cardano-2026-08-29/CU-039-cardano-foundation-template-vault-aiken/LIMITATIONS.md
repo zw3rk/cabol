@@ -58,16 +58,15 @@ Lane uncertainties for the reviewer: vodka 0.1.23 is not vendored in the corpus 
 
 ## karda
 
-- Three-way Action redeemer dispatch inexpressible (KRD-15(4)): only the FINALIZE arm is translated as the unconditional policy; WITHDRAW and CANCEL spends reject under this artifact (fail-closed drop).
-- WITHDRAW/CANCEL lovelace-conservation leg (sum of outputs filtered to the script address) is a ledger traversal view outside the locked contract (KRD-15(5)) — dropped with its arms.
-- WITHDRAW's per-continuing-output InlineDatum lock_time-already-in-the-past inspection (KRD-15(5),(6)) — dropped with its arm.
-- Source Option<WithdrawDatum> datum-less idle state unrepresentable: the locked combinator requires a Just WithdrawDatum on every spend (KRD-15(3)); CANCEL's revert-to-datum-less transition lost with its arm — a fail-closed tightening.
-- Parameters owner and waitTime relocate into the datum (KRD-19(3)) — instance/trust-model change: per-instance distinct script address and baked-in cool-down do not survive; selection moves to output-datum configuration.
-- Net acceptance relation: strictly stronger than the source — every artifact acceptance (owner-signed, tx starting strictly past lockTime+waitTime) is a source FINALIZE acceptance under matching datum contents; source WITHDRAW schedulings, CANCEL aborts, and datum-less idle-state spends reject.
-- Datum field names normalized to lowerCamelCase (lock_time -> lockTime); waitTime/lockTime typed POSIXTime where the source has Int.
-- Cool-down sum spelled with scalar q addition, not directly attested in a locked artifact (core q per PHASE8-DESIGN-ACTIONS.html:963) — reviewer to confirm.
+- Lane 90 r36 fix: the spendingValidator form (which stated the FINALIZE arm as an unconditional policy with no redeemer in hand, wrong-accepting WITHDRAW/CANCEL-redeemer spends the source refuses on conservation) is rewritten to the purpose-agnostic PlutusV3.anyValidator form with an explicit Spending cast of ctx`scriptInfo and on[ctx`redeemer] dispatch on the source's own three constructors (WITHDRAW = Constr 0 [], FINALIZE = Constr 1 [], CANCEL = Constr 2 [], vault.ak:20-23; other arm rejects). A non-Constr redeemer matches no arm. Non-spend purposes fail the cast -- the source's else(_) fail purpose pin (vault.ak:101-103).
+- The WITHDRAW arm rejects fail-closed (disclosed): its conservation leg (vault.ak:45-59) and per-continuing-output InlineDatum inspection (vault.ak:60-64) need ledger traversal views outside the locked contract (KRD-15(5),(6)). The CANCEL arm rejects fail-closed (disclosed) for its conservation leg (vault.ak:85-96).
+- The FINALIZE arm states exactly what is statable: owner-signed (key_signed, vault.ak:77) and the strict cool-down fence (valid_after, vault.ak:78), in the source's conjunct order. Open-bound tick: an open lower bound equal to the sum reads effective sum+1 (CU-021/KRD-16 precedent; the CU-211 deviation class).
+- Parameter relocation (KRD-19(3)): owner and waitTime travel as the first two constrType fields of the decoded WithdrawDatum beside lockTime -- parameter selection moves to output-datum configuration; the per-instance script address and baked-in cool-down do not survive (CU-021/CU-144 precedent). The source Option<WithdrawDatum> idle state is unrepresentable (required WithdrawDatum); CANCEL's revert-to-datum-less transition is dropped with its arm.
+- Net acceptance relation: strictly stronger than the source -- FINALIZE accepts here are source FINALIZE accepts under matching datum contents (vault.ak:74-78, no output checks); WITHDRAW schedulings and CANCEL aborts reject here (disclosed); every source rejection rejects here. Claim: PARTIAL.
+- WithdrawDatumV1 (installed module set) declares WithdrawDatum tag 0 (owner PubKeyHash, waitTime POSIXTime, lockTime POSIXTime); lock_time normalises to lockTime.
+- Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 11-row battery via pluc: 9 match + 2 disclosed DIFFs (crafted conserving WITHDRAW/CANCEL source-accepts rejected fail-closed) at both levels, 0 wrong-accepts.
 
-Lane uncertainties for the reviewer: Scalar q addition ((datum`waitTime)+datum`lockTime) is core q under the honest q/K subset ('all policy expressions remain q-shaped', PHASE8-DESIGN-ACTIONS.html:963) but is not directly attested in any locked artifact — flagged for reviewer confirmation. WithdrawDatumV1 is not a shipped module; like the fixture's VestingDatumV1 it is resolved from the installed module set, so the artifact alone does not prove module availability. POSIXTime stands in for the source's Int time fields (POSIX ms). lock_time normalized to lockTime (KRD-11). The CU-039 adabasic sibling fail-closed all three arms (no arithmetic spelling there); this lane takes the higher KRD-17 rung because karda expresses the FINALIZE legs exactly — controller reconciles per unit. Syntax route not run (ask forbids parsers; locked forms are accepted-pending-route per A6 and the base-commit route rejects them, karda.md verification note).
+Lane uncertainties for the reviewer: waitTime assumed 1000 (deployment parameter, no source default). Extra-field redeemer/datum shapes untested (exact-shape dispatch rejects; source structural match agrees on balance of evidence). Controller owns accepted-pending-route per A5/A6.
 
 ## pascard
 
@@ -84,13 +83,9 @@ Lane uncertainties for the reviewer: Scalar q addition ((datum`waitTime)+datum`l
 Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard while PAS-21(2) retires CC-row lane ids for wave-<unit-slug>-pascard; I followed the ask, matching same-wave sibling CU-037 (w1-cc-0037-pascard) — controller to reconcile. 2) reviewer token written verbatim 'queued (a senior review is pending; you never self-accept)', matching CU-037's identical header value. 3) Parse gate NOT run — lane law forbids parsers/builds; shell 2 is route-register, expected to parse per the style-guide parse-gate note; controller verifies. 4) owner-as-const vs owner-in-datum is a disclosed posture choice (PAS-21(3) carve-out); a reviewer could prefer CU-032/CU-148-style datum relocation. 5) waitTime >= 0 assumed (cool-down); a negative waitTime would flip limitation 4's direction.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), StartsAfter(lock_time); 3-arm constr dispatch. Verdict battery pairs-3.json CU-039 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
 
-## r34 battery appendix (lane 90 r31, PARTIAL)
+## karda-r36 battery (CU-039-cardano-foundation-template-vault-aiken)
 
-- Value battery r34-batteries/CU-039-cardano-foundation-template-vault-aiken.log proves the FINALIZE-path subset at
-  default and -O1 (CLAIM-VERIFIED: owner-signed FINALIZE-shaped spend accepted;
-  too-early and unsigned spends rejected, matching the source).
-- Unmodeled: WITHDRAW (vault.ak:45-69) and CANCEL (vault.ak:85-97) arms, whose
-  conservation and continuing-output datum legs are inexpressible (KRD-15(5),(6));
-  redeemer dispatch itself is unavailable (KRD-15(4)). The artifact rejects every
-  WITHDRAW/CANCEL-shaped spend the source would accept: strictly stronger, never
-  fail-open.
+- Proven: FINALIZE subset -- owner-signed strictly-past-cool-down spends accept (closed and open bounds); boundary-exact, stranger, None-datum, datum-less, junk-redeemer (Constr 3, I 0), and non-spending-purpose spends reject (exactly the source verdicts, vault.ak:74-78).
+- Disclosed drops (source-accepts rejected fail-closed): crafted conserving WITHDRAW scheduling and CANCEL abort (owner-signed, past locks) reject at their arms (vault.ak:45-67,85-97 legs inexpressible, KRD-15(5),(6)).
+- Rows: 11 tested (default and -O1, pinned pluc); 9 match + 2 disclosed DIFFs at both levels, 0 wrong-accepts (see spec.json and verdict.md).
+- Supersedes the r34 FINALIZE-subset battery; the r34 RECORDED-GAP is overturned to PARTIAL.

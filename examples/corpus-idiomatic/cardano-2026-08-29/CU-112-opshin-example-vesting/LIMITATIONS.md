@@ -36,14 +36,25 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 
 ## karda
 
-- Source beneficiary: bytes (opshin bytearray) carried as the locked PubKeyHash field of VestingDatumV1.VestingDatum - the locked datum vocabulary has no plain bytes field; equality/membership semantics against signatories preserved.
-- Source datum type VestingParams mapped onto installed locked module VestingDatumV1.VestingDatum (identical single-constructor shape, tag 0, beneficiary+deadline; name-only difference) - KRD-14 forbids inline datum declarations.
-- Source helper-function structure (signed_by_beneficiary, is_after, deadline_reached) inlined into two require guards per the locked fixture idiom (KRD-07); policy decisions and assert messages preserved verbatim.
-- Parser/route check NOT run (ask forbids builds/parsers; controller verifies) - locked-form artifact is accepted-pending-route per the style-guide verification note (base-commit route rejects locked surface, evidence 2026-09-22).
+## karda
+
+- PARTIAL (lane 90 r36): the full vesting policy (vesting.py:31-37) on both the canonical OpShin wire shape
+  (default CONSTR_ID 1441327542 for VestingParams, which declares no CONSTR_ID) and the tag-0 shape the
+  source's positional cast accepts, dispatched with inline Constr variants under anyValidator (Spending narrow
+  + Maybe-cell peel + `on[`). No module import is needed (inline variants declare the two accepted datum
+  shapes). Battery r36-batteries/CU-112-opshin-example-vesting.log proves the rows at default and -O1 (pinned
+  pluc).
+- Net acceptance relation: exact on closed finite lower bounds (the only bounds the ledger builds) for both
+  tags; the prior form's canonical-tag reject is fixed. Disclosed corners: the one-tick permissive open lower
+  bound at exactly deadline-1 (ledger-unreachable; the from-view reads t+1 where the source falls back
+  differently), the degenerate +inf lower-bound reject (source contains() returns True), and the exact-arity
+  miss on extra datum fields (source has no field-count check).
+- Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against
+  signatories preserved); deadline: Integer fence against the Posix_time view (attested bound spelling).
+- Source helper-function structure (signed_by_beneficiary, is_after, deadline_reached) inlined into the two
+  arm guards per the locked fixture idiom (KRD-07); policy decisions and assert messages preserved verbatim.
 - opshin test/usage harness absent from the source file; nothing to translate there.
-
-- Deadline-guard net relation (T-31 corrected; was 'verdict-equivalent including open/closed and infinite-bound cases'): the tx[`validity;`from] checked view (closed t -> t, open t -> t+1, infinite bounds reject) is EXACT for closed finite lower bounds and for open bounds with limit >= deadline; it ACCEPTS where opshin contains() rejects when the validity range has an open lower bound whose limit is exactly deadline-1 (one-tick fail-open; opshin/ledger/interval.py:67-83), and it REJECTS on a degenerate +inf lower bound where contains() returns True. Net acceptance relation: at least as strong on closed-bound windows (exact on closed finite windows) — strictly stronger only on the degenerate +inf lower bound — and one tick weaker in the disclosed deadline-1 open-bound corner (KRD-17).
-
+- reviewer header token left 'queued'; no self-acceptance.
 ## pascard
 
 - POSIXTime datum field translated as Integer (PAS-15(10): no PosixTime type on this surface); POSIX-time integer kept verbatim, no unit conversion.
@@ -66,3 +77,7 @@ Lane uncertainties for the reviewer: 1) Register (adjudicated by senior review p
 - Proven subset: closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject.
 - Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-112-opshin-example-vesting.log).
 - Unmodeled: open lower bound at exactly deadline-1 is one tick permissive (effective-bound view spells t+1 where the source falls back differently); infinite lower bounds reject on access where the source falls back to time 0.
+
+# lane-90-r36 addendum for CU-112-opshin-example-vesting
+
+- PARTIAL (canonical + tag-0 datums; tick/degenerate/arity corners disclosed, 14 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-112-opshin-example-vesting/verdict.md; the rewritten `## karda` section above supersedes the prior section.

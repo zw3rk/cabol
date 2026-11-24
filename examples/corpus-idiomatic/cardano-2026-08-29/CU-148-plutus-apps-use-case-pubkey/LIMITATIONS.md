@@ -39,15 +39,14 @@ Lane uncertainties for the reviewer: Two disposition choices rest on sibling pre
 
 ## karda
 
-- No locked validator-parameter form (authority 1267-1269): the source's PaymentPubKeyHash instance parameter is relocated into the spending datum (PubKeyDatum.owner) — key chosen per lock-up instead of at script creation.
-- The per-key distinct-script-address deployment property of typedValidator pk does not survive that relocation.
-- Source's () datum replaced by a required-Just PubKeyDatum: a spend now requires a decodable datum on the spent UTxO where the source required none (datum-less spending unattested, KRD-15.3).
-- No frozen PKH identity-literal spelling on the locked surface (KRD-15.1) — the root cause forcing the parameter relocation. — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's subjects are identity-valued (policy ids / key hashes / credentials / script hashes) and remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged — identity arrives only from the script context). The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- Off-chain client (pubKeyContract lock-tx build/submit/confirm await, awaitChainIndexSlot chain-index sync polling, PubKeyError sum type) has no on-chain representation; only the on-chain validator subset is translated.
-- Introduced datum field name `owner` and require message `unauthorized` (source parameter anonymous, Bool validator has no failure text).
-- Parse gate not run by this lane (L-4/A5): controller must verify accepted-pending-route; the base-commit route rejects locked forms (karda.md verification note, lines 239-252).
+- Lane 90 r36 fix: the spendingValidator form (whose datum decode rejected the ()-shaped source datum, forcing the prior RECORDED-GAP) is rewritten to the purpose-agnostic PlutusV3.anyValidator form with an explicit Spending cast of ctx`scriptInfo and on[ctx`redeemer] dispatch (Unit = Constr 0 [], other arm rejects). Non-spend purposes fail the cast -- the same boundary the source's typed validator owns.
+- The () datum is gated to its exact wire shape with checked integer operations only (Maybe-cell tag 0, inner-cell tag 0, field count 0): a Constr 0 [I 5] datum or a missing datum rejects here exactly as the source's () decode rejects them (PubKey.hs:43-45). The extra-field redeemer (Constr 0 [I 1]) is likewise rejected here (exact-match reading of the derived () decoder; the CU-144 reviewer's index-0-only reading is noted as the tension in the r36 verdict).
+- Parameter position (KRD-19(3)): the deployment key travels as an instance 0x literal (one artifact per key, the same per-instance property the source gets from typedValidator pk) -- not a script parameter and no longer a datum field. Supersedes the prior PubKeyDatum relocation bullets (kept in lane history; the 2026-10-13 R4-P2K sharpening stands as record of the superseded form).
+- Net acceptance relation: the decision is the source's own -- txSignedBy over the deployment key (PubKey.hs:39) with the exact () datum and redeemer gates. One disclosed corner: extra-field Constr 0 datums/redeemers, accepted by the source on the reviewer index-0-only () reading, rejected here (fail-closed). Claim: PARTIAL.
+- The source module's wallet-side client code (pubKeyContract, awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain representation; the on-chain validator subset is translated faithfully.
+- Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 9-row original-shaped battery via pluc: 9 match at both levels, 0 wrong-accepts.
 
-Lane uncertainties for the reviewer: PubKeyDatumV1 is named, not present as a repo file — same status as the fixture's VestingDatumV1 (surface library module per LD-K3's implementation contract, authority lines 943-954); its constrType definition is stated in the artifact header. Datum field name `owner` and require message `unauthorized` are introduced: the source parameter is anonymous (pk') and its Bool validator carries no failure text. Lane-independence note (L-1): while gathering authorities I also read sibling artifacts CU-029/CU-112 karda (importer+relocation precedents); my deviation analysis was derived from the authorities and coincides with CU-029's. Parse gate not run (barred by work order and L-4) — controller verifies per A5/A6; the base-commit route rejects locked forms per karda.md verification note.
+Lane uncertainties for the reviewer: the exact-match reading of the derived () decoder was not re-derived from plutus-tx sources in this lane (see r36 verdict). Controller owns accepted-pending-route per A5/A6.
 
 ## pascard
 
@@ -62,8 +61,9 @@ Lane uncertainties for the reviewer: PubKeyDatumV1 is named, not present as a re
 Lane uncertainties for the reviewer: Field name `owner` (rather than `pk`) follows the CU-032 precedent for the identical allowed-spender role; the source names it only pk'. The datum ABI is doubly deviated (unit datum -> one-field datum hosting the former validator parameter); the only alternative on this surface, a typed const literal, would require fabricating a key hash, which this lane treats as forbidden. Purpose `spending` is inferred from the module's role (typed validator over mustPayToTheScriptWithDatumInTx script outputs) - the source declares no purpose explicitly. Parse gate not run: the ask forbids running parsers; the artifact uses route-register forms (like CU-032/CU-041) that the style guide expects to parse, but the parse check is the controller's.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner). Verdict battery pairs-2.json CU-148-plutus-apps-use-case-pubkey agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
-## karda-r34 battery (CU-148-plutus-apps-use-case-pubkey)
+## karda-r36 battery (CU-148-plutus-apps-use-case-pubkey)
 
-- Proven subset: signature-decision subset: owner-signed spends accept; stranger-signed and unsigned spends reject (exactly the source txSignedBy decision).
-- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-148-plutus-apps-use-case-pubkey.log).
-- Unmodeled: instance parameter relocated into the datum (required-Just decode) where the source carries () datum; per-key distinct-script-address deployment property does not survive; client-side wallet machinery untranslated.
+- Proven: full decision -- owner-signed spends accept; stranger-signed, unsigned, junk-redeemer (I 0, Constr 1 [], Constr 0 [I 1]), extra-field-datum, datum-less, and non-spending-purpose spends reject (exactly the source verdicts, PubKey.hs:39,43-45).
+- Rows: 9 tested (default and -O1, pinned pluc); all match at both levels, 0 wrong-accepts (see spec.json and verdict.md).
+- Deployment assumption: rows assume deployment key aa (instance literal).
+- Supersedes the r34 3-row battery (signature-decision subset only); the r34 RECORDED-GAP is overturned.
