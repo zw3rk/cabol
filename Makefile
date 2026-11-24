@@ -645,6 +645,11 @@ test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depen
 test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)
 	@timeout 300 python3 scripts/test/pascard/check_corpus_records.py
 
+.PHONY: test-pascard-gap-refusal
+test-pascard-gap-refusal: pascard ## Every RECORDED-GAP unit must refuse `pascard compile` (r31 N1)
+	@PASCARD_BIN="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 timeout 280 python3 scripts/test/pascard/check_gap_refusal.py
+
 .PHONY: test-pascard-purpose-evidence
 test-pascard-purpose-evidence: ## Plutus V3 purpose accept/reject evidence via pinned pluc (ADDENDUM 12(4))
 	@echo "Running PasCard purpose evidence (test/pascard/test_purpose_evidence)..."
