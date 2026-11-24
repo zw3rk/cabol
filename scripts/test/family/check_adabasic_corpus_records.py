@@ -17,10 +17,14 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
   E. RECORDED-GAP: no .uplc artifact under the unit dir; the ledger diagnostic
      is a located refusal (file:line:col error [ABAS-Exxxx]); adabasic-owned
      record text (.abas, LIMITATIONS.md ## adabasic, ledger disclosure/notes)
-     contains none of "the artifact accepts" / "fails OPEN" / "accepts exactly".
+     contains none of the forbidden accept-language phrases (r28 trio plus
+     the r29 B4 present-tense set); every ledger refusal code is quoted in
+     the unit's own .abas/LIMITATIONS record (E4) and every .abas:L:C cite
+     there equals the ledger location (E5).
      (Gap battery/log fields are historical scratch pointers, grandfathered:
-     the load-bearing gap evidence is the located refusal, re-proved in
-     --reverify mode.)
+     the load-bearing gap evidence is the located refusal, re-proved live
+     in --reverify mode, which additionally asserts the live first
+     diagnostic equals the ledger refusal.)
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the ledger
      (measure: "fidelity on source-shaped data"); --check verifies the
      committed blocks are byte-identical to generated output, --regen writes
@@ -54,7 +58,13 @@ EXE_REL = "_build/install/default/bin/adabasic"
 PLUC = ("/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-"
         "pluc-0.1.0/bin/pluc")
 MEASURE = "fidelity on source-shaped data"
-FORBIDDEN = ("the artifact accepts", "fails OPEN", "accepts exactly")
+FORBIDDEN = ("the artifact accepts", "fails OPEN", "accepts exactly",
+              # r29 B4: present-tense acceptance claims about unshipped
+              # gap text (each validated zero-false-positive over all
+              # gap records; reword to conditional + unreached/unshipped).
+              "accepts some transactions", "accepts without the",
+              "accepted without oracle evidence", "accepted with no oracle",
+              "accepts outright", "it also accepts", "covers exactly the")
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 REFUSAL_RE_FMT = (r"%s\.abas:\d+:\d+: error: \[ABAS-[A-Z0-9-]+\]")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -252,12 +262,48 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
     batteries.append((u, bpath))
 
 
+def ledger_diag_codes(diag):
+    return re.findall(r"\[ABAS-[A-Z0-9-]+\]", diag or "")
+
+
+def ledger_diag_loc(diag):
+    m = re.search(r"\.abas:(\d+):(\d+): error: ", diag or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
 def check_gap(root, row, u, udir):
     diag = row.get("diagnostic") or ""
     if re.search(r"/Users/|/home/|/tmp/", diag):
         fail(u, "gap-refusal", "diagnostic embeds a machine-local path: %r" % diag[:120])
     if not re.search(REFUSAL_RE_FMT % re.escape(u), diag):
         fail(u, "gap-refusal", "diagnostic is not a located refusal: %r" % diag[:160])
+    # --- rule E4 (r29 B4): the ledger refusal code is quoted in the
+    # unit's own record (.abas header or LIMITATIONS.md ## adabasic).
+    # Short form (E2279) matches [ABAS-E2279], ABAS-E2279 and E2279.
+    record = ""
+    abas = os.path.join(udir, u + ".abas")
+    if os.path.exists(abas):
+        record += open(abas, errors="replace").read() + "\n"
+    lim = os.path.join(udir, "LIMITATIONS.md")
+    if os.path.exists(lim):
+        sec = open(lim, errors="replace").read()
+        m = re.search(r"## adabasic(.*?)(?=\n## |\Z)", sec, re.S)
+        record += m.group(1) if m else ""
+    for code in ledger_diag_codes(diag):
+        short = code[len("[ABAS-"):-1]
+        if not re.search(r"\b%s\b" % re.escape(short), record):
+            fail(u, "gap-quote", "ledger refusal %s not quoted in .abas/LIMITATIONS" % code)
+    # --- rule E5 (r29 B4): every <unit>.abas:L:C cited in the unit's
+    # own record must equal the ledger diagnostic location (catches
+    # stale line numbers quoted from older revisions).
+    want = ledger_diag_loc(diag)
+    if want is not None:
+        for name, txt in adabasic_texts(root, u, row).items():
+            for m in re.finditer(r"([A-Za-z0-9_.-]*\.abas):(\d+):(\d+)", txt):
+                if m.group(1) in (u + ".abas", ".abas"):
+                    if (int(m.group(2)), int(m.group(3))) != want:
+                        fail(u, "gap-loc", "%s cites %s:%s, ledger has %s:%s"
+                             % (name, m.group(1), m.group(2), u, "%d:%d" % want))
     for f in os.listdir(udir):
         if f.endswith(".uplc") or f.endswith(".flat"):
             fail(u, "gap-artifact", "RECORDED-GAP unit ships artifact %s" % f)
@@ -359,6 +405,25 @@ def reverify(root, rows, batteries):
             if p.returncode == 0 or os.path.exists(out):
                 fail(u, "reverify-refusal", "%s compiles (rc=%d artifact=%s)"
                      % (lvl, p.returncode, os.path.exists(out)))
+            # r29 B4: the live first diagnostic must equal the ledger
+            # refusal (unit file, line, column, diagnostic codes).
+            if lvl == "dflt":
+                live = re.search(r"([A-Za-z0-9_./-]+\.abas):(\d+):(\d+): error: ",
+                                 (p.stderr or "") + "\n" + (p.stdout or ""))
+                want_codes = ledger_diag_codes(r.get("diagnostic"))
+                want_loc = ledger_diag_loc(r.get("diagnostic"))
+                live_codes = re.findall(r"\[ABAS-[A-Z0-9-]+\]",
+                                        (p.stderr or "") + (p.stdout or ""))
+                if not live or want_loc is None:
+                    fail(u, "reverify-diag", "no located diagnostic in live output")
+                elif (os.path.basename(live.group(1)) != u + ".abas"
+                      or (int(live.group(2)), int(live.group(3))) != want_loc
+                      or live_codes[:len(want_codes)] != want_codes):
+                    fail(u, "reverify-diag",
+                         "live %s:%s:%s %s != ledger %s"
+                         % (os.path.basename(live.group(1)), live.group(2),
+                            live.group(3), live_codes[:len(want_codes)],
+                            r.get("diagnostic")[:160]))
     for u, bpath in sorted(batteries):
         p = subprocess.run([sys.executable, bpath, "--terse"],
                            capture_output=True, text=True, timeout=900)
