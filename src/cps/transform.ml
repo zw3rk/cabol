@@ -250,7 +250,7 @@ and stmt_mentions id stmt =
       || Option.fold ~none:false ~some:(stmts_mention id) on_size_error
       || Option.fold ~none:false ~some:(stmts_mention id) not_on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error;
-                  not_on_size_error } ->
+                  not_on_size_error; _ } ->
       same_ident id dest || List.exists (same_ident id) extra_dests
       || arith_mentions id expr
       || Option.fold ~none:false ~some:(stmts_mention id) on_size_error
@@ -1691,7 +1691,7 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
             | _ -> None)
        | _ -> None)
   | ComputeStmt
-      { dest; extra_dests = []; expr;
+      { dest; dest_rounded = false; extra_dests = []; extra_rounded = []; expr;
         on_size_error = None; not_on_size_error = None },
     IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
       (match reject_stmt.node with
@@ -2565,6 +2565,354 @@ let lane86_scales bound = bound.size_tp <> 0 || bound.size_digits = 0
 let lane86_fit_store bound fit v =
   if lane86_scales bound then bind_size_trunc bound v fit else fit v
 
+(** Lane 86 r25 fix (session 4): the ROUNDED fit store of [TVar rval]
+    for [bound] with [slots] receiver fraction slots. A below-1
+    (leading-P) picture holds a rounded rep of up to [10^slots] - 1,
+    so the historical mod-1 truncation (which zeroes every below-1
+    store) would destroy a fitting rounded value (1 / 2000 into PP9
+    rounds to 1, i.e. 0.001); truncate to the rep width
+    [size_digits + slots] instead, like the NOT-only overflow store.
+    Trailing-P pictures keep the classic scaled store (rounding at a
+    trailing-P receiver already lands on a multiple of 10^tp);
+    [slots = 0] keeps the historical store verbatim. *)
+let lane86_rounded_fit_store bound slots rval fit =
+  if bound.size_tp = 0 && slots > 0 then
+    bind_size_trunc
+      { bound with size_digits = bound.size_digits + slots }
+      rval fit
+  else lane86_fit_store bound fit rval
+
+(** Lane 86 r25 (ADDENDUM 14(1)): fraction-digit scale of one numeric
+    picture: digit positions after the V (or, for numeric-edited
+    pictures, after the editing decimal point [.]), under the r24
+    picture rules — repeats expanded, [9]/[Z]/[*] positions, floating
+    insertion runs ([pic_float_digits]), and [P]/[0]/[B]/[/] slots
+    (each occupies a digit position, like the trailing-P count).
+    [V], [S], sign symbols and [,] carry no scale. Pictures without
+    an explicit point contribute no fraction — except a leading-P
+    picture without V (review r2 F4: the assumed point sits before
+    everything, so every slot is fractional). Non-numeric pictures
+    ([X]/[A]) contribute zero. *)
+let lane86_frac_slots frac =
+  let frac = Transform_perf.pic_expand_repeats frac in
+  let n = String.length frac in
+  let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+  let is_slot = function
+    | '9' | 'Z' | '*' | 'P' | '0' | 'B' | '/' -> true
+    | _ -> false
+  in
+  let rec go i acc =
+    if i >= n then acc
+    else if is_digit frac.[i] then go (i + 1) (acc + 1)
+    else if is_slot frac.[i] then go (i + 1) (acc + 1)
+    else go (i + 1) acc
+  in
+  go 0 0 + Transform_perf.pic_float_digits frac
+
+(** Lane 86 r25 (ADDENDUM 14(1)): the fraction substring of a picture
+    (after [V], else after [.]), or [None] when the whole picture is
+    integral for rounding purposes. *)
+let lane86_frac_part pic =
+  let upper = String.uppercase_ascii pic in
+  match String.index_opt upper 'V' with
+  | Some i -> Some (String.sub upper (i + 1) (String.length upper - i - 1))
+  | None -> (
+      match String.index_opt upper '.' with
+      | Some i -> Some (String.sub upper (i + 1) (String.length upper - i - 1))
+      | None -> None)
+
+(** Lane 86 r25 (ADDENDUM 14(1)): rounding slots of one numeric
+    picture: [(slots, trailing)] where [slots] counts the fraction
+    digit positions (after V / the editing point; a leading-P block
+    without an explicit point makes every intpart slot fractional,
+    review r2 F4) and [trailing] counts trailing-P positions (the
+    rounding unit is then 10^trailing). [None] for non-numeric
+    pictures. *)
+let lane86_pic_slots pic =
+  let upper = String.uppercase_ascii pic in
+  if String.contains upper 'X' || String.contains upper 'A' then None
+  else
+    let intpart =
+      match String.index_opt upper 'V' with
+      | Some i -> String.sub upper 0 i
+      | None -> (
+          match String.index_opt upper '.' with
+          | Some i -> String.sub upper 0 i
+          | None -> upper)
+    in
+    let tp = size_trailing_p intpart in
+    if tp > 0 then Some (0, tp)
+    else
+      let slots =
+        match lane86_frac_part pic with
+        | Some frac -> lane86_frac_slots frac
+        | None ->
+            let intpart_e = Transform_perf.pic_expand_repeats intpart in
+            let n = String.length intpart_e in
+            let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+            let first_dig =
+              let rec find i =
+                if i >= n then n
+                else if is_digit intpart_e.[i] then i
+                else find (i + 1)
+              in
+              find 0
+            in
+            let leading_p =
+              first_dig < n
+              && (let rec any i =
+                    i < first_dig
+                    && (intpart_e.[i] = 'P' || any (i + 1))
+                  in
+                  any 0)
+            in
+            if leading_p then lane86_frac_slots intpart else 0
+      in
+      Some (slots, 0)
+
+(** Lane 86 r25 (ADDENDUM 14(1)): rounding parameters of one receiving
+    field: [(slots, tp)] — [slots] fraction digits and [tp]
+    trailing-P positions. The ROUNDED value is
+    round-half-away(num/den) computed at [slots] fraction digits and
+    then a multiple of 10^tp (trailing-P: rounds at the last (10^tp)
+    position; otherwise tp is 0 and the unit is 1). [None] when the
+    name carries no numeric picture (group, alphanumeric, undeclared):
+    the rounded value is then the unit-rounded exact result. *)
+let lane86_receiver_rounding ctx name =
+  match Transform_expr.find_pic ctx name with
+  | None -> None
+  | Some pic -> lane86_pic_slots pic
+
+(** Lane 86 r25 (ADDENDUM 14(1)): fraction-digit scale of one operand
+    read: integer literals, FUNCTION results and LENGTH OF counts are
+    unit values (scale 0); a field read contributes its picture's
+    fraction slots (V / editing-point positions — a 9V99 field holding
+    raw 5 reads as the exact value 0.05; a below-1 PP9 field reads
+    at its 3 fraction slots). Unresolvable or non-numeric operands
+    read at scale 0. *)
+let lane86_operand_scale ctx op =
+  let pic_of = function
+    | OpIdentifier id -> Transform_expr.find_pic ctx id
+    | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) ->
+        Transform_expr.find_pic ctx arr
+    | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+        Transform_expr.find_pic ctx field
+    | OpInteger _ | OpLiteral _ | OpBool _ | OpFunctionCall _ -> None
+  in
+  match pic_of op with
+  | None -> 0
+  | Some pic -> (
+      match lane86_pic_slots pic with
+      | None -> 0
+      | Some (slots, _) -> slots)
+
+(** Lane 86 r25 (ADDENDUM 14(1)): apply a binary primop to two terms,
+    binding the result — direct-style sequencing for the exact and
+    rounding builders below. *)
+let lane86_binop op a b v body =
+  let k = fresh_cont "rnd" in
+  TLetCont (k, [v], body, TPrimApp (op, [a; b], k))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [v] to 10^n. Powers past 18
+    digits exceed the 63-bit integer literal range, so wider powers
+    multiply 18-digit (or smaller) chunks — the same chunking as
+    [bind_size_modulus], which the rounding and exact builders rely
+    on for large fraction scales (e.g. V9(36) receivers). *)
+let lane86_bind_pow10 n v body =
+  if n <= 18 then TLet (v, mk_value (VInt (int_pow10 n)), body)
+  else
+    let rec chunks n = if n <= 18 then [ n ] else 18 :: chunks (n - 18) in
+    let rec chain acc_var = function
+      | [] -> TLet (v, mk_var acc_var, body)
+      | c :: rest ->
+          let p_var = fresh_var "rndp10" in
+          TLet
+            ( p_var,
+              mk_value (VInt (int_pow10 c)),
+              lane86_binop PMul (mk_var acc_var) (TVar p_var) acc_var
+                (chain acc_var rest) )
+    in
+    (match chunks n with
+    | [] -> TLet (v, mk_value (VInt 1), body)
+    | c :: rest ->
+        let acc_var = fresh_var "rndacc" in
+        TLet (acc_var, mk_value (VInt (int_pow10 c)), chain acc_var rest))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): guard one exact division: when the
+    divisor's exact numerator is zero the intermediate is undefined
+    (genuine divide by zero — the hoisted classic guard only sees the
+    truncated divisor value, which can be nonzero here). Routes to
+    [zero] (the ON body on the checked path, a fault off it),
+    otherwise runs [rest]. *)
+let lane86_exact_div_guard n2 zero rest =
+  let is_zero = fresh_var "exzero" in
+  lane86_binop PEq n2 (mk_value (VInt 0)) is_zero
+    (TIf (TVar is_zero, zero, rest))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): the exact intermediate result as a
+    rational [(num, den)] with [den > 0] by construction — the full
+    COBOL intermediate, computed once and rounded once at the store.
+    [k] receives the num and den terms; every subterm is referenced
+    exactly once, so the built term stays linear without rebinding
+    below the top level. Reads reuse [transform_operand] (with the
+    same linkage-Data unwrap the classic lowering performs) at their
+    picture scale; [AELengthOf] and FUNCTION leaves reuse the classic
+    lowering (unit values). Every [AEBinary] node runs the classic
+    direct-side check, so rounded statements refuse the same operands
+    with the same diagnostics. Division normalises the divisor sign
+    (no division primop runs: the combination is exact); a zero
+    divisor makes [den] zero, which the caller guards — the hoisted
+    truncated guards (checked path) fire first on the classic value,
+    and [lane86_exact_div_guard] below routes an exact-zero divisor
+    (whose classic value can be nonzero) to the zero handler. *)
+let rec lane86_exact ctx ~statement ~zero expr k =
+  match expr.node with
+  | AEOperand op ->
+      let raw = Transform_expr.transform_operand ~loc:expr.loc ctx op in
+      let is_data = Transform_expr.is_linkage_field_expr ctx expr in
+      let x = fresh_var "ex" in
+      let d = fresh_var "exden" in
+      TLet
+        ( x,
+          raw,
+          Transform_expr.maybe_unwrap_int is_data x (fun u ->
+              lane86_bind_pow10 (lane86_operand_scale ctx op) d
+                (k (TVar u) (TVar d))) )
+  | AEBinary (l, (Add | Subtract | Multiply as op), r) ->
+      Transform_expr.check_cbl75_arith_sides ctx ~statement l r;
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 ->
+              lane86_exact_combine op n1 d1 n2 d2 k))
+  | AEBinary (l, Divide, r) ->
+      Transform_expr.check_cbl75_arith_sides ctx ~statement l r;
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 ->
+              (* Normalise the divisor sign (d2 > 0 invariant): when
+                 n2 < 0 use -n2. The guard then proves den > 0: a
+                 genuine exact-zero divisor routes to [zero], which
+                 the hoisted classic guard misses when the truncated
+                 divisor value is nonzero. *)
+              let neg = fresh_var "exneg" and n2n = fresh_var "exn2n" in
+              let n2_neg = fresh_var "exn2neg" in
+              lane86_binop PLt n2 (mk_value (VInt 0)) neg
+                (lane86_binop PSub
+                   (mk_value (VInt 0))
+                   n2 n2_neg
+                   (TLet
+                      ( n2n,
+                        TIf (TVar neg, TVar n2_neg, n2),
+                        lane86_exact_div_guard (TVar n2n) zero
+                          (lane86_exact_combine Divide n1 d1 (TVar n2n)
+                             d2 k) )))))
+  | AELengthOf _ ->
+      let t = Transform_expr.transform_arith_expr ~statement ctx expr in
+      k t (mk_value (VInt 1))
+
+and lane86_exact_combine op n1 d1 n2 d2 k =
+  match op with
+  | Add | Subtract ->
+      let add = match op with Add -> PAdd | _ -> PSub in
+      let t1 = fresh_var "exa" and t2 = fresh_var "exb" in
+      let nv = fresh_var "exn" and dv = fresh_var "exd" in
+      lane86_binop PMul n1 d2 t1
+        (lane86_binop PMul n2 d1 t2
+           (lane86_binop add (TVar t1) (TVar t2) nv
+              (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv)))))
+  | Multiply ->
+      let nv = fresh_var "exn" and dv = fresh_var "exd" in
+      lane86_binop PMul n1 n2 nv
+        (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv)))
+  | Divide ->
+      (* The divisor arrives normalised with den > 0 (see the walker):
+         the combination is exact with no division primop. *)
+      let nv = fresh_var "exn" and dv = fresh_var "exd" in
+      lane86_binop PMul n1 d2 nv
+        (lane86_binop PMul d1 n2 dv (k (TVar nv) (TVar dv)))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [rvar] to
+    round-half-away-from-zero(num/den) at the receiver unit:
+    [slots] fraction digits and [tens] trailing-P positions, i.e.
+    [r = sign * ((2*|num|*10^slots + den*10^tens)
+    quot (2*den*10^tens)) * 10^tens]. The quotient runs on
+    non-negative integers (floor = exact), so a halfway remainder
+    rounds away from zero. Requires den > 0 (the division guard
+    proves it on the checked path; off it a zero den faults, like
+    the classic division). Powers are chunked past 18 digits (see
+    [lane86_bind_pow10]). *)
+let lane86_bind_round num den slots tens rvar body =
+  let lt = fresh_var "rlt" and negnum = fresh_var "rnegnum" in
+  let abs = fresh_var "rabs" and a = fresh_var "ra" in
+  let d = fresh_var "rd" and two_a = fresh_var "rtwoa" in
+  let up = fresh_var "rup" and lo = fresh_var "rlo" in
+  let q = fresh_var "rq" in
+  let negq = fresh_var "rnegq" and signed = fresh_var "rsigned" in
+  let u = fresh_var "runit" and m = fresh_var "rmult" in
+  lane86_binop PLt num (mk_value (VInt 0)) lt
+    (lane86_binop PSub (mk_value (VInt 0)) num negnum
+       (TLet (abs, TIf (TVar lt, TVar negnum, num),
+        lane86_bind_pow10 slots m
+          (lane86_binop PMul (TVar abs) (TVar m) a
+            (lane86_bind_pow10 tens u
+              (lane86_binop PMul den (TVar u) d
+                (* two_a = 2A; up = 2A + D; lo = 2D;
+                   rounded-abs = (2A + D) quot 2D. *)
+                (lane86_binop PAdd (TVar a) (TVar a) two_a
+                  (lane86_binop PAdd (TVar two_a) (TVar d) up
+                    (lane86_binop PAdd (TVar d) (TVar d) lo
+                      (lane86_binop PQuotient (TVar up) (TVar lo) q
+                        (lane86_binop PSub (mk_value (VInt 0)) (TVar q) negq
+                          (TLet
+                             ( signed,
+                               TIf (TVar lt, TVar negq, (TVar q)),
+                               lane86_binop PMul (TVar signed) (TVar u)
+                                 rvar body )))))))))))))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): the ROUNDED value chain for one
+    ADD/SUBTRACT receiver: the exact dest+src sum (no division can
+    occur — both sides are single operands — so no zero guard is
+    needed), rounded at ([slots], [tens]), then [tIf]. [scales] are
+    the operand fraction slots; [rnd] carries the pre-minted
+    (num, den, rounded, trunc-opt) variable names. *)
+let lane86_addsub_round_chain is_add current_val scale_d src_val scale_s
+    slots tens (numv, denv, rval) tIf =
+  let op = if is_add then Add else Subtract in
+  let d1 = fresh_var "exd1" and d2 = fresh_var "exd2" in
+  lane86_bind_pow10 scale_d d1
+    (lane86_bind_pow10 scale_s d2
+       (lane86_exact_combine op current_val (TVar d1) src_val (TVar d2)
+          (fun num den ->
+            TLet (numv, num,
+            TLet (denv, den,
+            lane86_bind_round (TVar numv) (TVar denv) slots tens rval
+              tIf)))))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [ovf_var] to the overflow
+    boolean for the ROUNDED value [result_var] against [bound] with
+    [extra_digits] capacity positions past the integer digits (the
+    receiver's fraction slots, or its trailing-P count): overflow iff
+    [|result| >= 10^(digits + extra)] (plus the picture sign rule).
+    With [extra_digits = 0] this is the classic capacity check, so
+    integer receivers keep the classic verdict on the rounded value —
+    and the size clause keeps using the ROUNDED value. *)
+let bind_rounded_overflow_bool bound extra_digits result_var ovf_var body =
+  let max_var = fresh_var "sizemax" in
+  let gt_var = fresh_var "sizegt" in
+  let lt_var = fresh_var "sizelt" in
+  let check max_name min_term =
+    bind_primop PLt [ mk_var max_name; mk_var result_var ] gt_var
+      (bind_primop PLt [ mk_var result_var; min_term ] lt_var
+         (TLet (ovf_var,
+            TIf (TVar gt_var, mk_value (VBool true), TVar lt_var),
+            body)))
+  in
+  let finish max_name =
+    (if bound.size_signed then
+       let min_var = fresh_var "sizemin" in
+       bind_primop PSub [ mk_value (VInt 0); mk_var max_name ] min_var (check max_name (mk_var min_var))
+     else check max_name (mk_value (VInt 0)))
+  in
+  bind_size_max (bound.size_digits + extra_digits) max_var (finish max_var)
+
 (** Lane 86 r2 (review r1 B2): bind the loop arm flag when a loop is
     lowering a single-statement body. [is_ovf] selects the literal:
     overflow arms bind [true], fit arms [false]. Outside such a
@@ -2614,6 +2962,30 @@ let size_branch ctx bound result_var ?(ovf_store = Fun.id) on_body fit_body =
   let fit_body = lane86_flag_wrap ctx false fit_body in
   let ovf = fresh_var "lane86ck" in
   bind_overflow_bool bound result_var ovf (TIf (mk_var ovf, on_body, fit_body))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): the checked overflow branch for a
+    ROUNDED ADD/SUBTRACT/COMPUTE receiver: the size check uses the
+    ROUNDED value with the scale-aware capacity [|r| >=
+    10^(digits + extra_digits)] ([extra_digits] is the receiver's
+    fraction slots; 0 for integer and trailing-P receivers, where it
+    is the classic capacity). Otherwise the [size_branch] shape (arm
+    flags, optional NOT-only store). *)
+let size_branch_rounded ctx bound extra_digits result_var ?(ovf_store = Fun.id) on_body fit_body =
+  let on_body = lane86_flag_wrap ctx true (ovf_store on_body) in
+  let fit_body = lane86_flag_wrap ctx false fit_body in
+  let ovf = fresh_var "lane86ck" in
+  bind_rounded_overflow_bool bound extra_digits result_var ovf
+    (TIf (mk_var ovf, on_body, fit_body))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): the checked overflow branch for one
+    ADD/SUBTRACT receiver, classic ([None]) or ROUNDED ([Some _],
+    checked with the scale-aware capacity at [slots] fraction digits
+    — 0 for integer and trailing-P receivers). [None] keeps every
+    historical binding (and artifact) byte-for-byte. *)
+let lane86_addsub_check ctx bound rnd slots v ~ovf_store on_body tail =
+  match rnd with
+  | None -> size_branch ctx bound v ~ovf_store on_body tail
+  | Some _ -> size_branch_rounded ctx bound slots v ~ovf_store on_body tail
 
 (** Lane 86: the receiving name whose PIC bounds an ADD/SUBTRACT
     destination ([None] keeps the historical lowering). *)
@@ -2787,7 +3159,7 @@ let lane86_notonly_ovf_state ctx entry dest =
     [transform_stmts] dependency): the shape arms call it with their
     pieces. *)
 let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_ovf
-    s_not ~ovf_store ~entry =
+    s_not ~ovf_store ~rnd ~slots ~entry =
   let s_fit = s_not @ Transform_context.lane76_snapshot_repr ctx in
   if lane86_states_agree [ s_ovf; s_fit ] then ()
   else
@@ -2835,7 +3207,7 @@ let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_ovf
           pending_combine =
             (fun seq _rest_div0 rest_ovf rest_fit ->
               outer
-                (size_branch ctx bound v ~ovf_store
+                (lane86_addsub_check ctx bound rnd slots v ~ovf_store
                    (seq on_body rest_ovf)
                    (seq fit_prefix rest_fit)));
           pending_ovf_tree = None;
@@ -3976,7 +4348,7 @@ and transform_stmt_body ctx stmt =
         "MOVE CORRESPONDING ... WITH DISCLOSURE is only supported by MIDNIGHT-ZKIR-V1")
   | MoveCorresponding (src_record, dest_record, false) ->
       transform_move_corresponding ctx src_record dest_record
-  | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
+  | AddStmt { source = src; dest; on_size_error; not_on_size_error; rounded; _ } ->
       (* CBL-57: refuse before lowering. write_spans order: [dest].
          REDEFINES destinations follow the chain in the check, exactly
          as the splice path below does. A qualified destination
@@ -4049,8 +4421,65 @@ and transform_stmt_body ctx stmt =
                         Transform_context.Lane76_int;
                       TLet (id, TVar res_var, mk_value VUnit)
                 in
+                (* Lane 86 r25 (ADDENDUM 14(1)): rounded-statement
+                   value plumbing (see the ADD scalar arm). *)
+                let rnd =
+                  if not rounded then None
+                  else
+                    let numv = fresh_var "exnum"
+                    and denv = fresh_var "exden" in
+                    let rval = fresh_var "rnd_result" in
+                    Some (numv, denv, rval)
+                in
+                let scale_d = lane86_operand_scale ctx dest
+                and scale_s = lane86_operand_scale ctx src.node in
+                let slots, tens =
+                  match lane86_receiver_rounding ctx id with
+                  | None -> (0, 0)
+                  | Some (s, u) -> (s, u)
+                in
+                (* Lane 86 r25: the bare ROUNDED store over the
+                   redefines splice (or plain store). *)
+                let store_rounded rval =
+                  match Transform_expr.redefines_splice_write ctx id (TVar rval) with
+                  | Some splice -> (
+                      match size_bound_of_dest ctx id with
+                      | Some b when lane86_scales b ->
+                          Transform_expr.lane76_record_splice_write ctx id
+                            Transform_context.Lane76_int;
+                          lane86_rounded_fit_store b slots rval
+                            (fun t ->
+                              match Transform_expr.redefines_splice_write ctx id (TVar t) with
+                              | Some s -> s
+                              | None -> TLet (id, TVar t, mk_value VUnit))
+                      | _ ->
+                          Transform_expr.lane76_record_splice_write ctx id
+                            Transform_context.Lane76_int;
+                          splice)
+                  | None -> (
+                      match size_bound_of_dest ctx id with
+                      | Some b when lane86_scales b ->
+                          Transform_context.lane76_record_repr ctx id
+                            Transform_context.Lane76_int;
+                          lane86_rounded_fit_store b slots rval
+                            (fun t -> TLet (id, TVar t, mk_value VUnit))
+                      | _ ->
+                          Transform_context.lane76_record_repr ctx id
+                            Transform_context.Lane76_int;
+                          let t = TLet (id, TVar rval, mk_value VUnit) in
+                          Transform_expr.tag_plain_write_binder ctx
+                            ~target:0 id t;
+                          t)
+                in
                 match size_plan with
                 | None -> (
+                    match rnd with
+                    | Some (numv, denv, rval) ->
+                        lane86_addsub_round_chain true current scale_d
+                          src_val scale_s slots tens
+                          (numv, denv, rval)
+                          (store_rounded rval)
+                    | None -> (
                     match Transform_expr.redefines_splice_write ctx id (TVar sum) with
                     | Some splice -> (
                         match size_bound_of_dest ctx id with
@@ -4091,7 +4520,7 @@ and transform_stmt_body ctx stmt =
                               Transform_context.Lane76_int;
                             Utils.CpsPatterns.binary_op_assign
                               ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                              PAdd current src_val id "add"))
+                              PAdd current src_val id "add")))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
@@ -4100,23 +4529,42 @@ and transform_stmt_body ctx stmt =
                       Option.is_none on_size_error
                       && Option.is_some not_on_size_error
                     in
+                    let sum_var =
+                      match rnd with
+                      | None -> sum
+                      | Some (_, _, rval) -> rval
+                    in
                     let ovf_store =
                       if not not_only then Fun.id
                       else fun tail ->
-                        bind_size_trunc bound sum (fun t ->
-                            Utils.CpsPatterns.sequence
-                              [ store_hist t; tail ])
+                        match rnd with
+                        | Some (_, _, rval) ->
+                            bind_size_trunc { bound with size_digits = bound.size_digits + slots } rval
+                              (fun t ->
+                                Utils.CpsPatterns.sequence
+                                  [ store_hist t; tail ])
+                        | _ ->
+                            bind_size_trunc bound sum (fun t ->
+                                Utils.CpsPatterns.sequence
+                                  [ store_hist t; tail ])
                     in
                     let s_ovf =
                       if not not_only then s_on
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
                     let fit_prefix =
-                      lane86_fit_store bound
-                        (fun v ->
-                          Utils.CpsPatterns.sequence
-                            [ store_hist v; not_body ])
-                        sum
+                      match rnd with
+                      | Some (_, _, rval) ->
+                          lane86_rounded_fit_store bound slots rval
+                            (fun v ->
+                              Utils.CpsPatterns.sequence
+                                [ store_hist v; not_body ])
+                      | None ->
+                          lane86_fit_store bound
+                            (fun v ->
+                              Utils.CpsPatterns.sequence
+                                [ store_hist v; not_body ])
+                            sum_var
                     in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -4128,16 +4576,22 @@ and transform_stmt_body ctx stmt =
                           with_unwrapped_scalar_operand ctx src.node
                             ~repr:lane86_src_repr src_val
                             (fun src_val' ->
-                              TLetCont
-                                (k, [sum], tIf,
-                                 TPrimApp
-                                   (PAdd, [current_val; src_val'], k))))
+                              match rnd with
+                              | None ->
+                                  TLetCont
+                                    (k, [sum], tIf,
+                                     TPrimApp
+                                       (PAdd, [current_val; src_val'], k))
+                              | Some rvars ->
+                                  lane86_addsub_round_chain true
+                                    current_val scale_d src_val'
+                                    scale_s slots tens rvars tIf))
                     in
                     if lane86_addsub_can_stash dest src.node then
-                      lane86_stash_addsub ctx stmt bound sum on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
+                      lane86_stash_addsub ctx stmt bound sum_var on_body
+                        fit_prefix outer s_ovf s_not ~ovf_store ~rnd ~slots ~entry;
                     outer
-                      (size_branch ctx bound sum ~ovf_store on_body
+                      (lane86_addsub_check ctx bound rnd slots sum_var ~ovf_store on_body
                          fit_prefix))
         | OpIdentifier id ->
             let current =
@@ -4149,28 +4603,73 @@ and transform_stmt_body ctx stmt =
                 (* Lane 76 r7: arithmetic stores a native integer. *)
                 Transform_context.lane76_record_repr ctx id
                   Transform_context.Lane76_int;
+                (* Lane 86 r25 (ADDENDUM 14(1)): rounded-statement
+                   value plumbing. [None] keeps every historical
+                   binding (and artifact) byte-for-byte; [Some]
+                   carries the pre-minted exact/round variables, bound
+                   by the value chain in each branch below. *)
+                let rnd =
+                  if not rounded then None
+                  else
+                    let numv = fresh_var "exnum"
+                    and denv = fresh_var "exden" in
+                    let rval = fresh_var "rnd_result" in
+                    Some (numv, denv, rval)
+                in
+                let scale_d = lane86_operand_scale ctx dest
+                and scale_s = lane86_operand_scale ctx src.node in
+                let slots, tens =
+                  match lane86_receiver_rounding ctx id with
+                  | None -> (0, 0)
+                  | Some (s, u) -> (s, u)
+                in
                 match size_plan with
                 | None -> (
-                    match size_bound_of_dest ctx id with
-                    | Some b when lane86_scales b ->
-                        (* Lane 86 r9 (review r8 B3): a trailing-P
-                           store scales (see [lane86_fit_store]). *)
-                        let k = fresh_cont "add" in
-                        let sum = fresh_var "add_result" in
-                        TLetCont (k, [sum],
-                          lane86_fit_store b
-                            (fun t -> TLet (id, TVar t, mk_value VUnit))
-                            sum,
-                          TPrimApp (PAdd, [current; src_val], k))
-                    | _ ->
-                        Utils.CpsPatterns.binary_op_assign
-                          ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                          PAdd current src_val
-                          id "add")
+                    match rnd with
+                    | Some (numv, denv, rval) ->
+                        (* Lane 86 r25: bare ROUNDED store — the exact
+                           sum rounded at the receiver, then the
+                           historical store shape. *)
+                        lane86_addsub_round_chain true current scale_d
+                          src_val scale_s slots tens
+                          (numv, denv, rval)
+                          (match size_bound_of_dest ctx id with
+                          | Some b when lane86_scales b ->
+                              lane86_rounded_fit_store b slots rval
+                                (fun t -> TLet (id, TVar t, mk_value VUnit))
+                          | _ ->
+                              let t =
+                                TLet (id, TVar rval, mk_value VUnit)
+                              in
+                              Transform_expr.tag_plain_write_binder ctx
+                                ~target:0 id t;
+                              t)
+                    | None -> (
+                        match size_bound_of_dest ctx id with
+                        | Some b when lane86_scales b ->
+                            (* Lane 86 r9 (review r8 B3): a trailing-P
+                               store scales (see [lane86_fit_store]). *)
+                            let k = fresh_cont "add" in
+                            let sum = fresh_var "add_result" in
+                            TLetCont (k, [sum],
+                              lane86_fit_store b
+                                (fun t -> TLet (id, TVar t, mk_value VUnit))
+                                sum,
+                              TPrimApp (PAdd, [current; src_val], k))
+                        | _ ->
+                            Utils.CpsPatterns.binary_op_assign
+                              ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                              PAdd current src_val
+                              id "add"))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the sum, check it, and store only on fit. *)
                     let k = fresh_cont "add" in
                     let sum = fresh_var "add_result" in
+                    let sum_var =
+                      match rnd with
+                      | None -> sum
+                      | Some (_, _, rval) -> rval
+                    in
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
                        without ON the receiver is not preserved). *)
@@ -4181,17 +4680,27 @@ and transform_stmt_body ctx stmt =
                     let ovf_store =
                       if not not_only then Fun.id
                       else fun tail ->
-                        bind_size_trunc bound sum (fun t ->
-                            TLet (id, TVar t, tail))
+                        match rnd with
+                        | Some (_, _, rval) ->
+                            bind_size_trunc { bound with size_digits = bound.size_digits + slots } rval
+                              (fun t -> TLet (id, TVar t, tail))
+                        | _ ->
+                            bind_size_trunc bound sum (fun t ->
+                                TLet (id, TVar t, tail))
                     in
                     let s_ovf =
                       if not not_only then s_on
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
                     let fit_prefix =
-                      lane86_fit_store bound
-                        (fun v -> TLet (id, TVar v, not_body))
-                        sum
+                      match rnd with
+                      | Some (_, _, rval) ->
+                          lane86_rounded_fit_store bound slots rval
+                            (fun v -> TLet (id, TVar v, not_body))
+                      | None ->
+                          lane86_fit_store bound
+                            (fun v -> TLet (id, TVar v, not_body))
+                            sum_var
                     in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -4202,16 +4711,22 @@ and transform_stmt_body ctx stmt =
                           with_unwrapped_scalar_operand ctx src.node
                             ~repr:lane86_src_repr src_val
                             (fun src_val' ->
-                              TLetCont
-                                (k, [sum], tIf,
-                                 TPrimApp
-                                   (PAdd, [current_val; src_val'], k))))
+                              match rnd with
+                              | None ->
+                                  TLetCont
+                                    (k, [sum], tIf,
+                                     TPrimApp
+                                       (PAdd, [current_val; src_val'], k))
+                              | Some rvars ->
+                                  lane86_addsub_round_chain true
+                                    current_val scale_d src_val'
+                                    scale_s slots tens rvars tIf))
                     in
                     if lane86_addsub_can_stash dest src.node then
-                      lane86_stash_addsub ctx stmt bound sum on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
+                      lane86_stash_addsub ctx stmt bound sum_var on_body
+                        fit_prefix outer s_ovf s_not ~ovf_store ~rnd ~slots ~entry;
                     outer
-                      (size_branch ctx bound sum ~ovf_store on_body
+                      (lane86_addsub_check ctx bound rnd slots sum_var ~ovf_store on_body
                          fit_prefix))
         | OpArrayAccess (arr, indices) ->
             (match indices with
@@ -4253,10 +4768,34 @@ and transform_stmt_body ctx stmt =
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
                    (fun current_val ->
                      with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
+                       (* Lane 86 r25 (ADDENDUM 14(1)): rounded-statement
+                          value plumbing (see the ADD scalar arm). *)
+                       let rnd =
+                         if not rounded then None
+                         else
+                           let numv = fresh_var "exnum"
+                           and denv = fresh_var "exden" in
+                           let rval = fresh_var "rnd_result" in
+                           Some (numv, denv, rval)
+                       in
+                       let scale_d = lane86_operand_scale ctx dest
+                       and scale_s = lane86_operand_scale ctx src.node in
+                       let slots, tens =
+                         match lane86_receiver_rounding ctx arr with
+                         | None -> (0, 0)
+                         | Some (s, u) -> (s, u)
+                       in
                        match size_plan with
-                       | None ->
-                           TLetCont (k_add, [sum], store_hist sum,
-                             TPrimApp (PAdd, [current_val; src_val], k_add))
+                       | None -> (
+                           match rnd with
+                           | Some (numv, denv, rval) ->
+                               lane86_addsub_round_chain true
+                                 current_val scale_d src_val scale_s
+                                 slots tens (numv, denv, rval)
+                                 (store_hist rval)
+                           | None ->
+                               TLetCont (k_add, [sum], store_hist sum,
+                                 TPrimApp (PAdd, [current_val; src_val], k_add)))
                        | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                            (* Lane 86 r3 (review r2 F2): a NOT-only
                               statement stores the truncated value on
@@ -4266,23 +4805,42 @@ and transform_stmt_body ctx stmt =
                              Option.is_none on_size_error
                              && Option.is_some not_on_size_error
                            in
+                           let sum_var0 =
+                             match rnd with
+                             | None -> sum
+                             | Some (_, _, rval) -> rval
+                           in
                            let ovf_store =
                              if not not_only then Fun.id
                              else fun tail ->
-                               bind_size_trunc bound sum (fun t ->
-                                   Utils.CpsPatterns.sequence
-                                     [ store_hist t; tail ])
+                               match rnd with
+                               | Some (_, _, rval) ->
+                                   bind_size_trunc { bound with size_digits = bound.size_digits + slots } rval
+                                     (fun t ->
+                                       Utils.CpsPatterns.sequence
+                                         [ store_hist t; tail ])
+                               | _ ->
+                                   bind_size_trunc bound sum (fun t ->
+                                       Utils.CpsPatterns.sequence
+                                         [ store_hist t; tail ])
                            in
                            let s_ovf =
                              if not not_only then s_on
                              else lane86_notonly_ovf_state ctx s_on dest
                            in
                            let fit_prefix =
-                             lane86_fit_store bound
-                               (fun v ->
-                                 Utils.CpsPatterns.sequence
-                                   [ store_hist v; not_body ])
-                               sum
+                             match rnd with
+                             | Some (_, _, rval) ->
+                                 lane86_rounded_fit_store bound slots rval
+                                   (fun v ->
+                                     Utils.CpsPatterns.sequence
+                                       [ store_hist v; not_body ])
+                             | None ->
+                                 lane86_fit_store bound
+                                   (fun v ->
+                                     Utils.CpsPatterns.sequence
+                                       [ store_hist v; not_body ])
+                                   sum_var0
                            in
                            let outer tIf =
                              (* Lane 86 r3 (review r2 F7): a scalar
@@ -4294,19 +4852,24 @@ and transform_stmt_body ctx stmt =
                                with_unwrapped_scalar_operand ctx
                                  src.node ~repr:lane86_src_repr src_val
                                  (fun src_val' ->
-                                 TLetCont
-                                   (k_add, [sum], tIf,
-                                    TPrimApp
-                                      ( PAdd,
-                                        [ current_val'; src_val' ],
-                                        k_add ))))
+                                 match rnd with
+                                 | None ->
+                                     TLetCont
+                                       (k_add, [sum], tIf,
+                                        TPrimApp
+                                          ( PAdd,
+                                            [ current_val'; src_val' ],
+                                            k_add ))
+                                 | Some rvars ->
+                                     lane86_addsub_round_chain true
+                                       current_val' scale_d src_val'
+                                       scale_s slots tens rvars tIf))
                            in
                            if lane86_addsub_can_stash dest src.node then
-                             lane86_stash_addsub ctx stmt bound sum on_body
-                               fit_prefix outer s_ovf s_not ~ovf_store ~entry;
+                             lane86_stash_addsub ctx stmt bound sum_var0 on_body
+                               fit_prefix outer s_ovf s_not ~ovf_store ~rnd ~slots ~entry;
                            outer
-                             (size_branch ctx bound sum ~ovf_store
-                                on_body fit_prefix)))
+                             (lane86_addsub_check ctx bound rnd slots sum_var0 ~ovf_store on_body fit_prefix)))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -4328,7 +4891,7 @@ and transform_stmt_body ctx stmt =
       | Some (_, _, _, entry, s_on, s_not) ->
           let _s_fit_end = size_finish_checked ctx entry s_on s_not in
           add_body)
-  | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
+  | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; rounded; _ } ->
       (* CBL-57: refuse before lowering (write_spans order: [dest]). A
          qualified destination resolving to LINKAGE storage refuses
          here; other qualified destinations keep the "Complex
@@ -4399,49 +4962,106 @@ and transform_stmt_body ctx stmt =
                         Transform_context.Lane76_int;
                       TLet (id, TVar res_var, mk_value VUnit)
                 in
+                (* Lane 86 r25 (ADDENDUM 14(1)): rounded-statement
+                   value plumbing (see the ADD scalar arm). *)
+                let rnd =
+                  if not rounded then None
+                  else
+                    let numv = fresh_var "exnum"
+                    and denv = fresh_var "exden" in
+                    let rval = fresh_var "rnd_result" in
+                    Some (numv, denv, rval)
+                in
+                let scale_d = lane86_operand_scale ctx dest
+                and scale_s = lane86_operand_scale ctx src.node in
+                let slots, tens =
+                  match lane86_receiver_rounding ctx id with
+                  | None -> (0, 0)
+                  | Some (s, u) -> (s, u)
+                in
+                (* Lane 86 r25: the bare ROUNDED store over the
+                   redefines splice (or plain store). *)
+                let store_rounded rval =
+                  match Transform_expr.redefines_splice_write ctx id (TVar rval) with
+                  | Some splice -> (
+                      match size_bound_of_dest ctx id with
+                      | Some b when lane86_scales b ->
+                          Transform_expr.lane76_record_splice_write ctx id
+                            Transform_context.Lane76_int;
+                          lane86_rounded_fit_store b slots rval
+                            (fun t ->
+                              match Transform_expr.redefines_splice_write ctx id (TVar t) with
+                              | Some s -> s
+                              | None -> TLet (id, TVar t, mk_value VUnit))
+                      | _ ->
+                          Transform_expr.lane76_record_splice_write ctx id
+                            Transform_context.Lane76_int;
+                          splice)
+                  | None -> (
+                      match size_bound_of_dest ctx id with
+                      | Some b when lane86_scales b ->
+                          Transform_context.lane76_record_repr ctx id
+                            Transform_context.Lane76_int;
+                          lane86_rounded_fit_store b slots rval
+                            (fun t -> TLet (id, TVar t, mk_value VUnit))
+                      | _ ->
+                          Transform_context.lane76_record_repr ctx id
+                            Transform_context.Lane76_int;
+                          let t = TLet (id, TVar rval, mk_value VUnit) in
+                          Transform_expr.tag_plain_write_binder ctx
+                            ~target:0 id t;
+                          t)
+                in
                 match size_plan with
                 | None -> (
-                    match Transform_expr.redefines_splice_write ctx id (TVar diff) with
-                    | Some splice -> (
-                        match size_bound_of_dest ctx id with
-                        | Some b when lane86_scales b ->
-                            (* Lane 86 r9 (review r8 B3): a trailing-P
-                               store scales (see [lane86_fit_store]);
-                               the splice is rebuilt for the truncated
-                               variable. *)
-                            Transform_expr.lane76_record_splice_write ctx id
-                              Transform_context.Lane76_int;
-                            TLetCont (k, [diff],
-                              lane86_fit_store b
-                                (fun t ->
-                                  match Transform_expr.redefines_splice_write ctx id (TVar t) with
-                                  | Some s -> s
-                                  | None -> TLet (id, TVar t, mk_value VUnit))
-                                diff,
-                              TPrimApp (PSub, [current; src_val], k))
-                        | _ ->
-                            Transform_expr.lane76_record_splice_write ctx id
-                              Transform_context.Lane76_int;
-                            TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k)))
+                    match rnd with
+                    | Some (numv, denv, rval) ->
+                        lane86_addsub_round_chain false current scale_d
+                          src_val scale_s slots tens
+                          (numv, denv, rval)
+                          (store_rounded rval)
                     | None -> (
-                        match size_bound_of_dest ctx id with
-                        | Some b when lane86_scales b ->
-                            (* Lane 86 r9 (review r8 B3): see above. *)
-                            Transform_context.lane76_record_repr ctx id
-                              Transform_context.Lane76_int;
-                            let k = fresh_cont "sub" in
-                            let diff = fresh_var "sub_result" in
-                            TLetCont (k, [diff],
-                              lane86_fit_store b
-                                (fun t -> TLet (id, TVar t, mk_value VUnit))
-                                diff,
-                              TPrimApp (PSub, [current; src_val], k))
-                        | _ ->
-                            Transform_context.lane76_record_repr ctx id
-                              Transform_context.Lane76_int;
-                            Utils.CpsPatterns.binary_op_assign
-                              ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                              PSub current src_val id "sub"))
+                        match Transform_expr.redefines_splice_write ctx id (TVar diff) with
+                        | Some splice -> (
+                            match size_bound_of_dest ctx id with
+                            | Some b when lane86_scales b ->
+                                (* Lane 86 r9 (review r8 B3): a trailing-P
+                                   store scales (see [lane86_fit_store]);
+                                   the splice is rebuilt for the truncated
+                                   variable. *)
+                                Transform_expr.lane76_record_splice_write ctx id
+                                  Transform_context.Lane76_int;
+                                TLetCont (k, [diff],
+                                  lane86_fit_store b
+                                    (fun t ->
+                                      match Transform_expr.redefines_splice_write ctx id (TVar t) with
+                                      | Some s -> s
+                                      | None -> TLet (id, TVar t, mk_value VUnit))
+                                    diff,
+                                  TPrimApp (PSub, [current; src_val], k))
+                            | _ ->
+                                Transform_expr.lane76_record_splice_write ctx id
+                                  Transform_context.Lane76_int;
+                                TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k)))
+                        | None -> (
+                            match size_bound_of_dest ctx id with
+                            | Some b when lane86_scales b ->
+                                (* Lane 86 r9 (review r8 B3): see above. *)
+                                Transform_context.lane76_record_repr ctx id
+                                  Transform_context.Lane76_int;
+                                let k = fresh_cont "sub" in
+                                let diff = fresh_var "sub_result" in
+                                TLetCont (k, [diff],
+                                  lane86_fit_store b
+                                    (fun t -> TLet (id, TVar t, mk_value VUnit))
+                                    diff,
+                                  TPrimApp (PSub, [current; src_val], k))
+                            | _ ->
+                                Transform_context.lane76_record_repr ctx id
+                                  Transform_context.Lane76_int;
+                                Utils.CpsPatterns.binary_op_assign
+                                  ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                                  PSub current src_val id "sub")))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
@@ -4450,23 +5070,42 @@ and transform_stmt_body ctx stmt =
                       Option.is_none on_size_error
                       && Option.is_some not_on_size_error
                     in
+                    let diff_var =
+                      match rnd with
+                      | None -> diff
+                      | Some (_, _, rval) -> rval
+                    in
                     let ovf_store =
                       if not not_only then Fun.id
                       else fun tail ->
-                        bind_size_trunc bound diff (fun t ->
-                            Utils.CpsPatterns.sequence
-                              [ store_hist t; tail ])
+                        match rnd with
+                        | Some (_, _, rval) ->
+                            bind_size_trunc { bound with size_digits = bound.size_digits + slots } rval
+                              (fun t ->
+                                Utils.CpsPatterns.sequence
+                                  [ store_hist t; tail ])
+                        | _ ->
+                            bind_size_trunc bound diff (fun t ->
+                                Utils.CpsPatterns.sequence
+                                  [ store_hist t; tail ])
                     in
                     let s_ovf =
                       if not not_only then s_on
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
                     let fit_prefix =
-                      lane86_fit_store bound
-                        (fun v ->
-                          Utils.CpsPatterns.sequence
-                            [ store_hist v; not_body ])
-                        diff
+                      match rnd with
+                      | Some (_, _, rval) ->
+                          lane86_rounded_fit_store bound slots rval
+                            (fun v ->
+                              Utils.CpsPatterns.sequence
+                                [ store_hist v; not_body ])
+                      | None ->
+                          lane86_fit_store bound
+                            (fun v ->
+                              Utils.CpsPatterns.sequence
+                                [ store_hist v; not_body ])
+                            diff_var
                     in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -4477,16 +5116,22 @@ and transform_stmt_body ctx stmt =
                           with_unwrapped_scalar_operand ctx src.node
                             ~repr:lane86_src_repr src_val
                             (fun src_val' ->
-                              TLetCont
-                                (k, [diff], tIf,
-                                 TPrimApp
-                                   (PSub, [current_val; src_val'], k))))
+                              match rnd with
+                              | None ->
+                                  TLetCont
+                                    (k, [diff], tIf,
+                                     TPrimApp
+                                       (PSub, [current_val; src_val'], k))
+                              | Some rvars ->
+                                  lane86_addsub_round_chain false
+                                    current_val scale_d src_val'
+                                    scale_s slots tens rvars tIf))
                     in
                     if lane86_addsub_can_stash dest src.node then
-                      lane86_stash_addsub ctx stmt bound diff on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
+                      lane86_stash_addsub ctx stmt bound diff_var on_body
+                        fit_prefix outer s_ovf s_not ~ovf_store ~rnd ~slots ~entry;
                     outer
-                      (size_branch ctx bound diff ~ovf_store on_body
+                      (lane86_addsub_check ctx bound rnd slots diff_var ~ovf_store on_body
                          fit_prefix))
         | OpIdentifier id ->
             let current =
@@ -4498,28 +5143,70 @@ and transform_stmt_body ctx stmt =
                 (* Lane 76 r7: arithmetic stores a native integer. *)
                 Transform_context.lane76_record_repr ctx id
                   Transform_context.Lane76_int;
+                (* Lane 86 r25 (ADDENDUM 14(1)): rounded-statement
+                   value plumbing (see the ADD scalar arm). *)
+                let rnd =
+                  if not rounded then None
+                  else
+                    let numv = fresh_var "exnum"
+                    and denv = fresh_var "exden" in
+                    let rval = fresh_var "rnd_result" in
+                    Some (numv, denv, rval)
+                in
+                let scale_d = lane86_operand_scale ctx dest
+                and scale_s = lane86_operand_scale ctx src.node in
+                let slots, tens =
+                  match lane86_receiver_rounding ctx id with
+                  | None -> (0, 0)
+                  | Some (s, u) -> (s, u)
+                in
                 match size_plan with
                 | None -> (
-                    match size_bound_of_dest ctx id with
-                    | Some b when lane86_scales b ->
-                        (* Lane 86 r9 (review r8 B3): a trailing-P
-                           store scales (see [lane86_fit_store]). *)
-                        let k = fresh_cont "sub" in
-                        let diff = fresh_var "sub_result" in
-                        TLetCont (k, [diff],
-                          lane86_fit_store b
-                            (fun t -> TLet (id, TVar t, mk_value VUnit))
-                            diff,
-                          TPrimApp (PSub, [current; src_val], k))
-                    | _ ->
-                        Utils.CpsPatterns.binary_op_assign
-                          ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                          PSub current src_val
-                          id "sub")
+                    match rnd with
+                    | Some (numv, denv, rval) ->
+                        (* Lane 86 r25: bare ROUNDED store — the exact
+                           difference rounded at the receiver, then
+                           the historical store shape. *)
+                        lane86_addsub_round_chain false current scale_d
+                          src_val scale_s slots tens
+                          (numv, denv, rval)
+                          (match size_bound_of_dest ctx id with
+                          | Some b when lane86_scales b ->
+                              lane86_rounded_fit_store b slots rval
+                                (fun t -> TLet (id, TVar t, mk_value VUnit))
+                          | _ ->
+                              let t =
+                                TLet (id, TVar rval, mk_value VUnit)
+                              in
+                              Transform_expr.tag_plain_write_binder ctx
+                                ~target:0 id t;
+                              t)
+                    | None -> (
+                        match size_bound_of_dest ctx id with
+                        | Some b when lane86_scales b ->
+                            (* Lane 86 r9 (review r8 B3): a trailing-P
+                               store scales (see [lane86_fit_store]). *)
+                            let k = fresh_cont "sub" in
+                            let diff = fresh_var "sub_result" in
+                            TLetCont (k, [diff],
+                              lane86_fit_store b
+                                (fun t -> TLet (id, TVar t, mk_value VUnit))
+                                diff,
+                              TPrimApp (PSub, [current; src_val], k))
+                        | _ ->
+                            Utils.CpsPatterns.binary_op_assign
+                              ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                              PSub current src_val
+                              id "sub"))
                 | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                     (* Lane 86: bind the difference, check it, store only on fit. *)
                     let k = fresh_cont "sub" in
                     let diff = fresh_var "sub_result" in
+                    let diff_var =
+                      match rnd with
+                      | None -> diff
+                      | Some (_, _, rval) -> rval
+                    in
                     (* Lane 86 r3 (review r2 F2): a NOT-only statement
                        stores the truncated value on overflow (COBOL:
                        without ON the receiver is not preserved). *)
@@ -4530,17 +5217,27 @@ and transform_stmt_body ctx stmt =
                     let ovf_store =
                       if not not_only then Fun.id
                       else fun tail ->
-                        bind_size_trunc bound diff (fun t ->
-                            TLet (id, TVar t, tail))
+                        match rnd with
+                        | Some (_, _, rval) ->
+                            bind_size_trunc { bound with size_digits = bound.size_digits + slots } rval
+                              (fun t -> TLet (id, TVar t, tail))
+                        | _ ->
+                            bind_size_trunc bound diff (fun t ->
+                                TLet (id, TVar t, tail))
                     in
                     let s_ovf =
                       if not not_only then s_on
                       else lane86_notonly_ovf_state ctx s_on dest
                     in
                     let fit_prefix =
-                      lane86_fit_store bound
-                        (fun v -> TLet (id, TVar v, not_body))
-                        diff
+                      match rnd with
+                      | Some (_, _, rval) ->
+                          lane86_rounded_fit_store bound slots rval
+                            (fun v -> TLet (id, TVar v, not_body))
+                      | None ->
+                          lane86_fit_store bound
+                            (fun v -> TLet (id, TVar v, not_body))
+                            diff_var
                     in
                     let outer tIf =
                       (* Lane 86 r3 (review r2 F7): scalar Data
@@ -4551,16 +5248,22 @@ and transform_stmt_body ctx stmt =
                           with_unwrapped_scalar_operand ctx src.node
                             ~repr:lane86_src_repr src_val
                             (fun src_val' ->
-                              TLetCont
-                                (k, [diff], tIf,
-                                 TPrimApp
-                                   (PSub, [current_val; src_val'], k))))
+                              match rnd with
+                              | None ->
+                                  TLetCont
+                                    (k, [diff], tIf,
+                                     TPrimApp
+                                       (PSub, [current_val; src_val'], k))
+                              | Some rvars ->
+                                  lane86_addsub_round_chain false
+                                    current_val scale_d src_val'
+                                    scale_s slots tens rvars tIf))
                     in
                     if lane86_addsub_can_stash dest src.node then
-                      lane86_stash_addsub ctx stmt bound diff on_body
-                        fit_prefix outer s_ovf s_not ~ovf_store ~entry;
+                      lane86_stash_addsub ctx stmt bound diff_var on_body
+                        fit_prefix outer s_ovf s_not ~ovf_store ~rnd ~slots ~entry;
                     outer
-                      (size_branch ctx bound diff ~ovf_store on_body
+                      (lane86_addsub_check ctx bound rnd slots diff_var ~ovf_store on_body
                          fit_prefix))
         | OpArrayAccess (arr, indices) ->
             (match indices with
@@ -4602,10 +5305,34 @@ and transform_stmt_body ctx stmt =
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
                    (fun current_val ->
                      with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
+                       (* Lane 86 r25 (ADDENDUM 14(1)): rounded-statement
+                          value plumbing (see the ADD scalar arm). *)
+                       let rnd =
+                         if not rounded then None
+                         else
+                           let numv = fresh_var "exnum"
+                           and denv = fresh_var "exden" in
+                           let rval = fresh_var "rnd_result" in
+                           Some (numv, denv, rval)
+                       in
+                       let scale_d = lane86_operand_scale ctx dest
+                       and scale_s = lane86_operand_scale ctx src.node in
+                       let slots, tens =
+                         match lane86_receiver_rounding ctx arr with
+                         | None -> (0, 0)
+                         | Some (s, u) -> (s, u)
+                       in
                        match size_plan with
-                       | None ->
-                           TLetCont (k_sub, [diff], store_hist diff,
-                             TPrimApp (PSub, [current_val; src_val], k_sub))
+                       | None -> (
+                           match rnd with
+                           | Some (numv, denv, rval) ->
+                               lane86_addsub_round_chain false
+                                 current_val scale_d src_val scale_s
+                                 slots tens (numv, denv, rval)
+                                 (store_hist rval)
+                           | None ->
+                               TLetCont (k_sub, [diff], store_hist diff,
+                                 TPrimApp (PSub, [current_val; src_val], k_sub)))
                        | Some (bound, on_body, not_body, entry, s_on, s_not) ->
                            (* Lane 86 r3 (review r2 F2): a NOT-only
                               statement stores the truncated value on
@@ -4615,23 +5342,42 @@ and transform_stmt_body ctx stmt =
                              Option.is_none on_size_error
                              && Option.is_some not_on_size_error
                            in
+                           let diff_var =
+                             match rnd with
+                             | None -> diff
+                             | Some (_, _, rval) -> rval
+                           in
                            let ovf_store =
                              if not not_only then Fun.id
                              else fun tail ->
-                               bind_size_trunc bound diff (fun t ->
-                                   Utils.CpsPatterns.sequence
-                                     [ store_hist t; tail ])
+                               match rnd with
+                               | Some (_, _, rval) ->
+                                   bind_size_trunc { bound with size_digits = bound.size_digits + slots } rval
+                                     (fun t ->
+                                       Utils.CpsPatterns.sequence
+                                         [ store_hist t; tail ])
+                               | _ ->
+                                   bind_size_trunc bound diff (fun t ->
+                                       Utils.CpsPatterns.sequence
+                                         [ store_hist t; tail ])
                            in
                            let s_ovf =
                              if not not_only then s_on
                              else lane86_notonly_ovf_state ctx s_on dest
                            in
                            let fit_prefix =
-                             lane86_fit_store bound
-                               (fun v ->
-                                 Utils.CpsPatterns.sequence
-                                   [ store_hist v; not_body ])
-                               diff
+                             match rnd with
+                             | Some (_, _, rval) ->
+                                 lane86_rounded_fit_store bound slots rval
+                                   (fun v ->
+                                     Utils.CpsPatterns.sequence
+                                       [ store_hist v; not_body ])
+                             | None ->
+                                 lane86_fit_store bound
+                                   (fun v ->
+                                     Utils.CpsPatterns.sequence
+                                       [ store_hist v; not_body ])
+                                   diff_var
                            in
                            let outer tIf =
                              (* Lane 86 r3 (review r2 F7): a scalar
@@ -4643,19 +5389,24 @@ and transform_stmt_body ctx stmt =
                                with_unwrapped_scalar_operand ctx
                                  src.node ~repr:lane86_src_repr src_val
                                  (fun src_val' ->
-                                 TLetCont
-                                   (k_sub, [diff], tIf,
-                                    TPrimApp
-                                      ( PSub,
-                                        [ current_val'; src_val' ],
-                                        k_sub ))))
+                                 match rnd with
+                                 | None ->
+                                     TLetCont
+                                       (k_sub, [diff], tIf,
+                                        TPrimApp
+                                          ( PSub,
+                                            [ current_val'; src_val' ],
+                                            k_sub ))
+                                 | Some rvars ->
+                                     lane86_addsub_round_chain false
+                                       current_val' scale_d src_val'
+                                       scale_s slots tens rvars tIf))
                            in
                            if lane86_addsub_can_stash dest src.node then
-                             lane86_stash_addsub ctx stmt bound diff on_body
-                               fit_prefix outer s_ovf s_not ~ovf_store ~entry;
+                             lane86_stash_addsub ctx stmt bound diff_var on_body
+                               fit_prefix outer s_ovf s_not ~ovf_store ~rnd ~slots ~entry;
                            outer
-                             (size_branch ctx bound diff ~ovf_store
-                                on_body fit_prefix)))
+                             (lane86_addsub_check ctx bound rnd slots diff_var ~ovf_store on_body fit_prefix)))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -4677,7 +5428,7 @@ and transform_stmt_body ctx stmt =
       | Some (_, _, _, entry, s_on, s_not) ->
           let _s_fit_end = size_finish_checked ctx entry s_on s_not in
           sub_body)
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; dest_rounded; extra_dests; extra_rounded; expr; on_size_error; not_on_size_error } ->
       (* CBL-57: refuse every target before lowering (write_spans
          order: [dest; extra_dests...]). *)
       Transform_expr.check_plain_write_target ctx ~target:0 dest;
@@ -4832,9 +5583,35 @@ and transform_stmt_body ctx stmt =
           (List.mapi (fun i extra -> (i, extra)) extra_dests)
           (mk_value VUnit)
       in
+      (* Lane 86 r25 (ADDENDUM 14(1)): per-receiver ROUNDED flags,
+         aligned with [dest :: extra_dests]. [has_rounded] selects the
+         rounded lowering below; [need_classic] keeps the classic
+         value for unrounded co-receivers (which keep today's
+         truncation exactly, e.g. 7/2*2 stores 6 while a rounded
+         co-receiver stores 7). *)
+      let recv_flags = dest_rounded :: extra_rounded in
+      let has_rounded = List.exists Fun.id recv_flags in
+      let need_classic = List.exists (fun r -> not r) recv_flags in
+      let recv_dests = dest :: extra_dests in
+      (* Lane 86 r25 (ADDENDUM 14(1)): [Some (rval, slots, tens)] per
+         rounded receiver — the round-half-away-from-zero value at
+         its own scale, bound from the shared exact intermediate. *)
+      let recv_rvals =
+        List.map2
+          (fun d is_r ->
+            if not is_r then None
+            else
+              let slots, tens =
+                match lane86_receiver_rounding ctx d with
+                | None -> (0, 0)
+                | Some (s, u) -> (s, u)
+              in
+              Some (fresh_var "rnd_result", slots, tens))
+          recv_dests recv_flags
+      in
       let compute_body =
         match size_plan with
-        | None ->
+        | None when not has_rounded ->
             (* DEF-B-03: a REDEFINES destination splices the result into the
                base field's digits. Multi-target COMPUTE keeps the legacy
                shadow chain — the extras read [dest] directly, which the
@@ -4904,6 +5681,101 @@ and transform_stmt_body ctx stmt =
                   TLet
                     (tmp, expr_term,
                      stores (List.combine (dest :: extra_dests) bounds)))))
+        | None ->
+            (* Lane 86 r25 (ADDENDUM 14(1)): bare ROUNDED COMPUTE — the
+               full exact intermediate, rounded once per receiver at
+               its own scale; unrounded co-receivers store the classic
+               value. The exact path faults on an exact-zero divisor,
+               like a classic division by zero. *)
+            let tmp = fresh_var "compute_result" in
+            let fault =
+              let k = fresh_cont "r25div0" in
+              let dead = fresh_var "r25dead" in
+              TLetCont (k, [dead], mk_value VUnit,
+                TPrimApp (PDiv, [mk_value (VInt 1); mk_value (VInt 0)], k))
+            in
+            let store_bare i d rest =
+              let vval =
+                match List.nth recv_rvals i with
+                | Some (rv, _, _) -> rv
+                | None -> tmp
+              in
+              let vrepr =
+                match List.nth recv_rvals i with
+                | Some _ -> Transform_context.Lane76_int
+                | None -> stored
+              in
+              let rslots_opt =
+                match List.nth recv_rvals i with
+                | Some (_, slots, _) -> Some slots
+                | None -> None
+              in
+              let plain () =
+                match size_bound_of_dest ctx d with
+                | Some b when lane86_scales b ->
+                    Transform_context.lane76_record_repr ctx d vrepr;
+                    (match rslots_opt with
+                     | Some slots ->
+                         lane86_rounded_fit_store b slots vval
+                           (fun t -> TLet (d, TVar t, rest))
+                     | None ->
+                         lane86_fit_store b
+                           (fun t -> TLet (d, TVar t, rest))
+                           vval)
+                | _ ->
+                    Transform_context.lane76_record_repr ctx d vrepr;
+                    let t = TLet (d, TVar vval, rest) in
+                    Transform_expr.tag_plain_write_binder ctx ~target:i d t;
+                    t
+              in
+              if i = 0 && extra_dests = [] then
+                match Transform_expr.redefines_splice_write ctx d (TVar vval) with
+                | Some splice -> (
+                    match size_bound_of_dest ctx d with
+                    | Some b when lane86_scales b ->
+                        Transform_expr.lane76_record_splice_write ctx d vrepr;
+                        (match rslots_opt with
+                         | Some slots ->
+                             lane86_rounded_fit_store b slots vval
+                               (fun t ->
+                                 match Transform_expr.redefines_splice_write ctx d (TVar t) with
+                                 | Some s -> s
+                                 | None -> TLet (d, TVar t, rest))
+                         | None ->
+                             lane86_fit_store b
+                               (fun t ->
+                                 match Transform_expr.redefines_splice_write ctx d (TVar t) with
+                                 | Some s -> s
+                                 | None -> TLet (d, TVar t, rest))
+                               vval)
+                    | _ ->
+                        Transform_expr.lane76_record_splice_write ctx d vrepr;
+                        splice)
+                | None -> plain ()
+              else plain ()
+            in
+            let rec seq i =
+              if i >= List.length recv_dests then mk_value VUnit
+              else store_bare i (List.nth recv_dests i) (seq (i + 1))
+            in
+            let rounded_bare =
+              lane86_exact ctx ~statement:"COMPUTE" ~zero:fault expr
+                (fun num den ->
+                  let numv = fresh_var "exnum"
+                  and denv = fresh_var "exden" in
+                  TLet (numv, num,
+                  TLet (denv, den,
+                    List.fold_right
+                      (fun rval_opt acc ->
+                        match rval_opt with
+                        | None -> acc
+                        | Some (rv, slots, tens) ->
+                            lane86_bind_round (TVar numv) (TVar denv)
+                              slots tens rv acc)
+                      recv_rvals (seq 0))))
+            in
+            if need_classic then TLet (tmp, expr_term, rounded_bare)
+            else rounded_bare
         | Some (bounds, entry, s_on, on_zero) ->
             (* Lane 86: evaluate once into [tmp]; each receiver is stored
                iff it fits its PIC. A zero divisor already ran [on_zero]
@@ -4943,38 +5815,87 @@ and transform_stmt_body ctx stmt =
                                else "sizeovf") ) ))
                 dests bounds
             in
+            (* Lane 86 r25 (ADDENDUM 14(1)): the representation each
+               receiver holds: a rounded receiver always holds a
+               native integer built by the rounding chain; an
+               unrounded receiver keeps the classic [stored]
+               representation. Aligned with [dest :: extra_dests]. *)
+            let recv_reprs =
+              List.map2
+                (fun _ is_r ->
+                  if is_r then Transform_context.Lane76_int else stored)
+                recv_dests recv_flags
+            in
+            let repr_assoc = List.combine recv_dests recv_reprs in
+            let repr_of d =
+              try List.assoc d repr_assoc with Not_found -> stored
+            in
             let primary_store_of v =
               match extra_dests, Transform_expr.redefines_splice_write ctx dest (TVar v) with
               | [], Some splice ->
-                  Transform_expr.lane76_record_splice_write ctx dest stored;
+                  Transform_expr.lane76_record_splice_write ctx dest (repr_of dest);
                   splice
               | _ ->
-                  Transform_context.lane76_record_repr ctx dest stored;
+                  Transform_context.lane76_record_repr ctx dest (repr_of dest);
                   List.iter
                     (fun extra ->
-                      Transform_context.lane76_record_repr ctx extra stored)
+                      Transform_context.lane76_record_repr ctx extra (repr_of extra))
                     extra_dests;
                   TLet (dest, TVar v, mk_value VUnit)
             in
             let stores =
               List.mapi
                 (fun i (d, ovf_opt) ->
+                  let rval_opt = List.nth recv_rvals i in
+                  let vval =
+                    match rval_opt with
+                    | Some (rv, _, _) -> rv
+                    | None -> tmp
+                  in
+                  let vrepr =
+                    match rval_opt with
+                    | Some _ -> Transform_context.Lane76_int
+                    | None -> stored
+                  in
                   let store_of =
                     if i = 0 then primary_store_of
-                    else (fun v -> TLet (d, TVar v, mk_value VUnit))
+                    else (fun v ->
+                      Transform_context.lane76_record_repr ctx d vrepr;
+                      TLet (d, TVar v, mk_value VUnit))
                   in
                   match ovf_opt with
-                  | None -> store_of tmp
-                  | Some (bound, ovf) when not_only ->
-                      (* Lane 86 r3 (review r2 F2): NOT-only
-                         overflow stores the truncated value (a
-                         native integer, like the fit store). *)
-                      TIf (mk_var ovf,
-                        bind_size_trunc bound tmp store_of,
-                        lane86_fit_store bound store_of tmp)
+                  | None -> store_of vval
+                  | Some (bound, ovf) when not_only -> (
+                      match rval_opt with
+                      | None ->
+                          (* Lane 86 r3 (review r2 F2): NOT-only
+                             overflow stores the truncated value (a
+                             native integer, like the fit store). *)
+                          TIf (mk_var ovf,
+                            bind_size_trunc bound tmp store_of,
+                            lane86_fit_store bound store_of tmp)
+                      | Some (rv, slots, _) ->
+                          (* Lane 86 r25 (ADDENDUM 14(1)): a rounded
+                             NOT-only overflow stores the ROUNDED
+                             value truncated to the receiver width
+                             (the low-order digits that fit, like the
+                             classic rule): the capacity is
+                             scale-aware, so the fraction survives. *)
+                          TIf (mk_var ovf,
+                            bind_size_trunc
+                              { bound with size_digits = bound.size_digits + slots }
+                              rv store_of,
+                            lane86_rounded_fit_store bound slots vval
+                              store_of))
                   | Some (bound, ovf) ->
-                      TIf (mk_var ovf, mk_value VUnit,
-                        lane86_fit_store bound store_of tmp))
+                      (match rval_opt with
+                       | Some (_, slots, _) ->
+                           TIf (mk_var ovf, mk_value VUnit,
+                             lane86_rounded_fit_store bound slots vval
+                               store_of)
+                       | None ->
+                           TIf (mk_var ovf, mk_value VUnit,
+                             lane86_fit_store bound store_of vval)))
                 per
             in
             (* Lane 86 r2 (review r1 B1): the overflow arm runs after
@@ -5165,11 +6086,48 @@ and transform_stmt_body ctx stmt =
             in
             let bind_checks body =
               List.fold_right
-                (fun (_, ovf_opt) acc ->
+                (fun (i, (_, ovf_opt)) acc ->
                   match ovf_opt with
                   | None -> acc
-                  | Some (bound, ovf) -> bind_overflow_bool bound tmp ovf acc)
-                per body
+                  | Some (bound, ovf) -> (
+                      match List.nth recv_rvals i with
+                      | None -> bind_overflow_bool bound tmp ovf acc
+                      | Some (rv, slots, _) ->
+                          (* Lane 86 r25 (ADDENDUM 14(1)): the size
+                             check uses the ROUNDED value with the
+                             scale-aware capacity. *)
+                          bind_rounded_overflow_bool bound slots rv ovf acc))
+                (List.mapi (fun i x -> (i, x)) per)
+                body
+            in
+            (* Lane 86 r25 (ADDENDUM 14(1)): the statement skeleton
+               over one overflow/handler tail: the exact intermediate
+               is evaluated once (exact-zero divisors route to
+               [zero]), each rounded receiver binds its value at its
+               own scale, and unrounded co-receivers keep the classic
+               value. *)
+            let core_of zero tail =
+              if not has_rounded then TLet (tmp, expr_term, bind_checks tail)
+              else
+                let checked = bind_checks tail in
+                let exacted =
+                  lane86_exact ctx ~statement:"COMPUTE" ~zero expr
+                    (fun num den ->
+                      let numv = fresh_var "exnum"
+                      and denv = fresh_var "exden" in
+                      TLet (numv, num,
+                      TLet (denv, den,
+                        List.fold_right
+                          (fun rval_opt acc ->
+                            match rval_opt with
+                            | None -> acc
+                            | Some (rv, slots, tens) ->
+                                lane86_bind_round (TVar numv) (TVar denv)
+                                  slots tens rv acc)
+                          recv_rvals checked)))
+                in
+                if need_classic then TLet (tmp, expr_term, exacted)
+                else exacted
             in
             (* Lane 86: every receiver stores iff it fits (unbounded
                receivers always store); the handler runs last. With
@@ -5186,7 +6144,7 @@ and transform_stmt_body ctx stmt =
                   Utils.CpsPatterns.sequence
                     (stores @ [ mark_decide on_overflow not_body ])
             in
-            let core = TLet (tmp, expr_term, bind_checks tail) in
+            let core = core_of on_zero tail in
             (* Lane 86: hoisted divisor-zero checks, innermost divisor
                outermost: each runs before any division that could fault
                on it, and each routes straight to the ON body (already
@@ -5194,7 +6152,12 @@ and transform_stmt_body ctx stmt =
                threads the rest after every copy). A divide-free
                expression keeps [core] unchanged. Lowered here (same
                point as the historical guard build) and shared with the
-               lane-86 r2 per-arm assembly below. *)
+               lane-86 r2 per-arm assembly below.
+               Lane 86 r25 (ADDENDUM 14(1)): a fully-rounded statement
+               needs no classic guards — the exact chain routes an
+               exact-zero divisor to the ON body itself. A statement
+               keeping an unrounded receiver keeps the classic guards
+               for the classic value. *)
             (* Lane 86 r6 (review r5 B1): a divisor that is a
                non-zero integer literal can never be zero, so its
                zero check is statically false and needs no arm (a
@@ -5211,10 +6174,12 @@ and transform_stmt_body ctx stmt =
             in
             let ztests = List.map (size_zero_test ctx) divisors in
             let guarded =
-              List.fold_right
-                (fun ztest rest ->
-                  lane86_guarded_zero_test ctx ztest on_zero rest)
-                ztests core
+              if need_classic then
+                List.fold_right
+                  (fun ztest rest ->
+                    lane86_guarded_zero_test ctx ztest on_zero rest)
+                  ztests core
+              else core
             in
             let _s_fit_end =
               size_finish_checked ctx entry s_ovf_end []
@@ -5281,13 +6246,15 @@ and transform_stmt_body ctx stmt =
                 | _ -> mark_decide select arm_fit
               in
               let tail = Utils.CpsPatterns.sequence (stores @ [ decide ]) in
-              let core = TLet (tmp, expr_term, bind_checks tail) in
-              List.fold_right
-                (fun ztest rest ->
-                  lane86_guarded_zero_test ctx ztest
-                    (seq on_zero rest_div0)
-                    rest)
-                ztests core
+              let core = core_of (seq on_zero rest_div0) tail in
+              if need_classic then
+                List.fold_right
+                  (fun ztest rest ->
+                    lane86_guarded_zero_test ctx ztest
+                      (seq on_zero rest_div0)
+                      rest)
+                  ztests core
+              else core
             in
             (if use_tree then
                (* Lane 86 r3 (review r2 F5): the overflow arm splits
@@ -5338,15 +6305,15 @@ and transform_stmt_body ctx stmt =
                  let tail =
                    Utils.CpsPatterns.sequence (stores @ [ decide ])
                  in
-                 let core =
-                   TLet (tmp, expr_term, bind_checks tail)
-                 in
-                 List.fold_right
-                   (fun ztest rest ->
-                  lane86_guarded_zero_test ctx ztest
-                    (seq on_zero rest_div0)
-                    rest)
-                   ztests core
+                 let core = core_of (seq on_zero rest_div0) tail in
+                 if need_classic then
+                   List.fold_right
+                     (fun ztest rest ->
+                    lane86_guarded_zero_test ctx ztest
+                      (seq on_zero rest_div0)
+                      rest)
+                     ztests core
+                 else core
                in
                ctx.lane86_pending_checked :=
                  Some

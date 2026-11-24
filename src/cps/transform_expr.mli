@@ -958,6 +958,18 @@ val check_cbl75_arith_operand :
   site:operand_read_site ->
   loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 
+(** Lane 86 r25 (ADDENDUM 14(1)): the per-binary direct-side check the
+    classic arithmetic lowering runs (see [transform_arith_expr]):
+    only [AEOperand] sides are checked, at [`Arith]. The exact-fraction
+    lowering calls this at every [AEBinary] node so rounded statements
+    refuse the same operands with the same diagnostics. *)
+val check_cbl75_arith_sides :
+  Transform_context.context ->
+  statement:string ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  unit
+
 val transform_arith_expr :
   ?statement:string ->
   Transform_context.context ->

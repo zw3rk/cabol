@@ -495,7 +495,7 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
       check_optional_stmts ctx tbl on_size_error;
       check_optional_stmts ctx tbl not_on_size_error
 
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
       (* Type-check every COMPUTE target (multi-target #152). *)
       List.iter (fun id ->
         match lookup tbl id with
@@ -1415,14 +1415,14 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
   | MoveDisclosureStmt (src, dest) ->
       op_at src.loc src.node;
       op dest
-  | AddStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
-  | SubtractStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
+  | AddStmt { source; dest; disclosure = _; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; disclosure = _; on_size_error; not_on_size_error; _ }
     ->
       op_at source.loc source.node;
       op dest;
       (match on_size_error with Some ss -> stmts ss | None -> ());
       (match not_on_size_error with Some ss -> stmts ss | None -> ())
-  | ComputeStmt { dest = _; extra_dests = _; expr; on_size_error; not_on_size_error }
+  | ComputeStmt { dest = _; extra_dests = _; expr; on_size_error; not_on_size_error; _ }
     ->
       arith expr;
       (match on_size_error with Some ss -> stmts ss | None -> ());

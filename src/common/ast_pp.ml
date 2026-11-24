@@ -320,19 +320,25 @@ let rec show_statement = function
   | MoveCorresponding (src, dest, disclosure) ->
       Printf.sprintf "MOVE CORRESPONDING %s TO %s%s" src dest
         (if disclosure then " WITH DISCLOSURE" else "")
-  | AddStmt { source; dest; disclosure; _ } ->
-      Printf.sprintf "ADD %s TO %s%s" (show_operand source.node)
+  | AddStmt { source; dest; disclosure; rounded; _ } ->
+      Printf.sprintf "ADD %s TO %s%s%s" (show_operand source.node)
         (show_operand dest)
+        (if rounded then " ROUNDED" else "")
         (if disclosure then " WITH DISCLOSURE" else "")
-  | SubtractStmt { source; dest; disclosure; _ } ->
-      Printf.sprintf "SUBTRACT %s FROM %s%s" (show_operand source.node)
+  | SubtractStmt { source; dest; disclosure; rounded; _ } ->
+      Printf.sprintf "SUBTRACT %s FROM %s%s%s" (show_operand source.node)
         (show_operand dest)
+        (if rounded then " ROUNDED" else "")
         (if disclosure then " WITH DISCLOSURE" else "")
-  | ComputeStmt { dest; extra_dests; expr; _ } ->
+  | ComputeStmt { dest; dest_rounded; extra_dests; extra_rounded; expr; _ } ->
+      let rec spell ds rs =
+        match ds, rs with
+        | [], _ -> []
+        | d :: ds', r :: rs' -> (if r then d ^ " ROUNDED" else d) :: spell ds' rs'
+        | d :: ds', [] -> d :: spell ds' []
+      in
       let dests =
-        match extra_dests with
-        | [] -> dest
-        | _  -> String.concat " " (dest :: extra_dests)
+        String.concat " " (spell (dest :: extra_dests) (dest_rounded :: extra_rounded))
       in
       Printf.sprintf "COMPUTE %s = %s" dests (show_arithmetic_expr expr.node)
   | InspectStmt { target; tallying; for_what } ->

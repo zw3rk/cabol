@@ -247,6 +247,7 @@ type statement =
       source : operand node;
       dest : operand;
       disclosure : bool;
+      rounded : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
@@ -254,12 +255,15 @@ type statement =
       source : operand node;
       dest : operand;
       disclosure : bool;
+      rounded : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
   | ComputeStmt of {
       dest : identifier;
+      dest_rounded : bool;
       extra_dests : identifier list;
+      extra_rounded : bool list;
       expr : arithmetic_expr node;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;

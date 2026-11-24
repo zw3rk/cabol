@@ -8542,7 +8542,7 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
         (lane37_dest_spelling dest)
       @ lane37_writes_of_opt_list ctx scope on_size_error
       @ lane37_writes_of_opt_list ctx scope not_on_size_error
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
       let write =
         match expr.node with
         | AEOperand op -> W_copy op

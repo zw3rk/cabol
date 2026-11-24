@@ -2916,7 +2916,7 @@ let static_statement_effect conditions declarations bindings stmt =
       static_assignment_effect declarations stmt.loc bindings value (OpIdentifier id)
   | SetStmt (SetCondition (id, bool_val)) ->
       static_set_condition_effect declarations conditions stmt.loc bindings id bool_val
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } -> (
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_compute_effect declarations stmt.loc bindings expr
@@ -8040,33 +8040,33 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       dynamic_loop_body_result []
         [ arithmetic_size_handler_diagnostic stmt.loc "SUBTRACT" ]
         active
-  | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
+  | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None; _ } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_statement loop_diagnostic env
           declarations stmt.loc active "+" source dest
       in
       dynamic_loop_body_result stmts diags active
-  | AddStmt { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
+  | AddStmt { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None; _ } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_disclosure env declarations stmt.loc
           active "+" source dest
       in
       dynamic_loop_body_result stmts diags active
   | SubtractStmt
-      { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
+      { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None; _ } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_statement loop_diagnostic env
           declarations stmt.loc active "-" source dest
       in
       dynamic_loop_body_result stmts diags active
   | SubtractStmt
-      { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
+      { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None; _ } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_disclosure env declarations stmt.loc
           active "-" source dest
       in
       dynamic_loop_body_result stmts diags active
-  | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None; _ } ->
       let stmts, diags =
         lower_dynamic_loop_compute_statement loop_diagnostic env declarations
           stmt.loc active expr (dest :: extra_dests)
@@ -13400,7 +13400,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | AcceptStmt -> ([ ExitCircuit stmt.loc ], [])
   | ContinueStmt -> ([], [])
   | RejectStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "REJECT" ])
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
       let assignments, assignment_diags =
         dest :: extra_dests
         |> List.map (lower_compute_assignment env declarations stmt.loc expr)
@@ -13410,7 +13410,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         List.concat assignment_diags
         @ handler_diagnostics stmt.loc "COMPUTE" on_size_error
             not_on_size_error )
-  | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error } ->
+  | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error; _ } ->
       let stmts, diags =
         lower_arithmetic_update env declarations stmt.loc "+" source dest
           disclosure
@@ -13418,7 +13418,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       ( stmts,
         diags
         @ handler_diagnostics stmt.loc "ADD" on_size_error not_on_size_error )
-  | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error }
+  | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error; _ }
     ->
       let stmts, diags =
         lower_arithmetic_update env declarations stmt.loc "-" source dest
@@ -14147,7 +14147,7 @@ and replace_search_statement ctx allow_current_index stmt =
         MoveDisclosureStmt
           ( replace_search_operand_node ctx allow_current_index source,
             replace_search_operand ctx allow_current_index target )
-    | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error } ->
+    | AddStmt { source; dest; disclosure; on_size_error; not_on_size_error; rounded } ->
         AddStmt
           {
             source = replace_search_operand_node ctx allow_current_index source;
@@ -14155,8 +14155,9 @@ and replace_search_statement ctx allow_current_index stmt =
             disclosure;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
+            rounded;
           }
-    | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error }
+    | SubtractStmt { source; dest; disclosure; on_size_error; not_on_size_error; rounded }
       ->
         SubtractStmt
           {
@@ -14165,8 +14166,9 @@ and replace_search_statement ctx allow_current_index stmt =
             disclosure;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
+            rounded;
           }
-    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; dest_rounded; extra_rounded } ->
         ComputeStmt
           {
             dest;
@@ -14174,6 +14176,8 @@ and replace_search_statement ctx allow_current_index stmt =
             expr = replace_search_arithmetic ctx allow_current_index expr;
             on_size_error = Option.map recurse on_size_error;
             not_on_size_error = Option.map recurse not_on_size_error;
+            dest_rounded;
+            extra_rounded;
           }
     | InspectReplacingStmt { target; replacing; search; replacement } ->
         InspectReplacingStmt
@@ -14834,7 +14838,7 @@ and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
       @ operand_here stmt.loc dest
       @ recurse_opt on_size_error
       @ recurse_opt not_on_size_error
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
       List.concat_map (data_id_here stmt.loc) (dest :: extra_dests)
       @ undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound expr
       @ recurse_opt on_size_error

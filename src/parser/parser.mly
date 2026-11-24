@@ -96,6 +96,48 @@ let expect_keyword ~startpos ~endpos expected actual =
     raise_semantic "PARSE-001" startpos endpos
       (Printf.sprintf "Expected %s, got %s" expected actual)
 
+(* Lane 86 r25 (ADDENDUM 14(1)): ROUNDED is a reserved word in
+   receiver position — it spells the per-receiver ROUNDED phrase,
+   never a field name. *)
+let is_rounded_word s = String.uppercase_ascii s = "ROUNDED"
+
+let refuse_rounded_receiver startpos endpos what =
+  raise_semantic "CBL-86" startpos endpos
+    (Printf.sprintf
+       "ROUNDED is a reserved word (the ADDENDUM 14 ROUNDED phrase) and cannot be used as %s; to round a receiver, write ROUNDED after its name (COMPUTE N ROUNDED = 7 / 2)."
+       what)
+
+(* Lane 86 r25 (ADDENDUM 14(1)): refuse ROUNDED as an ADD/SUBTRACT
+   destination — it spells the phrase, never a field name. *)
+let check_addsub_dest dest startpos endpos statement =
+  match dest with
+  | OpIdentifier id when is_rounded_word id ->
+      refuse_rounded_receiver startpos endpos
+        (statement ^ " receiving field")
+  | _ -> ()
+
+(* Lane 86 r25 (ADDENDUM 14(1)): claim ROUNDED words as the preceding
+   receiver's phrase. Returns the (name, rounded, startpos, endpos)
+   receivers in order. A ROUNDED word with no preceding receiver (or
+   a second one after a claimed phrase) is a located refusal —
+   ROUNDED never names a receiver. *)
+let split_rounded_receivers named =
+  let rec go acc = function
+    | [] -> List.rev acc
+    | (id, sp, ep) :: rest when is_rounded_word id -> (
+        match acc with
+        | [] ->
+            refuse_rounded_receiver sp ep
+              "a receiving field (ROUNDED needs a receiver before it)"
+        | (_, true, _, _) :: _ ->
+            raise_semantic "CBL-86" sp ep
+              "Duplicate ROUNDED phrase after the same receiving field."
+        | (d, false, dsp, dep) :: prev ->
+            go ((d, true, dsp, dep) :: prev) rest)
+    | (id, sp, ep) :: rest -> go ((id, false, sp, ep) :: acc) rest
+  in
+  go [] named
+
 (* M-C: COBOL word-form integer modulo, `COMPUTE X = A MOD B` (and the
    same expression inside IF conditions). The rule desugars to the
    canonical [FUNCTION MOD-INTEGER(A, B)] operand tree, so the word
@@ -1247,7 +1289,14 @@ data_entry_non_01:
    the token in data-entry NAME position only, spelled back to the
    identifier its lowering binds by. *)
 data_entry_name:
-  | id = IDENTIFIER { id }
+  | id = IDENTIFIER
+    { (* Lane 86 r25 (ADDENDUM 14(1)): a field named ROUNDED is a
+         located reserved-word refusal — ROUNDED is never a receiver
+         field name. *)
+      if is_rounded_word id then
+        refuse_rounded_receiver $startpos(id) $endpos(id)
+          "a data item name";
+      id }
   | TIME_RANGE      { "TIME-RANGE" }
   | TX_INPUT        { "TX-INPUT" }
 
@@ -2926,45 +2975,66 @@ disclosure_suffix:
      if NOT follows the operands, it unambiguously starts
      NOT ON SIZE ERROR. *)
 
+(* Lane 86 r25 (ADDENDUM 14(1)): the ROUNDED phrase marker after
+   an ADD/SUBTRACT receiver. Only the ROUNDED word may appear here;
+   any other trailing word keeps a located refusal (PARSE-001). *)
+rounded_marker:
+  | id = IDENTIFIER
+    { if not (is_rounded_word id) then
+        raise_semantic "PARSE-001" $startpos(id) $endpos(id)
+          (Printf.sprintf "Expected ROUNDED after the receiving field, got %s" id) }
+
+rounded_opt:
+  | { false }
+  | rounded_marker { true }
+
 add_statement:
-  | ADD src = operand TO dest = operand disclosure = disclosure_suffix
+  | ADD src = operand TO dest = operand rounded = rounded_opt disclosure = disclosure_suffix
     (* CBL-57 write_spans order: [dest]. *)
-    { let stmt = mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
+    { check_addsub_dest dest $startpos(dest) $endpos(dest) "an ADD";
+      let stmt = mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
                           disclosure;
+                          rounded;
                           on_size_error = None;
                           not_on_size_error = None }) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
       stmt }
-  | ADD src = operand TO dest = operand disclosure = disclosure_suffix
+  | ADD src = operand TO dest = operand rounded = rounded_opt disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_ADD
-    { let (ose, nose) = handlers in
+    { check_addsub_dest dest $startpos(dest) $endpos(dest) "an ADD";
+      let (ose, nose) = handlers in
       let stmt = mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
                           dest;
                           disclosure;
+                          rounded;
                           on_size_error = ose;
                           not_on_size_error = nose }) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
       stmt }
 
 subtract_statement:
-  | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
+  | SUBTRACT src = operand FROM dest = operand rounded = rounded_opt disclosure = disclosure_suffix
     (* CBL-57 write_spans order: [dest]. *)
-    { let stmt = mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
+    { check_addsub_dest dest $startpos(dest) $endpos(dest) "a SUBTRACT";
+      let stmt = mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
                                disclosure;
+                               rounded;
                                on_size_error = None;
                                not_on_size_error = None }) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
       stmt }
-  | SUBTRACT src = operand FROM dest = operand disclosure = disclosure_suffix
+  | SUBTRACT src = operand FROM dest = operand rounded = rounded_opt disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_SUBTRACT
-    { let (ose, nose) = handlers in
+    { check_addsub_dest dest $startpos(dest) $endpos(dest) "a SUBTRACT";
+      let (ose, nose) = handlers in
       let stmt = mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
                                dest;
                                disclosure;
+                               rounded;
                                on_size_error = ose;
                                not_on_size_error = nose }) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
@@ -2979,33 +3049,82 @@ located_identifier:
       ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       (id, mk_loc $startpos(id) $endpos(id)) }
 
+(* Lane 86 r25 (ADDENDUM 14(1)): COMPUTE receivers after the first,
+   carrying source positions so a ROUNDED word can be claimed as the
+   preceding receiver's phrase with a located diagnostic. Keeps the
+   [located_identifier] occurrence note per identifier. *)
+compute_extra_dests:
+  | { [] }
+  | ds = compute_extra_dests id = IDENTIFIER
+    { (* The ROUNDED phrase word is not a reference: it carries no
+         occurrence identity. *)
+      if not (is_rounded_word id) then
+        ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      ds @ [ (id, $startpos(id), $endpos(id)) ] }
+
 compute_statement:
   (* #152 — multi-target COMPUTE: `COMPUTE A B C = expr` binds
      the expression result into every target. The first target
      stays in [dest] for back-compat with downstream sites that
      only ever cared about one target; the rest go into
-     [extra_dests] and the CPS lowering MOVE-shadows them. *)
-  | COMPUTE dest = IDENTIFIER extra_dests = list(located_identifier)
+     [extra_dests] and the CPS lowering MOVE-shadows them.
+     Lane 86 r25 (ADDENDUM 14(1)): a ROUNDED word after a receiver
+     is that receiver's ROUNDED phrase, never a field. *)
+  | COMPUTE dest = IDENTIFIER extra_dests = compute_extra_dests
     EQUAL expr = arithmetic_expression
     (* CBL-57 write_spans order: [dest; extra_dests...]. *)
-    { let stmt = mk_node (ComputeStmt { dest; extra_dests = List.map fst extra_dests; expr;
-                              on_size_error = None;
-                              not_on_size_error = None }) $startpos $endpos in
-      cbl57_record_write_span stmt
-        (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+    { let flagged =
+        split_rounded_receivers
+          ((dest, $startpos(dest), $endpos(dest)) :: extra_dests)
+      in
+      let dest, dest_rounded, _, _ = List.hd flagged in
+      let extras = List.tl flagged in
+      let spans =
+        List.map (fun (_, _, sp, ep) -> mk_loc sp ep) flagged
+      in
+      let stmt =
+        mk_node
+          (ComputeStmt
+             { dest;
+               dest_rounded;
+               extra_dests = List.map (fun (d, _, _, _) -> d) extras;
+               extra_rounded = List.map (fun (_, r, _, _) -> r) extras;
+               expr;
+               on_size_error = None;
+               not_on_size_error = None })
+          $startpos $endpos
+      in
+      cbl57_record_write_span stmt spans;
       (* Lane 69 r10: the COMPUTE destination occurrence carries identity. *)
       ignore (cbl84_note_occ dest $startpos(dest) $endpos(dest));
       stmt }
-  | COMPUTE dest = IDENTIFIER extra_dests = list(located_identifier)
+  | COMPUTE dest = IDENTIFIER extra_dests = compute_extra_dests
     EQUAL expr = arithmetic_expression
     handlers = size_error_handlers
     END_COMPUTE
-    { let (ose, nose) = handlers in
-      let stmt = mk_node (ComputeStmt { dest; extra_dests = List.map fst extra_dests; expr;
-                              on_size_error = ose;
-                              not_on_size_error = nose }) $startpos $endpos in
-      cbl57_record_write_span stmt
-        (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+    { let flagged =
+        split_rounded_receivers
+          ((dest, $startpos(dest), $endpos(dest)) :: extra_dests)
+      in
+      let dest, dest_rounded, _, _ = List.hd flagged in
+      let extras = List.tl flagged in
+      let spans =
+        List.map (fun (_, _, sp, ep) -> mk_loc sp ep) flagged
+      in
+      let (ose, nose) = handlers in
+      let stmt =
+        mk_node
+          (ComputeStmt
+             { dest;
+               dest_rounded;
+               extra_dests = List.map (fun (d, _, _, _) -> d) extras;
+               extra_rounded = List.map (fun (_, r, _, _) -> r) extras;
+               expr;
+               on_size_error = ose;
+               not_on_size_error = nose })
+          $startpos $endpos
+      in
+      cbl57_record_write_span stmt spans;
       (* Lane 69 r10: the COMPUTE destination occurrence carries identity. *)
       ignore (cbl84_note_occ dest $startpos(dest) $endpos(dest));
       stmt }
