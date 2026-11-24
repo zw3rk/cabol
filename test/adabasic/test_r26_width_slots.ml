@@ -499,6 +499,185 @@ let test_txid_kept _ =
     ~code:"ABAS-E2317"
     (va_source [ "CONST R = \"abc123\"" ] "Ctx.Script.Ref.Id = R")
 
+(* ------------------------------------------------------------------ *)
+(* Value proofs: the sanctioned (datum-field) spelling is untouched   *)
+(* by the gate — same artifacts, same verdicts, default and -O1,      *)
+(* in-process and through the approved pluc binary.                    *)
+
+module P = Cabol_common.Plutus_v3
+module Sc = Cabol_kernel.Sc_fixture
+
+let d_b s = U.B (Bytes.of_string s)
+let d_i n = U.I (Z.of_int n)
+let d_constr tag fields = U.Constr (Z.of_int tag, fields)
+
+let v_policy = String.make 28 'V'
+let v_token = "gold"
+let v_beneficiary = String.make 28 'B'
+
+let v_datum ~min = d_constr 0 [ d_b v_beneficiary; d_b v_policy; d_b v_token; d_i min ]
+
+let v_spending_script_info d =
+  d_constr P.ScriptInfo.spending_tag
+    [ d_constr 0 [ d_b (String.make 32 't'); d_i 0 ]; d_constr 0 [ d ] ]
+
+let v_base_context =
+  Fx.to_script_context_data ~signatories:[ v_beneficiary ] ~validity_lower:0
+    (Fx.Spending
+       { tx_id = "v-width-slot";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = "" })
+
+let v_with_datum d ctx =
+  match ctx with
+  | U.Constr (tag, [ txinfo; redeemer; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; v_spending_script_info d ])
+  | _ -> assert_failure "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
+
+let v_with_mint value ctx =
+  match ctx with
+  | U.Constr (tag, [ txinfo; redeemer; script_info ]) -> (
+      match txinfo with
+      | U.Constr (t, fields)
+        when Z.equal t (Z.of_int P.TxInfo.constr_tag) && List.length fields = 16 ->
+          let fields' =
+            List.mapi
+              (fun i f -> if i = P.TxInfo.mint then value else f)
+              fields
+          in
+          U.Constr (tag, [ U.Constr (t, fields'); redeemer; script_info ])
+      | _ -> assert_failure "expected 16-field TxInfo")
+  | _ ->
+      assert_failure "expected ScriptContext Constr [TxInfo; Redeemer; ScriptInfo]"
+
+let v_mints_arts =
+  artifacts ~label:"v-mints" ~filename:"w-v-mints.abas"
+    (va_source [] "MINTS_ASSET_AT_LEAST(Policy, TokenName, Min)")
+
+let assert_eval_accept ~label (arts, arts_o1) data =
+  let check level artifact =
+    assert_bool (label ^ " " ^ level ^ ": expected accept")
+      (Eval.is_unit_success (Eval.evaluate_validator_with_data artifact data))
+  in
+  check "default" arts;
+  check "o1" arts_o1
+
+let assert_eval_reject ~label (arts, arts_o1) data =
+  let check level artifact =
+    assert_bool (label ^ " " ^ level ^ ": expected reject")
+      (Eval.is_failure (Eval.evaluate_validator_with_data artifact data))
+  in
+  check "default" arts;
+  check "o1" arts_o1
+
+let test_sanctioned_values _ =
+  let minted = Sc.data_mint_value [ (v_policy, [ (v_token, 9) ]) ] in
+  let ctx ~min ~mint =
+    v_base_context |> v_with_datum (v_datum ~min) |> v_with_mint mint
+  in
+  assert_eval_accept ~label:"mints 9>=5" v_mints_arts
+    (ctx ~min:5 ~mint:minted);
+  assert_eval_reject ~label:"mints 9>=10" v_mints_arts
+    (ctx ~min:10 ~mint:minted);
+  assert_eval_reject ~label:"mints absent fails positive bound" v_mints_arts
+    (ctx ~min:1 ~mint:(U.Map []))
+
+let pluc_bin = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
+let write_temp_file ~suffix text =
+  let path = Filename.temp_file "r26-width-slots" suffix in
+  let oc = open_out_bin path in
+  Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
+      output_string oc text);
+  path
+
+let data_text data =
+  Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+  |> fun text ->
+  List.fold_left
+    (fun text (lower, upper) ->
+      Str.global_replace (Str.regexp_string lower) upper text)
+    text
+    [ ("(constr", "(Constr");
+      ("(list", "(List");
+      ("(map", "(Map");
+      ("(i", "(I");
+      ("(b", "(B") ]
+
+let run_pluc uplc_text data =
+  let uplc_path = write_temp_file ~suffix:".uplc" uplc_text in
+  let out_path = Filename.temp_file "r26-pluc" ".stdout" in
+  let err_path = Filename.temp_file "r26-pluc" ".stderr" in
+  let out_fd = Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  let err_fd = Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Unix.close out_fd with Unix.Unix_error _ -> ());
+      (try Unix.close err_fd with Unix.Unix_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ()))
+    (fun () ->
+      let pid =
+        Unix.create_process pluc_bin
+          [| pluc_bin; "--costs-stdout"; "--timeout"; "25"; uplc_path;
+             "--arg"; data_text data |]
+          Unix.stdin out_fd err_fd
+      in
+      (try Unix.close out_fd with Unix.Unix_error _ -> ());
+      (try Unix.close err_fd with Unix.Unix_error _ -> ());
+      let _, status = Unix.waitpid [] pid in
+      let read path =
+        let ic = open_in_bin path in
+        Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+            really_input_string ic (in_channel_length ic))
+      in
+      let code =
+        match status with
+        | Unix.WEXITED code -> code
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      (code, read out_path, read err_path))
+
+let assert_pluc_accept ~label uplc_text data =
+  let code, stdout, stderr = run_pluc uplc_text data in
+  assert_bool
+    (label ^ ": pluc expected accept, got exit " ^ string_of_int code
+   ^ " out=[" ^ stdout ^ "] err=[" ^ stderr ^ "]")
+    (code = 0 && contains ~needle:"(con unit ())" stdout)
+
+let assert_pluc_reject ~label uplc_text data =
+  let code, stdout, stderr = run_pluc uplc_text data in
+  let blob = stdout ^ "\n" ^ stderr in
+  assert_bool
+    (label ^ ": pluc expected reject, got exit " ^ string_of_int code
+   ^ " out=[" ^ stdout ^ "] err=[" ^ stderr ^ "]")
+    (code <> 0
+    && (contains ~needle:"Encountered error term" blob
+       || contains ~needle:"Type mismatch:" blob
+       || contains ~needle:"Evaluation error:" blob))
+
+let test_sanctioned_pluc _ =
+  let uplc_default = (fst v_mints_arts).Arts.uplc_text in
+  let uplc_o1 = (snd v_mints_arts).Arts.uplc_text in
+  let minted = Sc.data_mint_value [ (v_policy, [ (v_token, 9) ]) ] in
+  let ctx ~min ~mint =
+    v_base_context |> v_with_datum (v_datum ~min) |> v_with_mint mint
+  in
+  List.iter
+    (fun (level, uplc) ->
+      assert_pluc_accept ~label:("pluc mints 9>=5 " ^ level) uplc
+        (ctx ~min:5 ~mint:minted);
+      assert_pluc_reject ~label:("pluc mints 9>=10 " ^ level) uplc
+        (ctx ~min:10 ~mint:minted);
+      assert_pluc_reject ~label:("pluc mints absent " ^ level) uplc
+        (ctx ~min:1 ~mint:(U.Map [])))
+    [ ("default", uplc_default); ("o1", uplc_o1) ]
+
 let suite =
   "r26-width-slots"
   >::: [ "policy-widths" >:: test_policy_widths;
@@ -518,6 +697,8 @@ let suite =
          "key-slots-unchanged" >:: test_key_slots_unchanged;
          "digest-and-credential-unchanged" >:: test_digest_and_credential_unchanged;
          "no-length-view" >:: test_no_length_view;
-         "txid-kept" >:: test_txid_kept ]
+         "txid-kept" >:: test_txid_kept;
+         "sanctioned-values" >:: test_sanctioned_values;
+         "sanctioned-pluc" >:: test_sanctioned_pluc ]
 
 let () = run_test_tt_main suite
