@@ -3754,6 +3754,64 @@ let test_diag_len_view_width _ =
     (w32_any_source
        ("n: bytes[`len(0x" ^ String.make 56 'a' ^ ")] = 28;\n  require[\"t\"; n];"))
 
+(** Lane 90 r35 (review r33 B1): [bytes[`slice(x;from;to_)]] is the
+    half-open range [from,to), not a length. The gate judges
+    [max 0 (min to_ n - from)] bytes (one definition shared with the
+    closed folder and the emitter lowering, [Locked_check.slice_result_len]):
+    a [from] past the start and a [to] past the operand end refuse with
+    the true width, and a 28-byte slice compiles on every fixed-width
+    route. *)
+let test_diag_slice_end_index_width _ =
+  let a64 = String.make 64 'a' in
+  (* Mint policy: slice(A64;2;28) is 26 bytes, slice("abcdef";2;28) is 4
+     bytes, slice("abc";0;28) is 3 bytes — all refuse. *)
+  assert_txid_refusal_at ~label:"diag-slice-mint-2-28" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 26 \
+       bytes, so the check can never match"
+    (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";2;28)]"));
+  assert_txid_refusal_at ~label:"diag-slice-mint-short-2-28" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 4 \
+       bytes, so the check can never match"
+    (w32_vec_source "bytes[`slice(\"abcdef\";2;28)]");
+  assert_txid_refusal_at ~label:"diag-slice-mint-short-0-28" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 3 \
+       bytes, so the check can never match"
+    (w32_vec_source "bytes[`slice(\"abc\";0;28)]");
+  (* An inverted range slices nothing: 0 bytes refuse. *)
+  assert_txid_refusal_at ~label:"diag-slice-mint-inverted" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 0 \
+       bytes, so the check can never match"
+    (w32_vec_source "bytes[`slice(\"abcdef\";5;2)]");
+  (* A 28-byte slice compiles: slice(A64;2;30), on the mint route at
+     default and -O1. *)
+  assert_check_positive_aux "slice-mint-2-30-ok"
+    (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";2;30)]"));
+  ignore
+    (compile_o1 ~label:"diag-slice-mint-2-30-o1"
+       (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";2;30)]")));
+  (* Signatory needle: 26 refuses, 28 compiles. *)
+  assert_txid_refusal_at ~label:"diag-slice-sig-2-28" ~line:4
+    ~expect:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 26 bytes, so the check can never match"
+    (w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";2;28)]"));
+  assert_check_positive_aux "slice-sig-2-30-ok"
+    (w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";2;30)]"));
+  (* Declared key hash: 26 refuses, 28 compiles. *)
+  assert_txid_refusal_at ~label:"diag-slice-pkh-2-28" ~line:4
+    ~expect:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 26 bytes, so the check can never match"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";2;28)];\n  require[\"t\"; ok];"));
+  assert_check_positive_aux "slice-pkh-2-30-ok"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";2;30)];\n  require[\"t\"; ok];"))
+
 let test_diag_token_name_cap _ =
   (* Token names are already capped at 32 bytes at the mint-view
      argument: a longer hex name refuses located KARD-E2827, a 64-hex
@@ -3864,6 +3922,74 @@ let test_eval_w32_verdicts _ =
   let len_32_arts_o1 = compile_o1 ~label:"w32-len-32" len_src_32 in
   assert_reject ~label:"w32-len-reject" len_32_arts len_ctx;
   assert_reject ~label:"w32-len-reject-O1" len_32_arts_o1 len_ctx
+
+let test_eval_slice_end_index_verdicts _ =
+  (* Lane 90 r35 (review r33 B1): a 28-byte [from,to) slice is a live
+     check on every fixed-width route — it accepts exactly the
+     28-byte value and rejects other widths. The 26-byte and 3-byte
+     spellings never compile (the refusal cells above), so there is no
+     compile-then-accept dead cell; these accept/reject pairs are the
+     live side. Both at default and -O1. *)
+  let a64 = String.make 64 'a' in
+  let policy28 = Bytes.of_string (String.make 28 'a') in
+  let other28 = Bytes.of_string (String.make 28 'b') in
+  let mint_src = w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";2;30)]") in
+  let mint_arts =
+    artifacts_of ~label:"slice-mint-28" (compile_auto ~path:"slice_mint_28.karda" mint_src)
+  in
+  let mint_arts_o1 = compile_o1 ~label:"slice-mint-28" mint_src in
+  let mint_of policy = U.Map [(U.B policy, U.Map [(U.B Bytes.empty, i 1)])] in
+  let mint_ctx policy =
+    spending_ctx ~datum:None ~tag_override:None ~signatories:[]
+      ~mint:(Some (mint_of policy)) ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"slice-mint-accept" mint_arts (mint_ctx policy28);
+  assert_accept ~label:"slice-mint-accept-O1" mint_arts_o1 (mint_ctx policy28);
+  assert_reject ~label:"slice-mint-reject" mint_arts (mint_ctx other28);
+  assert_reject ~label:"slice-mint-reject-O1" mint_arts_o1 (mint_ctx other28);
+  let sig_src = w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";2;30)]") in
+  let sig_arts =
+    artifacts_of ~label:"slice-sig-28" (compile_auto ~path:"slice_sig_28.karda" sig_src)
+  in
+  let sig_arts_o1 = compile_o1 ~label:"slice-sig-28" sig_src in
+  let sig_ctx key =
+    spending_ctx ~datum:None ~tag_override:None ~signatories:[ U.B key ]
+      ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"slice-sig-accept" sig_arts (sig_ctx policy28);
+  assert_accept ~label:"slice-sig-accept-O1" sig_arts_o1 (sig_ctx policy28);
+  assert_reject ~label:"slice-sig-reject" sig_arts (sig_ctx other28);
+  assert_reject ~label:"slice-sig-reject-O1" sig_arts_o1 (sig_ctx other28);
+  (* The declared key read evaluates under a spending hosting too — the
+     datum shape is the same Constr 0 [28 bytes; int]. *)
+  let pkh_src_spending =
+    String.concat "\n"
+      [ "imports:`PlutusV3`BeneficiaryDatumV1;";
+        "p:{[tx;datum]";
+        "  ok: datum`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";2;30)];";
+        "  require[\"t\"; ok];";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.spendingValidator[";
+        "  BeneficiaryDatumV1.BeneficiaryDatum;";
+        "  p";
+        " ];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  let pkh_arts =
+    artifacts_of ~label:"slice-pkh-28"
+      (compile_auto ~path:"slice_pkh_28.karda" pkh_src_spending)
+  in
+  let pkh_arts_o1 = compile_o1 ~label:"slice-pkh-28" pkh_src_spending in
+  let pkh_datum key = constr 0 [ U.B key ] in
+  let pkh_ctx key =
+    spending_ctx ~datum:(Some (pkh_datum key)) ~tag_override:None
+      ~signatories:[] ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"slice-pkh-accept" pkh_arts (pkh_ctx policy28);
+  assert_accept ~label:"slice-pkh-accept-O1" pkh_arts_o1 (pkh_ctx policy28);
+  assert_reject ~label:"slice-pkh-reject" pkh_arts (pkh_ctx other28);
+  assert_reject ~label:"slice-pkh-reject-O1" pkh_arts_o1 (pkh_ctx other28)
 
 let test_eval_txid_dollar_datum_verdicts _ =
   (* Lane 90 r27 (review r25 B3): the `$` cast over a datum or
@@ -6352,8 +6478,10 @@ let () =
              "key-slot-string-lists" >:: test_diag_key_slot_string_lists;
              "declared-key-width" >:: test_diag_declared_key_width;
              "len-view-width" >:: test_diag_len_view_width;
+             "slice-end-index-width" >:: test_diag_slice_end_index_width;
              "token-name-cap" >:: test_diag_token_name_cap;
              "w32-verdicts" >:: test_eval_w32_verdicts;
+             "slice-end-index-verdicts" >:: test_eval_slice_end_index_verdicts;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;

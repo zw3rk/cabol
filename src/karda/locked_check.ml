@@ -374,6 +374,16 @@ let refuse_or_decode_txid ~span (raw : bytes) : lexpr =
           hexadecimal characters (32 bytes), got %d characters"
          len)
 
+(** Lane 90 r35 (review r33 B1): the length of [bytes[`slice(x;from;to_)]].
+    ONE definition shared by the checker ([known_byte_len] below) and the
+    closed folder ([Locked_program.r1_slice]): the emitter lowers slice as
+    [from,to) — [sliceByteString from (to-from) x] — so the result holds
+    [max 0 (min to_ n - from)] bytes when the operand is [n] bytes and the
+    bounds are non-negative (clamped to the operand, empty on an inverted
+    range), exactly as pluc evaluates it. Negative bounds stay outside
+    this function: on-chain they fault, so callers leave them unknown. *)
+let slice_result_len ~n ~from ~to_ : int = max 0 (min to_ n - from)
+
 (** Lane 90 r24: how many bytes a compile-time-known byte value holds.
     [None] means the checker cannot see the value — a ledger or datum
     read, a name with no definition-site value, a computed value with
@@ -426,8 +436,8 @@ and known_byte_len ~env ~(prefix : checked_stmt list ref)
           known_int_of ~env ~prefix seen (f, TInt),
           known_int_of ~env ~prefix seen (t, TInt) )
       with
-      | Some _, Some from, Some len when from >= 0 && len >= 0 ->
-          Some len
+      | Some n, Some from, Some to_ when from >= 0 && to_ >= 0 ->
+          Some (slice_result_len ~n ~from ~to_)
       | _ -> None)
   | LSha256 x, _ -> (
       match known_byte_len ~env ~prefix seen (x, TBytes) with

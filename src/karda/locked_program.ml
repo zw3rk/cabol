@@ -138,6 +138,10 @@ let r1_find_lambda (prog : program) (name : string) : lambda option =
   List.find_opt (fun (l : lambda) -> String.equal l.lname name) prog.plambdas
 
 let r1_slice (s : string) (from_ : Z.t) (to_ : Z.t) : string =
+  (* Lane 90 r35 (review r33 B1): the take is the ONE checker definition
+     [Locked_check.slice_result_len] — analysis and folder agree by
+     construction. The clamps keep the teaching fold total on negative
+     bounds; [slice_result_len] takes non-negative inputs here. *)
   let len = String.length s in
   let clamp x =
     if Z.lt x Z.zero then 0
@@ -145,8 +149,8 @@ let r1_slice (s : string) (from_ : Z.t) (to_ : Z.t) : string =
     else Z.to_int x
   in
   let start = clamp from_ in
-  let stop = max (clamp to_) start in
-  String.sub s start (stop - start)
+  let take = Locked_check.slice_result_len ~n:len ~from:start ~to_:(clamp to_) in
+  String.sub s start take
 
 let r1_byteint (s : string) : Z.t =
   let acc = ref Z.zero in
