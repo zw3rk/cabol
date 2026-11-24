@@ -1084,3 +1084,17 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Lane 94 r25: value proof for the locked-surface rewrites of the retired
+; CardaLog examples (ADDENDUM 12(3)(7)): bounded_auth allow-minus-deny,
+; shared_paid_to sum threshold, shared_signer_count 2-of-3 — accept/reject
+; at default and -O1 through the pinned pluc.
+(test
+ (name test_locked_retired_examples)
+ (modules test_locked_retired_examples)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (deps (glob_files ../../examples/cardalog/*.clog))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
