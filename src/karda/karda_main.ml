@@ -31,11 +31,6 @@ let usage () =
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [-O LEVEL | --no-optimize]\n\
     \  (no -O and no --no-optimize compiles at O3; -O LEVEL is 0..3; --no-optimize is -O0)\n\
-    \    [--beneficiary PKH --minimum INT --deadline INT]\n\
-    \    (probe-only specialization for the FC01 live route: on any other\n\
-    \     route the flags are ignored with a stderr warning and the artifact\n\
-    \     is unchanged)\n\
-    \    [--params SIDECAR]\n\
     \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
     \    [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \    (classes: ledger-context, fault-guards, purpose, payload-shape,\n\
@@ -43,11 +38,6 @@ let usage () =
     \    field-kinds; --checked wins)\n\
     \  karda check FILE\n\
     \  (--map-output requires -o and a distinct output path)\n\
-    \  (--params values the source's declared script parameters\n\
-    \   params:`name... from the deployment sidecar JSON\n\
-    \   {\"params\":[{\"name\":\"...\",\"data\":\"<cbor hex>\"}]} at compile\n\
-    \   time (applied instance, hash-after-apply); without it a declared\n\
-    \   block compiles as the curried AUDIT form, which is not deployable)\n\
     \  karda eval FILE\n\
     \    (exit 0 = accept under teaching ScriptContext fixture,\n\
     \     1 = reject or error, 3 = no truthful fixture / unsupported)\n\
@@ -55,9 +45,7 @@ let usage () =
     \    (measures cost with the same teaching fixture as eval; requires pluc;\n\
     \     exit 3 when pluc is not on PATH)\n\
     \  karda plan FILE\n\
-    \  karda plan FILE --flagship fc01 ...   (catalog overlay; not how you compile)\n\
     \  karda audit-normalize FILE\n\
-    \  karda audit-normalize FILE --flagship fc01 ...\n\
     \  (a missing or unreadable FILE is a clean error message + exit 1)\n\
     \  karda help"
 
@@ -949,8 +937,17 @@ let cmd_eval (path : string) : int =
   match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
+    (* Lane 90 r35 (nonblocking N1): eval and cost print the compile
+       warnings too (e.g. KARD-W001) — running a program never clears
+       an unconditional-accept warning. Backend chatter stays
+       suppressed, as on the public route: only KARD- warnings print. *)
+    print_diagnostics
+      (List.filter
+         (fun (d : Diagnostic.t) ->
+           d.Diagnostic.severity = Diagnostic.Warning
+           && String.starts_with ~prefix:"KARD-" d.Diagnostic.code)
+         out.diagnostics);
     if Diagnostic.has_error out.diagnostics then begin
-      print_diagnostics out.diagnostics;
       1
     end
     else
@@ -1016,8 +1013,17 @@ let cmd_cost (path : string) : int =
   match parse_and_compile ~path src with
   | None -> 1
   | Some out ->
+    (* Lane 90 r35 (nonblocking N1): cost and eval print the compile
+       warnings too (e.g. KARD-W001) — running a program never clears
+       an unconditional-accept warning. Backend chatter stays
+       suppressed, as on the public route: only KARD- warnings print. *)
+    print_diagnostics
+      (List.filter
+         (fun (d : Diagnostic.t) ->
+           d.Diagnostic.severity = Diagnostic.Warning
+           && String.starts_with ~prefix:"KARD-" d.Diagnostic.code)
+         out.diagnostics);
     if Diagnostic.has_error out.diagnostics then begin
-      print_diagnostics out.diagnostics;
       1
     end
     else
