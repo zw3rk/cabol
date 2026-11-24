@@ -69,6 +69,8 @@ Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the as
 
 Lane uncertainties for the reviewer: License: GPL-3.0 recorded verbatim from the work order -- a W7 user-ruling promotion; the corpus row's own license record is controller-owned and I could not inspect it, so the promotion is disclosed here as required. The `after`-based license-expiry legs are inexpressible, so ABA-21's strict-vs-inclusive pin was never exercised: no >/>= deadline spelling exists in the artifact. Source nuance recorded, no claim made: PoolDatum's Eq omits swapFee (Types.hs:34-39) while ApplyPool's untamperedDatum compares swapFee explicitly (:378-380). PoolDatumV1 is a campaign stand-in (no schema products at base 2c2700dcc); per the guide this route parses accepted-pending-route, but I did not run the parse route -- the ask forbids parsers/builds; the controller verifies. Reviewer: queued, never self-accepted.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-128-muesliswap-pool-contracts.abas:150:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Redeemer dispatch (ApplyPool/DirectSwap, OnChain.hs:112-119) is boundary-invisible on the locked surface (KRD-15(4)/(6)); neither leg's policy is rendered and the artifact fails closed (0b) — net acceptance relation strictly stronger: it rejects every spend the source admits.

@@ -61,6 +61,8 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 Lane uncertainties for the reviewer: Parse gate NOT run: the work order forbids running parsers/builds (controller verifies), so accepted-pending-route evidence (A5/A6) is not reproduced by this lane; per the style guide the pre-lock route rejects the locked TARGET spelling. USES IdentityDatumV1 is a campaign datum-module stand-in — no schema products resolve at this base (same premise the CU-094 reviewer verified by grep for its module); the controller owns the schema registry. The source additionally requires INLINE datums on the spent input and continuing output (:54, :67); the DIM requires presence+decode but cannot distinguish inline from hashed — disclosed, no acceptance impact since the artifact rejects every spend. Reviewer token left 'queued' per ABA-24(1); review provider per current CLAUDE.md substitution law.
 
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-013-cardano-foundation-template-decentralize.abas:75:26 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Redeemer dispatch (TransferOwner/AddDelegate/RemoveDelegate) dropped: no redeemer reaches the locked policy (KRD-15(4)) -- all three Action arms untranslated.

@@ -124,8 +124,10 @@ VALIDATOR Bet
             REQUIRE Ctx.ValidityStart > PriceBetState.Deadline
             REQUIRE PriceBetState.Owner IN Ctx.Signers
             ' Payout routing (pot to the owner's key address,
-            ' lib/price_bet.ak:155-158) is a recorded gap; on this
-            ' arm the artifact is weaker than the source.
+            ' lib/price_bet.ak:155-158) is a recorded gap; as written
+            ' (unreached — the E2288 refusal at line 99 ships
+            ' nothing) this arm is weaker than the source;
+            ' intended record, unshipped.
             ACCEPT
         CASE ELSE
             REJECT "unsupported redeemer"

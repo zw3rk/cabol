@@ -53,6 +53,8 @@ Lane uncertainties for the reviewer: License: the header records BSD-3-Clause ex
 
 Lane uncertainties for the reviewer: license recorded exactly as the work order directs (BSD-3-Clause); `ls` of the pinned tree shows no LICENSE file, so the value rests on the campaign record/user ruling (disclosed per the W7 promotion caveat). Parse route `dune exec adabasic -- parse <file>` NOT run: the ask forbids builds/parsers and the controller verifies; at this base that route rejects even the locked fixture, so the artifact is accepted-pending-route pending checklist A5/A6. Source sha256 verified via `shasum -a 256` (matches the ask). The unit directory also holds a sibling cardalog lane's .clog; I wrote exactly one file and did not touch it. Senior review pending; reviewer left `queued`.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-163-plinth-plutarch-comparison-crowdfund-spe.abas:109:27 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Redeemer dispatch (Donate/Withdraw/Reclaim, Crowdfund.hs:340-355) unpreserved — no redeemer reaches the locked policy (KRD-15(4)); the stated Withdraw guards hold under any redeemer.

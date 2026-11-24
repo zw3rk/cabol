@@ -56,6 +56,8 @@ Lane uncertainties for the reviewer: Subject selection: the pinned file holds tw
 
 Lane uncertainties for the reviewer: publish rendered as certifying from Aiken's Certificate-typed handler; if the controller's registry names that purpose differently only the header line needs adjusting. No sibling-language CU-056 artifact exists yet (searched examples/corpus-idiomatic recursively), so cross-language unit consistency is unverified; the single-spending-validator shell follows CU-116. A second fail-closed shell VALIDATOR for beacon_script was considered and rejected as a purpose misrepresentation (84/84 prior artifacts are single-VALIDATOR); the controller can request that shell as a one-block amendment. Parse route not run (prohibited to this lane); forms are fixture/authority-shaped and expect controller-owned accepted-pending-route verification (A5/A6).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-056-cardano-swaps.abas:102:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Spending face fails closed: the policy states no rule and rejects every spend (0b) — net acceptance relation strictly stronger than the source, which admits authorized, beacon-carrying, correctly priced swap spends (KRD-17(b), CU-019 posture).

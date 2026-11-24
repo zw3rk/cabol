@@ -57,6 +57,8 @@ Lane uncertainties for the reviewer: Parse gate not executed: the ask forbids pa
 
 Lane uncertainties for the reviewer: purpose: records 'spending' — the rendered entry — while the source is a combined minting+spending DataParameterizedValidator; the mint entry is disclosed as a capability gap (CU-012 precedent for the same repo's combined Scalus validators). DIM-forces-IdentityDatum follows CU-012's multi-datum disclosure; a DIM-less reject-all ladder was considered and rejected because it would drop the datum-presence/shape check the source enforces. The parse route (dune exec adabasic -- parse) was NOT run: the work order forbids parsers/builds; verification is controller-owned, and the A5/A6 accepted-pending-route protocol applies to any locked form the pre-lock route rejects. Reviewer is queued; nothing here is self-accepted.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-014-cardano-foundation-template-decentralize.abas:90:27 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Minting endpoint mint() (:84-253) wholly unmapped: a minting combinator is sanctioned since KRD-27 (R3-MK lane, merged 2026-10-08); the endpoint stays unmapped (recorded gap stands), kept as contract-not-code per the CU-084/CU-201 disposition; artifact purpose stays the source's spending endpoint — re-derivation against the landed boundary is open, not pursued in this lane.

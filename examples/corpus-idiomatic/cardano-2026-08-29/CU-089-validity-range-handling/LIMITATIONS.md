@@ -18,6 +18,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: 1) 'DIM ... AS PosixTime = Ctx.ValidityStart': the general typed-local form is LD-A3-sanctioned and PosixTime is the target-declared type of that member, but no accepted sibling uses a non-datum DIM — reviewer ruling requested. 2) Zero USES lines: ABA-01 sanctions USES* but has no accepted precedent; a CU-022-style stand-in datum schema was rejected as fabrication (ABA-03) since the source has no datum. 3) The DIM probe does not change the accept set (everything rejects); it is kept as ladder rung (a) — the one expressible range semantic — with the CU-017-posture REJECT behind it; a reviewer preferring the pure reject-all shape can drop the DIM without changing the net relation. 4) The .pascard file in the unit dir is the sibling lane's artifact — untouched.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2279] at CU-089-validity-range-handling.abas:82:5 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - NormalizedTimeRange (5-constructor sum type) undeclarable - CBL-25 no user-defined types and no value-returning functions; preserved as banner documentation only, and no value of it can be constructed or returned.

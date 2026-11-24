@@ -18,6 +18,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: CASE labels spell the source's SCREAMING_CASE variants SPEND/UPDATE as PascalCase Spend/Update per house naming (ABA-17; CU-019 precedent) — the locked surface binds no nominal redeemer schema, so label spelling is nominal and left for reviewer confirmation. The purpose value order 'spending/minting' follows the CU-001 sibling convention, not source declaration order (mint is declared first, proxy.ak:38). Schema module name ProxyDatumV1 follows the sibling convention (FactoryDatumV1, EscrowDatumV1); the real schema registry is controller-owned and was not consulted. The parse route was intentionally not run (the ask forbids running parsers); accepted-pending-route disposition is the controller's A5/A6 call. Reviewer left 'queued'; the senior review is pending and was never self-accepted.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-037-cardano-foundation-template-upgradable-p.abas:72:23 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Mint handler absent: one tagged LINKAGE declares only SPENDING-INFO TAG 1 (LD-C3), so INIT/MINT reject at boundary decode; INIT's seed-consumption bootstrap and MINT's guards (proxy.ak 67-146) are not restated.

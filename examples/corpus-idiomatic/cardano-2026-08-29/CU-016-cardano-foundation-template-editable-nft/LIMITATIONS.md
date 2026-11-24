@@ -52,6 +52,8 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 
 Lane uncertainties for the reviewer: Three convention choices a reviewer may re-spell, all following accepted W2 precedent: (1) purpose token says 'spending' (CU-012 pattern for dual spend+mint Scalus files) — a one-token edit if the controller prefers a dual value; (2) USES ReferenceNftDatumV1 is a campaign datum-module stand-in naming the source's own datum type, since no schema products resolve at base 2c2700dc; (3) the DIM local RefNftState is deliberately never referenced afterward — it carries the source's datum-required leg (:125), the only expressible policy leg, and this is disclosed in-artifact. Parse route not run: the work order forbids running parsers; locked-surface conformance is argued from the fixture, the Phase 8 authority (LD-A3/LD-A4/FAM-2 quoted verbatim, read this session), and the style guide only.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-016-cardano-foundation-template-editable-nft.abas:88:24 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Minting endpoint has no locked statement: a minting combinator is sanctioned in the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no minting entry stated or exported (recorded gap stands, CU-084/CU-201 disposition); obligations kept as header contract, not code — re-derivation against the landed boundary is open, not pursued in this lane.

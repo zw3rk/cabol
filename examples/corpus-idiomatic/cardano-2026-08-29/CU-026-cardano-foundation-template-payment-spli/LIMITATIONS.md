@@ -17,6 +17,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Contract/validator names kept identical to sibling unit CU-025 (FamilyPaymentSplit/Split); names carry no ABI meaning (LD-A3) and the controller may rename. PaymentSplitterPayeesV1 schema stand-in is a naming choice per the CU-022 shape-difference precedent (no schema products resolve at base 2c2700d); controller may reconcile with the registry. Header date pinned to 2026-09-22 by the work order although authored 2026-09-23 (followed the ask). Single-payee corner (split=None, Scala:110-111) skips the remainder check in the source; noted for completeness, immaterial under reject-all. Reviewer is literally 'queued'; a senior review is pending and I never self-accept.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-026-cardano-foundation-template-payment-spli.abas:77:19 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - All seven acceptance legs (own-input lookup via findOwnInputOrFail; input classification with fee-payer uniqueness and contract-input ADA-only; fee-payer presence; output credential scan with per-payee lovelace sums; closed-payee/equal-split/change legs; payees.length===nPayed census; 0<=reminder<nPayed bounds) are inexpressible on the locked surface - no input/output/credential/value introspection, no list-length intrinsic (CBL-25); documented in banner, not silenced.

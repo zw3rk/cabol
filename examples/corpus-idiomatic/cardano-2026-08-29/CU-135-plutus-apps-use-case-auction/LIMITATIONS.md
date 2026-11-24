@@ -19,6 +19,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Parse route not run: the ask forbids running parsers/compilers; verification is controller-owned, so the artifact is accepted-pending-route pending `dune exec adabasic -- parse`. Every form used is fixture/authority-sanctioned and matches accepted-wave precedents CU-005/CU-006/CU-154 on this same surface. USES AuctionStateV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700d); the reviewer should confirm the flat field set (HighestBid, HighestBidder, Owner, EndTime) against sibling dossiers. Reviewer token left 'queued' per ABA-24(1). The unit directory also holds a .pascard artifact from a sibling pascard lane; untouched per interlock I-6.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-135-plutus-apps-use-case-auction.abas:88:25 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Bid arm fails closed after its expressible prefix (CBL-28(b), CU-040 DEPOSIT pattern): continuation inline-datum equality Ongoing(newBid,newBidder) (OnChain.hs 137) is inexpressible — state payload nested two constructors deep, no nested-field or Data-construction probe.

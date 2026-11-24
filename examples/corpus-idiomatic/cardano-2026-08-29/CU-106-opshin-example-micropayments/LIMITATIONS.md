@@ -18,6 +18,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids builds/parsers for this lane (controller verifies); per the style guide's verification protocol the artifact is accepted-pending-route (the campaign-base route rejects even the locked fixture, A5/A6). USES PaymentChannelV1 follows the campaign schema-convention (<SourceDatumName>V1, as accepted CU-112 VestingDatumV1 / CU-017 EscrowDatumV1); I did not consult any concrete schema registry. CASE labels Micropayments/TearDown mirror the source constructor names, following the CU-017 precedent for LD-A4's sanctioned SELECT CASE shape. Reject-all posture is ABA-22 rung (b); both legs' owed policy and the net relation (reject-all) are stated in the artifact comment block for the senior reviewer.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-106-opshin-example-micropayments.abas:46:25 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Payment-batch traversal gap (CBL-25): List[union] has no length/iteration construct; per-payment strict-nonce (L115-117), amount>0 (L118-120), Alice/Bob dispatch (L122/130), balance updates (L128-129/136-137) and check_integrity's deep list check (L71) are not restated; the Micropayments arm fails closed (CBL-28(b)) and accepts nothing where the source conditionally accepts verified batches.

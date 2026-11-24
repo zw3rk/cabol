@@ -82,7 +82,9 @@ VALIDATOR Marketplace
             ' unverified sale.
             REJECT "buy payment cannot be verified"
         CASE Cancel
-            ' The cancel key must sign (:43-45).
+            ' The source requires the cancel key's signature (:43-45) —
+            ' unreached intent (the unit refuses with [ABAS-E2288] at
+            ' line 74, so no artifact ships); intended record, unshipped.
             REQUIRE Listing.CancelKey IN Ctx.Signers
             ACCEPT
         CASE ELSE

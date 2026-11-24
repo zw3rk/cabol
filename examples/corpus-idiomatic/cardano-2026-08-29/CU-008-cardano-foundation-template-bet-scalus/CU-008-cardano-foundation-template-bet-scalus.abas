@@ -43,10 +43,11 @@
 ' Contexts.scala:15) — so under the surface's Ctx.ValidityStart
 ' (closed t' -> t', open t' -> t' + 1 ms, LD-A3) every finite
 ' arm reduces to Ctx.ValidityStart > t, hence > and not >=. On
-' the accepting arms (AnnounceWinner, Timeout) this matches the
-' source on every closed lower bound; on a finite open bound the
-' effective view accepts the single extra tick the source's raw
-' comparison rejects. In short: for a finite open lower bound,
+' the intended AnnounceWinner/Timeout arms (unreached — check and
+' compile refuse on the Oracle-field DIM, so no artifact ships) this
+' matches the source on every closed lower bound; on a finite open
+' bound the effective view would accept the single extra tick the
+' source's raw comparison rejects. In short: for a finite open lower bound,
 ' which the ledger does not produce, this translation reads t+1
 ' per LD-A3 where the source reads t; for every ledger-built
 ' (closed) lower bound the fences agree.
@@ -109,8 +110,10 @@ VALIDATOR Bet
             ' a winner-paid output holding at least the bet's
             ' lovelace (:161-167, :180-184) — and the required
             ' bet-token burn (:193-199), so the one-shot property
-            ' cannot be enforced either. This arm therefore
-            ' accepts some transactions the source would reject.
+            ' cannot be enforced either. As written (unreached — no
+            ' artifact ships) this arm would accept some
+            ' transactions the source would reject; intended
+            ' record, unshipped.
             ACCEPT
         CASE Timeout
             ' Reclaim once the bet expired without a winner. The
@@ -125,8 +128,9 @@ VALIDATOR Bet
             ' token burn (:219-225), and the refund legs
             ' (:226-242 — a fold over outputs paying player1 the
             ' whole pot unjoined, or each player half the doubled
-            ' pot), so this arm accepts spends whose refunds the
-            ' source would police.
+            ' pot); as written (unreached — no artifact ships) this
+            ' arm would accept spends whose refunds the source
+            ' would police; intended record, unshipped.
             IF BetConfig.Player1 IN Ctx.Signers THEN
                 ACCEPT
             ELSE

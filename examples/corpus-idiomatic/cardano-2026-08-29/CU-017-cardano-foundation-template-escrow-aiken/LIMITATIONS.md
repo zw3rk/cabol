@@ -19,6 +19,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: 1) `USES EscrowDatumV1` follows the fixture's `USES VestingDatumV1` convention; no in-repo schema exists for either, so the exported type/variant spellings are presumed resolvable by the target interface. 2) Arms fail closed rather than emitting partial `REQUIRE ... IN Ctx.Signers` checks (e.g. CompleteTrade both-signed): such a check needs choice-typed datum field access (unattested) and would still manufacture success for unverified value conditions on an escrow; reviewer may prefer a different split. 3) `DIM` of a choice-typed schema local assumes LD-A3's 'general typed-local form' covers variant schemas; the fixture only shows a flat-record decode. 4) Parse route not run (work order forbids builds/parsers; controller verifies); at campaign base the route rejects locked-surface artifacts anyway (accepted-pending-route per style guide).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2204] at CU-017-cardano-foundation-template-escrow-aiken.abas:37:17 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Value policy is NOT enforced on the kept fail-closed arms: value_geq/merge deposit check (escrow.ak 80-85), Cancel repayment of both deposits (112-123), Complete crossed transfers (148-153) — lane 53 r2 keeps rung (b) on RecipientDeposit, CancelTrade over ActiveEscrow, and CompleteTrade instead of accepting on datum state/signatures alone.

@@ -51,6 +51,8 @@ Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as th
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order directs (GPL-3.0-only) under the W7 user-ruling promotion; the pinned repo carries a LICENSE.md but the ask's value governs - the promotion is disclosed here for the controller's record, not re-derived. Purpose header says spending/rewarding: the second validator's Aiken purpose is WithdrawFrom(stake), which campaign vocabulary (CU-115) calls rewarding; a reviewer may prefer 'withdrawing'. DIM local named PoolState follows CU-128; source types.ak:325 also defines a PoolState 5-tuple - cosmetic, metadata-level only. Every line citation was verified against the pinned source during this lane; sha256 verified via `shasum -a 256` (match). Reviewer queued; no self-acceptance. Parse route not run (lane law: controller verifies; artifact is locked-surface, expected accepted-pending-route).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-044-minswap-dex-v2.abas:154:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - WithdrawFrom endpoint unspellable: no locked combinator for non-Spending purposes (KRD-15(2)); validate_pool_batching registers no entry and its full obligation set lives in the artifact header (no-export posture, KRD-17).

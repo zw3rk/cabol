@@ -18,6 +18,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Adjudication call: the Timeout deadline fence (Ctx.ValidityStart > GameState.RevealDeadline) is expressible, but the leg fails closed because the preimage hash is the source's only player authentication (:231-233) and paysAtLeast its only pot pinning; deadline alone would accept pot theft in any state including Empty, where the source fails Timeout outright (:174-175). A reviewer could argue rung (a) keep-fence-and-accept (CU-008's Timeout kept an expressible subset); I followed sibling CU-023, where the same lottery family's timeout legs failed closed because the subset would invert the leg. USES StateV1 / DIM GameState are campaign stand-in spellings per the CU-008/CU-023 precedent. The strict isEntirelyAfter reading was verified directly in the pinned scalus3/scalus ea3f939bdc3b copy, not taken on faith from the sibling.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-024-cardano-foundation-template-lottery-scal.abas:101:22 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Preimage binds are PIC X(32) (no variable-length byte-array leaf on the locked surface; CU-022 convention) where the source accepts arbitrary-length preimages (>=32 recommended); >32-byte preimages diverge at the bind and feed the parity leg's LENGTH-BYTES read.

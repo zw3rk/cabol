@@ -48,6 +48,8 @@ Lane uncertainties for the reviewer: Parse gate NOT run — lane law reserves pa
 
 Lane uncertainties for the reviewer: Parse route not run: the ask forbids parsers/builds, so verification is controller-owned; per the style guide the locked surface is accepted-pending-route at the campaign base anyway (the route rejects the locked fixture itself). Posture: REQUIRE-then-unconditional-REJECT combines CU-105's mixed posture (expressible leg rendered, failing leg rejected) with CU-017/CU-113's accept-nothing pattern; reviewer should confirm this beats pure reject-all under ABA-22 -- I judged the signer leg expressible, so rung (a) applies to it and rung (b) to the output scan. Purpose-header spelling 'spending/minting (dual-purpose; rendered as spending)' mirrors CU-113's accepted form. The note that an unresolvable datum hash defaults to Nothing() is read from source :39-41; that treating Nothing() as a Registration then fails is inferred from opshin typing, not executed (corpus code never executed).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-116-muesliswap-on-chain-token-verification.abas:32:25 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Minting arm (:17-19) has no counterpart: a minting combinator is sanctioned in the locked extension list (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no entry stated (recorded gap stands); minting txs under this policy reject here where the source can accept (stronger on the minting path) — re-derivation against the landed boundary is open, not pursued in this lane.

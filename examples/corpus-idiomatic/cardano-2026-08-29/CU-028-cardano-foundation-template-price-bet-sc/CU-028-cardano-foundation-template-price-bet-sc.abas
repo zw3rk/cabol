@@ -83,18 +83,20 @@
 '   constant-literal spelling, ABA-16), no oracle-datum read
 '   (:128-131, pricebet.OracleState — a type defined outside this
 '   file), hence no oracle-timestamp-in-range check (:133-138)
-'   and no cross-multiplied rate comparison (:140-145). This arm
-'   therefore accepts some transactions the source would reject.
+'   and no cross-multiplied rate comparison (:140-145). As written
+'   (unreached — no artifact ships) this arm would accept some
+'   transactions the source would reject; intended record, unshipped.
 '
 ' Posture (ABA-22): Join at rung (b) — nothing of the leg is
 ' enforceable; Win at rung (a), the CU-008 adjudicated default —
 ' the player signature is the design's own spending anchor (the
 ' source's Win arm polices no payout output either); the rate
 ' resolution it cannot verify is disclosed, not enforced. Net
-' acceptance relation: Join strictly stronger (accepts nothing
-' where the source accepts well-formed joins); Win weaker (a
-' player-signed pre-deadline spend is accepted with no oracle
-' evidence); Timeout exact on closed lower bounds (one tick
+' acceptance relation as text (unreached — no artifact ships):
+' Join strictly stronger (accepts nothing where the source accepts
+' well-formed joins); Win weaker (a player-signed pre-deadline
+' spend would pass with no oracle check); Timeout exact
+' on closed lower bounds (one tick
 ' wider on open bounds, recorded below); the surface also rejects the
 ' non-finite-bound class the source's negation would accept
 ' (LD-A3 rejects evaluating an infinite validity start; the
@@ -161,9 +163,10 @@ VALIDATOR PriceBet
             ' beacon NFT (:117-126), the inline oracle datum and
             ' its timestamp-in-range check (:128-138), and the
             ' cross-multiplied rate comparison (:140-145) — cites
-            ' in header. A player-signed pre-deadline spend is
-            ' accepted without oracle evidence: this arm is
-            ' weaker than the source.
+            ' in header. As written (unreached — no artifact
+            ' ships) a player-signed pre-deadline spend would pass
+            ' with no oracle check: this arm text is
+            ' weaker than the source; intended record, unshipped.
             ACCEPT
         CASE Timeout
             ' Owner reclaim after the deadline (:149, :152) —

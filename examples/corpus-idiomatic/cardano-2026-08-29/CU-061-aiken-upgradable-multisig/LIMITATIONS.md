@@ -19,6 +19,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Parse route not run: the ask forbids running parsers/compilers ('the controller verifies'), so A5/A6 accepted-pending-route confirmation is the controller's. The unit directory already held the sibling PasCard lane's .pascard artifact when I wrote mine; untouched, not mine to reconcile. Fidelity nuances recorded here: (1) Sign leg's in/out token check is 'input holds 1 of the output-derived token name' (validation.ak:91-100), summarized as state-token continuity; (2) Update's ada check assumes the first asset entry is ada (validation.ak:162-170); artifact prose says 'first (assumed ada)'; (3) CASE ELSE arm is unreachable in the source (exhaustive match) and exists for surface totality only — net behavior unchanged.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-061-aiken-upgradable-multisig.abas:82:26 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Mint purpose unrendered: one LINKAGE boundary = one ScriptInfo constructor (LD-C3 TAG 1); minting invocations reject at boundary decode where the source validates Init/End.

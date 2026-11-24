@@ -22,6 +22,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Source sha256 verified by running shasum -a 256 on the read-only copy; it matched the ask's value exactly (command output in session). Parse route NOT run by this lane (lane law: no builds/parsers; controller verifies) — expect accepted-pending-route like the locked fixture. Reviewer header written as 'queued' per the ask, matching reviewed sibling CU-017. USES module name FactoryDatumV1 is a convention choice (fixture VestingDatumV1, sibling EscrowDatumV1) since the source's types package is not a schema module on this surface. Judgment call kept for review: the DIM decodes the spent datum (fail-closed) although the source ignores it; the alternative was no datum anchor and an unused USES. A sibling Karda artifact (.karda) appeared in the same unit directory mid-run, written by a concurrent lane; untouched by me.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-019-cardano-foundation-template-factory-aike.abas:34:6 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Owner-signature gate key_signed(extra_signatories, owner) (factory.ak:62) not restated: owner is a validator parameter barred by FAM-2 (CBL-41 SCRIPT-PARAMETERS carries Data config only, never key/policy/script identity) and appears nowhere in the script context.

@@ -63,6 +63,8 @@ Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running
 
 Lane uncertainties for the reviewer: 1-ms open-bound slack inherited from the pinned LD-A3 effective-bound spelling (Ctx.ValidityStart open -> t+1) vs the source's raw lb >= t (option.ak:57); inert for ledger-emitted closed bounds, analog of the CU-117 review N-5 note. The units.jsonl CC-0132 reason claims the Execute/Retrieve/CancelEarly logic 'expressible' — true for other surfaces, not for locked adabasic; my per-language disclosure governs. OptionDatumV1 schema resolves to nothing at base (accepted stand-in convention; controller provisions at verification). Source line refs spot-checked against my full read, not machine-verified; parse gate not run (forbidden to lanes; controller verifies).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-132-cardano-options-catalyst-milestone.abas:135:26 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - option_mint (:351-429) is carried as contract, not as code: a minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired); no entry exported (recorded gap stands, CU-084/CU-201/CU-055 no-export posture) — re-derivation against the landed boundary is open, not pursued in this lane.

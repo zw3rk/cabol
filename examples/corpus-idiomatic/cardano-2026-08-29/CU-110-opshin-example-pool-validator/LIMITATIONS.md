@@ -59,6 +59,8 @@ Lane uncertainties for the reviewer: Three items await the senior review: (1) th
 
 Lane uncertainties for the reviewer: Structural template CU-010 (W4, same day) is reviewer-queued, not yet ACCEPTed; this artifact follows its conventions (expressible shell, per-leg fail-closed, schema stand-in note, net-relation paragraph), which themselves trace to accepted CU-104/CU-112/CU-017/CU-013 — if review revises CU-010's conventions, this artifact inherits the same revisions. Whether integer arithmetic is spellable on the locked surface is untested here and moot: every leg's operands are unreadable regardless. No sibling-language CU-110 artifacts exist yet, so cross-language unit consistency is the controller's reconciliation. The parse route (dune exec adabasic -- parse) was NOT run — lanes are forbidden to build/parse; verification is by inspection, route check controller-owned.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-110-opshin-example-pool-validator.abas:82:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Redeemer dispatch (swap 0 / deposit 1 / withdraw 2, source 13-15, 107-130 incl. "Invalid redeemer") inexpressible — no redeemer reaches the locked policy (KRD-15(4),(6)); legs kept as contract comments.

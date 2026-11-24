@@ -63,6 +63,8 @@ Lane uncertainties for the reviewer: 1) Receipt-arm `policy` is pattern-bound in
 Lane uncertainties for the reviewer: Multi-purpose source: the header purpose: token records spending (the rendered endpoint) per the same-wave sibling CU-016 precedent (CU-016 under review, not accepted); the ask's purpose-preservation note could alternatively be read as wanting both purposes named — controller may adjust. PKH signer arm: chose fail-closed over re-typing the sum-typed Owner into a key-typed datum field (ABA-24(3) relocation reading); a reviewer might prefer relocation since signer membership is expressible, though the status branches stay inexpressible either way and the schema would no longer name the source datum. Unlocking claim: treated the slot-count comparison as unit-mismatched with PosixTime Ctx.ValidityStart and therefore inexpressible, not approximated. Parse route not run — the lane ask forbids running parsers/compilers — so the artifact is accepted-pending-route per style guide A5/A6. Reviewer queued; self-accept impossible by lane law.
 
 
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-050-projected-nft-whirlpool.abas:134:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - A minting combinator is sanctioned on the locked surface (KRD-27, R3-MK lane merged 2026-10-08; KRD-15(2) minting half retired): the source's mint endpoint (hololocker.ak:203-247) stays kept as contract text (recorded gap stands), no minting entry stated or exported (CU-084/CU-201 disposition); header records the source's dual spending/minting purpose — re-derivation against the landed boundary is open, not pursued in this lane.

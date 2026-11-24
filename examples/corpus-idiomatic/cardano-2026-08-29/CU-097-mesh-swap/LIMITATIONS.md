@@ -20,6 +20,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: 1) USES SwapDatumV1 follows the fixture's VestingDatumV1 schema-module convention (CU-017/CU-047 precedent); no in-repo schema exists, so the exported type/variant spellings are presumed resolvable by the target interface. 2) The Address->PaymentKeyHash narrowing's decode behavior for script-address initiators (reject at DIM vs source reject at the address_pub_key expect) depends on that presumed schema; net acceptance is unchanged (both paths reject) but the reviewer should confirm. 3) CASE labels select by name per LD-A4; constructor indices (Cancel=0, Swap=1 by declaration order, swap.ak:24-27) live only in the presumed schema module. 4) Parse route not run - the work order forbids lane builds/parsers; controller verifies; locked-surface artifact expected accepted-pending-route at campaign base per style guide A5/A6.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-097-mesh-swap.abas:60:22 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Swap redeemer leg fails closed (REJECT BECAUSE): accepting it unverified would let any transaction consume the escrowed swap funds (CBL-28 rung b).

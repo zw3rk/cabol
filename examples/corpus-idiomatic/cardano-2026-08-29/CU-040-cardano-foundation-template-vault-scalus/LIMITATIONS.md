@@ -19,6 +19,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Boundary mappings are grounded in the corpus-pinned scalus copy repositories/scalus3/scalus/ea3f939bdc3b, read this session (v1 Contexts.scala:141-145,253-260; v3 Contexts.scala:1093-1094) — the same pin CU-022 cites. The exclusive-bound exactness of Ctx.ValidityStart > deadline rests on LD-A3's integer-millisecond t+1ms reading. USES StateV1 is a stand-in; whether the controller's schema registry ships a product for it is outside this lane. Finalize's expressible deadline leg is deliberately documented, not spelled as a REQUIRE (it could not lead to ACCEPT); if the controller prefers spelled-but-dead legs, that is a one-line edit. Parse route not run — lane rules forbid compiler runs; controller verifies.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-040-cardano-foundation-template-vault-scalus.abas:75:23 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Posture (review round 1, R-1 applied): CBL-28(a) expressible-subset faithful translation — the default — for INITIATE-WITHDRAWAL, FINALIZE-WITHDRAWAL and CANCEL (every source leg spelled, arm ends in ACCEPT); DEPOSIT spells its expressible legs then fails closed (CBL-28(b)). This supersedes the round-1 artifact's reject-all posture, whose absolute inexpressibility claims were false against the shipped V3 ScriptContext probe CALL catalogue (w1-r1 F-1).

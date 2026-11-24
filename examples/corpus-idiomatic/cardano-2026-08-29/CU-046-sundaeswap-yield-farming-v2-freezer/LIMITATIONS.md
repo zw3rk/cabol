@@ -50,6 +50,8 @@ Lane uncertainties for the reviewer: The pinned sundae-yield-v2 snapshot carries
 
 Lane uncertainties for the reviewer: License recorded exactly as given in the ask: unknown; this row is a W7 makeup promotion whose corpus license record is empty — the promotion is disclosed here per the ask's license caveat. The corpus-local repo copy contains only freezer.ak — the sundae/multisig module (MultisigScript constructors, satisfaction semantics) is not locally readable, so the artifact describes it only as the freezer.ak call site shows (a datum-carried script evaluated against extra signatories and the validity range) and asserts no tree-constructor details. Purpose: the manifest pins Spending and the in-file scaffolding builds a Spend context; the staking-flavored naming (StakeDatum, can_unlock) leaves open upstream reuse in other purposes, but no local evidence exists, so only the spending boundary is rendered. date is pinned to 2026-09-30 by the ask (wave-consistent with CU-043). Parse route not run (lane interlock: controller verifies).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-046-sundaeswap-yield-farming-v2-freezer.abas:80:18 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Entire acceptance condition is the recursive MultisigScript tree walk -- constructor dispatch plus recursion unspellable (KRD-15(4)); exported spending policy fails closed (0b, KRD-17(b)): strictly stronger, accepts nothing, rejects everything the source accepts, never weaker.

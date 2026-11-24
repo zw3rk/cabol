@@ -28,6 +28,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: CASE label End→Settle follows accepted CU-005 precedent for the case-insensitive END keyword collision (aiken source really names it END, auction.ak:35); a reviewer could re-test `CASE End` parseability, but the rename is disclosed in place. Settle keeps two REQUIREs before its REJECT (CU-042 accepted pattern); the net relation is unchanged either way. The scalus pin ea3f939bdc3b was taken from the corpus directory name and CU-042's citation; the ask forbade git commands, so I did not confirm the commit hash with git. The parse route was not run (ask forbids parsers/builds); locked-surface conformance is argued from the fixture, LD-A3/LD-A4 and the style guide only — accepted-pending-route status is the controller's call. Header date/lane/corpus-row values were fixed by the ask and used verbatim.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-006-cardano-foundation-template-auction-scal.abas:94:25 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Mint purpose untranslatable: the locked LINKAGE declares exactly one ScriptInfo constructor (LD-C3, TAG 1), so the source's mint handler (Auction.scala:367-466) rejects at the boundary decode — all minting invocations reject where the source accepts some.

@@ -30,8 +30,11 @@ VALIDATOR Vesting
     ' datum carries both payment-key hashes and the unlock time, so
     ' a single script address can host many independent vesting
     ' schedules. The boolean OR between the two paths is spelled as
-    ' IF/ELSE on this surface: an owner signature accepts outright,
-    ' otherwise both beneficiary requirements below must hold.
+    ' IF/ELSE on this surface (unreached — check and compile refuse
+    ' with [ABAS-E2218] at line 35, so no artifact ships): as written
+    ' an owner signature would accept outright, otherwise both
+    ' beneficiary requirements below must hold; intended record,
+    ' unshipped.
     IF ClaimDatum.Owner IN Ctx.Signers THEN
         ACCEPT
     ELSE

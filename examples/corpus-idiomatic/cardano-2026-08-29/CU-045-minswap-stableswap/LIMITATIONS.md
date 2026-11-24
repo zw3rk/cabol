@@ -67,6 +67,8 @@ Lane uncertainties for the reviewer: License recorded verbatim as the row states
 
 Lane uncertainties for the reviewer: License: header records GPL-3.0-only exactly as the ask directed (user-ruling W7 promotion); I did not read the repo's LICENSE.md and did not consult or upgrade any corpus license record — the controller owns registry reconciliation and the promotion disclosure. Reviewer stays 'queued' (never self-accept); senior review pending. date 2026-09-30 recorded as the ask pinned (matches sibling W7 artifacts; today is 2026-10-02). Parser route (dune exec adabasic -- parse) NOT run — forbidden for lanes this wave; the artifact is accepted-pending-route material for the controller's A5/A6 verification. Stand-in module name PoolDatumV1 follows the accepted CU-110 precedent; only the USES/DIM spelling changes if the schema registry names it differently.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-045-minswap-stableswap.abas:149:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Redeemer dispatch (ApplyPool/WithdrawAdminFee/UpdateAmpOrStakeCredential, pool_validator.ak:29-58) has no carrier — no redeemer reaches a locked policy (KRD-15(4)); all three arms fold into one fail-closed policy, and the separate-artifact-per-path idiom is unavailable because no combinator passes a redeemer.

@@ -69,8 +69,10 @@ VALIDATOR SignedSpend
     DIM RawSigners AS Integer = Ctx.Signers
     DIM SpendDatum AS SignerDatum = Ctx.Datum
 
-    ' The spend must be signed by the key the datum names (the source
-    ' pins it in the module; see the provenance notes).
+    ' The source requires the spend signed by the key the datum names
+    ' (the source pins it in the module; see the provenance notes) —
+    ' unreached intent (the DIM at line 69 refuses with [ABAS-E2206],
+    ' so no artifact ships); intended record, unshipped.
     REQUIRE SpendDatum.RequiredSigner IN Ctx.Signers
 
     ACCEPT

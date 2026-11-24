@@ -20,6 +20,8 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: Module/type spelling: this lane uses USES ProxyDatumV1 + DIM ... AS ProxyDatum (fixture pattern and 15/17 sibling convention); sibling CU-037 spells the DIM type AS ProxyDatumV1 — same module name, different type spelling; controller may reconcile at acceptance. The isSignedBy = signatories.contains pin was verified in the corpus-body copy at ea3f939bdc3b; if the campaign pin differs, recheck the exactness claim. The owner-signature conjunct is documented but not spelled as a live REQUIRE, following sibling CU-037's recorded choice; a reviewer preferring a spelled-but-dead REQUIRE should say so. Parse route not run (ask forbids parsers/builds; controller verifies) — accepted-pending-route per the style guide's verification protocol.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-038-cardano-foundation-template-upgradable-p.abas:82:23 (ledger diagnostic; r29 B4 record).
+
 ## cabol
 
 - Single-proxy-input guard (source lines 56-59, anti double-satisfaction): credential count walk attested (CU-017/CU-018 idioms) but unbuilt in this reject-all arm — no surviving path weakens on it

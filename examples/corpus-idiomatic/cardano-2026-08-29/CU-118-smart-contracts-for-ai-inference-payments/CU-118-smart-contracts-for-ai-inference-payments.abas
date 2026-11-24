@@ -106,9 +106,12 @@ VALIDATOR Subscription
 
     SELECT CASE REDEEMER
         CASE UpdateSubscription
-            ' The subscription owner may update the subscription
-            ' (contract.py:68-73): the owner's signature is the
-            ' whole check, so this leg is fully expressible.
+            ' The source lets the subscription owner update the
+            ' subscription on the owner's signature alone
+            ' (contract.py:68-73); this leg would be fully
+            ' expressible — unreached (the DIM at line 105 refuses
+            ' with [ABAS-E2287], so no artifact ships);
+            ' intended record, unshipped.
             REQUIRE SubscriptionState.OwnerPubKeyHash IN Ctx.Signers
             ACCEPT
         CASE UnlockPayment

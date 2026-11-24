@@ -66,6 +66,8 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
 
 Lane uncertainties for the reviewer: License recorded exactly as the row gives it ('unknown') -- a W7 user-ruling promotion whose corpus license record is empty; disclosed here, never invented or upgraded. Aiken stdlib v2 (repo aiken.lock pin) interval.is_entirely_after has no ABA-21 pinned mapping (only vodka/cocktail and opshin helpers are pinned); the market-open leg does not render, so no strict/inclusive reading is spelled anywhere. Same-wave siblings CU-128/CU-165 (W7, review pending) shaped the dual-purpose disclosure and fail-closed ladder; accepted CU-017/CU-083 postures corroborate. process_orders internals (lib/calculation/process.ak) described at interface level from the call site only -- the row pins pool.ak. Parse route NOT run (forbidden by the ask); locked-surface verification is controller-owned accepted-pending-route (A5/A6).
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-043-sundaeswap-v3-contracts.abas:174:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - No minting or withdrawal combinator on the locked surface (KRD-15(2)): the mint endpoint (CreatePool/MintLP/BurnPool) and the manage validator register no entry; their decision cores are stated as contract kernels only.

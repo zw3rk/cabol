@@ -54,6 +54,8 @@ Lane uncertainties for the reviewer: Redeemer wire shape: the source redeemer is
 Lane uncertainties for the reviewer: Datum-slot assumption: I map the source's first argument (PoolConfig) to the spent UTxO's datum per the Plutarch three-argument spending-validator signature; this is corroborated by the source structure (PTryFrom PData, PPool.hs:58) but not by a deployment document in the pinned repo. The parse route was not run by this lane (ask forbids running parsers/builds; controller verifies per checklist A5/A6) -- only fixture/authority-form conformance was checked by hand against ABA-01..ABA-24. Reviewer is queued; the CASE ELSE vs source-fall-through branch mapping (limitation 3) and the direct config-datum decode are the two points most worth senior-review attention. A sibling CU-130 .pascard exists in the unit directory from another lane; this lane wrote only the .abas.
 
 
+- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-130-spectrum-finance-cardano-dex.abas:105:6 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Five-arm redeemer dispatch (Deposit/Redeem/Swap/Destroy/ChangeStakingPool, PPool.hs:60-75, 262-279) has no locked construct (KRD-15(4)/(6)); no arm is enforced — all kept as contract comments.

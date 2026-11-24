@@ -69,6 +69,8 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - lic
 
 Lane uncertainties for the reviewer: License: header records Apache-2.0 exactly as the ask directed for this W7 user-ruling (promotion) row. Observed corroboration: pinned aiken.toml declares license = "Apache-2.0"; the pinned tree has no root LICENSE file (only plutus-tx/LICENSE.md, not read). Reviewer token stays "queued" per ABA-24(1); senior review pending, never self-accepted. Parse route NOT run -- the ask forbade parser/compiler execution; verification is controller-owned, so the artifact is an accepted-pending-route candidate (A5/A6) until the controller runs `dune exec adabasic -- parse`. Header date 2026-09-30 used as the ask directed (session date is 2026-10-02). One stray non-ASCII fragment slipped into a comment during drafting and was fixed immediately; the final file verified ASCII-clean. Net relation: the artifact rejects every spend -- strictly stronger than the source.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-082-wingriders-parsing-comparison.abas:134:22 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - Redeemer Evolve{request_indices} (types.ak:18-20, pool.ak:29-30) is boundary-invisible — the locked policy signature [tx;datum] has no redeemer parameter (KRD-15(4)/(6)); the Evolve leg is unreachable.

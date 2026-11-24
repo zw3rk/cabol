@@ -179,8 +179,10 @@ VALIDATOR StakeChain
             ' the chain on an unverified block.
             REJECT "block production cannot be verified"
         CASE UpgradeProtocol
-            ' The upgrade approval authorizes the protocol upgrade;
-            ' the source performs no other check (:538-541).
+            ' Intended record only (unreached — the DIM at line 152
+            ' refuses, so no artifact ships): the upgrade approval
+            ' authorizes the protocol upgrade; the source performs
+            ' no other check (:538-541).
             REQUIRE ChainState.UpgradeApproval IN Ctx.Signers
             ACCEPT
         CASE ELSE

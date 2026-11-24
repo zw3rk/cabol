@@ -45,6 +45,8 @@ Lane uncertainties for the reviewer: (1) The exact Voter wire encoding (buildooo
 
 Lane uncertainties for the reviewer: 1) Pebble tx.validityInterval.from.boundary.finite() openness handling is inferred from the Plutus ledger Bound+closedness shape the source mirrors; the artifact's disclosed one-tick divergence (open lower bound t == expiry passes the artifact's t+1ms normalization but fails the source) rests on that reading of the source's own expression (:21). 2) Stand-in module name RewardVotesParamsV1 was chosen without sibling-lane coordination (no CU-214 directory existed at write time); controller reconciles the unit's languages. 3) The parse route (dune exec adabasic -- parse) was NOT run - forbidden by this lane's ask; the artifact uses only fixture + LD-A3/LD-A4 sanctioned forms, so it falls under the accepted-pending-route checklist A5/A6 posture.
 
+- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-214-reward-governance-votes.abas:86:6 (ledger diagnostic; r29 B4 record).
+
 ## karda
 
 - rewardVote's entire policy - tx.votes voter->govActionId vote presence (index.pebble:14-15) - inexpressible: no votes view on the locked TxInfo (KRD-15(6)); keyed lookup is dossier algebra (KRD-13)
