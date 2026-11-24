@@ -1,10 +1,16 @@
-(** Karda frontend package — canonical array language for Cardano.
+(** Karda frontend package — locked module language for Cardano.
 
-    The {b product surface} is canonical array syntax: immutable bindings,
-    typed projections, [&/] / [|/] reductions, and [require] guards.  Family
-    FC01/FC03/FC05 ports compile through the same typed route; vector-leg
-    sugar ([SIGNER], [PAID-TO], [VALID-LOWER], …) lowers to the same residual
-    builders when a source is not canonical array form.
+    The {b product surface} is the locked module form (FAM-1): an
+    [imports:] header, a policy lambda over checked values, the purpose
+    combinator for the script's purpose, and a
+    [PlutusV3.exportValidator] entry.  The older canonical array surface
+    is retired (ADDENDUM 12(3)(7)): every installed flagship entry that
+    ingests it ([Fc01_live] / [Fc03_live] / [Fc05_live] /
+    [Fc01_residual] / [Fc03_residual] / [Fc05_residual] source
+    ingestion, [Karda_tooling] [Plan]/[Audit_normalize] with
+    [--flagship]) refuses with the located [KARD-SURFACE-RETIRED]
+    diagnostic naming the locked forward surface and writes no
+    artifact.
 
     {2 Tabular dialect retired}
 

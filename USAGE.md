@@ -98,8 +98,12 @@ exits 2 (`option '-O' needs an argument.`), both with the tool name in front.
 If pascard, adabasic or karda finish at a level other than the one requested,
 they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
-`--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
-`audit-normalize --flagship ...` (other `plan` forms take no level).
+`--no-optimize` spelling: cardalog `plan --flagship ...` (other `plan`
+forms take no level). Karda's `plan --flagship ...` and
+`audit-normalize --flagship ...` variants are retired (lane 90 r30):
+they refuse located `KARD-SURFACE-RETIRED`, naming the locked forward
+surface, and write no artifact; the locked `plan` / `audit-normalize`
+forms (no `--flagship`) are the shipping route.
 CardaLog on the forward surface is a bounded typed policy Horn subset of
 Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
 `:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
@@ -574,22 +578,29 @@ older route's `PASC-E2502`).
   and the locked rewrite direction; no artifact is written). The
   locked module form is Karda's one forward surface. The txid slot
   (the spent inputs' txids and the script's own TxOutRef txid — read
-  positionally, via `cast[PlutusV3.TxOutRef; ...]`, or via
-  `PlutusV3.TxOutRef $ ...`) is a strict allow-list by origin
-  (ADDENDUM 12 (8), user decisions 2026-11-23; closed over every route
-  lane 90 r27 — direct `=`/`<>` in either order, the `in` needle
-  and every haystack element, bound names, helper arguments at any
-  nesting depth, dispatch arms including nested dispatch and helpers
-  called from arms, and every alias of the own txid behind `first[[o]]`,
-  `[first[l]]` or `concat(o;"")`): a comparison or membership is a
-  txid comparison when either side, or any haystack element, derives
-  from a txid source through ANY operation or binding, and then EACH
-  side must be exactly (i) a 64-hex literal (decoded to 32 bytes —
-  directly, bound, as a `first` head, or as an `in` element) or
-  (iii) a ledger read path (a ledger, datum or redeemer cell reached
-  only by bindings, field projections, indexing, first/element
-  selection and casts). There is no (ii): a txid-typed declared
-  constant or script parameter has no Karda spelling today. Anything
+  positionally, via `cast[PlutusV3.TxOutRef; ...]`, via
+  `PlutusV3.TxOutRef $ ...`, or via `first[constrFields[...]]`) is a
+  strict allow-list by abstract value (ADDENDUM 12 (8), user decisions
+  2026-11-23; ONE semantic analysis lane 90 r30 — closed over every
+  route: direct `=`/`<>` in either order, the `in` needle and every
+  haystack element, element-wise `=` against the input-txid and
+  mint-policy rows in either order, bound names, helper arguments and
+  results at any nesting depth, dispatch arms including nested dispatch
+  and helpers called from arms, and the own txid behind a bound outref,
+  a helper parameter, or `first[constrFields[...]]`): the checker
+  normalises each side (resolving every nested binding through the
+  check environment and dispatch-arm prefix chain) and classifies it —
+  `Known` bytes, `Txid` (a pure txid-source read), `LedgerRead` (a pure
+  ledger/datum/redeemer read path), `Computed` (byte/integer
+  computation, flagging whether a txid read hides inside), or `Unknown`
+  (invisible to the checker). A comparison or membership is a txid
+  comparison when either side's abstract value, or any haystack
+  element's, includes `Txid`, and then EACH side is judged by ONE
+  function whose default arm refuses: a 64-hex literal decodes to 32
+  bytes (directly, bound, as a `first` head, or as an `in` element), a
+  pure `Txid`/`LedgerRead`/`Unknown` side passes, and anything else
+  refuses located `KARD-E2823`. There is no txid-typed declared
+  constant or script parameter spelling in Karda today. Anything
   else refuses located `KARD-E2823`, including computed bytes with
   ledger leaves and computed forms of the own txid (real output: a
   short literal keeps `KARD-E2823 line 5, column 27-line 5, column 28:

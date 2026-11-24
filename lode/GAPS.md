@@ -2009,6 +2009,46 @@ diagnostics.
   0 REGRESS. Corpus dispositions unchanged: 16 KARD-SURFACE-RETIRED
   sources (15 lode/ read-only + 1 intentional fixture), no CU-* on an
   older route.
+  **Lane 90 r30 (review r27 REVISE B1-B5, 2026-11-24; closes the spelling
+  trigger for good):** the spelling-based trigger/gate
+  (`is_txid_source`, `expr_derives_from_txid`, `is_ledger_read_path`,
+  `gate_txid_candidate`) is replaced by ONE semantic analysis over the
+  normalised form (`src/karda/locked_check.ml:171-198` rule, `430`
+  lattice, `465` normaliser, `527` classifier, `598` judge,
+  `580` slot rule, arms `1105`/`1268`). `norm_txid` resolves EVERY
+  nested name through the check env and the dispatch-arm prefix chain
+  before matching, so a bound outref (`ref: sp`txOutRef`,
+  `field[ref; 0]`), a helper parameter/result cell (`$aN`), a caller
+  rebinding (`$bN`), a dispatch-arm field, or
+  `first[constrFields[sp`txOutRef]]` (field 0 of the outref Constr)
+  can no longer hide the own txid; the abstract value lattice
+  (`Known`/`Txid`/`LedgerRead`/`Computed`/`Unknown`, transferred
+  through every expression form) makes every comparison or membership
+  with either side including `Txid` a txid comparison, and the
+  ADDENDUM 12(8) strict rule is applied by ONE function whose default
+  arm refuses located KARD-E2823. B2 is closed in the same analysis:
+  the element-wise arm triggers when EITHER the row list or the scalar
+  includes `Txid`, judges the scalar strictly, and requires the row
+  list to be a ledger read. Every r22-r27 probe plus new variants
+  refuses located KARD-E2823 or decodes (64-hex) by construction.
+  B3: the installed flagship source-ingesting entries
+  (`Fc01_live`/`Fc03_live`/`Fc05_live`/`Fc01_residual`/`Fc03_residual`
+  `lower_source`, `Fc03_residual.compile_source`, `Fc05.lower_source`)
+  and `karda plan`/`audit-normalize --flagship` refuse located
+  KARD-SURFACE-RETIRED with no artifact (dead `first_span` helpers
+  deleted; lowering bodies stay unreachable). B4: the installed
+  source-truth client drops the deleted `Narrowing.compile` /
+  `Script_argument.compile` expectations and pins the seven retired
+  entries. B5: `USAGE.md`, `examples/karda/README.md`, `karda.mli`
+  describe only the shipped surface. ADDENDUM 13(5):
+  `LANE90_DUMP_ELIDABLE` is removed (release builds ignore every
+  compiler debug env var).
+  **Next class (out of scope for this round; a family-wide round
+  follows):** wrong-width comparisons on NON-txid fixed-width ledger
+  fields — e.g. a mint policy compared against `"abc"` or an empty
+  slice, or `bytes[`len(o)] = 3` / `bytes[`at(o;0)] = 300` integer
+  views of the txid — still compile (dead checks through integer or
+  non-txid byte comparisons, outside the ADDENDUM 12(8) txid wording).
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

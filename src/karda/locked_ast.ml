@@ -917,25 +917,9 @@ let elidable_names ?(drop_req = fun _ _ -> false)
      dependencies must stay bound). A dead [cur] contributes nothing. *)
   let stmts = cur :: rest in
   let live = live_names ~drop_req stmts final in
-  let show = function
-    | CBind (n, LCast { cnarrow; cctx; _ }, _) ->
-        Printf.sprintf "%s:cast(nw=%b,ctx=%s)" n cnarrow
-          (match cctx with None -> "none" | Some _ -> "some")
-    | CBind (n, LName _, _) -> n ^ ":alias"
-    | CBind (n, _, _) -> n ^ ":other"
-    | CRequire (msg, _, _, _) ->
-        "req:" ^ String.sub msg 0 (min 20 (String.length msg))
-    | CExpr _ -> "expr"
-    | CConstrDecl _ -> "decl"
-    | COn _ -> "on"
-  in
-  let dump skip =
-    if Sys.getenv_opt "LANE90_DUMP_ELIDABLE" <> None then
-      Printf.eprintf "LANE90 live=[%s] skip=[%s] binds=[%s]\n%!"
-        (String.concat "," live)
-        (String.concat "," skip)
-        (String.concat "," (List.map show stmts))
-  in
+  (* ADDENDUM 13(5) (lane 90 r30): the LANE90_DUMP_ELIDABLE debug dump
+     is removed — release builds ignore every compiler debug env var,
+     and this stderr dump had no test or tooling consumer. *)
   let is_cand = function
     | CBind (_, LCast { cnarrow = true; cctx = None; _ }, _) -> true
     | CBind (_, LName _, _) -> true
@@ -980,9 +964,7 @@ let elidable_names ?(drop_req = fun _ _ -> false)
     in
     if List.length skip' = List.length skip then skip else close skip'
   in
-  let result = close cands in
-  dump result;
-  result
+  close cands
 
 and body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
