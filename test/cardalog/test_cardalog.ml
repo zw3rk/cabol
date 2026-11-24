@@ -5343,8 +5343,11 @@ let assert_bounded_auth_example ~(label : string) (name : string) =
         (String.length artifact.uplc_text > 0);
       assert_bool (Printf.sprintf "%s: source map non-empty" label)
         (String.length artifact.source_map > 0);
-      assert_equal ~msg:(label ^ ": locked route carries no residual mode")
-        None artifact.residual_mode
+      (* Lane 94 r25: the locked lowering stamps Some Residual
+         (locked_lower.ml:1424); the retired-route None stamp goes with
+         the retired route. *)
+      assert_equal ~msg:(label ^ ": locked lowering residual stamp")
+        (Some Backend_artifacts.Residual) artifact.residual_mode
 
 (** The bounded-auth example is a locked allow-minus-deny module since
     lane 94 r25, so the default compile route produces a locked artifact
@@ -5354,6 +5357,78 @@ let test_example_bounded_auth _ =
 
 let test_example_shared_signer _ =
   assert_bounded_auth_example ~label:"example-shared-signer" "shared_signer"
+
+(** Hand-built locked spending contexts shared by the shipped-example
+    verdict cells below (mirrors the locked sc-fixture envelope: tag-0
+    ScriptContext over a 16-field TxInfo). Fully qualified: [module U]
+    is defined further below in this file. *)
+let locked_eval_constr tag fields =
+  Cabol_uplc.Uplc_ast.Constr (Z.of_int tag, fields)
+
+let locked_eval_b s = Cabol_uplc.Uplc_ast.B (Bytes.of_string s)
+
+let locked_eval_list items = Cabol_uplc.Uplc_ast.DataList items
+
+let locked_eval_txinfo signatories =
+  locked_eval_constr 0
+    [ locked_eval_list []; locked_eval_list []; locked_eval_list [];
+      Cabol_uplc.Uplc_ast.I Z.zero; Cabol_uplc.Uplc_ast.Map [];
+      locked_eval_list []; Cabol_uplc.Uplc_ast.Map [];
+      locked_eval_constr 0
+        [ locked_eval_constr 1 [ Cabol_uplc.Uplc_ast.I Z.zero ];
+          locked_eval_constr 1 [] ];
+      locked_eval_list (List.map locked_eval_b signatories);
+      Cabol_uplc.Uplc_ast.Map []; Cabol_uplc.Uplc_ast.Map [];
+      locked_eval_b "synthetic-tx"; Cabol_uplc.Uplc_ast.Map [];
+      locked_eval_list []; locked_eval_constr 1 []; locked_eval_constr 1 [] ]
+
+let locked_eval_context signatories =
+  locked_eval_constr 0
+    [ locked_eval_txinfo signatories;
+      Cabol_uplc.Uplc_ast.I Z.zero;
+      locked_eval_constr 1
+        [ locked_eval_constr 0
+            [ locked_eval_b "synthetic-outref"; Cabol_uplc.Uplc_ast.I Z.zero ];
+          locked_eval_constr 1 [] ] ]
+
+let locked_eval_arts ~label path source =
+  match Locked_lower.compile ~filename:path source with
+  | Error error ->
+      assert_failure
+        (Printf.sprintf "%s: locked compile refused: %s: %s" label
+           error.Locked_lower.code error.Locked_lower.message)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts")
+      | Some arts -> arts)
+
+(** Lane 94 r25: bounded_auth verdicts on the locked route at the same
+    strength the retired route pinned — the allow-listed unblocked key
+    (alice) accepts; the blocked key (bob) and the unlisted key
+    (mallory) reject. *)
+let test_example_bounded_auth_verdicts _ =
+  let path =
+    Filename.concat cardalog_project_root "examples/cardalog/bounded_auth.clog"
+  in
+  let source =
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () -> really_input_string ic (in_channel_length ic))
+  in
+  let pad name = name ^ String.make (28 - String.length name) '_' in
+  let alice = pad "alice" and bob = pad "bob" and mallory = pad "mallory" in
+  let arts = locked_eval_arts ~label:"example-bounded-auth" path source in
+  let evaled signatories =
+    Eval_reference.evaluate_validator_with_data arts
+      (locked_eval_context signatories)
+  in
+  assert_bool "bounded_auth eval with alice should Accept"
+    (Eval_reference.is_unit_success (evaled [ alice ]));
+  assert_bool "bounded_auth eval with blocked bob should Reject"
+    (Eval_reference.is_failure (evaled [ bob ]));
+  assert_bool "bounded_auth eval with unlisted mallory should Reject"
+    (Eval_reference.is_failure (evaled [ mallory ]))
 
 let shared_ben_pkh_hex =
   "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
@@ -8685,6 +8760,8 @@ let suite =
          (* DEF-021 — examples/cardalog/ default bounded-auth compile *)
          "DEF-021 example bounded_auth.clog (default route)"
          >:: test_example_bounded_auth;
+         "DEF-021 example bounded_auth.clog locked allow-deny verdicts"
+         >:: test_example_bounded_auth_verdicts;
          "DEF-021 example shared_signer.clog (bounded-auth compile)"
          >:: test_example_shared_signer;
          "DEF-021 example shared_signer.clog ben exact PKH binding"

@@ -878,15 +878,14 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
     pre_lock_regression_stop
 
 (* ADDENDUM 12(3)(7) (lane 94 r25): the bounded-auth typed route is
-   retired. The fixture and the shipped example refuse at the CLI with
-   the one located CLOG-SURFACE-RETIRED diagnostic and never produce an
-   artifact; the locked twin (examples/cardalog/shared_signer.clog)
-   still checks clean on the locked route at the same strength. *)
+   retired. The fixture refuses at the CLI with the one located
+   CLOG-SURFACE-RETIRED diagnostic and never produces an artifact; the
+   shipped example is rewritten to a locked module, so it checks clean
+   on the locked route alongside the locked twin
+   (examples/cardalog/shared_signer.clog) at the same strength. *)
 let test_retired_bounded_auth_refused _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
-  let retired_paths =
-    [ "test/cardalog/fixtures/lc2_bounded_auth.clog"; "examples/cardalog/bounded_auth.clog" ]
-  in
+  let retired_paths = [ "test/cardalog/fixtures/lc2_bounded_auth.clog" ] in
   List.iter
     (fun relative ->
       let path = Filename.concat project_root relative in
@@ -915,15 +914,21 @@ let test_retired_bounded_auth_refused _ =
       assert_bool (relative ^ " compile writes no artifact") (not (Sys.file_exists output));
       (try Sys.remove output with Sys_error _ -> ()))
     retired_paths;
-  let twin = Filename.concat project_root "examples/cardalog/shared_signer.clog" in
-  skip_if (not (Sys.file_exists twin)) "locked twin not present";
-  let stdout, _stderr, twin_status = run_cli [ "check"; twin ] in
-  assert_equal ~msg:"locked twin check exit" 0 twin_status;
-  assert_bool "locked twin checks on the locked route"
-    (try
-       ignore (Str.search_forward (Str.regexp_string "\"route\":\"locked-surface\"") stdout 0);
-       true
-     with Not_found -> false)
+  let twins =
+    [ "examples/cardalog/shared_signer.clog"; "examples/cardalog/bounded_auth.clog" ]
+  in
+  List.iter
+    (fun relative ->
+      let twin = Filename.concat project_root relative in
+      skip_if (not (Sys.file_exists twin)) (relative ^ " not present");
+      let stdout, _stderr, twin_status = run_cli [ "check"; twin ] in
+      assert_equal ~msg:(relative ^ " locked check exit") 0 twin_status;
+      assert_bool (relative ^ " checks on the locked route")
+        (try
+           ignore (Str.search_forward (Str.regexp_string "\"route\":\"locked-surface\"") stdout 0);
+           true
+         with Not_found -> false))
+    twins
 
 (* {6 Suite} *)
 

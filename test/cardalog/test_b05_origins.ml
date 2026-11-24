@@ -10,40 +10,46 @@ let source =
    signatories(Tx, Signers), member(Beneficiary, Signers),\n\
    validity_from(Tx, From), From >= Deadline.\n:- residual_sc.\n"
 
+(* Lane 94 r25 (ADDENDUM 12(3)(7)): RECORDED GAP — narrowing-route
+   source-map origin attribution has no locked-route twin (locked
+   modules never use the Ctx narrowing residual). The public-route
+   origin contract died with the route: pin only the located
+   CLOG-SURFACE-RETIRED refusal with no artifact. The mapping behavior
+   itself survives through the kept Surface.compile test helper
+   (ADDENDUM 15), which the CLI must not reach. See lode/GAPS.md. *)
+let contains_sub ~needle text =
+  let n = String.length needle in
+  let rec go i =
+    if i + n > String.length text then false
+    else if String.sub text i n = needle then true
+    else go (i + 1)
+  in
+  n = 0 || go 0
+
+let assert_public_retired ~label input output =
+  (match
+     Cardalog_tooling.compile_public_structured ~input_file:input
+       ~output_file:output
+   with
+  | Ok _ -> assert_failure (label ^ ": retired narrowing source compiled")
+  | Error e ->
+      let text = Cardalog_tooling.format_compile_failure e in
+      assert_bool (label ^ ": retired code")
+        (contains_sub ~needle:"CLOG-SURFACE-RETIRED" text);
+      assert_bool (label ^ ": located at 1:1")
+        (contains_sub ~needle:":1:1" text));
+  assert_bool (label ^ ": no artifact") (not (Sys.file_exists output))
+
 let test_narrowing_occurrences _ =
   let input = Filename.temp_file "b05-origins-" ".clog" in
-  Fun.protect ~finally:(fun () -> Sys.remove input) (fun () ->
-    Out_channel.with_open_bin input (fun ch -> output_string ch source);
-    let output = input ^ ".retained.uplc" in
-    let compile () =
-      match Cardalog_tooling.compile_public_structured
-        ~input_file:input ~output_file:output with
-      | Ok artifact -> artifact
-      | Error e -> assert_failure (Cardalog_tooling.format_compile_failure e)
-    in
-    let artifact = compile () in
-    assert_equal ~msg:"repeated compilation retains every byte" artifact (compile ());
-    let json = Yojson.Safe.from_string artifact.source_map in
-    assert_equal (Some (`String output))
-      (match json with `Assoc fields -> List.assoc_opt "file" fields | _ -> None);
-    let decoded = match Reader.validate_generated_text
-      ~empty_policy:Reader.Require_nonempty ~generated_text:artifact.uplc_text
-      artifact.source_map with
-      | Ok decoded -> decoded
-      | Error e -> assert_failure (Reader.error_to_string e)
-    in
-    let points = decoded.named_mappings |> List.filter_map
-      (fun (m : Reader.named_mapping) -> if m.name = "Ctx" then
-         Some (m.source, m.original_line, m.original_column) else None)
-      |> List.sort_uniq compare in
-    (* The declaration and the script use are actual Ctx tokens in the
-       original source; the tx use shares the script's decode (see the note
-       above origin_sequence). Datum, member and validity goals do not contain
-       a Ctx occurrence. *)
-    assert_equal ~msg:"declaration and script use remain distinct; tx shares the script decode"
-      ~printer:(fun xs -> String.concat "; " (List.map
-        (fun (f,l,c) -> Printf.sprintf "%s:%d:%d" f l c) xs))
-      [input,1,11; input,3,7] points)
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove input with Sys_error _ -> ());
+      (try Sys.remove (input ^ ".retained.uplc") with Sys_error _ -> ()))
+    (fun () ->
+      Out_channel.with_open_bin input (fun ch -> output_string ch source);
+      assert_public_retired ~label:"narrowing occurrences" input
+        (input ^ ".retained.uplc"))
 
 let test_no_map_compatibility _ =
   let outcome = Surface.compile source in
@@ -137,22 +143,23 @@ let origin_sequence ~filename ~output ~text ~map ~tx_point =
     (not (List.mem `Tx roles));
   roles
 
+(* Lane 94 r25: same recorded gap as test_narrowing_occurrences — the
+   R2 same-line public occurrence contract died with the narrowing
+   route; every layout pins the same located retirement refusal. *)
 let test_same_line_public _ =
   let input = Filename.temp_file "b05-r2-public-" ".clog" in
-  Fun.protect ~finally:(fun () -> Sys.remove input) (fun () ->
-    let output = input ^ ".exact.uplc" in
-    let results = List.map (fun (source, tx_point) ->
-      Out_channel.with_open_bin input (fun ch -> output_string ch source);
-      let compile () = match Cardalog_tooling.compile_public_structured
-        ~input_file:input ~output_file:output with
-        | Ok a -> a
-        | Error e -> assert_failure (Cardalog_tooling.format_compile_failure e) in
-      let a = compile () in
-      assert_equal ~msg:"public repeated compilation is byte-identical" a (compile ());
-      a.uplc_text, origin_sequence ~filename:input ~output ~text:a.uplc_text
-        ~map:a.source_map ~tx_point) layouts in
-    List.iter (assert_equal ~msg:"moving tx preserves every sibling use and UPLC"
-      (List.hd results)) (List.tl results))
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove input with Sys_error _ -> ());
+      (try Sys.remove (input ^ ".exact.uplc") with Sys_error _ -> ()))
+    (fun () ->
+      let output = input ^ ".exact.uplc" in
+      List.iter
+        (fun (layout_source, _) ->
+          Out_channel.with_open_bin input (fun ch ->
+              output_string ch layout_source);
+          assert_public_retired ~label:"same-line public" input output)
+        layouts)
 
 let test_same_line_levels _ =
   List.iter (fun optimization ->

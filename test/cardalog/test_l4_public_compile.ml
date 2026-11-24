@@ -100,22 +100,21 @@ let unsupported_source =
 let typed_syntax_source =
   "pred broken(payment_key_hash::out is semidet.\n"
 
+(* Lane 94 r25 (ADDENDUM 12(3)(7)): every older-route source retires at
+   the CLI/library boundary with the one located CLOG-SURFACE-RETIRED
+   diagnostic. Both entries must agree on that single retirement owner. *)
 let invalid_cases =
-  [ ( "typed-syntax", typed_syntax_source, "CLOG-LC2-E-PARSE",
-      Cabol_cardalog.Cardalog_tooling.Phase_parse,
-      Cabol_backend.Diagnostic.Parser, (1, 35, 1, 37) );
-    ( "checked", checked_source, "CLOG-E2812",
-      Cabol_cardalog.Cardalog_tooling.Phase_checked,
-      Cabol_backend.Diagnostic.Typing, (3, 33, 3, 39) );
-    ( "planner", planner_source, "CLOG-E2201",
-      Cabol_cardalog.Cardalog_tooling.Phase_planner,
-      Cabol_backend.Diagnostic.Domain, (3, 33, 3, 46) );
-    ( "recursion", recursion_source, "CLOG-E2815",
-      Cabol_cardalog.Cardalog_tooling.Phase_recursion,
-      Cabol_backend.Diagnostic.Domain, (4, 1, 4, 45) );
-    ( "unsupported", unsupported_source, "CLOG-LC2-E-SHAPE",
-      Cabol_cardalog.Cardalog_tooling.Phase_specialization,
-      Cabol_backend.Diagnostic.Lowering, (3, 1, 3, 29) ) ]
+  [ ("typed-syntax", typed_syntax_source); ("checked", checked_source);
+    ("planner", planner_source); ("recursion", recursion_source);
+    ("unsupported", unsupported_source) ]
+
+let retired_owner_code = "CLOG-SURFACE-RETIRED"
+
+let retired_owner_phase = Cabol_cardalog.Cardalog_tooling.Phase_parse
+
+let retired_owner_origin = Cabol_backend.Diagnostic.Parser
+
+let retired_owner_span = (1, 1, 1, 1)
 
 let syntax_span (span : Cabol_cardalog.Syntax.span) =
   ( span.start_pos.line,
@@ -126,7 +125,7 @@ let syntax_span (span : Cabol_cardalog.Syntax.span) =
 let test_library_and_cli_failures_have_one_exact_owner _ =
   with_temp_dir "native-failures" (fun root ->
       List.iteri
-        (fun index (label, source_text, code, phase, origin, span) ->
+        (fun index (label, source_text) ->
           let case_root = Filename.concat root (Printf.sprintf "%02d" index) in
           Unix.mkdir case_root 0o700;
           let input = Filename.concat case_root (label ^ ".clog") in
@@ -138,34 +137,44 @@ let test_library_and_cli_failures_have_one_exact_owner _ =
            with
           | Ok _ -> assert_failure (label ^ " direct route unexpectedly compiled")
           | Error failure ->
-              assert_equal ~msg:(label ^ " direct phase") phase failure.phase;
-              assert_equal ~msg:(label ^ " direct code") code failure.code;
+              assert_equal ~msg:(label ^ " direct phase") retired_owner_phase
+                failure.phase;
+              assert_equal ~msg:(label ^ " direct code") retired_owner_code
+                failure.code;
               assert_equal ~msg:(label ^ " direct source origin") input
                 failure.span.start_pos.filename;
-              assert_equal ~msg:(label ^ " direct exact span") span
+              assert_equal ~msg:(label ^ " direct exact span") retired_owner_span
                 (syntax_span failure.span);
+              assert_bool (label ^ " direct guidance names locked twin")
+                (contains ~needle:"examples/cardalog/shared_signer.clog"
+                   (Cabol_cardalog.Cardalog_tooling.format_compile_failure
+                      failure));
               (match
                  Cabol_cardalog.Cardalog_tooling.compile_failure_diagnostics
                    failure
                with
               | [ diagnostic ] ->
-                  assert_equal ~msg:(label ^ " diagnostic code") code
+                  assert_equal ~msg:(label ^ " diagnostic code")
+                    retired_owner_code
                     diagnostic.Cabol_backend.Diagnostic.code;
-                  assert_equal ~msg:(label ^ " diagnostic origin") origin
-                    diagnostic.origin;
+                  assert_equal ~msg:(label ^ " diagnostic origin")
+                    retired_owner_origin diagnostic.origin;
                   (match diagnostic.primary with
                   | Some loc ->
                       assert_equal ~msg:(label ^ " diagnostic source") input
                         loc.filename;
-                      let line_start, column_start, line_end, column_end = span in
+                      let line_start, column_start, line_end, column_end =
+                        retired_owner_span
+                      in
                       assert_equal
                         (line_start, column_start - 1, line_end, column_end - 1)
                         (loc.line_start, loc.col_start, loc.line_end, loc.col_end)
                   | None -> assert_failure (label ^ " diagnostic needs origin"))
               | _ -> assert_failure (label ^ " direct route needs one diagnostic")));
           let result = run_compile ~source:input output in
-          assert_closed_failure ~route:label ~expected_code:code
-            ~expected_span:span result output;
+          assert_closed_failure ~route:label
+            ~expected_code:retired_owner_code
+            ~expected_span:retired_owner_span result output;
           assert_no_publication_residue case_root)
         invalid_cases)
 
@@ -176,28 +185,39 @@ let test_library_and_cli_failures_have_one_exact_owner _ =
 let legacy_fc00_always_accept =
   "% FC00 always accept — vacuous residual (no typed stub).\nalways_accept.\n"
 
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the FC00 residual route is retired,
+    so the trailing-garbage probe moves to the locked FC01 claim route,
+    whose exact native span this file already oracles in
+    [invalid_route_expectations]. *)
 let test_residual_whitespace_probe_has_exact_native_span _ =
   with_temp_dir "residual-whitespace" (fun root ->
+      let probe_source = read (route_source "FC01/claim") ^ "\n@@@\n" in
       let input = Filename.concat root "invalid.clog" in
-      write input (legacy_fc00_always_accept ^ "\n@@@\n");
+      write input probe_source;
       let output = outputs root in
       let result = run_compile ~source:input output in
-      assert_closed_failure ~route:"FC00 residual whitespace"
-        ~expected_code:"CLOG-RESIDUAL-SC" ~expected_span:(4, 1, 4, 1) result
+      assert_closed_failure ~route:"FC01 trailing garbage"
+        ~expected_code:"CLOG-LC2-E-PARSE" ~expected_span:(25, 1, 25, 1) result
         output;
       match
         Cabol_cardalog.Cardalog_tooling.compile_public_structured
           ~input_file:input ~output_file:output.pretty
       with
-      | Ok _ -> assert_failure "invalid FC00 direct route compiled"
+      | Ok _ -> assert_failure "invalid locked FC01 direct route compiled"
       | Error failure ->
-          assert_equal Cabol_cardalog.Cardalog_tooling.Phase_parse failure.phase;
-          assert_equal "CLOG-RESIDUAL-SC" failure.code;
+          (* The public entry maps locked-lower errors to Phase_surface
+             (failure_of_locked_lower); code and exact span are unchanged. *)
+          assert_equal Cabol_cardalog.Cardalog_tooling.Phase_surface
+            failure.phase;
+          assert_equal "CLOG-LC2-E-PARSE" failure.code;
           assert_equal input failure.span.start_pos.filename;
-          assert_equal (4, 1, 4, 1) (syntax_span failure.span))
+          assert_equal (25, 1, 25, 1) (syntax_span failure.span))
 
 let invalid_route_expectations =
-  [ ("FC00/always-accept", ("CLOG-RESIDUAL-SC", (4, 1, 4, 1)));
+  [ ("FC00/always-accept", ("CLOG-SURFACE-RETIRED", (1, 1, 1, 1)));
+    (* Lane 94 r25: the residual FC00 route is retired; only this leg
+       changes owner. The locked legs keep their CLOG-LC2-E-PARSE
+       oracles below. *)
     (* Rewritten (locked-module) ports own trailing garbage at their own
        length: the probe appends "\n@@@\n" after the file's trailing
        newline, so @@@ lands on line count + 2. FC06 still ships
@@ -213,10 +233,10 @@ let invalid_route_expectations =
        lines, so the appended "@@@" mutant lexes at 19:1 (same code,
        moved span; CLI probe 2026-11-14: CLOG-LC2-E-PARSE 19:1-19:1). *)
     ("FC04/nft-mint-one-shot", ("CLOG-LC2-E-PARSE", (19, 1, 19, 1)));
-    (* R2-B1 (lane 91, r9): the shipped FC05 dispatch is restored to
-       its main text (23 lines), so the appended "@@@" mutant now lexes
-       at 25:1 (same code, moved span). *)
-    ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (25, 1, 25, 1)));
+    (* Lane 94 r25: the shipped FC05 dispatch is a locked module again
+       (70 lines, FAM-1 rewrite adopted as the Item-4 rewrite), so the
+       appended "@@@" mutant lexes at 72:1 (same code, moved span). *)
+    ("FC05/vault-claim-cancel", ("CLOG-LC2-E-PARSE", (72, 1, 72, 1)));
     (* B1 arity gates (lane 91, r7): the FC06 locked module is 70
        lines (exact-arity gates on both legs), so the appended "@@@"
        mutant lexes at 72:1 (same code, moved span; CLI probe
@@ -292,16 +312,6 @@ let frozen_fc01_ben_pkh =
            (Bytes.length bytes))
   | None -> assert_failure "frozen FC01 beneficiary hex is invalid"
 
-let compile_surface_artifact label source =
-  let outcome = Cabol_cardalog.Surface.compile ~name:label source in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some artifact -> artifact
-  | None ->
-      assert_failure
-        (label ^ ": "
-        ^ String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics))
-
 let early_fc01_claim_context =
   Cabol_kernel.Sc_fixture.to_script_context_data
     ~signatories:[ frozen_fc01_ben_pkh ] ~validity_lower:999
@@ -315,26 +325,35 @@ let early_fc01_claim_context =
          datum_beneficiary = frozen_fc01_ben_pkh
        })
 
-(** Pre-rewrite FC01 claim (m8 narrowing: spending just-datum). The shipped
-    claim.clog is a locked module since the FAM-1 rewrite; the semantic
-    mutation cells run on this byte-identical pre-rewrite program
-    (9ac9e44bf^) on the older public route until parity. *)
-let legacy_fc01_claim =
-  "% FC01 claim — m8 narrowing: spending just-datum, vesting_datum fields.\n"
-  ^ ":- plutus(v3).\n" ^ ":- context(Ctx).\n" ^ "\n"
-  ^ "script(Ctx, spending(_Ref, just(D))),\n"
-  ^ "datum(D, vesting_datum(Beneficiary, Deadline)),\n"
-  ^ "tx(Ctx, Tx),\n" ^ "signatories(Tx, Signers), member(Beneficiary, Signers),\n"
-  ^ "validity_from(Tx, From), From >= Deadline.\n"
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the m8 narrowing route is retired,
+    so both halves of the semantic-mutation cell move to the locked FC01
+    claim (FAM-1 rewrite of the narrowing source): the CLI pair compiles
+    the locked module, and the eval pair lowers through [Locked_lower]
+    with accept/reject verdicts on the same early context. *)
+let locked_fc01_claim_path =
+  Filename.concat project_root
+    "examples/family/contracts/FC01-vesting/cardalog/claim.clog"
+
+let locked_artifact label root src =
+  let input = Filename.concat root (label ^ ".clog") in
+  write input src;
+  match Cabol_cardalog.Locked_lower.compile ~filename:input src with
+  | Error error ->
+      assert_failure (label ^ ": " ^ error.code ^ ": " ^ error.message)
+  | Ok lowered -> (
+      match
+        lowered.Cabol_cardalog.Locked_lower.outcome
+          .Cabol_backend.Compile.artifacts
+      with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": no artifacts"))
 
 let test_semantic_mutation_changes_public_artifact _ =
   with_temp_dir "mutation" (fun root ->
-      let original = legacy_fc01_claim in
+      let original = read locked_fc01_claim_path in
       let mutated =
-        original
-        |> replace_once ~needle:"From >= Deadline" ~replacement:"From >= 0"
-        |> replace_once ~needle:"vesting_datum(Beneficiary, Deadline)"
-             ~replacement:"vesting_datum(Beneficiary, _)"
+        replace_once ~needle:"From >= Deadline" ~replacement:"From >= 0"
+          original
       in
       let baseline = compile_text root "baseline" original
       and changed = compile_text root "changed" mutated in
@@ -342,8 +361,8 @@ let test_semantic_mutation_changes_public_artifact _ =
         (read baseline.pretty <> read changed.pretty);
       assert_bool "semantic mutation changes fingerprint"
         (read baseline.fingerprint <> read changed.fingerprint);
-      let original_arts = compile_surface_artifact "fc01-claim-original" original
-      and mutated_arts = compile_surface_artifact "fc01-claim-mutant" mutated in
+      let original_arts = locked_artifact "fc01-claim-original" root original
+      and mutated_arts = locked_artifact "fc01-claim-mutant" root mutated in
       let original_outcome =
         Cabol_backend.Eval_reference.evaluate_validator_with_data original_arts
           early_fc01_claim_context
@@ -409,10 +428,15 @@ let assert_same_compiled_artifact label first second =
   assert_equal ~msg:(label ^ " fingerprint") (read first.fingerprint)
     (read second.fingerprint)
 
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the retired typed fixture becomes
+    the locked [bounded_auth.clog] twin. The exported entry
+    [authorized_now/1] must NOT be renamed (it is the [:- module] /
+    [:- export_validator] entry); the allow/deny predicates are renamed at
+    all 7 [allow_member] and 5 [blocked_member] sites. *)
 let test_predicate_name_and_irrelevant_fact_invariance _ =
   with_temp_dir "semantic-invariance" (fun root ->
       let original = read (Filename.concat project_root
-        "test/cardalog/fixtures/lc2_bounded_auth.clog") in
+        "examples/cardalog/bounded_auth.clog") in
       let renamed =
         original
         |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
@@ -420,25 +444,78 @@ let test_predicate_name_and_irrelevant_fact_invariance _ =
         |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
         |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
         |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
+        |> replace_once ~needle:"allow_member" ~replacement:"roster_member"
         |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
         |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
         |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
-        |> replace_once ~needle:"authorized_now" ~replacement:"approved_now"
-        |> replace_once ~needle:"authorized_now" ~replacement:"approved_now"
+        |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
+        |> replace_once ~needle:"blocked_member" ~replacement:"excluded_member"
       in
       let irrelevant =
         replace_once
-          ~needle:"blocked_member(\"626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\")."
-          ~replacement:"blocked_member(\"626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\nblocked_member(\"6f757473696465725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\")."
+          ~needle:"blocked_member(pkh('626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f'))."
+          ~replacement:"blocked_member(pkh('626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).\nblocked_member(pkh('6f757473696465725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f'))."
           original
       in
       let baseline = compile_text root "baseline" original
       and renamed_output = compile_text root "renamed" renamed
-      and irrelevant_output = compile_text root "irrelevant" irrelevant in
+      (* The irrelevant variant must still compile clean on the CLI
+         (exit 0 + coherent outputs, asserted by compile_text); only its
+         artifact bytes differ, which the verdict pins below cover. *)
+      and _irrelevant_output = compile_text root "irrelevant" irrelevant in
       assert_same_compiled_artifact "predicate-name invariant" baseline
         renamed_output;
-      assert_same_compiled_artifact "irrelevant-fact invariant" baseline
-        irrelevant_output)
+      (* Lane 94 r25: the locked route embeds every fact in the lowered
+         program, so an added fact changes the artifact bytes (the retired
+         route dropped unused facts). The invariant that survives — and
+         the one the policy needs — is verdict invariance: the
+         irrelevant fact changes no accept/reject verdict. *)
+      let ba_key label hex =
+        match Cabol_backend.Residual_line_dsl.decode_hex hex with
+        | Some bytes when Bytes.length bytes = 28 -> Bytes.to_string bytes
+        | _ -> assert_failure (label ^ " is not a 28-byte key")
+      in
+      let alice = ba_key "alice" "616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
+      and bob = ba_key "bob" "626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
+      and mallory = ba_key "mallory" "6d616c6c6f72795f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f" in
+      let context signatories =
+        Cabol_kernel.Sc_fixture.to_script_context_data ~signatories
+          (Cabol_kernel.Sc_fixture.Spending
+             { tx_id = String.make 32 't'; out_index = 0; redeemer_int = 0;
+               deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+               datum_beneficiary = alice })
+      in
+      let baseline_arts = locked_artifact "baseline-eval" root original
+      and irrelevant_arts = locked_artifact "irrelevant-eval" root irrelevant in
+      List.iter
+        (fun (label, signatories, accepts) ->
+          let context = context signatories in
+          let baseline_outcome =
+            Cabol_backend.Eval_reference.evaluate_validator_with_data
+              baseline_arts context
+          and irrelevant_outcome =
+            Cabol_backend.Eval_reference.evaluate_validator_with_data
+              irrelevant_arts context
+          in
+          if accepts then (
+            assert_bool
+              (label ^ ": baseline accepts")
+              (Cabol_backend.Eval_reference.is_unit_success baseline_outcome);
+            assert_bool
+              (label ^ ": irrelevant fact preserves accept")
+              (Cabol_backend.Eval_reference.is_unit_success irrelevant_outcome))
+          else (
+            assert_bool
+              (label ^ ": baseline rejects")
+              (Cabol_backend.Eval_reference.is_failure baseline_outcome);
+            assert_bool
+              (label ^ ": irrelevant fact preserves reject")
+              (Cabol_backend.Eval_reference.is_failure irrelevant_outcome)))
+        [ ("alice allow-listed unblocked", [ alice ], true);
+          ("bob blocked", [ bob ], false);
+          ("mallory unlisted", [ mallory ], false) ])
 
 let suite =
   "cardalog-public-compile-profile"
