@@ -20,6 +20,7 @@
 - mechanical state: parsed-clean (controller re-gate 2026-09-30; re-baselined 2026-11-13 for the locked-surface rewrite — see r2 capability-6 provenance below)
 - diagnostic: name: Fluidswaps | params: [ctx] | body: [case]
 - compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_starts_after, enrolled rewrite vs verbatim original on Claim/Cancel redeemers across the closed/open battery, default and -O1) all agree
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-057.json on the pinned original: 7/7 subset rows match at default and -O1 (1 accept + 6 rejects; Cancel path with strict deadline fence, sig/purpose/datum rejections, Claim narrowing row). Disclosed differences, outside the battery: Claim path fail-closed as instantiated, open-bound one-tick corner (controller ruling LD-A3, ledger builds closed bounds only) (header + LIMITATIONS.md).
 
 - controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in

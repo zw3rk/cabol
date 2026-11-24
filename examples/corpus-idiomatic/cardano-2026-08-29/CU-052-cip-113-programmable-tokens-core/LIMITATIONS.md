@@ -19,6 +19,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Constructor tags for MintingRegistryProof were taken from the type declaration order at lib/types.ak:115-118 (RefInput = Constr 0, OutputIndex = Constr 1), not the validator's match order (issuance_mint.ak:87-126 lists OutputIndex first) — grounded by reading types.ak, but never parser-checked: the ask forbids running parsers/compilers, so the controller verifies. Whether EVALUATE MATCHING type-checks the PROOF-INDEX bind against PIC S9(18) COMP-5 on the pre-lock route is unverified. Reject-all follows CBL-28(b) and the accepted CU-051 sibling precedent; no leg was made fail-open because every source leg rejects on failure. Net acceptance relation: the artifact accepts nothing — strictly stronger than the source.
 
 ## pascard
+- Lane l88 r27 (batch C4, verified centrally):
+- RECORDED GAP: this unit ships no artifact. Both issuance arms demand an unsatisfiable zero-key signature: the unit rejects every source-shaped input (CU-052.prefail.json logs the two accept-mismatches). OutputIndex/RefInput registry proofs, delegate cover and no_escape custody are inexpressible (PAS-11/12/13).
+- Honest guard: per-arm require(RegistryNodeOutputAndCustodyValid(ctx.TxInfo)) (OutputIndex) and require(RegistryNodeDelegateCoverValid(ctx.TxInfo)) (RefInput), naming issuance_mint.ak:88-155.
+- Measured refusal: proposed-CU-052.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 122:15; no artifact is written. See CU-052.verification.md for commands, exits and the runner logs.
+- Batteries: CU-052.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-052.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
 - minting_logic_invoked withdrawal-scan leg dropped — no withdrawal vocabulary or collection iteration on the surface (PAS-15(6)/(7); PAS-11 forbids invented accessors); the arm carrying it fails closed via the unsatisfiable nobody signature (PAS-19(b)).
 - OutputIndex proof leg dropped: registry-node lookup at outputs[index] (list.at + expect Some, PAS-15(8)) and verify_registry_node (has_nft_strict + inline RegistryNode datum key==own_policy, PAS-15(12)/(8)) unspellable.

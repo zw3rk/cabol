@@ -21,6 +21,7 @@
 - diagnostic: name: ProjectedNftWhirlpool | params: [Context] | body: [require; require; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-050-projected-nft-whirlpool: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-050.json on the pinned original: 7/7 subset rows match at default and -O1 (2 accepts + 5 rejects; PKH-owner Unlock path with inclusive time fence, sig and datum rejections). Disclosed differences, outside the battery: Locked arm, NFT/Receipt owner modes and mint leg unrendered (header + LIMITATIONS.md).
 
 ## adabasic
 

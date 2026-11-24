@@ -19,6 +19,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) REWARDING-INFO TAG 2: ScriptInfo position 2 (Rewarding) follows the Plutus V3/Aiken ledger encoding and the attested TAG 0 (Minting, CU-051) / TAG 1 (Spending, LOCK) siblings, but TAG 2 itself is a first use on this surface — reviewer should confirm. 2) Credential arm order (PubKey Constr 0 / Script Constr 1) rests on CU-117's accepted banner reading, not a primary encoding source. 3) The RegisterCredential tag inside Aiken's Certificate sum type was NOT verifiable at the pin (stdlib not mirrored in the corpus) — one reason publish is dropped, not guessed. 4) Dependency pin cited as corpus mirror dir 217b5917228b + aiken.lock etag 5b972db4…; the full dependency commit hash was not derivable from the mirror. 5) Per the work order this lane ran NO parser/build — layout checks were awk/grep text inspections only; artifact is accepted-pending-route per A6 and the controller verifies.
 
 ## pascard
+- Lane l88 r27 (batch C4, verified centrally):
+- RECORDED GAP: this unit ships no artifact. The body accepts every spending-shaped input (the source has no spend arm: else fail) and rejects every gov-shaped input by construction (SpendingScript cast): CU-060.prefail.json logs mismatches in both directions. Wormhole signature verification and reference-input state reads are inexpressible.
+- Honest guard: require(PythPriceUpdatesVerified(ctx.TxInfo)), naming the withdraw publish/verify rule (pyth_price.ak withdraw).
+- Measured refusal: proposed-CU-060.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 139:11; no artifact is written. See CU-060.verification.md for commands, exits and the runner logs.
+- Batteries: CU-060.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-060.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
 - Certifying purpose unspellable (PAS-15(13)): publish leg (:17-20) reduced to header disclosure, no purpose clause written.
 - Rewarding purpose unspellable (PAS-15(13)): withdraw leg (:22-40) has no surface route; relation stated branch-wise.

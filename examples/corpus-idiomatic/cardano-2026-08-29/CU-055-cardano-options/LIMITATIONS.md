@@ -23,6 +23,11 @@ Lane uncertainties for the reviewer: Subject selection: the row pins one file co
 
 
 ## pascard
+- Lane l88 r27 (batch C4, verified centrally):
+- RECORDED GAP: this unit ships no artifact. All five options arms accept unconditionally: each accepts source-rejected transactions missing beacon co-execution (CU-055.prefail.json logs three mismatches). Datum-variant checks and beacon redeemer bindings are inexpressible.
+- Honest guard: per-arm require(OptionsProposalBeaconValid / OptionsPurchaseBeaconValid / OptionsExecuteBeaconValid / OptionsExpiryBeaconValid / AddressObserverPresent (ctx.TxInfo)), naming the beacon-script co-execution each arm demands (cardano-options.ak:61-219).
+- Measured refusal: proposed-CU-055.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 156:15; no artifact is written. See CU-055.verification.md for commands, exits and the runner logs.
+- Batteries: CU-055.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-055.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
 - Row subject: only options_script (spending) rendered; active_beacon_script (minting), proposal_beacon_script (minting/staking), address_observer_script (staking/Publish) are disclosed dropped subjects (I-6 one-artifact law; PAS-01; PAS-15(13)).
 - All five redeemer branches are recorded fail-open accepts; net acceptance relation vs source options_script: strictly weaker on every path (stated in header, PAS-19).

@@ -97,6 +97,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all three multisig arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); m-of-n threshold evaluation over signatories inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(MultisigSignThresholdMet / MultisigUpdateThresholdMet / MultisigRemoveThresholdMet) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-061.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-061.json (refusal) + CU-061.prefail.json (conversion evidence).
 *)
 program AikenUpgradableMultisig;
 uses PlutusV3;
@@ -111,10 +117,6 @@ type
     spending_limit: Integer;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
-
 var
   Spend: PlutusV3.SpendingScript;
   D: MultisigDatum;
@@ -126,13 +128,13 @@ begin
     Spend.Datum as MultisigDatum;
   case ctx.Redeemer of
     constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(MultisigSignThresholdMet(ctx.TxInfo, D.min_signatures));
       accept;
     constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(MultisigUpdateThresholdMet(ctx.TxInfo, D.min_signatures));
       accept;
     constr 2:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(MultisigRemoveThresholdMet(ctx.TxInfo, D.min_signatures));
       accept;
   end;
 end.

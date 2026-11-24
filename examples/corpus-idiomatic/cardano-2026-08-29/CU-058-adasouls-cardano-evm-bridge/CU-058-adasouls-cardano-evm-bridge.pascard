@@ -57,6 +57,12 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-058-adasouls-cardano-evm-bridge
     (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): the owner-signature leg is satisfiable but the arm also demands an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); the redeemer-carried owner-hash equality is inexpressible (PAS-13). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(BridgeRedeemerOwnerBinding) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-058.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-058.json (refusal) + CU-058.prefail.json (conversion evidence).
 *)
 program AdasoulsCardanoEvmBridge;
 uses PlutusV3;
@@ -67,10 +73,6 @@ type
   BridgeDatum = record
     owner: PaymentKeyHash;
   end;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   SpendScript: PlutusV3.SpendingScript;
@@ -84,6 +86,6 @@ begin
     SpendScript.Datum as BridgeDatum;
 
   require(SignedBy(ctx.TxInfo, D.owner));
-  require(SignedBy(ctx.TxInfo, nobody));
+  require(BridgeRedeemerOwnerBinding(ctx.TxInfo));
   accept
 end.

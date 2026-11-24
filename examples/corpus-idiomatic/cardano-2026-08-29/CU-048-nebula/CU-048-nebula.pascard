@@ -103,6 +103,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): Sell accepts unconditionally and Buy drops the fee-trail/private-listing/protocol conjuncts (fail-open on guarded paths). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(NebulaTradeSettlementComplete) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'NebulaTradeSettlementComplete' (measured line:col recorded
+   in CU-048.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-048.json (refusal) + CU-048.prefail.json (conversion evidence).
 *)
 program Nebula;
 uses PlutusV3;
@@ -126,9 +132,11 @@ begin
     Spend.Datum as TradeDatum;
   case ctx.Redeemer of
     constr 0:
+      require(NebulaTradeSettlementComplete(ctx.TxInfo));
       accept;
     constr 1:
       require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.requested_lovelace));
+      require(NebulaTradeSettlementComplete(ctx.TxInfo));
       accept;
     constr 2:
       require(SignedBy(ctx.TxInfo, D.owner));

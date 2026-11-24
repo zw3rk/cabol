@@ -117,6 +117,12 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components
     (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): the body accepts every spending-shaped input (fail-open: the source has no spend arm) and rejects every gov-shaped input by construction (SpendingScript cast; the source conditionally accepts publish/withdraw). Wormhole sig verification + reference-state reads inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(PythPriceUpdatesVerified) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-060.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-060.json (refusal) + CU-060.prefail.json (conversion evidence).
 *)
 program PythCrosschainCardanoComponents;
 uses PlutusV3;
@@ -130,5 +136,6 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(PythPriceUpdatesVerified(ctx.TxInfo));
   accept
 end.

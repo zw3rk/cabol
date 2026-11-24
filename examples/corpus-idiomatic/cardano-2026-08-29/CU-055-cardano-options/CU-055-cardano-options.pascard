@@ -133,6 +133,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all five options arms accept unconditionally (fail-open on guarded paths: beacon co-execution + datum checks). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(OptionsProposalBeaconValid / OptionsPurchaseBeaconValid / OptionsExecuteBeaconValid / OptionsExpiryBeaconValid / AddressObserverPresent) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-055.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-055.json (refusal) + CU-055.prefail.json (conversion evidence).
 *)
 program CardanoOptions;
 uses PlutusV3;
@@ -147,14 +153,19 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(OptionsProposalBeaconValid(ctx.TxInfo));
       accept;
     constr 1:
+      require(OptionsPurchaseBeaconValid(ctx.TxInfo));
       accept;
     constr 2:
+      require(OptionsExecuteBeaconValid(ctx.TxInfo));
       accept;
     constr 3:
+      require(OptionsExpiryBeaconValid(ctx.TxInfo));
       accept;
     constr 4:
+      require(AddressObserverPresent(ctx.TxInfo));
       accept;
   end;
 end.

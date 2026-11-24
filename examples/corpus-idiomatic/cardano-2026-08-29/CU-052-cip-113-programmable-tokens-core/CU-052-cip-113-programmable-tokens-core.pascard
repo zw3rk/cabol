@@ -99,15 +99,17 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): both issuance arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); registry-node proof + PLB custody inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(RegistryNodeOutputAndCustodyValid / RegistryNodeDelegateCoverValid) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'RegistryNodeOutputAndCustodyValid / RegistryNodeDelegateCoverValid' (measured line:col recorded
+   in CU-052.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-052.json (refusal) + CU-052.prefail.json (conversion evidence).
 *)
 program Cip113ProgrammableTokensCore;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Mint: PlutusV3.MintingScript;
@@ -117,10 +119,10 @@ begin
     ctx.ScriptInfo as PlutusV3.MintingScript;
   case ctx.Redeemer of
     constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(RegistryNodeOutputAndCustodyValid(ctx.TxInfo));
       accept;
     constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(RegistryNodeDelegateCoverValid(ctx.TxInfo));
       accept;
   end;
 end.
