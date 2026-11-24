@@ -50,5 +50,6 @@
  ],
  "claim": "PARTIAL",
  "reason": "Withdraw leg exact; Guess dead as instantiated + datum carrier required though source ignores datum",
- "disclosure": "PARTIAL subset: Withdraw scenarios only; Guess never accepts as instantiated (placeholder secret) and the datum carrier is required though the source ignores the datum; see unit header + LIMITATIONS.md pascard section"
+ "disclosure": "PARTIAL subset: Withdraw scenarios only; Guess never accepts as instantiated (placeholder secret) and the datum carrier is required though the source ignores the datum; see unit header + LIMITATIONS.md pascard section",
+ "superseded_by": "r31-batteries/CU-021.json (lane 88 r31 review-r30 B1: rebuilt with expiration+owner as PAS-26 typed script parameters and every row in the original wire shape (datum unread); this r27 battery covered the relocated-datum artifact shape only)"
 }

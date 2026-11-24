@@ -16,22 +16,25 @@
     expiration, and owner as validator parameters (each instance its
     own script hash; the source keeps the hash out of the datum so the
     secret never appears on-chain pre-reveal, htlc.ak:8-10).
-    expiration and owner relocate to the datum record (standard
-    instance/trust-model change: output-datum configuration instead of
-    script configuration). secret cannot relocate without defeating
-    that stated trust model, so it takes the sanctioned 56-zero
-    typed-const placeholder route (CU-019): the const below is an
+    expiration and owner are typed script parameters (PAS-26
+    `params ... expiration: Integer; owner: PaymentKeyHash`, valued per
+    instance from the deployment sidecar): the Withdraw leg reads them
+    as script configuration, exactly like the source instance, and the
+    source's unused Option<Data> datum stays unread — so every datum
+    shape the source accepts (unit datum, no datum) is accepted here too
+    (lane l88 r31, review r30 B1; the retired r27 form relocated them
+    into the datum and rejected every source-shaped transaction —
+    superseded). secret cannot be a script parameter without defeating
+    that stated trust model, and it has no live form here anyway: the
+    Sha256 digest slot admits a 64-hex digest literal, a Bytes datum
+    field or a PaymentKeyHash script parameter, while the source secret
+    is a sha2_256 digest (32 bytes) — so secret takes the sanctioned
+    56-zero typed-const placeholder route (CU-019): the const below is an
     instantiation placeholder, NOT a source value (the source contains
-    no secret literal). The placeholder is typed PaymentKeyHash, the
-    only evidenced hash-constant type on this surface (28 bytes), while
-    the source secret is a sha2_256 digest (32 bytes) — no
-    ByteArray/digest const type exists on this surface (recorded
-    capability gap), so a real secret cannot be instantiated here and
-    the Guess leg accepts nothing as instantiated (fail-closed). The
-    GUESS answer payload is carried implicitly by the Redeemer.Sha256
-    predicate (FC06 idiom; no constructor-payload binding on this
-    surface). The source's unused Option<Data> datum becomes this
-    datum record's carrier role. The Aiken else(_) { fail }, which
+    no secret literal), and the Guess leg accepts nothing as instantiated
+    (fail-closed). The GUESS answer payload is carried implicitly by the
+    Redeemer.Sha256 predicate (FC06 idiom; no constructor-payload binding
+    on this surface). The Aiken else(_) { fail }, which
     rejects every non-spend purpose, is the purpose spending pinning
     of this artifact. The cocktail/vodka helper imports are library
     plumbing, not policy; valid_before is imported and unused; the
@@ -58,39 +61,35 @@
     Sha256 Guess leg (dead as instantiated, fail-closed), and the
     Withdraw StartsAfter + SignedBy legs over the SpendingScript-cast
     datum. The datum expiration stays typed Integer (capability 7
-    makes Integer datum fields readable); verdicts preserved. *)
+    makes Integer datum fields readable); verdicts preserved.
+    lane l88 r31 (2026-11-25): expiration and owner are the typed script
+    parameters they are (review r30 B1); the datum stays unread, so every
+    source datum shape verifies. r31 battery r31-batteries/CU-021.json
+    rebuilds every row in the original's wire shape (pinned pluc, default
+    and -O1). *)
 
 program CardanoFoundationTemplateHtlc;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; expiration: Integer; owner: PaymentKeyHash;
 
 const
   secret: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
-type
-  HtlcDatum = record
-    expiration: Integer;
-    owner: PaymentKeyHash;
-  end;
-
 var
   Spend: PlutusV3.SpendingScript;
-  Htlc: HtlcDatum;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  Htlc :=
-    Spend.Datum as HtlcDatum;
 
   case ctx.Redeemer of
     constr 0:
       require(Sha256(ctx.TxInfo, secret));
       accept;
     constr 1:
-      require(StartsAfter(ctx.TxInfo.Validity, Htlc.expiration));
-      require(SignedBy(ctx.TxInfo, Htlc.owner));
+      require(StartsAfter(ctx.TxInfo.Validity, expiration));
+      require(SignedBy(ctx.TxInfo, owner));
       accept;
   end;
 end.

@@ -39,9 +39,10 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (re-baselined 2026-11-14 for the locked-surface rewrite — see r2 capability-7 provenance below)
-- diagnostic: name: CardanoFoundationTemplateHtlc | params: [ctx] | body: [case]
+- diagnostic: name: CardanoFoundationTemplateHtlc | params: [ctx, expiration, owner] | body: [case]
 - compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_int_datum, enrolled rewrite vs verbatim original on Guess/Withdraw redeemers across the closed/open battery, default and -O1) all agree
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-021.json verifies the Withdraw subset on the fetched pinned original (htlc.ak:25-37): 6/6 rows match at default and -O1 (1 accept + 5 rejects; strict after-expiry fence incl. boundary tick, owner gate, dead-Guess and purpose rejections). Disclosed differences, outside the battery: Guess arm dead as instantiated (placeholder secret), datum carrier required though the source ignores it (header + LIMITATIONS.md).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-021.json verifies the Withdraw subset on the fetched pinned original (htlc.ak:25-37): 6/6 rows match at default and -O1 (1 accept + 5 rejects; strict after-expiry fence incl. boundary tick, owner gate, dead-Guess and purpose rejections). Disclosed differences, outside the battery: Guess arm dead as instantiated (placeholder secret), datum carrier required though the source ignores it (header + LIMITATIONS.md). SUPERSEDED by the r31 rebuild below (relocated-datum artifact shape).
+- lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B1): r31 battery r31-batteries/CU-021.json verifies 14/14 rows at default and -O1 (4 accepts + 10 rejects), every row built in the original's wire shape (datum Constr 0 [] or no datum — the datum stays unread, like the source) with instance expiration 1000 and owner from the deployment sidecar (r31-batteries/CU-021.params.json). Disclosure: Withdraw leg exact; Guess leg dead as instantiated (32-byte secret has no live form; row reject-guess-correct-disclosed). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## R4-P2 R4P2K provenance
 
