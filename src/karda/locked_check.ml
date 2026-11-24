@@ -794,7 +794,7 @@ let gate_width_pair ~env ~(prefix : checked_stmt list ref) ~span
 let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
     ((l : lexpr * ty)) ((r : lexpr * ty)) : unit =
   let width_of_len_side (e, _) =
-    match e with
+    match norm_txid ~env ~prefix [] e with
     | LByteLen s -> ledger_field_width_of ~env ~prefix (s, TBytes)
     | _ -> None
   in
