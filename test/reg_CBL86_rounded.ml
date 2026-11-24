@@ -784,7 +784,6 @@ let size_mixed_overflow _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "97")
 
-(* Oracle: ROUNDED inside IF: 7/2 -> 4. *)
 (* Oracle: an exact-zero dynamic divisor with the clause runs the ON
    body (the classic guard on the truncated divisor value 0 fires, and
    the exact-zero guard routes to the same ON body); N keeps 0. *)
