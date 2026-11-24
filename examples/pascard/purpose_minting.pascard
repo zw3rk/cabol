@@ -1,0 +1,13 @@
+# purpose_minting.pascard — locked-surface minting gate (Plutus V3 Minting purpose).
+program MintGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mnt: PlutusV3.MintingScript;
+begin
+  Mnt :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.

@@ -1,0 +1,12 @@
+# purpose_certifying.pascard — locked-surface certifying gate (Plutus V3 Certifying purpose).
+program GovCert;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.CertifyingScript;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  accept
+end.
