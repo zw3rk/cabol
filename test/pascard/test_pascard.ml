@@ -812,6 +812,36 @@ let is_canonical_v2_example path =
       true
   | _ -> false
 
+(* Lane 88 r25 (ADDENDUM 12(4) release evidence): the purposeful
+   evidence programs under examples/pascard/. They are locked surface
+   (not canonical v2), but the same corpus laws apply to them. *)
+let is_purpose_evidence_example path =
+  match Filename.basename path with
+  | "purpose_minting.pascard" | "purpose_rewarding.pascard"
+  | "purpose_certifying.pascard" | "purpose_voting.pascard"
+  | "purpose_proposing.pascard" ->
+      true
+  | _ -> false
+
+(* Lane 88 r25: the tracked R1 always-accept program (ADDENDUM 13(6)).
+   It is neither canonical v2 nor locked-with-uses by design; its law is
+   artifacts + exactly one PASC-W001 warning and no error. *)
+let is_r1_evidence_example path =
+  String.equal (Filename.basename path) "always_accept.pascard"
+
+let assert_r1_evidence_ok ~label (out : Compile.compile_outcome) =
+  assert_artifacts_ok ~label out;
+  let warns =
+    List.filter
+      (fun (d : Diagnostic.t) ->
+        String.equal d.Diagnostic.code "PASC-W001"
+        && d.Diagnostic.severity = Diagnostic.Warning)
+      out.diagnostics
+  in
+  assert_equal ~printer:string_of_int
+    ~msg:(label ^ ": exactly one PASC-W001 warning")
+    1 (List.length warns)
+
 (** Compile an example program; SC residual files get accept-fixture inject. *)
 let compile_example_program path (p : Pascard.Ast.program) =
   if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
@@ -4843,9 +4873,17 @@ let test_menhir_only_examples_and_fixtures _ =
   List.iter
     (fun path ->
       assert_bool ("product example is canonical v2: " ^ path)
-        (is_canonical_v2_example path);
+        (is_canonical_v2_example path
+        || is_purpose_evidence_example path
+        || is_r1_evidence_example path);
       let src = In_channel.with_open_text path In_channel.input_all in
-      if has_uses_line src then
+      if is_r1_evidence_example path then
+        (* R1 always-accept (ADDENDUM 13(6)): no uses line by design;
+           artifacts plus the single PASC-W001 warning. *)
+        assert_r1_evidence_ok
+          ~label:("r1 example " ^ Filename.basename path)
+          (Pascard.compile_file path)
+      else if has_uses_line src then
         (* Locked-surface rewrite (b1): the Menhir route refuses locked
            shapes, so parseability is established through the route-aware
            compile entry, which parses on the locked route. *)
@@ -5741,9 +5779,39 @@ let test_cli_compile_all_examples _ =
         in
         assert_equal ~printer:string_of_int
           ~msg:("pascard compile locked vault " ^ path) 0 status
+      else if is_r1_evidence_example path then (
+        (* R1 always-accept: exit 0 with the single PASC-W001 warning on
+           stderr and a written artifact (ADDENDUM 13(6)). *)
+        let log_path = Filename.temp_file "r1_cli" ".log" in
+        let uplc_path = Filename.temp_file "r1_cli" ".uplc" in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        let status =
+          Sys.command
+            (Printf.sprintf "%s compile %s -o %s >%s 2>&1"
+               (Filename.quote pascard_exe) (Filename.quote path)
+               (Filename.quote uplc_path) (Filename.quote log_path))
+        in
+        let log =
+          In_channel.with_open_text log_path In_channel.input_all
+        in
+        (try Sys.remove log_path with Sys_error _ -> ());
+        let artifact_ok = Sys.file_exists uplc_path in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        assert_equal ~printer:string_of_int
+          ~msg:("pascard compile r1 " ^ path) 0 status;
+        assert_bool ("pascard compile r1 warns PASC-W001 " ^ path ^ ": " ^ log)
+          (let needle = "PASC-W001" in
+           let n = String.length needle and m = String.length log in
+           let rec go i =
+             if i + n > m then false
+             else if String.sub log i n = needle then true
+             else go (i + 1)
+           in
+           go 0);
+        assert_bool ("pascard compile r1 writes artifact " ^ path) artifact_ok)
       else (
         assert_bool ("CLI example is canonical v2: " ^ path)
-          (is_canonical_v2_example path);
+          (is_canonical_v2_example path || is_purpose_evidence_example path);
         let status =
           Sys.command
             (Printf.sprintf "%s compile %s >/dev/null 2>&1"
@@ -5800,9 +5868,13 @@ let test_compile_program_all_examples _ =
         assert_artifacts_ok
           ~label:("examples locked-vault " ^ Filename.basename path)
           (Pascard.compile_file path)
+      else if is_r1_evidence_example path then
+        assert_r1_evidence_ok
+          ~label:("examples r1 " ^ Filename.basename path)
+          (Pascard.compile_file path)
       else (
         assert_bool ("product example is canonical v2: " ^ path)
-          (is_canonical_v2_example path);
+          (is_canonical_v2_example path || is_purpose_evidence_example path);
         assert_artifacts_ok
           ~label:("examples canonical-v2 " ^ Filename.basename path)
           (Pascard.compile_file path)))
