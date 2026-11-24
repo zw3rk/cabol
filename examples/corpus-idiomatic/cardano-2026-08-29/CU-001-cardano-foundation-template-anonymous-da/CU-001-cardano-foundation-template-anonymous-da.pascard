@@ -38,8 +38,22 @@
     all. This is a recorded deviation, not a silence (PAS-19). The FC04
     mint-shaped approximation MintsExactlyOne is evidenced only under the
     minting purpose and would render the other leg under the wrong purpose,
-    so it is not reused here. The purpose clause pins spending, playing the
-    role the source else(_) { fail } plays for every other purpose.
+    so it is not reused here. RECORDED GAP (lane 88 r27): the unit ships
+    no artifact. The r22 form kept the spending shell with a bare accept,
+    which is fail-OPEN: a reveal with no marker UTxO, or with no
+    preimage-knowing signatory, is accepted by the artifact and rejected
+    by the source (value-proven on source-shaped data at default and -O1,
+    r27 battery CU-001.prefail). The guard cannot be restored on the
+    locked surface, so the unit refuses instead of shipping the fail-open:
+    the honest reveal guard below spells the source's blake2b preimage
+    check, but blake2b has no surface predicate, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written (the
+    committed-id operand is unwritable — no input-value accessor exists —
+    so the redeemer stands in as a shape placeholder; the refusal is the
+    unknown predicate itself, independent of the operands). The purpose
+    clause pins spending, playing the role the source else(_) { fail }
+    plays for every other purpose.
 
     unit-id: CU-001-cardano-foundation-template-anonymous-da
     corpus-row: CC-0001
@@ -70,6 +84,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(Blake2bOf(ctx.TxInfo, ctx.Redeemer, ctx.Redeemer));
   accept
 end.
