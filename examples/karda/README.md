@@ -7,11 +7,9 @@ purpose combinator, and a `PlutusV3.exportValidator` entry. Every other
 route — narrowing, constr-case, script-argument, vector, canonical — is
 retired (lane 90 r19; the switch itself is deleted in lane 90 r26, so
 retirement is unconditional: no env var, flag, or test hook can re-enable
-an older route; lane 90 r30 also retires the installed flagship entries —
-`Fc01_live` / `Fc03_live` / `Fc05_live` / `Fc01_residual` /
-`Fc03_residual` / `Fc05_residual` source ingestion and `karda plan` /
-`audit-normalize --flagship`, which refuse the same way with no
-artifact): a retired source refuses with the located
+an older route; lane 90 r30 also retires the installed flagship entries and
+the `karda plan` / `audit-normalize --flagship` overlay, which refuse the
+same way with no artifact): a retired source refuses with the located
 `KARD-SURFACE-RETIRED` diagnostic naming the retired shape and the locked
 rewrite direction, and no artifact is written. For example, a narrowing
 source fails as:

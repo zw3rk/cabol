@@ -646,16 +646,24 @@ older route's `PASC-E2502`).
   0x key, a 28-byte concat); ledger-vs-ledger and computed-from-ledger
   (unknown width) pairs keep comparing bytewise; key slots already strict
   by FAM-2 keep their codes; the txid slot keeps the r30 allow-list.
-  Paid-to filter keys and single-needle list membership (`paid_to("ben")`,
-  `["ben"]` in signatories) are program-supplied filter values, not
-  comparisons, and stay as the documented teaching pattern. Token names
+  Paid-to filter keys and needle lists over key hashes are key slots, not
+  comparisons: `paid_to("ben")` and `["ben"]` in signatories — spelled
+  literally, bound to a name, or computed (`first` heads, `concat` /
+  `sha256` / `slice` bytes of another width) — refuse located, because a
+  quoted string is bytes, never a key (FAM-2) and known bytes of another
+  width can never match (real outputs: `KARD-E2827 line 3, column 22-line
+  3, column 57: the paid-to view filters on a payment key hash (KRD-10):
+  this compile-time-known key is 3 bytes, not 28, so it can never match a
+  payment credential. ...`; `KARD-E2825 line 5, column 27-line 5, column
+  29: membership in a payment-key list tests a payment key hash (KRD-10):
+  the needle here is a quoted string in this list, not a key. ...`). A
+  28-byte computed key, a real 0x key, a declared key and ledger reads
+  keep filtering bytewise. Token names
   are capped at 32 bytes at the mint-view argument (even-length hex up to
   64 characters, `KARD-E2827`). No datum-hash byte view exists on the
   locked surface (inline datums only); DRep/committee credentials and pool
   ids reach the surface only inside user-typed cells (their
   declared-PubKeyHash subfields are covered above). Recorded limitations:
-  a direct (unbound) nominal read as a `bytes[`len]` subject keeps its
-  dummy type and stays ungated (bound/helper/arm subjects are covered);
   `bytes[`at]` value ranges (e.g. `= 300`) and `<>` against an equal bound
   (statically false) stay ungated.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
@@ -2064,6 +2072,7 @@ evaluation error such as the script's error term (reject), 2 when pluc cannot
 parse the program or an argument.
 
 ### Evaluate Karda programs with the reference evaluator and with pluc
+The Karda OCaml library is internal and unsupported; use the `karda` executable.
 `karda eval FILE.karda` compiles the program and runs the in-tree reference
 evaluator against a teaching fixture. Retired sources (narrowing,
 constr-case, script-argument, vector, canonical) never reach fixture

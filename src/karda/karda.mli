@@ -4,13 +4,9 @@
     [imports:] header, a policy lambda over checked values, the purpose
     combinator for the script's purpose, and a
     [PlutusV3.exportValidator] entry.  The older canonical array surface
-    is retired (ADDENDUM 12(3)(7)): every installed flagship entry that
-    ingests it ([Fc01_live] / [Fc03_live] / [Fc05_live] /
-    [Fc01_residual] / [Fc03_residual] / [Fc05_residual] source
-    ingestion, [Karda_tooling] [Plan]/[Audit_normalize] with
-    [--flagship]) refuses with the located [KARD-SURFACE-RETIRED]
-    diagnostic naming the locked forward surface and writes no
-    artifact.
+    is retired (ADDENDUM 12(3)(7)): retired sources refuse with the
+    located [KARD-SURFACE-RETIRED] diagnostic naming the locked forward
+    surface and write no artifact.
 
     {2 Tabular dialect retired}
 
