@@ -3050,8 +3050,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
-        "bytes": 1623,
-        "sha256": "68d32b00c9bfe5ef2ed418f401d4d07042c1829306b02b4a899a7155a6bfd326"
+        "bytes": 1792,
+        "sha256": "041d55a29b1dca02ec1a04e3f243e29362791d406b2e01cbc0a3a14710679618"
        }
       },
       "pretty_uplc": {
@@ -3197,8 +3197,8 @@
        "status": "present",
        "value": {
         "path": "examples/karda/shared_paid_to.karda",
-        "bytes": 1116,
-        "sha256": "c2d75a7f2ae0b586ccfb452be1425e82e805a2b159a400cf0401641f572d93d0"
+        "bytes": 1082,
+        "sha256": "79571ca346cf5d8dbca9ac2470658d222dd51538b9e2680232f23373c3ce00e3"
        }
       },
       "pretty_uplc": {
