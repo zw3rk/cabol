@@ -18,9 +18,10 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (controller re-gate 2026-09-30; re-baselined 2026-11-13 for the locked-surface rewrite — see r2 capability-6 provenance below)
-- diagnostic: name: Fluidswaps | params: [ctx] | body: [case]
+- diagnostic: name: Fluidswaps | params: [ctx, deadline, owner] | body: [case]
 - compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_starts_after, enrolled rewrite vs verbatim original on Claim/Cancel redeemers across the closed/open battery, default and -O1) all agree
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-057.json on the pinned original: 7/7 subset rows match at default and -O1 (1 accept + 6 rejects; Cancel path with strict deadline fence, sig/purpose/datum rejections, Claim narrowing row). Disclosed differences, outside the battery: Claim path fail-closed as instantiated, open-bound one-tick corner (controller ruling LD-A3, ledger builds closed bounds only) (header + LIMITATIONS.md).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-057.json on the pinned original: 7/7 subset rows match at default and -O1 (1 accept + 6 rejects; Cancel path with strict deadline fence, sig/purpose/datum rejections, Claim narrowing row). Disclosed differences, outside the battery: Claim path fail-closed as instantiated, open-bound one-tick corner (controller ruling LD-A3, ledger builds closed bounds only) (header + LIMITATIONS.md). SUPERSEDED by the r31 rebuild below (relocated-datum artifact shape).
+- lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B1): r31 battery r31-batteries/CU-057.json verifies 11/11 rows at default and -O1 (2 accepts + 9 rejects), every row built in the original's wire shape (datum unread, like the source) with instance deadline 1000 and owner from the deployment sidecar (r31-batteries/CU-057.params.json). Disclosure: Cancel leg exact; Claim leg dead as instantiated (no live 32-byte secret / secp256k1 form; any source-accepted claim is rejected here). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 - controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in

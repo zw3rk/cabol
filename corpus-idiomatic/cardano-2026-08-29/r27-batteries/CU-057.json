@@ -56,5 +56,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "PARTIAL on the Cancel (refund) subset only; Claim path fail-closed as instantiated (zero-placeholder digest; ECDSA/keccak/framings unrendered) + open-bound one-tick corner ruled not-a-defect \u2014 see header + LIMITATIONS.md pascard section",
- "reason": "Cancel verdicts match incl strict boundary; Claim-path source-accepts rejected by construction (fail-closed, disclosed), never fail-open"
+ "reason": "Cancel verdicts match incl strict boundary; Claim-path source-accepts rejected by construction (fail-closed, disclosed), never fail-open",
+ "superseded_by": "r31-batteries/CU-057.json (lane 88 r31 review-r30 B1: rebuilt with deadline+owner as PAS-26 typed script parameters and every row in the original wire shape (datum unread); this r27 battery covered the relocated-datum artifact shape only)"
 }

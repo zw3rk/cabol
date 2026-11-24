@@ -52,13 +52,17 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     becomes SignedBy (FC05 idiom; same membership-of-key-hash-in-tx-
     signatories semantics), in source order.
 
-    Parameter relocation (PAS-21(3)): no validator-parameter construct
-    exists on this surface. deadline and owner_ada_pubkey_hash relocate to
-    the datum record (standard instance/trust-model change: output-datum
-    configuration instead of script configuration); the source's unused
-    Option<Data> datum (_datum, swap.ak:20) is the record's carrier role
-    (CU-021 device). hashed_password cannot relocate — no ByteArray or
-    digest field/const type exists on this surface (recorded capability
+    Parameter form (PAS-26): deadline and owner_ada_pubkey_hash are typed
+    script parameters (`params ... deadline: Integer;
+    owner: PaymentKeyHash`, valued per instance from the deployment
+    sidecar) — instance configuration stays at script configuration,
+    exactly like the source instance, and the source's unused
+    Option<Data> datum (_datum, swap.ak:20) stays unread, so every datum
+    shape the source accepts is accepted here too (lane l88 r31, review
+    r30 B1; the retired r27 form relocated them into the datum and
+    rejected every source-shaped transaction — superseded).
+    hashed_password cannot relocate — no ByteArray or digest
+    field/const/param type exists on this surface (recorded capability
     gap) — so it takes the sanctioned 56-zero typed-const placeholder
     route (CU-019/CU-021): the const below is an instantiation
     placeholder, NOT a source value, and as instantiated no preimage can
@@ -99,40 +103,36 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     Cancel StartsAfter + SignedBy legs over the SpendingScript-cast
     datum. The datum deadline is typed PosixTime (Integer datum fields
     are unreadable on the locked surface until capability 7; wire
-    integers are identical, verdicts preserved). *)
+    integers are identical, verdicts preserved).
+    lane l88 r31 (2026-11-25): deadline and owner are the typed script
+    parameters they are (review r30 B1); the datum stays unread, so every
+    source datum shape verifies. r31 battery r31-batteries/CU-057.json
+    rebuilds every row in the original's wire shape (pinned pluc, default
+    and -O1). *)
 
 
 program Fluidswaps;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; deadline: Integer; owner: PaymentKeyHash;
 
 const
   hashedPassword: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
-type
-  SwapDatum = record
-    deadline: PosixTime;
-    owner: PaymentKeyHash;
-  end;
-
 var
   Spend: PlutusV3.SpendingScript;
-  Swap: SwapDatum;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  Swap :=
-    Spend.Datum as SwapDatum;
 
   case ctx.Redeemer of
     constr 0:
       require(Sha256(ctx.TxInfo, hashedPassword));
       accept;
     constr 1:
-      require(StartsAfter(ctx.TxInfo.Validity, Swap.deadline));
-      require(SignedBy(ctx.TxInfo, Swap.owner));
+      require(StartsAfter(ctx.TxInfo.Validity, deadline));
+      require(SignedBy(ctx.TxInfo, owner));
       accept;
   end;
 end.
