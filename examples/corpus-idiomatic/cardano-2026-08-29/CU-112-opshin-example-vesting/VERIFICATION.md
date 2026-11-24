@@ -42,6 +42,7 @@
 - diagnostic: name: OpshinExampleVesting | params: [Context] | body: [require; require; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-112-opshin-example-vesting: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-112.json verifies the subset on the fetched pinned original (vesting.py): 8/8 rows match at default and -O1 (3 accepts + 5 rejects; closed bounds tick-exact, open b>=deadline agree, datum/purpose rejections agree). Disclosed difference, outside the battery: open lower bound deadline-1 accepted here (route +1 grain) and rejected by the source's tie-break (header + LIMITATIONS.md).
 
 ## RC N-1 provenance
 

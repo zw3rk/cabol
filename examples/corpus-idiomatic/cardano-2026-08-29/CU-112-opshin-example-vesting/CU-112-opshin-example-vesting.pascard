@@ -27,6 +27,13 @@
     constraint; the redeemer stays unconstrained and none is added. The
     opshin.ledger.interval and opshin.prelude imports are library plumbing,
     not policy, and are not translated.
+    PARTIAL (lane 88 r27, ADDENDUM 13(3)): closed validity lower bounds
+    are exact (tick-exact at the deadline, both levels); open lower bounds
+    diverge by one tick — the route reads an open bound b as b+1, so an
+    open lower bound of deadline-1 is accepted here while the source's
+    compare_lower_bound tie-break rejects it (value-proven r27 battery
+    CU-112; the pilot-r1 F3 slack, now machine-checked). The open-bound
+    row is outside the battery subset; all other source-shaped rows match.
 
     unit-id: CU-112-opshin-example-vesting
     corpus-row: CC-0112
