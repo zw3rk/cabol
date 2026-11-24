@@ -1329,3 +1329,15 @@
  (action
   (setenv OUNIT_RUNNER sequential
     (run %{test}))))
+
+; Corpus pin consistency (lane 88 r28, review r26 B1(b)): every PasCard
+; coverage.jsonl artifact_sha256 must match its file. Dedicated stanza so
+; the focused executable runs sequentially.
+(test
+ (name test_corpus_pin_consistency)
+ (modules test_corpus_pin_consistency)
+ (libraries cabol.common ounit2 yojson)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+    (run %{test}))))
