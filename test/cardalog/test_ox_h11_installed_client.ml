@@ -448,6 +448,15 @@ let baseline_interfaces =
        transaction (locked _Tx-unbound heads); behavior otherwise
        unchanged. Digest re-derived through the same pipeline. *)
     ("purpose_shape_gate.mli", "24851ca7edfb2d4bdb5fef3ce4dc50e8");
+    (* Lane 94 r23 (ADDENDUM 13(6) R1 always-accept warning, 2026-11-24):
+       the new public R1 classifier interface. The r23 round omitted this
+       row; the lane 94 r24 full-install run surfaced it. Assertion
+       strength unchanged (the same exact-digest pin). Digest derived
+       through this test's own pipeline: fresh `dune build @install`,
+       md5 of the installed
+       _build/install/default/lib/cabol/cardalog/r1_warning.mli,
+       which equals the source src/cardalog/r1_warning.mli. *)
+    ("r1_warning.mli", "4a27c15019bd51b1a01d051f58137b2c");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
     ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 
