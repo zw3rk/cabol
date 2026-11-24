@@ -1021,94 +1021,11 @@ let parse_legs_lines (lines : (int * string) list) : parse_result =
               ("residual SC surface: residual keywords but no valid legs", None)
         | None -> Not_residual
 
-(** FC02: exact redeemer message conjoined with the signer legs, via the
-    fragment API (the pred API has no redeemer check). The fragment plumbing
-    lives in the shared line-DSL core; this wrapper keeps the AdaBasic
-    combination rules and their spellings, and refuses with a located
-    diagnostic where the old route raised [Invalid_argument] (S6). *)
-let compile_count_with ?requested_optimization ?(residual_mode = Arts.Residual)
-    ({ threshold; authorized } : count_clause) =
-  let module Fragment = Cabol_backend.Residual_sc_fragment in
-  let d2_checks = Cabol_common.Check_policy.d2_checks_wanted requested_optimization in
-  let fail msg =
-    Dsl.error_outcome ~code:"ABAS-RESIDUAL-SC" ~language_id:"adabasic" msg
-  in
-  let loc line : Cabol_common.Ast.loc =
-    {
-      filename = adabasic_fe.fe_filename;
-      line_start = line;
-      line_end = line;
-      col_start = 0;
-      col_end = 0;
-    }
-  in
-  let site name line : Fragment.site =
-    { Fragment.stable_name = name; loc = loc line }
-  in
-  let ( let* ) = Result.bind in
-  let built =
-    let* scope = Fragment.scope "adabasic-fc03-signer-count" in
-    let* success =
-      Fragment.unit_success ~scope ~site:(site "fc03-accept" 1)
-    in
-    Fragment.bounded_authorized_signer_count_at_least_d2 ~scope
-      ~context_var:"ctx"
-      ~authorized:(List.map Bytes.of_string authorized)
-      ~threshold ?max_signatories:None ~loop_site:(site "fc03-count-loop" 2)
-      ~membership_site:(site "fc03-count-membership" 3)
-      ~sum_site:(site "fc03-count-sum" 4)
-      ~threshold_site:(site "fc03-count-threshold" 5)
-      ~overflow_site:(site "fc03-count-overflow" 6)
-      ~reject:"adabasic: signer count below threshold"
-      ~overflow_reject:"adabasic: too many signatories"
-      ~d2_checks
-      ~success
-  in
-  match built with
-  | Error e -> fail (Fragment.error_message e)
-  | Ok fragment ->
-      let program =
-        Cabol_backend.Cps_builder.program
-          ~name:"adabasic-fc03-signer-count" ~params:[ "ctx" ]
-          ~body:(Fragment.term fragment) ()
-      in
-      let config =
-        let c = Cabol_backend.Backend_config.default () in
-        {
-          c with
-          language_id = "adabasic";
-          language_version = adabasic_fe.fe_language_version;
-          pretty = true;
-          emit_source_map = false;
-          residual_mode = Some residual_mode;
-        }
-      in
-      let input : Cabol_backend.Backend_input.t =
-        {
-          program;
-          source_files = [];
-          field_strategy = No_fields;
-          language_id = "adabasic";
-          language_version = adabasic_fe.fe_language_version;
-          purpose = Some Cabol_kernel.Script_context.Spending;
-          source_map_locs = None;
-        }
-      in
-      Cabol_backend.Compile.compile_from_cps ?requested_optimization config input
-
-(** Public entry used by the structured Surface route so both paths share one
-    unique-count lowering after keyhash normalization. *)
-let compile_count ?residual_mode __p1 =
-  compile_count_with ?residual_mode __p1
-
-let compile_signer_count_ge_with ?requested_optimization ?(residual_mode = Arts.Residual) ~authorized
-    ~threshold () =
-  compile_count_with ?requested_optimization ~residual_mode { threshold; authorized }
-
-(** Compile the FC04 minting clauses into one residual. The clauses compose
-    through the fragment success continuation (in the shared line-DSL core),
-    and the purpose gate means a Spending ScriptContext satisfies neither.
-    No author MAX: walk until null. The scanner refuses every minting mix at
-    parse time, so nothing can be dropped on the way here. *)
-let compile_signer_count_ge ?residual_mode ~authorized ~threshold __p1 =
-  compile_signer_count_ge_with ?residual_mode ~authorized ~threshold __p1
+(* Lane 99 r22 (ADDENDUM 12(3), controller ruling B1 option (a)): the
+   FC03 unique-count lowering behind the retired Surface Legacy_program arm
+   is deleted — [compile_count_with], [compile_count],
+   [compile_signer_count_ge_with] and [compile_signer_count_ge]. Its only
+   src caller was the deleted [Surface.compile_cardano_policy_with]; the
+   shared [Cabol_backend.Residual_sc_pred] builders other languages use
+   are untouched. Older threshold sources retire with
+   ABAS-SURFACE-RETIRED before any lowering runs. *)

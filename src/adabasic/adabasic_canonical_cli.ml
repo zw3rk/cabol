@@ -49,13 +49,38 @@ let line_is_noise line =
   let upper = String.uppercase_ascii trimmed in
   String.starts_with ~prefix:"REM " upper || upper = "REM"
 
+(* Lane 99 r22 (N3): a control character or BOM before the CONTRACT
+   header must not misroute the source to the legacy-PROGRAM narrative.
+   Leading ASCII controls (e.g. \x01) and a leading U+FEFF BOM are stripped
+   from the routing view only — the parser still sees the original source
+   and reports the junk located (file:line:col). A line left empty by the
+   strip is skipped like a noise line. *)
+let strip_routing_junk (token : string) : string =
+  let n = String.length token in
+  let rec skip i =
+    if i >= n then n
+    else
+      let c = token.[i] in
+      if c < ' ' || c = '\x7f' then skip (i + 1)
+      else if c = '\xEF' && i + 2 < n && token.[i + 1] = '\xBB'
+              && token.[i + 2] = '\xBF' then
+        skip (i + 3)
+      else i
+  in
+  let i = skip 0 in
+  if i >= n then "" else String.sub token i (n - i)
+
 let first_physical_token (source : string) =
   source
   |> String.split_on_char '\n'
   |> List.find_map (fun line ->
          if line_is_noise line then None
          else
-           match String.split_on_char ' ' (String.trim line) with
+           match
+             String.split_on_char ' '
+               (strip_routing_junk (String.trim line))
+             |> List.filter (fun token -> token <> "")
+           with
            | [] -> None
            | token :: _ -> Some (String.uppercase_ascii token))
 

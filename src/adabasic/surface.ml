@@ -2340,153 +2340,6 @@ let pretty (p : program) : string =
     (pp_consts p.consts) (pp_functions p.functions) (pp_type_table p.type_table)
     (pp_stmt p.body)
 
-(** Is this program exactly a chain of Cardano policy legs ending in ACCEPT?
-
-    Whole-program recognition, deliberately: a policy leg has no meaning
-    sitting among host statements, and the host fold refuses it for the same
-    reason. Returns the legs in source order. *)
-let rec cardano_policy_legs (s : stmt) : cardano_predicate list option =
-  match s with
-  | Accept -> Some []
-  | Require_cardano (predicate, cont) ->
-      Option.map (fun rest -> predicate :: rest) (cardano_policy_legs cont)
-  | _ -> None
-
-(** Compile a recognised policy through the SHARED residual builders.
-
-    Same builders the line scanner uses, so the canonical route and the scanner
-    emit the same artifact. That is the property that makes moving a port from
-    one to the other a qualification step rather than a rewrite. *)
-let compile_cardano_policy_with ?requested_optimization (legs : cardano_predicate list) :
-    Compile.compile_outcome option =
-  let module R = Cabol_backend.Residual_sc_pred in
-  let signers =
-    List.filter_map (function Ada_has_signer s -> Some s | _ -> None) legs
-  in
-  let deadline =
-    List.find_map (function Ada_lower_bound n -> Some n | _ -> None) legs
-  in
-  let paid =
-    List.find_map
-      (function Ada_value_paid_to (a, n) -> Some (a, n) | _ -> None)
-      legs
-  in
-  let threshold =
-    List.find_map
-      (function Ada_signer_count (n, names) -> Some (n, names) | _ -> None)
-      legs
-  in
-  let message =
-    List.find_map (function Ada_redeemer_message m -> Some m | _ -> None) legs
-  in
-  let sha256 =
-    List.find_map (function Ada_redeemer_sha256 h -> Some h | _ -> None) legs
-  in
-  let authority =
-    List.find_map
-      (function Ada_authority (tx, i) -> Some (tx, i) | _ -> None)
-      legs
-  in
-  let mints_one = List.exists (function Ada_mints_one -> true | _ -> false) legs in
-  let hex_bytes hex =
-    let n = String.length hex in
-    if n mod 2 <> 0 then None
-    else
-      try
-        Some
-          (Bytes.init (n / 2) (fun i ->
-               Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2))))
-      with _ -> None
-  in
-  (* Anything not obviously well formed falls through to the line scanner,
-     which owns the precise diagnostics. In particular a REPEATED leg must not
-     be silently collapsed: List.find_map would take the first
-     TX_LOWER_BOUND and ignore a contradictory second one, where the scanner
-     reports ABAS-RESIDUAL-SC. Being more permissive than the route it is
-     replacing would be a regression dressed up as coverage. *)
-  let count f = List.length (List.filter f legs) in
-  let repeated =
-    count (function Ada_lower_bound _ -> true | _ -> false) > 1
-    || count (function Ada_value_paid_to _ -> true | _ -> false) > 1
-    || count (function Ada_signer_count _ -> true | _ -> false) > 1
-    || count (function Ada_redeemer_message _ -> true | _ -> false) > 1
-    || count (function Ada_redeemer_sha256 _ -> true | _ -> false) > 1
-    || count (function Ada_authority _ -> true | _ -> false) > 1
-    || count (function Ada_always_accept -> true | _ -> false) > 1
-    || count (function Ada_mints_one -> true | _ -> false) > 1
-  in
-  if repeated then None
-  else
-  match legs with
-  | [] -> None
-  | [ Ada_always_accept ] -> Some (R.compile_accept_all_with ?requested_optimization ())
-  | _ when List.exists (function Ada_always_accept -> true | _ -> false) legs ->
-      (* Unconditional accept is not a conjunct; combining it with a condition
-         is a source error, not a leg to be quietly dropped. *)
-      None
-  | _ when authority <> None || mints_one ->
-      if signers <> [] || deadline <> None || paid <> None || threshold <> None
-         || message <> None || sha256 <> None
-      then None
-      else
-        Some
-          (R.compile_minting_legs_with ?requested_optimization ~scope_name:"adabasic-fc04-mint"
-             ~accept_site:"fc04-accept" ~mint_site:"fc04-mint-one"
-             ~authority_site:"fc04-authority" ~mint_one:mints_one ?authority ())
-  | _ when message <> None || sha256 <> None ->
-      if deadline <> None || paid <> None || threshold <> None then None
-      else if message <> None && sha256 <> None then None
-      else
-        let digest = Option.bind sha256 hex_bytes in
-        if sha256 <> None && digest = None then None
-        else
-          Some
-            (R.compile_redeemer_legs_with ?requested_optimization ~scope_name:"adabasic-fc02-redeemer"
-               ~accept_site:"fc02-accept" ~signer_site:"fc02-signer"
-               ~message_site:"fc02-redeemer" ~digest_site:"fc06-hashlock"
-               ?message ?digest ~signers ())
-  | _ -> (
-      match threshold with
-      | Some (n, authorized) ->
-          (* Same constraints the scanner enforces. Falling through rather
-             than accepting a malformed threshold keeps the canonical route
-             from being MORE permissive than the one it replaces, which would
-             turn a rejected source into a compiled one. *)
-          let distinct =
-            List.length (List.sort_uniq compare authorized)
-            = List.length authorized
-          in
-          (* Reuse the SCANNER's own predicates rather than re-deriving them.
-             Two independent copies of "what is a valid authorized name" drift,
-             and mine already drifted twice while writing this: it let ">=" and
-             then "ACCEPT" through, each caught by a different case in the
-             existing rejection test. *)
-          let clean =
-            List.for_all
-              (fun a ->
-                a <> ""
-                (* A well-formed name has no quote left after unquoting, so a
-                   stray one means the token was malformed -- an opening-only
-                   `"a1`, a closing-only `a1"`, an embedded quote. Structural,
-                   because enumerating malformed shapes kept missing one. *)
-                && (not (String.contains a '"'))
-                && (not (Residual_sc_surface.is_reserved_authorized_token a))
-                && not (Residual_sc_surface.is_operator_token a))
-              authorized
-          in
-          if signers <> [] || deadline <> None || paid <> None then None
-          else if n < 1 || n > List.length authorized then None
-          else if (not distinct) || not clean then None
-          else Some
-            (Residual_sc_surface.compile_signer_count_ge_with ?requested_optimization ~authorized
-               ~threshold:n ())
-      | None ->
-          if signers = [] && deadline = None && paid = None then None
-          else Some (R.compile_residual_sc_legs_with ?requested_optimization ~signers ?deadline ?paid ()))
-
-let compile_cardano_policy __p1 =
-  compile_cardano_policy_with __p1
-
 let legacy_program_outcome ~line ~message =
   {
     Compile.artifacts = None;
@@ -2498,14 +2351,40 @@ let legacy_program_outcome ~line ~message =
       ];
   }
 
+(* Lane 99 r22 (B1): located ABAS-SURFACE-RETIRED for an older PROGRAM
+   source on the installed Surface facade. Located at the first non-noise
+   physical line (the PROGRAM header); reuses the facade's generic older-
+   surface message so the entry point never names a surface the source
+   does not use. No artifact. *)
+let legacy_surface_retired ~filename src =
+  let line =
+    match
+      src |> String.split_on_char '\n'
+      |> List.mapi (fun i l -> (i + 1, l))
+      |> List.find_opt (fun (_, l) ->
+             let t = trim l in
+             t <> ""
+             && not
+                  (String.starts_with ~prefix:"'" t
+                  || String.starts_with ~prefix:"REM "
+                       (String.uppercase_ascii t)
+                  || String.uppercase_ascii t = "REM"))
+    with
+    | Some (n, _) -> n
+    | None -> 1
+  in
+  Cabol_backend.Residual_line_dsl.error_outcome ~code:"ABAS-SURFACE-RETIRED"
+    ~language_id:"adabasic" ~line ~filename
+    Residual_sc_surface.legacy_program_retired_message
+
 let parse_and_compile_with ?requested_optimization (src : string) : Compile.compile_outcome =
   match Adabasic_canonical_cli.route_source ~filename:"<input>" src with
   | Adabasic_canonical_cli.Canonical ->
       Adabasic_canonical_cli.compile_source_with ?requested_optimization ~filename:"<input>" src
   | Adabasic_canonical_cli.Narrowing -> (
-      (* FAM-1 (lane 99 r19): narrowing/record/legs sources retire inside
-         [Residual_sc_surface] (unconditionally); only the teaching
-         PROGRAM fallback below still compiles. *)
+      (* FAM-1 (lane 99 r19, r22): narrowing/record/legs sources retire
+         inside [Residual_sc_surface] (unconditionally); nothing on this
+         facade compiles an older source. *)
       match Residual_sc_surface.try_compile_with ?requested_optimization src with
       | Some out -> out
       | None ->
@@ -2524,32 +2403,15 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
               ();
           ];
       }
-  | Adabasic_canonical_cli.Legacy_program -> (
-      match Residual_sc_surface.try_compile_with ?requested_optimization src with
-      | Some out -> out
-      | None -> (
-          (* L36: the source used to be parsed twice here — once for the
-             cardano-policy projection, then once more for the fallback.
-             One parse now feeds both. *)
-          match parse_program src with
-          | Error { line; message } ->
-              {
-                Compile.artifacts = None;
-                diagnostics =
-                  [
-                    Cabol_backend.Diagnostic.error ~code:"ABAS-PARSE"
-                      ~message:(Printf.sprintf "line %d: %s" line message)
-                      ~origin:Cabol_backend.Diagnostic.Parser
-                      ~language_id:"adabasic" ();
-                  ];
-              }
-          | Ok p -> (
-              match cardano_policy_legs p.body with
-              | Some legs -> (
-                  match compile_cardano_policy_with ?requested_optimization legs with
-                  | Some out -> out
-                  | None -> compile_program_with ?requested_optimization p)
-              | None -> compile_program_with ?requested_optimization p)))
+  | Adabasic_canonical_cli.Legacy_program ->
+      (* Lane 99 r22 (ADDENDUM 12(3), controller ruling B1 option (a)): no
+         older route ships in ANY entry point, CLI or installed library.
+         Every older PROGRAM source retires here with the located
+         ABAS-SURFACE-RETIRED diagnostic naming the older surface
+         generically and pointing at the forward form; no artifact. The
+         cardano-policy lowering and the teaching Basic_ir fallback behind
+         this arm are deleted. *)
+      legacy_surface_retired ~filename:"<input>" src
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.
@@ -2693,11 +2555,7 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
         };
   }
 
-let compile_c01_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) :
-    Compile.compile_outcome =
-  compile_program (c01_from_sc_fixture fx)
-
-(** ABAS-2 / BE-009: compile C01 SC fixture program and observationally
-    eval via [Eval_reference.evaluate_validator] (dummy Unit ScriptContext). *)
-let eval_c01_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : Eval_reference.t =
-  evaluate_program (c01_from_sc_fixture fx)
+(* Lane 99 r22 (B1): the C01 compile/eval wrappers went with the retired
+   teaching route: they lowered a teaching PROGRAM AST through the deleted
+   [Basic_ir.compile_program]/[evaluate_program]. The [c01_from_sc_fixture]
+   fixture builder above stays (it builds an AST; it compiles nothing). *)

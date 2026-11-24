@@ -22,6 +22,16 @@ let narrowing_retired_message =
    TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: \
    examples/adabasic/identity/vesting_fc01.abas)"
 
+(* Lane 99 r22 (N2): the facade retirement message for legs PROGRAM
+   sources. A legs source does not use the narrowing surface, so naming
+   it misdiagnoses the problem. This names the older surface generically
+   and points at the forward form and model. *)
+let legacy_program_retired_message =
+  "the older PROGRAM surface (REQUIRE ... legs then ACCEPT) is retired; \
+   rewrite on the forward surface CONTRACT ... TARGET PlutusV3 ... \
+   VALIDATOR ... SPENDING CONTEXT ... (model: \
+   examples/adabasic/identity/vesting_fc01.abas)"
+
 (** Does a source spell the narrowing route? Keyed on lines only this route
     accepted: a WITH line, an END WITH line, or the named CONTEXT declaration
     (its second token is a name, where the record route's second token is
@@ -56,14 +66,16 @@ let is_record_candidate (src : string) : bool =
 (* FAM-1 (lane 99 r19, ADDENDUM 12(7)): the older routes (narrowing,
    record, legs/count/mint) are deleted behind this refusal; ABAS-SURFACE-RETIRED
    fires, located, on every older route at once (CLI narrowing arm, both
-   installed facades). Only the teaching PROGRAM fallback ([Not_residual]
-   below, no legs body) still compiles. Retirement is unconditional by
+   installed facades). Lane 99 r22 (ADDENDUM 12(3), controller ruling B1
+   option (a)): the teaching PROGRAM fallback ([Not_residual] below, no
+   legs body) no longer compiles either — it falls through to the Surface
+   PROGRAM retirement. Retirement is unconditional by
    design: there is no switch, and no env var, flag or test hook may
    re-enable an older route (ADDENDUM 13(5)). *)
 
 (* No older route produces an artifact: every route that reaches this
-   facade either retires or falls through ([Not_residual]) to the Surface
-   PROGRAM fallback. *)
+   facade either retires here or falls through ([Not_residual]) to the
+   Surface PROGRAM retirement, which also refuses with no artifact. *)
 let try_compile_with ?requested_optimization ?residual_mode
     ?(output_file : string option) ?filename (src : string) =
   (* r19: the older-route lowering is gone, so the optimization request and
@@ -79,9 +91,9 @@ let try_compile_with ?requested_optimization ?residual_mode
   (* FAM-1 (lane 96): mode-directive scan failures are older-route inputs:
      the MODE directive only exists on the residual surface, so a source
      that fails the scan retires with the scan error's line when armed. *)
-  let retired_at (line : int option) =
+  let retired_at ?(message = narrowing_retired_message) (line : int option) =
     Dsl.error_outcome ~code:"ABAS-SURFACE-RETIRED"
-      ~language_id:"adabasic" ?line ?filename narrowing_retired_message
+      ~language_id:"adabasic" ?line ?filename message
   in
   match Dsl.scan_mode_lines ~mode_argument (numbered_lines src) with
   | Dsl.Mode_scan_error (_msg, line) ->
@@ -93,26 +105,27 @@ let try_compile_with ?requested_optimization ?residual_mode
       match Dsl.resolve_mode ~caller:residual_mode ~directive with
       | Error (_msg, line) -> Some (retired_at line)
       | Ok _residual_mode ->
-          (* Every older route retires with the same refusal, located at
-             the head line. Only [Not_residual] (the teaching PROGRAM
-             surface, no legs body) falls through to the Surface PROGRAM
-             fallback. *)
-          let retired_here =
-            let line =
-              match lines with
-              | (first, _) :: _ -> Some first
-              | [] -> None
-            in
-            retired_at line
+          (* Every older route retires with a located refusal at the head
+             line. Only [Not_residual] (the teaching PROGRAM surface, no
+             legs body) falls through to the Surface PROGRAM retirement. *)
+          let head_line =
+            match lines with
+            | (first, _) :: _ -> Some first
+            | [] -> None
           in
+          let retired_here = retired_at head_line in
           if is_narrowing_candidate src then Some retired_here
           else if is_record_candidate src then Some retired_here
           else
             match parse_legs_lines lines with
             | Not_residual -> None
-            | Residual_error _ | Residual _ | Residual_count _
-            | Residual_mint _ ->
-                Some retired_here)
+            | Residual_error _ -> Some retired_here
+            | Residual _ | Residual_count _ | Residual_mint _ ->
+                (* Lane 99 r22 (N2): well-formed legs bodies are older
+                   PROGRAM-surface sources, not narrowing sources. *)
+                Some
+                  (retired_at ~message:legacy_program_retired_message
+                     head_line))
 
 let try_compile ?residual_mode ?(output_file : string option) ?filename __p1 =
   try_compile_with ?residual_mode ?output_file ?filename __p1
