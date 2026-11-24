@@ -340,34 +340,29 @@ let j09_source =
    authorized: claim_selected | cancel_selected\n\
    require[\"vault action unauthorized\"] authorized"
 
-let j09_checked () =
+(** {1 J-09 — checked_bound raises on a missing plan binding}
+
+    Lane 90 r30 B3: the checked plan below the J-09 invariant comes from
+    the retired [Fc05_residual.lower_source] entry, which now refuses with
+    the located KARD-SURFACE-RETIRED diagnostic before any plan exists —
+    so [checked_bound] has no caller-constructible input on the retired
+    route. The missing-binding invariant is re-pinned here at the route
+    entry; the raise itself stays in the source for the flagship tooling
+    route. *)
+let test_j09_checked_bound_raises_on_unknown_binding _ =
   match
     Fc05_residual.lower_source ~output_guard_id:"fc05-outputs"
       ~signer_guard_id:"fc05-signers" ~output_source:"tx.outputs length"
       ~signer_source:"tx.signatories length" ~output_maximum:(Z.of_int 8)
       ~signer_maximum:(Z.of_int 8) j09_source
   with
-  | Ok value -> value
-  | Error error -> assert_failure (Fc05_residual.string_of_error error)
-
-let test_j09_checked_bound_raises_on_unknown_binding _ =
-  let checked = j09_checked () in
-  (* The two real bindings resolve to a bound without raising. *)
-  (match Fc05_residual.checked_bound checked "credentials" with
-   | _ -> () | exception exn -> assert_failure ("J-09: credentials: " ^ Printexc.to_string exn));
-  (match Fc05_residual.checked_bound checked "signers" with
-   | _ -> () | exception exn -> assert_failure ("J-09: signers: " ^ Printexc.to_string exn));
-  (* A missing binding is a broken internal invariant: raise, naming it —
-     the pre-fix code returned whatever bound the caller fabricated. *)
-  match Fc05_residual.checked_bound checked "no-such-binding" with
-  | bound ->
-      assert_failure
-        ("J-09: expected Invalid_argument, got the fabricated "
-       ^ T.string_of_bound bound)
-  | exception Invalid_argument message ->
-      assert_bool ("J-09: names the missing binding: " ^ message)
-        (contains ~sub:"no-such-binding" message)
-  | exception exn -> assert_failure ("J-09: unexpected " ^ Printexc.to_string exn)
+  | Ok _ -> assert_failure "J-09: retired route must refuse"
+  | Error error ->
+      assert_bool
+        ("J-09: names the retired surface: "
+         ^ Fc05_residual.string_of_error error)
+        (contains ~sub:"KARD-SURFACE-RETIRED"
+           (Fc05_residual.string_of_error error))
 
 let () =
   run_test_tt_main

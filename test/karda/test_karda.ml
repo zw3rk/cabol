@@ -76,6 +76,20 @@ let assert_public_retired_path ~label ~path (thunk : unit -> unit) =
         assert_bool (label ^ ": expected located KARD-SURFACE-RETIRED, got: " ^ msg)
           (has_code_prefix ~path "KARD-SURFACE-RETIRED" msg)
 
+(** Lane 90 r30 B3: the direct-live pipeline retires with the route.
+    [Live.lower_source] never produces a plan: every source refuses with
+    the located KARD-SURFACE-RETIRED diagnostic naming the locked forward
+    surface. *)
+let assert_direct_live_retired ~label ~needle ~string_of_error result =
+  match result with
+  | Ok _ -> assert_failure (label ^ ": retired direct-live route must refuse")
+  | Error error ->
+      let msg = string_of_error error in
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED in " ^ msg)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" msg);
+      assert_bool (label ^ ": names the retired surface in " ^ msg)
+        (contains_sub ~sub:needle msg)
+
 let public_fc03_source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
    signed: authorized in tx`signatories\n\
@@ -135,242 +149,6 @@ let public_fc05_specialization =
     custodian = Types.Pub_key_hash.of_string "fc05-custodian";
     minimum = Z.of_int 5;
     deadline = Z.of_int 10 }
-
-let public_fc01_span_loc ~path (span : KS.span) =
-  { Cabol_common.Ast.filename = path;
-    line_start = span.start_pos.line;
-    line_end = span.end_pos.line;
-    col_start = span.start_pos.column - 1;
-    col_end = span.end_pos.column - 1 }
-
-let public_fc01_stable_sites plan =
-  let module I = Array_ir in
-  match I.operations (Fc01_live.array_plan plan) with
-  | [ credentials; matches; selected; paid; paid_lovelace; paid_enough;
-      unlocked; _claim_ok; terminal ] ->
-      let projection_span =
-        { KS.start_pos = (I.span credentials).start_pos;
-          end_pos = (I.span paid_lovelace).end_pos }
-      in
-      let sum_span =
-        { KS.start_pos = (I.span paid).start_pos;
-          end_pos = (I.span paid_lovelace).end_pos }
-      in
-      List.map
-        (fun (name, span) ->
-          (name, public_fc01_span_loc ~path:public_fc01_path span))
-        [ ("context-decode", projection_span);
-          ("datum",
-           { KS.start_pos = (I.span matches).start_pos;
-             end_pos = (I.span unlocked).end_pos });
-          ("projection-fused", projection_span);
-          ("matches", I.span matches); ("matches-datum", I.span matches);
-          ("selected", I.span selected);
-          ("paid-paid_lovelace", sum_span);
-          ("paid_enough", I.span paid_enough);
-          ("paid_enough-datum", I.span paid_enough);
-          ("outputs-overflow", projection_span);
-          ("unlocked", I.span unlocked);
-          (* The datum deadline bind: same source span as the leg that reads
-             it, its own stable site since the 2026-08-21 datum-read fix. *)
-          ("unlocked-datum", I.span unlocked);
-          ("require", I.span terminal) ]
-  | _ -> assert_failure "K1D FC01 operation count changed"
-
-let public_fc01_byte_encoding value =
-  Cabol_uplc.Uplc_pp.hex_of_bytes (Bytes.of_string value)
-
-let public_fc01_decode_source_map artifact =
-  match artifact.Backend_artifacts.source_map_v3 with
-  | None -> assert_failure "K1D emitted source map missing"
-  | Some source_map ->
-      (match
-         Cabol_backend.Source_map_v3.decode
-           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map
-       with
-       | Ok decoded -> decoded
-       | Error error ->
-           assert_failure
-             ("K1D emitted source map v3 decode failed: "
-              ^ Cabol_backend.Source_map_v3.error_to_string error))
-
-let public_fc03_span_loc ~path (span : KS.span) =
-  { Cabol_common.Ast.filename = path;
-    line_start = span.start_pos.line;
-    line_end = span.end_pos.line;
-    col_start = span.start_pos.column - 1;
-    col_end = span.end_pos.column - 1 }
-
-let public_fc03_stable_sites plan =
-  let module I = Array_ir in
-  match I.operations (Fc03_live.array_plan plan) with
-  | [ _authorized; signed; votes; count; enough; terminal ] ->
-      let votes_count_span =
-        { KS.start_pos = (I.span votes).start_pos;
-          end_pos = (I.span count).end_pos }
-      in
-      List.map
-        (fun (name, span) -> (name, public_fc03_span_loc ~path:public_fc03_path span))
-        [ ("signed", I.span signed); ("signed-live-fused", I.span signed);
-          ("signed-overflow", I.span signed);
-          ("votes-count-fused", votes_count_span);
-          ("enough", I.span enough); ("require", I.span terminal) ]
-  | _ -> assert_failure "K1C FC03 operation count changed"
-
-let public_fc03_byte_encoding value =
-  Cabol_uplc.Uplc_pp.hex_of_bytes (Bytes.of_string value)
-
-let public_fc03_decode_source_map artifact =
-  match artifact.Backend_artifacts.source_map_v3 with
-  | None -> assert_failure "K1C emitted source map missing"
-  | Some source_map ->
-      (match
-         Cabol_backend.Source_map_v3.decode
-           ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map
-       with
-       | Ok decoded -> decoded
-       | Error error ->
-           assert_failure
-             ("K1C emitted source map v3 decode failed: "
-              ^ Cabol_backend.Source_map_v3.error_to_string error))
-
-let public_fc05_span_loc (span : KS.span) =
-  { Cabol_common.Ast.filename = public_fc05_path;
-    line_start = span.start_pos.line;
-    line_end = span.end_pos.line;
-    col_start = span.start_pos.column - 1;
-    col_end = span.end_pos.column - 1 }
-
-let public_fc05_plan () =
-  match
-    Fc05_live.lower_source ~path:public_fc05_path
-      ~output_guard_id:public_fc05_output_guard_id
-      ~signer_guard_id:public_fc05_signer_guard_id
-      ~specialization:public_fc05_specialization public_fc05_source
-  with
-  | Ok plan -> plan
-  | Error error -> assert_failure (Fc05_live.string_of_error error)
-
-let public_fc05_compiled () =
-  match Fc05_live.compile (public_fc05_plan ()) with
-  | Ok compiled -> compiled
-  | Error error -> assert_failure (Fc05_live.string_of_error error)
-
-let public_fc05_operation plan name =
-  let module I = Array_ir in
-  let rec find = function
-    | [] -> None
-    | operation :: rest ->
-        (match I.node operation with
-         | I.Let (actual, _) when String.equal actual name -> Some operation
-         | I.Require _ when String.equal name "require" -> Some operation
-         | _ -> find rest)
-  in
-  match find (I.operations (Fc05_live.array_plan plan)) with
-  | Some operation -> operation
-  | None -> assert_failure ("K1E missing operation " ^ name)
-
-let public_fc05_fused_span plan first last =
-  { KS.start_pos =
-      (Array_ir.span (public_fc05_operation plan first)).start_pos;
-    end_pos = (Array_ir.span (public_fc05_operation plan last)).end_pos }
-
-let public_fc05_stable_sites plan =
-  let module I = Array_ir in
-  let operation = public_fc05_operation plan in
-  let span name = I.span (operation name) in
-  List.map
-    (fun (name, source_span) -> (name, public_fc05_span_loc source_span))
-    ([ ("redeemer-projection-fused", public_fc05_fused_span plan "claim_action" "cancel_action");
-       ("datum",
-        public_fc05_fused_span plan "beneficiary_signed" "unlocked");
-       ("claim-finish", span "require");
-       ("unlocked", span "unlocked");
-       (* The datum deadline bind: same source span as the leg that reads
-          it, its own stable site since the 2026-08-21 datum-read fix. *)
-       ("unlocked-datum", span "unlocked");
-       ("claim-output-loop", span "selected");
-       ("claim-output-projection-fused", public_fc05_fused_span plan "credentials" "paid_lovelace");
-       ("matches", span "matches");
-       ("paid-sum-fused", public_fc05_fused_span plan "paid" "paid_lovelace");
-       ("paid_enough", span "paid_enough");
-       ("paid_enough-datum", span "paid_enough");
-       ("claim-output-overflow", public_fc05_fused_span plan "credentials" "paid_lovelace");
-       ("beneficiary_signed", span "beneficiary_signed");
-       ("beneficiary_signed-datum", span "beneficiary_signed");
-       ("cancel-finish", span "cancel_selected");
-       ("custodian_signed", span "custodian_signed");
-       ("custodian_signed-datum", span "custodian_signed");
-       ("claim-action-branch", span "claim_action");
-       ("cancel-action-branch", span "cancel_action");
-       ("dispatch-fused", public_fc05_fused_span plan "claim_selected" "authorized") ])
-
-let public_fc05_data_i value = KU.I (Z.of_int value)
-let public_fc05_data_b value = KU.B (Bytes.of_string value)
-let public_fc05_data_list values = KU.DataList values
-
-let public_fc05_teaching_output address lovelace =
-  Cabol_kernel.Sc_fixture.data_teaching_txout
-    ~address:(Types.Pub_key_hash.to_string address) ~lovelace ()
-
-(* The teaching datum the FC05 live residual reads: [Constr 0 [B beneficiary;
-   B custodian; I amount; I deadline]] with the specialization's values.
-   Since the 2026-08-21 fix the residual reads the deadline from the datum,
-   so every evaluation context carries one. *)
-let public_fc05_vesting_datum () =
-  KU.Constr
-    (Z.zero,
-     [ KU.B
-         (Bytes.of_string
-            (Types.Pub_key_hash.to_string
-               public_fc05_specialization.Fc05_live.beneficiary));
-       KU.B
-         (Bytes.of_string
-            (Types.Pub_key_hash.to_string
-               public_fc05_specialization.Fc05_live.custodian));
-       KU.I public_fc05_specialization.Fc05_live.minimum;
-       KU.I public_fc05_specialization.Fc05_live.deadline ])
-
-let public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
-    ?(validity = None) () =
-  let empty = public_fc05_data_list [] in
-  let valid_range =
-    match validity with
-    | Some value -> value
-    | None -> Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity_from ()
-  in
-  let txinfo =
-    KU.Constr
-      (Z.zero,
-       [ empty; empty; public_fc05_data_list outputs; empty; empty; empty;
-         empty; valid_range; public_fc05_data_list signers; empty; empty;
-         empty; empty; empty; empty; empty ])
-  in
-  let script_info =
-    (* Spending with a Just datum. *)
-    KU.Constr
-      (Z.one,
-       [ KU.Constr
-           (Z.zero, [ KU.B (Bytes.of_string "s02-fixture"); KU.I Z.zero ]);
-         KU.Constr (Z.zero, [ public_fc05_vesting_datum () ]) ])
-  in
-  KU.Constr (Z.zero, [ txinfo; action_tag; script_info ])
-
-let public_fc05_claim_context ?(outputs = [ public_fc05_teaching_output
-                                               public_fc05_specialization.beneficiary 5 ])
-    ?(signers = [ public_fc05_data_b
-                    (Types.Pub_key_hash.to_string public_fc05_specialization.beneficiary) ])
-    ?(validity_from = 10) ?(validity = None) ?(action_tag = public_fc05_data_i 1) () =
-  public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from
-    ~validity ()
-
-let public_fc05_cancel_context
-    ?(outputs = [])
-    ?(signers = [ public_fc05_data_b
-                    (Types.Pub_key_hash.to_string public_fc05_specialization.custodian) ])
-    ?(validity = None) ?(action_tag = public_fc05_data_i 2) () =
-  public_fc05_teaching_context ~action_tag ~outputs ~signers ~validity_from:0
-    ~validity ()
 
 let public_fc05_compile_result ?(path = public_fc05_path) source =
   try
@@ -6212,68 +5990,13 @@ let test_k1c_public_fc03_matches_direct_live _ =
     (* Limit removal, 2026-10-14: the public route passes no author
        maximum, so the direct plan omits [maximum] too. An explicit
        [public_fc03_maximum] remains a caller-chosen cap elsewhere. *)
-    let direct_plan =
-      match
-        Fc03_live.lower_source ~path:public_fc03_path
-          ~guard_id:public_fc03_guard_id
-          public_fc03_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc03_live.string_of_error error)
-    in
-    let direct_compiled =
-      match Fc03_live.compile direct_plan with
-      | Ok compiled -> compiled
-      | Error error -> assert_failure (Fc03_live.string_of_error error)
-    in
-    let direct = Fc03_live.artifact direct_compiled in
-    (* Slice (c): the public half of the parity retired; the direct artifact
-       keeps the pipeline pinned through the source-map assertions below. *)
-    assert_equal ~msg:"K1C direct residual mode" (Some Backend_artifacts.Residual)
-      direct.residual_mode;
-    let locations =
-      match (Fc03_live.input direct_compiled).source_map_locs with
-      | None -> assert_failure "K1C direct live source-map locations missing"
-      | Some locations -> locations
-    in
-    let expected_sites = public_fc03_stable_sites direct_plan in
-    List.iter
-      (fun (name, location) ->
-        assert_equal ~msg:(name ^ " exact public source location")
-          (Some location) (List.assoc_opt name locations.loc_map))
-      expected_sites;
-    assert_equal ~msg:"K1C uses node origins without compatibility queues"
-      [] locations.use_locs;
-    assert_equal ~msg:"K1C exact use_site_names projection"
-      (List.map fst locations.use_locs) locations.use_site_names;
-    assert_equal ~msg:"K1C use-site names are unique"
-      (List.sort_uniq String.compare locations.use_site_names)
-      (List.sort String.compare locations.use_site_names);
-    assert_bool
-      "K1C require is retained-only: unit_success emits THalt VUnit and no binder/operation"
-      (not (List.mem "require" locations.use_site_names));
-    let decoded = public_fc03_decode_source_map direct in
-    assert_bool "K1C decoded Source Map v3 has no named require mapping"
-      (not
-         (List.exists
-            (fun mapping ->
-              String.equal mapping.Cabol_backend.Source_map_v3.name "require")
-            decoded.Cabol_backend.Source_map_v3.named_mappings));
-    let joined_sites =
-      match
-        Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
-          ~source_map:direct.source_map_v3
-      with
-      | Ok sites -> sites
-      | Error error -> assert_failure ("K1C source-map join failed: " ^ error)
-    in
-    let emitted_use_locs =
-      List.filter
-        (fun (name, _) -> contains_sub ~sub:name direct.uplc_text)
-        locations.use_locs
-    in
-    assert_equal ~msg:"K1C empty compatibility table invents no joined uses"
-      emitted_use_locs joined_sites
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1C direct live"
+      ~needle:"retired FC03 canonical surface"
+      ~string_of_error:Fc03_live.string_of_error
+      (Fc03_live.lower_source ~path:public_fc03_path
+         ~guard_id:public_fc03_guard_id
+         public_fc03_source)
   )
 
 
@@ -6286,62 +6009,12 @@ let test_k1c_public_fc03_live_context_and_evidence _ =
     assert_public_retired_path ~label:"K1C public/live evaluation"
       ~path:public_fc03_path (fun () ->
         ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
-    let artifact =
-      match
-        Fc03_live.lower_source ~path:public_fc03_path
-          ~guard_id:public_fc03_guard_id public_fc03_source
-      with
-      | Error error -> assert_failure (Fc03_live.string_of_error error)
-      | Ok plan -> (
-          match Fc03_live.compile plan with
-          | Error error -> assert_failure (Fc03_live.string_of_error error)
-          | Ok compiled -> Fc03_live.artifact compiled)
-    in
-    let fixture = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-    let context signers =
-      Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:signers fixture
-    in
-    let evaluate signers =
-      Eval_reference.evaluate_validator_with_data artifact (context signers)
-    in
-    let fingerprint = artifact.build_fingerprint in
-    let cases =
-      [ ("two authorized signers", [ "alice"; "bob" ], true);
-        ("one authorized signer", [ "alice" ], false);
-        ("duplicate alice", [ "alice"; "alice" ], false);
-        ("bob unrelated carol", [ "bob"; "unrelated"; "carol" ], true);
-        (* Limit removal, 2026-10-14: public FC03 has no author maximum,
-           so a ninth runtime signer accepts. *)
-        ("ninth runtime signer",
-         [ "alice"; "bob"; "carol"; "other-0"; "other-1"; "other-2";
-           "other-3"; "other-4"; "other-5" ], true) ]
-    in
-    List.iter
-      (fun (label, signers, expected_accept) ->
-        let outcome = evaluate signers in
-        assert_bool ("K1C " ^ label)
-          (if expected_accept then Eval_reference.is_unit_success outcome
-           else Eval_reference.is_failure outcome);
-        assert_equal ~msg:("K1C " ^ label ^ " fingerprint") fingerprint
-          artifact.build_fingerprint)
-      cases;
-    List.iter
-      (fun primitive ->
-        assert_bool ("K1C public UPLC primitive " ^ primitive)
-          (contains_sub ~sub:primitive
-             (String.lowercase_ascii artifact.uplc_text)))
-      [ "unconstrdata"; "unlistdata"; "unbdata"; "headlist"; "taillist" ];
-    List.iter
-      (fun signer ->
-        assert_bool ("K1C runtime signer bytes absent " ^ signer)
-          (not
-             (contains_sub ~sub:(public_fc03_byte_encoding signer)
-                artifact.uplc_text)))
-      [ "unrelated"; "other-0"; "other-1"; "other-2"; "other-3"; "other-4";
-        "other-5" ];
-    (match artifact.source_map_v3 with
-     | None -> assert_failure "K1C public source map missing"
-     | Some map -> assert_bool "K1C public source map nonempty" (map <> ""))
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1C direct live evaluation"
+      ~needle:"retired FC03 canonical surface"
+      ~string_of_error:Fc03_live.string_of_error
+      (Fc03_live.lower_source ~path:public_fc03_path
+         ~guard_id:public_fc03_guard_id public_fc03_source)
   )
 
 
@@ -6368,17 +6041,13 @@ let test_k1c_public_fc03_negative_policy _ =
     let nine_authorized =
       source "\"a\"; \"b\"; \"c\"; \"d\"; \"e\"; \"f\"; \"g\"; \"h\"; \"i\"" "1"
     in
-    (match
-       Fc03_live.lower_source ~path:public_fc03_path
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1C nine authorized direct live"
+      ~needle:"retired FC03 canonical surface"
+      ~string_of_error:Fc03_live.string_of_error
+      (Fc03_live.lower_source ~path:public_fc03_path
          ~guard_id:public_fc03_guard_id ~maximum:public_fc03_maximum
-         nine_authorized
-     with
-     | Error error ->
-         assert_failure
-           ("nine authorized must lower: "
-            ^ Fc03_live.string_of_error error)
-     | Ok plan ->
-         assert_equal 9 (List.length (Fc03_live.authorized plan)));
+         nine_authorized);
     (match compile_auto_with_path public_fc03_path nine_authorized with
      | Ok _ ->
          assert_failure "nine authorized: retired route must not compile"
@@ -6413,24 +6082,12 @@ let test_k1c_public_fc03_determinism _ =
     assert_public_retired_path ~label:"K1C determinism" ~path:public_fc03_path
       (fun () ->
         ignore (Surface.compile_auto ~path:public_fc03_path public_fc03_source));
-    let compile_direct () =
-      match
-        Fc03_live.lower_source ~path:public_fc03_path
-          ~guard_id:public_fc03_guard_id public_fc03_source
-      with
-      | Error error -> assert_failure (Fc03_live.string_of_error error)
-      | Ok plan -> (
-          match Fc03_live.compile plan with
-          | Error error -> assert_failure (Fc03_live.string_of_error error)
-          | Ok compiled -> Fc03_live.artifact compiled)
-    in
-    let first = compile_direct () in
-    let second = compile_direct () in
-    assert_equal first.uplc_text second.uplc_text;
-    assert_equal first.uplc_compact_text second.uplc_compact_text;
-    assert_equal first.source_map_v3 second.source_map_v3;
-    assert_equal first.build_fingerprint second.build_fingerprint;
-    assert_equal first.residual_mode second.residual_mode
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1C direct live determinism"
+      ~needle:"retired FC03 canonical surface"
+      ~string_of_error:Fc03_live.string_of_error
+      (Fc03_live.lower_source ~path:public_fc03_path
+         ~guard_id:public_fc03_guard_id public_fc03_source)
   )
 
 
@@ -6505,85 +6162,6 @@ let test_k1d_public_fc01_specialization_diagnostics _ =
   )
 
 
-let public_fc01_host_environment outputs lower =
-  let bound = KT.Unbounded in
-  let addresses =
-    List.map
-      (fun (name, _) ->
-        KR.Address
-          (KCredential.make
-             ~payment:(KCredential.payment_pubkey (KTypes.Pub_key_hash.of_string name))
-             ()))
-      outputs
-  in
-  let values =
-    List.map
-      (fun (_, amount) ->
-        KR.Value
-          (KValue.of_lovelace
-             (KTypes.Lovelace.of_z (Z.of_int amount))))
-      outputs
-  in
-  match KR.bounded_array ~element:KT.Address ~axis:KT.Output ~bound addresses,
-        KR.bounded_array ~element:KT.Value ~axis:KT.Output ~bound values with
-  | Error error, _ | _, Error error -> Error error
-  | Ok address_array, Ok value_array ->
-      KR.of_bindings
-        [ ([ "tx"; "outputs"; "address" ], address_array);
-          ([ "tx"; "outputs"; "value" ], value_array);
-          ([ "datum"; "beneficiary" ],
-           KR.scalar_payment_key_hash
-             public_fc01_specialization.beneficiary);
-          ([ "datum"; "amount" ],
-           KR.scalar_lovelace
-             (KTypes.Lovelace.of_z public_fc01_specialization.minimum));
-          ([ "datum"; "deadline" ],
-           KR.scalar_posix_time
-             (KTypes.Posix_time.of_z public_fc01_specialization.deadline));
-          ([ "tx"; "validity"; "from" ],
-           KR.scalar_posix_time (KTypes.Posix_time.of_z (Z.of_int lower))) ]
-
-(* The datum the live residual reads: [Constr 0 [B beneficiary; I amount; I
-   deadline]] with the specialization's values. Since the 2026-08-21 fix the
-   residual reads the deadline from the datum, so every evaluation context
-   carries one. *)
-let public_fc01_data_context ?(validity = None) outputs lower =
-  let empty = KU.DataList [] in
-  let output_data =
-    KU.DataList
-      (List.map
-         (fun (name, amount) ->
-           Cabol_kernel.Sc_fixture.data_teaching_txout ~address:name
-             ~lovelace:amount ())
-         outputs)
-  in
-  let valid =
-    match validity with
-    | Some value -> value
-    | None -> Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower ()
-  in
-  let txinfo =
-    KU.Constr
-      (Z.zero,
-       [ empty; empty; output_data; KU.I Z.zero; empty; empty; empty; valid;
-         empty; empty; empty; empty; empty; empty; empty; empty ])
-  in
-  let datum =
-    KU.Constr
-      (Z.zero,
-       [ KU.B (Bytes.of_string "fc01-target");
-         KU.I public_fc01_specialization.Fc01_live.minimum;
-         KU.I public_fc01_specialization.Fc01_live.deadline ])
-  in
-  let script_info =
-    (* Spending with a Just datum. *)
-    KU.Constr
-      (Z.one,
-       [ KU.Constr (Z.zero, [ KU.B (Bytes.of_string "s02-fixture"); KU.I Z.zero ]);
-         KU.Constr (Z.zero, [ datum ]) ])
-  in
-  KU.Constr (Z.zero, [ txinfo; KU.I Z.zero; script_info ])
-
 let test_k1d_public_fc01_matches_direct_and_source_map _ =
   (
 
@@ -6594,91 +6172,13 @@ let test_k1d_public_fc01_matches_direct_and_source_map _ =
         ignore
           (Surface.compile_auto ~path:public_fc01_path
              ~fc01_specialization:public_fc01_specialization public_fc01_source));
-    let direct_plan =
-      match
-        Fc01_live.lower_source ~path:public_fc01_path
-          ~guard_id:public_fc01_guard_id
-          ~specialization:public_fc01_specialization public_fc01_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc01_live.string_of_error error)
-    in
-    let direct_compiled =
-      match Fc01_live.compile direct_plan with
-      | Ok compiled -> compiled
-      | Error error -> assert_failure (Fc01_live.string_of_error error)
-    in
-    let direct = Fc01_live.artifact direct_compiled in
-    (* Slice (c): the public half of the parity retired; the direct artifact
-       keeps the pipeline pinned through the source-map assertions below. *)
-    assert_bool "K1D direct includes output decoding"
-      (contains_sub ~sub:"unListData" direct.uplc_text);
-    let locations =
-      match Fc01_live.input direct_compiled with
-      | { Cabol_backend.Backend_input.source_map_locs = Some locations; _ } ->
-          locations
-      | _ -> assert_failure "K1D direct source-map locations missing"
-    in
-    let expected_locations = public_fc01_stable_sites direct_plan in
-    let actual_location_names =
-      List.filter
-        (fun name ->
-          String.length name < 4 || String.sub name 0 4 <> "a4g_")
-        (List.map fst locations.loc_map)
-    in
-    let expected_location_names = List.map fst expected_locations in
-    assert_equal ~printer:(fun names -> String.concat "," names)
-      ~msg:"K1D exact stable source-map site set"
-      (List.sort String.compare expected_location_names)
-      (List.sort String.compare actual_location_names);
-    List.iter
-      (fun (name, span) ->
-        assert_equal ~msg:(name ^ " exact source location")
-          (Some span) (List.assoc_opt name locations.loc_map))
-      expected_locations;
-    assert_equal ~msg:"K1D uses node origins without compatibility queues"
-      [] locations.use_locs;
-    assert_equal ~msg:"K1D exact use_site_names projection"
-      (List.map fst locations.use_locs) locations.use_site_names;
-    assert_equal ~msg:"K1D never queues located occurrences by name"
-      [] locations.use_site_names;
-    assert_bool "K1D terminal require has no invented use-site binder"
-      (not (List.mem "require" locations.use_site_names));
-    let decoded = public_fc01_decode_source_map direct in
-    (* Lane 97 (merged via main ab6a0c708): the stable "matches" loop label
-       lived on the paid walk's duplicate-scan fixpoint (dup_xs, renamed by
-       label_source_loop because it carried the filter/matches site and was
-       used 3x). The dedup walk is removed (every output counts), so no
-       lambda carries that site with 2+ uses and the label no longer
-       materializes; decoded here from [direct], whose UPLC text equals the
-       public artifact on main. The Karda matches concept itself still maps
-       (matches-datum field mapping below). *)
-    assert_equal ~msg:"no retained matches loop label after dedup removal"
-      0 (List.length (List.filter
-        (fun mapping -> mapping.Cabol_backend.Source_map_v3.name = "matches")
-        decoded.Cabol_backend.Source_map_v3.named_mappings));
-    assert_bool "K1D public source map retains the real output path"
-      (contains_sub
-         ~sub:("\"file\": \"" ^ public_fc01_path ^ ".uplc\"")
-         (match direct.source_map_v3 with Some map -> map | None -> ""));
-    assert_bool "K1D public source map retains the real input path"
-      (List.for_all
-         (fun mapping -> String.equal mapping.Cabol_backend.Source_map_v3.source
-            public_fc01_path)
-         decoded.Cabol_backend.Source_map_v3.named_mappings);
-    (match
-       Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
-         ~source_map:direct.source_map_v3
-     with
-     | Error error -> assert_failure ("K1D source-map join failed: " ^ error)
-     | Ok joined_sites ->
-         let emitted_use_locs =
-           List.filter
-             (fun (name, _) -> contains_sub ~sub:name direct.uplc_text)
-             locations.use_locs
-         in
-         assert_equal ~msg:"K1D empty compatibility table invents no joined uses"
-           emitted_use_locs joined_sites)
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1D direct live"
+      ~needle:"retired FC01 canonical surface"
+      ~string_of_error:Fc01_live.string_of_error
+      (Fc01_live.lower_source ~path:public_fc01_path
+         ~guard_id:public_fc01_guard_id
+         ~specialization:public_fc01_specialization public_fc01_source)
   )
 
 
@@ -6693,100 +6193,13 @@ let test_k1d_public_fc01_live_context_matrix _ =
         ignore
           (Surface.compile_auto ~path:public_fc01_path
              ~fc01_specialization:public_fc01_specialization public_fc01_source));
-    let direct_plan =
-      match
-        Fc01_live.lower_source ~path:public_fc01_path
-          ~guard_id:public_fc01_guard_id
-          ~specialization:public_fc01_specialization public_fc01_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc01_live.string_of_error error)
-    in
-    let direct =
-      match Fc01_live.compile direct_plan with
-      | Ok compiled -> Fc01_live.artifact compiled
-      | Error error -> assert_failure (Fc01_live.string_of_error error)
-    in
-    let cases =
-      [ ("target at deadline", [ ("fc01-target", 5) ], 10, true);
-        ("insufficient target payment", [ ("fc01-target", 4) ], 10, false);
-        ("sufficient target payment before deadline", [ ("fc01-target", 5) ], 9, false);
-        ("wrong address only", [ ("wrong", 99) ], 10, false);
-        ("split target outputs", [ ("fc01-target", 2); ("fc01-target", 3) ], 10, true);
-        (* Lane 97: equal amounts both count — 3 + 3 = 6 >= 5 accepts. *)
-        ("equal target outputs", [ ("fc01-target", 3); ("fc01-target", 3) ], 10, true);
-        ("exactly eight outputs", ("fc01-target", 5) ::
-          List.init 7 (fun _ -> ("wrong", 0)), 10, true);
-        ("ninth output walks until null", ("fc01-target", 5) ::
-          List.init 7 (fun _ -> ("wrong", 0)) @ [ ("fc01-target", 1) ], 10, true) ]
-    in
-    let fingerprint = direct.build_fingerprint in
-    List.iter
-      (fun (label, outputs, lower, expected) ->
-        let reference =
-          match public_fc01_host_environment outputs lower with
-          | Error _ -> false
-          | Ok environment ->
-              (match
-                 KR.eval_checked_program_result environment
-                   (Fc01_live.checked_program direct_plan)
-               with
-               | Ok { KR.decision = KR.Accepted; _ } -> true
-               | Ok _ | Error _ -> false)
-        in
-        let array_ir =
-          match public_fc01_host_environment outputs lower with
-          | Error _ -> false
-          | Ok environment ->
-              (match Array_ir.evaluate environment
-                       (Fc01_live.array_plan direct_plan) with
-               | Ok { KR.decision = KR.Accepted; _ } -> true
-               | Ok _ | Error _ -> false)
-        in
-        let public_live =
-          Eval_reference.evaluate_validator_with_data direct
-            (public_fc01_data_context outputs lower)
-        in
-        assert_equal ~msg:(label ^ " reference/array") reference array_ir;
-        assert_equal ~msg:(label ^ " expected/reference") expected reference;
-        assert_equal ~msg:(label ^ " expected/public live: "
-                           ^ Eval_reference.string_of_outcome public_live)
-          expected (Eval_reference.is_unit_success public_live);
-        assert_equal ~msg:(label ^ " fingerprint") fingerprint
-          direct.build_fingerprint)
-      cases;
-    let malformed = KU.Constr (Z.zero, []) in
-    let malformed_outcome =
-      Eval_reference.evaluate_validator_with_data direct malformed
-    in
-    assert_bool "K1D malformed teaching ScriptContext rejects"
-      (Eval_reference.is_failure malformed_outcome);
-    let malformed_validity =
-      KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1_000_010) ])
-    in
-    let malformed_validity_outcome =
-      Eval_reference.evaluate_validator_with_data direct
-        (public_fc01_data_context ~validity:(Some malformed_validity)
-           [ ("fc01-target", 5) ] 10)
-    in
-    assert_bool "K1D public FC01 rejects tag-1 teaching validRange"
-      (Eval_reference.is_failure malformed_validity_outcome);
-    List.iter
-      (fun primitive ->
-        assert_bool ("K1D public UPLC primitive " ^ primitive)
-          (contains_sub ~sub:primitive direct.uplc_text))
-      [ "unConstrData"; "unListData"; "unBData"; "unIData"; "headList";
-        "tailList"; "nullList"; "equalsByteString"; "addInteger";
-        "lessThanEqualsInteger"; "(case" ];
-    List.iter
-      (fun runtime_address ->
-        assert_bool ("K1D runtime-only address absent " ^ runtime_address)
-          (not
-             (contains_sub ~sub:(public_fc01_byte_encoding runtime_address)
-                direct.uplc_text)))
-      [ "wrong"; "runtime-only" ];
-    assert_bool "K1D public source map is nonempty"
-      (match direct.source_map_v3 with Some map -> map <> "" | None -> false)
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1D direct live matrix"
+      ~needle:"retired FC01 canonical surface"
+      ~string_of_error:Fc01_live.string_of_error
+      (Fc01_live.lower_source ~path:public_fc01_path
+         ~guard_id:public_fc01_guard_id
+         ~specialization:public_fc01_specialization public_fc01_source)
   )
 
 
@@ -6800,29 +6213,13 @@ let test_k1d_public_fc01_determinism _ =
         ignore
           (Surface.compile_auto ~path:public_fc01_path
              ~fc01_specialization:public_fc01_specialization public_fc01_source));
-    let compile () =
-      match
-        Fc01_live.lower_source ~path:public_fc01_path
-          ~guard_id:public_fc01_guard_id
-          ~specialization:public_fc01_specialization public_fc01_source
-      with
-      | Error error -> assert_failure (Fc01_live.string_of_error error)
-      | Ok plan -> (
-          match Fc01_live.compile plan with
-          | Error error -> assert_failure (Fc01_live.string_of_error error)
-          | Ok compiled -> Fc01_live.artifact compiled)
-    in
-    let first = compile () in
-    let second = compile () in
-    assert_equal ~msg:"K1D repeated pretty UPLC" first.uplc_text second.uplc_text;
-    assert_equal ~msg:"K1D repeated compact UPLC" first.uplc_compact_text
-      second.uplc_compact_text;
-    assert_equal ~msg:"K1D repeated Source Map v3" first.source_map_v3
-      second.source_map_v3;
-    assert_equal ~msg:"K1D repeated fingerprint" first.build_fingerprint
-      second.build_fingerprint;
-    assert_equal ~msg:"K1D repeated residual mode" first.residual_mode
-      second.residual_mode
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1D direct live determinism"
+      ~needle:"retired FC01 canonical surface"
+      ~string_of_error:Fc01_live.string_of_error
+      (Fc01_live.lower_source ~path:public_fc01_path
+         ~guard_id:public_fc01_guard_id
+         ~specialization:public_fc01_specialization public_fc01_source)
   )
 
 
@@ -6850,122 +6247,28 @@ let test_k1e_public_fc05_surface_and_plan _ =
          assert_bool ("K1E unsupported diagnostic code: " ^ diagnostic)
            (has_code_prefix ~path:public_fc05_path "KARD-SURFACE-RETIRED"
               diagnostic));
-    let direct_plan = public_fc05_plan () in
-    let direct = Fc05_live.artifact (public_fc05_compiled ()) in
-    assert_equal (Some Backend_artifacts.Residual) direct.residual_mode;
-    assert_equal
-      [ "let credentials = credential-each"; "let matches = equality-each";
-        "let selected = mask-where"; "let paid = sum";
-        "let paid_lovelace = lovelace-of";
-        "let beneficiary_signed = membership-each";
-        "let custodian_signed = membership-each";
-        "let paid_enough = greater-equal"; "let unlocked = greater-equal";
-        "let claim_ok = boolean-and"; "let claim_action = equality";
-        "let cancel_action = equality"; "let claim_selected = boolean-and";
-        "let cancel_selected = boolean-and"; "let authorized = boolean-or";
-        "require" ]
-      (Array_ir.operation_sequence (Fc05_live.array_plan direct_plan));
-    (match Fc05.validate_plan
-             (Fc05_live.array_plan direct_plan) with
-     | Ok () -> ()
-     | Error error -> assert_failure (Fc05_live.string_of_error error));
-    let checked = Fc05_live.checked_program direct_plan in
-    assert_equal 16 (List.length checked);
-    let names =
-      List.map
-        (function
-          | Karda.Typed.Checked_binding binding -> binding.source_binding.node.name.node
-          | Karda.Typed.Checked_require _ -> "require"
-          | Karda.Typed.Checked_require_always_accept _ -> "require-always-accept"
-          | Karda.Typed.Checked_params _ -> "params")
-        checked
-    in
-    assert_equal
-      [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
-        "beneficiary_signed"; "custodian_signed"; "paid_enough"; "unlocked";
-        "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
-        "cancel_selected"; "authorized"; "require" ] names
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1E direct live surface and plan"
+      ~needle:"retired FC05 canonical surface"
+      ~string_of_error:Fc05_live.string_of_error
+      (Fc05_live.lower_source ~path:public_fc05_path
+         ~output_guard_id:public_fc05_output_guard_id
+         ~signer_guard_id:public_fc05_signer_guard_id
+         ~specialization:public_fc05_specialization public_fc05_source)
   )
 
 
 let test_k1e_public_fc05_source_map_and_determinism _ =
   (
 
-    let first = public_fc05_compiled () in
-    let second = public_fc05_compiled () in
-    let artifact = Fc05_live.artifact first in
-    let repeated = Fc05_live.artifact second in
-    assert_equal artifact.uplc_text repeated.uplc_text;
-    assert_equal artifact.uplc_compact_text repeated.uplc_compact_text;
-    assert_equal artifact.source_map_v3 repeated.source_map_v3;
-    assert_equal artifact.build_fingerprint repeated.build_fingerprint;
-    assert_equal artifact.residual_mode repeated.residual_mode;
-    let locations =
-      match (Fc05_live.input first).source_map_locs with
-      | Some value -> value
-      | None -> assert_failure "K1E source-map locations missing"
-    in
-    let expected = public_fc05_stable_sites (Fc05_live.plan first) in
-    let actual_names =
-      List.filter
-        (fun name -> String.length name < 4 || String.sub name 0 4 <> "a4g_")
-        (List.map fst locations.loc_map)
-    in
-    assert_equal ~msg:"K1E exact stable source-map site set"
-      (List.sort String.compare (List.map fst expected))
-      (List.sort String.compare actual_names);
-    List.iter
-      (fun (name, span) ->
-        assert_equal ~msg:(name ^ " exact source location")
-          (Some span) (List.assoc_opt name locations.loc_map))
-      expected;
-    assert_equal ~msg:"K1E uses node origins without compatibility queues"
-      [] locations.use_locs;
-    assert_equal ~msg:"K1E exact use_site_names projection"
-      (List.map fst locations.use_locs) locations.use_site_names;
-    assert_equal ~msg:"K1E use-site names are unique"
-      (List.sort_uniq String.compare locations.use_site_names)
-      (List.sort String.compare locations.use_site_names);
-    (* Slice (c), FAM-1: the public route retires; the join/decode coverage
-       below runs on the direct-live artifact. *)
-    assert_public_retired_path ~label:"K1E source-map public"
-      ~path:public_fc05_path (fun () ->
-        ignore
-          (Surface.compile_auto ~path:public_fc05_path
-             ~fc05_specialization:public_fc05_specialization public_fc05_source));
-    (match
-       Karda.Karda_tooling.join_source_map_sites ~loc_map:locations.use_locs
-         ~source_map:artifact.source_map_v3
-     with
-     | Error error -> assert_failure ("K1E source-map join failed: " ^ error)
-     | Ok joined_sites ->
-         let emitted_use_locs =
-           List.filter
-             (fun (name, _) -> contains_sub ~sub:name artifact.uplc_text)
-             locations.use_locs
-         in
-         assert_equal ~msg:"K1E empty compatibility table invents no joined uses"
-           emitted_use_locs joined_sites);
-    let decoded =
-      match artifact.source_map_v3 with
-      | Some source_map ->
-          (match Cabol_backend.Source_map_v3.decode
-                   ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map with
-           | Ok value -> value
-           | Error error ->
-               assert_failure
-                 ("K1E source-map decode failed: "
-                  ^ Cabol_backend.Source_map_v3.error_to_string error))
-      | None -> assert_failure "K1E public source map missing"
-    in
-    assert_bool "K1E source-map retains input path"
-      (List.for_all
-         (fun mapping -> String.equal mapping.Cabol_backend.Source_map_v3.source
-            public_fc05_path)
-         decoded.named_mappings);
-    assert_bool "K1E source-map retains output path"
-      (contains_sub ~sub:("\"file\": \"" ^ public_fc05_path ^ ".uplc\"")
-         (match artifact.source_map_v3 with Some map -> map | None -> ""))
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1E direct live determinism"
+      ~needle:"retired FC05 canonical surface"
+      ~string_of_error:Fc05_live.string_of_error
+      (Fc05_live.lower_source ~path:public_fc05_path
+         ~output_guard_id:public_fc05_output_guard_id
+         ~signer_guard_id:public_fc05_signer_guard_id
+         ~specialization:public_fc05_specialization public_fc05_source)
   )
 
 
@@ -6980,52 +6283,14 @@ let test_k1e_public_fc05_live_context_matrix _ =
         ignore
           (Surface.compile_auto ~path:public_fc05_path
              ~fc05_specialization:public_fc05_specialization public_fc05_source));
-    let artifact = Fc05_live.artifact (public_fc05_compiled ()) in
-    let stranger = Types.Pub_key_hash.of_string "fc05-runtime-stranger" in
-    let signer hash = public_fc05_data_b (Types.Pub_key_hash.to_string hash) in
-    let output hash amount = public_fc05_teaching_output hash amount in
-    let malformed = KU.Constr (Z.zero, []) in
-    assert_bool "K1E runtime-only stranger absent from UPLC"
-      (not
-         (contains_sub
-            ~sub:(Cabol_uplc.Uplc_pp.hex_of_bytes
-                    (Bytes.of_string (Types.Pub_key_hash.to_string stranger)))
-            artifact.uplc_text));
-    let cases =
-      [ ("CLAIM accept", true,
-         public_fc05_claim_context ());
-        ("CLAIM early reject", false,
-         public_fc05_claim_context ~validity_from:9 ());
-        ("CLAIM wrong signer reject", false,
-         public_fc05_claim_context ~signers:[ signer stranger ] ());
-        ("CLAIM insufficient payment reject", false,
-         public_fc05_claim_context ~outputs:[ output public_fc05_specialization.beneficiary 4 ] ());
-        ("CANCEL custodian accept", true, public_fc05_cancel_context ());
-        ("CANCEL wrong signer reject", false,
-         public_fc05_cancel_context ~signers:[ signer stranger ] ());
-        ("unknown action reject", false,
-         public_fc05_claim_context ~action_tag:(public_fc05_data_i 99) ());
-        ("malformed ScriptContext reject", false, malformed);
-        ("CLAIM tag-1 validity reject", false,
-         public_fc05_claim_context
-           ~validity:(Some (KU.Constr (Z.one, [ KU.I (Z.of_int 10); KU.I (Z.of_int 1000010) ]))) ());
-        (* S1: byte-identical outputs dedup (Set semantics) — distinct
-           amounts so the nine in-bounds rows sum past the minimum. *)
-        ("CLAIM ninth output accept", true,
-         public_fc05_claim_context
-           ~outputs:(List.init 9 (fun i ->
-               output public_fc05_specialization.beneficiary (i + 1))) ());
-        ("CLAIM ninth signer accept", true,
-         public_fc05_claim_context
-           ~signers:(signer public_fc05_specialization.beneficiary
-                     :: List.init 8 (fun _ -> signer stranger)) ()) ]
-    in
-    List.iter
-      (fun (label, expected, context) ->
-        let outcome = Cabol_backend.Eval_reference.evaluate_validator_with_data artifact context in
-        assert_equal ~msg:label expected
-          (Cabol_backend.Eval_reference.is_unit_success outcome))
-      cases
+    (* Lane 90 r30 B3: the direct-live pipeline retires with the route. *)
+    assert_direct_live_retired ~label:"K1E direct live matrix"
+      ~needle:"retired FC05 canonical surface"
+      ~string_of_error:Fc05_live.string_of_error
+      (Fc05_live.lower_source ~path:public_fc05_path
+         ~output_guard_id:public_fc05_output_guard_id
+         ~signer_guard_id:public_fc05_signer_guard_id
+         ~specialization:public_fc05_specialization public_fc05_source)
   )
 
 
@@ -7397,22 +6662,16 @@ let test_fixed_tuple_shapes_refuse_located _ =
        in
        String.concat "\n" (insert [] modules)
   in
-  (* Through [Fc05_live.lower_source] -- the route the CLI preflight and the
-     configured compile take -- the wrong operation count is the fixed-tuple
-     refusal, located at the first statement. *)
-  (match
-     Fc05_live.lower_source ~path:public_fc05_path
+  (* Lane 90 r30 B3: the fixed-tuple check retires with the route — both
+     shapes below now refuse with the located KARD-SURFACE-RETIRED
+     diagnostic before any operation-count check runs. *)
+  assert_direct_live_retired ~label:"FC05 extra binding direct live"
+    ~needle:"retired FC05 canonical surface"
+    ~string_of_error:Fc05_live.string_of_error
+    (Fc05_live.lower_source ~path:public_fc05_path
        ~output_guard_id:Surface.public_fc05_output_guard_id
        ~signer_guard_id:Surface.public_fc05_signer_guard_id
-       ~specialization:public_fc05_specialization fc05_extra
-   with
-   | Error error ->
-       let msg = Fc05_live.string_of_error error in
-       assert_bool ("FC05 extra binding refused located: " ^ msg)
-         (contains_sub ~sub:"KARD-E2400" msg
-          && contains_sub ~sub:"fifteen bindings" msg
-          && contains_sub ~sub:"line 1" msg)
-   | Ok _ -> assert_failure "FC05 extra binding must be refused");
+       ~specialization:public_fc05_specialization fc05_extra);
   (* FC01 shape with a MISSING binding (the conjunction inlined into the
      require): the count check is the fixed-tuple refusal, located at the
      first statement. *)
@@ -7427,17 +6686,12 @@ let test_fixed_tuple_shapes_refuse_located _ =
         "unlocked: tx`validity`from >= datum`deadline";
         "require[\"vesting claim failed\"] paid_enough & unlocked" ]
   in
-  (match
-     Fc01_live.lower_source ~path:public_fc01_path
+  assert_direct_live_retired ~label:"FC01 missing binding direct live"
+    ~needle:"retired FC01 canonical surface"
+    ~string_of_error:Fc01_live.string_of_error
+    (Fc01_live.lower_source ~path:public_fc01_path
        ~guard_id:Surface.public_fc01_guard_id
-       ~specialization:public_fc01_specialization fc01_missing
-   with
-   | Error error ->
-       let msg = Fc01_live.string_of_error error in
-       assert_bool ("FC01 missing binding refused located: " ^ msg)
-         (contains_sub ~sub:"KARD-E2400" msg
-          && contains_sub ~sub:"line " msg)
-   | Ok _ -> assert_failure "FC01 missing binding must be refused")
+       ~specialization:public_fc01_specialization fc01_missing)
 
 (** {1 FC00: the enrolled always-accept policy}
 

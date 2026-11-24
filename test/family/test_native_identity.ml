@@ -445,56 +445,6 @@ let test_cardalog _ =
        (cardalog_context ~redeemer_int:1 ~signatories:[] ~outputs:[]
           ~validity_lower:0))
 
-let karda_context ~(datum : U.data option) ~action_tag ~outputs ~signers
-    ~validity_from =
-  let empty = U.DataList [] in
-  let txinfo =
-    U.Constr
-      (Z.zero,
-       [ empty; empty; U.DataList outputs; empty; empty; empty; empty;
-          Fixture.data_teaching_valid_range ~lower:validity_from ();
-          U.DataList signers; empty; empty; empty; empty; empty; empty; empty ])
-  in
-  (* S-02: a canonical Spending ScriptInfo. This was the malformed
-     [Constr 0 []], which the finalized Karda routes now reject on purpose.
-     [datum = Some d] carries the locked output's inline datum as Just d;
-     the default Nothing is a legitimate ledger shape (an output without an
-     inline datum) that datum-reading validators must fail closed on. *)
-  let script_info =
-    let maybe =
-      match datum with
-      | None ->
-          U.Constr
-            (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, [])
-      | Some d ->
-          U.Constr
-            (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ d ])
-    in
-    U.Constr
-      (Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
-       [ U.Constr (Z.zero, [ U.B (Bytes.of_string "family-native-identity");
-                             U.I Z.zero ]);
-         maybe ])
-  in
-  U.Constr (Z.zero, [ txinfo; action_tag; script_info ])
-
-let karda_signer name = U.B (Bytes.of_string name)
-
-let karda_output address lovelace =
-  Fixture.data_teaching_txout ~address ~lovelace ()
-
-let assert_karda_identity label source path
-    (input : Cabol_backend.Backend_input.t)
-    (artifact : Cabol_backend.Backend_artifacts.t) =
-  assert_equal [ { Cabol_backend.Backend_input.path; content = Some source } ]
-    input.source_files;
-  assert_equal Cabol_backend.Backend_input.No_fields input.field_strategy;
-  assert_equal (Some Cabol_kernel.Script_context.Spending) input.purpose;
-  assert_equal (Some Cabol_backend.Backend_artifacts.Residual) artifact.residual_mode;
-  assert_bool (label ^ " fingerprint") (artifact.build_fingerprint <> "");
-  assert_bool (label ^ " source map")
-    (match artifact.source_map_v3 with Some map -> map <> "" | None -> false)
-
 let karda_fc03_source =
   "authorized: [\"alice\"; \"bob\"; \"carol\"]\n"
   ^ "signed: authorized in tx`signatories\n"
@@ -523,24 +473,26 @@ let karda_fc05_source =
 
 let test_karda _ =
   let module L03 = Cabol_karda.Fc03_live in
-  let fc03_plan = get_result "Karda FC03 lower_source" L03.string_of_error
-      (L03.lower_source ~path:"family_fc03.karda" ~guard_id:"fc03-live-signers"
-         ~maximum:(Z.of_int 8) karda_fc03_source)
-  in
-  let fc03 = get_result "Karda FC03 compile" L03.string_of_error (L03.compile fc03_plan) in
-  let fc03_artifact = L03.artifact fc03 in
-  assert_equal karda_fc03_source (L03.source (L03.plan fc03));
-  assert_equal "family_fc03.karda" (L03.path (L03.plan fc03));
-  assert_karda_identity "Karda FC03" karda_fc03_source "family_fc03.karda"
-    (L03.input fc03) fc03_artifact;
-  assert_outcome "Karda FC03 accept" true
-    (L03.evaluate fc03
-       (karda_context ~datum:None ~action_tag:(U.I Z.zero) ~outputs:[]
-          ~signers:[ karda_signer "alice"; karda_signer "bob" ] ~validity_from:0));
-  assert_outcome "Karda FC03 reject" false
-    (L03.evaluate fc03
-       (karda_context ~datum:None ~action_tag:(U.I Z.zero) ~outputs:[]
-          ~signers:[ karda_signer "alice" ] ~validity_from:0));
+  (* Lane 90 r30 B3: the FC03 live route retires with the canonical
+     surface — lower_source refuses with the located KARD-SURFACE-RETIRED
+     diagnostic before any plan exists. The native/artifact agreement now
+     lives on the locked surface (locked route tests,
+     test-karda-purpose-evidence). *)
+  (match
+     L03.lower_source ~path:"family_fc03.karda" ~guard_id:"fc03-live-signers"
+       ~maximum:(Z.of_int 8) karda_fc03_source
+   with
+   | Ok _ -> assert_failure "Karda FC03 retired route must refuse"
+   | Error error ->
+       assert_bool ("Karda FC03 retired: " ^ L03.string_of_error error)
+         (let needle = "KARD-SURFACE-RETIRED" in
+          let msg = L03.string_of_error error in
+          let n = String.length needle in
+          let rec loop i =
+            i + n <= String.length msg
+            && (String.sub msg i n = needle || loop (i + 1))
+          in
+          loop 0));
 
   let module L05 = Cabol_karda.Fc05_live in
   let specialization =
@@ -548,68 +500,26 @@ let test_karda _ =
       custodian = Cabol_kernel.Types.Pub_key_hash.of_string "fc05-live-custodian";
       minimum = Z.of_int 5; deadline = Z.of_int 10 }
   in
-  let fc05_plan = get_result "Karda FC05 lower_source" L05.string_of_error
-      (L05.lower_source ~path:"family_fc05.karda"
-         ~output_guard_id:"fc05-live-outputs" ~signer_guard_id:"fc05-live-signers"
-         ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
-         ~specialization karda_fc05_source)
-  in
-  let fc05 = get_result "Karda FC05 compile" L05.string_of_error (L05.compile fc05_plan) in
-  let fc05_artifact = L05.artifact fc05 in
-  let beneficiary = "fc05-live-beneficiary" in
-  let custodian = "fc05-live-custodian" in
-  assert_equal karda_fc05_source (L05.source (L05.plan fc05));
-  assert_equal "family_fc05.karda" (L05.path (L05.plan fc05));
-  assert_equal [ ("CLAIM", 1); ("CANCEL", 2) ] (L05.action_tags (L05.plan fc05));
-  assert_karda_identity "Karda FC05" karda_fc05_source "family_fc05.karda"
-    (L05.input fc05) fc05_artifact;
-  (* The live FC05 residual validates one four-field datum envelope before
-     Claim/Cancel dispatch. Claim uses beneficiary, minimum, and deadline;
-     Cancel uses custodian after the common shape check. *)
-  let teaching_datum =
-    U.Constr
-      ( Z.zero,
-        [ U.B (Bytes.of_string "fc05-live-beneficiary");
-          U.B (Bytes.of_string "fc05-live-custodian");
-          U.I specialization.minimum; U.I (Z.of_int 10) ] )
-  in
-  let claim_context paid_amount signers =
-    (* The datum keeps the specialization minimum fixed at 5 while
-       [paid_amount] varies only the paid output. Deadline 10 matches the
-       specialization, so validity_from 10 unlocks. *)
-    karda_context
-      ~datum:(Some teaching_datum)
-      ~action_tag:(U.I (Z.of_int 1))
-      ~outputs:[ karda_output beneficiary paid_amount ]
-      ~signers:(List.map karda_signer signers) ~validity_from:10
-  in
-  let cancel_context signers =
-    karda_context ~datum:(Some teaching_datum)
-      ~action_tag:(U.I (Z.of_int 2)) ~outputs:[]
-      ~signers:(List.map karda_signer signers) ~validity_from:0
-  in
-  assert_outcome "Karda FC05 Claim accept" true
-    (L05.evaluate fc05 (claim_context 5 [ beneficiary ]));
-  assert_outcome "Karda FC05 Claim reject" false
-    (L05.evaluate fc05 (claim_context 4 [ beneficiary ]));
-  (* A claim on an output with NO inline datum is a legitimate ledger shape:
-     the deadline cannot be read, so the residual must fail closed with a
-     clean reject. This used to escape as `headList: empty list` because the
-     shared datum walk never branched on the Maybe tag (found by the
-     2026-08-23 independent review; every earlier no-datum test rejected in
-     an earlier leg and never reached the walk). *)
-  let no_datum_claim =
-    karda_context ~datum:None ~action_tag:(U.I (Z.of_int 1))
-      ~outputs:[ karda_output beneficiary 5 ]
-      ~signers:[ karda_signer beneficiary ] ~validity_from:10
-  in
-  assert_outcome "Karda FC05 Claim no-datum fails closed" false
-    (L05.evaluate fc05 no_datum_claim);
-  assert_outcome "Karda FC05 Cancel accept" true
-    (L05.evaluate fc05 (cancel_context [ custodian ]));
-  assert_outcome "Karda FC05 Cancel reject" false
-    (L05.evaluate fc05 (cancel_context []))
-
+  (* Lane 90 r30 B3: the FC05 live route retires with the canonical
+     surface — lower_source refuses with the located KARD-SURFACE-RETIRED
+     diagnostic before any plan exists. *)
+  (match
+     L05.lower_source ~path:"family_fc05.karda"
+       ~output_guard_id:"fc05-live-outputs" ~signer_guard_id:"fc05-live-signers"
+       ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
+       ~specialization karda_fc05_source
+   with
+   | Ok _ -> assert_failure "Karda FC05 retired route must refuse"
+   | Error error ->
+       assert_bool ("Karda FC05 retired: " ^ L05.string_of_error error)
+         (let needle = "KARD-SURFACE-RETIRED" in
+          let msg = L05.string_of_error error in
+          let n = String.length needle in
+          let rec loop i =
+            i + n <= String.length msg
+            && (String.sub msg i n = needle || loop (i + 1))
+          in
+          loop 0))
 let suite =
   "native identity"
   >::: [ "PasCard FC03/FC05" >:: test_pascard;

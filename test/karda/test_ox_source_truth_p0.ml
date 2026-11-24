@@ -149,10 +149,10 @@ let test_fc05_datum_controls_claim_and_cancel _ =
     ~path:"test/karda/ox-fc05-datum.karda" ~fc05_specialization:baked
     fc05_source
 
-(* OX-A02 / WO-OX-KARDA-SOURCE-TRUTH-P0: Cancel needs the same four-field Just
-   datum envelope as Claim. The controller native-identity Cancel vector still
-   supplies datum=None (pre-source-truth); do not weaken Karda to accept that.
-   This pin uses Fc05_live with the family harness identities. *)
+(* OX-A02 / WO-OX-KARDA-SOURCE-TRUTH-P0 (lane 90 r30 B3): the Cancel datum
+   envelope verdicts moved to the locked surface with the route — the
+   four-field Just envelope still fails closed on Nothing there (locked
+   route tests). Here the retired canonical entry refuses first. *)
 let test_fc05_cancel_requires_four_field_datum _ =
   let module L05 = Fc05_live in
   let specialization =
@@ -161,73 +161,15 @@ let test_fc05_cancel_requires_four_field_datum _ =
       minimum = Z.of_int 5;
       deadline = Z.of_int 10 }
   in
-  let plan =
-    match
-      L05.lower_source ~path:"ox-a02-fc05.karda"
-        ~output_guard_id:"fc05-live-outputs" ~signer_guard_id:"fc05-live-signers"
-        ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
-        ~specialization fc05_source
-    with
-    | Ok plan -> plan
-    | Error error -> assert_failure (L05.string_of_error error)
-  in
-  let compiled =
-    match L05.compile plan with
-    | Ok compiled -> compiled
-    | Error error -> assert_failure (L05.string_of_error error)
-  in
-  let beneficiary = "fc05-live-beneficiary" in
-  let custodian = "fc05-live-custodian" in
-  let teaching_datum =
-    U.Constr
-      ( Z.zero,
-        [ U.B (Bytes.of_string beneficiary);
-          U.B (Bytes.of_string custodian);
-          U.I specialization.minimum;
-          U.I (Z.of_int 10) ] )
-  in
-  let empty = U.DataList [] in
-  let context ~datum ~action_tag ~signers =
-    let script_info =
-      let maybe =
-        match datum with
-        | None ->
-            U.Constr
-              (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, [])
-        | Some d ->
-            U.Constr
-              (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ d ])
-      in
-      U.Constr
-        ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
-          [ U.Constr
-              ( Z.zero,
-                [ U.B (Bytes.of_string "ox-a02-cancel"); U.I Z.zero ] );
-            maybe ] )
-    in
-    let txinfo =
-      U.Constr
-        ( Z.zero,
-          [ empty; empty; empty; empty; empty; empty; empty;
-            Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:0 ();
-            U.DataList signers; empty; empty; empty; empty; empty; empty;
-            empty ] )
-    in
-    U.Constr (Z.zero, [ txinfo; action_tag; script_info ])
-  in
-  let cancel_with_datum =
-    context ~datum:(Some teaching_datum) ~action_tag:(U.I (Z.of_int 2))
-      ~signers:[ U.B (Bytes.of_string custodian) ]
-  in
-  let cancel_without_datum =
-    context ~datum:None ~action_tag:(U.I (Z.of_int 2))
-      ~signers:[ U.B (Bytes.of_string custodian) ]
-  in
-  assert_bool "OX-A02 Cancel accepts with four-field Just datum"
-    (Eval.is_unit_success (L05.evaluate compiled cancel_with_datum));
-  assert_bool "OX-A02 Cancel fails closed on Nothing datum"
-    (not (Eval.is_unit_success (L05.evaluate compiled cancel_without_datum)))
-
+  match
+    L05.lower_source ~path:"ox-a02-fc05.karda"
+      ~output_guard_id:"fc05-live-outputs" ~signer_guard_id:"fc05-live-signers"
+      ~output_maximum:(Z.of_int 8) ~signer_maximum:(Z.of_int 8)
+      ~specialization fc05_source
+  with
+  | Ok _ -> assert_failure "retired FC05 canonical route must refuse"
+  | Error error ->
+      assert_equal "KARD-SURFACE-RETIRED" error.Karda.Typed.code
 (* —— Retained requirement 3: checked source operand mutation —— *)
 
 let test_checked_source_operand_mutation _ =

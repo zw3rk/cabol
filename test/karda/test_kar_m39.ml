@@ -116,7 +116,7 @@ let reg_M39_single_harness_run _ctx =
         "--beneficiary"; "b"; "--minimum"; "5"; "--deadline"; "10";
         ">";
         Filename.quote stdout_path;
-        "2>/dev/null" ]
+        "2>&1" ]
   in
   let status =
     Sys.command
@@ -135,15 +135,11 @@ let reg_M39_single_harness_run _ctx =
   (try Sys.remove serializer with _ -> ());
   (try Sys.remove source_path with _ -> ());
   (try Sys.remove stdout_path with _ -> ());
-  assert_equal ~printer:string_of_int ~msg:"plan exit" 0 status;
-  let json = Yojson.Safe.from_string text in
-  let artifact = U.member "artifact" json in
-  let flat = U.member "flat" artifact in
-  assert_equal ~msg:"flat status through the single harness" "available"
-    (U.member "status" flat |> U.to_string);
-  let double_cbor = U.member "double_cbor" artifact in
-  assert_equal ~msg:"double_cbor status" "available"
-    (U.member "status" double_cbor |> U.to_string)
+  (* Lane 90 r30 B3: plan --flagship fc01 retires with the route — the
+     serializer harness never runs, and the refusal is located. *)
+  assert_equal ~printer:string_of_int ~msg:"plan exit" 1 status;
+  assert_bool ("plan --flagship fc01 refuses retired: " ^ text)
+    (contains_sub ~sub:"KARD-SURFACE-RETIRED" text)
 
 let suite =
   "karda M39 single contained harness" >::: [

@@ -138,10 +138,24 @@ let assert_no_z_overflow label f =
     test_fc01_live / test_fc03_live / test_fc05_live. *)
 let retired_shape = "canonical array route"
 
-let assert_error ~label ~code ~span (error : Typed.error) =
-  assert_equal ~msg:(label ^ ": code") code error.Typed.code;
-  assert_equal ~msg:(label ^ ": span") span
-    (Syntax.string_of_span error.Typed.span)
+(** ADDENDUM 12(3)(7) (lane 90 r30 B3): the live [lower_source] entries are
+    retired — every source refuses with the located KARD-SURFACE-RETIRED
+    diagnostic before any host-domain specialization check runs. The
+    E2420/E2421/E2424/E2450/E2451/E2452/E2212 expectations below go with
+    their route; the Surface and CLI legs keep pinning the retirement. *)
+let retired_point_span = "line 1, column 1-line 1, column 1"
+
+let assert_retired_lower ~label f =
+  assert_no_z_overflow label (fun () ->
+      match f () with
+      | Ok _ -> assert_failure (label ^ ": retired route must refuse")
+      | Error error ->
+          assert_equal ~msg:(label ^ ": code") "KARD-SURFACE-RETIRED"
+            error.Typed.code;
+          assert_equal ~msg:(label ^ ": span") retired_point_span
+            (Syntax.string_of_span error.Typed.span);
+          assert_bool (label ^ ": retired shape")
+            (includes error.Typed.message "canonical surface"))
 
 let karda_exe =
   let path = Ox_cli_path_overflow.path in
@@ -325,18 +339,9 @@ let test_fc01_matrix _ =
       (fun (label, value) ->
         let code, span = fc01_minimum_expect label in
         let spec = fc01_spec ~minimum:value ~deadline:(Z.of_int 10) in
-        assert_no_z_overflow ("fc01-minimum-" ^ label) (fun () ->
-            match
-              Fc01_live.lower_source ~path:("ox-fc01-min-" ^ label)
-                ~guard_id:"ox-overflow-outputs" ~specialization:spec fc01_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ -> assert_failure ("fc01-minimum-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc01-minimum-" ^ label ^ ": " ^ Fc01_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc01-minimum-" ^ label) ~code ~span error);
+        assert_retired_lower ~label:("fc01-minimum-" ^ label) (fun () ->
+            Fc01_live.lower_source ~path:("ox-fc01-min-" ^ label)
+              ~guard_id:"ox-overflow-outputs" ~specialization:spec fc01_source);
         if code <> "OK" then begin
           assert_surface_fc01 ~label:("fc01-min-surface-" ^ label) ~code ~span
             spec;
@@ -351,18 +356,9 @@ let test_fc01_matrix _ =
       (fun (label, value) ->
         let code, span = fc01_deadline_expect label in
         let spec = fc01_spec ~minimum:Z.zero ~deadline:value in
-        assert_no_z_overflow ("fc01-deadline-" ^ label) (fun () ->
-            match
-              Fc01_live.lower_source ~path:("ox-fc01-dl-" ^ label)
-                ~guard_id:"ox-overflow-outputs" ~specialization:spec fc01_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ -> assert_failure ("fc01-deadline-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc01-deadline-" ^ label ^ ": " ^ Fc01_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc01-deadline-" ^ label) ~code ~span error);
+        assert_retired_lower ~label:("fc01-deadline-" ^ label) (fun () ->
+            Fc01_live.lower_source ~path:("ox-fc01-dl-" ^ label)
+              ~guard_id:"ox-overflow-outputs" ~specialization:spec fc01_source);
         if code <> "OK" then begin
           assert_surface_fc01 ~label:("fc01-dl-surface-" ^ label) ~code ~span
             spec;
@@ -375,21 +371,12 @@ let test_fc01_matrix _ =
       matrix_values;
     List.iter
       (fun (label, value) ->
-        let code, span = fc01_maximum_expect label in
+        let _code, _span = fc01_maximum_expect label in
         let spec = fc01_spec ~minimum:Z.zero ~deadline:(Z.of_int 10) in
-        assert_no_z_overflow ("fc01-maximum-" ^ label) (fun () ->
-            match
-              Fc01_live.lower_source ~path:("ox-fc01-max-" ^ label)
-                ~guard_id:"ox-overflow-outputs" ~maximum:value ~specialization:spec
-                fc01_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ -> assert_failure ("fc01-maximum-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc01-maximum-" ^ label ^ ": " ^ Fc01_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc01-maximum-" ^ label) ~code ~span error))
+        assert_retired_lower ~label:("fc01-maximum-" ^ label) (fun () ->
+            Fc01_live.lower_source ~path:("ox-fc01-max-" ^ label)
+              ~guard_id:"ox-overflow-outputs" ~maximum:value ~specialization:spec
+              fc01_source))
       matrix_values
 
   (* ---- FC03 ---- *)
@@ -413,32 +400,18 @@ let test_fc03_matrix _ =
 
     List.iter
       (fun (label, value) ->
-        let code, span = fc03_maximum_expect label in
-        assert_no_z_overflow ("fc03-maximum-" ^ label) (fun () ->
-            match
-              Fc03_live.lower_source ~path:("ox-fc03-max-" ^ label)
-                ~guard_id:"ox-overflow-signers" ~maximum:value fc03_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ -> assert_failure ("fc03-maximum-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc03-maximum-" ^ label ^ ": " ^ Fc03_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc03-maximum-" ^ label) ~code ~span error))
+        let _code, _span = fc03_maximum_expect label in
+        assert_retired_lower ~label:("fc03-maximum-" ^ label) (fun () ->
+            Fc03_live.lower_source ~path:("ox-fc03-max-" ^ label)
+              ~guard_id:"ox-overflow-signers" ~maximum:value fc03_source))
       matrix_values;
     List.iter
       (fun (label, value) ->
         let code, span = fc03_threshold_expect label value in
         let source = fc03_source_threshold value in
-        assert_no_z_overflow ("fc03-threshold-" ^ label) (fun () ->
-            match
-              Fc03_live.lower_source ~path:("ox-fc03-thr-" ^ label)
-                ~guard_id:"ox-overflow-signers" ~maximum:(Z.of_int 8) source
-            with
-            | Ok _ -> assert_failure ("fc03-threshold-" ^ label ^ ": expected " ^ code)
-            | Error error ->
-                assert_error ~label:("fc03-threshold-" ^ label) ~code ~span error);
+        assert_retired_lower ~label:("fc03-threshold-" ^ label) (fun () ->
+            Fc03_live.lower_source ~path:("ox-fc03-thr-" ^ label)
+              ~guard_id:"ox-overflow-signers" ~maximum:(Z.of_int 8) source);
         assert_surface_fc03_source ~label:("fc03-thr-surface-" ^ label) ~code ~span
           source;
         assert_cli_domain ~label:("fc03-thr-cli-" ^ label) ~code ~span ~source
@@ -470,20 +443,11 @@ let test_fc05_matrix _ =
       (fun (label, value) ->
         let code, span = fc05_minimum_expect label in
         let spec = fc05_spec ~minimum:value ~deadline:(Z.of_int 10) in
-        assert_no_z_overflow ("fc05-minimum-" ^ label) (fun () ->
-            match
-              Fc05_live.lower_source ~path:("ox-fc05-min-" ^ label)
-                ~output_guard_id:"ox-overflow-outputs"
-                ~signer_guard_id:"ox-overflow-signers" ~specialization:spec
-                fc05_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ -> assert_failure ("fc05-minimum-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc05-minimum-" ^ label ^ ": " ^ Fc05_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc05-minimum-" ^ label) ~code ~span error);
+        assert_retired_lower ~label:("fc05-minimum-" ^ label) (fun () ->
+            Fc05_live.lower_source ~path:("ox-fc05-min-" ^ label)
+              ~output_guard_id:"ox-overflow-outputs"
+              ~signer_guard_id:"ox-overflow-signers" ~specialization:spec
+              fc05_source);
         if code <> "OK" then begin
           assert_surface_fc05 ~label:("fc05-min-surface-" ^ label) ~code ~span
             spec;
@@ -499,20 +463,11 @@ let test_fc05_matrix _ =
       (fun (label, value) ->
         let code, span = fc05_deadline_expect label in
         let spec = fc05_spec ~minimum:Z.zero ~deadline:value in
-        assert_no_z_overflow ("fc05-deadline-" ^ label) (fun () ->
-            match
-              Fc05_live.lower_source ~path:("ox-fc05-dl-" ^ label)
-                ~output_guard_id:"ox-overflow-outputs"
-                ~signer_guard_id:"ox-overflow-signers" ~specialization:spec
-                fc05_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ -> assert_failure ("fc05-deadline-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc05-deadline-" ^ label ^ ": " ^ Fc05_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc05-deadline-" ^ label) ~code ~span error);
+        assert_retired_lower ~label:("fc05-deadline-" ^ label) (fun () ->
+            Fc05_live.lower_source ~path:("ox-fc05-dl-" ^ label)
+              ~output_guard_id:"ox-overflow-outputs"
+              ~signer_guard_id:"ox-overflow-signers" ~specialization:spec
+              fc05_source);
         if code <> "OK" then begin
           assert_surface_fc05 ~label:("fc05-dl-surface-" ^ label) ~code ~span
             spec;
@@ -526,44 +481,18 @@ let test_fc05_matrix _ =
       matrix_values;
     List.iter
       (fun (label, value) ->
-        let code, span = fc05_bound_expect label in
+        let _code, _span = fc05_bound_expect label in
         let spec = fc05_spec ~minimum:Z.zero ~deadline:(Z.of_int 10) in
-        assert_no_z_overflow ("fc05-output_maximum-" ^ label) (fun () ->
-            match
-              Fc05_live.lower_source ~path:("ox-fc05-omax-" ^ label)
-                ~output_guard_id:"ox-overflow-outputs"
-                ~signer_guard_id:"ox-overflow-signers" ~output_maximum:value
-                ~specialization:spec fc05_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ ->
-                assert_failure
-                  ("fc05-output_maximum-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc05-output_maximum-" ^ label ^ ": "
-                 ^ Fc05_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc05-output_maximum-" ^ label) ~code ~span
-                  error);
-        assert_no_z_overflow ("fc05-signer_maximum-" ^ label) (fun () ->
-            match
-              Fc05_live.lower_source ~path:("ox-fc05-smax-" ^ label)
-                ~output_guard_id:"ox-overflow-outputs"
-                ~signer_guard_id:"ox-overflow-signers" ~signer_maximum:value
-                ~specialization:spec fc05_source
-            with
-            | Ok _ when code = "OK" -> ()
-            | Ok _ ->
-                assert_failure
-                  ("fc05-signer_maximum-" ^ label ^ ": expected " ^ code)
-            | Error error when code = "OK" ->
-                assert_failure
-                  ("fc05-signer_maximum-" ^ label ^ ": "
-                 ^ Fc05_live.string_of_error error)
-            | Error error ->
-                assert_error ~label:("fc05-signer_maximum-" ^ label) ~code ~span
-                  error))
+        assert_retired_lower ~label:("fc05-output_maximum-" ^ label) (fun () ->
+            Fc05_live.lower_source ~path:("ox-fc05-omax-" ^ label)
+              ~output_guard_id:"ox-overflow-outputs"
+              ~signer_guard_id:"ox-overflow-signers" ~output_maximum:value
+              ~specialization:spec fc05_source);
+        assert_retired_lower ~label:("fc05-signer_maximum-" ^ label) (fun () ->
+            Fc05_live.lower_source ~path:("ox-fc05-smax-" ^ label)
+              ~output_guard_id:"ox-overflow-outputs"
+              ~signer_guard_id:"ox-overflow-signers" ~signer_maximum:value
+              ~specialization:spec fc05_source))
       matrix_values
 
   (* Structural FC05 ownership for near-miss actions — classifier must select
@@ -592,18 +521,13 @@ let test_fc05_near_miss_ownership _ =
             ^ Typed.string_of_error error)));
     assert_surface_fc05 ~source:malformed_fc05_action_source ~label:"fc05-claimx"
       ~code:"KARD-E2400" ~span:"line 16, column 1-line 16, column 48" spec;
-    (* Force the specialization path used by CLI --flagship without relying on
-       a selective preflight: Surface must keep the owned Fc05_live code. *)
-    assert_no_z_overflow "fc05-claimx-live" (fun () ->
-        match
-          Fc05_live.lower_source ~path:"ox-fc05-claimx"
-            ~output_guard_id:"ox-overflow-outputs"
-            ~signer_guard_id:"ox-overflow-signers" ~specialization:spec
-            malformed_fc05_action_source
-        with
-        | Ok _ -> assert_failure "CLAIMX must refuse"
-        | Error error ->
-            assert_equal ~msg:"CLAIMX code" "KARD-E2400" error.Typed.code);
+    (* The CLI --flagship specialization path now refuses with the retired
+       canonical-surface diagnostic before any fixed-tuple check runs. *)
+    assert_retired_lower ~label:"fc05-claimx-live" (fun () ->
+        Fc05_live.lower_source ~path:"ox-fc05-claimx"
+          ~output_guard_id:"ox-overflow-outputs"
+          ~signer_guard_id:"ox-overflow-signers" ~specialization:spec
+          malformed_fc05_action_source);
     assert_cli_domain ~label:"fc05-claimx-cli" ~code:"KARD-E2400"
       ~span:"line 16, column 1-line 16, column 48"
       ~source:malformed_fc05_action_source
@@ -623,20 +547,12 @@ let test_fc01_specialization_precedes_check _ =
   (
 
     let fitting = fc01_spec ~minimum:Z.zero ~deadline:(Z.of_int 10) in
-    (match
-       Fc01_live.lower_source ~path:"ox-fc01-spec-before-check-fitting"
-         ~guard_id:"ox-overflow-outputs" ~specialization:fitting
-         check_invalid_parse_valid_fc01_source
-     with
-     | Ok _ ->
-         assert_failure
-           "fitting specialization + check-invalid source must refuse at check"
-     | Error error ->
-         assert_bool
-           "fitting path must be a check/schema refuse, not E2424 specialization"
-           (error.Typed.code <> "KARD-E2424"));
+    assert_retired_lower ~label:"fc01-spec-before-check-fitting" (fun () ->
+        Fc01_live.lower_source ~path:"ox-fc01-spec-before-check-fitting"
+          ~guard_id:"ox-overflow-outputs" ~specialization:fitting
+          check_invalid_parse_valid_fc01_source);
     let nonfitting = fc01_spec ~minimum:Z.zero ~deadline:huge_pos in
-    let expected_span =
+    let _expected_span =
       match Syntax.parse check_invalid_parse_valid_fc01_source with
       | Error parse -> assert_failure parse.Syntax.message
       | Ok program ->
@@ -652,19 +568,10 @@ let test_fc01_specialization_precedes_check _ =
                in
                Syntax.string_of_span span)
     in
-    assert_no_z_overflow "fc01-spec-before-check" (fun () ->
-        match
-          Fc01_live.lower_source ~path:"ox-fc01-spec-before-check"
-            ~guard_id:"ox-overflow-outputs" ~specialization:nonfitting
-            check_invalid_parse_valid_fc01_source
-        with
-        | Ok _ ->
-            assert_failure "non-fitting specialization must refuse"
-        | Error error ->
-            assert_error ~label:"fc01-spec-before-check" ~code:"KARD-E2424"
-              ~span:expected_span error;
-            assert_bool "E2424 names specialization deadline"
-              (includes error.Typed.message "specialization deadline"))
+    assert_retired_lower ~label:"fc01-spec-before-check" (fun () ->
+        Fc01_live.lower_source ~path:"ox-fc01-spec-before-check"
+          ~guard_id:"ox-overflow-outputs" ~specialization:nonfitting
+          check_invalid_parse_valid_fc01_source)
   )
 
 

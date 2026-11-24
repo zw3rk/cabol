@@ -1,5 +1,4 @@
 open OUnit2
-open Cabol_backend
 open Cabol_karda
 
 module S = Karda.Syntax
@@ -166,36 +165,17 @@ let test_reordered_semantic_positives _ =
       [ (fc01_reordered_source, `Fc01);
         (fc03_reordered_source, `Fc03);
         (fc05_reordered_source, `Fc05) ];
-    let expected_span =
-      match S.parse fc03_reordered_source with
-      | Error error -> assert_failure (S.string_of_parse_error error)
-      | Ok [] -> assert_failure "reordered FC03 unexpectedly parsed as empty"
-      | Ok ((first : S.statement S.located) :: rest) ->
-          List.fold_left
-            (fun _ (statement : S.statement S.located) ->
-              { S.start_pos = first.S.span.start_pos;
-                end_pos = statement.S.span.end_pos })
-            first.S.span rest
-    in
-    let plan =
-      match
-        Fc03_live.lower_source ~path:"test/karda/k1b-fc03-reordered.karda"
-          ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
-          fc03_reordered_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc03_live.string_of_error error)
-    in
-    let extracted =
-      match
-        F3.extract ~guard_id:"karda-public-fc03"
-          ~guard_source:"tx.signatories length" ~maximum:(Z.of_int 8)
-          (Fc03_live.array_plan plan)
-      with
-      | Ok extracted -> extracted
-      | Error error -> assert_failure (Karda.Typed.string_of_error error)
-    in
-    assert_equal expected_span (F3.source_span extracted)
+    (* FAM-1: the live residual is retired — the reordered FC03 source now
+       refuses at [lower_source] with KARD-SURFACE-RETIRED instead of
+       producing an extractable plan. *)
+    (match
+       Fc03_live.lower_source ~path:"test/karda/k1b-fc03-reordered.karda"
+         ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8)
+         fc03_reordered_source
+     with
+     | Ok _ -> assert_failure "reordered FC03 must refuse the retired route"
+     | Error error ->
+         assert_equal "KARD-SURFACE-RETIRED" error.Karda.Typed.code)
   )
 
 
@@ -219,170 +199,26 @@ let test_empty_fc03_message_keeps_routing _ =
   in
   assert_equal `Fc03 (Surface.canonical_route program)
 
-let operation_names plan =
-  List.map
-    (fun operation ->
-      match I.node operation with
-      | I.Let (name, _) -> name
-      | I.Require _ -> "require"
-      | _ -> assert_failure "unexpected flagship operation")
-    (I.operations plan)
-
-let assert_original_source_and_canonical_plan source names actual_source plan =
-  assert_equal source actual_source;
-  assert_equal names (operation_names plan)
-
-let assert_original_input source path (input : Backend_input.t) =
-  match input.source_files with
-  | [ { path = actual_path; content = Some actual_source } ] ->
-      assert_equal path actual_path;
-      assert_equal source actual_source
-  | _ -> assert_failure "live input lost the caller source file"
-
-let assert_original_map path (input : Backend_input.t) =
-  match input.Backend_input.source_map_locs with
-  | Some locations ->
-      assert_bool "live source-map locations retain caller path"
-        (List.exists
-           (fun (_, location) -> String.equal location.Cabol_common.Ast.filename path)
-           locations.loc_map)
-  | None -> assert_failure "live input lost source-map locations"
-
-let checked_binding_names checked =
-  List.filter_map
-    (function
-     | Karda.Typed.Checked_binding binding ->
-         Some binding.source_binding.node.name.node
-     | Karda.Typed.Checked_require _
-     | Karda.Typed.Checked_require_always_accept _
-     | Karda.Typed.Checked_params _ -> None)
-    checked
-
-let checked_binding_values checked =
-  List.filter_map
-    (function
-     | Karda.Typed.Checked_binding binding -> Some binding.source_binding.node.value
-     | Karda.Typed.Checked_require _
-     | Karda.Typed.Checked_require_always_accept _
-     | Karda.Typed.Checked_params _ -> None)
-    checked
-
-let parsed_binding_values source =
-  match S.parse source with
-  | Error error -> assert_failure (S.string_of_parse_error error)
-  | Ok program ->
-      List.filter_map
-        (fun statement ->
-          match statement.S.node with
-          | S.Binding binding -> Some binding.S.value
-          | S.Purpose _ | S.Params _ | S.Require _
-          | S.Require_always_accept _ -> None)
-        program
+let assert_live_retired ~label f =
+  match f () with
+  | Ok _ -> assert_failure (label ^ ": retired route must refuse")
+  | Error error ->
+      assert_equal "KARD-SURFACE-RETIRED" error.Karda.Typed.code
 
 let test_direct_live_provenance _ =
-  (
-
-    let fc01_plan =
-      match
-        Fc01_live.lower_source ~path:"test/karda/k1b-fc01.karda"
-          ~guard_id:"karda-public-fc01" ~maximum:(Z.of_int 8)
-          ~specialization:fc01_specialization fc01_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc01_live.string_of_error error)
-    in
-    assert_original_source_and_canonical_plan fc01_source
-      [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
-        "paid_enough"; "unlocked"; "claim_ok"; "require" ]
-      (Fc01_live.source fc01_plan)
-      (Fc01_live.array_plan fc01_plan);
-    assert_equal
-      [ "out_creds"; "beneficiary_matches"; "matching_values"; "value_sum";
-        "sum_lovelace"; "amount_reached"; "deadline_reached";
-        "claim_predicate" ]
-      (checked_binding_names (Fc01_live.checked_program fc01_plan));
-    assert_equal (parsed_binding_values fc01_source)
-      (checked_binding_values (Fc01_live.checked_program fc01_plan));
-    (match Fc01_live.compile fc01_plan with
-     | Error error -> assert_failure (Fc01_live.string_of_error error)
-     | Ok compiled ->
-         assert_equal "karda-fc01-live"
-           (Fc01_live.cps_program compiled).name;
-         assert_original_input fc01_source "test/karda/k1b-fc01.karda"
-           (Fc01_live.input compiled);
-         assert_original_map "test/karda/k1b-fc01.karda"
-           (Fc01_live.input compiled);
-         assert_equal (Some Backend_artifacts.Residual)
-           (Fc01_live.artifact compiled).residual_mode);
-    let fc03_plan =
-      match
-        Fc03_live.lower_source ~path:"test/karda/k1b-fc03.karda"
-          ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8) fc03_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc03_live.string_of_error error)
-    in
-    assert_original_source_and_canonical_plan fc03_source
-      [ "authorized"; "signed"; "votes"; "count"; "enough"; "require" ]
-      (Fc03_live.source fc03_plan)
-      (Fc03_live.array_plan fc03_plan);
-    assert_equal
-      [ "voters"; "approved"; "vote_bits"; "total_votes"; "minimum_votes" ]
-      (checked_binding_names (Fc03_live.checked_program fc03_plan));
-    assert_equal (parsed_binding_values fc03_source)
-      (checked_binding_values (Fc03_live.checked_program fc03_plan));
-    (match Fc03_live.compile fc03_plan with
-     | Error error -> assert_failure (Fc03_live.string_of_error error)
-     | Ok compiled ->
-         assert_equal "karda-fc03-live"
-           (Fc03_live.cps_program compiled).name;
-         assert_original_input fc03_source "test/karda/k1b-fc03.karda"
-           (Fc03_live.input compiled);
-         assert_original_map "test/karda/k1b-fc03.karda"
-           (Fc03_live.input compiled);
-         assert_equal (Some Backend_artifacts.Residual)
-           (Fc03_live.artifact compiled).residual_mode);
-    let fc05_plan =
-      match
-        Fc05_live.lower_source ~path:"test/karda/k1b-fc05.karda"
-          ~output_guard_id:"karda-public-fc05-outputs"
-          ~signer_guard_id:"karda-public-fc05-signers" ~output_maximum:(Z.of_int 8)
-          ~signer_maximum:(Z.of_int 8) ~specialization:fc05_specialization fc05_source
-      with
-      | Ok plan -> plan
-      | Error error -> assert_failure (Fc05_live.string_of_error error)
-    in
-    assert_original_source_and_canonical_plan fc05_source
-      [ "credentials"; "matches"; "selected"; "paid"; "paid_lovelace";
-        "beneficiary_signed"; "custodian_signed"; "paid_enough"; "unlocked";
-        "claim_ok"; "claim_action"; "cancel_action"; "claim_selected";
-        "cancel_selected"; "authorized"; "require" ]
-      (Fc05_live.source fc05_plan)
-      (Fc05_live.array_plan fc05_plan);
-    assert_equal
-      [ "out_creds"; "beneficiary_matches"; "matching_values"; "value_sum";
-        "sum_lovelace"; "beneficiary_signed"; "custodian_signed";
-        "amount_reached"; "deadline_reached"; "claim_predicate";
-        "claim_action_check"; "cancel_action_check"; "claim_branch";
-        "cancel_branch"; "authorization" ]
-      (checked_binding_names (Fc05_live.checked_program fc05_plan));
-    assert_equal (parsed_binding_values fc05_source)
-      (checked_binding_values (Fc05_live.checked_program fc05_plan));
-    (match Fc05_live.compile fc05_plan with
-     | Error error -> assert_failure (Fc05_live.string_of_error error)
-     | Ok compiled ->
-         assert_equal "karda-fc05-live"
-           (Fc05_live.cps_program compiled).name;
-         assert_original_input fc05_source "test/karda/k1b-fc05.karda"
-           (Fc05_live.input compiled);
-         assert_original_map "test/karda/k1b-fc05.karda"
-           (Fc05_live.input compiled);
-         assert_equal (Some Backend_artifacts.Residual)
-           (Fc05_live.artifact compiled).residual_mode)
-
-  (* FAM-1: the live residuals are retired — the same sources now refuse
-     with KARD-SURFACE-RETIRED instead of evaluating accept/reject. *)
-  )
+  assert_live_retired ~label:"FC01 live lower_source" (fun () ->
+      Fc01_live.lower_source ~path:"test/karda/k1b-fc01.karda"
+        ~guard_id:"karda-public-fc01" ~maximum:(Z.of_int 8)
+        ~specialization:fc01_specialization fc01_source);
+  assert_live_retired ~label:"FC03 live lower_source" (fun () ->
+      Fc03_live.lower_source ~path:"test/karda/k1b-fc03.karda"
+        ~guard_id:"karda-public-fc03" ~maximum:(Z.of_int 8) fc03_source);
+  assert_live_retired ~label:"FC05 live lower_source" (fun () ->
+      Fc05_live.lower_source ~path:"test/karda/k1b-fc05.karda"
+        ~output_guard_id:"karda-public-fc05-outputs"
+        ~signer_guard_id:"karda-public-fc05-signers" ~output_maximum:(Z.of_int 8)
+        ~signer_maximum:(Z.of_int 8) ~specialization:fc05_specialization
+        fc05_source)
 
 module Eval = Cabol_backend.Eval_reference
 
