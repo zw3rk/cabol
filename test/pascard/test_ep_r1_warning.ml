@@ -1,10 +1,14 @@
-(* PasCard R1 always-accept warning PASC-W001 (lane 88 r24, ADDENDUM 13(6)).
+(* PasCard always-accept warning PASC-W001 (lane 88 r24, ADDENDUM 13(6);
+   lane 88 r28 N2 extends it to degenerate R2).
 
    An R1 script (no params, single accept, no context reads) compiles to
    [(lam ctx (con unit ()))]. Every such compile and check carries one
    located warning [PASC-W001] ("this script accepts every transaction
    (no purpose declared)") on stderr, exit 0, with the artifact
-   byte-identical. R2 and purposeful scripts carry no such warning. *)
+   byte-identical. The degenerate R2 form ([params ctx] + [accept] with
+   no cast) also accepts every ledger transaction, so it carries PASC-W001
+   too (controller ruling, lane 88 r28 N2; artifact unchanged). Purposeful
+   (cast) scripts and R2 scripts with a non-trivial body carry no warning. *)
 
 open OUnit2
 
@@ -161,15 +165,50 @@ let test_r1_warns_at_o1 _ =
     r1_expected_shape
     (norm arts.Cabol_backend.Backend_artifacts.uplc_text)
 
-let test_r2_params_accept_no_warning _ =
+let r2_case_accept =
+  {|program P; uses PlutusV3; plutus v3; params ctx: PlutusV3.ScriptContext; begin case ctx.Redeemer of constr 0: accept; end; end.|}
+
+let r2_reject =
+  {|program P; uses PlutusV3; plutus v3; params ctx: PlutusV3.ScriptContext; begin reject end.|}
+
+(* Lane 88 r28 N2 (controller ruling): the degenerate R2 form [params ctx]
+   + [accept] with no cast accepts every ledger transaction, so it carries
+   one located PASC-W001 on compile and check, exit 0, artifact unchanged. *)
+let test_r2_params_accept_warns _ =
   let out = compile_or_fail ~label:"r2 params+accept" r2_params_accept in
   assert_equal ~msg:"r2: no errors" [] (errors_of out.Compile.diagnostics);
-  assert_equal ~msg:"r2: no PASC-W001 on compile" []
-    (r1_warnings out.Compile.diagnostics);
-  let diags = Cabol_pascard.Pascard.check_source r2_params_accept in
-  assert_equal ~msg:"r2: no errors on check" [] (errors_of diags);
-  assert_equal ~msg:"r2: no PASC-W001 on check" []
-    (r1_warnings diags)
+  let warns = r1_warnings out.Compile.diagnostics in
+  assert_equal ~msg:"r2: exactly one PASC-W001 on compile" 1
+    (List.length warns);
+  let w = List.hd warns in
+  assert_equal ~msg:"r2: warning message"
+    "this script accepts every transaction (no purpose declared)"
+    w.Diag.message;
+  (match w.Diag.primary with
+  | None -> assert_failure "r2: warning has no location"
+  | Some loc ->
+      assert_equal ~msg:"r2: warning line" 1 loc.Diag.line_start;
+      assert_equal ~msg:"r2: warning col (program name)" 9
+        loc.Diag.col_start);
+  check_warns ~label:"r2 check" ~line:1 ~col:9 r2_params_accept
+
+(* R2 programs that do not accept unconditionally carry no warning:
+   redeemer dispatch (non-trivial policy) and bare reject (rejects every
+   transaction). Controller ruling, lane 88 r28 N2. *)
+let test_r2_nontrivial_body_no_warning _ =
+  List.iter
+    (fun (label, src) ->
+      let out = compile_or_fail ~label src in
+      assert_equal ~msg:(label ^ ": no errors") []
+        (errors_of out.Compile.diagnostics);
+      assert_equal ~msg:(label ^ ": no PASC-W001 on compile") []
+        (r1_warnings out.Compile.diagnostics);
+      let diags = Cabol_pascard.Pascard.check_source src in
+      assert_equal ~msg:(label ^ ": no errors on check") []
+        (errors_of diags);
+      assert_equal ~msg:(label ^ ": no PASC-W001 on check") []
+        (r1_warnings diags))
+    [ ("r2 case dispatch", r2_case_accept); ("r2 reject", r2_reject) ]
 
 let test_purposeful_cast_accept_no_warning _ =
   let out =
@@ -197,7 +236,9 @@ let suite =
          "r1 multiline check warns" >:: test_r1_multiline_check_warns;
          "r1 shape variants warn" >:: test_r1_shape_variants_warn;
          "r1 warns at O1" >:: test_r1_warns_at_o1;
-         "r2 params accept has no warning" >:: test_r2_params_accept_no_warning;
+         "r2 params accept warns" >:: test_r2_params_accept_warns;
+         "r2 nontrivial bodies have no warning"
+         >:: test_r2_nontrivial_body_no_warning;
          "purposeful cast accept has no warning"
          >:: test_purposeful_cast_accept_no_warning;
          "reject alone has no warning" >:: test_reject_alone_no_warning;

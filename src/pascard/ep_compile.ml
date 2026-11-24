@@ -202,6 +202,21 @@ let r1_warning (at : Ep_syntax.span) : Diag.t =
   Diag.warning ~code:r1_warning_code ~message:r1_warning_message
     ~primary:(Ep_syntax.to_loc at) ~origin:Diag.Typing ~language_id ()
 
+(** Always-accept warning scope (controller ruling, lane 88 r28 N2,
+    extends ADDENDUM 13(6) with the ADDENDUM 15 note): the degenerate R2
+    form [params ctx] + [accept] with no cast also accepts every ledger
+    transaction, so it carries PASC-W001 too. Purposeful (cast) programs
+    are not warned. The artifact is unchanged byte-for-byte, exit stays 0. *)
+let warns_always_accept (checked : Ep_check.checked) : bool =
+  checked.Ep_check.r1
+  ||
+  match checked.Ep_check.purpose_gate with
+  | Some _ -> false
+  | None -> (
+      match checked.Ep_check.policy with
+      | [ Ep_check.P_accept _ ] -> true
+      | _ -> false)
+
 (* M3 file units resolve beside a real source path; pseudo-filenames
    (<input> and friends) carry no directory. *)
 let unit_dir_of_filename filename =
@@ -286,7 +301,8 @@ let check_source ?(filename = "<input>") (src : string) : Diag.t list =
   match parse_and_check ~filename src with
   | Error diags -> diags
   | Ok checked ->
-      if checked.Ep_check.r1 then [ r1_warning checked.Ep_check.header_at ]
+      if warns_always_accept checked then
+        [ r1_warning checked.Ep_check.header_at ]
       else []
 
 (* --- Script parameters (PAS-26 / SUB-PARAM-1). --- *)
@@ -445,7 +461,7 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                 B.Compile.compile_from_cps ?requested_optimization config
                   input
               in
-              if checked.Ep_check.r1 then
+              if warns_always_accept checked then
                 {
                   out with
                   diagnostics =
