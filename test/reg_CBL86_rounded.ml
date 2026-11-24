@@ -708,7 +708,7 @@ let size_error_boundary _ =
     ~source:
       (prog ws_nf
          "       MAIN.\n\
-         \           COMPUTE WS-N ROUNDED = 19 / 2 ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           COMPUTE WS-N ROUNDED = 19 / 2 ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-N = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-N.")
@@ -720,7 +720,7 @@ let size_fit_both _ =
     ~source:
       (prog ws_nf
          "       MAIN.\n\
-         \           COMPUTE WS-N ROUNDED = 7 / 2 ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           COMPUTE WS-N ROUNDED = 7 / 2 ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-N = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-N.")
@@ -736,7 +736,7 @@ let size_notonly_trunc _ =
     ~source:
       (prog ws_nf
          "       MAIN.\n\
-         \           COMPUTE WS-N ROUNDED = 19 / 2 * 2 NOT ON SIZE ERROR \\\n\
+         \           COMPUTE WS-N ROUNDED = 19 / 2 * 2 NOT ON SIZE ERROR \n\
          \           MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-N = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-N.")
@@ -751,7 +751,7 @@ let size_v_overflow _ =
          "       01 WS-M PIC 9V9 VALUE 0.\n\
          \       01 WS-F PIC 9 VALUE 0."
          "       MAIN.\n\
-         \           COMPUTE WS-M ROUNDED = 199 / 20 ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           COMPUTE WS-M ROUNDED = 199 / 20 ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-F = WS-M * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-F.")
@@ -767,7 +767,7 @@ let size_v_fit _ =
          "       01 WS-M PIC 9V9 VALUE 0.\n\
          \       01 WS-F PIC 9 VALUE 0."
          "       MAIN.\n\
-         \           COMPUTE WS-M ROUNDED = 199 / 200 ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           COMPUTE WS-M ROUNDED = 199 / 200 ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-F = WS-M * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-F.")
@@ -782,7 +782,7 @@ let add_size_overflow _ =
          "       01 WS-N PIC 9 VALUE 9.\n\
          \       01 WS-F PIC 9 VALUE 0."
          "       MAIN.\n\
-         \           ADD 1 TO WS-N ROUNDED ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           ADD 1 TO WS-N ROUNDED ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.\n\
          \           COMPUTE WS-N = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-N.")
@@ -797,7 +797,7 @@ let subtract_size_underflow _ =
          "       01 WS-N PIC 9 VALUE 0.\n\
          \       01 WS-F PIC 9 VALUE 0."
          "       MAIN.\n\
-         \           SUBTRACT 1 FROM WS-N ROUNDED ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           SUBTRACT 1 FROM WS-N ROUNDED ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-SUBTRACT.\n\
          \           COMPUTE WS-N = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-N.")
@@ -815,7 +815,7 @@ let size_mixed_overflow _ =
          \       01 WS-F PIC 9 VALUE 0.\n\
          \       01 WS-L PIC 9(3) VALUE 0."
          "       MAIN.\n\
-         \           COMPUTE WS-A ROUNDED WS-B = 19 / 2 ON SIZE ERROR MOVE 7 TO WS-F \\\n\
+         \           COMPUTE WS-A ROUNDED WS-B = 19 / 2 ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-A * 100 + WS-B * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
@@ -832,7 +832,7 @@ let dynamic_zero_flag _ =
          \       01 WS-D PIC 9 VALUE 0.\n\
          \       01 WS-F PIC 9 VALUE 0."
          "       MAIN.\n\
-         \           COMPUTE WS-N ROUNDED = 7 / WS-D ON SIZE ERROR MOVE 7 TO WS-F \\\
+         \           COMPUTE WS-N ROUNDED = 7 / WS-D ON SIZE ERROR MOVE 7 TO WS-F \n\
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-N = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-N.")
@@ -866,12 +866,18 @@ let dynamic_zero_noflag _ =
      go 0)
 
 (* Oracle: `IF` sees the ROUNDED value (N = 4). *)
+(* Oracle: ROUNDED in an IF arm (CABOL IF takes no THEN; arms live on
+   their own lines, corpus style): 7/2 = 3.5 rounds to 4. *)
 let if_rounded _ =
   check_value ~label:"if-rounded"
     ~source:
       (prog ws_n
          "       MAIN.\n\
-         \           IF 1 = 1 THEN COMPUTE WS-N ROUNDED = 7 / 2 ELSE MOVE 9 TO WS-N END-IF.\n\
+         \           IF 1 = 1\n\
+         \              COMPUTE WS-N ROUNDED = 7 / 2\n\
+         \           ELSE\n\
+         \              MOVE 9 TO WS-N\n\
+         \           END-IF.\n\
          \           GOBACK RETURNING WS-N.")
     ~expected:(int_result "4")
 
