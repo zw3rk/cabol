@@ -826,9 +826,9 @@ let test_mints_exact_burn_twin _ =
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
       let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("burn-twin-off/" ^ what) ~printer:show wants
+      assert_equal ~msg:(label ^ "/burn-twin-off/" ^ what) ~printer:show wants
         (verdict (eval off_arts ctx));
-      assert_equal ~msg:("burn-twin-on/" ^ what) ~printer:show wants
+      assert_equal ~msg:(label ^ "/burn-twin-on/" ^ what) ~printer:show wants
         (verdict (eval on_arts ctx))
     in
     let ctx_with_mint mint =
