@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): closed-set + equal-split legs need output-credential scan, input/lovelace folds and fee-payer change correction (payment-splitter.ak:33 tx inputs/outputs/fee destructure, :36-41 closed set, :51-81 folds, :87-94 equal split); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-025-cardano-foundation-template-payment-spli
 ' corpus-row: CC-0025
 ' source-repo: cardano-foundation/cardano-templates
@@ -49,6 +50,7 @@ USES PaymentSplitterDatumV1
 
 VALIDATOR Split
     SPENDING CONTEXT Ctx
+    DIM FeeInputs AS Integer = Ctx.Inputs
     DIM SplitDatum AS PaymentSplitterDatum = Ctx.Datum
 
     ' Both policy legs (closed payee set; equal net share with

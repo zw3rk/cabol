@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): validateCreate owes seed-consumption + one-shot unique-name mint (Factory.scala:96 seedUtxo consumed, :62-63 blake2b_256 name, :102-107 qty 1) and validateSpend owes creator-sign + NFT burn (:179 isSignedBy creator, :149-154 burn qty -1, :182-190 own-input token); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-020-cardano-foundation-template-factory-scal
 ' corpus-row: CC-0020
 ' source-repo: cardano-foundation/cardano-templates
@@ -72,6 +73,7 @@ USES ProductDatumV1
 
 VALIDATOR ProductSpend
     SPENDING CONTEXT Ctx
+    DIM MintedBurn AS Integer = Ctx.Mint
     ' Decode the spent product datum once. A missing or malformed
     ' datum rejects here, mirroring the inline OutputDatum the
     ' minting side writes (LD-A3).

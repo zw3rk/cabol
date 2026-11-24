@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): deposit/withdraw legs need own-input/output enumeration, amount payloads and value/datum accounting (SimpleTransferValidator.scala:52-53 findOwnInputs/OutputsByCredential, :57 exactly-one-own-input, :66/:81 isPositive, :73-78/:85-97 value+datum legs); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-030-cardano-foundation-template-simple-trans
 ' corpus-row: CC-0030
 ' source-repo: cardano-foundation/cardano-templates
@@ -79,6 +80,7 @@ USES PartiesDatumV1
 
 VALIDATOR SimpleTransfer
     SPENDING CONTEXT Ctx
+    DIM OwnInputs AS Integer = Ctx.Inputs
     ' Decode the spent datum once; a missing or malformed datum
     ' rejects here, as the source's getOrFail("Datum not found") and
     ' to[Parties] decode failure do (SimpleTransferValidator.scala:48-49).

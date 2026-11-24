@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): reveal/timeout/settle legs need input selection, state-continuation outputs, mint/burn inspection and reveal arithmetic (lottery.ak:52-54 inputs_with+find_input, :71-76 script_utxo_consumed, :100-119 only_minted_token burn, :127-135 from_utf8 parity); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-023-cardano-foundation-template-lottery-aike
 ' corpus-row: CC-0023
 ' source-repo: cardano-foundation/cardano-templates
@@ -69,6 +70,7 @@ TYPE Settle AS CONSTR 4 ()
 
 VALIDATOR Lottery
     SPENDING CONTEXT Ctx
+    DIM StateUtxo AS Integer = Ctx.Inputs
     ' The source requires an inline datum on the spent input
     ' (lottery.ak:54) and decodes the eight-field LotteryDatum;
     ' this typed DIM rejects a missing or malformed datum before

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spending rule is m-of-n owner signatures over a native Timelock script (SimpleWalletTransactions.scala:55-59 Timelock.MOf(required, owners)); threshold counting over raw signatories is refused below; the surface refuses the projection below.
 ' unit-id: CU-032-cardano-foundation-template-simple-walle
 ' corpus-row: CC-0032
 ' source-repo: cardano-foundation/cardano-templates
@@ -16,6 +17,7 @@ TARGET PlutusV3
 
 VALIDATOR MultisigWallet
     SPENDING CONTEXT Ctx
+    DIM RawSigners AS Integer = Ctx.Signers
 
     ' The Scala source defines no Plutus validator. SimpleWalletTransactions
     ' is an off-chain tx builder over a plain pubkey address: the owner's
