@@ -620,7 +620,20 @@ let compile_route (route, _id, _role, path) =
   assert_equal ~printer:string_of_int
     ~msg:(route ^ " installed compile: " ^ result.stderr) 0 result.status;
   assert_equal ~msg:(route ^ " stdout") "" result.stdout;
-  assert_equal ~msg:(route ^ " stderr") "" result.stderr;
+  (if String.equal route "FC00/always-accept" then
+     (* Lane 90 r33 (review r30 B4.5): the R1 route warns on every CLI
+        path including compile --source (exit 0). *)
+     assert_bool
+       (route ^ " stderr carries KARD-W001: " ^ result.stderr)
+       (let needle = "KARD-W001" in
+        let n = String.length needle in
+        let rec loop i =
+          i + n <= String.length result.stderr
+          && (String.sub result.stderr i n = needle || loop (i + 1))
+        in
+        loop 0)
+   else
+     assert_equal ~msg:(route ^ " stderr") "" result.stderr);
   Suite.assert_no_publication_residue route_dir;
   (route, { route; source_path = path; source_text = read path;
             pretty = output.pretty; output })

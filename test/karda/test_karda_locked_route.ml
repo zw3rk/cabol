@@ -1070,15 +1070,21 @@ let test_eval_list_threshold _ =
   assert_accept ~label:(label ^ "-1-of-1") arts_1of1 (ctx [ fb pkh_a ]);
   assert_reject ~label:(label ^ "-1-of-1-unsigned") arts_1of1
     (ctx [ fb pkh_b ]);
-  (* Quoted labels are bytes, never keys: the walk finds no match. *)
-  let arts_labels =
-    artifacts_of ~label:(label ^ "-labels")
-      (compile_auto ~path:(label ^ "-labels.karda")
-         (list_program ~list_body:"[\"a1\"; \"a2\"; \"a3\"]" ~threshold:"1"
-            ~message:"labels"))
-  in
-  assert_reject ~label:(label ^ "-labels-vs-keys") arts_labels
-    (ctx [ fb pkh_a ])
+  (* Lane 90 r33 (review r30 B3, FAM-2): quoted labels in a key slot
+     refuse at compile time (KARD-E2825) — the walk-rejects twin is
+     retired; 2-of-3 over real keys above still covers runtime
+     accept/reject. *)
+  (match
+     compile_auto ~path:(label ^ "-labels.karda")
+       (list_program ~list_body:"[\"a1\"; \"a2\"; \"a3\"]" ~threshold:"1"
+          ~message:"labels")
+   with
+   | Ok _ ->
+       assert_failure (label ^ "-labels: expected refusal, compiled cleanly")
+   | Error message ->
+       assert_bool
+         (label ^ "-labels: expected KARD-E2825 in: " ^ message)
+         (contains_sub ~sub:"KARD-E2825" message))
 
 let test_eval_threshold_count _ =
   (* the CU-144 multisig idiom: count of datum signatories that signed,
@@ -2860,8 +2866,11 @@ let test_diag_txid_haystack_own _ =
   assert_txid_refusal_at ~label:"diag-txid-hay-own-key" ~line:5
     ~expect:"a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id"
     (r25_hay_needle_source ("0x" ^ String.make 56 'a' ^ " in [o]") []);
+  (* Lane 90 r33 (review r30 N3): a short needle inside the list is
+     judged element-wise now, so it keeps the precise width message
+     instead of the whole-list computed message. *)
   assert_txid_refusal_at ~label:"diag-txid-hay-own-list" ~line:5
-    ~expect:"a compile-time-known value is not a transaction id"
+    ~expect:"got 6 characters"
     (r25_hay_needle_source "[\"abc123\"] in [o]" []);
   (* -O1 refuses the same way on the needle route. *)
   assert_txid_o1_refusal ~label:"diag-txid-hay-own-o1" ~line:5 ~expect:short
@@ -2869,6 +2878,13 @@ let test_diag_txid_haystack_own _ =
   (* A 64-hex needle decodes against the live haystack. *)
   assert_check_positive_aux "txid-hay-own-64"
     (r25_hay_needle_source ("\"" ^ r25_hex64 ^ "\" in [o]") [])
+
+let r33_hay_source needle =
+  r25_spending_source
+    [ "  o: field[sp`txOutRef; 0];";
+      "  n: " ^ needle ^ ";";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b" ]
 
 let test_diag_txid_needle_list_64 _ =
   (* Lane 90 r33 (review r30 N3): a needle list of fully
@@ -2879,14 +2895,14 @@ let test_diag_txid_needle_list_64 _ =
      still refuses with the width message, and a list hiding a ledger
      or txid read keeps the whole-list judge. *)
   assert_check_positive_aux "txid-needle-list-64"
-    (r25_hay_needle_source ("[\"" ^ r25_hex64 ^ "\"] in [o]") []);
+    (r33_hay_source ("[\"" ^ r25_hex64 ^ "\"] in [o]"));
   assert_txid_refusal_at ~label:"diag-txid-needle-list-short" ~line:5
     ~expect:"got 6 characters"
-    (r25_hay_needle_source "[\"abc123\"] in [o]" []);
+    (r33_hay_source "[\"abc123\"] in [o]");
   assert_txid_refusal_at ~label:"diag-txid-needle-list-key" ~line:5
     ~expect:
       "a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id"
-    (r25_hay_needle_source ("[0x" ^ String.make 56 'a' ^ "] in [o]") [])
+    (r33_hay_source ("[0x" ^ String.make 56 'a' ^ "] in [o]"))
 
 let r25_cast_source cast needle =
   r25_spending_source
@@ -3598,8 +3614,8 @@ let test_diag_key_slot_string_lists _ =
      compiling. *)
   assert_check_positive_aux "keylist-0x-ok"
     (w32_any_source
-       ("ok: [0x" ^ String.make 56 'a'
-      ^ "] in ctx`tx`signatories;\n  require[\"t\"; ok];"));
+       ("n: [0x" ^ String.make 56 'a'
+      ^ "] in ctx`tx`signatories;\n  require[\"t\"; (+/ int[n]) >= 1];"));
   assert_check_positive_aux "paidto-0x-ok"
     (w32_any_source
        ("paid: ctx`tx[`outputs;`paid_to(0x" ^ String.make 56 'a'
@@ -5144,7 +5160,9 @@ let sn_inline_source =
       "compiledValidator:PlutusV3.anyValidator[p];";
       "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
 
-(** The fused shape over plain bytes (a quoted needle tests bytewise). *)
+(** The fused shape over plain bytes: lane 90 r33 (review r30 B3) — a
+    quoted needle in the signatory key slot refuses (KARD-E2825), so
+    this source is refusal-only on every config. *)
 let sn_plain_source =
   String.concat "\n"
     [ "/ single-needle membership count, plain-bytes needle (lane 90 r11 B1).";
@@ -5206,21 +5224,52 @@ let test_eval_single_needle_count_ledger _ =
       ("ge", ">=", 1, fun v -> v >= 1); ("ge", ">=", 2, fun v -> v >= 2);
       ("ne", "<>", 1, fun v -> v <> 1) ];
   run_source ~tag:"inline-eq1" sn_inline_source (fun v -> v = 1);
-  let plain_sets =
-    [ ("", artifacts_of ~label (compile_auto ~path:(label ^ "-plain.karda")
-                                  sn_plain_source));
-      ("-O1", compile_o1 ~label:(label ^ "-plain") sn_plain_source);
-      ("-off", compile_ledger_off ~label:(label ^ "-plain") sn_plain_source);
-      ("-off-O1", compile_ledger_off_o1 ~label:(label ^ "-plain") sn_plain_source) ]
+  (* Lane 90 r33 (review r30 B3, FAM-2): a quoted needle in a key slot
+     refuses at compile time (KARD-E2825) on every config — the
+     bytewise-walk twins are retired; the 0x-needle rows above still
+     cover runtime accept/reject. *)
+  let plain_refuses ~tag result =
+    match result with
+    | Error message ->
+        assert_bool
+          (label ^ "-plain" ^ tag ^ ": expected KARD-E2825 in: " ^ message)
+          (contains_sub ~sub:"KARD-E2825" message)
+    | Ok _ ->
+        assert_failure
+          (label ^ "-plain" ^ tag ^ ": expected refusal, compiled cleanly")
   in
-  List.iter
-    (fun (cfgtag, arts) ->
-      assert_accept ~label:(label ^ "-plain" ^ cfgtag ^ "-once") arts
-        (ctx [ b "cust" ]);
-      assert_accept ~label:(label ^ "-plain" ^ cfgtag ^ "-twice") arts
-        (ctx [ b "cust"; b "cust" ]);
-      assert_reject ~label:(label ^ "-plain" ^ cfgtag ^ "-empty") arts (ctx []))
-    plain_sets
+  let unchecked policy f =
+    Karda.Surface.with_check_policy policy f
+  in
+  let off_policy =
+    match
+      Cabol_common.Check_policy.(add_unchecked empty_cli "ledger-context")
+    with
+    | Ok cli -> Cabol_common.Check_policy.(merge ~cli ~source:[])
+    | Error message ->
+        assert_failure (label ^ ": unchecked class: " ^ message)
+  in
+  plain_refuses ~tag:""
+    (compile_auto ~path:(label ^ "-plain.karda") sn_plain_source);
+  plain_refuses ~tag:"-O1"
+    (try
+       Ok
+         (Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:(label ^ "-plain-O1.karda") sn_plain_source)
+     with Invalid_argument message -> Error message);
+  plain_refuses ~tag:"-off"
+    (unchecked off_policy (fun () ->
+         compile_auto ~path:(label ^ "-plain-ledger-off.karda")
+           sn_plain_source));
+  plain_refuses ~tag:"-off-O1"
+    (unchecked off_policy (fun () ->
+         try
+           Ok
+             (Surface.compile_auto_with
+                ~requested_optimization:Cabol_common.Optimization_level.O1
+                ~path:(label ^ "-plain-ledger-off-O1.karda") sn_plain_source)
+         with Invalid_argument message -> Error message))
 
 (** Lane 90 r11 B1: the fused single-needle membership over a
     datum-read haystack (ledger-reachable duplicates: the same key

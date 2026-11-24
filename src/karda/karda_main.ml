@@ -706,10 +706,17 @@ let cmd_compile_public_profile ?requested_optimization
                     with
                     | Ok () ->
                         (* Lane 90 r33 (review r30 B4.5): the public
-                           profile carries every compile warning too
-                           (e.g. KARD-W001), exactly as the default
-                           route prints them on success. *)
-                        print_diagnostics outcome.diagnostics;
+                           profile carries the Karda compile warnings
+                           too (e.g. KARD-W001), exactly as the default
+                           route prints them on success. Backend
+                           chatter stays suppressed here, as before:
+                           only KARD- diagnostics print. *)
+                        print_diagnostics
+                          (List.filter
+                             (fun (d : Diagnostic.t) ->
+                               String.starts_with ~prefix:"KARD-"
+                                 d.Diagnostic.code)
+                             outcome.diagnostics);
                         0
                     | Error message ->
                         prerr_endline message;

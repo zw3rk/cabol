@@ -365,7 +365,15 @@ let test_exact_installed_profile _ =
       let result = run_compile ~source output in
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
       assert_equal ~msg:"positive stdout" "" result.stdout;
-      assert_equal ~msg:"positive stderr" "" result.stderr;
+      (* Lane 90 r33 (review r30 B4.5): the enrolled FC00 source is the
+         R1 always-accept, so the public profile carries its KARD-W001
+         (exit 0, artifacts unchanged and coherent). *)
+      assert_bool ("positive stderr carries KARD-W001: " ^ result.stderr)
+        (contains ~needle:"KARD-W001" result.stderr);
+      assert_bool
+        ("positive stderr names the warning sentence: " ^ result.stderr)
+        (contains ~needle:"this script accepts every transaction (no purpose declared)"
+           result.stderr);
       assert_coherent_outputs ~source output)
 
 let test_all_enrolled_routes_are_silent_successes _ =
@@ -379,7 +387,13 @@ let test_all_enrolled_routes_are_silent_successes _ =
           let message = cell ^ ": " ^ result.stderr in
           assert_equal ~printer:string_of_int ~msg:message 0 result.status;
           assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
-          assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
+          (if String.equal cell "FC00/always-accept" then
+             (* Lane 90 r33 (review r30 B4.5): the R1 route warns on
+                every CLI path including compile --source. *)
+             assert_bool message
+               (contains ~needle:"KARD-W001" result.stderr)
+           else
+             assert_equal ~msg:(cell ^ " stderr") "" result.stderr);
           assert_coherent_outputs ~source:route_source output)
         enrolled_sources)
 
