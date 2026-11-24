@@ -2347,8 +2347,8 @@
   [
    "source-075",
    "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
-   1025,
-   "17504ae1bf4e7f67446851ebe6680a74abd9f81d9881c5bbaacf3eb78a4e9208",
+   1224,
+   "cd529b4953f2e937162c45def3ffdf862d0f55a57bebaa44e008e3b05e61ae52",
    "frontend",
    "FC05",
    [
@@ -2365,8 +2365,8 @@
   [
    "source-076",
    "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
-   1623,
-   "68d32b00c9bfe5ef2ed418f401d4d07042c1829306b02b4a899a7155a6bfd326",
+   1792,
+   "041d55a29b1dca02ec1a04e3f243e29362791d406b2e01cbc0a3a14710679618",
    "frontend",
    "FC05",
    [
@@ -2600,8 +2600,8 @@
   [
    "source-089",
    "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda",
-   1975,
-   "3f1428e3868bbc6e25a3ef0d328c5f336ab83b3e89c64a93d2c459fb750cac0c",
+   2154,
+   "e583d11e6774a1fdacb8c8736659ef6680cf6502febd19bec89ba79c517daf7f",
    "showcase",
    "FC06",
    [
@@ -2806,8 +2806,8 @@
   [
    "source-101",
    "examples/karda/purpose_certify.karda",
-   894,
-   "2649d191d62450e2740be45b1bff49dd3bfb8f0b9127cee7520b9af6e7c745f2",
+   1139,
+   "3f04233d00ba3977e9d1dda1fc97eca935f7653f2ecb5a7e192492c8f8961ca4",
    "frontend",
    null,
    [],
@@ -2838,8 +2838,8 @@
   [
    "source-103",
    "examples/karda/purpose_propose.karda",
-   711,
-   "903da821f4127edc05219f677f680a2b3fd60f676352415c29ace556011dd1cb",
+   1043,
+   "5478a17ac7dc38bf4732b7e6c2ce68dc30431582dedfe02430ae85448084d90d",
    "frontend",
    null,
    [],
@@ -2854,8 +2854,8 @@
   [
    "source-104",
    "examples/karda/purpose_reward.karda",
-   776,
-   "3d6eeda41f8b097cad594f3532c688d2a37ca69202b4b02886c2ac250a18a65b",
+   1245,
+   "0a9344b19f9f4da79fb66731be5297a50681418d1ea21de6f62f1dbc5b7c7c3a",
    "frontend",
    null,
    [],
@@ -2870,8 +2870,8 @@
   [
    "source-105",
    "examples/karda/purpose_vote.karda",
-   787,
-   "198ad63858ff287f5c1e3a5027a44b5749a6ca121a4e57a9808f3e73b4275b6a",
+   1205,
+   "10b5ed12052398b0915ced8d4bcbb10512f290b1a166157779b3361dbf46e40e",
    "frontend",
    null,
    [],
@@ -2886,8 +2886,8 @@
   [
    "source-106",
    "examples/karda/shared_paid_to.karda",
-   1116,
-   "c2d75a7f2ae0b586ccfb452be1425e82e805a2b159a400cf0401641f572d93d0",
+   1082,
+   "79571ca346cf5d8dbca9ac2470658d222dd51538b9e2680232f23373c3ce00e3",
    "frontend",
    null,
    [],
@@ -2918,8 +2918,8 @@
   [
    "source-108",
    "examples/karda/shared_signer_count.karda",
-   1349,
-   "311a339a4f456764d65ed6a8da591304cafb2c57c248c4ee099f0cbffc122ce5",
+   1173,
+   "660596bdcdcf3da6fe6384a76a6398002b7ae71ba88ceac00dafcd63fd14332d",
    "frontend",
    null,
    [],
@@ -2950,8 +2950,8 @@
   [
    "source-110",
    "examples/karda/vault_s3_cancel.karda",
-   1046,
-   "5f873e58e1685546e5f8b404afb98ec42b3146a2ba3899826a598395e5218809",
+   1243,
+   "84229f720266910207d9e3240ec9a138159903c30c8bfd0f9601342d5561727e",
    "showcase",
    null,
    [],
