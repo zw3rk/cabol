@@ -6,29 +6,11 @@
   "repo": "jpg-store/contracts-v3",
   "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e",
   "path": "validators/ask.ak",
-  "note": "spend ask (validators/ask.ak): WithdrawOrUpdate owner-signature path stated; Buy payout legs unmodeled"
+  "note": "WithdrawOrUpdate owner-signature path (ask.ak:91-93); Buy payout legs (payout_outputs_offset :27, find_payout_outputs utils.ak:23-44, check_payouts utils.ak:198-280, datum-tag :45-50, fee :76) unmodeled; converted form refuses instead of shipping owner-signed unverified payouts"
  },
- "expect_compiles": true,
- "rows": [
-  {
-   "name": "accept-owner-withdraw",
-   "expect": "accept",
-   "why": "source WithdrawOrUpdate accepts: the listing owner cancels/updates at any time on their own signature (validators/ask.ak WithdrawOrUpdate arm); artifact admits on the identical signature",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 1500000), (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))"
-  },
-  {
-   "name": "reject-withdraw-stranger",
-   "expect": "reject",
-   "why": "source WithdrawOrUpdate rejects: stranger is not the listing owner (validators/ask.ak); artifact rejects: owner not in signatories",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 1500000), (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))"
-  },
-  {
-   "name": "reject-withdraw-unsigned",
-   "expect": "reject",
-   "why": "source WithdrawOrUpdate rejects: no owner signature (validators/ask.ak); artifact rejects: owner not in signatories",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 1500000), (Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))"
-  }
- ],
- "claim": "PARTIAL",
- "reason": "WithdrawOrUpdate authorization subset; owner-signed spends without verified payouts are admitted (disclosed, CU-107 pattern); unsigned-buyer Buys reject here but accept in source (coverage gap, disclosed); all rows match at default and -O1, pinned pluc"
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .PayoutOutputsMatchDatum.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open payment path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
 }
