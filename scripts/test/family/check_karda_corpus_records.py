@@ -14,9 +14,15 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      corpus-idiomatic/.../r34-batteries/ (.log + sibling .json) carries the
      pinned commit, the fetched blob sha + sha256, and per-row cites into
      the original's wire shape (<source-basename>:<lines>, at least
-     rows_tested of them); tally lines parse and add up; every row is
-     default==o1==expect; claim line matches the class; RESULT is
-     CLAIM-VERIFIED; no machine-local absolute path in either file.
+     rows_tested of them); every row carries its own `encode:` log line
+     naming the original's encoder for the datum/redeemer bytes used in
+     that row (the encoder definition, test vector, or datum constructor
+     in the fetched original, cited as <source-basename>:<lines>), and the
+     sibling spec row carries the same cite in its `encoder` field, so a
+     battery whose rows were not generated from the original's encoding
+     fails; tally lines parse and add up; every row is default==o1==expect;
+     claim line matches the class; RESULT is CLAIM-VERIFIED; no
+     machine-local absolute path in either file.
   E. RECORDED-GAP: no .uplc/.flat artifact under the unit dir; the
      ledger-named refusal battery shows a located KARD-E refusal at default
      and -O1 with no artifact and RESULT CLAIM-VERIFIED (sibling .json
@@ -315,6 +321,23 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if len(cites) < max(rt, 1):
         fail(u, "battery", "battery cites wire shape %dx, need >= %d rows"
              % (len(cites), max(rt, 1)))
+    # --- rule D2 (r36): every row proves it was generated from the
+    # original's encoding: one `encode:` line per row block citing the
+    # encoder/test vector/datum constructor as <source-basename>:<lines>,
+    # and a matching `encoder` cite in the sibling spec row.
+    try:
+        spec = json.loads(spectxt or "{}")
+    except ValueError:
+        spec = {}
+    spec_rows = spec.get("rows", []) if isinstance(spec, dict) else []
+    if len(spec_rows) != rt:
+        fail(u, "battery", "spec has %d rows, ledger rows_tested=%d"
+             % (len(spec_rows), rt))
+    for brow in spec_rows:
+        enc = brow.get("encoder", "") or ""
+        if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
+            fail(u, "battery", "spec row %s lacks encoder cite <%s>:<lines>"
+                 % (brow.get("name"), base))
     m = re.search(r"^claim: (\S+)", logtxt, re.M)
     if not m or m.group(1) != row.get("class"):
         fail(u, "battery", "log claim %r != ledger class %r"
@@ -341,6 +364,15 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             n_acc += 1
         else:
             n_rej += 1
+    encodes = re.findall(r"^  encode: (.*)", logtxt, re.M)
+    if len(encodes) != len(rows):
+        fail(u, "battery", "log has %d encode lines for %d rows"
+             % (len(encodes), len(rows)))
+    for (name, expect, why, l1, g1, l2, g2, verdict), enc in \
+            zip(rows, encodes + [""] * max(0, len(rows) - len(encodes))):
+        if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
+            fail(u, "battery", "row %s encode line lacks <%s>:<lines> cite"
+                 % (name, base))
     if (n_acc, n_rej) != (am, rm):
         fail(u, "battery", "log counts %d/%d != ledger %d/%d"
              % (n_acc, n_rej, am, rm))
