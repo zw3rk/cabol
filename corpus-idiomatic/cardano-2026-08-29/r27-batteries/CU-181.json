@@ -1,0 +1,16 @@
+{
+ "unit": "CU-181-marlowe-example",
+ "corpus_row": "CC-0181",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs",
+  "note": "sha256 3b510887 verified; reverseConvertible = zcb both short put :94-117"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'InvestorIssueDepositMatchesExactAmount'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (face arm accepts with no strike deposit, arms fire out of order, fences dropped); exact-amount/state/choice legs inexpressible; located refusal, no artifact ships"
+}

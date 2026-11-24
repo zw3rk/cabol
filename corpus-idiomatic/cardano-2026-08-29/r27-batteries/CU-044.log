@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-044.json
+unit: CU-044-minswap-dex-v2  corpus-row: CC-0044
+oracle: {"repo": "minswap/minswap-dex-v2", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "path": "validators/pool_validator.ak", "note": "fetched at pinned commit 2026-11-24; Batching withdrawals probe (:34-38), UpdatePoolParameters authorizer conjunction (:39-93), WithdrawFeeSharing (:94-136)"}
+claim: RECORDED-GAP
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MinswapDexV2
+check exit=1
+  fail: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard:66:15: error: [PASC-EP-E008] unknown predicate 'PoolBatchingWithdrawalPresent': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile default exit=1
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard:66:15: error: [PASC-EP-E008] unknown predicate 'PoolBatchingWithdrawalPresent': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile -O1 exit=1
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard:66:15: error: [PASC-EP-E008] unknown predicate 'PoolBatchingWithdrawalPresent': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

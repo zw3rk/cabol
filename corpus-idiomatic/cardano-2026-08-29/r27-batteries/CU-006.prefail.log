@@ -1,0 +1,42 @@
+battery: /tmp/CU-006.prefail.json
+unit: CU-006-cardano-foundation-template-auction-scal  corpus-row: CC-0006
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/fullstack/scalus/Auction.scala", "note": "spend Start(fail)/Bid/End (Auction.scala:107-365); Start spends always fail"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateAuctionScal
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-006.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x61 (post-opt x34, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-settle-won-valid                    expect=accept default=accept o1=accept OK
+  why: source accepts: won auction settled strictly after end, item to winner, seller paid >= bid, extra seller sig harmless (Auction.scala:268-340)
+row reject-start-spend                         expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact Start arm bare-accepts; source fails all Start spends (Auction.scala:159-160)
+  default exit=0 tail: ({cpu: 5709424 | mem: 27915})
+  o1 exit=0 tail: ({cpu: 34163918 | mem: 133625})
+row reject-bid-unsigned-low                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact Bid arm bare-accepts; source rejects: bidder sig (Auction.scala:181-184), strictly-higher bid (Auction.scala:193-196), upper fence isEntirelyBefore (Auction.scala:175-178)
+  default exit=0 tail: ({cpu: 5857757 | mem: 28516})
+  o1 exit=0 tail: ({cpu: 34548300 | mem: 135227})
+row accept-settle-seller-unsigned              expect=accept default=reject o1=reject MISMATCH
+  why: PROBE fail-closed: source ACCEPTS winner-branch END with no seller signature (no sig required, Auction.scala:268-298); artifact rejects (requires seller sig)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-006.prefail/prog-default.uplc:185:88: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-006.prefail/prog-o1.uplc:236:595: Evaluation error: Encountered error term
+row reject-settle-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyAfter fence (Auction.scala:268-271); artifact rejects: StartsAfter fails
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-start-spend mismatch (default=accept o1=accept)
+  - row reject-bid-unsigned-low mismatch (default=accept o1=accept)
+  - row accept-settle-seller-unsigned mismatch (default=reject o1=reject)

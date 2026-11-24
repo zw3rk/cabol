@@ -1,0 +1,119 @@
+(**
+   Pebble two-party escrow (HarmonicLabs/pebble examples/two-party-escrow)
+   under the locked PasCard surface, route-register forms, spending
+   purpose. The source is a parametric Spending validator - params buyer,
+   seller, price (index.pebble:33-35, applied as plain UPLC constants in
+   declaration order per the pinned offchain driver escrow.ts:6-8) over
+   the one-state datum Escrow = Constr 0 [deadline] (index.pebble:37-39,
+   escrow.ts:42-43), with spend endpoints numbered per state in
+   declaration order: accept = Constr 0, refund = Constr 1, settle =
+   Constr 2, and the bare fallback recover sharing Constr 0, reached only
+   when the datum does not parse as the state (escrow.ts:12-17). The
+   redeemer enum keeps those wire positions (AcceptEscrow, Refund,
+   Settle); recover is deliberately NOT a fourth constructor - the
+   source has no Constr 3, and inventing one would misstate the ABI.
+   The source endpoint accept (index.pebble:41) cannot be spelled on
+   this surface - accept is a reserved word of the PasCard lexer
+   (src/pascard/lexer.mll:29, matched case-insensitively at :109-112) -
+   so it is rendered AcceptEscrow in declaration position 0; the wire
+   ABI (accept = Constr 0, refund = Constr 1, settle = Constr 2,
+   recover sharing Constr 0 per escrow.ts:12-17) is unchanged. On this surface a
+   malformed datum rejects at the typed decode, so the recover fallback is
+   unreachable: on the malformed-datum + Constr 0 class the artifact is
+   stronger than the source, which unconditionally accepts there.
+   The three validator parameters relocate into the datum (PAS-21(3)),
+   keeping the source datum field deadline at position 0 and appending
+   buyer, seller, price in source param order - an instance/trust-model
+   change: the source makes the address itself proof of who the
+   counterparties are (index.pebble:17-19, one script address serves one
+   pair via deployment constants), while here the pair and price are
+   per-output datum configuration.
+   accept (index.pebble:41-70) keeps the expressible legs:
+   SignedBy(Datum.seller) for the required-signer assert (:45), and
+   ValuePaidToAtLeast(Datum.seller, Datum.price) for the seller payment
+   of at least price (:61-64). Three accept legs are dropped as
+   capability gaps, not silences: (1) the Finite destructure of
+   validityInterval.to.boundary with txLatest <= deadline (:49-50) is an
+   upper-bound requirement, and no upper-bound Validity predicate is
+   evidenced on this surface (only StartsAfter/StartsAtOrAfter appear
+   across all 12 examples and all accepted corpus artifacts), so the
+   accept residual is fail-open in time; (2) the exactly-one-input-by-
+   payment-credential double-satisfaction guard (:54-56) needs input
+   filtering and counting (PAS-15(6)); (3) the payment pinning - the paid
+   output must carry an InlineDatum TxOutRef equal to the spent ref
+   (:66-69) - needs output-datum inspection and TxOutRef equality. Note
+   the source checks only the FIRST seller-paying output (find, :61);
+   first-match selection has no surface spelling, so a payment split the
+   source rejects (first seller output short of price) can satisfy
+   ValuePaidToAtLeast.
+   refund (index.pebble:73-82) keeps both legs: SignedBy(Datum.buyer)
+   (:76) and the strict lower-bound reading Finite{from.boundary} with
+   n > deadline (:80-81) spelled StartsAfter(Datum.deadline). Pebble
+   reads the RAW Finite bound n and ignores isInclusive
+   (preludeTypesSrc.ts:220-233), while the surface view exposes the
+   EFFECTIVE bound (open n -> n + 1 ms): a one-tick fail-open on the
+   open-lower-bound-at-exactly-deadline class (CU-211 precedent); the
+   destructure's rejection of infinite and malformed lower bounds is
+   carried by the checked-bound evaluation.
+   settle (index.pebble:85-89) keeps both signer legs, any split, any
+   time. Net acceptance relation: neither weaker nor stronger - accept
+   is strictly weaker (three dropped legs plus the find-first note),
+   refund is equal except the one-tick fail-open class, settle is equal,
+   and the malformed-datum + Constr 0 class is stronger (rejection where
+   the source recovers).
+
+   unit-id: CU-212-pebble-two-party-escrow
+   corpus-row: CC-0212
+   source-repo: HarmonicLabs/pebble
+   source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+   source-path: examples/two-party-escrow/src/index.pebble
+   source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-212-pascard
+   reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program PebbleTwoPartyEscrow;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowDatum = record
+    deadline: Integer;
+    buyer: PaymentKeyHash;
+    seller: PaymentKeyHash;
+    price: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.price));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(SignedBy(ctx.TxInfo, D.seller));
+      accept;
+  end;
+end.

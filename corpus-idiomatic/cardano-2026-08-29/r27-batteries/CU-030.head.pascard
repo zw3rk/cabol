@@ -1,0 +1,81 @@
+(** Family CU-030 simple transfer: owner-deposit / recipient-withdraw escrow
+    over the contract's own UTxO balance (Cardano Foundation Scalus template,
+    spending purpose). One artifact over the route-register PasCard surface
+    (FC05 body idiom, PAS-17 shell 2). Source datum Parties[Constr 0
+    [owner, recipient]] rides the implicit Spending Just-datum as fields
+    owner/recipient; the source itself requires a present, well-formed datum
+    (datum.getOrFail + .to[Parties]) and so does the Datum read. The source
+    redeemer Action = Deposit(amount: Value) | Withdraw(amount: Value) is
+    kept in source constructor order as the payload-less
+    TransferAction = (Deposit, Withdraw) — Constr 0 / Constr 1 tag order
+    preserved (PAS-18); the Value payloads have no constructor-payload form
+    on this surface (PAS-15(3)), and the route decodes bare constructors at
+    exact arity 0, so source-shaped payload-bearing redeemers (Constr 0/1
+    with one Value field) are rejected at dispatch and never reach the
+    signer gates. Expressed policy: Deposit requires the owner signature,
+    Withdraw requires the recipient signature. Dropped as recorded
+    capability gaps (see lane limitations), never silenced: the redeemer
+    amount positivity checks; the common exactly-one-own-input /
+    at-most-one-own-output double-satisfaction guards; the Deposit
+    continuing-output value equality (balance + amount) and output-datum
+    preservation; the Withdraw balance three-way split (whole-balance
+    withdraw -> no own output; partial withdraw -> continuing output equals
+    balance - withdraw with datum preserved; otherwise fail "Withdraw
+    exceeds balance") — blocked by the numbered gaps (constructor payloads,
+    if/then/else, own-input/output access, arithmetic and Value operations,
+    reject statement). Net acceptance relation: neither weaker nor stronger
+    (PAS-19) — the acceptance sets are disjoint on the redeemer wire shape:
+    the artifact accepts payload-less Constr 0 [] / Constr 1 [] spends of an
+    output carrying a well-formed Parties datum, signed by owner/recipient
+    respectively, regardless of values, own-output counts, or datum
+    preservation (all rejected by the source, first at redeemer decode),
+    and rejects every payload-bearing redeemer the source accepts
+    (exact-arity dispatch).
+
+    unit-id: CU-030-cardano-foundation-template-simple-trans
+    corpus-row: CC-0030
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+    source-sha256: 69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-030-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateSimpleTransfer;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PartiesDatum = record
+    owner: PaymentKeyHash;
+    recipient: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PartiesDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PartiesDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.recipient));
+      accept;
+  end;
+end.

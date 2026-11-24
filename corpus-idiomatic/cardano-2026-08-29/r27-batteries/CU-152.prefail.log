@@ -1,0 +1,44 @@
+battery: /tmp/CU-152.prefail.json
+unit: CU-152-plutus-apps-use-case-token-account  corpus-row: CC-0152
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "note": "fetched at pinned commit 2026-11-24; validate = valueSpent >= accountToken (TokenAccount.hs:127-129); accountToken = assetClassValue currency 1 (123-125); datum/redeemer ()"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseTokenAccount
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-152.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-spend-with-token                    expect=accept default=accept o1=accept OK
+  why: source accepts: valueSpent covers the account token (TokenAccount.hs:127-129), row token is the account token; artifact accepts
+row accept-spend-token-plus-extra              expect=accept default=accept o1=accept OK
+  why: source accepts: valueSpent geq is monotone in extra value; artifact accepts
+row reject-spend-without-token                 expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: ada-only valueSpent lacks the token; artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-spend-wrong-token                   expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: valueSpent of another asset class misses accountToken; artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-spend-empty                         expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: mempty valueSpent misses the token; artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source validate is spending-only; artifact cast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-spend-without-token mismatch (default=accept o1=accept)
+  - row reject-spend-wrong-token mismatch (default=accept o1=accept)
+  - row reject-spend-empty mismatch (default=accept o1=accept)

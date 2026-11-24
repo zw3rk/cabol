@@ -1,0 +1,16 @@
+{
+ "unit": "CU-130-spectrum-finance-cardano-dex",
+ "corpus_row": "CC-130",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.pascard",
+ "oracle": {
+  "repo": "spectrum-finance/cardano-dex-contracts",
+  "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36",
+  "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs",
+  "note": "spend Deposit/Redeem/Swap/Destroy/ChangeStakingPool (PPool.hs:60-75, :214-279); successor scan :165-175; selfIdentity :198-206 verified at pinned commit this session"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositPreservesPoolSuccessor'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (deposit/swap/destroy/stake-change arms bare-accept source-rejects); successor/invariant legs inexpressible; located refusal, no artifact ships"
+}

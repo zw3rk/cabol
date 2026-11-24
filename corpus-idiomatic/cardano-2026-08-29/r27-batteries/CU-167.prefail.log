@@ -1,0 +1,35 @@
+battery: /tmp/CU-167.prefail.json
+unit: CU-167-plinth-plutarch-comparison-voting-hot-co  corpus-row: CC-0167
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Voting/Contracts/Voting.hs", "note": "voting validator (PVotingScript match + input NFT scan :78-95)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthPlutarchComparisonVotingHotCo
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-167.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-nft-vote                            expect=accept default=reject o1=reject MISMATCH
+  why: PROBE vacuous: source accepts when an input holds the provider NFT (panyInputHasNFT, Voting.hs:83-87) at the voting purpose; artifact rejects every tx (zero-key signer)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-167.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-167.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row accept-second-holder-vote                  expect=accept default=reject o1=reject MISMATCH
+  why: PROBE vacuous: same accept class for a second holder (Voting.hs:83-87); artifact rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-167.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-167.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row reject-wrong-purpose-spend                 expect=reject default=reject o1=reject OK
+  why: source errors on any non-voting ScriptInfo (`_ -> perror`, Voting.hs:93); artifact rejects too
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-nft-vote mismatch (default=reject o1=reject)
+  - row accept-second-holder-vote mismatch (default=reject o1=reject)

@@ -1,0 +1,30 @@
+battery: /tmp/CU-025.prefail.json
+unit: CU-025-cardano-foundation-template-payment-spli  corpus-row: CC-025
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePaymentSplitter
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-025.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-compliant-split                     expect=accept default=accept o1=accept OK
+  why: source accepts: every output to a payee, equal net shares (payment-splitter.ak:38-41,87-94); no signer required
+row reject-outsider-output                     expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: output to non-payee breaks the closed-set rule (payment-splitter.ak:40-41); artifact bare-accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=2 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-outsider-output mismatch (default=accept o1=accept)

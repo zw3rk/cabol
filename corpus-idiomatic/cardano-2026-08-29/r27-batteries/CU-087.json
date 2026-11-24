@@ -1,0 +1,16 @@
+{
+ "unit": "CU-087-utxo-indexer",
+ "corpus_row": "CC-0087",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 1ff97c8c. one_to_one_no_redeemer (:18-56): credential match (:25,34), ascending index discipline (:38), leftover-pair abort (:54); one_to_one_with_redeemer (:68-132): Spend-purpose filter (:87), staking-credential match (:91), ascending discipline (:112), too-many-pairs abort (:109), leftover-redeemers abort (:130)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'IndexPairsOrdered'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts spends with unpaired/misordered indices the consumer helpers reject); index-pairing gate inexpressible; located refusal, no artifact ships"
+}

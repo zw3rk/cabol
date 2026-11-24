@@ -1,0 +1,16 @@
+{
+ "unit": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+ "corpus_row": "CC-0161",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/SmartTokens/Contracts/ProgrammableLogicBase.hs",
+  "note": "rewarding mkProgrammableLogicGlobal/mkProgrammableLogicBase (rewarding ScriptInfo constr 2 at :1125; withdrawal stake-cred check :1037-1058)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'TransferActInvokesRewardingScript'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

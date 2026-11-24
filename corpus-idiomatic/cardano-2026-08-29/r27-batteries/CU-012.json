@@ -1,0 +1,16 @@
+{
+ "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
+ "corpus_row": "CC-0012",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "crowdfund/fullstack/scalus/Crowdfunding.scala",
+  "note": "spend Create(fail)/Donate/Withdraw/Reclaim; Create only valid for minting (Crowdfunding.scala:255-365)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'CreateSpendHasNoAcceptingPath'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (Create/Donate/Withdraw-diverted accept source-rejects); located refusal, no artifact ships"
+}

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-225-hydrozoa",
+ "corpus_row": "CC-0225",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard",
+ "oracle": {
+  "repo": "cardano-hydrozoa/hydrozoa",
+  "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d",
+  "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md ae9623a3. Abstain needs AwaitingVote(peer) box + peer sig + single-box bound + continuing-output bundle (:591-631)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'AbstainSpendsSingleAwaitingVoteBox'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Abstain arm (box state, single-box bound, continuing bundle unread); located refusal, no artifact ships"
+}

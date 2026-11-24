@@ -1,0 +1,106 @@
+(**
+   unit-id: CU-105-opshin-example-marketplace
+   corpus-row: CC-0105
+   source-repo: OpShin/opshin
+   source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+   source-path: examples/smart_contracts/marketplace.py
+   source-sha256: 3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-105-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   OpShin marketplace example under the locked PasCard surface, spending
+   purpose, shell 2 of style-guide PAS-17 (params before purpose, no era
+   clause; CU-012/CU-204 shape) with the FC05 case dispatch. The source
+   pins spending twice - the shebang `opshin eval spending`
+   (marketplace.py:1) and assert isinstance(purpose, Spending)
+   (marketplace.py:64); the assert becomes the purpose spending clause.
+   Datum Listing [price: int lovelace, vendor: Address, owner:
+   PubKeyHash] (marketplace.py:6-15) is kept in source field order;
+   redeemer Union[Buy, Unlist] is kept in source constructor order
+   Buy = Constr 0, Unlist = Constr 1 (marketplace.py:17-29, PAS-18).
+
+   Expressed. own_datum_unsafe + check_integrity(datum)
+   (marketplace.py:58-59) become the typed implicit Datum binding: a
+   missing or malformed datum rejects at the binding, and the integrity
+   check's shape conformance is the record decoding (CU-112 precedent).
+   check_integrity(redeemer) and the else assert False "Wrong redeemer"
+   (marketplace.py:60-61,74-75) become the exhaustive case over the
+   declared enum - foreign constructors reject at decoding, and no
+   default branch exists on this surface (PAS-06). Buy:
+   check_paid(tx_info.outputs, datum.vendor, datum.price)
+   (marketplace.py:32-38, applied at :70-71) - exists an output whose
+   lovelace bucket is at least price and whose address equals the
+   vendor - maps to the route-register payment idiom
+   ValuePaidToAtLeast(Datum.vendor, Datum.price) (FC05:19; CU-094
+   marketplace precedent); AtLeast keeps the source's >= (no
+   exact-equality tightening, PAS-12). Unlist:
+   check_owner_signed(tx_info.signatories, datum.owner)
+   (marketplace.py:50-53, applied at :72-73) maps to
+   SignedBy(Datum.owner).
+
+   Recorded capability gap, not silenced: check_single_utxo_spent
+   (marketplace.py:41-47, called at :68) demands exactly one spent input
+   at the script's own address; this needs input enumeration and
+   counting plus own-address resolution (resolve_spent_utxo,
+   marketplace.py:65 - needed only for that check), and no loops,
+   collection iteration, or own-input predicate is evidenced
+   (PAS-15(6)); the identical condition is recorded in CU-094. The
+   source applies this conjunct before the redeemer dispatch, so both
+   branches are affected.
+
+   Net acceptance relation against the source: strictly weaker - each
+   kept require is a conjunct of the source's own branch condition and
+   nothing the source accepts is rejected here, but the shared
+   single-contract-UTxO guard is dropped on both branches (fail-open on
+   that leg; it is multi-unlock protection, not a per-branch gate).
+   assert message strings are dropped (a failed require aborts; no
+   reject channel, PAS-15(4)/PAS-07). vendor is the source Address
+   spelled as the surface's PaymentKeyHash (no Address field type,
+   PAS-15(10); CU-094 precedent) - the source's full-address equality
+   (payment plus optional staking credential) becomes
+   payment-credential matching through the predicate; owner maps
+   PubKeyHash to PaymentKeyHash; price keeps the lovelace integer in an
+   Integer field (no unit conversion, PAS-15(10)). The source states no
+   validity-interval or mint constraint and none is added. The
+   opshin.prelude and opshin.std.integrity imports are library
+   plumbing, not policy, and are not translated.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program OpshinExampleMarketplace;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  Listing = record
+    price: Integer;
+    vendor: PaymentKeyHash;
+    owner: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: Listing;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as Listing;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.vendor, D.price));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

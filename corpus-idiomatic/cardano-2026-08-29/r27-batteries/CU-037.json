@@ -1,0 +1,16 @@
+{
+ "unit": "CU-037-cardano-foundation-template-upgradable-p",
+ "corpus_row": "CC-0037",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak",
+  "note": "dual-purpose validator (mint INIT/MINT 38-148 + spend UPDATE/SPEND); UPDATE needs owner sig + state anchor + continuation (194-235); r22 Update arm fail-open proven by CU-037.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E011.*conflicting purpose casts",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Update arm (accepts anchor-less owner-signed UPDATEs the source rejects); anchor/continuation/opt-in inexpressible; policy spans mint+spend so one file cannot host it; located dual-cast refusal, no artifact ships"
+}

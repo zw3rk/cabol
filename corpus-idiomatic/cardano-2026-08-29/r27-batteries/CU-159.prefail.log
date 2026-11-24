@@ -1,0 +1,44 @@
+battery: /tmp/CU-159.prefail.json
+unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
+oracle: {"repo": "mlabs-haskell/cardano-open-oracle-protocol", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "path": "coop-plutus/src/Coop/Plutus.hs", "note": "fetched at pinned commit 2026-11-24; FsV spending delegates to FsMp mint/burn gates: submitter sig, time, mint currency, auth inputs (Coop/Plutus.hs:39-138); CertV spending with AA-token/cert gates (396-530)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoOpenOracleProtocol
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-159.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-fs-spend-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: FsV spend with submitter sig + time + auth inputs (Coop/Plutus.hs:60-138); artifact accepts
+row accept-cert-spend-valid                    expect=accept default=accept o1=accept OK
+  why: source accepts: CertV spend with AA-token/cert gates (:396-530); artifact accepts
+row reject-spend-unsigned                      expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: mustBeSignedBy submitter fails (:82); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-spend-early                         expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: time validation fails (:86); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-spend-no-auth-token                 expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: validateAuthInputs finds no $AUTH+$CERT (:233+); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source spending entries reject minting purpose structurally; artifact cast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-spend-unsigned mismatch (default=accept o1=accept)
+  - row reject-spend-early mismatch (default=accept o1=accept)
+  - row reject-spend-no-auth-token mismatch (default=accept o1=accept)

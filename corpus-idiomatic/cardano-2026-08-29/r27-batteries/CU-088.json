@@ -1,0 +1,16 @@
+{
+ "unit": "CU-088-linked-list",
+ "corpus_row": "CC-0088",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/linked-list.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 987a6811. init mints exactly the root NFT (:519-560, is_only_mint_under_policy); deinit burns from linkless root (:575-609); insert/remove wire nodes with mint/burn + link splicing (:648-961); spend_for_adding_or_removing_an_element is 'some mint/burn exists under the list policy' (:1193-1197); scanners authenticate exactly one/two authentic inputs (:1552, :1627)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ListPolicyMintOrBurn'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts spends with no list-policy mint the spend-side gate rejects); structural mint gate inexpressible; located refusal, no artifact ships"
+}

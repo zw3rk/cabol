@@ -1,0 +1,35 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-021.json
+unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/onchain/aiken/validators/htlc.ak", "note": "spend GUESS(preimage)/WITHDRAW(owner refund strictly after expiry) (htlc.ak:25-37); no value/output/mint constraints in source"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateHtlc
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x47 (post-opt x31, pre-opt x16); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 9 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-withdraw-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: strictly after expiry, owner-signed (htlc.ak:33-36)
+row reject-withdraw-early                      expect=reject default=reject o1=reject OK
+  why: source rejects: valid_after fence (htlc.ak:34); artifact rejects: StartsAfter fails
+row reject-withdraw-boundary                   expect=reject default=reject o1=reject OK
+  why: source rejects: valid_after is STRICT (lower > expiration); artifact rejects: StartsAfter fails at lower == 500
+row reject-withdraw-wrongsig                   expect=reject default=reject o1=reject OK
+  why: source rejects: owner sig required (htlc.ak:35); artifact rejects: SignedBy fails
+row reject-guess-noanswer                      expect=reject default=reject o1=reject OK
+  why: source rejects: GUESS{answer} decode fails on a nullary redeemer (htlc.ak:12,29); artifact rejects: Guess leg dead as instantiated (28-zero placeholder matches no sha256 digest)
+row reject-mint-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) fail pins spending (htlc.ak:40-42); artifact rejects: MintingScript cast fails on a spending program
+rows_tested=6 accepts_matched=1 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED PARTIAL

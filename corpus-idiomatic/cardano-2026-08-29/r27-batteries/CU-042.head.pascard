@@ -1,0 +1,106 @@
+(** Family CU-042 vesting: Scalus linear-vesting spend validator (Cardano
+    Foundation template) in the PasCard route register, shell 2 per the
+    vesting siblings CU-041/CU-112 (params/purpose, datum record,
+    route-register guards). Source: spending validator over datum Config
+    [beneficiary: PubKeyHash, startTimestamp: PosixTime, duration:
+    PosixTime, initialAmount: Lovelace] and redeemer Action [amount:
+    Lovelace]. Translated expressible subset: the spend purpose and
+    findOwnInputOrFail become the purpose spending clause with the implicit
+    Datum binding; datum.getOrFail becomes that binding (a missing or
+    malformed datum rejects there); isSignedBy(beneficiary) becomes
+    SignedBy(Datum.beneficiary); and the earliest-claim gate of
+    linearVesting becomes StartsAfter(Datum.startTimestamp):
+    linearVesting is 0 for t <= start and exactly 0 at t = start, so while
+    the contract holds no more than initialAmount (released >= 0) no
+    positive withdrawal is available at or before start and the source's
+    requested <= available cap rejects there; the strict spelling keeps
+    the inclusive lower bounds wallets emit from passing one tick early.
+    Inexpressible security-feeding legs (round 6: no subset of such a
+    leg is accepted, so the body fails closed — see below): the
+    redeemer's amount payload has a PAS-33 IntField read but no
+    sanctioned predicate can state require(amount > 0) (no > form,
+    only >=) or the cap requested <= available (no = form; value
+    predicates cannot consume redeemer operands); the linear schedule
+    itself (initialAmount*(t-start)/duration, released = initialAmount -
+    contractAmount, available = linearVesting - released) needs
+    if/then/else and * - arithmetic (gaps PAS-15(5)/(11), PAS-34 has
+    no - or +); the double-satisfaction guard exactly one
+    own-credential input has no surface check; the beneficiary ADA
+    accounting adaOut == requested + adaIn - fee is an exact computed
+    balance with no arithmetic and no exact-balance predicate
+    (ValuePaidToAtLeast is AtLeast with a datum constant, so it is
+    not used); and the partial-withdrawal legs (exactly one
+    continuing output; continuing address == own address incl. the
+    staking credential; continuing value == own value minus the request
+    with native tokens kept; continuing datum == the original datum) need
+    output scanning, value operations, and the full-vs-partial branch
+    (PAS-15(5)/(6)/(12)). Because these dropped conjuncts feed
+    security (amount, recipient balance, state output) and well-formed
+    attack values (a zero or over-cap amount) are not malformed unread
+    data, the decoding-strictness decision does not cover them (r6
+    ruling). The body therefore fails closed (PAS-19 rung b) with the
+    PasCard fail-closed idiom: require Context.Tx.SignedBy(nobody),
+    where nobody is the all-zero 28-byte key hash const — satisfying
+    it needs a key whose blake2b-224 hash is all zeros, which is
+    computationally infeasible, so every spend rejects, including
+    source-valid releases (disclosed). The two expressed guards stay
+    as necessary conditions. PosixTime/Lovelace stay Integer fields in
+    source declaration order (no PosixTime type, no unit conversion);
+    source error-message strings are dropped (a failed require aborts; no
+    reject-with-message form). Net acceptance relation vs the source:
+    strictly stronger (fail-closed) — no real-key transaction is
+    accepted here, so nothing the artifact accepts does the source
+    reject, and every source-accepted release (including the
+    fully-valid ones) is rejected here; review sets the posture
+    (PAS-19). The former surplus-corner note is subsumed: all
+    t <= start still reject, and now so does every later spend.
+
+    unit-id: CU-042-cardano-foundation-template-vesting-scal
+    corpus-row: CC-0042
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: vesting/fullstack/scalus/VestingValidator.scala
+    source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-042-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateVestingScalus;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingConfig = record
+    beneficiary: PaymentKeyHash;
+    startTimestamp: Integer;
+    duration: Integer;
+    initialAmount: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingConfig;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingConfig;
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
+  require(SignedBy(ctx.TxInfo, nobody));
+  accept;
+end.

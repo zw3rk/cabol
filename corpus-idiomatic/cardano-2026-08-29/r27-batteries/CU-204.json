@@ -1,0 +1,16 @@
+{
+ "unit": "CU-204-vesting",
+ "corpus_row": "CC-0204",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "vesting/contracts/vesting.hl",
+  "note": "sha256 035686d8 verified; Cancel now<deadline :21, Claim now>deadline :28"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'StartsBefore'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (Cancel accepts creator-signed cancels at/past deadline; no before-form on surface PAS-15(11)); located refusal, no artifact ships"
+}

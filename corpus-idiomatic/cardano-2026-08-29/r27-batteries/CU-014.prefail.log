@@ -1,0 +1,40 @@
+battery: /tmp/CU-014.prefail.json
+unit: CU-014-cardano-foundation-template-decentralize  corpus-row: CC-0014
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala", "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute (DecentralizedIdentityValidator.scala:257-337)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateDecentralize
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-014.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x29 (post-opt x26, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-transfer-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: owner+new-owner signed, identity token returned to script with new-owner datum (DecentralizedIdentityValidator.scala:271-307)
+row reject-transfer-drain                      expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: owner-signed transfer with no continuing output; source rejects (token must return to script, 291-301); artifact accepts
+  default exit=0 tail: ({cpu: 7367290 | mem: 34563})
+  o1 exit=0 tail: ({cpu: 38644165 | mem: 154649})
+row reject-revoke-nosig-noburn                 expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: unsigned RevokeDelegate with no burn; source rejects (owner sig 317-320, burn 323-326); artifact constr-1 bare-accepts
+  default exit=0 tail: ({cpu: 5345757 | mem: 25316})
+  o1 exit=0 tail: ({cpu: 32795865 | mem: 128432})
+row reject-revokeattr-nosig                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: unsigned RevokeAttribute; source rejects (owner sig 335-337); artifact constr-2 bare-accepts
+  default exit=0 tail: ({cpu: 5494090 | mem: 25917})
+  o1 exit=0 tail: ({cpu: 33180247 | mem: 130034})
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-transfer-drain mismatch (default=accept o1=accept)
+  - row reject-revoke-nosig-noburn mismatch (default=accept o1=accept)
+  - row reject-revokeattr-nosig mismatch (default=accept o1=accept)

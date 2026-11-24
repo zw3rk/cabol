@@ -1,0 +1,139 @@
+(**
+   Reward governance votes (HarmonicLabs/reward-gov-votes src/index.pebble)
+   under the locked PasCard surface, route-register forms (PAS-17(2)
+   params-before-purpose, the CU-211/CU-143 arrangement), spending purpose.
+   The source is a parametric Spending validator - params govActionId:
+   TxOutRef, expiry: int, ownerPkh: PubKeyHash (index.pebble:4-6, applied
+   as plain UPLC constants in declaration order by the pinned offchain
+   driver getAppliedValidator.ts:20-31: TxOutRef.toData(), int,
+   byteString) - with two spend endpoints dispatched by redeemer
+   constructor: rewardVote = Constr(0, []) and recoverExpired =
+   Constr(1, []) per the repo's own README endpoint table
+   (README.md:47-50) and drivers (emulated/rewardVote.ts:59,
+   recoverExpired.ts:59, wrongUserVote.ts:64). The redeemer enum keeps
+   those wire positions in source order (PAS-18): (RewardVote,
+   RecoverExpired).
+   Datum: rewardVote demands the datum be present and Voter-shaped
+   (optionalDatum: Some{ value: expectedVoter as Voter },
+   index.pebble:11; README.md:39); recoverExpired binds only tx and
+   ignores the datum (index.pebble:19). Voter is a sum type with no
+   record form on this surface (PAS-15(3)); the pinned drivers construct
+   DRepKeyHash voters keyed by the voter's payment credential hash
+   (rewardVote.ts:14-17, wrongUserVote.ts:15-18) and DRepScript voters
+   (fundContract.ts:40-46), so the record field expectedVoter:
+   PaymentKeyHash carries the key-hash voter class only - the script-hash
+   class has no evidenced field type (PAS-15(10)) and rejects at decode.
+   Validator params relocate into the datum in source param order
+   (PAS-21(3), the CU-212 pattern): expiry: Integer and ownerPkh:
+   PaymentKeyHash; govActionId: TxOutRef has no field type on this
+   surface (no TxOutRef/byte-string form, PAS-15(10)) and its only
+   consumer (the vote lookup below) is itself inexpressible, so it is
+   not carried - a recorded gap, not a silence. The relocated
+   three-field record changes the datum wire shape: a source-shaped
+   Voter datum is malformed under it, so no arm - recoverExpired
+   included - fires on source-shaped deposits (the CU-212 consequence);
+   the exact Voter wire encoding (buildooor Voter.toData()) is not in
+   the pinned repo and is not asserted here.
+   rewardVote (index.pebble:8-16) asserts
+   tx.votes.lookup(expectedVoter)!.lookup(this.govActionId): the
+   transaction's governance-votes map, keyed by the datum's expected
+   voter, must carry a vote on the parameterized gov action (the !
+   unwrap and the assert reject absence; wrongUserVote.ts:68-77 builds
+   the source's own failing probe - redeemer 0 with a different voter's
+   vote, README.md:107 "should fail"). No votes accessor, map lookup, or
+   TxInfo view beyond the evidenced SignedBy/value/validity/mint forms
+   exists on this surface (grep census of the 12 route examples, the
+   locked fixture and all accepted corpus artifacts; confirmed against
+   the route's method resolution, src/pascard/surface_bridge.ml:198-245):
+   recorded capability gap PAS-15(15), new - never invented. The vote
+   evidence is the arm's only policy leg and it gates the reward payout,
+   so accepting without it would authorize claiming the reward without
+   voting: the branch fails closed (PAS-19(b), the CU-143 posture) on
+   the disclosed 56-zero instantiation placeholder const - no real key
+   satisfies its signature - so every rewardVote transaction rejects
+   (disclosed liveness loss; the source's valid voting claims reject
+   too, and the arm's datum-presence leg is subsumed by the reject-all).
+   recoverExpired (index.pebble:18-24) keeps its expressible leg: the
+   time fence tx.validityInterval.from.boundary.finite() > expiry
+   (index.pebble:21; README.md:50 "tx.validityInterval.from > expiry";
+   the driver sets invalidBefore to now, recoverExpired.ts:63) is a
+   strict raw-bound reading, spelled StartsAfter(Datum.expiry) per the
+   pinned strict helper mapping (PAS-16). Pebble reads the RAW finite
+   bound and ignores the closed/open flag (the CU-211/CU-212 sibling
+   reading; this repo pins pebble-cli 0.1.4, README.md:10,28, and does
+   not vendor the prelude source), while the surface view exposes the
+   EFFECTIVE bound (open n -> n + 1 ms): a one-tick fail-open on the
+   open-lower-bound-at-exactly-expiry class, recorded; the .finite()
+   rejection of infinite bounds is carried by the checked-bound
+   evaluation. Two recover legs are dropped as capability gaps, not
+   silences: (1) tx.outputs.length() === 1 (index.pebble:22) needs
+   output counting (PAS-15(6)); (2) the single output must carry the
+   owner's payment credential (index.pebble:23) and no output/address
+   accessor exists (PAS-12, PAS-15(6)). ValuePaidToAtLeast was
+   deliberately not repurposed: the source binds no amount (any value
+   passes), so a fabricated minimum would swap the policy (the CU-211
+   rule); ownerPkh stays decode-only (the CU-212 Price disposition).
+   The recover residual is therefore fail-open in its output class
+   after expiry. The offchain drivers (fundContract.ts,
+   deployRefScript.ts, the emulated probes) are host code, not policy -
+   not translated (PAS-15(14)).
+   Net acceptance relation against the source: neither weaker nor
+   stronger overall - the rewardVote arm is strictly stronger (it
+   accepts nothing; the reward is unreachable here), and the
+   recoverExpired arm is weaker on its dropped output legs and on the
+   one-tick open-bound class while stronger on the datum class it
+   decodes (the source accepts datum-less and Voter-shaped datums
+   there; the artifact demands the relocated three-field record).
+
+   unit-id: CU-214-reward-governance-votes
+   corpus-row: CC-0214
+   source-repo: HarmonicLabs/reward-gov-votes
+   source-commit: 84b7c677d4c7e31f06b0f7010519b2c656addcb2
+   source-path: src/index.pebble
+   source-sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-214-pascard
+   reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program RewardGovernanceVotes;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  RewardVoteDatum = record
+    expectedVoter: PaymentKeyHash;
+    expiry: Integer;
+    ownerPkh: PaymentKeyHash;
+  end;
+
+const
+  unclaimable: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: RewardVoteDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as RewardVoteDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, unclaimable));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, D.expiry));
+      accept;
+  end;
+end.

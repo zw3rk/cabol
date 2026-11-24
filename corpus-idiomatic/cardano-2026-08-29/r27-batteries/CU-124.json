@@ -1,0 +1,16 @@
+{
+ "unit": "CU-124-plinth-faucet-validator",
+ "corpus_row": "CC-0124",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.pascard",
+ "oracle": {
+  "repo": "lley154/cardano-plinth-examples",
+  "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe",
+  "path": "src/FaucetValidator.hs",
+  "note": "spend faucet drip: inputHasAccessToken :122-126 + outputHasAccessToken :131-132 + outputHasFaucetToken :134-135 + exactly-one continuing output :137-146 + remaining-tokens equality :154-157 + datum preserved :159-175; datum presence required :182-186"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SpentInputCarriesAccessToken'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accept admits token-less/no-return/datum-changing drips the source rejects); located refusal, no artifact ships"
+}

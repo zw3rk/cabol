@@ -1,0 +1,112 @@
+(**
+   plutus-apps use case PingPong - a two-state, two-role turn-taking state
+   machine - under the locked PasCard surface, shell 1 of style-guide PAS-17
+   (clauseless route register; the CU-142 sibling shell in the same source
+   family). The source's only on-chain component is the spending
+   state-machine validator mkValidator = SM.mkValidator machine
+   (PingPong.hs:102-104), whose transition function (PingPong.hs:88-94)
+   carries the entire policy. The framework's check function is trivially
+   true (smCheck = \_ _ _ -> True, plutus-contract
+   Plutus/Contract/StateMachine/OnChain.hs:94) and the machine carries no
+   thread token (SM.mkStateMachine Nothing, PingPong.hs:98; checkThreadToken
+   Nothing _ _ _ = True, ThreadToken.hs:99), so the on-chain decisions are
+   exactly the transition gate plus the framework's continuation checks.
+
+   Datum: the machine state PingPongState is a bare three-constructor
+   variant Pinged/Ponged/Stopped (PingPong.hs:53; the source makes both
+   enums IsData, PingPong.hs:183-186 - Pinged binds Constr 0, Ponged 1,
+   Stopped 2). It is not carried in the artifact: this surface spells
+   datums only as records whose fields have the evidenced types
+   (PAS-15(3), PAS-15(10)), the state is pure discriminant with no field
+   any expressible guard could consume, and no Integer tag encoding is
+   invented (the source discriminant is a constructor tag, not an integer,
+   and the only evidenced comparison is >=, PAS-15(11) - the CU-142
+   ruling), so no datum record is declared; and the route-register grammar
+   admits exactly one enum declaration, the redeemer action type the case
+   dispatch reads, so no second (state) enum is declared either - the
+   CU-089 bare-enum datatype-skeleton precedent has no case dispatch and
+   does not extend to one. Every state gate is below the expressive
+   subset.
+
+   Redeemer ABI: type PingPongInput = (Ping, Pong, Stop) preserves the
+   source declaration order (data Input = Ping | Pong | Stop,
+   PingPong.hs:62) - Ping binds Constr 0, Pong 1, Stop 2 (PAS-18); all
+   three constructors are kept.
+
+   Expressed subset - none of the three legs has expressible policy
+   content. Each valid leg's TxConstraints is mempty (PingPong.hs:91-93),
+   so the only per-leg requirement is the current-state gate: Pong is valid
+   only from Pinged, Ping only from Ponged, Stop from any state (transition,
+   PingPong.hs:90-94; every other combination fails S6, OnChain.hs:140) -
+   and the current state lives in the datum, whose comparison has no form
+   on this surface (above). Every branch therefore renders as a bare
+   accept - a recorded fail-open absence (PAS-19), not a silence; posture
+   for the uncovered remainder is set by senior review. The framework's
+   continuation checks are likewise unexpressible: non-final legs require
+   the continued output to pay the preserved state value (whatever the
+   machine UTXO carries - 1 lovelace under the initialise endpoint,
+   PingPong.hs:120, 2 under simplePingPongAuto, PingPong.hs:168) back to
+   the script with the new state as inline datum
+   (mustPayToTheScriptWithInlineDatum, OnChain.hs:134-139) - a
+   continuing-output/Value check with no form (PAS-12, PAS-15(12)); the
+   final Stopped leg requires zero continued value (S3, OnChain.hs:130),
+   satisfied by construction because Stop's transition sets stateValue to
+   mempty (PingPong.hs:91), so nothing is twisted to spell it.
+
+   The off-chain half - the initialise endpoint (runInitialise client
+   Pinged (Ada.lovelaceValueOf 1), PingPong.hs:120), the run/runPing/runPong
+   wait-for-opposite-state drivers (PingPong.hs:122-146), the stop and wait
+   endpoints (PingPong.hs:148-152), and the combined/simplePingPong/
+   simplePingPongAuto endpoint loops (PingPong.hs:154-181) - is wallet/PAB
+   host plumbing, not on-chain policy: none is translated (no
+   procedures-as-effects, PAS-15(14); no host-language code, A7). The
+   source carries no signer, deadline, validity-interval, hash, or mint
+   constraint; none is added.
+
+   Net acceptance relation against the source, on the artifact's redeemer
+   ABI: strictly weaker - the artifact accepts a strict superset. Every
+   source-accepted tx spends the machine output with redeemer Ping, Pong or
+   Stop and passes its branch's bare accept; the artifact additionally
+   accepts Ping from the Pinged state, Pong from Ponged, Ping/Pong from
+   Stopped, and any tx shape (wrong datum, missing preserved-value
+   continuation, missing inline-datum output); it rejects nothing the
+   source accepts.
+
+   unit-id: CU-146-plutus-apps-use-case-ping-pong
+   corpus-row: CC-0146
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+   source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+   license: Apache-2.0
+   purpose: spending (the state-machine validator is a spending validator over the machine's state UTXO; PingPong declares no minting policy)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0146-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCasePingPong;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
+  end;
+end.

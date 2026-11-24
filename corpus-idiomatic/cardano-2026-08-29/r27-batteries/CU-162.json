@@ -1,0 +1,16 @@
+{
+ "unit": "CU-162-plinth-plutarch-comparison-guardrail-pro",
+ "corpus_row": "CC-0162",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Constitution/Contracts/ConstitutionSorted.hs",
+  "note": "proposing ConstitutionSorted validator (PProposingScript match + ParameterChange/Treasury rules :246-265)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ProposingScriptAuthorizesParameterChange'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

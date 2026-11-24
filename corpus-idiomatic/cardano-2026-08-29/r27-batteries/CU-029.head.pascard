@@ -1,0 +1,67 @@
+(** Family CU-029 simple transfer: signature-gated spending with the
+    recipient fixed per script instance (Cardano Foundation Aiken
+    template, spending purpose). One artifact over the route-register
+    PasCard surface (FC01-claim/FC04 body idiom). The source validator
+    is parameterized:
+    validator simpleTransfer(receiver: VerificationKeyHash) bakes the
+    recipient key hash into the script hash at apply time, so each
+    receiver gets a distinct script address; its spend arm ignores the
+    datum, redeemer, and output reference and gates only on
+    key_signed(self.extra_signatories, receiver) — "send funds, only X
+    can spend". The locked PasCard surface has no evidenced
+    script-parameter form: every fixture and example binds exactly one
+    params entry, the ScriptContext (locked fixture params ctx:
+    PlutusV3.ScriptContext; route examples params Context). The
+    parameterization is therefore translated as the expressible
+    subset: receiver becomes the sole field of the spending datum
+    (SimpleTransferDatum), and the gate becomes the evidenced
+    Context.Tx.SignedBy(Datum.receiver). This moves receiver selection
+    from apply-time script configuration to output-datum configuration
+    — a recorded capability gap and intentional deviation, not a
+    silent drop; no receiver key hash is invented. The source has no
+    validity-interval, value, output, or mint constraint; none is
+    added. The ignored redeemer stays unconstrained (no case
+    dispatch).
+
+    unit-id: CU-029-cardano-foundation-template-simple-trans
+    corpus-row: CC-0029
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: simple-transfer/onchain/aiken/validators/simple-transfer.ak
+    source-sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-029-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-029-cardano-foundation-template-simple-trans
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateSimpleTransfer;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  SimpleTransferDatum = record
+    receiver: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: SimpleTransferDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as SimpleTransferDatum;
+
+  require(SignedBy(ctx.TxInfo, D.receiver));
+  accept
+end.

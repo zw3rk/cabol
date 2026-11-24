@@ -1,0 +1,35 @@
+battery: /tmp/CU-064.prefail.json
+unit: CU-064-cardano-ambassador-tool-validators  corpus-row: CC-0064
+oracle: {"repo": "cardano-foundation/cardano-ambassador-tool", "commit": "77297436704b93ba53887a0284203a4b264e64ad", "path": "on-chain/validators/proposal/spend.ak", "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 ca4d7a99 exactly; single commit dd5e0716 ever touched the path. spend(): oracle ref-input datum (19-24), own-input lookup (19), value_policy_info (21-22), policy_only_minted_token -1 (23), else fail (26-28)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoAmbassadorToolValidators
+check exit=0
+  ok: /tmp/cu064-old.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-exact-minus-one-burn                expect=accept default=accept o1=accept OK
+  why: source accepts: oracle reference input present, own input holds the proposal token, mint is exactly -1 of that token (spend.ak:19-23)
+row reject-missing-oracle-input                expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no reference input carries the oracle datum so get_oracle_nft_datum fails (spend.ak:19-24)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-no-burn                             expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: empty mint violates policy_only_minted_token -1 (spend.ak:23)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-missing-oracle-input mismatch (default=accept o1=accept)
+  - row reject-no-burn mismatch (default=accept o1=accept)

@@ -1,0 +1,42 @@
+battery: /tmp/CU-016.prefail.json
+unit: CU-016-cardano-foundation-template-editable-nft  corpus-row: CC-0016
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "note": "spend Spend(user-token + continuation + datum rules)/Burn(burn both) (EditableNftValidator.scala:118-172)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateEditableNft
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-016.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x30 (post-opt x26, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-spend-valid                         expect=accept default=accept o1=accept OK
+  why: source accepts: user token present, ref NFT returned to script, tokenId kept (EditableNftValidator.scala:136-160)
+row reject-spend-no-user-token                 expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: edit with no user token in inputs; source rejects (MustPresentUserToken, EditableNftValidator.scala:141); artifact bare-accepts
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row reject-spend-sealed-changed                expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: sealed NFT datum changed; source rejects (SealedNftImmutable, EditableNftValidator.scala:157); artifact bare-accepts
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row reject-burn-noburn                         expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: Burn redeemer with nothing burned; source rejects (MustBurnRefNft/MustBurnUserNft, EditableNftValidator.scala:167-170); artifact bare-accepts
+  default exit=0 tail: ({cpu: 4996303 | mem: 24120})
+  o1 exit=0 tail: ({cpu: 29694711 | mem: 116407})
+row accept-burn-valid                          expect=accept default=accept o1=accept OK
+  why: source accepts: both NFTs burned qty -1 (EditableNftValidator.scala:162-171); artifact constr-1 bare-accepts
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-spend-no-user-token mismatch (default=accept o1=accept)
+  - row reject-spend-sealed-changed mismatch (default=accept o1=accept)
+  - row reject-burn-noburn mismatch (default=accept o1=accept)

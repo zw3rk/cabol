@@ -1,0 +1,36 @@
+battery: /tmp/CU-139.prefail.json
+unit: CU-139-plutus-apps-use-case-simple-escrow  corpus-row: CC-139
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs", "note": "Redeem notLapsed + paid>=expecting (SimpleEscrow.hs:113-119); Refund payee-signed + lapsed (SimpleEscrow.hs:120-126); verified at pinned commit this session"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseSimpleEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-139.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x47 (post-opt x32, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 9 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-redeem-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: validity [100,200) before deadline 5000, payee paid 1000 (SimpleEscrow.hs:113-119)
+row reject-redeem-late                         expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: escrow-deadline-lapsed past deadline 5000 (SimpleEscrow.hs:117) though payee paid; artifact accepts on payment alone
+  default exit=0 tail: ({cpu: 14996439 | mem: 64953})
+  o1 exit=0 tail: ({cpu: 56415101 | mem: 224727})
+row reject-redeem-underpaid                    expect=reject default=reject o1=reject OK
+  why: source rejects: escrow-not-paid, 500 < expecting 1000 (SimpleEscrow.hs:119); artifact rejects: ValuePaidToAtLeast fails
+row accept-refund-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: payee-signed, validity from 5000 past (deadline-1) (SimpleEscrow.hs:120-126)
+row reject-refund-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: refund-too-early at [100,200) (SimpleEscrow.hs:126); artifact rejects: StartsAtOrAfter fails
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-redeem-late mismatch (default=accept o1=accept)

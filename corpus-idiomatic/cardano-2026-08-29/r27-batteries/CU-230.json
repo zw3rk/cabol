@@ -1,0 +1,16 @@
+{
+ "unit": "CU-230-scalus-bilinear-accumulators",
+ "corpus_row": "CC-0230",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard",
+ "oracle": {
+  "repo": "scalus3/scalus",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md ea97d820. verifyMembership checks e(acc,g2)==e(proof,commitment) via millerLoop/finalVerify (:41-44); verifyNonMembership checks the product equation (:68-74); consumer-level rows per the module documented use as a membership gate"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'AccumulatorPairingVerifiesMembership'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "bare-accept artifact vs abort-on-empty-setup/pairing-failure source; located refusal, no artifact ships"
+}

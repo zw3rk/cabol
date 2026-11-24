@@ -1,0 +1,16 @@
+{
+ "unit": "CU-095-mesh-nft-minting-machine",
+ "corpus_row": "CC-0095",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; RMint :21-31, RBurn :34, tests :43-160"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'OracleGatedMint'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (rejects source-accepted oracle mints and clean burns); oracle gate inexpressible; located refusal, no artifact ships"
+}

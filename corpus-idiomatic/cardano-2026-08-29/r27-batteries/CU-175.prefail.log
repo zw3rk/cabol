@@ -1,0 +1,37 @@
+battery: /tmp/CU-175.prefail.json
+unit: CU-175-marlowe-example-guaranteed-coupon-bond  corpus-row: CC-0175
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml", "note": "sha256 verified 4ee19fab vs SOURCE.md; 62M escrow / 50M advance / coupons yaml:31-177"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleGuaranteedCouponBond
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-175.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x96 (post-opt x45, pre-opt x51); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 18 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-guarantor-escrow-valid              expect=accept default=accept o1=accept OK
+  why: source accepts: guarantor posts 62000000 = add(Principal, MulValue(Interest,3)) into lender account inside fence 1929587625000 (yaml:38-52); artifact arm0 accepts (guarantor sig)
+row reject-guarantor-escrow-past-fence         expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects past timeout 1929587625000 (yaml:176, continuation close); artifact arm0 accepts
+  default exit=0 tail: ({cpu: 7847290 | mem: 37563})
+  o1 exit=0 tail: ({cpu: 39780455 | mem: 158979})
+row reject-final-repay-past-fence              expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects final 54M repayment past fence 2055731625000 (yaml:152, continuation close); artifact arm4 (borrower sig + 54M to guarantor) accepts
+  default exit=0 tail: ({cpu: 17375056 | mem: 75172})
+  o1 exit=0 tail: ({cpu: 62554515 | mem: 252091})
+row reject-guarantor-arm-wrongparty            expect=reject default=reject o1=reject OK
+  why: source rejects: guarantor-owned escrow deposit by another role (yaml:40-42); artifact rejects: SignedBy(guarantor) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-guarantor-escrow-past-fence mismatch (default=accept o1=accept)
+  - row reject-final-repay-past-fence mismatch (default=accept o1=accept)

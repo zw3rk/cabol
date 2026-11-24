@@ -1,0 +1,16 @@
+{
+ "unit": "CU-064-cardano-ambassador-tool-validators",
+ "corpus_row": "CC-0064",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-ambassador-tool",
+  "commit": "77297436704b93ba53887a0284203a4b264e64ad",
+  "path": "on-chain/validators/proposal/spend.ak",
+  "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 ca4d7a99 exactly; single commit dd5e0716 ever touched the path. spend(): oracle ref-input datum (19-24), own-input lookup (19), value_policy_info (21-22), policy_only_minted_token -1 (23), else fail (26-28)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ProposalTokenBurnt'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts missing-oracle and no-burn spends the source rejects); honest burn guard inexpressible; located refusal, no artifact ships"
+}

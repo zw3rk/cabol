@@ -1,0 +1,41 @@
+battery: /tmp/CU-153.prefail.json
+unit: CU-153-plutus-apps-use-case-uniswap  corpus-row: CC-0153
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs", "note": "fetched at pinned commit 2026-11-24; spending mkUniswapValidator over Factory/Pool x Create/Swap/Close/Remove/Add + catch-all False (OnChain.hs:297-303); leg math (42-263); liquidity-minting policy validateLiquidityMinting (305+)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseUniswap
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-153.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x32, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-swap-valid                          expect=accept default=accept o1=accept OK
+  why: source accepts: validateSwap price check holds (OnChain.hs:42-84); artifact accepts (bare arm)
+row accept-add-valid                           expect=accept default=accept o1=accept OK
+  why: source accepts: validateAdd liquidity math holds (:233-263); artifact accepts
+row reject-remove-draining                     expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: validateRemove drains the pool (:187-231); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 5292969 | mem: 25322})
+  o1 exit=0 tail: ({cpu: 30463475 | mem: 119611})
+row reject-close-pool-no-factory               expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: validateClosePool demands the factory input (:174-185), none present; artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 5144636 | mem: 24721})
+  o1 exit=0 tail: ({cpu: 30079093 | mem: 118009})
+row reject-bad-constr-9                        expect=reject default=reject o1=reject OK
+  why: source rejects: unmatched input -> False (:303); artifact rejects (no arm)
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source liquidity-minting policy validateLiquidityMinting (:305+) is unrendered; artifact cast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-remove-draining mismatch (default=accept o1=accept)
+  - row reject-close-pool-no-factory mismatch (default=accept o1=accept)

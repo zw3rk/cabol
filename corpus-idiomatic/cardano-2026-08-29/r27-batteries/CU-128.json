@@ -1,0 +1,16 @@
+{
+ "unit": "CU-128-muesliswap-pool-contracts",
+ "corpus_row": "CC-0128",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.pascard",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts",
+  "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed",
+  "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs",
+  "note": "spend DirectSwap(10 conjunctions :229-238: pool value, NFT/factory/LP quantities, no-mint, fee-adjusted constant-product bound, datum continuity, license fence, batcher isolation)/ApplyPool(9 conjunctions :382-390 + order fold :359-376); findOwnInputV2 spending pin (:89-95)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'BatcherOrdersConserveValueAndMintLiquidityDelta'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous (fail-closed nobody rejects every source-shaped input incl licensed/priced swaps and batched applications); located refusal, no artifact ships"
+}

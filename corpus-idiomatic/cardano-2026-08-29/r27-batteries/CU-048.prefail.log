@@ -1,0 +1,37 @@
+battery: /tmp/CU-048.prefail.json
+unit: CU-048-nebula  corpus-row: CC-0048
+oracle: {"repo": "spacebudz/nebula", "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1", "path": "contract/src/nebula/validators/nebula.ak", "note": "fetched at pinned commit 2026-11-24, sha256 match; Sell arm demands Bid datum + paid_fee + paid_protocol + paid_buyer (nebula.ak Sell); Buy arm demands Listing datum + paid_fee + private-listing + paid_protocol + paid_seller (nebula.ak Buy); Cancel demands owner signature (tx_signed_by_address)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Nebula
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-048.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x46 (post-opt x31, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-sell-no-evidence-artifact-accepts   expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS a Sell with no fee trail, protocol payment or buyer value (paid_fee/paid_protocol/paid_buyer fail, nebula.ak Sell); artifact Sell arm accepts unconditionally — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 5501424 | mem: 26615})
+  o1 exit=0 tail: ({cpu: 32979628 | mem: 128995})
+row reject-buy-seller-paid-no-fees-artifact-accepts expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS a Buy that pays the seller but omits the royalty fee trail (paid_fee fails, nebula.ak Buy); artifact accepts on ValuePaidToAtLeast alone — MISMATCH proves weakened guard
+  default exit=0 tail: ({cpu: 15016772 | mem: 64754})
+  o1 exit=0 tail: ({cpu: 55663193 | mem: 221999})
+row accept-cancel-owner-signed                 expect=accept default=accept o1=accept OK
+  why: source accepts Cancel with owner key signature (tx_signed_by_address key arm); artifact accepts
+row reject-cancel-no-sig                       expect=reject default=reject o1=reject OK
+  why: source rejects unsigned Cancel; artifact rejects (SignedBy fails)
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-sell-no-evidence-artifact-accepts mismatch (default=accept o1=accept)
+  - row reject-buy-seller-paid-no-fees-artifact-accepts mismatch (default=accept o1=accept)

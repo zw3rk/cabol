@@ -692,3 +692,24 @@ Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
   and -O1); only the disclosed sha3/sha256 hash-family substitution
   remains. Classifications: CU-019/024/141/142 recorded-gap, CU-022
   partial, no faithful claim change elsewhere.
+
+## Lane 88 r27 corpus ledger (ADDENDUM 13(3))
+
+One value battery per PasCard corpus-idiomatic unit (accept AND reject
+rows on source-shaped data, default and -O1, pinned pluc). Classes:
+FAITHFUL 6, PARTIAL 13, RECORDED GAP 136 (of 155 units).
+Ledger: corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl;
+per-unit battery logs: corpus-idiomatic/cardano-2026-08-29/r27-batteries/.
+
+- **Ledger moves:** all 155 pascard units classified by value evidence
+  (this round: 73 units in batches E1/E2/E3/E4/E5/F1; prior rounds: 82).
+  New FAITHFUL (5): CU-231/232/233/235/236 (6/6 rows each). New PARTIAL
+  (5): CU-136 (crowdfunding EndsBefore fence, 6/6 incl the
+  closed-upper-at-deadline boundary tick exact), CU-148, CU-154 (6/6),
+  CU-118, CU-127 (7/7). New RECORDED GAP (63): every converted unit
+  either accepts something the original rejects on a guarded path
+  (value-proven by its .prefail battery, runner CLAIM-NOT-VERIFIED) or
+  rejects every source-shaped input; each now refuses with a located
+  [PASC-EP-E008] unknown-predicate diagnostic (parse stays exit 0) and
+  ships no artifact. Standing FAITHFUL (1): CU-033 vacuous source.
+  Coverage rows re-pinned (`artifact_sha256`) and stamped `r27_class`.

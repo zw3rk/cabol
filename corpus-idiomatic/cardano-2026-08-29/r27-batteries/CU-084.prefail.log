@@ -1,0 +1,35 @@
+battery: /tmp/CU-084.prefail.json
+unit: CU-084-transaction-level-minting  corpus-row: CC-0084
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/tx-level-minter.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md b586a84b. validate_mint (:27-45) demands the Mint-purpose redeemer pair plus callback; validate_mint_minimal (:50-56) demands a non-zero mint/burn under the policy: !(mint |> assets.tokens(mint_script_hash) |> dict.is_empty)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: TransactionLevelMinting
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-084.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-nonempty-own-mint                   expect=accept default=accept o1=accept OK
+  why: consumer-level: mint carries a non-zero amount under the policy, so a consumer built on validate_mint_minimal passes (tx-level-minter.ak:54-56); artifact accepts every spend
+row reject-empty-mint                          expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: empty mint makes validate_mint_minimal False (tx-level-minter.ak:54-56), so the consumer rejects; artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-foreign-policy-mint                 expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: mint under another policy only leaves tokens(mint_script_hash) empty, so validate_mint_minimal is False (tx-level-minter.ak:54-56); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-empty-mint mismatch (default=accept o1=accept)
+  - row reject-foreign-policy-mint mismatch (default=accept o1=accept)

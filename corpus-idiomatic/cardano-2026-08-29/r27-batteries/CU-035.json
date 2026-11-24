@@ -1,0 +1,16 @@
+{
+ "unit": "CU-035-cardano-foundation-template-token-transf",
+ "corpus_row": "CC-035",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "token-transfer/onchain/aiken/validators/token-transfer.ak",
+  "note": "spend arm only (asset-present leg plus dust escape hatch, token-transfer.ak:36-74); the unit as written accepts nothing; vacuity proven by CU-035.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "zero-placeholder receiver gate accepts nothing while the source accepts receiver-signed claims and dust escapes (validator parameters and asset-conditionality inexpressible); located refusal, no artifact ships"
+}

@@ -1,0 +1,35 @@
+battery: /tmp/CU-086.prefail.json
+unit: CU-086-parameter-validation  corpus-row: CC-0086
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/parameter-validation.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 5bfa97d4. wrapper family: expect blake2b_224(parameter_serialiser(param)) == hashed_parameter (wrapper :179-194, wrapper_2 :196-217, wrapper_3 after); apply family derives instance ScriptHash via blake2b_224 off-chain/on-chain codegen (:73-177)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ParameterValidation
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-086.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-matching-parameter                  expect=accept default=accept o1=accept OK
+  why: consumer-level: redeemer-carried parameter serialises and blake2b_224-hashes to the wrapper's baked-in hashed_parameter, and validator_function passes (parameter-validation.ak:179-194); artifact accepts every spend
+row reject-mismatched-parameter                expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: redeemer-carried parameter hashes to a different value, so the wrapper's expect blake2b_224(serialiser(param)) == hashed_parameter fails (parameter-validation.ak:186); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-undecodable-redeemer                expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: redeemer of the wrong constructor fails the consumer's typed parameter decode before any check runs; artifact ignores the redeemer and accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-mismatched-parameter mismatch (default=accept o1=accept)
+  - row reject-undecodable-redeemer mismatch (default=accept o1=accept)

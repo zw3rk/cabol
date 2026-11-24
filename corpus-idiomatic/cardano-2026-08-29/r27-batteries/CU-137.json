@@ -1,0 +1,16 @@
+{
+ "unit": "CU-137-plutus-apps-use-case-currency",
+ "corpus_row": "CC-137",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs",
+  "note": "C0 expected==minted (Currency.hs:92-99), C1 spendsOutput refHash refIdx (Currency.hs:101-105); k may be 0 (:148-152); verified at pinned commit this session"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedValueEqualsExpected'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (arbitrary/empty mints accept on placeholder spend alone); exact-value leg inexpressible; located refusal, no artifact ships"
+}

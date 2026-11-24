@@ -1,0 +1,16 @@
+{
+ "unit": "CU-205-donation",
+ "corpus_row": "CC-0205",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "donation/contracts/donation.hl",
+  "note": "sha256 51c0f129 verified; split arithmetic + exact head outputs donation.hl:39-74"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MerchantRemainderAndDonorExactHeadOutputs'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (wrong-split and merchant-less spends pass the AtLeast subset); exact-amount/head-selection legs inexpressible; located refusal, no artifact ships"
+}

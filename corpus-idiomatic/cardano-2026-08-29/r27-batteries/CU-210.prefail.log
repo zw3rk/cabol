@@ -1,0 +1,37 @@
+battery: /tmp/CU-210.prefail.json
+unit: CU-210-helios-escrow  corpus-row: CC-0210
+oracle: {"repo": "PiotrNap/escrow-smart-contract", "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7", "path": "src/Escrow/helios/EscrowContract.hl", "note": "sha256 verified 446be0e8 vs SOURCE.md; cancel traces 1-6, complete 7-10, recycle 11-12 (EscrowContract.hl:83-135)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: HeliosEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-210.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x37 (post-opt x34, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 14 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-complete-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary-signed collect with now=4000 > releaseDate=3000 on the signer+date subset (traces 7,8 EscrowContract.hl:118-120); artifact arm1 accepts
+row reject-cancel-past-window                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects cancel at now=5000 past cancelWindowEnd=2000 (trace 1 cancelWindowEnd > now, EscrowContract.hl:88); artifact arm0 (both sigs + StartsAtOrAfter(windowStart)) accepts
+  default exit=0 tail: ({cpu: 14572506 | mem: 67785})
+  o1 exit=0 tail: ({cpu: 68837513 | mem: 280225})
+row reject-recycle-young                       expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects treasury recycle of a fresh UTxO (trace 12: now > createdAt + oneYearTime, EscrowContract.hl:134); artifact arm2 (treasury sig only) accepts
+  default exit=0 tail: ({cpu: 7745381 | mem: 36822})
+  o1 exit=0 tail: ({cpu: 41273268 | mem: 164033})
+row reject-complete-nosig                      expect=reject default=reject o1=reject OK
+  why: source rejects: complete without beneficiary signature (trace 7 EscrowContract.hl:118); artifact rejects: SignedBy(beneficiary) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-cancel-past-window mismatch (default=accept o1=accept)
+  - row reject-recycle-young mismatch (default=accept o1=accept)

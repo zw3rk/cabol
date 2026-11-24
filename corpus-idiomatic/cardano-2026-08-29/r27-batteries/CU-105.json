@@ -1,0 +1,16 @@
+{
+ "unit": "CU-105-opshin-example-marketplace",
+ "corpus_row": "CC-0105",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/marketplace.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; check_single_utxo_spent :41-47, Buy :70-71, Unlist :72-73"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SingleContractUtxoSpent'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Buy arm fail-open (drops exactly-one-contract-UTxO guard); honest gate inexpressible; located refusal, no artifact ships"
+}

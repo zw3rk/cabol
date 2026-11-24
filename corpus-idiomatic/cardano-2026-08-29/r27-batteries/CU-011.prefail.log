@@ -1,0 +1,37 @@
+battery: /tmp/CU-011.prefail.json
+unit: CU-011-cardano-foundation-template-crowdfund-ai  corpus-row: CC-0011
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "crowdfund/onchain/aiken/validators/crowdfund.ak", "note": "spend DONATE/WITHDRAW/RECLAIM (crowdfund.ak:43-117); datum-less UTxOs unlock unconditionally (crowdfund.ak:119-121)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateCrowdfund
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-011.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x32, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 26 substitutions
+  CPS optimizations: 46 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-donate-valid                        expect=accept default=reject o1=reject MISMATCH
+  why: PROBE vacuous: source accepts a valid DONATE (pot grows, datum-sum == balance, crowdfund.ak:100-116); artifact requires the nobody key and rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-011.prefail/prog-default.uplc:163:205: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-011.prefail/prog-o1.uplc:353:193: Evaluation error: Encountered error term
+row accept-withdraw-valid                      expect=accept default=reject o1=reject MISMATCH
+  why: PROBE vacuous: source accepts goal-met late beneficiary WITHDRAW (crowdfund.ak:47-50); artifact requires the nobody key and rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-011.prefail/prog-default.uplc:184:221: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-011.prefail/prog-o1.uplc:504:248: Evaluation error: Encountered error term
+row reject-withdraw-early                      expect=reject default=reject o1=reject OK
+  why: source rejects: valid_after fence (crowdfund.ak:48); artifact rejects (nobody sig)
+row reject-reclaim-goal-met                    expect=reject default=reject o1=reject OK
+  why: source rejects: RECLAIM needs goal failed (crowdfund.ak:67,91); artifact rejects (nobody sig)
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-donate-valid mismatch (default=reject o1=reject)
+  - row accept-withdraw-valid mismatch (default=reject o1=reject)

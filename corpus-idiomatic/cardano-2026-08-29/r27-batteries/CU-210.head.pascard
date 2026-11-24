@@ -1,0 +1,132 @@
+(**
+   unit-id: CU-210-helios-escrow
+   corpus-row: CC-0210
+   source-repo: PiotrNap/escrow-smart-contract
+   source-commit: e037ac7ea8543eae147bdcb7aedf35d3350062a7
+   source-path: src/Escrow/helios/EscrowContract.hl
+   source-sha256: 446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65
+   license: BSD-3-Clause
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-210-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Helios two-party escrow (PiotrNap/escrow-smart-contract, spending
+   validator EscrowContract.hl) under the locked PasCard surface, route
+   register shell 2 of style-guide PAS-17 (CU-021/CU-039 params/purpose/
+   const + case shape). The source dispatches a three-constructor
+   redeemer — Cancel{txId, utxoIdx}=0, Complete{txOutIds}=1, Recycle=2
+   (EscrowContract.hl:21-30); the constructor order is the wire ABI and
+   is preserved exactly (PAS-18), while the constructor payloads and the
+   TxOutId struct have no surface form (PAS-15(3), PAS-15(9)) and the
+   input selection they drive is dropped as a recorded capability gap.
+
+   now is tx.time_range.start (source :70), this surface's validity
+   lower bound — exact on closed bounds; one tick fail-open at the
+   fence boundary on the open-bound class (raw b vs effective b+1 ms;
+   recorded in LIMITATIONS). Cancel: the source's in-window signer
+   either/or —
+   benefactor-signed refund-plus-cancel-fee (:87-97) or beneficiary-
+   signed full refund (:98-99) — is flattened fail-closed to both
+   signatures (no disjunction on this surface, PAS-15(11); CU-017
+   recorded idiom), and the neither-signed in-window reject (:100-101)
+   has no reject form (PAS-15(4)). The window lower half
+   cancelWindowStart <= now is spelled StartsAtOrAfter (inclusive;
+   grounded in the pinned HeliosLang compiler: TimeRange::new builds
+   closed bounds, makeRawFuncs.js:10695-10708, and contains is
+   inclusive on them, :10845-10903; PAS-16 inclusive family). The outer
+   conjunct cancelWindowEnd > now (:84), the containment upper half,
+   and with them all upper-bound time policy are dropped — no
+   upper-bound Validity predicate is evidenced on this surface
+   (CU-138/CU-139 precedent), so the cancel time gate is fail-open
+   above window start. The refund value_sent_to(benefactor) >= the
+   redeemer-referenced input's value (:91, :99, :104) and the cancel
+   fee to the beneficiary with its 2 ada floor (:88-97) are dropped:
+   no input lookup by txId/index (PAS-15(6)/(8)), no Value operations
+   (PAS-15(12)), no arithmetic beyond >= (PAS-15(11)), no if/else
+   (PAS-15(5)). Complete keeps the expressible legs — the beneficiary
+   signature (:118) and the strict lower bound now > releaseDate
+   (:120), spelled StartsAfter per the source's strict > — and drops
+   the folded escrow-value payout (:108-122) and the exact treasury
+   service-fee equality (:125, getServiceFeeAmnt :41-49 with the
+   beta-tester waiver :51-53 and the fee floors): computed-amount
+   value checks and exact-equality payment have no surface form.
+   Recycle keeps the treasury signature via the typed 56-hex const —
+   a real source value (TREASURY_PKH :32) — and drops the one-year age
+   gate now > createdAt + oneYearTime (:131; oneYearTime = 31,536,000,000
+   ms, :72; no time arithmetic, PAS-15(11), PAS-10). The
+   BETA_TESTER_MPH const (:35) is dropped: no input policy-membership
+   predicate exists (PAS-15(6)/(12)). The trace labels "1".."12" are
+   dropped (no trace form; a failed require aborts silently).
+
+   The datum record keeps the source field order and the camelCase
+   style, the exact identifiers dropping the source's Pkh suffix
+   (beneficiaryPkh -> beneficiary, benefactorPkh -> benefactor;
+   CU-208 lockUntil precedent), for positions 0-6; Time fields are
+   Integer POSIX milliseconds (no PosixTime type, PAS-15(10); no unit
+   conversion). paymentTokens (String, datum position 7, tail, unread
+   by the validator policy) is dropped — no String field type
+   (PAS-15(10)) — so fields 0-6 keep their wire positions;
+   cancelFee, cancelWindowEnd, and createdAt are carried unread (CU-139
+   paying precedent) because their consuming legs are the dropped
+   arithmetic, upper-bound, and age gates.
+
+   Net acceptance relation against the source (PAS-19): Cancel is
+   neither weaker nor stronger — stronger in that single-signature,
+   neither-signed, and pre-window cancels are rejected; weaker in that
+   both-signature cancels without the refund/fee legs or past the
+   window end are accepted. Complete is strictly weaker (signer +
+   release-date bound only; payout and fee legs lost). Recycle is
+   strictly weaker (treasury-signed recycle of a UTxO younger than one
+   year is accepted). Review sets the posture.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program HeliosEscrow;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowDatum = record
+    beneficiary: PaymentKeyHash;
+    benefactor: PaymentKeyHash;
+    releaseDate: Integer;
+    cancelFee: Integer;
+    cancelWindowStart: Integer;
+    cancelWindowEnd: Integer;
+    createdAt: Integer;
+  end;
+
+const
+  treasury: PaymentKeyHash =
+    PaymentKeyHash('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.benefactor));
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.cancelWindowStart));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(StartsAfter(ctx.TxInfo.Validity, D.releaseDate));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, treasury));
+      accept;
+  end;
+end.

@@ -1,0 +1,30 @@
+battery: /tmp/CU-046.prefail.json
+unit: CU-046-sundaeswap-yield-farming-v2-freezer  corpus-row: CC-0046
+oracle: {"repo": "SundaeSwap-finance/sundae-yield-v2", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "path": "contracts/freezer/validators/freezer.ak", "note": "fetched at pinned commit 2026-11-24; can_unlock is multisig.satisfied(owner, extra_signatories, validity_range) (freezer.ak:27-31); test scaffold Spend shape (:66)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SundaeswapYieldFarmingV2Freezer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-046.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x22 (post-opt x20, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-signature-unlock                    expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: Signature-leaf owner key present in extra_signatories (freezer.ak:27-31; scaffold datum owner Signature(X) with signatory X at :57-63)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-046.prefail/prog-default.uplc:35:106: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-046.prefail/prog-o1.uplc:220:220: Evaluation error: Encountered error term
+row reject-no-owner-signature                  expect=reject default=reject o1=reject OK
+  why: source rejects: owner key absent from extra_signatories (freezer.ak:27-31)
+rows_tested=2 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-signature-unlock mismatch (default=reject o1=reject)

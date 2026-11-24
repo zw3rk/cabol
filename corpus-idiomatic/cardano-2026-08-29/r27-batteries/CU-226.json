@@ -1,0 +1,16 @@
+{
+ "unit": "CU-226-bifrost-bridge",
+ "corpus_row": "CC-0226",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.pascard",
+ "oracle": {
+  "repo": "FluidTokens/ft-bifrost-bridge",
+  "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e",
+  "path": "onchain/validators/bitcoin/peg-in.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 68a46ce2. Close needs never-swept timeout + spi exclusion + PIR NFT burn + no-bridged-mint (:237-337); rendered entry is the spending cast of the withdraw handler"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'CloseBurnsPirAfterTimeoutWithoutBridgedMint'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Close arm (never-swept timeout, PIR burn, no-bridged-mint unread); located refusal, no artifact ships"
+}

@@ -1,0 +1,100 @@
+(** Family CU-020 factory: Scalus product-factory minting policy (Cardano
+    Foundation template, Factory.scala) under the locked PasCard surface,
+    route-register shell 2 per PAS-17 - the FC04 minting shape (program /
+    params / purpose / begin), guards from the route register only. Source
+    pattern: a minting policy with redeemer FactoryAction =
+    Create(tag, seedUtxo) | Destroy (Constr 0/1 in source order); creating a
+    product mints one unique NFT - name = blake2b_256(serialiseData(seedUtxo))
+    for a one-shot consumed seed UTxO - and locks a ProductDatum(tag, creator)
+    UTxO at the spending validator; Destroy burns it. The same object carries
+    validateSpend, the paired spending rule; the unit directory's driver
+    (FactoryExample.scala) compiles them as one combined minting+spending
+    script, so the source is dual-purpose. Purpose preservation: this
+    single-purpose artifact renders the minting leg - the pinned file's own
+    subject ("a minting policy acts as a factory", Factory.scala:37-45) - and
+    drops validateSpend as the disclosed alternative; the one-artifact lane
+    law (I-6) rules out the FC01/FC05 role-named sibling split (PAS-01),
+    following the same-repo dual-purpose precedents CU-005/CU-006/CU-008.
+    The spending leg is also the weaker candidate: its creator-sign check
+    reads the spent ProductDatum through a datum field that no route admits
+    outside the exact [beneficiary, deadline] teaching shortcut, and its
+    token and burn checks have no value or mint forms, so its expressible
+    content on this surface is nil.
+
+    Create's expressible subset: exactly 1 token minted under this policy
+    (Factory.scala:101-107) spelled Context.Tx.MintsExactlyOne() (FC04
+    idiom): the guard reads the script context's own CurrencySymbol and
+    demands exactly one token name at quantity exactly 1 under it.
+    Dropped Create legs: the one-shot seed consumption
+    tx.inputs.exists(_.outRef === seedUtxo) (:96) - seedUtxo is a redeemer
+    payload with no binding form (PAS-15(3), PAS-13) and no input-membership
+    predicate exists, and AuthoritySpent would need a pinned literal the
+    source never pins (none fabricated); the token-name derivation
+    blake2b_256(serialiseData(seedUtxo)) (:62-63) - blake2b and serialiseData
+    are unevidenced hash/codec forms (PAS-13), so the global-uniqueness
+    mechanism is unrendered and the minted name is unpinned; the
+    product-output check at spendingScriptHash carrying the NFT (:110-116) -
+    no output scan (PAS-12, PAS-15(6)), no address or value introspection
+    (PAS-15(11)/(12)), and the spendingScriptHash parameter has no surface
+    form; and the inline-datum decode with tag match and creator signature
+    (:121-126) - the ProductDatum lives on the MINTED output, unreachable
+    from a minting policy on this surface (the CU-008 wall), tag: ByteString
+    has no evidenced field type (PAS-15(10)), and the tag payload is
+    unbindable (PAS-13), so the creator-must-sign authorization cannot be
+    spelled in Create. ProductDatum is therefore declared nowhere: a minting
+    policy has no spent datum to bind.
+
+    Destroy (Factory.scala:150-154: exactly one token burned, qty = -1) has
+    no branch: case dispatch is canonical-Spending-only (PASC-P5-E013) and
+    the teaching route the minting purpose takes rejects V2_case, so no
+    FactoryAction declaration is emitted and the artifact discriminates no
+    redeemer shape - acceptance is redeemer-independent (the CU-019/CU-201
+    posture). No burn or quantity predicate exists (PAS-11 attests only
+    AuthoritySpent and MintsExactlyOne, and MintsExactlyOne demands quantity
+    +1, which would reject every source-valid burn). Net acceptance relation
+    vs the source minting policy: neither weaker nor stronger. Weaker
+    corners: a Create tx minting one arbitrary-name token passes without the
+    seed, name, product-output, datum, tag, or creator evidence, and any
+    redeemer label is accepted. Stronger corner: every source-valid Destroy
+    burn is rejected (liveness loss, disclosed); the one Destroy-side
+    fail-open corner is a tx minting exactly one token under the policy while
+    labeled Destroy, accepted here and rejected by the source. All
+    source-valid Creates pass the guard. The source's error strings
+    (:193-204) are dropped: a failed require aborts silently (no reject
+    channel, PAS-07). validateDestroy's note that Destroy authorization
+    flows through the spending validator's creator gate is a cross-purpose
+    dependency with no rendering once the spending leg is dropped. The
+    off-chain driver and tests are host scaffolding, not translated.
+
+    unit-id: CU-020-cardano-foundation-template-factory-scal
+    corpus-row: CC-0020
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: factory/fullstack/scalus/Factory.scala
+    source-sha256: 610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846
+    license: MIT
+    purpose: minting/spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0020-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateFactoryScal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept;
+end.

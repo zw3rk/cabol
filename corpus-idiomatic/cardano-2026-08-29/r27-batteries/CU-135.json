@@ -1,0 +1,16 @@
+{
+ "unit": "CU-135-plutus-apps-use-case-auction",
+ "corpus_row": "CC-135",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs",
+  "note": "Bid newBid>highestBid + payback + window + relock (Auction.hs:131-140); Payout from apEndTime + owner/asset payments (Auction.hs:146-148); verified at pinned commit this session"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'BidOutbidsWithContinuingRelock'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (low/late bids accept on payback alone); outbid/relock legs inexpressible; located refusal, no artifact ships"
+}

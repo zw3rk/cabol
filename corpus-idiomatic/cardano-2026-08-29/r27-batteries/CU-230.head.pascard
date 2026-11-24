@@ -1,0 +1,123 @@
+(** Family CU-230 Scalus bilinear accumulators: on-chain bilinear
+    accumulator with the accumulator value on G1 (scalus3/scalus,
+    @Compile object G1Accumulator) under the locked PasCard surface. The
+    source ships two pure Boolean functions and no script of its own; the
+    setup (CRS) is a list of G2 powers of tau, the accumulator and
+    membership proofs are G1 points, and the doc (:8-15) notes the
+    variant is compatible with Ethereum KZG ceremonies and hydrozoa,
+    trading a costlier on-chain G2 commitment for reuse of existing
+    ceremony data. verifyMembership(setup, acc, subset, proof) (:35-45)
+    takes g2 = setup !! 0 (:41, tau^0 * G2) and checks the pairing
+    equation e(acc, g2) == e(proof, getG2Commitment(setup, subset)) (:22)
+    as bls12_381_millerLoop(acc, g2) (:42) against
+    bls12_381_millerLoop(proof, Poly.getG2Commitment(setup, subset))
+    (:43), resolved by bls12_381_finalVerify(lhs, rhs) (:44).
+    verifyNonMembership(setup, g1, acc, disjointSet, proof) (:65-78)
+    takes g2 = setup !! 0 (:72) and a proof pair (G2Element, G1Element)
+    "from extended GCD: (S on G2, T on G1)" (:61) and checks
+    e(acc, proof._1) * e(proof._2, getG2Commitment(setup, disjointSet))
+    == e(g1, g2) (:49-50) as
+    bls12_381_mulMlResult(millerLoop(acc, proof._1),
+    millerLoop(proof._2, commitment)) (:73-75) against
+    millerLoop(g1, g2) (:76), resolved by bls12_381_finalVerify (:77);
+    g1 is a parameter ("the G1 generator point", :54, :67), not a source
+    constant. Poly.getG2Commitment lives in the companion @Compile
+    object Poly at the same pinned commit
+    (accumulator/Poly.scala, sha256
+    2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3,
+    read for dependency prose only): getFinalPoly folds the product
+    polynomial Prod(x + a_i) over the subset with foldLeft and
+    List.map2/append/map (:27-30) and getG2Commitment reduces
+    Sum(coeff_i * setup_i) via bls12_381_G2_scalarMul and a foldLeft of
+    bls12_381_G2_add (:62-70).
+
+    Subject choice for a library row (PAS-20): the source declares no
+    validator, no datum, no redeemer, and no script purpose - both
+    exports are purpose-agnostic Boolean helpers any script may call -
+    so no purpose clause is written: clauseless shell 1, the
+    CU-085/CU-089 cross-repo (Anastasia-Labs/aiken-design-patterns)
+    disposition for purpose-less library rows — no pre-W5 same-repo
+    (scalus) precedent exists; the only same-repo pascard sibling with
+    an accepted review, CU-227, has a minting source with real guards —
+    as carried by the sibling CU-228 Scalus MerkleTree row (same repo,
+    same pinned commit; CU-084/CU-086 took purpose spending only where
+    the source itself named spending validators). The artifact is the
+    one entry-program skeleton alone. The alternative reading - a
+    spending validator with setup/acc/subset/proof relocated to datum
+    and redeemer (PAS-21(3)) - was dropped: relocation is for parameters
+    whose policy survives the move, and here every leg of both checks is
+    below the expressive subset regardless of where the operands live,
+    so the instantiation would fabricate an acceptance relation the
+    subset cannot enforce. Sibling-language lanes pick their own
+    subject; the controller reconciles per unit.
+
+    Every policy leg is below the locked surface's expressive subset:
+    the G1Element/G2Element curve-element parameter types (:36-40,
+    :66-71) have no declarable form (PAS-15(10): evidenced field types
+    are PaymentKeyHash and Integer only); the BLS12-381 builtins
+    bls12_381_millerLoop / bls12_381_finalVerify /
+    bls12_381_mulMlResult (:42-44, :73-77) and Poly's
+    bls12_381_G2_scalarMul / bls12_381_G2_add (Poly.scala :68, :70) have
+    no surface spelling - the only evidenced crypto predicates on this
+    surface are SignedBy and Context.Redeemer.Sha256 (PAS-08, PAS-13),
+    and a grep over all prior-wave pascard artifacts finds
+    bls/pairing/miller only in header prose, never in code (sole hit:
+    CU-087 :53 prose); the CRS head element setup !! 0 (:41, :72) is
+    positional list indexing (PAS-15(6)); the non-membership proof is a
+    tuple (G2Element, G1Element) consumed by ._1/._2 projection
+    (:61, :73-74) and no tuple type or projection exists on this surface
+    (PAS-15(9) covers sets; no tuple form in any fixture or example);
+    and Poly.getG2Commitment is foldLeft recursion over lambda
+    arguments with List.map2 and BigInt polynomial arithmetic
+    (Poly.scala :27-30, :66-70) - functions/recursion (PAS-15(7)),
+    collection iteration (PAS-15(6)), and arithmetic beyond the one
+    evidenced >= comparison (PAS-15(11)). No leg survives, so the whole
+    module is inexpressible; per PAS-19 this record says so and review
+    sets the posture: this artifact carries the accepted cross-repo
+    pascard precedent (CU-084/CU-085/CU-089), bare accept, documented
+    fail-open (PAS-19(c)) - a recorded deviation, not a silence. Net
+    acceptance relation: the
+    source module defines no acceptance relation of its own (it is a
+    function library, never a transaction gate), so the artifact is
+    neither stronger nor weaker against the module itself, and strictly
+    weaker (accepts a strict superset) against any validator that would
+    call verifyMembership or verifyNonMembership and reject on a false
+    result - membership and non-membership transactions pass here with
+    no check at all. The source has no signers, deadlines, amounts,
+    hash literals, or policy ids; setup, acc, subset, proof, g1, and
+    disjointSet are function parameters with no literal values in the
+    source, recorded here and not instantiated (A7; no G1/G2 or BigInt
+    literal form exists on this surface, PAS-15(10)).
+
+    unit-id: CU-230-scalus-bilinear-accumulators
+    corpus-row: CC-0230
+    source-repo: scalus3/scalus
+    source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+    source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+    source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+    license: Apache-2.0
+    purpose: none (library module - no validator or script purpose declared in source; both exports are purpose-agnostic Boolean functions, so no purpose clause is written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: wave-cu-0230-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-230-scalus-bilinear-accumulators
+    (pinned pluc, default and -O1).
+*)
+program ScalusBilinearAccumulators;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

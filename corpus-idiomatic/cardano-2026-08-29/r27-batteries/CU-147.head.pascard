@@ -1,0 +1,85 @@
+(**
+   unit-id: CU-147-plutus-apps-use-case-prism
+   corpus-row: CC-0147
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+   source-sha256: 56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0147-pascard
+   reviewer: queued
+
+   Prism credential state machine (plutus-apps use case) under the locked
+   PasCard surface, clauseless route-register shell, spending purpose. The
+   source is a Plutus state-machine spending validator over IDState
+   (Active, Revoked) with actions IDAction (PresentCredential,
+   RevokeCredential), parameterized by UserCredential {ucAddress,
+   ucCredential, ucToken} (StateMachine.hs:36-59); the validator parameter
+   relocates to the spending datum record, so per-credential deployment
+   configuration becomes per-output datum configuration (an
+   instance/trust-model change). CredentialAuthority is a newtype over
+   PaymentPubKeyHash (Credential.hs:35-38), so the issuing authority rides
+   as a PaymentKeyHash field, and ucAddress keeps its holder role as the
+   address field. ucToken (Value) and the credential's TokenName have no
+   declarable field type on this surface and are dropped. Transition
+   policy translated: PresentCredential requires the holder's signature
+   (mustBeSignedBy ucAddress, StateMachine.hs:68), the transition's only
+   constraint, so that branch is faithful. RevokeCredential requires the
+   issuing authority's signature (StateMachine.hs:73) and burns the
+   credential token (mustMintValue (inv ucToken), StateMachine.hs:74, a
+   -1 mint of the authority's singleton credential value,
+   Credential.hs:66-73); the burn is below the expressive subset under the
+   spending purpose (no Value operations or mint-field reads; the FC04
+   mint forms are evidenced only under the minting purpose), so the
+   Revoke branch carries the signature check only and is strictly weaker
+   than the source: a revoke that does not burn the credential token
+   passes here and fails in the source. The state machine itself — the
+   Active/Revoked state datum, thread token, continuing output, the
+   final-state check (isFinal Revoked, StateMachine.hs:84-85), and the
+   per-transition state/value frames (Active keeps its value,
+   StateMachine.hs:69; Revoked empties it, StateMachine.hs:75) — has no
+   form on this surface; what translates is the two action policies as
+   redeemer branches. The redeemer ABI preserves the source constructor
+   order PresentCredential=Constr 0, RevokeCredential=Constr 1
+   (StateMachine.hs:42-46); the source's catch-all rejection of every
+   other (state, input) pair (_ -> Nothing, StateMachine.hs:77) is this
+   surface's implicit behavior for a failed require or an undeclared
+   constructor — no default branch is spelled, as none is evidenced.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCasePrism;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  UserCredential = record
+    address: PaymentKeyHash;
+    authority: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: UserCredential;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as UserCredential;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.address));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.authority));
+      accept;
+  end;
+end.

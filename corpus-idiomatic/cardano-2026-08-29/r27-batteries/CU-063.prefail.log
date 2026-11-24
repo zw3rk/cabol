@@ -1,0 +1,35 @@
+battery: /tmp/CU-063.prefail.json
+unit: CU-063-zklogin-aiken  corpus-row: CC-0063
+oracle: {"repo": "eryxcoop/zklogin-aiken", "commit": "315893c64eb782634906992d47191489eb0f01c8", "path": "backend/validators/zk_login.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 78bc5fb1. spend (:16-35): ephemeral-sig check (:29), validity == entirely_before(max_epoch) (:31), groth_verify via zk_verify_or_fail (:33, :43-84), conjunction (:35)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ZkLoginAiken
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-063.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-valid-proof-shape                   expect=accept default=reject o1=reject MISMATCH
+  why: source accepts spends of this shape with a valid Groth16 proof: signer is blake2b_224(ephemeral key), validity is entirely_before(max_epoch) (zk_login.ak:29,31,33-35); the artifact's nobody leg rejects every spend of this shape, valid proof or not
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-063.prefail/prog-default.uplc:94:289: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-063.prefail/prog-o1.uplc:151:517: Evaluation error: Encountered error term
+row accept-second-key-epoch                    expect=accept default=reject o1=reject MISMATCH
+  why: source accepts the same shape under a second key/epoch with a valid proof (zk_login.ak:29,31,33-35); artifact rejects all spends
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-063.prefail/prog-default.uplc:94:289: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-063.prefail/prog-o1.uplc:151:517: Evaluation error: Encountered error term
+row reject-no-signature                        expect=reject default=reject o1=reject OK
+  why: source rejects: no signatory carries blake2b_224(ephemeral key) so verifies_ephemeral_signature is False and the conjunction fails (zk_login.ak:29,35); artifact rejects too
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-valid-proof-shape mismatch (default=reject o1=reject)
+  - row accept-second-key-epoch mismatch (default=reject o1=reject)

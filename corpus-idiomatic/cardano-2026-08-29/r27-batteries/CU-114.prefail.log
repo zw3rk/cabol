@@ -1,0 +1,40 @@
+battery: /tmp/CU-114.prefail.json
+unit: CU-114-steak-protocol  corpus-row: CC-0114
+oracle: {"repo": "STEAKProtocol/STEAKProtocol", "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d", "path": "steak_protocol/onchain/stakechain/stakechain_v1.py", "note": "spend UpgradeProtocol(owner-signed only, :538-541) + Register/Deregister/Update/Mine stake legs (:546-730); UpgradeProtocol is the only spending arm without linear state thread"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SteakProtocol
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-114.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x24, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-upgrade-owner-signed                expect=accept default=accept o1=accept OK
+  why: source accepts: genuine protocol state, owner-signed upgrade, no other check (stakechain_v1.py:538-541)
+row accept-upgrade-owner-signed-extra-sig      expect=accept default=accept o1=accept OK
+  why: source accepts: owner-signed upgrade; extra signatory harmless (stakechain_v1.py:538-541)
+row reject-upgrade-forged-attacker-signed      expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: forged flattened datum naming the attacker key, attacker-signed; source rejects (state pins upgrade_approval via linear thread + whole-datum equalities :546-556, :343-:477); artifact accepts
+  default exit=0 tail: ({cpu: 8465288 | mem: 39469})
+  o1 exit=0 tail: ({cpu: 40950457 | mem: 164261})
+row reject-upgrade-unsigned                    expect=reject default=reject o1=reject OK
+  why: source rejects: owner signature missing (owner_signed_tx :144-145); artifact rejects: SignedBy fails
+row reject-register-degenerate                 expect=reject default=reject o1=reject OK
+  why: source rejects: RegisterStake on empty tx (no linear inputs, state equality fails :314-343); artifact rejects: fail-closed nobody arm
+row reject-wrong-redeemer-tag                  expect=reject default=reject o1=reject OK
+  why: source rejects: unknown redeemer constructor (assert False :729-730); artifact rejects: no arm matches Constr 9
+row reject-mint-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: get_spending_purpose fails on minting (:543); artifact rejects: MintingScript cast fails
+rows_tested=7 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-upgrade-forged-attacker-signed mismatch (default=accept o1=accept)

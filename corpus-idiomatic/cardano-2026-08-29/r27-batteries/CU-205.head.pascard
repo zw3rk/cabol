@@ -1,0 +1,112 @@
+(**
+   unit-id: CU-205-donation
+   corpus-row: CC-0205
+   source-repo: lley154/helios-examples
+   source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+   source-path: donation/contracts/donation.hl
+   source-sha256: 51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-205-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Helios donation splitter (spending validator named "vesting",
+   donation.hl:1) under the locked PasCard surface, PAS-17 shell 2
+   (CU-019 typed consts, CU-011 const + case shape, FC05 record-then-
+   action-type order). The source splits each order: on Spend, an
+   admin-signed transaction must pay the merchant exactly
+   orderAmount - donationAmt and the donor exactly donationAmt, where
+   donationAmt = max(minAda, orderAmount * (100 - SPLIT) / 100) with
+   SPLIT = 90 (donation.hl:39-47); on Refund, an admin-signed
+   transaction must pay refundPkh exactly orderAmount (donation.hl:67-74).
+
+   Expressed: the redeemer dispatch over both constructors in source
+   enum order Spend = Constr 0 / Refund = Constr 1 (PAS-18); the admin
+   signature leg of both branches (tx.is_signed_by(adminPkh),
+   donation.hl:63,72, source ADMIN_PKH donation.hl:27, as the PAS-08
+   typed hex const); and the strongest sound lower-bound fragment of
+   each exact-amount output leg — the donor floor (donation >= the
+   source's own minAda const, donation.hl:34,42-46, so
+   ValuePaidToAtLeast(donor, minAda)) and the refund leg (the source's
+   == orderAmount implies >=, so ValuePaidToAtLeast(refund,
+   Datum.orderAmount)), both the FC05:19 form (PAS-12) with
+   const/field arguments per FC05-claim:6 and CU-031:73.
+
+   Dropped as capability gaps, never silenced: the split arithmetic —
+   getDonationAmt's multiply/divide (donation.hl:40), the merchant
+   remainder orderAmount - donationAmt, and the conditional min-Ada
+   floor (donation.hl:42-46) — no arithmetic operators on this surface
+   (PAS-15(11), only >= is evidenced), no function declarations
+   (PAS-15(7)), no if/then/else (PAS-15(5)); with it the merchant
+   exact-amount leg (donation.hl:64) and both exact-equality checks
+   (no value-equality form; only the AtLeast payment form exists, and
+   silently tightening to exact equality is forbidden, PAS-12); the
+   head-of-outputs selection tx.outputs_sent_to(pkh).head
+   (donation.hl:60-61,70) — no output enumeration or collection head
+   (PAS-15(6)/(8)); the AtLeast form is a recipient-level lower bound,
+   not a first-output exact check; the datum fields orderId and
+   adaUsdPrce (ByteArray) — no ByteArray field type on this surface
+   (PAS-15(10); CU-005/CU-207 precedent), so the record ABI becomes one
+   field where the source has three; the source consts SPLIT = 90
+   (donation.hl:31, only use is the dropped arithmetic) and version = 2
+   (donation.hl:37, never read); the merchantPkh const itself
+   (donation.hl:15, its only use is the dropped merchant leg; CU-011
+   goal precedent); and the trace labels DN1..DN5 (donation.hl:63-73,
+   no trace form; a failed require aborts silently). The source states
+   no validity-interval constraint; none is added.
+
+   Net acceptance relation against the source: strictly weaker,
+   modulo the recorded 1-field-vs-3-field datum-ABI deviation whose
+   decode behavior on this route is unknown — every source-accepted
+   transaction passes (the admin signature is required in both
+   branches, and donor >= minAda / refund >= orderAmount are implied
+   by the source's exact-value checks), while transactions paying the
+   wrong or no merchant/donor/refund exact amounts are accepted here,
+   and the source's fail-closed missing-output behavior survives only
+   as the failed AtLeast lower bound.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
+*)
+program Donation;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  DonationDatum = record
+    orderAmount: Integer;
+  end;
+
+const
+  donor: PaymentKeyHash =
+    PaymentKeyHash('b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f');
+  refund: PaymentKeyHash =
+    PaymentKeyHash('a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9');
+  admin: PaymentKeyHash =
+    PaymentKeyHash('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: DonationDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as DonationDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, admin));
+      require(ValuePaidToAtLeast(ctx.TxInfo, donor, 1000000));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, admin));
+      require(ValuePaidToAtLeast(ctx.TxInfo, refund, D.orderAmount));
+      accept;
+  end;
+end.

@@ -1,0 +1,68 @@
+(** Family CU-032 simple wallet: owner-signature spending authorization
+    (Cardano Foundation Scalus template, wallet/authorization). One
+    artifact under the locked PasCard surface, route-register forms
+    (FC07 shell). The source defines no
+    Plutus validator: it is Scalus transaction-builder code for
+    Cardano's native simple wallet (rosetta simple_wallet), whose
+    entire authorization policy is that the owner's signature admits
+    every spend from the pubkey address — transfer and withdrawAll are
+    built and signed off-chain, no on-chain queue exists, and the
+    whole balance stays withdrawable at any time. That policy is
+    rendered as the spending gate
+    Context.Tx.SignedBy(Datum.owner). The source has no
+    validity-interval, value, output, or mint constraint; none is
+    added. The owner is a parameter of the source wallet, not a
+    literal: it becomes the sole field of the spending datum
+    (SimpleWalletDatum), moving owner selection from wallet
+    configuration to output-datum configuration — a recorded
+    intentional deviation; no owner key hash is invented. The source's
+    second policy, MultiSigWallet's Timelock.MOf(required, owners)
+    native-script m-of-n signer threshold, is not translated: one
+    program per file fixes one policy, and on this surface an m-of-n
+    over script-parameterized owners needs either the FC03 const-set
+    form with fabricated owner key literals or an unevidenced
+    set-typed datum field; the gap is recorded, not silenced. The
+    redeemer stays unconstrained (no case dispatch).
+
+    unit-id: CU-032-cardano-foundation-template-simple-walle
+    corpus-row: CC-0032
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+    source-sha256: 689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-032-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-032-cardano-foundation-template-simple-walle
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateSimpleWallet;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  SimpleWalletDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: SimpleWalletDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as SimpleWalletDatum;
+
+  require(SignedBy(ctx.TxInfo, D.owner));
+  accept
+end.

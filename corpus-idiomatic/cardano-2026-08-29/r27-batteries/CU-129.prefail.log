@@ -1,0 +1,41 @@
+battery: /tmp/CU-129.prefail.json
+unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-129
+oracle: {"repo": "MuesliSwapTeam/muesliswap-myield-contracts", "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73", "path": "src/MuesliSwapMYield/Minting.hs", "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (nOfMYield Minting.hs:97-102; burn/mint split :86-90; deadline after :88; signedByOwner :104-105)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MuesliswapMyieldContracts
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-129.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x18 (post-opt x17, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-burn-owner-signed                   expect=accept default=accept o1=accept OK
+  why: source accepts: owner burn at any time, post-deadline included (Minting.hs:86; unit header net relation)
+row accept-mint-in-window                      expect=accept default=accept o1=accept OK
+  why: source accepts: owner-signed in-window singleton {MYIELD: 1} mint (Minting.hs:88-90)
+row reject-mint-wrong-composition              expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: nOfMYield errors on non-singleton/foreign composition (Minting.hs:97-102); artifact accepts (gap 1)
+  default exit=0 tail: ({cpu: 4565595 | mem: 22732})
+  o1 exit=0 tail: ({cpu: 24041788 | mem: 96766})
+row reject-mint-post-deadline                  expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: mpDeadline after validRange fails past 1661612400000 (Minting.hs:88); artifact accepts (gap 3)
+  default exit=0 tail: ({cpu: 4565595 | mem: 22732})
+  o1 exit=0 tail: ({cpu: 24041788 | mem: 96766})
+row reject-mint-unsigned                       expect=reject default=reject o1=reject OK
+  why: source rejects: signedByOwner fails (Minting.hs:104-105); artifact rejects: SignedBy fails
+row reject-wrong-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: minting policy never fires at spending; artifact rejects: MintingScript cast fails on a spending program
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-mint-wrong-composition mismatch (default=accept o1=accept)
+  - row reject-mint-post-deadline mismatch (default=accept o1=accept)

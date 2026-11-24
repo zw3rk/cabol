@@ -1,0 +1,137 @@
+(**
+   unit-id: CU-007-cardano-foundation-template-bet-aiken
+   corpus-row: CC-0007
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: bet/onchain/aiken/validators/bet.ak
+   source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
+   license: MIT
+   purpose: spending/minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-007-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-007 bet: two-player oracle-resolved wager (Cardano Foundation
+   Aiken template, validators/bet.ak) under the locked PasCard surface,
+   shell 2 of style-guide PAS-17 (CU-037/CU-039 shape). Source lifecycle:
+   mint = CREATE (player1 stakes; the minted bet token is the bet's
+   identity and travels with the UTxO until settlement, bet.ak:15-18),
+   spend JOIN (player2 matches the stake: pot exactly doubled, datum
+   rewritten with the joining player, oracle/player1/expiry unchanged,
+   bet.ak:79-118), spend ANNOUNCE_WINNER (oracle settles strictly after
+   expiration: payout to the winner's key address, no continuing datum,
+   bet.ak:125-144). Purpose preservation: this single-purpose artifact
+   renders the spending leg (Join, AnnounceWinner in source constructor
+   order, wire positions 0/1, PAS-18) and drops the minting CREATE leg as
+   the disclosed alternative; the one-artifact lane law (I-6) rules out
+   the FC01/FC05-style role-named sibling split a two-leg source would
+   otherwise take (PAS-01), following the same-repo dual-purpose
+   precedents CU-005 and CU-037.
+
+   AnnounceWinner's expressible subset: the oracle signature
+   key_signed(extra_signatories, oracle) (bet.ak:140) spelled
+   Context.Tx.SignedBy(Datum.oracle), and the settlement fence
+   valid_after(validity_range, expiration) (bet.ak:143) spelled
+   Context.Validity.StartsAfter(Datum.expiration) - STRICT per the pinned
+   sidan-lab/vodka 0.1.23 helper the source imports
+   (cocktail/vodka_validity_range, bet.ak:10; PAS-16; CU-005/CU-041
+   precedent: settlement strictly after expiry, no early calls). Recorded
+   gaps on this branch: the constructor payload winner (bet.ak:125) has
+   no surface form - redeemer operands ride only through predicate checks
+   (PAS-13) - so winner in {player1, player2} (bet.ak:133-135) is
+   unenforceable; the joined-state guard player2 != "" (bet.ak:137) has
+   no equality/inequality operator (PAS-15(11)) and the empty-bytes
+   sentinel no literal; the payout leg - exactly one output, NoDatum, to
+   from_verification_key(winner) (bet.ak:130-131, 138-139) - has no
+   output scan (PAS-12, PAS-15(6)) and no amount operand: the pot is the
+   spent value, not a datum field, so ValuePaidToAtLeast has nothing to
+   name.
+
+   Join has no expressible leg and its policy is load-bearing (it
+   authorizes the pot-doubling datum rewrite), so documented fail-open is
+   barred and the branch fails closed (PAS-19(b); CU-037 SPEND / CU-061
+   precedent): it requires the 56-zero const nobody to have signed
+   (PAS-21(3) instantiation placeholder, not a source value), which no
+   real key satisfies. Inexpressible legs: the continuing-output rewrite -
+   exactly one output back to the script address with an inline updated
+   BetDatum (bet.ak:88-102; no output scan or continuing-output datum
+   access, PAS-12/PAS-15(8)); the joining player's signature
+   key_signed(extra_signatories, new_datum.player2) (bet.ak:108) reads
+   the CONTINUING output's datum, not the spent one -
+   SignedBy(Datum.player2) would name the pre-join empty sentinel and
+   even fail open on already-joined bets, so it is not a guard; the
+   unchanged-field checks and the conflict-of-interest inequalities
+   (bet.ak:109-113); the exact double
+   lovelace_of(output_value) == 2 * lovelace_of(input_value) (bet.ak:115;
+   no value arithmetic or aggregation, PAS-15(11)/(12)); the bet-token
+   identity check - input value carries a token under the script's own
+   policy (bet.ak:82-86; no token inspection, no own-policy accessor,
+   PAS-15(12)/PAS-11); and valid_before(validity_range, expiration)
+   (bet.ak:117): this surface evidences only lower-bound validity
+   spellings (StartsAfter/StartsAtOrAfter), no upper-bound endpoint
+   method - a new capability gap beyond the PAS-15 register (PAS-16 pins
+   only the StartsAfter family).
+
+   The BetDatum record preserves source field order (player1, player2,
+   oracle, expiration, bet.ak:20-27); VerificationKeyHash maps to
+   PaymentKeyHash (recorded nominal coarsening; CU-037/CU-029 precedent);
+   player1 and player2 are declared but never dereferenced here (their
+   only source uses are the inexpressible equality/conflict checks). The
+   source's expect Some(input_datum) (bet.ak:99, 126) becomes the
+   surface's typed datum decode; a missing or malformed datum rejects.
+   The source's else(_) { fail } (bet.ak:149-151) is implicit: the
+   purpose clause pins spending and the exhaustive case covers both
+   declared constructors. Net acceptance relation against the source
+   spend entry: neither weaker nor stronger overall - Join strictly
+   stronger (rejects all, including source-valid joins: a liveness loss,
+   disclosed), AnnounceWinner strictly weaker (accepts any oracle-signed
+   settlement whose validity lower bound is after the datum expiration,
+   without the winner-identity, joined-state, and payout-routing
+   conditions; rejects those failing the oracle signature or the expiry
+   bound). The minting CREATE entry is not rendered at all. Posture
+   choices are for the queued senior review. The three Aiken test blocks
+   and the mocktail/vodka/cocktail harness imports are not translated
+   (no host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateBet;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BetDatum = record
+    player1: PaymentKeyHash;
+    player2: PaymentKeyHash;
+    oracle: PaymentKeyHash;
+    expiration: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BetDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as BetDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
+      accept;
+  end;
+end.

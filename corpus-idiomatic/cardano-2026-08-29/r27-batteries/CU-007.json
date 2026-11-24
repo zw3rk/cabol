@@ -1,0 +1,16 @@
+{
+ "unit": "CU-007-cardano-foundation-template-bet-aiken",
+ "corpus_row": "CC-0007",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "bet/onchain/aiken/validators/bet.ak",
+  "note": "spend JOIN/ANNOUNCE_WINNER; AnnounceWinner needs winner-identity, joined-state, payout routing (bet.ak:125-145)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'JoinRebuildsContinuingDatumWithDoubledPot'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (AnnounceWinner accepts source-rejects: unpaid/diverted settlements); located refusal, no artifact ships"
+}

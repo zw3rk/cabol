@@ -1,0 +1,106 @@
+(**
+   unit-id: CU-013-cardano-foundation-template-decentralize
+   corpus-row: CC-0013
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: decentralized-identity/onchain/aiken/validators/identity.ak
+   source-sha256: 8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0013-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Self-sovereign identity state cell (Cardano Foundation Aiken template,
+   spend validator) under the locked PasCard surface, route-register
+   shell 2 of PAS-17 (params-before-purpose; CU-029/CU-022 shape; CU-039
+   is the same-template sibling treatment). The source models one
+   non-terminating UTxO whose inline datum holds the owner key hash and a
+   list of time-bounded delegates; all three actions are owner-gated
+   state transitions into exactly one continuing output at the script
+   address with the value unchanged ("Value never moves", identity.ak:17).
+   The redeemer ABI is preserved in source constructor order
+   TransferOwner=Constr 0, AddDelegate=Constr 1, RemoveDelegate=Constr 2
+   (identity.ak:30-34; PAS-18). Expressed: the owner signature gate on
+   every arm — the source's key_signed(extra_signatories, owner)
+   (identity.ak:70) — as Context.Tx.SignedBy(Datum.owner) against the
+   state cell's own datum, which is this surface's spelling of the
+   source's inline-datum unwrap (identity.ak:54-55); the owner field is
+   datum-carried exactly as in the source, so no parameter relocation or
+   placeholder constant is needed (PAS-21.3 not triggered).
+
+   Dropped as capability gaps: the delegates list itself —
+   List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no
+   carrier on this surface (no list-of-T type, PAS-15(9); no nested
+   record fields), so the datum record keeps the owner field only and
+   this artifact's datum ABI is one field against the source's two; the
+   exactly-one-continuing-output check and the continuing-output inline
+   decode into new_state (identity.ak:57-68) — no output scan or
+   FindOutput form (PAS-12, PAS-15(6)/(8)); value conservation
+   input_value == output_value on all three arms (identity.ak:80,95,107)
+   — no value equality (PAS-15(12)); TransferOwner's new_state.owner ==
+   new_owner and delegates-unchanged legs (identity.ak:78-79) — no
+   continuing-output datum read, no list equality, no redeemer payload
+   binding (PAS-13); AddDelegate's owner-unchanged, no-duplicate,
+   present-in-new, length+1 and delegate != owner legs
+   (identity.ak:89-93) — list membership needs iteration (PAS-15(6)),
+   length arithmetic needs operators (PAS-15(11)); AddDelegate's
+   valid_before(validity_range, expires) fence (identity.ak:94) — the
+   redeemer payload expires is not bindable (PAS-13) and the upper-bound
+   fence has no spelling: only StartsAfter/StartsAtOrAfter lower-bound
+   predicates are evidenced and no Ends* predicate exists in any fixture
+   or example (CU-022 precedent, grep-verified); RemoveDelegate's
+   membership and length-1 legs (identity.ak:104-106); the has_delegate
+   helper (identity.ak:36-38) — no function declarations (PAS-15(7));
+   and the two Aiken test blocks (identity.ak:116-202) — no test form.
+   VerificationKeyHash is coarsened to PaymentKeyHash, the surface's
+   only key-hash type (CU-029 precedent).
+
+   Net acceptance relation against the source: weaker — the source
+   accepts only owner-signed transactions that also satisfy the
+   continuing-output, delegate-list and value legs; this artifact
+   accepts every owner-signed transaction on all three arms, so an
+   owner-signed tx may rotate ownership to an arbitrary key, rewrite or
+   drop the delegate set the datum cannot carry, destroy the state cell,
+   or move its value (PAS-19 disclosure; posture rung (a),
+   expressible-subset faithful). The source's exhaustive when-dispatch
+   is preserved by the exhaustive three-branch case; no non-spend claim
+   is made — the purpose clause pins spending.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateDecentralize;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  IdentityDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: IdentityDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as IdentityDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

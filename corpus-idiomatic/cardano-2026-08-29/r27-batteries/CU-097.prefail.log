@@ -1,0 +1,39 @@
+battery: /tmp/CU-097.prefail.json
+unit: CU-097-mesh-swap  corpus-row: CC-0097
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak", "note": "fetched at pinned commit 2026-11-24, sha256 match; Swap :38-55, Cancel :56-59, tests :120-184"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MeshSwap
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-097.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x45 (post-opt x30, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row swap-lovelace-only                         expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS: initiator paid only lovelace, to_receive [test/test 1000] uncovered (:48-50); artifact ACCEPTS the lovelace floor -- fail-open
+  default exit=0 tail: ({cpu: 15080772 | mem: 65154})
+  o1 exit=0 tail: ({cpu: 56231338 | mem: 224164})
+row swap-double                                expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS double satisfaction (:41-46); artifact ACCEPTS -- fail-open
+  default exit=0 tail: ({cpu: 15080772 | mem: 65154})
+  o1 exit=0 tail: ({cpu: 56231338 | mem: 224164})
+row cancel-signed                              expect=accept default=accept o1=accept OK
+  why: source ACCEPTS initiator-signed Cancel (:56-59; success_cancel); artifact accepts
+row cancel-unsigned                            expect=reject default=reject o1=reject OK
+  why: source REJECTS unsigned Cancel (fail_cancel_without_key); artifact rejects
+row swap-unpaid                                expect=reject default=reject o1=reject OK
+  why: source REJECTS unpaid Swap (:48-50); artifact rejects
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row swap-lovelace-only mismatch (default=accept o1=accept)
+  - row swap-double mismatch (default=accept o1=accept)

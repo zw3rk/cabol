@@ -1,0 +1,36 @@
+battery: /tmp/CU-160.prefail.json
+unit: CU-160-wsc-programmable-token-proof-of-concept  corpus-row: CC-0160
+oracle: {"repo": "input-output-hk/wsc-poc", "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28", "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs", "note": "spend SpendViaGlobal/SpendViaSeize (ProgrammableLogicBase.hs:793-821; witness-index delegation guard :818-821)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: WscProgrammableTokenProofOfConcept
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-160.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x30 (post-opt x26, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-spendViaGlobal-no-withdrawal        expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects a spend with no witnessed withdrawal ("programmable global/seize not invoked at the witnessed index", ProgrammableLogicBase.hs:820-821); artifact arm 0 bare-accepts
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row accept-spendViaSeize-no-withdrawal         expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: same guard on the seize arm (ProgrammableLogicBase.hs:818-821); artifact arm 1 bare-accepts
+  default exit=0 tail: ({cpu: 4996303 | mem: 24120})
+  o1 exit=0 tail: ({cpu: 29694711 | mem: 116407})
+row reject-malformed-redeemer-tag              expect=reject default=reject o1=reject OK
+  why: source Case errors on a tag outside 0..1 (ProgrammableLogicBase.hs:810-817); artifact case rejects tag 9 too
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-spendViaGlobal-no-withdrawal mismatch (default=accept o1=accept)
+  - row accept-spendViaSeize-no-withdrawal mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

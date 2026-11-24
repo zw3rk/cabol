@@ -1,0 +1,16 @@
+{
+ "unit": "CU-170-marlowe-example-escrow",
+ "corpus_row": "CC-0170",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml",
+  "note": "spend 7-arm escrow (50M buyer deposit, seller/mediator/buyer payouts, 4 timeout fences)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'BuyerDepositLocksFiftyMillionToScript'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

@@ -1,0 +1,37 @@
+battery: /tmp/CU-017.prefail.json
+unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "note": "spend RecipientDeposit/CancelTrade/CompleteTrade (escrow.ak:50-162); artifact renders 2 flat arms (deposit/complete)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateEscrowAiken
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-017.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x85 (post-opt x34, pre-opt x51); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 14 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-complete-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: ActiveEscrow, both signed, bundles crossed, no script outputs continue (escrow.ak:138-162); artifact constr-1 minimums hold
+row reject-complete-bundles-uncrossed          expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: both-signed, lovelace minimums met, but the escrow token bundle stays locked uncrossed; source rejects (bundle routing value_geq, escrow.ak:148-153); artifact ValuePaidToAtLeast ignores tokens and accepts
+  default exit=0 tail: ({cpu: 35908209 | mem: 151744})
+  o1 exit=0 tail: ({cpu: 107762340 | mem: 438893})
+row accept-deposit-valid-unsigned              expect=accept default=reject o1=reject MISMATCH
+  why: PROBE fail-closed: source RecipientDeposit needs no signature (anyone may deposit, escrow.ak:50); artifact constr-0 requires both sigs and rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-017.prefail/prog-default.uplc:224:97: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-017.prefail/prog-o1.uplc:673:440: Evaluation error: Encountered error term
+row reject-deposit-nosig-nofunds               expect=reject default=reject o1=reject OK
+  why: source rejects: deposit with no funds routed and no datum rewrite (escrow.ak:51-86); artifact rejects: sigs+minimums fail
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-complete-bundles-uncrossed mismatch (default=accept o1=accept)
+  - row accept-deposit-valid-unsigned mismatch (default=reject o1=reject)

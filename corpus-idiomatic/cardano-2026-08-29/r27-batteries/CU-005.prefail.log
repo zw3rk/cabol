@@ -1,0 +1,44 @@
+battery: /tmp/CU-005.prefail.json
+unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/onchain/aiken/validators/auction.ak", "note": "spend BID/WITHDRAW/END (auction.ak:108-240); tests should_accept_higher_bid/should_settle_auction"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateAuction
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-005.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x61 (post-opt x34, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-settle-won-valid                    expect=accept default=accept o1=accept OK
+  why: source accepts: won auction, late, item to winner, seller paid >= bid, extra seller sig harmless (auction.ak:216-238; cf should_settle_auction with no sigs)
+row accept-settle-seller-unsigned              expect=accept default=reject o1=reject MISMATCH
+  why: PROBE fail-closed: source ACCEPTS seller-unsigned won settlement (should_settle_auction extra_signatories=[]); artifact rejects (requires seller sig)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-005.prefail/prog-default.uplc:185:88: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-005.prefail/prog-o1.uplc:236:595: Evaluation error: Encountered error term
+row reject-bid-unsigned-low                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact Bid arm bare-accepts; source rejects: no bidder sig (auction.ak:162), not higher (auction.ak:161), upper-bound fence (auction.ak:160)
+  default exit=0 tail: ({cpu: 5709424 | mem: 27915})
+  o1 exit=0 tail: ({cpu: 34163918 | mem: 133625})
+row reject-withdraw-always                     expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact Withdraw arm bare-accepts; source WITHDRAW is unconditional fail (auction.ak:179)
+  default exit=0 tail: ({cpu: 5857757 | mem: 28516})
+  o1 exit=0 tail: ({cpu: 34548300 | mem: 135227})
+row reject-settle-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: valid_after fence (auction.ak:210); artifact rejects: StartsAfter fails (lower 100 <= 500)
+row reject-settle-underpaid                    expect=reject default=reject o1=reject OK
+  why: source rejects: seller payment < highest_bid (auction.ak:228); artifact rejects: ValuePaidToAtLeast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-settle-seller-unsigned mismatch (default=reject o1=reject)
+  - row reject-bid-unsigned-low mismatch (default=accept o1=accept)
+  - row reject-withdraw-always mismatch (default=accept o1=accept)
