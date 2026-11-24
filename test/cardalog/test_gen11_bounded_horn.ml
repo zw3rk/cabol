@@ -550,23 +550,95 @@ let test_helper_then_lock_validity_composes _ =
               (hashlock_ctx ~validity_lower:1000 ~signatories:[ a1 ]
                  ~preimage:secret_digest ()))))
 
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the sha256+validity typed route
+    is retired. Both legs are grounded on locked: redeemer-preimage
+    [sha256_eq] over a Constr redeemer plus [tx_validity_start] with a
+    floor. The conjunction is proven here through the pinned evaluator
+    on htlc-shaped datum contexts. *)
+let sha256_validity_locked_source =
+  ":- module(sha256_validity_probe, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   :- use_module(htlc_datum_v1).\n\
+   \n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   :- traversal_bound(tx_signer/2, signatories_of(1)).\n\
+   \n\
+   go(script_context(TxInfo, Redeemer, spending_script(_, just(htlc_datum(Seller, Buyer, Hashlock, _Deadline))))) :-\n\
+   \    redeemer_constr_tag(Redeemer, 0),\n\
+   \    redeemer_field_bytes(Redeemer, 0, Preimage),\n\
+   \    sha256_eq(Preimage, Hashlock),\n\
+   \    tx_signer(TxInfo, Buyer),\n\
+   \    tx_validity_start(TxInfo, From),\n\
+   \    From >= 1000.\n"
+
+let locked_arts ~label source =
+  match Locked_lower.compile ~filename:(label ^ ".clog") source with
+  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
+
+let pad28 name = name ^ String.make (28 - String.length name) '_'
+
+let sha256_validity_ctx ~validity_lower ~signatories ~preimage () =
+  let datum =
+    U.Constr
+      ( Z.zero,
+        [ U.B (Bytes.of_string (pad28 "seller")); U.B (Bytes.of_string a1);
+          U.B (Bytes.of_string secret_digest); U.I (Z.of_int 2000) ] )
+  in
+  let script_info =
+    U.Constr
+      ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+        [ U.Constr
+            ( Z.zero,
+              [ U.B (Bytes.of_string (String.make 32 't')); U.I Z.zero ] );
+          U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ datum ]) ] )
+  in
+  let redeemer = U.Constr (Z.zero, [ U.B (Bytes.of_string preimage) ]) in
+  match
+    F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower
+      (F.c01_accept_fixture ())
+  with
+  | U.Constr (tag, [ txinfo; _; _ ]) ->
+      U.Constr (tag, [ txinfo; redeemer; script_info ])
+  | _ -> assert_failure "sha256-validity fixture is not a ScriptContext Constr"
+
 let test_cli_compile_file_sha256_validity _ =
   with_temp_pair ~prefix:"cardalog-leftover-cli-sha256-validity-"
-    helper_then_lock_validity_source (fun input output ->
+    sha256_validity_locked_source (fun input output ->
+      write input sha256_validity_locked_source;
       let status, stdout, stderr = run_cli [ "compile"; input; "-o"; output ] in
       assert_equal
         ~msg:
-          ("cardalog compile FILE of sha256+validity must succeed: stdout="
-         ^ stdout ^ " stderr=" ^ stderr)
+          ("cardalog compile FILE of locked sha256+validity must succeed: \
+            stdout=" ^ stdout ^ " stderr=" ^ stderr)
         0 status;
       assert_bool "CLI compile FILE emitted UPLC" (Sys.file_exists output);
       let uplc = read output in
       assert_bool "CLI UPLC is nonempty" (String.length (String.trim uplc) > 0);
-      assert_bool "CLI UPLC embeds decoded 56-hex" (includes uplc a1_hex);
       assert_bool "CLI UPLC must not bake FC06"
         (not (includes (lower_all uplc) "fc06"));
       assert_bool "CLI must not require --flagship"
-        (not (includes (stdout ^ stderr) "--flagship")))
+        (not (includes (stdout ^ stderr) "--flagship")));
+  let arts = locked_arts ~label:"sha256-validity" sha256_validity_locked_source in
+  assert_bool "matching preimage + signer + validity >= 1000 accepts"
+    (Eval_reference.is_unit_success
+       (eval_ok arts
+          (sha256_validity_ctx ~validity_lower:1000 ~signatories:[ a1 ]
+             ~preimage:secret ())));
+  assert_bool "too-early validity rejects even with matching preimage"
+    (Eval_reference.is_failure
+       (eval_ok arts
+          (sha256_validity_ctx ~validity_lower:999 ~signatories:[ a1 ]
+             ~preimage:secret ())));
+  assert_bool "wrong preimage rejects even when validity is late"
+    (Eval_reference.is_failure
+       (eval_ok arts
+          (sha256_validity_ctx ~validity_lower:1000 ~signatories:[ a1 ]
+             ~preimage:"guess" ())))
 
 let test_helper_then_lock_paid_composes_or_shape _ =
   assert_bool "paid leftover source has no FC05/FC06 catalog names"

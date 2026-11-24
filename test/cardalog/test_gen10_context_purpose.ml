@@ -89,11 +89,6 @@ let with_temp_pair ~prefix source k =
 
 let go_fact_source = "pred go() is semidet.\ngo.\n"
 
-let certifying_purpose_source =
-  "pred go() is semidet.\n\
-   purpose(certifying).\n\
-   go.\n"
-
 let proposing_purpose_source =
   "pred go() is semidet.\n\
    script_purpose(proposing).\n\
@@ -355,22 +350,38 @@ let eval_dispatch_fail arts data =
 let owner_unlock_datum ~owner ~unlock =
   U.Constr (Z.zero, [ U.B (Bytes.of_string owner); U.I (Z.of_int unlock) ])
 
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the typed certifying route is
+    retired. Certifying is a grounded locked head; the same six-way
+    purpose gate now runs on the locked module. *)
+let certifying_locked_source =
+  ":- module(cert_probe, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   \n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   \n\
+   go(script_context(_Tx, _Redeemer, certifying_script(_Index, _Cert))).\n"
+
+let locked_arts ~label source =
+  match Locked_lower.compile ~filename:(label ^ ".clog") source with
+  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
+
 let test_purpose_certifying_gates _ =
-  assert_bool "purpose(certifying) source has no FC00 catalog names"
-    (not
-       (includes certifying_purpose_source "fc00"
-       || includes certifying_purpose_source "\"certifying\""));
-  let arts = assert_arts ~label:"purpose-certifying" certifying_purpose_source in
+  let arts = locked_arts ~label:"purpose-certifying" certifying_locked_source in
   assert_purpose_gated_accept ~label:"purpose-certifying" arts Purpose.Certifying;
   with_temp_pair ~prefix:"cardalog-gen10-purpose-certifying-"
-    certifying_purpose_source (fun input output ->
+    certifying_locked_source (fun input output ->
       match
         Cardalog_tooling.compile_public_structured ~input_file:input
           ~output_file:output
       with
       | Error failure ->
           assert_failure
-            ("purpose(certifying) public compile failed: "
+            ("certifying locked public compile failed: "
            ^ failure.Cardalog_tooling.code ^ " "
            ^ failure.Cardalog_tooling.message)
       | Ok artifact ->

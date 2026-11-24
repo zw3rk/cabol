@@ -81,8 +81,6 @@ let with_temp_pair ~prefix source k =
         [ input; output; output ^ ".map" ])
     (fun () -> k input output)
 
-let go_fact_source = "pred go() is semidet.\ngo.\n"
-
 let go_query_source = "pred go() is semidet.\n:- go.\n"
 
 let go_always_accept_source =
@@ -158,15 +156,31 @@ let assert_refused ~label source =
                (includes (String.lowercase_ascii failure.Cardalog_tooling.message)
                   "fc00")))
 
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the nullary-go typed route is
+    retired. Spending always-accept is a grounded locked shape (empty
+    body on the spending purpose); the same two-way gate (spending
+    accepts, minting rejects) now runs on the locked module. *)
+let go_accept_locked_source =
+  ":- module(go_accept, [go/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   \n\
+   :- plutus(v3).\n\
+   :- export_validator(go/1).\n\
+   \n\
+   go(script_context(_Tx, _Redeemer, spending_script(_Ref, _Datum))).\n"
+
+let locked_arts ~label source =
+  match Locked_lower.compile ~filename:(label ^ ".clog") source with
+  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
+
 let test_user_head_go_fact_compiles_and_evals_spending _ =
-  assert_bool "go. fact source has no FC00 catalog names"
-    (not
-       (includes go_fact_source "fc00"
-       || includes go_fact_source "always_accept"
-       || includes go_fact_source "accept"));
-  let arts = assert_arts ~label:"go-fact" go_fact_source in
-  assert_spending_always_accept ~label:"go-fact" arts;
-  with_temp_pair ~prefix:"cardalog-gen7-go-fact-" go_fact_source
+  let arts = locked_arts ~label:"go-accept" go_accept_locked_source in
+  assert_spending_always_accept ~label:"go-accept" arts;
+  with_temp_pair ~prefix:"cardalog-gen7-go-accept-" go_accept_locked_source
     (fun input output ->
       match
         Cardalog_tooling.compile_public_structured ~input_file:input
@@ -174,8 +188,9 @@ let test_user_head_go_fact_compiles_and_evals_spending _ =
       with
       | Error failure ->
           assert_failure
-            ("go. fact public compile failed: " ^ failure.Cardalog_tooling.code
-           ^ " " ^ failure.Cardalog_tooling.message)
+            ("go-accept locked public compile failed: "
+           ^ failure.Cardalog_tooling.code ^ " "
+           ^ failure.Cardalog_tooling.message)
       | Ok artifact ->
           assert_bool "public compile emitted UPLC"
             (String.length artifact.Cardalog_tooling.uplc_text > 0);
