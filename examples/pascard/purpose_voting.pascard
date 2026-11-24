@@ -4,7 +4,7 @@ uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 const
-  target: PaymentKeyHash = PaymentKeyHash('7676767676767676767676767676767676767676767676767676767676');
+  target: PaymentKeyHash = PaymentKeyHash('76767676767676767676767676767676767676767676767676767676');
 var
   Si: PlutusV3.VotingScript;
 begin

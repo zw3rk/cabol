@@ -1,22 +1,30 @@
 (* PasCard release evidence — Plutus V3 purpose accept/reject battery
-   (lane 88 r25, ADDENDUM 12(4)).
+   (lane 88 r25, ADDENDUM 12(4); lane 88 r29, fixture authenticity).
 
    For every Plutus V3 purpose PasCard claims (Spending, Minting,
    Rewarding, Certifying, Voting, Proposing) one TRACKED program under
    examples/pascard/ compiles with the public CLI (no debug env vars set)
    at default and -O1, and the pinned pluc evaluator accepts a real
-   ScriptContext fixture for that purpose ([(con unit ())]) while a stated
-   must-reject twin fails closed. The R1 always-accept program (with its
-   PASC-W001 warning) is a separate row: it accepts on any argument.
-   Fixtures reuse the repo's existing Cabol_kernel.Sc_fixture builders
-   (the same encodings the locked-route unit tests use), rendered to
-   pluc's [(con data ...)] argument syntax — never synthetic dicts. *)
+   ScriptContext fixture for that purpose ([(con unit ())]) while stated
+   must-reject twins fail closed. Each tracked purpose program tests a
+   REAL condition of the transaction for its purpose, not only the
+   purpose tag (the 2026-11-24 fixture-authenticity rule: the Karda r30
+   review found programs rejecting every real encoding — false
+   evidence). The R1 always-accept program (with its PASC-W001 warning)
+   is a separate row: it accepts on any argument.
+   Fixtures are REAL Plutus V3 encodings (ScriptInfo and TxInfo per the
+   Plutus V3 ledger types — real TxCert constructors, a ScriptCredential
+   staking subject, a real Voter + GovernanceActionId, a real
+   ProposalProcedure), rendered to pluc's [(con data ...)] argument
+   syntax — never synthetic dicts, never only the ScriptInfo tag patched
+   onto a spending/minting fixture. Mutation proof: an always-accept and
+   an always-reject mutant of every row fail the row's assertions. *)
 
 open OUnit2
 
 module U = Cabol_uplc.Uplc_ast
 module Fx = Cabol_kernel.Sc_fixture
-module Purpose = Cabol_kernel.Script_context
+module P3 = Cabol_common.Plutus_v3
 
 (* The only evaluator (common rules 2026-11-10). The work order spells
    this path without the "qs" fragment; that spelling does not exist —
@@ -201,8 +209,40 @@ let rec render_data = function
 let arg_of_data d = Printf.sprintf "(con data (%s))" (render_data d)
 
 (* ------------------------------------------------------------------ *)
-(* Fixtures (Cabol_kernel.Sc_fixture, the repo's existing builders).   *)
+(* Fixtures: REAL Plutus V3 encodings per purpose (lane 88 r29).       *)
 (* ------------------------------------------------------------------ *)
+(* ADDENDUM 12(4) + the 2026-11-24 fixture-authenticity rule: every
+   purpose row builds its accept AND reject contexts as real Plutus V3
+   ScriptContext encodings — never only the ScriptInfo tag patched onto
+   a spending/minting fixture. The neutral base is the repo's Conway
+   16-field TxInfo stub (real input/output/validity/signatory shapes);
+   each purpose fills its OWN ledger fields with real entries and
+   carries the same value in its ScriptInfo subject:
+
+   - Certifying: ScriptInfo = Constr 3 [I index, TxCert] with a real
+     TxCert constructor (RegStaking 0 / UnRegStaking 1 = Constr tag
+     [Credential, Maybe Lovelace]; Credential = Constr 0 [B] pubkey |
+     Constr 1 [B] script, the script the certificate's subject), and
+     TxInfo.tx_certs (field 5) = [that cert].
+   - Rewarding: ScriptInfo = Constr 2 [ScriptCredential] (the script is
+     the staking subject), and TxInfo.wdrl (field 6) = Map
+     [(ScriptCredential, I lovelace)] — the real V3 withdrawals map the
+     WithdrawsAtLeast leg reads.
+   - Voting: ScriptInfo = Constr 4 [Voter] with a real Voter
+     (CommitteeVoter 0 / DRepVoter 1 = Constr tag [Credential], a
+     ScriptCredential where the script votes), and TxInfo.votes
+     (field 12) = Map [(Voter, Map [(GovernanceActionId, Vote)])] with
+     GovernanceActionId = Constr 0 [B 32-byte TxId, I index] and
+     Vote Yes = Constr 1 [].
+   - Proposing: ScriptInfo = Constr 5 [I index, ProposalProcedure] with
+     ProposalProcedure = Constr 0 [I deposit, Credential returnAddr,
+     GovernanceAction] (InfoAction = Constr 6 []), and
+     TxInfo.proposal_procedures (field 13) = [that procedure].
+   Maybe: Just = Constr 0 [x], Nothing = Constr 1 []. Field numbers are
+   Cabol_common.Plutus_v3.TxInfo; the constructor tables match
+   src/pascard/gov_boundary.ml (cert/voter/action kinds),
+   test/adabasic/test_xa_governance.ml (TxCert/Voter/ProposalProcedure
+   shapes) and scripts/cost/contexts.py. *)
 
 let ben = hex_to_bytes "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 let other = String.make 28 'x'
@@ -234,13 +274,28 @@ let minting_ctx entries =
        })
 
 let pubkey_credential pkh = U.Constr (Z.zero, [ U.B (Bytes.of_string pkh) ])
+let script_credential sh = U.Constr (Z.one, [ U.B (Bytes.of_string sh) ])
 
 let set_scriptinfo si = function
   | U.Constr (sc_tag, [ txinfo; redeemer; _ ]) ->
       U.Constr (sc_tag, [ txinfo; redeemer; si ])
   | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
 
-let rewarding_base =
+(* Patch one TxInfo field of a ScriptContext (Conway layout:
+   [TxInfo; Redeemer; ScriptInfo]). *)
+let set_txinfo_field idx value = function
+  | U.Constr (sc_tag, (U.Constr (tx_tag, fields) :: rest)) ->
+      let fields' =
+        List.mapi (fun i f -> if i = idx then value else f) fields
+      in
+      U.Constr (sc_tag, U.Constr (tx_tag, fields') :: rest)
+  | _ -> assert_failure "context is not Constr [TxInfo; Redeemer; ScriptInfo]"
+
+(* The neutral base: the repo's Conway TxInfo stub with no signatories.
+   The stub's TxInfo.tx_id is synthetic 19-byte filler, so every purpose
+   context below stamps the 32-byte ledger TxId (field 11) alongside its
+   own real entries. *)
+let neutral_base =
   Fx.to_script_context_data ~signatories:[]
     (Fx.Spending
        {
@@ -253,64 +308,83 @@ let rewarding_base =
          datum_beneficiary = ben;
        })
 
-let rewarding_ctx cred =
-  set_scriptinfo (U.Constr (Z.of_int 2, [ cred ])) rewarding_base
+let txid32b = U.B (Bytes.of_string txid32)
 
-(* V3 TxCertRegStaking is Constr 0 [Credential, Maybe Lovelace] (lane 88
-   r28 N4: the 1-field shape was not ledger-shaped). Plutus Data Nothing
-   is Constr 1 []; Just 2000000 is Constr 0 [I 2000000]. *)
-let dummy_tx_cert =
-  U.Constr
-    (Z.zero, [ pubkey_credential (String.make 28 'c'); U.Constr (Z.one, []) ])
+(* A purpose context: the stub TxInfo with the purpose's real ledger
+   entries (plus the 32-byte tx id), the I-0 redeemer, and the purpose's
+   real ScriptInfo carrying the same subject value. *)
+let purpose_ctx field_patches script_info =
+  set_scriptinfo script_info
+    (List.fold_left
+       (fun ctx (idx, value) -> set_txinfo_field idx value ctx)
+       (set_txinfo_field P3.TxInfo.tx_id txid32b neutral_base)
+       field_patches)
 
-let dummy_tx_cert_just =
-  U.Constr
-    ( Z.zero,
-      [
-        pubkey_credential (String.make 28 'c');
-        U.Constr (Z.zero, [ U.I (Z.of_int 2000000) ]);
-      ] )
+(* Plutus Data Maybe: Nothing is Constr 1 [], Just x is Constr 0 [x]. *)
+let nothing = U.Constr (Z.one, [])
+let just n = U.Constr (Z.zero, [ U.I (Z.of_int n) ])
 
-let dummy_voter =
-  U.Constr (Z.zero, [ pubkey_credential (String.make 28 'v') ])
+(* The script hashes the tracked programs pin (the PaymentKeyHash const
+   in each program spells the same 28 bytes). *)
+let cert_script = String.make 28 'c'
+let vote_script = String.make 28 'v'
+let reward_script = Bytes.to_string (Bytes.make 28 'r')
+let wrong_script = String.make 28 'x'
 
-let dummy_proposal_procedure =
-  U.Constr
-    (Z.zero,
-      [
-        U.I Z.zero;
-        pubkey_credential (String.make 28 'g');
-        U.Constr (Z.of_int 6, []);
-      ])
+(* TxCertRegStaking = Constr 0 [Credential, Maybe Lovelace] with a
+   ScriptCredential subject (the script is the certificate's subject);
+   UnRegStaking = Constr 1 [Credential, Maybe Lovelace]. *)
+let cert_reg_staking =
+  U.Constr (Z.zero, [ script_credential cert_script; nothing ])
 
-let script_info_of_purpose purpose =
-  match purpose with
-  | Purpose.Spending -> (
-      match spending_ctx [ ben ] with
-      | U.Constr (_, [ _; _; ((U.Constr _) as script_info) ]) -> script_info
-      | _ -> assert_failure "spending fixture is not a ScriptContext Constr")
-  | Purpose.Minting -> U.Constr (Z.zero, [ U.B (Bytes.of_string policy) ])
-  | Purpose.Rewarding ->
-      U.Constr
-        (Z.of_int 2, [ pubkey_credential (Bytes.to_string (Bytes.make 28 'r')) ])
-  | Purpose.Certifying ->
-      U.Constr (Z.of_int 3, [ U.I Z.zero; dummy_tx_cert ])
-  | Purpose.Voting -> U.Constr (Z.of_int 4, [ dummy_voter ])
-  | Purpose.Proposing ->
-      U.Constr (Z.of_int 5, [ U.I Z.zero; dummy_proposal_procedure ])
+let cert_reg_staking_just =
+  U.Constr (Z.zero, [ script_credential cert_script; just 2000000 ])
 
-let certifying_ctx_just =
-  set_scriptinfo
-    (U.Constr (Z.of_int 3, [ U.I Z.zero; dummy_tx_cert_just ]))
-    rewarding_base
+let cert_unreg_staking =
+  U.Constr (Z.of_int 1, [ script_credential cert_script; nothing ])
 
-let gov_ctx purpose =
-  match purpose with
-  | Purpose.Spending -> spending_ctx [ ben ]
-  | Purpose.Minting -> minting_ctx [ (policy, [ ("tok", 1) ]) ]
-  | Purpose.Rewarding | Purpose.Certifying | Purpose.Voting | Purpose.Proposing
-    ->
-      set_scriptinfo (script_info_of_purpose purpose) rewarding_base
+let certifying_ctx cert =
+  purpose_ctx
+    [ (P3.TxInfo.tx_certs, U.DataList [ cert ]) ]
+    (U.Constr (Z.of_int 3, [ U.I Z.zero; cert ]))
+
+(* Rewarding: ScriptInfo = Constr 2 [ScriptCredential]; TxInfo.wdrl =
+   Map [(ScriptCredential, I lovelace)]. *)
+let rewarding_ctx cred amount =
+  purpose_ctx
+    [
+      ( P3.TxInfo.wdrl,
+        U.Map [ (script_credential cred, U.I (Z.of_int amount)) ] );
+    ]
+    (U.Constr (Z.of_int 2, [ script_credential cred ]))
+
+(* Voter: CommitteeVoter = Constr 0 [Credential], DRepVoter = Constr 1
+   [Credential]; GovernanceActionId = Constr 0 [TxId, Integer];
+   Vote Yes = Constr 1 []. *)
+let committee_voter cred = U.Constr (Z.zero, [ script_credential cred ])
+let drep_voter cred = U.Constr (Z.of_int 1, [ script_credential cred ])
+
+let gov_action_id = U.Constr (Z.zero, [ txid32b; U.I Z.zero ])
+let vote_yes = U.Constr (Z.of_int 1, [])
+
+let voting_ctx voter =
+  purpose_ctx
+    [ (P3.TxInfo.votes, U.Map [ (voter, U.Map [ (gov_action_id, vote_yes) ]) ]) ]
+    (U.Constr (Z.of_int 4, [ voter ]))
+
+(* ProposalProcedure = Constr 0 [deposit, Credential returnAddr,
+   GovernanceAction]; InfoAction = Constr 6 []. *)
+let return_addr = pubkey_credential (String.make 28 'g')
+let info_action = U.Constr (Z.of_int 6, [])
+
+let proposal_proc deposit =
+  U.Constr (Z.zero, [ U.I (Z.of_int deposit); return_addr; info_action ])
+
+let proposing_ctx deposit =
+  let proc = proposal_proc deposit in
+  purpose_ctx
+    [ (P3.TxInfo.proposal_procedures, U.DataList [ proc ]) ]
+    (U.Constr (Z.of_int 5, [ U.I Z.zero; proc ]))
 
 (* ------------------------------------------------------------------ *)
 (* Rows: one cell per (purpose, level).                                *)
@@ -364,7 +438,6 @@ let cell_minting _ =
     levels
 
 let cell_rewarding _ =
-  let target = Bytes.make 28 'r' |> Bytes.to_string in
   List.iter
     (fun (level, opt) ->
       let label = "rewarding/" ^ level in
@@ -372,49 +445,182 @@ let cell_rewarding _ =
         compile_check ~label ~opt ~name:"purpose_rewarding.pascard"
           ~want_warning:false
       in
-      assert_verdict (label ^ ": matching credential accepts") Accept
+      assert_verdict (label ^ ": script credential + 2000000 withdrawal accepts")
+        Accept
         (evaluate label uplc
-           (arg_of_data (rewarding_ctx (pubkey_credential target))));
-      assert_verdict (label ^ ": other credential rejects (wrong credential)")
+           (arg_of_data (rewarding_ctx reward_script 2000000)));
+      assert_verdict
+        (label ^ ": other script credential rejects (wrong credential)")
         Reject
-        (evaluate label uplc
-           (arg_of_data (rewarding_ctx (pubkey_credential other))));
+        (evaluate label uplc (arg_of_data (rewarding_ctx wrong_script 2000000)));
+      assert_verdict
+        (label ^ ": 1999999 withdrawal rejects (below the 2000000 minimum)")
+        Reject
+        (evaluate label uplc (arg_of_data (rewarding_ctx reward_script 1999999)));
       assert_verdict (label ^ ": spending context rejects (wrong purpose)")
         Reject
         (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
     levels
 
-let cell_gov purpose name _ =
+(* Lane 88 r28 N4, re-homed on a real encoding: the RegStaking cert with
+   a Just 2000000 deposit is the second ledger-shaped TxCert the shipped
+   artifact must accept. *)
+let cell_certifying _ =
   List.iter
     (fun (level, opt) ->
-      let purpose_name = Purpose.purpose_to_string purpose in
-      let label = purpose_name ^ "/" ^ level in
-      let uplc =
-        compile_check ~label ~opt ~name ~want_warning:false
-      in
-      assert_verdict (label ^ ": matching purpose accepts") Accept
-        (evaluate label uplc (arg_of_data (gov_ctx purpose)));
-      assert_verdict (label ^ ": spending context rejects (wrong purpose)")
-        Reject
-        (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
-    levels
-
-(* Lane 88 r28 N4: the UnRegStaking-shaped cert (Just 2000000 deposit)
-   is the second ledger-shaped TxCert the shipped artifact must accept. *)
-let cell_certifying_just _ =
-  List.iter
-    (fun (level, opt) ->
-      let label = "certifying-just/" ^ level in
+      let label = "certifying/" ^ level in
       let uplc =
         compile_check ~label ~opt ~name:"purpose_certifying.pascard"
           ~want_warning:false
       in
-      assert_verdict (label ^ ": UnRegStaking-shaped Just cert accepts") Accept
-        (evaluate label uplc (arg_of_data certifying_ctx_just));
+      assert_verdict
+        (label ^ ": RegStaking script-credential cert accepts (kind + credential)")
+        Accept
+        (evaluate label uplc (arg_of_data (certifying_ctx cert_reg_staking)));
+      assert_verdict (label ^ ": RegStaking with Just 2000000 deposit accepts")
+        Accept
+        (evaluate label uplc
+           (arg_of_data (certifying_ctx cert_reg_staking_just)));
+      assert_verdict
+        (label ^ ": UnRegStaking cert rejects (wrong kind, credential matches)")
+        Reject
+        (evaluate label uplc (arg_of_data (certifying_ctx cert_unreg_staking)));
       assert_verdict (label ^ ": spending context rejects (wrong purpose)")
         Reject
         (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
     levels
+
+let cell_voting _ =
+  List.iter
+    (fun (level, opt) ->
+      let label = "voting/" ^ level in
+      let uplc =
+        compile_check ~label ~opt ~name:"purpose_voting.pascard"
+          ~want_warning:false
+      in
+      assert_verdict
+        (label ^ ": CommitteeVoter script-credential voter accepts (kind + credential)")
+        Accept
+        (evaluate label uplc
+           (arg_of_data (voting_ctx (committee_voter vote_script))));
+      assert_verdict
+        (label ^ ": other script credential rejects (wrong credential)")
+        Reject
+        (evaluate label uplc
+           (arg_of_data (voting_ctx (committee_voter wrong_script))));
+      assert_verdict
+        (label ^ ": DRepVoter rejects (wrong kind, credential matches)")
+        Reject
+        (evaluate label uplc
+           (arg_of_data (voting_ctx (drep_voter vote_script))));
+      assert_verdict (label ^ ": spending context rejects (wrong purpose)")
+        Reject
+        (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
+    levels
+
+let cell_proposing _ =
+  List.iter
+    (fun (level, opt) ->
+      let label = "proposing/" ^ level in
+      let uplc =
+        compile_check ~label ~opt ~name:"purpose_proposing.pascard"
+          ~want_warning:false
+      in
+      assert_verdict
+        (label ^ ": InfoAction procedure with 1000 deposit accepts \
+                 (action + deposit)")
+        Accept
+        (evaluate label uplc (arg_of_data (proposing_ctx 1000)));
+      assert_verdict (label ^ ": 999 deposit rejects (below the 1000 minimum)")
+        Reject
+        (evaluate label uplc (arg_of_data (proposing_ctx 999)));
+      assert_verdict (label ^ ": spending context rejects (wrong purpose)")
+        Reject
+        (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
+    levels
+
+(* ------------------------------------------------------------------ *)
+(* Mutation proof: an always-accept and an always-reject mutant of     *)
+(* every row must fail the row's assertions (the test is sensitive in  *)
+(* both directions).                                                   *)
+(* ------------------------------------------------------------------ *)
+
+(* The always-accept mutant is one source for every row: params with an
+   unconditional accept (an R2 script; it compiles with PASC-W001, which
+   the mutant compile does not pin). It must ACCEPT a must-reject
+   fixture of the row — the row's reject assertion is load-bearing. *)
+let accept_mutant_src =
+  "program MutAccept;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
+   PlutusV3.ScriptContext;\nbegin\n  accept\nend.\n"
+
+(* The always-reject mutant keeps the row's purpose cast (so it is a
+   purposeful script, no warning) and requires a signer that never
+   signs: every evidence fixture carries no signatories, so it rejects
+   the row's must-accept fixture — the row's accept assertion is
+   load-bearing. *)
+let reject_mutant_src cast =
+  Printf.sprintf
+    "program MutReject;\nuses PlutusV3;\nplutus v3;\nparams ctx: \
+     PlutusV3.ScriptContext;\n\
+     const\n\
+    \  nobody: PaymentKeyHash = \
+     PaymentKeyHash('ffffffffffffffffffffffffffffffffffffffffffffffffffffffff');\n\
+     var\n\
+    \  Si: PlutusV3.%s;\n\
+     begin\n\
+    \  Si :=\n\
+     \    ctx.ScriptInfo as PlutusV3.%s;\n\
+     \  require(SignedBy(ctx.TxInfo, nobody));\n\
+     \  accept\n\
+     end.\n"
+    cast cast
+
+(* Compile mutant source text (default level only — the claim is test
+   sensitivity, not optimisation). Warnings are not pinned. *)
+let compile_mutant ~label src =
+  let src_path = Filename.temp_file "purpose-ev-mutant" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let uplc_path = Filename.temp_file "purpose-ev-mutant-uplc" ".uplc" in
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      let cmd =
+        Printf.sprintf "%s compile %s -o %s 2>&1" (Filename.quote cli_path)
+          (Filename.quote src_path) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      Fun.protect
+        ~finally:(fun () ->
+          try ignore (Unix.close_process_in ic) with _ -> ())
+        (fun () ->
+          (try
+             while true do
+               ignore (input_char ic)
+             done
+           with End_of_file -> ()));
+      if Sys.file_exists uplc_path then (
+        let uplc = read_file uplc_path in
+        (try Sys.remove uplc_path with Sys_error _ -> ());
+        uplc)
+      else
+        assert_failure (label ^ " mutant did not compile"))
+
+let cell_mutants name ~cast ~must_accept ~must_reject _ =
+  let label = "mutants-" ^ name in
+  let acc_uplc = compile_mutant ~label:(label ^ "-accept") accept_mutant_src in
+  List.iteri
+    (fun i ctx ->
+      assert_verdict
+        (Printf.sprintf "%s: accept-mutant accepts must-reject #%d" label i)
+        Accept
+        (evaluate (label ^ "-accept-mutant") acc_uplc (arg_of_data ctx)))
+    must_reject;
+  let rej_uplc =
+    compile_mutant ~label:(label ^ "-reject") (reject_mutant_src cast)
+  in
+  assert_verdict (label ^ ": reject-mutant rejects must-accept") Reject
+    (evaluate (label ^ "-reject-mutant") rej_uplc (arg_of_data must_accept))
 
 let cell_r1 _ =
   List.iter
@@ -438,18 +644,54 @@ let suite =
          "spending: SharedSigner accept + wrong-signer reject" >:: cell_spending;
          "minting: MintGate accept + missing-mint/wrong-purpose reject"
          >:: cell_minting;
-         "rewarding: RewardGate accept + wrong-credential/wrong-purpose \
+         "rewarding: RewardGate accept + wrong-credential/below-minimum/wrong-purpose \
           reject"
          >:: cell_rewarding;
-         "certifying: GovCert accept + wrong-purpose reject"
-         >:: cell_gov Purpose.Certifying "purpose_certifying.pascard";
-         "certifying: UnRegStaking-shaped Just-deposit cert accepts"
-         >:: cell_certifying_just;
-         "voting: GovVote accept + wrong-purpose reject"
-         >:: cell_gov Purpose.Voting "purpose_voting.pascard";
-         "proposing: GovPropose accept + wrong-purpose reject"
-         >:: cell_gov Purpose.Proposing "purpose_proposing.pascard";
+         "certifying: GovCert accept (RegStaking, Just deposit) + \
+          wrong-kind/wrong-purpose reject"
+         >:: cell_certifying;
+         "voting: GovVote accept + wrong-credential/wrong-kind/wrong-purpose \
+          reject"
+         >:: cell_voting;
+         "proposing: GovPropose accept + below-minimum/wrong-purpose reject"
+         >:: cell_proposing;
          "r1: AlwaysAccept warns once and accepts any argument" >:: cell_r1;
+         "mutants-spending" >:: cell_mutants "spending" ~cast:"SpendingScript"
+           ~must_accept:(spending_ctx [ ben ])
+           ~must_reject:[ spending_ctx [ other ] ];
+         "mutants-minting" >:: cell_mutants "minting" ~cast:"MintingScript"
+           ~must_accept:(minting_ctx [ (policy, [ ("tok", 1) ]) ])
+           ~must_reject:
+             [ minting_ctx []; spending_ctx [ ben ] ];
+         "mutants-rewarding" >:: cell_mutants "rewarding" ~cast:"RewardingScript"
+           ~must_accept:(rewarding_ctx reward_script 2000000)
+           ~must_reject:
+             [
+               rewarding_ctx wrong_script 2000000;
+               rewarding_ctx reward_script 1999999;
+               spending_ctx [ ben ];
+             ];
+         "mutants-certifying"
+         >:: cell_mutants "certifying" ~cast:"CertifyingScript"
+               ~must_accept:(certifying_ctx cert_reg_staking)
+               ~must_reject:
+                 [ certifying_ctx cert_unreg_staking; spending_ctx [ ben ] ];
+         "mutants-voting" >:: cell_mutants "voting" ~cast:"VotingScript"
+           ~must_accept:(voting_ctx (committee_voter vote_script))
+           ~must_reject:
+             [
+               voting_ctx (committee_voter wrong_script);
+               voting_ctx (drep_voter vote_script);
+               spending_ctx [ ben ];
+             ];
+         "mutants-proposing" >:: cell_mutants "proposing" ~cast:"ProposingScript"
+           ~must_accept:(proposing_ctx 1000)
+           ~must_reject:[ proposing_ctx 999; spending_ctx [ ben ] ];
+         (* The R1 program IS the always-accept: there is no must-reject
+            fixture, so the accept-mutant is equivalent by construction
+            and only the reject direction is mutant-proven. *)
+         "mutants-r1" >:: cell_mutants "r1" ~cast:"SpendingScript"
+           ~must_accept:(spending_ctx [ ben ]) ~must_reject:[];
        ]
 
 let () = run_test_tt_main suite
