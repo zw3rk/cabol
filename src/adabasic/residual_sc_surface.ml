@@ -119,10 +119,13 @@ let try_compile_with ?requested_optimization ?residual_mode
           else
             match parse_legs_lines lines with
             | Not_residual -> None
-            | Residual_error _ -> Some retired_here
-            | Residual _ | Residual_count _ | Residual_mint _ ->
-                (* Lane 99 r22 (N2): well-formed legs bodies are older
-                   PROGRAM-surface sources, not narrowing sources. *)
+            | Residual_error _ | Residual _ | Residual_count _ | Residual_mint _ ->
+                (* Lane 99 r22 (N2): legs bodies — well-formed or malformed
+                   (Residual_error fires only on legs markers: legs keywords,
+                   IN-membership, LET/IF-NOT signer forms) — are older
+                   PROGRAM-surface sources, not narrowing sources. Narrowing
+                   and record candidates are filtered above, so the narrowing
+                   text never names a source that does not use that surface. *)
                 Some
                   (retired_at ~message:legacy_program_retired_message
                      head_line))

@@ -147,6 +147,45 @@ let test_retired_legs _ =
           Surface.parse_and_compile_with ~requested_optimization:level src))
     retired_legs
 
+(* Lane 99 r22 (N2): a malformed legs body (short label, unparsable legs
+   line) is still a legs PROGRAM source — its retirement names the older
+   surface generically and points at the forward form, never the narrowing
+   surface the source does not use. *)
+let malformed_legs =
+  "PROGRAM Fwd-Signer\nREQUIRE HAS_SIGNER \"ab\"\nACCEPT\n"
+
+let assert_names_older_surface label
+    (out : Cabol_backend.Compile.compile_outcome) =
+  assert_bool
+    (label ^ ": must not produce artifacts")
+    (Option.is_none out.Cabol_backend.Compile.artifacts);
+  match out.Cabol_backend.Compile.diagnostics with
+  | diag :: _ ->
+      let text = Cabol_backend.Diagnostic.to_string diag in
+      assert_bool
+        (label ^ " names the older surface: " ^ text)
+        (contains_substr text "older PROGRAM surface");
+      assert_bool
+        (label ^ " must not name the narrowing surface: " ^ text)
+        (not (contains_substr text "narrowing"))
+  | [] -> assert_failure (label ^ ": retirement carried no diagnostic")
+
+let test_retired_malformed_legs _ =
+  List.iter
+    (fun level ->
+      assert_names_older_surface
+        (Printf.sprintf "malformed legs surface level %s"
+           (Level.to_string level))
+        (Surface.parse_and_compile_with ~requested_optimization:level
+           malformed_legs);
+      assert_names_older_surface
+        (Printf.sprintf "malformed legs facade level %s"
+           (Level.to_string level))
+        (some "try_compile_with"
+           (Residual_sc_surface.try_compile_with ~requested_optimization:level
+              malformed_legs)))
+    levels
+
 (* FAM-1 rule 4 forward twins: the same capabilities on the forward
    surface still compile and still forward the requested level.
    Minting dispatch and redeemer-driven Claim/Cancel live in the
@@ -193,5 +232,7 @@ let () =
             "legacy entries" >:: test_legacy_entries;
             "legacy BasicIR fallback" >:: test_legacy_basic_ir_fallback;
             "retired legs" >:: test_retired_legs;
+            "retired malformed legs name the older surface"
+            >:: test_retired_malformed_legs;
             "forward twins" >:: test_forward_twins;
             "default unchanged" >:: test_default_unchanged ])
