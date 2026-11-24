@@ -675,7 +675,19 @@ let cmd_compile_public_profile ?requested_optimization
                      Cabol_common.Check_policy.annotate_json blueprint
                        check_policy) ]
               with
-              | Ok () -> 0
+              | Ok () ->
+                  (* Lane 88 r28 N3 (review r26 N3): the public compile
+                     profile dropped every warning, including PASC-W001.
+                     The success path carries no errors, so every
+                     diagnostic left is a warning; print them on stderr
+                     with the human path's summary folding (no
+                     --verbose flag exists here). *)
+                  print_compile_diagnostics ~verbose:false
+                    (List.filter
+                       (fun (d : Diagnostic.t) ->
+                         d.Diagnostic.severity = Diagnostic.Warning)
+                       outcome.diagnostics);
+                  0
               | Error message ->
                   prerr_endline message;
                   2)))
