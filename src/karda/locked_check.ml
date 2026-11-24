@@ -794,9 +794,26 @@ let gate_width_pair ~env ~(prefix : checked_stmt list ref) ~span
 let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
     ((l : lexpr * ty)) ((r : lexpr * ty)) : unit =
   let width_of_len_side (e, _) =
-    match norm_txid ~env ~prefix [] e with
-    | LByteLen s -> ledger_field_width_of ~env ~prefix (s, TBytes)
-    | _ -> None
+    (* The len view itself may arrive bound: resolve one name layer to
+       the view, then judge its ORIGINAL subject — normalising the
+       subject first would erase the name its definition-site type
+       lives under. A direct nominal subject keeps the dummy type and
+       stays unknown (a recorded limitation). *)
+    let s0 =
+      match e with
+      | LByteLen s0 -> Some s0
+      | LName _ -> (
+          match resolve_origin ~env ~prefix [] e with
+          | LByteLen s0 -> Some s0
+          | _ -> None)
+      | _ -> None
+    in
+    match s0 with
+    | None -> None
+    | Some s0 ->
+        let _, sty = resolve_origin_typed ~env ~prefix [] (s0, TBytes) in
+        ledger_field_width_of ~env ~prefix
+          (norm_txid ~env ~prefix [] s0, sty)
   in
   let check (fname, w) (other_e, other_ty) =
     match known_int_of ~env ~prefix [] (other_e, other_ty) with

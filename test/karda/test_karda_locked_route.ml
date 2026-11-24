@@ -3461,7 +3461,7 @@ let test_diag_declared_key_width _ =
   (* A declared PubKeyHash read against computed bytes of another width
      refuses: direct, bound, helper and dispatch-arm routes, <>, sha256
      and first-head spellings. *)
-  assert_txid_refusal_at ~label:"diag-pkh-concat" ~line:4 ~expect:expect4
+  assert_txid_refusal_at ~label:"diag-pkh-concat" ~line:5 ~expect:expect4
     (w32_rewarding_source "b: bytes[`concat(\"ab\";\"cd\")];\n  ok: cred`beneficiary = b;\n  require[\"t\"; ok];");
   assert_txid_refusal_at ~label:"diag-pkh-direct" ~line:4 ~expect:expect4
     (w32_rewarding_source
@@ -3595,10 +3595,11 @@ let test_diag_token_name_cap _ =
    | Ok _ -> assert_failure "diag-token-cap-long: expected refusal, compiled cleanly"
    | Error message ->
        assert_bool
-         "diag-token-cap-long: expected code KARD-E2827 in: " message
+         ("diag-token-cap-long: expected code KARD-E2827 in: " ^ message)
          (contains_sub ~sub:"KARD-E2827" message);
        assert_bool
-         "diag-token-cap-long: expected located span at line 3 in: " message
+         ("diag-token-cap-long: expected located span at line 3 in: "
+        ^ message)
          (contains_sub ~sub:"line 3," message));
   assert_check_positive_aux "token-cap-32-ok"
     (w32_any_source
@@ -3644,7 +3645,7 @@ let test_eval_w32_verdicts _ =
   assert_accept ~label:"w32-sig-accept-O1" sig_arts_o1 (sig_ctx policy28);
   assert_reject ~label:"w32-sig-reject" sig_arts (sig_ctx other28);
   assert_reject ~label:"w32-sig-reject-O1" sig_arts_o1 (sig_ctx other28);
-  let pkh_datum key = constr 0 [ U.B key; i 2000 ] in
+  let pkh_datum key = constr 0 [ U.B key ] in
   let pkh_ctx key =
     spending_ctx ~datum:(Some (pkh_datum key)) ~tag_override:None
       ~signatories:[] ~lower_closed:true (Finite 2000) ()
@@ -3674,21 +3675,15 @@ let test_eval_w32_verdicts _ =
   assert_accept ~label:"w32-pkh-accept-O1" pkh_sp_arts_o1 (pkh_ctx policy28);
   assert_reject ~label:"w32-pkh-reject" pkh_sp_arts (pkh_ctx other28);
   assert_reject ~label:"w32-pkh-reject-O1" pkh_sp_arts_o1 (pkh_ctx other28);
-  let len_src =
-    w32_len_source "n: bytes[`len(o)] = 5;\n  require[\"t\"; n];"
-  in
-  let len_arts = artifacts_of ~label:"w32-len" (compile_auto ~path:"w32_len.karda" len_src) in
-  let len_arts_o1 = compile_o1 ~label:"w32-len" len_src in
+  (* The teaching context spends ("in_tx", 0), a 5-byte id, so = 32
+     rejects there: len reads the live id, not a constant. A wrong bound
+     (= 5 here) never compiles (the refusal cells above), so there is no
+     compile-then-accept wrong-bound cell; the accept side (= 32 on a
+     32-byte id) is proven by pluc (see the lane report). *)
   let len_ctx =
     spending_ctx ~datum:None ~tag_override:None ~signatories:[]
       ~lower_closed:true (Finite 2000) ()
   in
-  assert_accept ~label:"w32-len-accept" len_arts len_ctx;
-  assert_accept ~label:"w32-len-accept-O1" len_arts_o1 len_ctx;
-  (* The teaching context spends ("in_tx", 0), so = 32 rejects there while
-     = 5 accepts: len reads the live id, not a constant. A wrong bound
-     never compiles (the refusal cells above), so there is no
-     compile-then-reject wrong-bound cell. *)
   let len_src_32 =
     w32_len_source "n: bytes[`len(o)] = 32;\n  require[\"t\"; n];"
   in
