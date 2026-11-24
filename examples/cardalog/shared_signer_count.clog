@@ -16,7 +16,7 @@ threshold_met(
     script_context(
         TxInfo,
         _Redeemer,
-        _ScriptInfo
+        spending_script(_, _)
     )
 ) :-
     tx_signer(TxInfo, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),
@@ -26,7 +26,7 @@ threshold_met(
     script_context(
         TxInfo,
         _Redeemer,
-        _ScriptInfo
+        spending_script(_, _)
     )
 ) :-
     tx_signer(TxInfo, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),

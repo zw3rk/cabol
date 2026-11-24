@@ -19,7 +19,7 @@ shared_paid_to(
     script_context(
         _TxInfo,
         _Redeemer,
-        _ScriptInfo
+        spending_script(_, _)
     )
 ) :-
     ben(Ben),

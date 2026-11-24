@@ -30,7 +30,7 @@ authorized_now(
     script_context(
         TxInfo,
         _Redeemer,
-        _ScriptInfo
+        spending_script(_, _)
     )
 ) :-
     tx_signer(TxInfo, Key),

@@ -9,6 +9,8 @@
     mallory (unlisted); shared_paid_to accepts outputs paying ben totalling
     >= 40 and rejects shortfalls and other-key outputs; shared_signer_count
     accepts any 2 of the frozen a1/a2/a3 keys and rejects a lone signer.
+    Minting and Rewarding contexts reject on all three files (B1 purpose
+    gate), even when the value conditions hold.
     Keys are the same 28-byte values the retired sources spell as 56-hex;
     signatory and output contexts carry those exact bytes. *)
 
@@ -46,6 +48,11 @@ let enrolled name =
     (Filename.concat project_root
        (Filename.concat "examples/cardalog" name))
 
+(* B1 (review r25): the locked heads gate on Spending
+   (spending_script), exactly as the retired originals. Minting and
+   Rewarding contexts reject at default and -O1 even when every
+   value condition holds (alice/ba paid/signer quorum present). *)
+
 (* 28-byte printable-name keys (short name padded with '_'): the same bytes
    the retired sources spell as 56-hex in facts. *)
 let pad name = name ^ String.make (28 - String.length name) '_'
@@ -79,6 +86,38 @@ let spending_fixture =
 
 let ctx ?(signatories = []) ?output_addrs () =
   F.to_script_context_data ?output_addrs ~signatories spending_fixture
+
+let minting_fixture =
+  F.Minting
+    {
+      currency_symbol = String.make 28 'd';
+      redeemer_int = 0;
+      lovelace_have = 0;
+      lovelace_need = 0;
+    }
+
+let mint_ctx ?(signatories = []) ?output_addrs () =
+  F.to_script_context_data ?output_addrs ~signatories minting_fixture
+
+(* No Rewarding fixture exists: take a Spending context and swap the
+   ScriptInfo for a script-credential Rewarding purpose. Mirrors the
+   datum-swap style of test_locked_claim_preimage.ml. *)
+let rewarding_of = function
+  | U.Constr (context_tag, [ txinfo; redeemer; U.Constr _ ]) ->
+      U.Constr
+        ( context_tag,
+          [ txinfo;
+            redeemer;
+            U.Constr
+              ( Z.of_int 2,
+                [ U.Constr
+                    (Z.of_int 1, [ U.B (Bytes.of_string (String.make 28 'd')) ])
+                ] )
+          ] )
+  | _ -> failwith "script context shape"
+
+let reward_ctx ?(signatories = []) ?output_addrs () =
+  rewarding_of (ctx ~signatories ?output_addrs ())
 
 let contains_sub ~sub text =
   let rec find idx =
@@ -184,6 +223,30 @@ let test_ba_mallory_o1 _ =
     (program_o1 "bounded_auth.clog")
     (ctx ~signatories:[ mallory_key ] ())
 
+(* B1: a Minting transaction with alice signing rejects (purpose gate),
+   default and -O1. *)
+let test_ba_mint_default _ =
+  assert_check ~label:"bounded_auth minting rejects default"
+    (program_default "bounded_auth.clog")
+    (mint_ctx ~signatories:[ alice_key ] ())
+
+let test_ba_mint_o1 _ =
+  assert_check ~label:"bounded_auth minting rejects O1"
+    (program_o1 "bounded_auth.clog")
+    (mint_ctx ~signatories:[ alice_key ] ())
+
+(* B1: a Rewarding transaction with alice signing rejects (purpose gate),
+   default and -O1. *)
+let test_ba_reward_default _ =
+  assert_check ~label:"bounded_auth rewarding rejects default"
+    (program_default "bounded_auth.clog")
+    (reward_ctx ~signatories:[ alice_key ] ())
+
+let test_ba_reward_o1 _ =
+  assert_check ~label:"bounded_auth rewarding rejects O1"
+    (program_o1 "bounded_auth.clog")
+    (reward_ctx ~signatories:[ alice_key ] ())
+
 (* {1 shared_paid_to: outputs paying ben totalling >= 40 accept} *)
 
 let test_pt_accept_default _ =
@@ -210,6 +273,30 @@ let test_pt_other_key_default _ =
   assert_check ~label:"shared_paid_to other-key outputs reject default"
     (program_default "shared_paid_to.clog")
     (ctx ~output_addrs:[ (alice_key, 100) ] ())
+
+(* B1: ben paid 40 on a Minting transaction rejects (purpose gate),
+   default and -O1. *)
+let test_pt_mint_default _ =
+  assert_check ~label:"shared_paid_to minting rejects default"
+    (program_default "shared_paid_to.clog")
+    (mint_ctx ~output_addrs:[ (ben_key, 40) ] ())
+
+let test_pt_mint_o1 _ =
+  assert_check ~label:"shared_paid_to minting rejects O1"
+    (program_o1 "shared_paid_to.clog")
+    (mint_ctx ~output_addrs:[ (ben_key, 40) ] ())
+
+(* B1: ben paid 40 on a Rewarding transaction rejects (purpose gate),
+   default and -O1. *)
+let test_pt_reward_default _ =
+  assert_check ~label:"shared_paid_to rewarding rejects default"
+    (program_default "shared_paid_to.clog")
+    (reward_ctx ~output_addrs:[ (ben_key, 40) ] ())
+
+let test_pt_reward_o1 _ =
+  assert_check ~label:"shared_paid_to rewarding rejects O1"
+    (program_o1 "shared_paid_to.clog")
+    (reward_ctx ~output_addrs:[ (ben_key, 40) ] ())
 
 (* {1 shared_signer_count: 2-of-3 over a1/a2/a3 accepts, 1-of-3 rejects} *)
 
@@ -238,6 +325,30 @@ let test_sc_triple_default _ =
     (program_default "shared_signer_count.clog")
     (ctx ~signatories:[ a1_key; a2_key; a3_key ] ())
 
+(* B1: the a1+a2 quorum on a Minting transaction rejects (purpose gate),
+   default and -O1. *)
+let test_sc_mint_default _ =
+  assert_check ~label:"shared_signer_count minting rejects default"
+    (program_default "shared_signer_count.clog")
+    (mint_ctx ~signatories:[ a1_key; a2_key ] ())
+
+let test_sc_mint_o1 _ =
+  assert_check ~label:"shared_signer_count minting rejects O1"
+    (program_o1 "shared_signer_count.clog")
+    (mint_ctx ~signatories:[ a1_key; a2_key ] ())
+
+(* B1: the a1+a2 quorum on a Rewarding transaction rejects (purpose gate),
+   default and -O1. *)
+let test_sc_reward_default _ =
+  assert_check ~label:"shared_signer_count rewarding rejects default"
+    (program_default "shared_signer_count.clog")
+    (reward_ctx ~signatories:[ a1_key; a2_key ] ())
+
+let test_sc_reward_o1 _ =
+  assert_check ~label:"shared_signer_count rewarding rejects O1"
+    (program_o1 "shared_signer_count.clog")
+    (reward_ctx ~signatories:[ a1_key; a2_key ] ())
+
 let suite =
   "locked-r25-retired-examples"
   >::: [
@@ -247,18 +358,31 @@ let suite =
          "bounded_auth bob rejects O1" >:: test_ba_bob_o1;
          "bounded_auth mallory rejects default" >:: test_ba_mallory_default;
          "bounded_auth mallory rejects O1" >:: test_ba_mallory_o1;
+         "bounded_auth minting rejects default" >:: test_ba_mint_default;
+         "bounded_auth minting rejects O1" >:: test_ba_mint_o1;
+         "bounded_auth rewarding rejects default" >:: test_ba_reward_default;
+         "bounded_auth rewarding rejects O1" >:: test_ba_reward_o1;
          "shared_paid_to 45 accepts default" >:: test_pt_accept_default;
          "shared_paid_to 45 accepts O1" >:: test_pt_accept_o1;
          "shared_paid_to 25 rejects default" >:: test_pt_short_default;
          "shared_paid_to 25 rejects O1" >:: test_pt_short_o1;
          "shared_paid_to other-key outputs reject default"
          >:: test_pt_other_key_default;
+         "shared_paid_to minting rejects default" >:: test_pt_mint_default;
+         "shared_paid_to minting rejects O1" >:: test_pt_mint_o1;
+         "shared_paid_to rewarding rejects default" >:: test_pt_reward_default;
+         "shared_paid_to rewarding rejects O1" >:: test_pt_reward_o1;
          "shared_signer_count a1+a2 accepts default" >:: test_sc_pair_default;
          "shared_signer_count a1+a2 accepts O1" >:: test_sc_pair_o1;
          "shared_signer_count a1 alone rejects default"
          >:: test_sc_single_default;
          "shared_signer_count a1 alone rejects O1" >:: test_sc_single_o1;
          "shared_signer_count a1+a2+a3 accepts default" >:: test_sc_triple_default;
+         "shared_signer_count minting rejects default" >:: test_sc_mint_default;
+         "shared_signer_count minting rejects O1" >:: test_sc_mint_o1;
+         "shared_signer_count rewarding rejects default"
+         >:: test_sc_reward_default;
+         "shared_signer_count rewarding rejects O1" >:: test_sc_reward_o1;
        ]
 
 let () = run_test_tt_main suite
