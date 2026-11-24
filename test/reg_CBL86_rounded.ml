@@ -8,7 +8,10 @@
     [CABOL_DEBUG_PERFORM_CALL_BUDGET=0] (shared path) in a forked
     child, mirroring reg_CBL86; the over-budget paragraph cell also
     asserts its pasted size above the default shared-function budget
-    via [CABOL_DEBUG_PERFORM_SIZES=1].
+    via [CABOL_DEBUG_PERFORM_SIZES=1]. Every forked compile carries a
+    wall-clock bound (600s default, 1500s for the over-budget cell): a
+    compile that exceeds it fails the cell instead of hanging the
+    suite (controller 2026-11-24).
 
     Decided rule (ADDENDUM 14): round half away from zero at the
     receiver's last digit position (V / `.` fraction positions and
@@ -94,8 +97,12 @@ let compile_source ~label ~source level =
 
 (** Compile with [CABOL_DEBUG_PERFORM_CALL_BUDGET] set to [budget] in a
     forked child only (OUnit2 fails tests that mutate their own
-    environment). Mirrors reg_CBL86. *)
-let compile_isolated ~label ~source ~budget level =
+    environment). Mirrors reg_CBL86. The parent reaps the child with a
+    [timeout_s] bound (controller 2026-11-24: an unbounded over-budget
+    ROUNDED compile spun 30+ min in textual codegen, killed from
+    outside): on expiry the child is killed and the cell fails red
+    instead of hanging the suite. *)
+let compile_isolated ~timeout_s ~label ~source ~budget level =
   let out_path = Filename.temp_file "reg_c86r_uplc_" ".uplc" in
   let err_path = Filename.temp_file "reg_c86r_err_" ".txt" in
   match Unix.fork () with
@@ -128,8 +135,29 @@ let compile_isolated ~label ~source ~budget level =
          with Sys_error _ -> ());
         exit 1)
   | pid ->
-      let _, status = Unix.waitpid [] pid in
-      (match status with
+      let deadline = Unix.gettimeofday () +. float_of_int timeout_s in
+      let rec reap () =
+        match Unix.waitpid [ Unix.WNOHANG ] pid with
+        | 0, _ ->
+            if Unix.gettimeofday () >= deadline then (
+              (try Unix.kill pid Sys.sigkill with Unix.Unix_error _ -> ());
+              ignore (Unix.waitpid [] pid);
+              (try Sys.remove out_path with Sys_error _ -> ());
+              (try Sys.remove err_path with Sys_error _ -> ());
+              assert_failure
+                (Printf.sprintf
+                   "%s (%s, budget %s): compile exceeded %ds bound"
+                   label (Opt.to_string level)
+                   (match budget with
+                   | None -> "default"
+                   | Some n -> string_of_int n)
+                   timeout_s))
+            else (
+              Unix.sleepf 0.5;
+              reap ())
+        | _, status -> status
+      in
+      (match reap () with
       | Unix.WEXITED 0 -> ()
       | _ ->
           let msg =
@@ -216,11 +244,11 @@ let check_value ~label ~source ~expected =
 
 (** Assert the evaluated value at the default budget and at call
     budget 0 (shared PERFORM path), each at O3 and O1. *)
-let check_value_budgets ~label ~source ~expected =
+let check_value_budgets ~timeout_s ~label ~source ~expected =
   require_pluc ();
   List.iter
     (fun (level, budget) ->
-      let uplc = compile_isolated ~label ~source ~budget level in
+      let uplc = compile_isolated ~timeout_s ~label ~source ~budget level in
       let status, out = eval_uplc uplc spending_arg in
       assert_bool (label ^ ": pluc exit (budget)") (status = 0);
       let first =
@@ -850,7 +878,7 @@ let if_rounded _ =
 (* Oracle: ROUNDED in a VARYING loop: after I runs 1..2, I = 3 and
    N = 4; return N * 10 + I = 43. Loop-carried at both budgets. *)
 let loop_varying_rounded _ =
-  check_value_budgets ~label:"loop-varying-rounded"
+  check_value_budgets ~timeout_s:600 ~label:"loop-varying-rounded"
     ~source:
       (prog
          "       01 WS-N PIC 9 VALUE 0.\n\
@@ -865,7 +893,7 @@ let loop_varying_rounded _ =
 (* Oracle: ROUNDED in an UNTIL loop with a V accumulator: M (9V9) is 0;
    twice ADD 1 (1.00) then loop ends; M = 20 (2.0); I = 2. *)
 let loop_until_add _ =
-  check_value_budgets ~label:"loop-until-add"
+  check_value_budgets ~timeout_s:600 ~label:"loop-until-add"
     ~source:
       (prog
          "       01 WS-M PIC 9V9 VALUE 0.\n\
@@ -880,7 +908,7 @@ let loop_until_add _ =
 (* Oracle: ROUNDED in a TIMES loop: 3 times COMPUTE N ROUNDED = 5/2
    (2.5 -> 3); N = 3. *)
 let loop_times_rounded _ =
-  check_value_budgets ~label:"loop-times-rounded"
+  check_value_budgets ~timeout_s:600 ~label:"loop-times-rounded"
     ~source:
       (prog ws_n
          "       MAIN.\n\
@@ -891,7 +919,7 @@ let loop_times_rounded _ =
 (* Oracle: ROUNDED in a performed paragraph (pasted and shared paths):
    PERFORM P stores 4 via the paragraph. *)
 let para_rounded _ =
-  check_value_budgets ~label:"para-rounded"
+  check_value_budgets ~timeout_s:600 ~label:"para-rounded"
     ~source:
       (prog ws_n
          "       MAIN.\n\
@@ -904,7 +932,7 @@ let para_rounded _ =
 (* Oracle: ROUNDED with ON SIZE ERROR in a performed paragraph with a
    loop: each pass fits (7/2 -> 4); F counts NOT-takes; N = 4, F = 2. *)
 let para_loop_size_rounded _ =
-  check_value_budgets ~label:"para-loop-size-rounded"
+  check_value_budgets ~timeout_s:600 ~label:"para-loop-size-rounded"
     ~source:
       (prog
          "       01 WS-N PIC 9 VALUE 0.\n\
@@ -923,7 +951,7 @@ let para_loop_size_rounded _ =
    1 to N while N < 3; at the deepest call (N = 3) M rounds
    N / 2 = 3/2 = 1.5 -> 2; N = 3, M = 2; return 32. *)
 let recursive_rounded _ =
-  check_value_budgets ~label:"recursive-rounded"
+  check_value_budgets ~timeout_s:600 ~label:"recursive-rounded"
     ~source:
       (prog
          "       01 WS-N PIC 9 VALUE 0.\n\
@@ -983,8 +1011,9 @@ let rounded_field_decl_is_refused _ =
     ~needle:"reserved word"
 
 (** Paragraph pasted sizes via [CABOL_DEBUG_PERFORM_SIZES=1] in a
-    forked child (mirrors reg_CBL86). *)
-let paragraph_sizes ~label ~source =
+    forked child (mirrors reg_CBL86), reaped with the same compile
+    bound as [compile_isolated]. *)
+let paragraph_sizes ~timeout_s ~label ~source =
   let err_path = Filename.temp_file "reg_c86r_sizes_" ".txt" in
   (match Unix.fork () with
   | 0 -> (
@@ -1005,8 +1034,22 @@ let paragraph_sizes ~label ~source =
          with Sys_error _ -> ());
         exit 1)
   | pid ->
-      let _, status = Unix.waitpid [] pid in
-      (match status with
+      let deadline = Unix.gettimeofday () +. float_of_int timeout_s in
+      let rec reap () =
+        match Unix.waitpid [ Unix.WNOHANG ] pid with
+        | 0, _ ->
+            if Unix.gettimeofday () >= deadline then (
+              (try Unix.kill pid Sys.sigkill with Unix.Unix_error _ -> ());
+              ignore (Unix.waitpid [] pid);
+              assert_failure
+                (Printf.sprintf "%s: sizes probe exceeded %ds bound" label
+                   timeout_s))
+            else (
+              Unix.sleepf 0.5;
+              reap ())
+        | _, status -> status
+      in
+      (match reap () with
       | Unix.WEXITED 0 -> ()
       | _ -> assert_failure (label ^ ": sizes probe compile failed")));
   let text = read_file err_path in
@@ -1015,8 +1058,8 @@ let paragraph_sizes ~label ~source =
 
 (** Assert the named paragraph's pasted size exceeds the default
     shared-function budget (7000 nodes). *)
-let assert_shared_at_default ~label ~source ~para =
-  let text = paragraph_sizes ~label ~source in
+let assert_shared_at_default ~timeout_s ~label ~source ~para =
+  let text = paragraph_sizes ~timeout_s ~label ~source in
   let pasted =
     let lines = String.split_on_char '\n' text in
     let prefix = Printf.sprintf "cabol-perform-size para=%s " para in
@@ -1046,13 +1089,16 @@ let assert_shared_at_default ~label ~source ~para =
         (n > 7000)
 
 (* Oracle: ROUNDED in an over-budget paragraph (shared path at the
-   default budget): 1000 ones + 7/2 = 1003.5 rounds to 1004.
-   The paragraph is asserted shared (1000 exact-chain addends are
-   ~12000 pasted nodes, over the 7000-node sharing budget; 1500
-   addends blew the O3 freshening pass past 5GB — see lane report). *)
+   default budget): 2000 ones + 7/2 = 2003.5 rounds to 2004.
+   The paragraph is asserted shared (2000 exact-chain addends are
+   ~8200 pasted nodes, over the 7000-node sharing budget). The
+   denominator-one fast path keeps this near classic compile cost
+   (~2x the identical chain without ROUNDED at O3); every compile in
+   this cell carries a 1500s bound (an unbounded run of the old shape
+   spun 30+ min in textual codegen — see lane report). *)
 let para_overbudget_source =
   let buf = Buffer.create 16384 in
-  for i = 1 to 1000 do
+  for i = 1 to 2000 do
     if i > 1 then Buffer.add_string buf " + ";
     Buffer.add_string buf "1"
   done;
@@ -1068,10 +1114,10 @@ let para_overbudget_source =
        (Buffer.contents buf))
 
 let para_overbudget_rounded _ =
-  assert_shared_at_default ~label:"para-overbudget-rounded"
+  assert_shared_at_default ~timeout_s:1500 ~label:"para-overbudget-rounded"
     ~source:para_overbudget_source ~para:"P";
-  check_value_budgets ~label:"para-overbudget-rounded"
-    ~source:para_overbudget_source ~expected:(int_result "1004")
+  check_value_budgets ~timeout_s:1500 ~label:"para-overbudget-rounded"
+    ~source:para_overbudget_source ~expected:(int_result "2004")
 
 let suite =
   "reg-CBL86-rounded"
