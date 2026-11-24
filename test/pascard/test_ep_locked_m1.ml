@@ -289,6 +289,60 @@ let test_m1_reject_malformed_context_shapes _test_ctxt =
     (Ctx.with_lower_bound (Ctx.bstr "junk") base)
 
 (* ------------------------------------------------------------------ *)
+(* Vault-cell equivalents (retired test_recovery_vault battery).      *)
+(* ------------------------------------------------------------------ *)
+
+(* Lane 88 r26 (FAM-1 rule 4, deleted test_recovery_vault.ml cells):
+   the retired host-eval vault battery varied one TxInfo shape each;
+   the same mutants through the locked artifacts give the same verdicts
+   (pinned-pluc probe T/l88-pascard/r26/b2/vault_probe.py, default and
+   -O1 agree):
+   - "duplicate signer" accepts (v1:364);
+   - a wrong validity-range constructor tag rejects on a program that
+     reads validity (v1:299);
+   - malformed validity/outputs are ignored by a program that never
+     reads them (cancel laziness, v1:384-395) and reject on one that
+     does (claim strictness). The malformed-signer-element cell is
+   already pinned above ("non-bytes signatory after match"). *)
+let locked_signer_only =
+  {|program LockedSignerOnly;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  beneficiary: PaymentKeyHash = PaymentKeyHash('62626262626262626262626262626262626262626262626262626262');
+var
+  SpendScript: PlutusV3.SpendingScript;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, beneficiary));
+  accept
+end.
+|}
+
+let test_m1_vault_cell_equivalents _test_ctxt =
+  let artifact = Lazy.force fixture_artifact_lazy in
+  let base = Ctx.spending_data () in
+  accept artifact "duplicate signer accepts"
+    (Ctx.spending_data ~signatories:[ Ctx.ben28; Ctx.ben28 ] ());
+  (match Ctx.txinfo_field Pv3.TxInfo.valid_range base with
+  | U.Constr (_, fields) ->
+      reject artifact "validity-range tag 1 rejects"
+        (Ctx.with_validity_range (U.Constr (Z.one, fields)) base)
+  | _ -> assert_failure "validity range is not a Constr");
+  let signer_only =
+    compile_artifact_or_fail ~label:"signer-only" locked_signer_only
+  in
+  accept signer_only "unread malformed validity ignored"
+    (Ctx.with_validity_range (Ctx.bstr "malformed-validity") base);
+  accept signer_only "unread malformed outputs ignored"
+    (Ctx.with_txinfo_field Pv3.TxInfo.outputs (Ctx.bstr "malformed-outputs")
+       base);
+  reject artifact "read malformed validity rejects"
+    (Ctx.with_validity_range (Ctx.bstr "malformed-validity") base)
+
+(* ------------------------------------------------------------------ *)
 (* Parity with the two older artifacts on well-formed contexts.       *)
 (* ------------------------------------------------------------------ *)
 
@@ -492,6 +546,8 @@ let () =
            >:: test_m1_parity_with_older_artifacts;
            "documented malformed diffs"
            >:: test_m1_documented_malformed_diffs;
+           "vault-cell equivalents"
+           >:: test_m1_vault_cell_equivalents;
            "closure tag is a bool"
            >:: test_m1_closure_tag_is_bool;
          ])

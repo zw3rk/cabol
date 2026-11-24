@@ -148,6 +148,12 @@ observed. No new codes are introduced.
   `Native_report` native measurement — `Error "native artifact
   retired"`. The `v2_teaching` example client
   (`examples/pascard/v2_teaching_validity_datum_client.ml`) — deleted.
+- **Pass-2 threshold bound-0 vacuity (lane 88 r26, review r23 B3):**
+  `CountUniqueAtLeast(…, 0, …)` compiled on the older route is refused
+  (E009); on the locked surface it compiles and is vacuously true.
+  No tracked source needs a zero bound; the old refusal cell goes with
+  the deleted route (no locked twin — a vacuous-true pin would enshrine
+  a no-op check). Recorded here as the standing semantic difference.
 
 ## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
 
