@@ -743,13 +743,13 @@ Measure: fidelity on source-shaped data — FAITHFUL/PARTIAL: accept and reject 
 | class | units | share | what it means |
 | --- | ---: | ---: | --- |
 | FAITHFUL | 4 | 2.6% | accept AND reject rows match on source-shaped data, default and -O1 |
-| PARTIAL | 10 | 6.5% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
-| RECORDED-GAP | 141 | 91.0% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
+| PARTIAL | 8 | 5.2% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
+| RECORDED-GAP | 143 | 92.3% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
 | total | 155 | 100.0% | |
 
 FAITHFUL (4): CU-033, CU-232, CU-233, CU-236
-PARTIAL (10): CU-021, CU-022, CU-041, CU-057, CU-089, CU-112, CU-127, CU-136, CU-148, CU-154
-RECORDED-GAP (141): see the ledger for the per-unit record
+PARTIAL (8): CU-021, CU-022, CU-041, CU-057, CU-089, CU-112, CU-148, CU-154
+RECORDED-GAP (143): see the ledger for the per-unit record
 
 - **Ledger moves:** B1 — CU-106 PARTIAL -> RECORDED-GAP (same-key TearDown: the retired both-signed form wrong-accepted same-key teardowns the source rejects; no key inequality on surface; located [PASC-EP-E008] KeysDiffer refusal, no artifact; r30-batteries/CU-106.json + cu106_samekey.r30.log). B2 — CU-231/235 FAITHFUL -> RECORDED-GAP (bare key-hash wire shape; surface decodes Constr-0 only, scalar bind E005; retired forms rejected every source-shaped datum and accepted Constr-0 datums the source rejects; DatumIsBareKeyHash refusals; r30-batteries/CU-231.json, CU-235.json + cu231_235_bare.r30.log) and CU-118 PARTIAL -> RECORDED-GAP (8-field SubscriptionDatum with Time/Token/Bool; retired 6-field form rejected every source-shaped datum; DatumHasEightFields refusal; r30-batteries/CU-118.json + cu118_sourcedatum.r30.log). CU-208 ledger row caught up to its r28 conversion (PARTIAL -> RECORDED-GAP, battery r28-batteries/CU-208.log). Live split 4/10/141.
 - **B3a (mechanical):** 9 corrupted header pins + CU-012 (49-hex, pre-existing) copied from SOURCE.md; provenance blocks added to CU-150/152/153; 41 battery oracle commits fixed to SOURCE.md; PROBE markers on 10 prefails; r27 CU-208 battery superseded; fetched_blob_sha256 recorded for every FAITHFUL/PARTIAL battery (r30 fetch verification: 9/9 + 11/11 keepers, sha256 == SOURCE.md in all cases; the r27 CU-057 404 does not reproduce); 48 stale accept/fail-open sentences reworded to marked retired form; all re-pins applied.
