@@ -10,6 +10,18 @@
 / date: 2026-09-30
 / lane: w7-cu-0163-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, batch-06): the Withdraw settlement path below is
+/ guard-free on the source's the contractAmount >= goal leg (Crowdfund.hs:259-260); the locked surface has no pair-list projection or reduction, so
+/ the pre-gap form ACCEPTED source-shaped a beneficiary-signed spend at/after the deadline with the pot below goal the source REJECTS
+/ (value-proven: r31 battery CU-163.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-163.prefail (gap proof vs the pre-gap form) and CU-163.json
+/ (refusal, CLAIM-VERIFIED).
+
 
 / Plinth-Plutarch comparison -- crowdfund (the Plutarch side of the
 / pair, src/Crowdfund/Contracts/Crowdfund.hs, the module's only
@@ -165,6 +177,8 @@ crowdfundLogic:{[tx;datum]
   / Crowdfund.hs:259-260 -- contractAmount >= goal -- has no
   / locked-surface form: the wallets-ledger sum has no sanctioned
   / pair projection or reduction view (recorded gap).
+  require["contractAmount (wallets-ledger sum) meets the goal (recorded gap: no pair projection)";
+    ContractAmountMeetsGoal[tx;datum]];
   1b
  };
 

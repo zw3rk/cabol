@@ -10,6 +10,18 @@
 / date: 2026-09-24
 / lane: w2-cu-012-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, batch-06): the Withdraw settlement path below is
+/ guard-free on the source's the recipient-payout, token-burn and continuing-datum legs (Crowdfunding.scala :461-505, :652-672); the locked surface has no output or value traversal, so
+/ the pre-gap form ACCEPTED source-shaped an expired, recipient-signed settlement with totalSum >= goal the source REJECTS
+/ (value-proven: r31 battery CU-012.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-012.prefail (gap proof vs the pre-gap form) and CU-012.json
+/ (refusal, CLAIM-VERIFIED).
+
 
 / Goal-based crowdfunding (Cardano Foundation Scalus template, object
 / CrowdfundingValidator carrying the spend and mint handlers plus the
@@ -127,6 +139,8 @@ crowdfundLogic:{[tx;datum]
   require["Goal must be reached for withdrawal";(datum`totalSum)>=datum`goal];
   / Withdraw conjunct 3 (:455-458): the recipient signs.
   require["Recipient must sign withdrawal";(datum`recipient) in tx`signatories];
+  require["Withdraw settles the recipient payout, burns the donation tokens and continues the campaign datum (recorded gap: no output/value traversal)";
+    RecipientPayoutCoversWithdrawTotal[tx;datum]];
   1b
  };
 

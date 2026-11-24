@@ -96,3 +96,8 @@ Lane uncertainties for the reviewer: purpose token spelled 'spending/minting' pe
 
 Lane uncertainties for the reviewer: 1) require Datum.totalSum >= Datum.goal: >= is the one evidenced comparison (FC03:6, PAS-15(11)) but no register example compares two datum fields; disclosed in header — W2 r1 review confirmed the composition sanctioned (a6_confirmed: true), line kept. 2) isEntirelyAfter->StartsAfter follows CU-006's mapping of the same Scalus helper plus PAS-16's strict-family reasoning (whole range after t iff effective lower bound > t), but PAS-16's pinned citations name vodka/opshin helpers, not Scalus — reviewer may want Scalus semantics re-grounded. 3) Shell 2 (PAS-17) chosen to match siblings CU-011/CU-008; the ask pinned no shell. 4) Parse gate (dune exec pascard -- parse) not run — forbidden to lanes by the ask; controller verifies.
 
+
+## r31 battery record (lane 90 r31 batch-06)
+
+- Value battery CU-012.prefail (3 rows, source-shaped ScriptContext data) value-proves the recorded gap above: the pre-gap form ACCEPTED an expired, recipient-signed settlement with totalSum >= goal the source REJECTS. r31-batteries/CU-012.prefail.log ends CLAIM-NOT-VERIFIED (default and -O1).
+- Converted form: CU-012-cardano-foundation-template-crowdfund-sc.karda keeps the full translated body, adds the RECORDED GAP header block and one honest guard (RecipientPayoutCoversWithdrawTotal) whose operand is inexpressible; `karda check`/`compile` refuse located KARD-E2905, no artifact ships. r31-batteries/CU-012.json + CU-012.log (CLAIM-VERIFIED).
