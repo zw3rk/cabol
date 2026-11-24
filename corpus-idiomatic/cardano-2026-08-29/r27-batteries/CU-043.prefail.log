@@ -1,32 +1,34 @@
-battery: /tmp/CU-043.prefail.json
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-043.prefail.json
 unit: CU-043-sundaeswap-v3-contracts  corpus-row: CC-0043
-oracle: {"repo": "SundaeSwap-finance/sundae-contracts", "commit": "be33466b7dbe0f8e6c0e0f46ff23737897897f45835", "path": "validators/pool.ak", "note": "fetch at pinned commit returns 404 this round; oracle derived from the SOURCE.md pin plus LIMITATIONS.md pascard-section line quotes (scooper leg pool.ak:243-255, market-open fence :261, manage leg :305-333)"}
+oracle: {"repo": "SundaeSwap-finance/sundae-contracts", "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835", "path": "validators/pool.ak", "note": "fetch at pinned commit returns 404 this round; oracle derived from the SOURCE.md pin plus LIMITATIONS.md pascard-section line quotes (scooper leg pool.ak:243-255, market-open fence :261, manage leg :305-333)"}
 claim: FAITHFUL
-cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+cli: _build/install/default/bin/pascard
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: SundaeswapV3Contracts
-check exit=0
-  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-043.head.pascard
-compile default exit=0
-  stamp=[RESIDUAL-SC] ok
-  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x29 (post-opt x26, pre-opt x3); rerun with --verbose for the full list
-compile -O1 exit=0
-  stamp=[RESIDUAL-SC] ok
-  CPS optimizations: 9 substitutions
-  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-row accept-authorized-scoop                    expect=accept default=reject o1=reject MISMATCH
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard:74:15: error: [PASC-EP-E008] unknown predicate 'AuthorizedScooperPresent': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard:74:15: error: [PASC-EP-E008] unknown predicate 'AuthorizedScooperPresent': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard:74:15: error: [PASC-EP-E008] unknown predicate 'AuthorizedScooperPresent': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+row accept-authorized-scoop                    expect=accept default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR MISMATCH
   why: source accepts: authorized, correctly priced post-market-open PoolScoop with well-formed remainder (pool.ak:243-255 scooper leg, :261 fence; market_open=1000 t=2000)
-  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-043.prefail/prog-default.uplc:36:110: Evaluation error: Encountered error term
-  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-043.prefail/prog-o1.uplc:432:220: Evaluation error: Encountered error term
-row reject-pre-market-open                     expect=reject default=reject o1=reject OK
+  default exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-default.uplc': No such file or directory
+  o1 exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-o1.uplc': No such file or directory
+row reject-pre-market-open                     expect=reject default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR MISMATCH
   why: source rejects: interval.is_entirely_after fails before market_open (pool.ak:261; market_open=1000 t=500)
-row reject-bad-redeemer-tag                    expect=reject default=reject o1=reject OK
+  default exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-default.uplc': No such file or directory
+  o1 exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-o1.uplc': No such file or directory
+row reject-bad-redeemer-tag                    expect=reject default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR MISMATCH
   why: source rejects: no PoolRedeemer arm matches tag 5 (pool.ak:558-560 else fail)
+  default exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-default.uplc': No such file or directory
+  o1 exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-o1.uplc': No such file or directory
 rows_tested=3 accepts_matched=-1 rejects_matched=-1
 
 RESULT: CLAIM-NOT-VERIFIED
-  - row accept-authorized-scoop mismatch (default=reject o1=reject)
+  - compile failed (default=1 o1=1)
+  - row accept-authorized-scoop mismatch (default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR)
+  - row reject-pre-market-open mismatch (default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR)
+  - row reject-bad-redeemer-tag mismatch (default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR)

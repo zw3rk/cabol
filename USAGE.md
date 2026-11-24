@@ -252,8 +252,9 @@ warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2 (post-opt x1, pre-opt x1);
 stamp=[RESIDUAL-SC] ok
 ```
 
-R2 and purposeful scripts get no warning: PasCard `params`-without-cast
-(R2 envelope checks), entry-cast programs, and every refused shape
+R2 bare (`params` without cast) DOES warn: it carries one located
+`[PASC-W001]` on every `compile` (all `-O` levels) and `check`, exit
+stays 0 (since r28). Entry-cast programs and every refused shape
 (`reject`-alone, multi-statement or empty bodies, `vars`, `plutus v2`,
 retired surfaces) carry no `[PASC-W001]`.
 

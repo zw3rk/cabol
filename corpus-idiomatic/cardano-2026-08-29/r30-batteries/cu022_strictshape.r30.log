@@ -1,0 +1,19 @@
+lane 88 r30 CU-022 strict-shape probes (B3b): decided behaviour, artifact side
+artifact: CU-022-cardano-foundation-template-htlc-scalus (unchanged in r30 except header/LIMITATIONS prose)
+source: cardano-foundation/cardano-templates@cbc86fc5d5a25daece94666a9e6f1c48368c1c72 htlc/fullstack/scalus/HtlcValidator.scala
+oracle sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049 (r30/fetch/ORIGINALS.md, fetched == SOURCE.md)
+datum: 4-field Constr 0 [B com, B rec, B image, I timeout] (IN SHAPE) vs 5-field Constr 0 [..., I 0] (OFF SHAPE)
+redeemer: Timeout Constr 0 [] (IN SHAPE) vs Constr 5 [] (OFF SHAPE); committer signs; validity from=1000 closed
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+probe script: T/l88-pascard/r30/work/cu22_strictshape.py
+
+row | artifact-default | artifact-O1
+4-field datum, Timeout | accept | accept
+5-field datum, Timeout | reject | reject
+4-field datum, Constr 5 redeemer | reject | reject
+
+source side: Constr-5 redeemer rejects on the source too (derived Action decode fails; r27 battery row reject-bad-redeemer-tag).
+The source's derived Config reader acceptance of trailing-field datums is a Scalus internal the lane does not re-run;
+hence the old 'nowhere else' wording is withdrawn (header + LIMITATIONS.md pascard section).
+
+RESULT: STRICT-SHAPE-BOUNDARY-PROVEN (off-shape datums/redeemers reject here at both levels)

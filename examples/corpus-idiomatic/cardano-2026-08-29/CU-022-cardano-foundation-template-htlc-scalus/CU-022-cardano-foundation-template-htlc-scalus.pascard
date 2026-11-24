@@ -52,14 +52,27 @@
     acceptance relation against the source: the commit arm and the time
     dimension of the reveal arm are preserved on every ledger-shaped
     bound; the reveal arm is neither weaker nor stronger on the preimage
-    (different hash family). Time/signature divergences are exactly the
-    two disclosed non-ledger corners (closed upper at timeout: artifact
+    (different hash family). Time/signature divergences are the two
+    disclosed non-ledger corners (closed upper at timeout: artifact
     one tick stricter; open lower: artifact one tick looser per LD-A3)
-    plus the degenerate timeout <= 0 corner — so each accepts
-    transactions the other rejects across the sha3/sha256 substitution
-    and those three disclosed corners, and nowhere else. The source
-    states no value,
+    plus the degenerate timeout <= 0 corner, plus the decided
+    strict-shape boundary below — so each accepts transactions the
+    other rejects across the sha3/sha256 substitution, those three
+    disclosed corners, and the strict-shape boundary, and the record
+    claims no further divergence. The source states no value,
     output, or mint constraint and none is added.
+
+    Strict-shape boundary (decided behaviour, lane 88 r30): the datum
+    decode is exact-arity Constr-0 4-field and the redeemer Case has
+    exactly the Timeout/Reveal arms — an off-shape datum (5-field
+    Constr) and an off-shape redeemer (Constr 5) reject here at default
+    and -O1 (r30 probes,
+    r30-batteries/cu022_strictshape.r30.log). Constr 5 rejects on the
+    source too (derived Action decode; r27 battery row
+    reject-bad-redeemer-tag). Whether the source's derived Config
+    reader accepts trailing-field datums is a Scalus-derivation
+    internal the lane does not re-run; the old "nowhere else" wording
+    is withdrawn and replaced by this boundary.
 
     unit-id: CU-022-cardano-foundation-template-htlc-scalus
     corpus-row: CC-0022

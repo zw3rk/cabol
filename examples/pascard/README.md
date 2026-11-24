@@ -188,8 +188,9 @@ name, layout, letter case, `(* … *)` comments, or trailing `;` after
 transaction. Every `compile` (all `-O` levels) and `check` carries one
 located warning `[PASC-W001]` on stderr — exit stays 0 and the artifact
 is unchanged (user decision 2026-11-23, ADDENDUM 13(6); registered in
-`USAGE.md` Scope). R2 (`params` without cast) and entry-cast programs
-get no warning. Real compiler output (exit 0):
+`USAGE.md` Scope). R2 bare (`params` without cast) DOES warn with one
+located `[PASC-W001]` (since r28); entry-cast programs get no warning.
+Real compiler output (exit 0):
 
 ```
 $ pascard compile always_accept.pascard -o always_accept.uplc

@@ -1,13 +1,13 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-236.json
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-236.json
 unit: CU-236-pyscc-prototype-example  corpus-row: CC-0236
-oracle: {"repo": "OpShin/pyscc", "commit": "252a1e091b03785ac0d8240fabcdf6bee802024", "path": "examples/real_sc.py", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 117a7bbd. validator(datum, redeemer, context) = any(datum.pubkeyhash == s.value ...) (real_sc.py:13-14); CancelDatum CONSTR_ID 0 one bytes field; False return is on-chain failure"}
+oracle: {"repo": "OpShin/pyscc", "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246", "path": "examples/real_sc.py", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 117a7bbd. validator(datum, redeemer, context) = any(datum.pubkeyhash == s.value ...) (real_sc.py:13-14); CancelDatum CONSTR_ID 0 one bytes field; False return is on-chain failure", "fetched_blob_sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2"}
 claim: FAITHFUL
-cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+cli: _build/install/default/bin/pascard
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: PysccPrototypeExample
 check exit=0
-  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.pascard
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.pascard
 compile default exit=0
   stamp=[RESIDUAL-SC] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list

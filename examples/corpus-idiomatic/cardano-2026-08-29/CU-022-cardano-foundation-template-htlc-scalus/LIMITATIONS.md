@@ -69,6 +69,13 @@ the ledger-shaped subset (9/9 match), and the r28 corner probes
 non-ledger corners. (The r26 b2 battery's source model was wrong — it
 modelled the source as normalizing closure; the source reads both bounds
 raw, Contexts.scala:138-143. The r28 probes use the corrected model.)
+- Strict-shape boundary (decided behaviour, lane 88 r30): the datum
+decode is exact-arity Constr-0 4-field and the redeemer Case has exactly
+the Timeout/Reveal arms; off-shape datums/redeemers reject here at both
+levels (r30 probes, r30-batteries/cu022_strictshape.r30.log). The old
+"nowhere else" net-relation wording is withdrawn (header): the source's
+derived-reader acceptance of off-arity datums is a Scalus internal the
+lane does not re-run.
 
 - Claim-arm upper time fence enforced: source requires the exclusive validity upper bound at or before timeout (validTo <= config.timeout, "validTo is exclusive", HtlcValidator.scala:62-64); rendered as EndsBefore over the transaction, purpose-gated by the Spending cast (ADDENDUM 8(1)). Fence grain (lane 88 r28 correction of the r26 "tick-exact on every finite tick" sentence, which was false on two non-ledger bound classes): the source reads both bounds RAW and ignores closure, while the locked surface reads effective endpoints (LD-A3) — the same disclosure the cabol, adabasic, cardalog and karda sections of this file carry. On ledger-shaped bounds (closed lower, open upper) the fences agree on every tick; on a CLOSED upper exactly at timeout the artifact is one tick stricter (source accepts 1000 <= 1000, EndsBefore rejects); on the commit arm, an OPEN lower one tick before the timeout is one tick looser (source rejects 1000 <= 999, the artifact reads effective 999+1 and accepts). Both corners are value-proven in the r28 corner probes (default and -O1 agree); the r22 fail-open (late reveal accepted) stays closed.
 - Source's finite-upper requirement (validRange.to.finiteOrFail(ValidRangeMustBeBound)) enforced by the same fence: an unbounded-upper tx fails closed on the locked leg (infinite-upper rule) exactly where the source rejects — battery row agrees at default and -O1.

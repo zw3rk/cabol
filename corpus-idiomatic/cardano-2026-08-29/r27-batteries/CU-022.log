@@ -1,8 +1,8 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-022.json
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-022.json
 unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "note": "fetched at pinned commit 2026-11-24; spend(): Timeout arm 56-60, Reveal arm 61-65"}
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "note": "fetched at pinned commit 2026-11-24; spend(): Timeout arm 56-60, Reveal arm 61-65", "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"}
 claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+cli: _build/install/default/bin/pascard
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoFoundationTemplateHtlcScalus
