@@ -68,6 +68,32 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
 - Net acceptance: the checker refuses the module, so the artifact admits nothing on-chain; the source defines no endpoint of its own.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends
+  carrying a mismatched parameter and spends with an undecodable redeemer,
+  both rejected by a consumer built on wrapper (parameter-validation.ak:186
+  and the typed parameter decode) — value-proven by r27 battery
+  CU-086.prefail (reject rows mismatch at -O1: artifact accepts, consumer
+  rejects).
+- Every leg is inexpressible: the wrapper needs blake2b_224 (PAS-13 names
+  blake2b a gap; only Context.Redeemer.Sha256 is evidenced), ByteArray
+  concat and integer_to_bytearray with no byte-builtins (PAS-15(11)), and
+  higher-order serializer/validator callbacks with generic type parameters
+  (PAS-15(7), PAS-04); the generic ParameterizedRedeemer/Parameter records
+  are not declarable (PAS-04). The apply family (:73-177) is off-chain
+  codegen and is not translated.
+- Honest guard: require(ParamBlake2bMatches(ctx.TxInfo, ctx.Redeemer))
+  spells the wrapper's gate — expect blake2b_224(parameter_serialiser
+  (param)) == hashed_parameter (parameter-validation.ak:179-194).
+  ParamBlake2bMatches has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (the redeemer stands in as the shape
+  placeholder for the generic parameter; no hash is fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spending validator built on these helpers. The
+  recorded cost is the authorization-hygiene check's liveness. Review sets
+  the posture (PAS-19).
 
 - Whole policy inexpressible: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.
 - apply_param/_prehashed_param/_2/_3 (:73-168) untranslated: function declarations (PAS-15(7)), ByteArray concat and integer_to_bytearray (no byte-builtin evidence; PAS-15(11)), and blake2b_224 (PAS-13) have no locked-surface form.

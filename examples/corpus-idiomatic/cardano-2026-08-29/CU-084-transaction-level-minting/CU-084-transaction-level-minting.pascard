@@ -49,6 +49,16 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-084-transaction-level-minting
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    mint-coupling gate (validate_mint_minimal: a non-zero amount of the
+    policy's asset is minted/burnt, tx-level-minter.ak:54-56; the full
+    validate_mint adds the Mint-purpose redeemer pair and callback
+    :27-45). No mint-field accessor is evidenced and invented accessors
+    are barred (PAS-11); the mint-adjacent MintsExactlyOne form would
+    overconstrain the source (any non-zero mint or burn passes). parse
+    stays exit 0, check/compile refuse located PASC-EP-E008, no artifact
+    ships; batteries CU-084.prefail (fail-open proof, consumer-level) and
+    CU-084 (refusal).
 *)
 program TransactionLevelMinting;
 uses PlutusV3;
@@ -61,6 +71,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(OwnPolicyMintPresent(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

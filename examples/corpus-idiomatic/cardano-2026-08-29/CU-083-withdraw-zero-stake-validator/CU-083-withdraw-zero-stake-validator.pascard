@@ -85,6 +85,15 @@ Family CU-083 withdraw-zero stake validator: Anastasia-Labs Aiken design
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    withdrawal-delegation gate (validate_withdraw_minimal: the withdrawals
+    entry at withdrawal_index carries Script(withdraw_script_hash),
+    stake-validator.ak:69-77; the fuller helpers add the Withdraw-purpose
+    redeemer pair :44-64 and the callback :27-39). No accessor exposes the
+    transaction's redeemer map or withdrawals list, and invented accessors
+    are barred (PAS-11). parse stays exit 0, check/compile refuse located
+    PASC-EP-E008, no artifact ships; batteries CU-083.prefail (fail-open
+    proof, consumer-level) and CU-083 (refusal).
 *)
 program WithdrawZeroStakeValidator;
 uses PlutusV3;
@@ -97,6 +106,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(WithdrawDelegationPresent(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

@@ -23,6 +23,32 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling makeup-wave promotion (2026-09-30 rulings); the license token records the ask's value MIT exactly, not re-derived. Two wire encodings could not be pinned in-repo: (1) the ScriptPurpose Withdraw constructor tag — plutus_v3.ml pins ScriptInfo tags only, and the snapshot's only vendored cardano stdlibs are a pre-V3 vintage with a divergent ScriptPurpose (Mint/Spend/Withdraw/Publish), so the purpose-key leg is a recorded gap, never a guessed tag; (2) the withdrawals map key wrapper — rendered as the source's bare Credential; if the served V3 key is StakingCredential-wrapped the check never fires (fail-closed direction). The other three artifacts in the unit directory (.abas/.clog/.karda/.pascard, timestamps 10:10-10:20) are sibling language lanes' work, not mine; I wrote only the .cabol. Per the ask, no parse/build was run — the controller verifies.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends
+  with no withdrawals map and spends whose withdrawals entry carries a key
+  credential, both rejected by a consumer built on validate_withdraw_minimal
+  (stake-validator.ak:74, :76) — value-proven by r27 battery CU-083.prefail
+  (reject rows mismatch at -O1: artifact accepts, consumer rejects).
+- Every leg is inexpressible: positional redeemer/withdrawals lookups
+  behind expect Some need collection access and Option partial lookups
+  (PAS-15(6)/(8)); ScriptPurpose construction/equality and
+  credential equality have no form (only >= is evidenced, PAS-15(11));
+  the generic Pairs parameters and higher-order callbacks are
+  undeclarable (PAS-15(9)/(7)); no accessor exposes the redeemer map or
+  withdrawals list (PAS-11 bars invented accessors).
+- Honest guard: require(WithdrawDelegationPresent(ctx.TxInfo,
+  ctx.Redeemer)) spells the minimal helper's gate — the withdrawals entry
+  at withdrawal_index carries Script(withdraw_script_hash)
+  (stake-validator.ak:69-77). WithdrawDelegationPresent has no surface
+  predicate, so check/compile refuse located [PASC-EP-E008] naming it
+  (withdraw_script_hash is a parameter of every export and none is
+  fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spending validator built on these helpers. The
+  recorded cost is the delegation check's liveness. Review sets the
+  posture (PAS-19).
 
 - Library module with no validator entry: rendered as one entry program shell; this surface has no library/module form (PAS-15(1)) — subject choice disclosed in header.
 - validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only.

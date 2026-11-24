@@ -135,6 +135,12 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-063-zklogin-aiken
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the vacuous nobody-key fail-closed
+    leg with the honest Groth16 proof gate (zk_login.ak:33, zk_verify_or_fail
+    :43-84 over public inputs [eph_pk_high, eph_pk_low, zk_login_id,
+    max_epoch]); no zk/SNARK primitive exists on the surface. parse stays
+    exit 0, check/compile refuse located PASC-EP-E008, no artifact ships;
+    batteries CU-063.prefail (vacuity proof) and CU-063 (refusal).
 *)
 program ZkLoginAiken;
 uses PlutusV3;
@@ -164,6 +170,6 @@ begin
     SpendScript.Datum as ZkLoginDatum;
 
   require(SignedBy(ctx.TxInfo, D.ephemeralKeyHash));
-  require(SignedBy(ctx.TxInfo, nobody));
+  require(GrothProofValid(ctx.TxInfo, D.maxEpoch, ctx.Redeemer));
   accept
 end.

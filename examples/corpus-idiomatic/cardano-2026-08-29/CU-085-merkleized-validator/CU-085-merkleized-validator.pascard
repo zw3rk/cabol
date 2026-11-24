@@ -86,6 +86,16 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-085-merkleized-validator
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    delegation-result gate (computation_withdrawal_wrapper: the claimed
+    result equals the computed result, merkelized-validator.ak:104-111;
+    the consumer side adds the Withdraw-purpose redeemer-table lookup
+    :53-77 and the input-identity/equality checks :73, :98). No accessor
+    exposes the redeemer table or withdrawals list, purpose construction
+    and equality have no form, and invented accessors are barred
+    (PAS-11). parse stays exit 0, check/compile refuse located
+    PASC-EP-E008, no artifact ships; batteries CU-085.prefail (fail-open
+    proof, consumer-level) and CU-085 (refusal).
 *)
 program MerkleizedValidator;
 uses PlutusV3;
@@ -98,6 +108,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(DelegatedResultMatches(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

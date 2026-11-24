@@ -18,6 +18,30 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the work order gives it; the ask flags W7 rows as user-ruling promotions with possibly empty/copyleft corpus license records — recorded verbatim, disclosed here, not independently verified against the corpus. The parse/compile route was NOT run (lane law forbids builds; controller verifies) — locked-surface forms are expected to be route-rejected per the style guide A6 caveat. Probe arg shapes/semantics (first-match, fail-closed, empty-literal-lovelace) were read from src/cps/transform.ml:2645-3470 and 3609-3649, not executed. Conventions absorbed from accepted precedents read this session (CU-007, CU-020, CU-061, CU-084, CU-087, CU-088, CU-152, CU-159, CU-225). Reviewer token stays queued; senior review pending (never self-accept).
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN: it accepted a drained bank (no bank
+  script output) and an empty transaction, both rejected by the source's
+  expects (bank.ak:36, :30-34) — value-proven by r27 battery CU-081.prefail
+  (reject rows mismatch at -O1: artifact accepts, source rejects).
+- The whole policy is inexpressible: no reference-input access,
+  token-quantity predicate, or output scanning/counting (PAS-15(6)/(8)/(12);
+  PAS-12 bars manual output scans); lovelace arithmetic and balance sums
+  have no operator (only >= is evidenced, PAS-15(11)); the mint
+  name/quantity checks have no accessor (PAS-11; Context.Tx.MintsExactlyOne
+  deliberately not reused — it would also reject the source-legal deposit,
+  withdraw and transfer flows that mint nothing).
+- Honest guard: require(BankFundsConserved(ctx.TxInfo, ctx.Redeemer))
+  spells the conservation core every flow demands (transfer
+  fund_difference == 0 with conserved balances :72-110, deposit/withdraw
+  balance update :111-133, open-account regime :134-153, global
+  balance >= 0 :158-161). BankFundsConserved has no surface predicate, so
+  check/compile refuse located [PASC-EP-E008] naming it (the redeemer is
+  Void in the source and stands in as the shape placeholder only; no
+  account token name or policy is fabricated, A7).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the bank flow's liveness. Review sets the
+  posture (PAS-19).
 
 - Bare-accept body fails OPEN where the source rejects every accounting violation; artifact guard strictly weaker, acceptance set strictly contains the source-accepted spending set (PAS-19 net relation; recorded deviation, not a silence)
 - get_config_datum reference-input scan for the CONFIG token + ConfigDatum decode (utils.ak:12-26) unexpressible: no reference-input access or token-quantity predicate (PAS-15(6)/(8)/(12)); account_script_credential therefore unnameable

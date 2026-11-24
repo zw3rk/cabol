@@ -23,6 +23,30 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Subject choice (minting entry) follows CU-092's dual-purpose rule and the CBL-28 ladder: a spending render would fail closed in all four arms (party-token names are runtime CIP-68 prefix swaps with no bytestring drop/concat; no reference-input value probe; no list traversal), while the minting render decides TerminateSubscription exactly — but the same-repo sibling CU-061 chose the spending entry, so a reviewer may weigh the choice differently; the drop is disclosed in the banner, not silent. CURRENT-POLICY-ID as a (policy,name) probe operand, PIC X(12) VALUE "subscription" as a probe operand, and multi-line COMPUTE/WHEN-binds are compositions of attested forms not verbatim in a single prior artifact (flagged for review). No parse/compile was run (forbidden; controller verifies) — surface conformance was checked statically only.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22 four-arm
+  fail-closed body was vacuous: it rejected every source-shaped spend,
+  including the source-accepted Extend and MerchantWithdraw flows the
+  r27 battery CU-062.prefail names (value-proven on source-shaped data at
+  default and -O1).
+- All four spend branches (Extend/MerchantWithdraw/Unsubscribe/
+  SubscriberWithdraw, payment-multi-validator.ak:48-144) turn on
+  reference-token possession (subscriber user token, service-owner token,
+  payment token, service token quantity == 1) plus index-addressed
+  input/output continuation checks — no token-membership predicate exists
+  (PAS-15(12)), no index-addressed access (PAS-15(6)/(8)), no
+  value-composition folds (PAS-15(11)/(12)).
+- Honest guard: require(SubscriptionTokensHeld(ctx.TxInfo, ctx.Redeemer))
+  spells the shared token-possession core every spend branch demands
+  (validation.ak). SubscriptionTokensHeld has no surface predicate, so
+  check/compile refuse located [PASC-EP-E008] naming it (the redeemer
+  stands in as the shape placeholder — it carries the source's
+  input/output indices; no key is fabricated, PAS-21(3)).
+- The Unsubscribe StartsAtOrAfter fence stays unrendered with the refusal
+  (it authenticates nothing alone — recorded decision, unchanged).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the subscription lifecycle's liveness.
+  Review sets the posture (PAS-19).
 
 - Subject: spend arm rendered only; mint arm (InitSubscripton validation.ak:96-211, TerminateSubscription :214-220) unmapped — one file is one single-purpose program (PAS-01/PAS-17; CU-092/CU-113 disclosure).
 - All four spend branches fail closed via SignedBy(56-zero nobody placeholder) — the source has no signers (authorization is token possession); net relation strictly stronger; the whole subscription lifecycle is unreachable (liveness loss; PAS-19(b), CU-103 mechanism).

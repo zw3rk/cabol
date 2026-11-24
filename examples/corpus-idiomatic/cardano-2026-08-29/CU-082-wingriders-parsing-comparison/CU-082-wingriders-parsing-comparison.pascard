@@ -141,6 +141,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-082-wingriders-parsing-comparison
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    per-request compensation gate (Evolve scan :62-93: index-addressed
+    request selection, compensation addressing/sizing, deadline
+    tx_validity_end < request deadline :169, A/B asset equalities :172-179,
+    action gate :148-163, no-duplicate + at-least-one :88-93); no
+    collection traversal, value operation, address/hash vocabulary, or
+    upper-bound validity read exists on the surface. parse stays exit 0,
+    check/compile refuse located PASC-EP-E008, no artifact ships;
+    batteries CU-082.prefail (fail-open proof) and CU-082 (refusal).
 *)
 program WingridersParsingComparison;
 uses PlutusV3;
@@ -153,6 +162,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(RequestCompensationValid(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

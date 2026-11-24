@@ -19,6 +19,29 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned mapping; the artifact grounds a first mapping (upper open-Finite pin via tx-valid-to = max_epoch - 1) in the pinned stdlib definition and the equality at zk_login.ak:30 - reviewer should confirm under the CBL-27 helper-pinning discipline. The head-expect probe is a tautological self-equality whose subscript fault carries the rejection; shape disclosed for reviewer eyes. VALIDATE SIGNATURE on a WORKING-STORAGE operand is lowering-supported (transform_validate.ml:170-190 PBData wrap) but not attested in a prior accepted artifact. L-4: no parse/build run - all lowering claims are code reads (cited), left to the controller gate.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  fail-closed body was vacuous: it rejected every source-shaped spend,
+  including the source-accepted zkLogin spends the r27 battery
+  CU-063.prefail names (value-proven on source-shaped data at default
+  and -O1).
+- Groth16 proof verification (groth_verify via zk_verify_or_fail,
+  zk_login.ak:33, :43-84, over public inputs [eph_pk_high, eph_pk_low,
+  zk_login_id, max_epoch] against the hardcoded SnarkVerificationKey
+  :48-63) is inexpressible — no zk/SNARK primitive or proof/vkey type
+  on the surface.
+- The blake2b_224 ephemeral-key-hash derivation (ephemeral_auth.ak:7)
+  stays coarsened to the datum field (unchanged); the
+  validity == entirely_before(max_epoch) fence (:31) stays unrendered
+  (no upper-endpoint read, PAS-10 — unchanged).
+- Honest guard: require(GrothProofValid(ctx.TxInfo, D.maxEpoch,
+  ctx.Redeemer)) spells the source's proof gate (:33). GrothProofValid
+  has no surface predicate, so check/compile refuse located
+  [PASC-EP-E008] naming it (the kept SignedBy(D.ephemeralKeyHash) leg
+  is the expressible subset; no key is fabricated, PAS-21(3)).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the zkLogin flow's liveness. Review sets
+  the posture (PAS-19).
 
 - Groth16 proof verification (zk_verify_or_fail zk_login.ak:43-84, hardcoded SnarkVerificationKey :48-63, public inputs :32, proofs list): no zk/SNARK primitive or proof/vkey type on the surface (gap beyond PAS-15) — rendered as fail-closed SignedBy(nobody) per PAS-19(b).
 - blake2b_224 signer-hash derivation (ephemeral_auth.ak:7): blake2b family not evidenced (PAS-13; CU-001 record) and no hash-of-field form — the hash is carried as a datum field instead; binding to the proof-committed key is lost with the proof.

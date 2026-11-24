@@ -25,6 +25,35 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
 
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
+  no list-policy mint and spends minting under a foreign policy only, both
+  rejected by the spend-side gate (linked-list.ak:1197) — value-proven by
+  r27 battery CU-088.prefail (reject rows mismatch at -O1: artifact accepts,
+  consumer rejects).
+- Every leg is inexpressible: mint inspection (is_only_mint_under_policy,
+  !(assets.tokens(tx_mint, policy) |> dict.is_empty) :1197) needs Value
+  operations with invented accessors barred (PAS-11, PAS-15(12)); the input
+  scanners' list.foldr walks, take/drop and dict reads need loops and
+  collection access (PAS-15(6)) with no transaction accessor; asset-name,
+  address/key equality, byte-array ordering, take/drop/length/concat, and
+  negation sit outside the operator surface (only >= is evidenced,
+  PAS-15(11)); credential/Script-hash equality reads address internals no
+  form reaches; the generic Element/linked types and callbacks are
+  undeclarable (PAS-04, PAS-15(3)/(7)/(8)/(10)).
+- Honest guard: require(ListPolicyMintOrBurn(ctx.TxInfo, ctx.Redeemer))
+  spells the spend-side gate — some mint/burn exists under the list policy
+  (spend_for_adding_or_removing_an_element, linked-list.ak:1193-1197; the
+  structural proof lives in the paired minting policy). ListPolicyMintOrBurn
+  has no surface predicate, so check/compile refuse located [PASC-EP-E008]
+  naming it (policy id, root key and prefixes are parameters, none
+  fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spend script or minting policy built on these helpers.
+  The recorded cost is the structural check's liveness. Review sets the
+  posture (PAS-19).
 
 - PAS-15(1): no library/module form — 13 exported helpers plus internal scanners render as one bare-accept entry program; helper boundaries unrepresentable (CU-085 subject choice, PAS-20).
 - PAS-15(7): helper functions and all higher-order callbacks (root_validator, additional_validations, ElementEval/RootEval/NodeEval reader aliases, the six *Validation callback types) inexpressible.

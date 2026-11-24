@@ -21,6 +21,33 @@ Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/buil
 
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
+  overspent index pairs and spends with a missing paired output, both rejected
+  by a consumer built on one_to_one_no_redeemer (multi-utxo-indexer.ak:36,
+  :39) — value-proven by r27 battery CU-087.prefail (reject rows mismatch
+  at -O1: artifact accepts, consumer rejects).
+- Every leg is inexpressible: the per-input walk with positional list.at
+  lookups has no loop or collection access (PAS-15(6),(8)); the
+  payment-credential/Script-hash equality reads address internals no form
+  reaches (only >= is evidenced, PAS-15(11)); ScriptPurpose inspection with
+  Spend filtering has no surface; index arithmetic and ==/&& chains sit
+  outside the operator surface (PAS-15(11)); the helpers' indices list,
+  script-hash parameters and callbacks have no declarable form (PAS-15(7),
+  PAS-04, PAS-15(9)).
+- Honest guard: require(IndexPairsOrdered(ctx.TxInfo, ctx.Redeemer))
+  spells the pairing discipline — indices strictly ascending against the
+  previously processed pair with matching credential and callback
+  (multi-utxo-indexer.ak:25-54; with-redeemer twin :68-132).
+  IndexPairsOrdered has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (the indices list and script hashes are
+  parameters, none fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spending validator built on these helpers. The
+  recorded cost is the pairing check's liveness. Review sets the posture
+  (PAS-19).
 
 - No library/module form (PAS-15(1)): the two helper functions cannot ship as callables; rendered as one entry program, modular structure dropped.
 - No function declarations or higher-order values (PAS-15(7)): validation_logic and the spend_redeemer_coercer/stake_credential_extractor callbacks are undeclarable; their per-pair policy legs dropped.

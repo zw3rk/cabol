@@ -23,6 +23,34 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
 
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
+  no withdrawals entry and spends whose withdrawals entry carries a key
+  credential, both rejected by a consumer built on the delegation helpers
+  (merkelized-validator.ak:53-77, purpose match via utils.ak:24) —
+  value-proven by r27 battery CU-085.prefail (reject rows mismatch at -O1:
+  artifact accepts, consumer rejects).
+- Every leg is inexpressible: the positional redeemer-table lookup behind
+  expect Some needs collection access and Option partial lookups
+  (PAS-15(6)/(8)); the Withdraw(Script(..)) purpose match needs
+  purpose-inspection, construction and equality (only >= is evidenced,
+  PAS-15(11)); the generic redeemer records are undeclarable (PAS-04,
+  PAS-15(3)/(10)); callbacks and coercers are function declarations
+  (PAS-15(7)); the input-identity and result checks need equality
+  (PAS-15(11)).
+- Honest guard: require(DelegatedResultMatches(ctx.TxInfo, ctx.Redeemer))
+  spells the withdrawal side's gate — the claimed result equals the
+  computed result (computation_withdrawal_wrapper,
+  merkelized-validator.ak:104-111; validation variant :116-121).
+  DelegatedResultMatches has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (the redeemer stands in as the shape
+  placeholder for the generic ComputationRedeemer/ValidationRedeemer; no
+  amount, hash literal, or mint logic is fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer validator built on these helpers. The recorded cost
+  is the delegation check's liveness. Review sets the posture (PAS-19).
 
 - Source is a lib/ module with no validator: rendered as one bare-accept entry program skeleton (no module form, PAS-15(1)); exactly one file authored, so the pattern's spending+withdrawal two-script coupling is not rendered as two artifacts.
 - No purpose clause written: source declares no purpose; the delegated-to script is withdrawal/rewarding, unspellable here (PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).

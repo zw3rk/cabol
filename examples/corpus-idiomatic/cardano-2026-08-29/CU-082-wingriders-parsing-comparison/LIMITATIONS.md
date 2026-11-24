@@ -28,6 +28,32 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parse check NOT run — the work order forbids running the parser/compiler; the controller verifies. The locked forms (TAG/OPTIONAL/OCCURS DYNAMIC/USAGE INTEGER/BYTE-STRING) mirror accepted CU-110/CU-128 spellings and per A6 are expected to be rejected by today's pre-lock route (accepted-pending-route). License recorded verbatim as Apache-2.0 per the work order (W7 user-ruling promotion); I did not independently verify upstream licensing. Exact-width decode of PIC X(n) USAGE BYTE-STRING is taken from CU-110's recorded banner claim, not from executing the compiler. The pascard sibling cell took documented fail-open under PAS-19(c); cabol's CBL-28(b) ladder forces fail-closed here (accepting would authorize unverified pool spends, pool.ak:89) — controller should reconcile the unit-level posture story.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN: it accepted an empty request set and a
+  duplicated request index, both rejected by the source (pool.ak:88-93) —
+  value-proven by r27 battery CU-082.prefail (reject rows mismatch at -O1:
+  artifact accepts, source rejects). Non-Evolve (non-Constr-0) redeemers,
+  which the source's downcast rejects (:29-30), also pass here.
+- The whole policy is inexpressible: index-addressed input selection,
+  output pairing and zipping are collection iteration with Option/Some
+  partial lookups (PAS-15(6)/(8)); asset/oil accounting needs Value
+  operations and arithmetic (PAS-15(11)/(12), PAS-11 bars invented value
+  accessors); address/hash legs need credential/hash vocabulary and
+  equality (only >= is evidenced, PAS-15(10)/(11)); the deadline guard
+  tx_validity_end < request deadline (:169) is an upper-bound validity
+  leg (PAS-10; no upper-bound endpoint form); the action gate needs
+  payload variants and if/then/else (PAS-15(3)/(5)).
+- Honest guard: require(RequestCompensationValid(ctx.TxInfo,
+  ctx.Redeemer)) spells the per-request compensation gate (Evolve scan
+  :62-93 with the deadline, asset-equality and action legs :148-192).
+  RequestCompensationValid has no surface predicate, so check/compile
+  refuse located [PASC-EP-E008] naming it (the redeemer carries the
+  source's request_indices payload; no datum is declared and none is
+  fabricated, A7).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the pool-evolve flow's liveness. Review
+  sets the posture (PAS-19).
 
 - Whole policy inexpressible -> bare accept (no redeemer dispatch), documented fail-open (PAS-19(c), review-set per PAS-19's closing rule); net acceptance relation vs source: weaker (recorded in header) - every spending execution is accepted, and non-Evolve (non-Constr-0) redeemers pass too, since no Constr-0 decode gate is carried; the relation is widened beyond the r1 draft's Evolve-only redeemer domain.
 - W7 r1 senior review (F-1, REVISE): the r1 draft's single-constructor action enum + one-arm case was unsanctioned - no register instance declares a one-constructor action enum (review census: sole occurrence across all 154 corpus .pascard artifacts), and the surface rejects it by design (PASC-P5-E016 "case action type must declare at least two constructors", negative-tested in the route's own test authority). Removed per the review's primary correction - the CU-124 accepted-precedent route (no dispatch formable without fabricating constructors; bare accept), not re-spelled; the alternative padding-enum route was not taken (its vehicle CU-114 is itself W7-pending, not precedent).

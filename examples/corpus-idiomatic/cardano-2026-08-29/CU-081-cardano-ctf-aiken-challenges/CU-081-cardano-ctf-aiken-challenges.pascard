@@ -61,6 +61,14 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    balance-conservation guard shared by all bank flows (transfer
+    fund_difference == 0 with conserved balances :72-110, deposit/withdraw
+    balance update :111-133, open-account single-A mint :134-153, global
+    balance >= 0 :158-161); no output scan, value arithmetic, or mint
+    predicate exists on the surface. parse stays exit 0, check/compile
+    refuse located PASC-EP-E008, no artifact ships; batteries
+    CU-081.prefail (fail-open proof) and CU-081 (refusal).
 *)
 program CardanoCtfBank;
 uses PlutusV3;
@@ -73,6 +81,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(BankFundsConserved(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

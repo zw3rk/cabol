@@ -145,6 +145,14 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the vacuous nobody-key fail-closed
+    body with the honest token-possession guard shared by all four spend
+    branches (Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw all
+    require service/subscriber/account token possession plus the
+    continuing-output legs, validation.ak); no token-membership predicate
+    exists on the surface. parse stays exit 0, check/compile refuse
+    located PASC-EP-E008, no artifact ships; batteries CU-062.prefail
+    (vacuity proof) and CU-062 (refusal).
 *)
 program PaymentSubscription;
 uses PlutusV3;
@@ -161,6 +169,7 @@ var
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SubscriptionTokensHeld(ctx.TxInfo, ctx.Redeemer));
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, nobody));

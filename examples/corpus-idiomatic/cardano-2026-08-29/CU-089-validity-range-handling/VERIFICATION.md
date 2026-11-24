@@ -41,6 +41,7 @@
 - mechanical state: parsed-clean
 - diagnostic: name: ValidityRangeHandling | params: [Context] | body: [accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- lane l88 r27 (PARTIAL, total-module exception, ADDENDUM 13(3)): r27 battery CU-089.json on the pinned original (validity-range-normalization.ak — a total classifier defining no rejection): 5/5 shape rows accept at default and -O1 (ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange-as-value), preserving the source's totality; no reject rows can exist. Differences disclosed in the header + LIMITATIONS.md (unit where the source returns values; malformed-context rejection is out-of-domain strictness). R27 CLAIM-VERIFIED PARTIAL.
 - verdict battery pairs-2.json CU-089-validity-range-handling: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
 ## R1 K1 provenance
