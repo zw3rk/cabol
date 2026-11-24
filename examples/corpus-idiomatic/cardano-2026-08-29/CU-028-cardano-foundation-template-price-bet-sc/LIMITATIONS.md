@@ -133,3 +133,5 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The Join legs (continuation-output filtering, lovelace doubling, inline updated datum, Option-player reads) and the Win legs (oracle UTxO selection, credential match, beacon NFT, timestamp, cross-multiplied rate) need output/reference-input/value traversal and Option reads (KRD-15(5)/(6)); the Timeout guard stays verbatim in the converted body but the unit refuses as a whole. Battery CU-028-cardano-foundation-template-price-bet-sc.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-028-cardano-foundation-template-price-bet-sc.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 PricebetJoinLocksDoubledPot).

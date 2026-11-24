@@ -11,6 +11,23 @@
 / lane: w5-cu-0028-karda
 / reviewer: queued
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Join/Win paths below are guard-free on the source's output,
+/ value, datum, and oracle checks (doubled continuation pot, unchanged
+/ owner/deadline/exchangeRate, oracle UTxO authentication, timestamp,
+/ and rate verification), so the pre-gap form ACCEPTED source-shaped
+/ owner-signed post-deadline spends the source REJECTS under the Join
+/ or Win redeemer (value-proven: r31 battery CU-028.prefail,
+/ CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored
+/ on the locked surface (no output, value, or reference-input
+/ traversal), so the unit refuses instead of shipping: the honest
+/ guard below spells the source Join check, but the operand is
+/ inexpressible, so `karda check` and `karda compile` (default and
+/ -O1) refuse with the located KARD-E2905 unknown-function
+/ diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-028-cardano-foundation-template-price-bet-sc.prefail (gap proof vs the pre-gap form) and CU-028-cardano-foundation-template-price-bet-sc.json (refusal, CLAIM-VERIFIED).
+
+
 / Oracle-resolved price bet (Cardano Foundation Scalus template, the
 / one-shot-parameterized PricebetValidator spend entry), translated
 / onto the locked Karda surface. Lifecycle: the owner stakes an
@@ -171,6 +188,8 @@ imports:`PlutusV3`PricebetStateV1;
 betTimeoutLogic:{[tx;datum]
   require["Must be signed by owner";(datum`owner) in tx`signatories];
   require["Deadline not reached";tx[`validity;`from]>datum`deadline];
+  require["join locks doubled pot with unchanged terms (recorded gap: no output/value traversal)";
+    PricebetJoinLocksDoubledPot[tx;datum]];
   1b
  };
 

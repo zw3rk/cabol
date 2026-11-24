@@ -11,6 +11,23 @@
 / lane: w7-cu-0062-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ every path below is guard-free on the source's spent-reference,
+/ continuation-datum, value-delta, mint, and credential checks
+/ (Extend datum advance, MerchantWithdraw installment accounting,
+/ Unsubscribe penalty/burn, SubscriberWithdraw burns), so the pre-gap
+/ form REJECTED source-shaped Unsubscribe spends the source ACCEPTS
+/ (value-proven: r31 battery CU-062.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no input, reference-input, output, value, mint, or credential
+/ traversal; no list folds), so the unit refuses instead of shipping:
+/ the honest guard below spells the source Extend check, but the
+/ operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-062-payment-subscription.prefail (gap proof vs the pre-gap form) and CU-062-payment-subscription.json (refusal, CLAIM-VERIFIED).
+
+
 / License caveat (W7 law): the corpus license record for this repository is
 / empty (.corpus-provenance.json carries license_files: [] and the pinned
 / snapshot holds no license file); Apache-2.0 is recorded exactly as the user
@@ -232,6 +249,8 @@ paymentLogic:{[tx;datum]
   / views, the own policy identity, list folds over installments, the
   / byte-array token-name literals, and the upper-bound time view are all
   / outside the sanctioned surface -- fail closed.
+  require["extend advances subscription end (recorded gap: no output/reference-input traversal)";
+    PaymentExtendAdvancesSubscription[tx;datum]];
   0b
  };
 

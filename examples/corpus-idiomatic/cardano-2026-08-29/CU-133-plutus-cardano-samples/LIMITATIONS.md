@@ -88,3 +88,5 @@ harmonization declined for this campaign — the fail-closed majority is
 noted for any re-expression pass, and re-ordering the pascard cell
 would change a reviewed accept set post-acceptance.
 
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The source's single leg consumes the redeemer (x*x==y); the checked TxInfo views carry no proposed solution and no guard over tx and datum alone approximates the equation, so the artifact admitted nothing and is replaced by a refusal. Battery CU-133-plutus-cardano-samples.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-133-plutus-cardano-samples.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 SolutionSquaresToTarget).

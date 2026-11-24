@@ -11,6 +11,23 @@
 / lane: w1-cu-040-karda
 / reviewer: queued
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ every path below is guard-free on the source's continuation-output,
+/ datum, value, and credential checks (Deposit continuation,
+/ InitiateWithdrawal request-time upper bound, FinalizeWithdrawal
+/ owner payouts, Cancel recovery continuation), so the pre-gap form
+/ REJECTED source-shaped Deposit spends the source ACCEPTS
+/ (value-proven: r31 battery CU-040.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output, value, or credential traversal; no upper-bound view),
+/ so the unit refuses instead of shipping: the honest guard below
+/ spells the source Deposit check, but the operand is inexpressible,
+/ so `karda check` and `karda compile` (default and -O1) refuse with
+/ the located KARD-E2905 unknown-function diagnostic and no artifact
+/ is written.
+/ Battery refs: r31 battery CU-040-cardano-foundation-template-vault-scalus.prefail (gap proof vs the pre-gap form) and CU-040-cardano-foundation-template-vault-scalus.json (refusal, CLAIM-VERIFIED).
+
+
 / Vault with delayed withdrawal and recovery key (Cardano Foundation
 / Scalus template, validator VaultValidator, spending purpose only),
 / translated onto the locked Karda surface. The spending datum (the
@@ -87,6 +104,8 @@ vaultLogic:{[tx;datum]
   / credential traversal, and the upper-bound view are all outside
   / the sanctioned surface, and the status guards contradict across
   / paths - so no transaction can be admitted soundly. Fail closed.
+  require["deposit continues full vault at script address (recorded gap: no output/value traversal)";
+    VaultDepositKeepsFullVaultOutput[tx;datum]];
   0b
  };
 

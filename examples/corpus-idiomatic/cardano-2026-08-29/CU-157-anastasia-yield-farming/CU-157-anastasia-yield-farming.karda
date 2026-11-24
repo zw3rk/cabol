@@ -11,6 +11,23 @@
 / lane: w4-cu-0157-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ every path below is guard-free on the source's input/output, raw
+/ datum, value-ordering, and token checks (Harvest output preservation
+/ and owner signature; AddRewards datum preservation, strict value
+/ growth, 5-asset cap, batcher token), so the pre-gap form REJECTED
+/ source-shaped Terminate spends the source ACCEPTS (value-proven:
+/ r31 battery CU-157.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ The guard cannot be restored on the locked surface (no input/output
+/ traversal, raw-datum equality, Value ordering/counting, token
+/ lookup), so the unit refuses instead of shipping: the honest guard
+/ below spells the source AddRewards check, but the operand is
+/ inexpressible, so `karda check` and `karda compile` (default and
+/ -O1) refuse with the located KARD-E2905 unknown-function
+/ diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-157-anastasia-yield-farming.prefail (gap proof vs the pre-gap form) and CU-157-anastasia-yield-farming.json (refusal, CLAIM-VERIFIED).
+
+
 / Anastasia-Labs yield farming validator (Plutarch,
 / src/YieldFarming.hs), translated onto the locked Karda surface
 / (locked FC01 fixture layer: slash comments and q-shaped bindings).
@@ -148,6 +165,8 @@ yieldFarmLogic:{[tx;datum]
   / sanctioned locked contract (recorded gaps); enforcing the owner
   / signature alone would admit refused AddRewards-class spends, so
   / the policy states no rule -- fail closed.
+  require["add-rewards grows value keeping datum (recorded gap: no output/value traversal)";
+    YieldFarmAddRewardsGrowsValue[tx;datum]];
   0b
  };
 

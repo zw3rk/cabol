@@ -11,6 +11,22 @@
 / lane: w6-cu-169-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ every path below is guard-free on the source interpreter's input,
+/ role-token, account, payout, and re-lock checks (lender deposit,
+/ borrower repay, timeout refunds), so the pre-gap form REJECTED
+/ source-shaped timeout-close spends the source ACCEPTS
+/ (value-proven: r31 battery CU-169.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no input dispatch, contradicting time fences need the upper-bound
+/ view, no role-token or interpreter machinery), so the unit refuses
+/ instead of shipping: the honest guard below spells the source
+/ deposit check, but the operand is inexpressible, so `karda check`
+/ and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-169-marlowe-example-zero-coupon-bond.prefail (gap proof vs the pre-gap form) and CU-169-marlowe-example-zero-coupon-bond.json (refusal, CLAIM-VERIFIED).
+
+
 / Marlowe example zero-coupon bond (marlowe-cli inline role-based test
 / scenario, testName "Zero-Coupon Bond", yaml:1), translated onto the
 / locked Karda surface. The row is a driver script of off-chain CLI
@@ -174,6 +190,8 @@ zeroCouponBondLogic:{[tx;datum]
   / view, role-token presence, and the interpreter's equality, payout
   / and re-lock machinery are all outside the sanctioned surface -
   / fail closed.
+  require["lender deposit locks loan to borrower account (recorded gap: no role-token/input traversal)";
+    ZeroCouponLenderDepositLocksLoan[tx;datum]];
   0b
  };
 

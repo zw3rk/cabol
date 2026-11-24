@@ -11,6 +11,20 @@
 / lane: w7-cu-0133-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the spend below is guard-free on the source's only leg (redeemer
+/ x squares to datum target y, MathBounty.hs:62), so the pre-gap form
+/ REJECTED source-shaped spends the source ACCEPTS (value-proven:
+/ r31 battery CU-133.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ The guard cannot be restored on the locked surface (no redeemer
+/ reaches a locked policy, KRD-15(4)/(6)), so the unit refuses
+/ instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-133-plutus-cardano-samples.prefail (gap proof vs the pre-gap form) and CU-133-plutus-cardano-samples.json (refusal, CLAIM-VERIFIED).
+
+
 / Math bounty (ernius/plutus-cardano-samples, module comment :16
 / "Simple implementation of a math bounty contract"), translated onto
 / the locked Karda surface (locked FC01 fixture layer: slash comments
@@ -88,6 +102,8 @@ imports:`PlutusV3`MathBountyDatumV1;
 / carrier on this surface, so no expressible guard admits a spend;
 / the body admits nothing (KRD-17(b)).
 mathBountyLogic:{[tx;datum]
+  require["redeemer squares to target (recorded gap: no redeemer view)";
+    SolutionSquaresToTarget[tx;datum]];
   0b
  };
 
