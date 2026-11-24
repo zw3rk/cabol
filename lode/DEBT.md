@@ -4487,3 +4487,40 @@ twin14-upper-{strict,nonstrict}-O1, twin15b-leg-{exact,mints}-O1,
 CU-117-O1, vault-O1 (fail). Evidence: `T/l88-pascard/r11/fee_r11.tsv`,
 `T/l88-pascard/r11/stop_r11.tsv`; GAPS rows in `lode/GAPS.md` (2026-11-18
 lane 88 r11 section). Retirement stays disarmed until this closes.
+
+## CardaLog lane 94 r25 (2026-11-24, branch family/cardalog-count-20261114)
+
+### DEBT-L94-R25-PLAN: no locked `plan` route (open)
+
+**OPEN (recorded lane 94 r25; GAPS row GEN-9:2).** `cardalog plan` is not
+a locked command: locked modules refuse it with `CLOG-LOCKED-ROUTE`.
+General planning from a `.clog` policy is unavailable until a locked
+plan route lands. Close by adding the locked plan entry (or an explicit
+decision that planning stays off the locked surface) and re-pointing the
+GEN-9:2 cell.
+
+### DEBT-L94-R25-BARE-REDEEMER: no locked bare-bytes redeemer relation (open)
+
+**OPEN (recorded lane 94 r25; GAPS row WO-K:8).** The locked schema reads
+redeemers Constr-typed only (`tx_redeemer_constr/1`,
+`redeemer_constr_tag/2`, `redeemer_field_bytes/3`); the older
+`tx_redeemer_message` bare-bytes gating (FC02) has no locked spelling.
+Close by landing a bare-redeemer relation on the locked schema and
+re-grounding the WO-K:8 cell (signer+message conjunctions, both leg
+orders).
+
+### DEBT-L94-R25-SMAP-ORIGIN: narrowing source-map attribution has no locked twin (open)
+
+**OPEN (recorded lane 94 r25; GAPS row B05:8+11).** Shared-`Ctx`-decode
+origin attribution survives only through the kept `Surface.compile` test
+helper, which the CLI must not reach. Close by re-establishing the B05:8
+and B05:11 pins against a locked module on `cardalog compile --map` if a
+locked validator ever needs shared-decode attribution in its `.uplc.map`.
+
+### DEBT-L94-R25-O1-SPELL: `-O1` single-dash spelling retired with the older CLI (closed)
+
+**CLOSED (lane 94 r25 gate).** The r25 CLI takes the O1 level as `-O 1`
+(like every `-O LEVEL` use); the old `-O1` spelling is `unknown flag`.
+No test pinned `-O1`, and the O1 level itself is covered at the library
+level (`Optimization_level.O1`), the 16-cell locked proof suite, and the
+271-source default/`-O 1` sweep. No action.

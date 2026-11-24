@@ -100,8 +100,10 @@ they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
 `--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
 `audit-normalize --flagship ...` (other `plan` forms take no level).
-CardaLog on the forward surface is a bounded typed policy Horn subset of
-Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
+CardaLog ships only the locked surface through the `cardalog`
+executable (release surface; the OCaml library is internal and carries
+no guarantees): a bounded typed policy Horn subset of Prolog (LD-D1)
+spelled as a locked module (`:- module`, `:- use_module`,
 `:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
 heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
 (`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`

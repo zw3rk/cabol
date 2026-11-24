@@ -196,6 +196,20 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-24 — CardaLog older-route retirement (lane 94 r25)
+
+Only the locked surface ships: locked modules (`:- module …`) through
+the `cardalog` executable (`check`, `compile`, `cost`, `map`). Every
+older route refuses with located `CLOG-SURFACE-RETIRED` (no artifact);
+the OCaml library is internal (ADDENDUM 15). Six tracked examples
+rewritten to locked modules with value proofs (accept/reject at default
+and `-O 1` on original-shaped data through the pinned pluc); three
+recorded gaps (GEN-9:2 locked `plan`, WO-K:8 bare redeemer bytes,
+B05:8/11 narrowing source-map attribution — `lode/GAPS.md`).
+`test/cardalog` (101 suites) and `test/family` green; 271-source
+default/`-O 1` sweep: 210 byte-identical, 12 rewritten-example diffs,
+14 retired-fixture flips, 102 refusals now carrying the single code.
+
 ### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
 
 Lane l98 (branch `family/adabasic-followups-20261115`, from lane-96

@@ -3,22 +3,36 @@
 Typed Horn/Datalog fixtures for the **CardaLog** frontend
 (`cabol.cardalog` / `src/cardalog/`).
 
-## Product surface (2026-08-27 retirement)
+## Product surface (lane 94 r25 retirement)
 
-No-flag `cardalog compile`, `check`, `format`, `plan`, `explain`, `eval`,
-`cost`, and `map` all use the **native bounded-auth** typed route, falling
-through to family ports / `Surface.compile`. `--flagship fc01|fc03|fc05`
-remains an optional overlay on `compile` and is not a second lowerer.
+Only the **locked surface** ships: locked modules (`:- module …`)
+through the `cardalog` **executable** (`check`, `compile`, `cost`,
+`map`). Every older route (line, Surface, public/typed, narrowing,
+canonical, flagship-lowered, family-diagnostic-lowered, and
+`format`/`plan`/`explain`/`eval` on any source) refuses with one located
+code, `CLOG-SURFACE-RETIRED`, naming the locked forward form
+(`examples/cardalog/shared_signer.clog`), and writes no artifact. The
+OCaml library (`src/cardalog/`) is internal: builders such as
+`Surface.compile`, `prepare_bounded_auth`, and the family-port helpers
+stay as test helpers only (ADDENDUM 15) — the CLI never reaches them
+and no library guarantee is offered.
 
 Legacy line `.clog` (`FACT`, `THRESHOLD`, `:- residual_sc`, …) is archived
-under `legacy/` and is not a public compile path.
+under `legacy/` and refuses like every other non-locked source.
 
 ## Examples
 
-| File | Route | Notes |
-|------|-------|-------|
-| `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer 'alice_______________________'` accepts |
-| `shared_signer.clog` | bounded-auth (default) | cross-language “signed by ben” policy |
+All six tracked examples are locked modules and compile at default and
+`-O 1`:
+
+| File | Policy | Notes |
+|------|--------|-------|
+| `bounded_auth.clog` | allow − deny authorization | lane-94 r25 locked rewrite; `cost` with `--tx-signer 'alice_______________________'` accepts |
+| `shared_paid_to.clog` | sum-threshold (Paid ≥ 40) | lane-94 r25 locked rewrite of the retired family port |
+| `shared_signer_count.clog` | 2-of-3 count threshold | lane-94 r25 locked rewrite of the retired family port (mirrors the FC03 port) |
+| `shared_signer.clog` | enrolled member signature | the locked forward form named by `CLOG-SURFACE-RETIRED`; model program |
+| `shared_valid_from.clog` | validity lower bound clears 1000 | cross-language shared example |
+| `line_always_accept.clog` | FC00 always-accept | L45: rewritten to a locked module; foreign purposes still refuse at the purpose gate |
 
 ## Locked route library (FAM-1)
 
@@ -41,7 +55,7 @@ mode and supply the value only from the deployment sidecar
 (`cardalog compile FILE --params deployment.json`, SUB-PARAM-1). Without a
 sidecar the compile serves the curried audit form with a `BE-PARAM-AUDIT`
 warning (not deployable); with one, the applied instance is the deployable
-artifact. Every artifact at default and `-O1` loads in the pinned evaluator.
+artifact. Every artifact at default and `-O 1` loads in the pinned evaluator.
 Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
 
 - `sha256_eq(Preimage, Hashlock)` — both sides bound `string` (bytes),
@@ -200,23 +214,26 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   retirement stays OFF on the FC04 residue and the lane-94
   identical-row fold.
 
-Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
+Model program: `examples/cardalog/shared_signer.clog`.
 
-## CLI
+## CLI (locked commands only: `check`, `compile`, `cost`, `map`)
 
 ```bash
 make cardalog
 
+dune exec -- cardalog check examples/cardalog/bounded_auth.clog
 dune exec -- cardalog compile examples/cardalog/bounded_auth.clog -o /tmp/bounded.uplc
 dune exec -- cardalog compile examples/cardalog/bounded_auth.clog --source-map -o /tmp/bounded.uplc
-dune exec -- cardalog explain examples/cardalog/bounded_auth.clog
-dune exec -- cardalog eval examples/cardalog/bounded_auth.clog --tx-signer 'alice_______________________'
 dune exec -- cardalog cost examples/cardalog/bounded_auth.clog --tx-signer 'alice_______________________'
 dune exec -- cardalog map examples/cardalog/bounded_auth.clog
 
 dune exec -- cardalog compile examples/family/contracts/FC01-vesting/cardalog/claim.clog --flagship fc01 -o /tmp/fc01.uplc
 dune exec -- cardalog version
 ```
+
+`format`, `plan`, `explain`, and `eval` are not locked commands: on a
+locked module they refuse with `CLOG-LOCKED-ROUTE`, on any older source
+with `CLOG-SURFACE-RETIRED` — never an artifact.
 
 ### Source maps
 
