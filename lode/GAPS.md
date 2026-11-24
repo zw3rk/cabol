@@ -2043,12 +2043,27 @@ diagnostics.
   describe only the shipped surface. ADDENDUM 13(5):
   `LANE90_DUMP_ELIDABLE` is removed (release builds ignore every
   compiler debug env var).
-  **Next class (out of scope for this round; a family-wide round
-  follows):** wrong-width comparisons on NON-txid fixed-width ledger
-  fields — e.g. a mint policy compared against `"abc"` or an empty
-  slice, or `bytes[`len(o)] = 3` / `bytes[`at(o;0)] = 300` integer
-  views of the txid — still compile (dead checks through integer or
-  non-txid byte comparisons, outside the ADDENDUM 12(8) txid wording).
+  **Closed by lane 90 r32 (ADDENDUM 12(1), this round): wrong-width dead
+  checks on NON-txid fixed-width ledger fields refuse located
+  `KARD-E2823`** — one analysis (`ledger_field_width_of` over the r30
+  normalised form, default refuse for known-wrong): mint-policy rows (28),
+  signatory scalar needles (28), declared `PubKeyHash` reads (28), and
+  `bytes[`len]` views of the own txid (32) and of declared keys (28).
+  `tx[`mint;`policy] = "abc"` and `bytes[`len(o)] = 3` refuse at default,
+  `-O1` and `check` with no artifact; right-width cells are byte-identical
+  to r31 HEAD and value-proven with pluc; token names stay capped at 32
+  bytes (`KARD-E2827`, pre-existing). Deliberate non-gated shapes,
+  recorded: paid-to filter keys and single-needle list membership (the
+  `"ben"`/`"seller"` teaching fragments, dead-on-ledger by construction,
+  kept with crafted-context proofs); datum hashes (no byte view on the
+  surface); DRep/committee and pool-id raw reads (only inside user-typed
+  cells); `bytes[`at]` value ranges (e.g. `= 300`) and `<>` against an
+  equal bound (statically false). Evidence: field x width matrix (widths
+  0/1/27/28/29/31/32/33/64 x
+  literal/bound/helper/dispatch-arm-or-nested-helper/list-member x
+  default/`-O1`/`check`), all tracked sources default/`-O1` vs r31 HEAD
+  (moves=0, trips=0), route sweep 775 (karda HOLD 155, REGRESS 0), OUnit
+  cells per field class, family checks.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

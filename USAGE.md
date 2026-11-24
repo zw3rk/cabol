@@ -617,6 +617,38 @@ older route's `PASC-E2502`).
   the `Just` unwrap, exactly as on BASE (`PlutusV3.TxOutRef $ s`datum`
   with datum `Just(TxOutRef(T,7))` accepts); only the spending outref
   (`PlutusV3.TxOutRef $ sp`txOutRef`) casts the ledger cell directly.
+  The NON-txid fixed-width ledger fields (ADDENDUM 12 (1), lane 90 r32 —
+  ONE analysis over the same normalised form, ONE code): a comparison or
+  membership between such a field and compile-time-known bytes of a
+  different width can never match and refuses located `KARD-E2823` —
+  mint-policy rows (`tx[`mint;`policy]`, 28-byte script hashes; the empty
+  Ada symbol cannot be minted) against e.g. `"abc"`; signatory elements
+  (`tx`signatories`, 28-byte key hashes) against a scalar computed needle
+  (e.g. `bytes[`concat("ab";"cd")]`); declared `PlutusV3.PubKeyHash` reads
+  (datum, credential, voter records such as `cred`beneficiary`, 28 bytes)
+  against computed bytes; and integer views `bytes[`len(x)]` of the own
+  TxOutRef id (32 bytes) or of a declared key (28 bytes) against a bound
+  of another width (real output: `KARD-E2823 line 3, column 28-line 3,
+  column 29: a mint policy id is 28 bytes; this compile-time-known value
+  is 3 bytes, so the check can never match`; len: `KARD-E2823 line 5,
+  column 21-line 5, column 22: the transaction id is 32 bytes; this
+  compile-time-known length is 3, so the check can never match`). Known
+  bytes of the right width keep compiling unchanged (a 28-byte literal, a
+  0x key, a 28-byte concat); ledger-vs-ledger and computed-from-ledger
+  (unknown width) pairs keep comparing bytewise; key slots already strict
+  by FAM-2 keep their codes; the txid slot keeps the r30 allow-list.
+  Paid-to filter keys and single-needle list membership (`paid_to("ben")`,
+  `["ben"]` in signatories) are program-supplied filter values, not
+  comparisons, and stay as the documented teaching pattern. Token names
+  are capped at 32 bytes at the mint-view argument (even-length hex up to
+  64 characters, `KARD-E2827`). No datum-hash byte view exists on the
+  locked surface (inline datums only); DRep/committee credentials and pool
+  ids reach the surface only inside user-typed cells (their
+  declared-PubKeyHash subfields are covered above). Recorded limitations:
+  a direct (unbound) nominal read as a `bytes[`len]` subject keeps its
+  dummy type and stays ungated (bound/helper/arm subjects are covered);
+  `bytes[`at]` value ranges (e.g. `= 300`) and `<>` against an equal bound
+  (statically false) stay ungated.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
