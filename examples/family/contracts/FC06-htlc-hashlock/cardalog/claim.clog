@@ -1,13 +1,39 @@
-% FC06 HTLC claim — hashlock preimage + buyer signed (marker: fc06_claim).
-% The hashlock fact freezes the sha256 digest; the residual recomputes
-% sha256 over the live redeemer bytes on chain, so the spender must
-% supply the preimage (supplying the digest itself rejects).
-pred tx_signatory(payment_key_hash::out) is nondet.
-pred buyer(payment_key_hash::in) is semidet.
-pred hashlock(string::in) is semidet.
-pred fc06_claim(payment_key_hash::out) is semidet.
+% FC06 HTLC claim — locked module (Lane 94 r25 retirement of the
+% older-route FC06 claim port
+% examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog).
+% Carries exactly the dispatch claim leg
+% (examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog,
+% leg 0): one Spending Just-datum program over htlc_datum_v1,
+% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].
+% Redeemer Constr 0 [preimage]: the G9b preimage read +
+% G5 sha256 against the datum hashlock, then the buyer signs.
+% Keys come from the datum (FAM-2): no enrolled keys, no baked key bytes.
+% Deadline-agnostic: the dispatch claim leg binds _Deadline and checks no
+% validity bound (the strict-deadline check lives on the refund leg only);
+% verdict parity forbids adding a deadline gate here.
+% Shape: the script context and datum are destructured ONCE in the entry
+% head; the redeemer tag is pinned with a literal redeemer_constr_tag/2
+% goal and exact arity through not(redeemer_field_value(Redeemer, 1, _))
+% (phase-8 ADDENDUM 3): tag-1 refund redeemers, field-less Constr 0, and
+% over-long Constr 0 payloads are rejected fail-closed, exactly as the
+% older route's claim_tag fact rejects them.
+:- module(fc06_htlc_claim, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(htlc_datum_v1).
 
-buyer("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b").
-hashlock("d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7").
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
 
-fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).
+claim(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_, just(htlc_datum(Seller, Buyer, Hashlock, _Deadline)))
+    )
+) :-
+    redeemer_constr_tag(Redeemer, 0),
+    not(redeemer_field_value(Redeemer, 1, _)),
+    redeemer_field_bytes(Redeemer, 0, Preimage),
+    sha256_eq(Preimage, Hashlock),
+    tx_signer(TxInfo, Buyer).
