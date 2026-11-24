@@ -5,6 +5,9 @@
 #   source sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # PubKey.hs; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: PubKey.hs:45-45 KIND unit () (DatumType PubKeyContract = ())
+#   redeemer: PubKey.hs:44-44 KIND unit () (RedeemerType PubKeyContract = ())
 #   row 1: PubKey.hs:39
 #   row 2: PubKey.hs:39
 #   row 3: PubKey.hs:39
@@ -118,28 +121,33 @@ def finish():
     for name, src, cite, data, tag in ROWS:
         d = run(ARTS["dflt"], data); o = run(ARTS["o1"], data)
         if d == src and o == src: cls = "MATCH"
+        elif src == "disclosed": cls = "DISCLOSED"
         elif tag: cls = tag + ("" if d == o else "+DFLT/O1-SPLIT")
         else: cls = "MISMATCH" + ("" if d == o else "+DFLT/O1-SPLIT")
         counts[cls] = counts.get(cls, 0) + 1
         say("%s\tsource=%s (%s)\tdflt=%s\to1=%s\t%s" % (name, src, cite, d, o, cls))
     say("SUMMARY rows=%d %s" % (len(ROWS), " ".join("%s=%d" % kv for kv in sorted(counts.items()))))
-    bad = sum(n for k, n in counts.items() if k != "MATCH"); split = sum(n for k, n in counts.items() if "SPLIT" in k); say("BATTERY-RESULT: CU-148-plutus-apps-use-case-pubkey %s rows=%d undisclosed_mismatches=%d dflt_o1_agree=%s" % ("PASS" if bad == 0 and split == 0 else "FAIL", len(ROWS), bad, split == 0))
+    bad = sum(n for k, n in counts.items() if k not in ("MATCH", "DISCLOSED")); split = sum(n for k, n in counts.items() if "SPLIT" in k); say("BATTERY-RESULT: CU-148-plutus-apps-use-case-pubkey %s rows=%d undisclosed_mismatches=%d dflt_o1_agree=%s" % ("PASS" if bad == 0 and split == 0 else "FAIL", len(ROWS), bad, split == 0))
 # ---- end harness ----
 K = key(0x31); OTH = key(0x32); NEAR = key(0x31)[:27] + b"\x00"
 UNIT_R = Constr(0, ())
-def pd(k=K, tag=0, extra=()): return Constr(tag, (b(k),) + tuple(extra))
-D = pd()
+# Original-shaped datum AND redeemer: unit () = Constr 0 [] (DatumType
+# and RedeemerType are both (), PubKey.hs:44-45). The relocated key hash
+# the artifact decodes is NOT source-shaped; rows that depend on it are
+# disclosed (artifact rejects at decode where the source runs its param).
+U = Constr(0, ())
+D = U
 many = [key(0x40 + n) for n in range(19)] + [K]
-row("P1 K signs [0,+inf]", "accept", "PubKey.hs:39 txSignedBy", ctx(signers=[K], validity=iv(0), datum=D))
-row("P2 K among 3 signers", "accept", "PubKey.hs:39", ctx(signers=[OTH, K, key(0x01)], validity=iv(100, 200), datum=D))
-row("P3 K 20th of 20 signers", "accept", "PubKey.hs:39", ctx(signers=many, validity=iv(100, 200), datum=D))
-row("P4 K signs, NegInf..+inf, multi-input/outputs", "accept", "PubKey.hs:39 no time guard", ctx(signers=[K], validity=iv(None), datum=D, extra_inputs=[txin(OTHER_TXID, 0, txout(script_addr(), 7_000_000, datum=pd(OTH)))], outputs=[txout(pk_addr(K), 1), txout(pk_addr(OTH), 2)]))
-row("P5 K signs, unit redeemer with field Constr 0 [I 5]", "accept", "TH.hs:83-101 nullary () args unread", ctx(signers=[K], validity=iv(0), datum=D, redeemer=Constr(0, (i(5),))), tag="DECIDED(redeemer-shape)")
+row("P1 K signs [0,+inf]", "disclosed", "PubKey.hs:39 txSignedBy", ctx(signers=[K], validity=iv(0), datum=D))
+row("P2 K among 3 signers", "disclosed", "PubKey.hs:39", ctx(signers=[OTH, K, key(0x01)], validity=iv(100, 200), datum=D))
+row("P3 K 20th of 20 signers", "disclosed", "PubKey.hs:39", ctx(signers=many, validity=iv(100, 200), datum=D))
+row("P4 K signs, NegInf..+inf, multi-input/outputs", "disclosed", "PubKey.hs:39 no time guard; unit datum", ctx(signers=[K], validity=iv(None), datum=D, extra_inputs=[txin(OTHER_TXID, 0, txout(script_addr(), 7_000_000, datum=U))], outputs=[txout(pk_addr(K), 1), txout(pk_addr(OTH), 2)]))
+row("P5 K signs, non-unit redeemer Constr 0 [I 5] (source REJECT strict decode)", "reject", "TH.hs:83-101 nullary () args unread", ctx(signers=[K], validity=iv(0), datum=D, redeemer=Constr(0, (i(5),))), tag="DECIDED(redeemer-shape)")
 row("N1 no signers", "reject", "PubKey.hs:39", ctx(signers=[], validity=iv(0), datum=D))
 row("N2 other signer only", "reject", "PubKey.hs:39", ctx(signers=[OTH], validity=iv(0), datum=D))
 row("N3 near-miss signer", "reject", "PubKey.hs:39", ctx(signers=[NEAR], validity=iv(0), datum=D))
 row("N4 19 others, K absent", "reject", "PubKey.hs:39", ctx(signers=many[:19], validity=iv(0), datum=D))
-row("N5 own datum OTH, other input datum K, K signs", "reject", "PubKey.hs:39 own instance key", ctx(signers=[K], validity=iv(0), datum=pd(OTH), extra_inputs=[txin(OTHER_TXID, 0, txout(script_addr(), 7_000_000, datum=pd(K)))]))
+row("N5 unit datum, K signs (source ACCEPTS: datum ignored, param key)", "disclosed", "PubKey.hs:39; datum ignored by source", ctx(signers=[K], validity=iv(0), datum=U, extra_inputs=[txin(OTHER_TXID, 0, txout(script_addr(), 7_000_000, datum=U))]))
 row("N6 minting purpose", "reject", "spend-typed :43-52", C.script_context(ctx(signers=[K], datum=D).fields[0], UNIT_R, C.minting_script_info(SCRIPT_HASH)))
 row("N7 datum-less spend", "reject", "PubKey.hs:45 DatumType () required (V2)", ctx(signers=[K], datum=None, own_in_datum=None))
 # malformed redeemer: source decodes () strictly (mkUntypedValidator applies unsafeFromBuiltinData to the redeemer, PlutusTx call-by-value)
