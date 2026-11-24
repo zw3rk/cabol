@@ -6,7 +6,8 @@
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
   "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs",
-  "note": "fetched at pinned commit 2026-11-24; mkValidator pk _ _ p = txSignedBy (unPaymentPubKeyHash pk) (PubKey.hs:38-39); datum/redeemer (); off-chain spendUtxosFromTheScript"
+  "note": "fetched at pinned commit 2026-11-24; mkValidator pk _ _ p = txSignedBy (unPaymentPubKeyHash pk) (PubKey.hs:38-39); datum/redeemer (); off-chain spendUtxosFromTheScript",
+  "fetched_blob_sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188"
  },
  "expect_compiles": true,
  "rows": [

@@ -6,7 +6,8 @@
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
   "path": "examples/smart_contracts/vesting.py",
-  "note": "fetched at pinned commit; validator: beneficiary sig + deadline_reached (contains(make_from(deadline), range))"
+  "note": "fetched at pinned commit; validator: beneficiary sig + deadline_reached (contains(make_from(deadline), range))",
+  "fetched_blob_sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"
  },
  "expect_compiles": true,
  "rows": [

@@ -6,7 +6,8 @@
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "htlc/fullstack/scalus/HtlcValidator.scala",
-  "note": "fetched at pinned commit 2026-11-24; spend(): Timeout arm 56-60, Reveal arm 61-65"
+  "note": "fetched at pinned commit 2026-11-24; spend(): Timeout arm 56-60, Reveal arm 61-65",
+  "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"
  },
  "expect_compiles": true,
  "rows": [

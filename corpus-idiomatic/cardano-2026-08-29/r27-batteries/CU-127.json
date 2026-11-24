@@ -6,7 +6,8 @@
   "repo": "MuesliSwapTeam/muesliswap-cardano-contracts",
   "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9",
   "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs",
-  "note": "spend CancelOrder(creator sig :87-88, :148-149)/FullMatch(creator gets orderedValue+1.5ADA :142-144 + input conservation :145-146 + exactly-two own inputs :151-156)"
+  "note": "spend CancelOrder(creator sig :87-88, :148-149)/FullMatch(creator gets orderedValue+1.5ADA :142-144 + input conservation :145-146 + exactly-two own inputs :151-156)",
+  "fetched_blob_sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748"
  },
  "expect_compiles": true,
  "rows": [

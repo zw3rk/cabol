@@ -6,7 +6,8 @@
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
   "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs",
-  "note": "fetched at pinned commit 2026-11-24; validate = valueLockedBy >= remainingExpected && owner-signed (Vesting.hs:130-150); tranche release via Interval.from containment (108-129)"
+  "note": "fetched at pinned commit 2026-11-24; validate = valueLockedBy >= remainingExpected && owner-signed (Vesting.hs:130-150); tranche release via Interval.from containment (108-129)",
+  "fetched_blob_sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"
  },
  "expect_compiles": true,
  "rows": [

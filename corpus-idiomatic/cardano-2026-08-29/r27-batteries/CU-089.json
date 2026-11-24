@@ -6,7 +6,8 @@
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
   "path": "lib/aiken-design-patterns/validity-range-normalization.ak",
-  "note": "total pure classifier: destructures bounds, returns ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange values for every input, aborts for none; sha256 matches SOURCE.md"
+  "note": "total pure classifier: destructures bounds, returns ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange values for every input, aborts for none; sha256 matches SOURCE.md",
+  "fetched_blob_sha256": "6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9"
  },
  "expect_compiles": true,
  "rows": [

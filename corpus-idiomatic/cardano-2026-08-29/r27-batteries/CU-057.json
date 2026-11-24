@@ -6,7 +6,8 @@
   "repo": "FluidTokens/ft-cardano-fluidswaps-sc",
   "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56",
   "path": "validators/swap.ak",
-  "note": "pinned commit unfetchable from GitHub (404 on raw + commit ref); logic confirmed against HEAD 2026-11-24 (claim preimage+ECDSA arms, validate_swap_expired strict begin>deeline) + LIMITATIONS.md pascard quotes (swap.ak:30-57,99-101) + aiken test validation() vectors"
+  "note": "pinned commit unfetchable from GitHub (404 on raw + commit ref); logic confirmed against HEAD 2026-11-24 (claim preimage+ECDSA arms, validate_swap_expired strict begin>deeline) + LIMITATIONS.md pascard quotes (swap.ak:30-57,99-101) + aiken test validation() vectors r30: pinned commit fetches fine (HTTP 200, 3757 bytes, sha256 == SOURCE.md, r30/fetch/KEEPERS.md); the r27 404 does not reproduce.",
+  "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"
  },
  "expect_compiles": true,
  "rows": [
