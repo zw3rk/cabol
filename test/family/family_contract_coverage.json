@@ -3590,8 +3590,8 @@
   [
    "source-150",
    "examples/pascard/purpose_certifying.pascard",
-   289,
-   "02d42df7f547b94d7d24e492f70f4726535acaa09697973ef9094f859b04698c",
+   479,
+   "f97157b27873f09d6beb89eacc96cc27d685c1d968732a420a712f89ae334fbe",
    "frontend",
    null,
    [],
@@ -3622,8 +3622,8 @@
   [
    "source-152",
    "examples/pascard/purpose_proposing.pascard",
-   287,
-   "c76bc69e0c516d70f4348ebf328e2c833b2d0577990e3fa1702a8de0fba1aa55",
+   384,
+   "32fdef9c88a75f87f009fb556095ed857d092fd851272991b7598d2ea10bec3a",
    "frontend",
    null,
    [],
@@ -3638,8 +3638,8 @@
   [
    "source-153",
    "examples/pascard/purpose_rewarding.pascard",
-   444,
-   "589cc0feefdf8863755063516d944e9bba7dcb163cd98febc9305b913e312e37",
+   502,
+   "793bbf222f57ca38d35ee06f8b249b975869706eef985d70368dc2dc8564af6e",
    "frontend",
    null,
    [],
@@ -3654,8 +3654,8 @@
   [
    "source-154",
    "examples/pascard/purpose_voting.pascard",
-   269,
-   "e86251d4621c27a871d8f98cbdce5bd5e857e26b3506eec8f3fe1fb7384144d1",
+   461,
+   "76bdbae9fafe5f0737fbf7586b25582a5598042f6223fd9b5b138946c4520725",
    "frontend",
    null,
    [],
