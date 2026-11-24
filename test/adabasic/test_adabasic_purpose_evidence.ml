@@ -187,10 +187,19 @@ let assert_pluc_reject ~label ~reason uplc ctx =
   in
   Printf.printf "%s reject (%s) stdout: %s stderr: %s\n%!" label reason
     (String.trim result.stdout) (String.trim result.stderr);
+  assert_equal
+    ~msg:
+      (Printf.sprintf
+         "%s: reject must be evaluation failure (pluc exit 6); got exit %d \
+          stdout=%s stderr=%s"
+         label result.status result.stdout result.stderr)
+    6 result.status;
   assert_bool
-    (Printf.sprintf "%s: must reject (%s); got exit %d stdout=%s" label reason
-       result.status result.stdout)
-    (not (result.status = 0 && is_unit_result result.stdout))
+    (Printf.sprintf "%s: reject must report an encountered error term; got \
+                     exit %d stdout=%s stderr=%s"
+       label result.status result.stdout result.stderr)
+    (contains ~needle:"Encountered error term"
+       (result.stdout ^ "\n" ^ result.stderr))
 
 (* ------------------------------------------------------------------ *)
 (* Authentic ScriptContext fixtures (existing builders only)           *)
@@ -265,11 +274,17 @@ let action_info = d_constr 6 []
 let proposal_procedure ~deposit ~addr ~action =
   d_constr 0 [ d_i deposit; addr; action ]
 
-let proposing_ctx ~deposit ~procedure ~bound ~who =
+(** A real ProposalProcedure (lane 99 r27 B1): Constr 0 [deposit;
+    returnAddr; governanceAction] with the deposit in its real field 0
+    (a bare Integer); the ScriptInfo Integer is the proposal index. *)
+let proposing_ctx ~index ~deposit ~bound ~who =
   spending_base ~signatories:[] ~tx_id:"ev-propose"
   |> with_field 1 (d_constr 0 [ d_i bound; credential who ])
   |> with_field 2
-       (d_constr P.ScriptInfo.proposing_tag [ d_i deposit; procedure ])
+       (d_constr P.ScriptInfo.proposing_tag
+          [ d_i index;
+            proposal_procedure ~deposit ~addr:(credential who)
+              ~action:action_info ])
 
 (* ------------------------------------------------------------------ *)
 (* Evidence rows                                                       *)
@@ -330,20 +345,23 @@ let rows =
     { purpose = "Proposing"; file = "proposing_deposit.abas";
       accept =
         (fun () ->
-          proposing_ctx ~deposit:100
-            ~procedure:
-              (proposal_procedure ~deposit:0 ~addr:(credential r_other)
-                 ~action:action_info)
-            ~bound:5 ~who:r_other);
+          proposing_ctx ~index:0 ~deposit:100_000_000_000 ~bound:5
+            ~who:r_other);
       reject =
         Some
           (fun () ->
-            proposing_ctx ~deposit:4
-              ~procedure:
-                (proposal_procedure ~deposit:0 ~addr:(credential r_other)
-                   ~action:action_info)
-              ~bound:5 ~who:r_other);
-      reject_reason = "deposit below bound (4 < 5)" } ]
+            proposing_ctx ~index:7 ~deposit:0 ~bound:5 ~who:r_other);
+      reject_reason =
+        "zero deposit at index 7 (the deposit, not the index, is compared)" };
+    { purpose = "Proposing-zero-deposit"; file = "proposing_deposit.abas";
+      accept =
+        (fun () ->
+          proposing_ctx ~index:0 ~deposit:5 ~bound:5 ~who:r_other);
+      reject =
+        Some
+          (fun () ->
+            proposing_ctx ~index:0 ~deposit:0 ~bound:5 ~who:r_other);
+      reject_reason = "zero deposit at index 0 (deposit 0 rejects at any index)" } ]
 
 let levels = [ ("default", []); ("-O1", [ "-O"; "1" ]) ]
 

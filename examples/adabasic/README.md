@@ -40,7 +40,7 @@ failure (pluc exit 6, `Evaluation error: Encountered error term`).
 | Rewarding | `rewarding_credential.abas` | Rewarding ctx, payload `PayTo` = reward credential | Payload `PayTo` differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
 | Certifying | `certifying_credential.abas` | Certifying ctx, RegStaking cert credential = payload `Who` | Cert credential differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
 | Voting | `voting_credential.abas` | Voting ctx, committee voter credential = payload `Who` | Voter credential differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
-| Proposing | `proposing_deposit.abas` | Proposing ctx, deposit 100 >= bound 5 | Deposit 4 < bound 5 — deposit below bound | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Proposing | `proposing_deposit.abas` | Proposing ctx, index 0, deposit 100000000000 >= bound 5 (and deposit 5 = bound 5) | Zero deposit at index 7 and at index 0 — the deposit, not the index, is compared | accept ✓, reject ✓ | accept ✓, reject ✓ |
 | R1 (no purpose) | `always_accept.abas` | Any ctx (Spending and Minting both accept) | None (accepts every transaction; `ABAS-W2406`) | accept ✓ | accept ✓ |
 
 "Accept ✓" means pluc printed `(program 1.1.0 (con unit ()))` at exit 0;

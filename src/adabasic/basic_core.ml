@@ -362,7 +362,7 @@ and expr_node =
      boundaries (WO-R3-XA). Each purpose's policy view is its ScriptInfo
      payload, read from the transaction context only — CertifyingScript
      Constr 3 [Integer index, TxCert], VotingScript Constr 4 [Voter],
-     ProposingScript Constr 5 [Integer deposit, ProposalProcedure] — never
+     ProposingScript Constr 5 [Integer index, ProposalProcedure] — never
      a literal and never a fabricated identity (FAM-2). The operands are
      typed payload-field reads / sanctioned keywords enforced at check
      (Basic_check_intrinsic); lowering resolves them against the live
@@ -392,9 +392,10 @@ and expr_node =
           stake-pool voter (tag 2) carries no Credential and is a
           well-formed "no"; an unknown voter tag fails closed. *)
   | Proposal_deposit_at_least of { bound : expr }
-      (** The proposal's deposit (ScriptInfo's Integer, field 0) is >= the
-          bound; a field bound carries the runtime non-negative guard, a
-          negative literal is refused at check. *)
+      (** The proposal's deposit (ProposalProcedure field 0; the
+          ScriptInfo Integer is the proposal index, never the deposit) is
+          >= the bound; a field bound carries the runtime non-negative
+          guard, a negative literal is refused at check. *)
   | Proposal_action_is of { kind : governance_action_kind }
       (** The proposal procedure's governance action has the named Conway
           kind (ParameterChange 0 … Info 6); a malformed procedure or
