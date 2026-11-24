@@ -2,17 +2,21 @@
    with a located compile WARNING [ABAS-W2406]
    "this script accepts every transaction (no purpose declared)".
 
-   The warning fires exactly on the R1 set: a validator that declares no
-   purpose and whose body reads no context and is unconditionally
-   accepting (no REQUIRE, no REJECT on any path) — i.e. the shapes the
-   pure route lowers to an argument-ignoring artifact:
+   The warning fires exactly on the always-accept set: a validator that
+   declares no purpose (R1) and whose body reads no context and is
+   unconditionally accepting (no REQUIRE, no REJECT on any path) — i.e.
+   the shapes the pure route lowers to an argument-ignoring artifact:
    - `VALIDATOR Main` + bare `ACCEPT`
    - the same with an unused `CONTEXT ... AS SCRIPTCONTEXT` declaration
    - the same with `PARAMETER` bindings (curried accept artifact)
-   in either TARGET spelling.
+   in either TARGET spelling — and the R2 twin: `ANY CONTEXT Ctx` with
+   an unconditionally accepting body (lane 99 r25, controller ruling
+   under ADDENDUM 15: a purpose-agnostic script whose body accepts
+   unconditionally lowers to accept-everything for every well-formed
+   ledger transaction, so it warns like R1).
    It fires on `compile`, on `check` and at every -O level; exit stays 0
    and the artifact is byte-identical to the unwarned build. REJECT,
-   REQUIRE-guarded, R2 (ANY CONTEXT) and purposeful bodies stay silent. *)
+   REQUIRE-guarded (R1 or R2) and purposeful bodies stay silent. *)
 
 open OUnit2
 
@@ -51,6 +55,9 @@ let r1_div_param =
 
 let r2_accept =
   "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nANY CONTEXT Ctx\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+
+let r2_require =
+  "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main\nANY CONTEXT Ctx\nREQUIRE Ctx.ValidityStart >= 1790000000\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
 let spending_accept =
   "CONTRACT T\nTARGET PlutusV3\nVALIDATOR Main SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
@@ -153,8 +160,19 @@ let test_div_param_silent _ =
   | Some _ -> ());
   assert_silent ~label:"param division" ~filename:"r21.abas" r1_div_param
 
-let test_r2_silent _ =
-  assert_silent ~label:"R2 ANY" ~filename:"r21.abas" r2_accept
+let test_r2_accept_warns _ =
+  (* Lane 99 r25 (controller ruling under ADDENDUM 15): a purpose-agnostic
+     script whose body accepts unconditionally warns like R1. *)
+  assert_warns ~label:"R2 ANY ACCEPT" ~filename:"r21.abas" ~line:3
+    ~column:1 r2_accept
+
+let test_r2_require_silent _ =
+  (* A guarded R2 body is conditional: no warning, artifact kept. *)
+  let outcome = compile ~filename:"r21.abas" r2_require in
+  (match outcome.Compile.artifacts with
+  | None -> assert_failure "R2 REQUIRE body did not compile"
+  | Some _ -> ());
+  assert_silent ~label:"R2 ANY REQUIRE" ~filename:"r21.abas" r2_require
 
 let test_spending_silent _ =
   assert_silent ~label:"SPENDING ACCEPT" ~filename:"r21.abas" spending_accept
@@ -361,6 +379,52 @@ let test_pluc_accepts_minting _ =
   assert_pluc_accept ~label:"pluc minting" (pluc_uplc_text ())
     (Ctx.minting_data ())
 
+(* Lane 99 r25: the warned R2 artifact accepts every well-formed ledger
+   transaction on the pinned pluc — the unit argument, every purpose
+   ScriptInfo (plus an unknown-tag one, which no purpose check inspects),
+   and contexts whose contents vary (signatories, outputs, mint entries)
+   — so the body never inspects ctx beyond the envelope. *)
+
+let pluc_r2_uplc_text () =
+  let outcome = compile ~filename:"r21.abas" r2_accept in
+  match outcome.Compile.artifacts with
+  | None -> assert_failure "R2 ACCEPT did not compile"
+  | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text
+
+let assert_pluc_reject ~label uplc_text data =
+  let code, stdout, stderr = run_pluc uplc_text data in
+  assert_equal
+    ~msg:(label ^ ": pluc exit, out=" ^ stdout ^ " err=" ^ stderr)
+    6 code
+
+let test_r2_pluc_rejects_bare_unit _ =
+  (* The envelope decode stays: a non-ScriptContext argument rejects.
+     Accept-everything is scoped to well-formed ledger transactions. *)
+  assert_pluc_reject ~label:"R2 pluc bare unit" (pluc_r2_uplc_text ())
+    (Cabol_uplc.Uplc_ast.Constr (Z.zero, []))
+
+let test_r2_pluc_accepts_all_purposes _ =
+  List.iter
+    (fun purpose ->
+      assert_pluc_accept
+        ~label:("R2 pluc " ^ Ctx.purpose_name purpose)
+        (pluc_r2_uplc_text ())
+        (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes
+
+let test_r2_pluc_accepts_unknown_tag _ =
+  assert_pluc_accept ~label:"R2 pluc unknown ScriptInfo tag"
+    (pluc_r2_uplc_text ()) (Ctx.malformed_context ())
+
+let test_r2_pluc_accepts_varied_contents _ =
+  let uplc = pluc_r2_uplc_text () in
+  assert_pluc_accept ~label:"R2 pluc spending with signatories" uplc
+    (Ctx.spending_data ~signatories:[ "alice"; "bob" ]
+       ~outputs:[ ("carol", 100) ]
+       ());
+  assert_pluc_accept ~label:"R2 pluc minting with entries" uplc
+    (Ctx.minting_data ~entries:[ (Ctx.policy, [ ("tok", 7) ]) ] ())
+
 let expected_line name = name ^ ":3:1: warning: [" ^ warning_code ^ "] " ^ warning_text
 
 let test_cli_compile_warns _ =
@@ -423,15 +487,30 @@ let test_cli_purposeful_silent _ =
       assert_equal ~msg:("compile status: " ^ stderr) 0 status;
       assert_bool
         ("purposeful compile stays silent, got: " ^ stderr)
-        (not (contains stderr warning_code));
+        (not (contains stderr warning_code)))
+
+let test_cli_r2_warns _ =
+  (* Lane 99 r25: the R2 unconditional-accept warns on the CLI too, on
+     both `compile` and `check`, with exit 0 and an artifact. *)
+  with_dir (fun dir ->
+      Sys.chdir dir;
       write "r2.abas" r2_accept;
-      let r2_status, _, r2_stderr =
+      let status, _, stderr =
         run_cli [ "compile"; "r2.abas"; "-o"; "r2.uplc" ]
       in
-      assert_equal ~msg:("R2 compile status: " ^ r2_stderr) 0 r2_status;
+      assert_equal ~msg:("R2 compile status: " ^ stderr) 0 status;
       assert_bool
-        ("R2 compile stays silent, got: " ^ r2_stderr)
-        (not (contains r2_stderr warning_code)))
+        ("R2 compile stderr carries the warning, got: " ^ stderr)
+        (contains stderr (expected_line "r2.abas"));
+      assert_bool "R2 artifact written" (Sys.file_exists "r2.uplc");
+      let check_status, check_stdout, check_stderr =
+        run_cli [ "check"; "r2.abas" ]
+      in
+      assert_equal ~msg:("R2 check status: " ^ check_stderr) 0 check_status;
+      assert_equal ~msg:"R2 check stdout" "ok: r2.abas\n" check_stdout;
+      assert_bool
+        ("R2 check stderr carries the warning, got: " ^ check_stderr)
+        (contains check_stderr (expected_line "r2.abas")))
 
 let suite =
   "r21-r1-warning"
@@ -444,7 +523,8 @@ let suite =
          "REQUIRE silent" >:: test_require_silent;
          "literal division warns" >:: test_div_literal_warns;
          "param division silent" >:: test_div_param_silent;
-         "R2 silent" >:: test_r2_silent;
+         "R2 ANY ACCEPT warns" >:: test_r2_accept_warns;
+         "R2 ANY REQUIRE silent" >:: test_r2_require_silent;
          "SPENDING silent" >:: test_spending_silent;
          "CERTIFYING silent" >:: test_certifying_silent;
          "MINTING refused silent" >:: test_minting_refused;
@@ -453,10 +533,15 @@ let suite =
          "pluc accepts unit" >:: test_pluc_accepts_unit;
          "pluc accepts spending ctx" >:: test_pluc_accepts_spending;
          "pluc accepts minting ctx" >:: test_pluc_accepts_minting;
+         "R2 pluc rejects bare unit" >:: test_r2_pluc_rejects_bare_unit;
+         "R2 pluc accepts all purposes" >:: test_r2_pluc_accepts_all_purposes;
+         "R2 pluc accepts unknown tag" >:: test_r2_pluc_accepts_unknown_tag;
+         "R2 pluc accepts varied contents" >:: test_r2_pluc_accepts_varied_contents;
          "CLI compile warns" >:: test_cli_compile_warns;
          "CLI check warns" >:: test_cli_check_warns;
          "CLI all -O warn, artifacts identical" >:: test_cli_all_levels;
-         "CLI purposeful and R2 silent" >:: test_cli_purposeful_silent;
+         "CLI purposeful silent" >:: test_cli_purposeful_silent;
+         "CLI R2 warns" >:: test_cli_r2_warns;
        ]
 
 let () = run_test_tt_main suite

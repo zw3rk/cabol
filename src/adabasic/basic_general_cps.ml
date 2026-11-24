@@ -578,10 +578,54 @@ let try_compile_with ?requested_optimization
           lower_to_input ~check_policy ~output_file ~filename ~source contract
             validator
         with
-        | input ->
-            Compiled
-              (Compile.compile_from_cps ?requested_optimization
-                 (backend_config ()) input)
+        | input -> (
+            let outcome =
+              Compile.compile_from_cps ?requested_optimization
+                (backend_config ()) input
+            in
+            (* Lane 99 r25 (controller ruling under ADDENDUM 15): the R2
+               always-accept warning — the same code and text as the R1
+               [ABAS-W2406]. It fires exactly when the validator is
+               purpose-agnostic ([Core.Any]) and the body is
+               unconditionally accepting (the [Pure.statement_accept_only]
+               analysis: no REQUIRE and no REJECT on any path, every
+               bound/tested/scrutinized expression total): the checker
+               refuses every context read under ANY, so such a body
+               inspects ctx only through the envelope decode, and the
+               lowered script accepts every well-formed ledger
+               transaction. Purposeful validators never carry [Core.Any];
+               guarded R2 bodies carry a REQUIRE or REJECT and stay
+               silent. Artifacts and exit status are untouched (a Warning
+               never trips [Cabol_backend.Diagnostic.has_error]), at every
+               -O level. *)
+            let functions =
+              List.fold_left
+                (fun map (definition : Core.function_definition) ->
+                  Pure.String_map.add
+                    (Pure.key definition.Core.signature.Core.name)
+                    definition.Core.body map)
+                Pure.String_map.empty contract.Core.functions
+            in
+            if
+              validator.Core.purpose = Some Core.Any
+              && List.for_all
+                   (Pure.statement_accept_only functions [])
+                   validator.Core.body
+            then
+              let warning =
+                Cabol_backend.Diagnostic.warning ~code:Pure.r1_warning_code
+                  ~message:Pure.r1_warning_text
+                  ~primary:(Runtime.builder_span validator.Core.span)
+                  ~origin:Cabol_backend.Diagnostic.Lowering
+                  ~language_id:"adabasic" ()
+              in
+              Compiled
+                {
+                  outcome with
+                  Compile.diagnostics =
+                    outcome.Compile.diagnostics @ [ warning ];
+                }
+            else Compiled outcome)
         | exception Decline -> Not_applicable
         | exception Pure.Unlowered _ -> Not_applicable
         | exception Falls_through span ->
