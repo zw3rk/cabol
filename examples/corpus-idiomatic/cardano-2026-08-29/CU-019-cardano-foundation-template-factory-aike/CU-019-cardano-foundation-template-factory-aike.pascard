@@ -41,7 +41,7 @@
     source-repo: cardano-foundation/cardano-templates
     source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
     source-path: factory/onchain/aiken/validators/factory.ak
-    source-sha256: da24a7a4e1d048a877dfd3113ae598259b90f22c44931ff225c202c312d497b9d
+    source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

@@ -37,7 +37,7 @@
     source-repo: cardano-foundation/cardano-templates
     source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
     source-path: vesting/fullstack/scalus/VestingValidator.scala
-    source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581f9ab10974a1979a134267
+    source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

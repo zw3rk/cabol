@@ -30,9 +30,9 @@
    unit-id: CU-142-plutus-apps-use-case-game-state-machine
    corpus-row: CC-0142
    source-repo: IntersectMBO/plutus-apps
-   source-commit: dbafa0ffdc1b9612dab5bc1dbac81fb2b9c91c36f
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
    source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
-   source-sha256: 379cce8c361535714f9779d5b7944789dcc1af6eba5f0128bb78a4396
+   source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
    license: Apache-2.0
    purpose: spending/minting (the source pairs a spending state-machine validator with a forwarding minting policy over it; the transition policy - the source's only on-chain policy - lives in the spending validator rendered here, and the source evaluates the transition's mint constraints there too; the forwarder adds no policy of its own)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

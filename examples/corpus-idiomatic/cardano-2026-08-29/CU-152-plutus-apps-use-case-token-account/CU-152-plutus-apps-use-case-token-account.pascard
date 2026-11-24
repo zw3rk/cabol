@@ -1,4 +1,18 @@
-(** Family CU-152 TokenAccount: "an account that can be unlocked with a token.
+(**
+   unit-id: CU-152-plutus-apps-use-case-token-account
+   corpus-row: CC-0152
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+   source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-26
+   lane: w4-cu-152-pascard
+   reviewer: queued
+
+ Family CU-152 TokenAccount: "an account that can be unlocked with a token.
     Whoever owns the token can spend the outputs locked by the contract"
     (TokenAccount.hs:13-14). The on-chain subject is the parameterized spending
     validator

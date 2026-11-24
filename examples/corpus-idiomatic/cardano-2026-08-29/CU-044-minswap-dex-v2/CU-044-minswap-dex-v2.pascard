@@ -38,7 +38,7 @@
    source-repo: https://github.com/minswap/minswap-dex-v2
    source-commit: c3293ad435792ba502f5a2b1691c6736e5f167e6
    source-path: validators/pool_validator.ak
-   source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e5a440dc6f0bb382b4
+   source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
    license: GPL-3.0-only
    purpose: spending/rewarding (the spending validate_pool is rendered here; validate_pool_batching is the disclosed dropped sibling, unexercised on this surface per PAS-15(13); never swapped)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

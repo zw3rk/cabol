@@ -35,7 +35,7 @@
    unit-id: CU-043-sundaeswap-v3-contracts
    corpus-row: CC-0043
    source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
-   source-commit: be33466b7dbe0f8e6c0e0f46ff23737897897f45835
+   source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
    source-path: validators/pool.ak
    source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
    license: unknown

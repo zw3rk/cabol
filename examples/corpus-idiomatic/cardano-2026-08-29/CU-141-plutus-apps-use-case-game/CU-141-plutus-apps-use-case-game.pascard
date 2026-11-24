@@ -28,9 +28,9 @@
    unit-id: CU-141-plutus-apps-use-case-game
    corpus-row: CC-0141
    source-repo: IntersectMBO/plutus-apps
-   source-commit: dbafa0ffdc1b9612dab5bc1dbac81fb2b9c91c36f
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
    source-path: plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
-   source-sha256: 7f54f265ffa2d283791c046a5699e64c067dcb3dcb2fa029936dba82e63c0a7
+   source-sha256: 7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

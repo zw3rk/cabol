@@ -4,7 +4,7 @@
    source-repo: cardano-foundation/cardano-templates
    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
    source-path: crowdfund/fullstack/scalus/Crowdfunding.scala
-   source-sha256: b5e1b0d12b8be1038a7445418383b46651c89c9d18d5155b1
+   source-sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

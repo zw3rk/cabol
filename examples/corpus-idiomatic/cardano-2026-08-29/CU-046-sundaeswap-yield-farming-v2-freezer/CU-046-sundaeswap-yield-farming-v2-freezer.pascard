@@ -34,7 +34,7 @@
    source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
    source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
    source-path: contracts/freezer/validators/freezer.ak
-   source-sha256: 572b7c3745ec6985740aca9e1035a2fb9f2f55806737a2d955be56d
+   source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
    license: unknown
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

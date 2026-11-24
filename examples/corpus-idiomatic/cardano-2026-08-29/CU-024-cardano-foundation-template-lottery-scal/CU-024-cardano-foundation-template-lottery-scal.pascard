@@ -32,7 +32,7 @@
    source-repo: cardano-foundation/cardano-templates
    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
    source-path: lottery/fullstack/scalus/LotteryValidator.scala
-   source-sha256: 11e898905bd2c7233ab4eba78c5475d499e5ed0c0aaedaa575ed8d4201775bd3
+   source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

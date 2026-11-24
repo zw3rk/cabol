@@ -1,4 +1,18 @@
-(** CU-153 plutus-apps Uniswap AMM (Plutus.Contracts.Uniswap.OnChain) under
+(**
+   unit-id: CU-153-plutus-apps-use-case-uniswap
+   corpus-row: CC-0153
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+   source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+   license: Apache-2.0
+   purpose: spending/minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-153-pascard
+   reviewer: queued
+
+ CU-153 plutus-apps Uniswap AMM (Plutus.Contracts.Uniswap.OnChain) under
     the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
     purpose, no era clause; the CU-110/CU-150 shape). The source file defines
     two on-chain entries: the spending validator mkUniswapValidator
