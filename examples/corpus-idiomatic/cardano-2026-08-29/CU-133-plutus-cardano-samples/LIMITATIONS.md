@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Core policy x*x == y (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the artifact accepts any spend of the bounty output.
+- Core policy x*x == y (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the retired form accepted any spend of the bounty output.
 - No integer-equality predicate exists on this surface (PAS-13 redeemer predicates are Sha256/Message only), so even x == y cannot be spelled.
 - Bare-Integer redeemer has no surface form: no action enum declared (would fabricate a redeemer ABI) and no case dispatch written (CU-141/FC02 precedent, PAS-18).
 - Net acceptance relation: strictly weaker than source - the artifact's acceptance set strictly contains the source-accepted set (documented fail-open, PAS-19(c), CU-084/CU-081/CU-159 precedent).

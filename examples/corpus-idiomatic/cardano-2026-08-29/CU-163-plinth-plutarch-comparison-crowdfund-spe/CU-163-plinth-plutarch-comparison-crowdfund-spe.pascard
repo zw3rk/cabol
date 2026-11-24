@@ -62,7 +62,7 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
     closure-blind (Crowdfund.hs:118-124), so Withdraw/Reclaim accept iff
     t >= deadline; this surface's StartsAtOrAfter uses the effective
     endpoint (open t → t+1, kernel interval semantics), so at an open
-    lower bound with limit exactly deadline-1 the artifact accepts where
+    lower bound with limit exactly deadline-1 the retired form accepted where
     the source rejects — fail-open by one tick on the open-bound class
     (the CU-112 pascard corner). Exact for closed finite lower bounds.
 

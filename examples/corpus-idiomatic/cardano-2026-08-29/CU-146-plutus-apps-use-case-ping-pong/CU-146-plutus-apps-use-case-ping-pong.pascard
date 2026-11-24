@@ -64,7 +64,7 @@
    constraint; none is added.
 
    Net acceptance relation against the source, on the artifact's redeemer
-   ABI: strictly weaker - the artifact accepts a strict superset. Every
+   ABI: strictly weaker - the retired form accepted a strict superset. Every
    source-accepted tx spends the machine output with redeemer Ping, Pong or
    Stop and passes its branch's bare accept; the artifact additionally
    accepts Ping from the Pinged state, Pong from Ponged, Ping/Pong from

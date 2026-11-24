@@ -91,7 +91,7 @@
     (the CU-085 round-1 review confirmed this same bare-accept posture for
     its twin shape).
     Net acceptance relation against the source: strictly WEAKER on the
-    withdraw branch — this artifact accepts a transaction carrying none of
+    withdraw branch — the retired form accepted a transaction carrying none of
     the state-NFT, script-currency, or price-authenticity evidence the source
     demands (pyth_price.ak:23-38) — and identical on the publish branch within
     its purpose, which returns True for every RegisterCredential certificate

@@ -74,7 +74,7 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
   carrying a mismatched parameter and spends with an undecodable redeemer,
   both rejected by a consumer built on wrapper (parameter-validation.ak:186
   and the typed parameter decode) — value-proven by r27 battery
-  CU-086.prefail (reject rows mismatch at -O1: artifact accepts, consumer
+  CU-086.prefail (reject rows mismatch at -O1: retired form accepted, consumer
   rejects).
 - Every leg is inexpressible: the wrapper needs blake2b_224 (PAS-13 names
   blake2b a gap; only Context.Redeemer.Sha256 is evidenced), ByteArray

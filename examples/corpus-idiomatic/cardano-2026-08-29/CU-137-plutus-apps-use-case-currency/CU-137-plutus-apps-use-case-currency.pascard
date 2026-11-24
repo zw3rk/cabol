@@ -1,6 +1,6 @@
 (** Family CU-137 plutus-apps use case Currency: a custom currency whose
     one-shot minting policy (Plutus.Contracts.Currency.curPolicy/checkPolicy,
-    Currency.hs:86-113) accepts exactly when (C0) the pending transaction
+    Currency.hs:86-113) holds exactly when (C0) the pending transaction
     mints precisely the parameterized expected value and (C1) it spends the
     designated transaction output (refHash, refIdx). Purpose minting
     preserved. The OneShotCurrency parameter (lifted at Currency.hs:71 and

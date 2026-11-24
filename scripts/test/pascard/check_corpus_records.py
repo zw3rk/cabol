@@ -74,18 +74,18 @@ CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 # retired form or written past-tense/counterfactual (the CU-208 rewrite
 # model: mark the old text "(retired form)" or delete it).
 GAP_CLAIM = re.compile(
-    r"(the artifact accepts"
+    r"(the\s+artifact\s+accepts"
     r"|artifact'?s?\s+accepts"
     r"|artifact'?s?\s+acceptance"
-    r"|fails? open"
-    r"|accepts exactly)",
+    r"|fails?\s+open"
+    r"|accepts\s+exactly)",
     re.IGNORECASE)
 GAP_VACUOUS = re.compile(
-    r"(accepts nothing|accepts no \w+|nothing the artifact accepts)",
+    r"(accepts\s+nothing|accepts\s+no\s+\w+|nothing\s+the\s+artifact\s+accepts)",
     re.IGNORECASE)
 GAP_HISTORY = re.compile(
-    r"(retired|superseded|pre-conversion|no artifact|ships no"
-    r"|former |prior |\bwas\b|\bwere\b|\bhad\b|\bwould\b)",
+    r"(retired|superseded|pre-conversion|no\s+artifact|ships\s+no"
+    r"|former\s+|prior\s+|\bwas\b|\bwast\b|\bwere\b|\bhad\b|\bwould\b)",
     re.IGNORECASE)
 
 # Units whose source arm unconditionally fails (no accept row can exist);

@@ -95,7 +95,7 @@
    stronger. On each arm the artifact is strictly weaker in time
    (the source applies the deposit/repay legs only with the interval
    strictly before the deadline and closes at or after it; the
-   artifact accepts at any time), strictly weaker in arm sequencing
+   retired form accepted at any time (retired form), strictly weaker in arm sequencing
    (the source reaches the repayment arm only through the outer
    deposit case - the When-tree nesting makes BorrowerRepay
    unreachable until a LenderDeposit input has fired - while the

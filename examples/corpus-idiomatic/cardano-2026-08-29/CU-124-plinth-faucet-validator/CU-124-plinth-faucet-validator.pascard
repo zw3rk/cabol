@@ -85,7 +85,7 @@
    plumbing, not policy.
 
    Posture. Bare accept, documented fail-open (PAS-19(c); the CU-084,
-   CU-113 and CU-207 precedents): the artifact accepts every spending
+   CU-113 and CU-207 precedents): the retired form accepted every spending
    invocation, where the source admits only transactions that carry
    the access token, pay the access token and the withdrawn faucet
    tokens back to the sender, leave the remaining faucet tokens at the

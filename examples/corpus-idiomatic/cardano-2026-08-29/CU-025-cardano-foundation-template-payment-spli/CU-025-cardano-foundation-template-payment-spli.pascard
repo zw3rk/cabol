@@ -19,7 +19,7 @@
     if/then/else (PAS-15(5), payment-splitter.ak:77-84); and the
     Option/list plumbing (list.head with option.or_else) has no
     declared form (PAS-15(8)). The expressible subset is therefore the
-    spending program shell alone; its bare accept fails OPEN where the
+    spending program shell alone; its bare accept failed OPEN (retired form) where the
     source accepts only compliant equal splits and rejects everything
     else. Net acceptance relation: strictly WEAKER than the source, a
     recorded deviation, not a silence. This surface has no reject

@@ -68,7 +68,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
   an empty mint and spends minting under a foreign policy only, both rejected
   by a consumer built on validate_mint_minimal (tx-level-minter.ak:54-56) —
   value-proven by r27 battery CU-084.prefail (reject rows mismatch at -O1:
-  artifact accepts, consumer rejects).
+  retired form accepted, consumer rejects).
 - Every leg is inexpressible: the mint-field token lookup and non-emptiness
   check need negation and Value operations (PAS-15(11)/(12); PAS-11 bars
   invented mint accessors); the positional redeemer lookup needs collection
@@ -88,7 +88,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
   recorded cost is the mint-coupling check's liveness. Review sets the
   posture (PAS-19).
 
-- Bare-accept body fails OPEN where the source spend validator rejects when the mint check fails — recorded deviation, not a silence.
+- Bare-accept body failed OPEN (retired form) where the source spend validator rejects when the mint check fails — recorded deviation, not a silence.
 - Mint-field token lookup and non-emptiness check (validate_mint_minimal, !dict.is_empty) unexpressible: PAS-15(11) negation, (12) Value ops; PAS-11 forbids invented mint accessors like Context.Tx.Mint reads.
 - Positional redeemer lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index) unexpressible: PAS-15(8) Option/Some partial lookups, (6) collection access.
 - ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: no purpose-inspection or equality form on the surface (only >= is evidenced, PAS-15(11)).

@@ -135,7 +135,7 @@
    UpgradeProtocol branch while the source rejects it (the source pins the datum
    by state equality and the thread checks the artifact cannot spell); against a
    genuine protocol-state datum with a PubKeyCredential upgrade_approval the
-   branch accepts exactly what the source accepts, and genuine state datums with
+   branch accepted exactly what the source accepts (retired form), and genuine state datums with
    a ScriptCredential upgrade_approval are rejected here but accepted by the
    source (dropped arm). All other legs add no acceptance.
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked

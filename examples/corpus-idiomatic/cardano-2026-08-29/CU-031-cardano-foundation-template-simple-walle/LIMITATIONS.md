@@ -76,7 +76,7 @@ Lane uncertainties for the reviewer: The net-equal acceptance claim rests on Wit
 - Inline-datum decode of the consumed intent input (funds.ak:37-38) inexpressible - surface reads only the spent output's own datum; dropped.
 - Marker-provenance re-check of wallet_script_hash against the marker's currency symbol (funds.ak:41-48) inexpressible - no value decomposition; wallet_script_hash has no surviving use and was not carried as a dead datum field (disclosed, not relocated).
 - Marker burn token_minted(mint, wallet_script_hash, INTENT_MARKER, -1) (funds.ak:62-63) inexpressible - only the positive one-shot MintsExactlyOne() is evidenced (FC04), which asserts the opposite of a burn; not used, so burn-based replay protection is lost.
-- Exact-equality payment amount (funds.ak:67) rendered as ValuePaidToAtLeast (PAS-12; ValuePaidToExactly is a forbidden invented form) - artifact accepts overpayment tips the source rejects.
+- Exact-equality payment amount (funds.ak:67) rendered as ValuePaidToAtLeast (PAS-12; ValuePaidToExactly is a forbidden invented form) - artifact accepted overpayment tips the source rejects (retired form).
 - Trust-model move: owner (validator parameter) and PaymentIntent fields relocated from script configuration / the intent UTxO's inline datum to the spent output's datum (PAS-21(3)) - a recorded instance/trust-model deviation, no key hash invented.
 - recipient typed Address in source; rendered PaymentKeyHash (only evidenced identity type, PAS-15(10)) - script-address recipients unrepresentable.
 - PaymentIntent.data: ByteArray field dropped - no ByteArray/opaque-bytes type on the surface; field is policy-unread.

@@ -31,7 +31,7 @@
     is a bare ByteArray nonce, not a constructor, so no redeemer ABI exists
     to preserve (PAS-18 untriggered) and no case dispatch is written.
     The expressible subset is the spending program shell alone; its bare
-    accept fails OPEN where the source spend validator rejects a reveal
+    accept failed OPEN (retired form) where the source spend validator rejects a reveal
     that lacks the marker UTxO or a preimage-knowing signer — net
     acceptance relation vs the source spend entry: strictly weaker (it
     accepts a superset) — and the source minting entry is not rendered at

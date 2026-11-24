@@ -41,7 +41,7 @@
    Option[PubKeyHash] player field is flattened to a plain PaymentKeyHash
    (PAS-15(8); CU-006 highestBidder precedent): a disclosed datum-ABI
    change - Some unwraps to the bare key, None becomes unrepresentable -
-   so the artifact's acceptance class is datums carrying a concrete
+   so the retired form's acceptance class was datums carrying a concrete
    player key, not the source's Option wire shape (a source-shaped Constr
    payload at that position fails the typed decode, per the Phase 8
    wrong-type rule). Per-branch decode consequences are stated below.

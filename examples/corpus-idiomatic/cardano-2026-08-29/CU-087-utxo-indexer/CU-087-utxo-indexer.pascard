@@ -49,11 +49,11 @@
     literal exists in the source and none is fabricated (A7). The
     expressible subset is the spending program shell alone.
 
-    Posture: the bare accept fails OPEN where both helpers reject on
+    Posture: the retired form's bare accept failed OPEN (retired form) where both helpers reject on
     unmet pairing, ordering, credential, or callback conditions. Against
     the module itself (library functions, no validator) there is no
     acceptance relation to compare; against any consumer spending
-    validator built on these helpers the artifact accepts a strict
+    validator built on these helpers the retired form accepted a strict
     superset - strictly weaker, no leg stronger. Recorded deviation, not
     a silence.
 

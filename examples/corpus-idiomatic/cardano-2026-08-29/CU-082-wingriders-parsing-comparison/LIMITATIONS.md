@@ -33,7 +33,7 @@ Lane uncertainties for the reviewer: Parse check NOT run — the work order forb
   bare-accept shell was fail-OPEN: it accepted an empty request set and a
   duplicated request index, both rejected by the source (pool.ak:88-93) —
   value-proven by r27 battery CU-082.prefail (reject rows mismatch at -O1:
-  artifact accepts, source rejects). Non-Evolve (non-Constr-0) redeemers,
+  retired form accepted, source rejects). Non-Evolve (non-Constr-0) redeemers,
   which the source's downcast rejects (:29-30), also pass here.
 - The whole policy is inexpressible: index-addressed input selection,
   output pairing and zipping are collection iteration with Option/Some

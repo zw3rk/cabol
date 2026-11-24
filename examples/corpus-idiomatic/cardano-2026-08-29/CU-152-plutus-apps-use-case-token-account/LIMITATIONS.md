@@ -61,7 +61,7 @@ Lane uncertainties for the reviewer: Syntax route check NOT run: the ask forbids
 - Datum/redeemer () as in source; no other legs exist in the source.
 - Battery refs: CU-152.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-152.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Entire policy leg inexpressible: valueSpent >= assetClassValue token 1 has no surface form (no input-value/token predicate; PAS-15(12) Value ops; PAS-15(11) only evidenced comparison is FC03 CountUnique >=) — bare accept fails OPEN, artifact strictly weaker than source (net relation stated in header per PAS-19).
+- Entire policy leg inexpressible: valueSpent >= assetClassValue token 1 has no surface form (no input-value/token predicate; PAS-15(12) Value ops; PAS-15(11) only evidenced comparison is FC03 CountUnique >=) — bare accept failed OPEN (retired form), retired form strictly weaker than source (net relation stated in header per PAS-19).
 - Account asset-class validator parameter dropped: no parameterized-validator form in either evidence register; not fabricated as a hex literal (PAS-21(3) DON'T).
 - Datum relocation of the parameter impossible: no AssetClass/ByteString datum field type declarable (PAS-15(10): evidenced field types PaymentKeyHash and Integer only).
 - Off-chain endpoints pay/redeem/redeemTx/balance (:144-214) untranslated — Contract-monad tx-builder effects (PAS-15(14)); on-chain subject validate only.

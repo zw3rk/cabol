@@ -31,10 +31,10 @@
     precedent, PAS-18 has no constructor order to preserve). The translated
     subset is the datum ABI as the one-field Integer record MathBountyDatum
     (PAS-04; Integer is an evidenced field type) plus the spending program
-    shell; the bare accept fails OPEN where the source rejects a wrong guess -
+    shell; the bare accept failed OPEN (retired form) where the source rejects a wrong guess -
     a recorded deviation, not a silence (PAS-19(c); CU-084/CU-081/CU-159
     precedent). Net acceptance relation against the source: strictly weaker -
-    the artifact's acceptance set strictly contains the source-accepted set
+    the retired form's acceptance set strictly contained the source-accepted set
     (any spend of the bounty output passes, right or wrong guess). The source
     has no signer and no active validity-interval, value, output or mint
     constraint: the deadline leg (mDeadline, deadlineReached, MathBounty.hs

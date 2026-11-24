@@ -37,7 +37,7 @@
     (CU-041 precedent) to preserve the datum shape.
 
     Net acceptance relation against the source: strictly weaker on
-    Claim — this artifact accepts a beneficiary-signed, deadline-passed,
+    Claim — the retired form accepted a beneficiary-signed, deadline-passed,
     fee-paid claim with no oracle reference input satisfying
     info > limit, which the source rejects; Refund is exactly the source
     relation; a redeemer outside the two declared constructors matches

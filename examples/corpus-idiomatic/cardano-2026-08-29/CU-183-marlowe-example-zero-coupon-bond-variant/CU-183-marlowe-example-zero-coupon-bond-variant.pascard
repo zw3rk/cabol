@@ -111,7 +111,7 @@
    stronger. On each arm the artifact is strictly weaker in time (the
    source applies the deposit/repay legs only with the interval end
    strictly before the fence and takes the close continuation at or
-   after it; the artifact accepts at any time - here that dropped
+   after it; the retired form accepted at any time (retired form) - here that dropped
    fence is the row's tested behavior), incommensurable on
    authorization (a party key signature is required where the source
    demands role-token presentation: a token-bearing tx without the

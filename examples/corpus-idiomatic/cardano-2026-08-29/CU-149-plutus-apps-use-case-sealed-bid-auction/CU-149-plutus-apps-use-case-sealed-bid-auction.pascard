@@ -59,7 +59,7 @@
    ValuePaidToAtLeast(owner, highest_bid) - vacuous on the no-reveal
    payout under the 0 sentinel; the asset payout to the owner (:204)
    and to the winning bidder (:231) are Value-operations gaps
-   (PAS-15(12)) and fail open. The source validator carries no
+   (PAS-15(12)) and failed open (retired form). The source validator carries no
    signature checks; authorization is the state-machine relock itself,
    which is inexpressible here.
 

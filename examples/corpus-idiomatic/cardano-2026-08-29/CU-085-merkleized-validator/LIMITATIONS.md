@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
   credential, both rejected by a consumer built on the delegation helpers
   (merkelized-validator.ak:53-77, purpose match via utils.ak:24) —
   value-proven by r27 battery CU-085.prefail (reject rows mismatch at -O1:
-  artifact accepts, consumer rejects).
+  retired form accepted, consumer rejects).
 - Every leg is inexpressible: the positional redeemer-table lookup behind
   expect Some needs collection access and Option partial lookups
   (PAS-15(6)/(8)); the Withdraw(Script(..)) purpose match needs

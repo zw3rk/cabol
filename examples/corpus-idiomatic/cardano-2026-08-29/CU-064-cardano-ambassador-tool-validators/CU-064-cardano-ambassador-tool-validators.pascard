@@ -65,11 +65,11 @@
 
     Posture: the whole policy is inexpressible, so the expressible subset
     is the spending program shell alone (PAS-17 shell 4, the
-    CU-084/CU-086/CU-087 form); its bare accept fails OPEN where the
+    CU-084/CU-086/CU-087 form); its bare accept failed OPEN (retired form) where the
     source rejects every transaction lacking the oracle reference input,
     the token-bearing own input, or the exact burn (every source leg is
     fail-closed via expect/fail). Net acceptance relation against the
-    source: strictly weaker - the artifact accepts a strict superset
+    source: strictly weaker - the retired form accepted a strict superset
     (every spending transaction) and no leg is stronger. A recorded
     deviation, not a silence (PAS-19(c)); the source has no signers,
     deadlines, or hash literals, and none is added (A7).

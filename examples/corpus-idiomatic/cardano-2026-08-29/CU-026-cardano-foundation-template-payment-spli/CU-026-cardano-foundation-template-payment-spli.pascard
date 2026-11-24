@@ -24,7 +24,7 @@
     the per-payee AssocMap likewise); and the source's fail(...)
     rejections have no channel on this surface (no reject statement,
     PAS-15(4)). The expressible subset is therefore the spending program
-    shell alone; its bare accept fails OPEN where the source accepts only
+    shell alone; its bare accept failed OPEN (retired form) where the source accepts only
     compliant equal splits and rejects everything else. Fail-closed
     cannot be spelled either (no reject statement, PAS-15(4); no
     always-false guard form), so the PAS-19 posture ruling is left for

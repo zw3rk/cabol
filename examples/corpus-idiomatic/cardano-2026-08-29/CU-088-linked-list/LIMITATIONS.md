@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
   bare-accept shell was fail-OPEN at consumer level: it accepted spends with
   no list-policy mint and spends minting under a foreign policy only, both
   rejected by the spend-side gate (linked-list.ak:1197) — value-proven by
-  r27 battery CU-088.prefail (reject rows mismatch at -O1: artifact accepts,
+  r27 battery CU-088.prefail (reject rows mismatch at -O1: retired form accepted,
   consumer rejects).
 - Every leg is inexpressible: mint inspection (is_only_mint_under_policy,
   !(assets.tokens(tx_mint, policy) |> dict.is_empty) :1197) needs Value

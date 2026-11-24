@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
   bare-accept shell was fail-OPEN: it accepted a drained bank (no bank
   script output) and an empty transaction, both rejected by the source's
   expects (bank.ak:36, :30-34) — value-proven by r27 battery CU-081.prefail
-  (reject rows mismatch at -O1: artifact accepts, source rejects).
+  (reject rows mismatch at -O1: retired form accepted, source rejects).
 - The whole policy is inexpressible: no reference-input access,
   token-quantity predicate, or output scanning/counting (PAS-15(6)/(8)/(12);
   PAS-12 bars manual output scans); lovelace arithmetic and balance sums
@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
   ships); the recorded cost is the bank flow's liveness. Review sets the
   posture (PAS-19).
 
-- Bare-accept body fails OPEN where the source rejects every accounting violation; artifact guard strictly weaker, acceptance set strictly contains the source-accepted spending set (PAS-19 net relation; recorded deviation, not a silence)
+- Bare-accept body failed OPEN (retired form) where the source rejects every accounting violation; retired-form guard strictly weaker, acceptance set strictly contained the source-accepted spending set (PAS-19 net relation; recorded deviation, not a silence)
 - get_config_datum reference-input scan for the CONFIG token + ConfigDatum decode (utils.ak:12-26) unexpressible: no reference-input access or token-quantity predicate (PAS-15(6)/(8)/(12)); account_script_credential therefore unnameable
 - Single-bank-input/output invariant and Script(own_credential) extraction (bank.ak:27-35) unexpressible: no output scanning/counting form (PAS-15(6); PAS-12 forbids manual scans)
 - Lovelace differential fund_difference = bank_output_value - bank_input_value (bank.ak:63) unexpressible: no arithmetic operators, only >= comparison evidenced (PAS-15(11)); no lovelace/value read (PAS-15(12))

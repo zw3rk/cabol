@@ -29,7 +29,7 @@ Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling make
   with no withdrawals map and spends whose withdrawals entry carries a key
   credential, both rejected by a consumer built on validate_withdraw_minimal
   (stake-validator.ak:74, :76) — value-proven by r27 battery CU-083.prefail
-  (reject rows mismatch at -O1: artifact accepts, consumer rejects).
+  (reject rows mismatch at -O1: retired form accepted, consumer rejects).
 - Every leg is inexpressible: positional redeemer/withdrawals lookups
   behind expect Some need collection access and Option partial lookups
   (PAS-15(6)/(8)); ScriptPurpose construction/equality and

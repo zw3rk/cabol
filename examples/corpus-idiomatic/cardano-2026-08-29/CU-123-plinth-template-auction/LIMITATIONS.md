@@ -89,7 +89,7 @@ Lane uncertainties for the reviewer: Posture verified against the four accepted 
 
 - Datum Maybe dropped: source datum AuctionDatum{adHighestBid :: Maybe Bid} (AuctionValidator.hs:65) flattens to an always-present with-bid record; Option is PAS-15(8), so the no-bids-yet state (first bid vs apMinBid, no-bid close) is outside the artifact's datum envelope.
 - Redeemer payload dropped: NewBid Bid (:78) becomes a payload-less enum member; PAS-13 forbids constructor payload binding, so the new bid's pkh/amount are unreadable (wire order NewBid=0/Payout=1 preserved per PAS-18).
-- NewBid branch is a documented fail-open bare accept (PAS-19(c), CU-005 posture): all four source conditions (:114-123) need the redeemer payload, the validity upper bound, output scans, or continuing-output datum/value checks — none expressible; the artifact accepts any NewBid tx.
+- NewBid branch is a documented fail-open bare accept (PAS-19(c), CU-005 posture): all four source conditions (:114-123) need the redeemer payload, the validity upper bound, output scans, or continuing-output datum/value checks — none expressible; the retired form accepted any NewBid tx.
 - validBidTime inexpressible: contains (to apEndTime) validRange (:137) bounds the validity UPPER bound; the surface has only lower-bound predicates (StartsAtOrAfter/StartsAfter), no upper-bound spelling.
 - refundsPreviousHighestBid inexpressible: needs an output scan (PAS-15(6)) for a payment to the previous bidder with exact lovelace equality (:139-149); dropped.
 - correctOutput inexpressible: exactly-one-continuing-output count, output-datum decode + Bid equality, and value checks lovelace==amount and token quantity==1 (:157-184) have no surface form (PAS-15(6)/(12)); the state-carryover invariant is dropped.

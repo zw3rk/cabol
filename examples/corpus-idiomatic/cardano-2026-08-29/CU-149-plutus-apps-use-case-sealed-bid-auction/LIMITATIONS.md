@@ -91,7 +91,7 @@ Lane uncertainties for the reviewer: (1) The AuctionStateV1 field choice — sin
 - Re-reveal payback (:219) weakened from exact payment to ValuePaidToAtLeast on old-state datum fields; vacuous on a first reveal under the 0/owner sentinel (no if/else, PAS-15(5)).
 - Reveal lovelace relocks into the state value (:197,:223) dropped - value arithmetic/relock inexpressible (PAS-15(12)).
 - Re-reveal upper fence lessThan (1 + apPayoutTime) (:217) dropped (PAS-10).
-- apAsset (Value, :83) unrepresentable (PAS-15(12)) - dropped from the datum; the owner asset payout (:204) and winner asset payout (:231) legs fail open.
+- apAsset (Value, :83) unrepresentable (PAS-15(12)) - dropped from the datum; the owner asset payout (:204) and winner asset payout (:231) legs failed open (retired form).
 - Payout owner payment (:230) weakened exact-to-AtLeast; vacuous on the no-reveal payout under the 0 sentinel.
 - State-machine continuing-output datum/value relock and state-UTxO authentication (mkValidator :250-252; no thread token, :245) inexpressible - the flat datum ABI is advisory; no branch verifies a transition against the recorded sealed-bid list.
 - Source Addresses (apOwner :82, sealedBidBidder :96, revealedBidBidder :109) mapped to PaymentKeyHash - recorded nominal coarsening (CU-012 precedent).

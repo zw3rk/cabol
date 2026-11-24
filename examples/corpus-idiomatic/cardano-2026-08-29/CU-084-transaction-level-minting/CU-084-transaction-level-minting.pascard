@@ -23,7 +23,7 @@
     fn(Redeemer, Dict<AssetName, Int>) -> Bool callback (PAS-15(7)
     functions; no Dict or generic Pairs types are declarable, PAS-15(9)
     covers lists only). The expressible subset is the spending program
-    shell alone; its bare accept fails OPEN where the source spend
+    shell alone; its bare accept failed OPEN (retired form) where the source spend
     validator rejects when the mint check fails — a recorded deviation,
     not a silence. The mint-adjacent locked forms (FC04's MintsExactlyOne
     and AuthoritySpent) are evidenced only under the minting purpose and

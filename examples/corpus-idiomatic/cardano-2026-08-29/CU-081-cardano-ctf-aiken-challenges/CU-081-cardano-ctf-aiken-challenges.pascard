@@ -36,7 +36,7 @@
     account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22,25)
     have no expressible use and are not fabricated into checks. The
     expressible subset is the spending program shell alone; its bare accept
-    fails OPEN where the source rejects every accounting violation - a
+    failed OPEN (retired form) where the source rejects every accounting violation - a
     recorded deviation, not a silence; the artifact's guard is strictly
     weaker than the source's (its acceptance set strictly contains the
     source-accepted spending set; PAS-19, no semantic-equivalence claim).
