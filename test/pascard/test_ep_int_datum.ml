@@ -27,9 +27,17 @@
    CampaignDatum; Create/Donate accept; Reclaim is the deadline fence
    only. The verbatim original never compiled (PASC-P5-E010), so the
    twin is the partial older program (no goal leg) agreeing on
-   goal-satisfied fixtures; the goal-short row pins the gap closure
+   goal-satisfied fixtures (pre-r27 readings; since r27 the enrolled
+   rewrite is a recorded gap — see below); the goal-short row pins
+   the gap closure
    (locked implements the source's gate and rejects where the
-   goal-blind twin accepts).
+   goal-blind twin accepts). Lane 88 r27: the enrolled CU-012 rewrite
+   itself is now a RECORDED GAP (ADDENDUM 13(3)) — the pre-r27 form
+   was value-proven fail-open (Create bare-accept, Donate guard-free)
+   and refuses with the located unknown-predicate diagnostic; the
+   cu012_exemplar cell pins that refusal (parse exit 0, check/compile
+   refuse naming CreateSpendHasNoAcceptingPath, no artifact, default
+   and -O1).
    Tests (cells, all through the pinned pluc under direnv):
    + cmp_battery[_o1] — all six integer operators on datum Integer
      fields accept/reject per the truth table (default, -O1).
@@ -44,10 +52,12 @@
      rows against the expected table across the closed/open battery;
      the verbatim original is retired (located 1:1
      PASC-SURFACE-RETIRED, no artifact, at default and -O1).
-   + cu012_exemplar — the enrolled CU-012 rewrite follows the source
-     Withdraw conjunction (time, goal, signature) against the expected
-     table; the partial older twin is retired (located 1:1
-     PASC-SURFACE-RETIRED, no artifact, at default and -O1).
+   + cu012_exemplar — the enrolled CU-012 rewrite is a recorded gap
+     (lane 88 r27): it refuses with the located unknown-predicate
+     diagnostic naming CreateSpendHasNoAcceptingPath (parse stays exit
+     0, no artifact, default and -O1); the partial older twin is
+     retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1).
    − refusals — mixed int/bytes and unknown datum fields stay
      E008 on locked.
 *)
@@ -689,10 +699,14 @@ let test_exemplar _ =
    (same four arms, Withdraw = StartsAfter + SignedBy with no goal
    leg) — retired under FAM-1 (located 1:1 PASC-SURFACE-RETIRED, no
    artifact; goal-satisfied agreement was proven pre-retirement). The
-   single goal-short row is the documented gap closure — the locked
-   check implements the source's own gate, which the older surface
-   could not express — so the locked artifact rejects where the
-   goal-blind twin accepted. *)
+   single goal-short row was the documented gap closure — the locked
+   check implemented the source's own gate, which the older surface
+   could not express — so the locked artifact rejected where the
+   goal-blind twin accepted. Lane 88 r27 supersedes the verdict table:
+   the enrolled rewrite is a RECORDED GAP (value-proven fail-open on
+   the Create/Donate arms, batch B2) and refuses with the located
+   [PASC-EP-E008] naming CreateSpendHasNoAcceptingPath; the cell pins
+   that refusal. *)
 let cu012_path =
   repo_path
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard"
@@ -731,160 +745,69 @@ begin
 end.
 |}
 
-let recip28 = String.make 28 'r'
-let other28 = String.make 28 'x'
-let policy28 = String.make 28 'p'
-
-let cu012_datum ~total ~goal =
-  U.Constr
-    ( Z.zero,
-      [
-        U.I (Z.of_int total);
-        U.I (Z.of_int goal);
-        U.B (Bytes.of_string recip28);
-        U.I (Z.of_int 2000);
-        U.I Z.zero;
-        U.B (Bytes.of_string policy28);
-      ] )
-
-let crowdfund_ctx ~range ~signatories ~redeemer ~datum =
-  let base =
-    Fx.to_script_context_data ~signatories
-      (Fx.Spending
-         {
-           Fx.tx_id = "cap7-cu012";
-           out_index = 0;
-           redeemer_int = 0;
-           deadline_posix_ms = 0;
-           lovelace_have = 100;
-           lovelace_need = 0;
-           datum_beneficiary = "ben";
-         })
+(* Lane 88 r27 recorded-gap pin: the enrolled source parses clean
+   (exit 0, route-sweep compatibility) while check and compile
+   (default and -O1) refuse with the located unknown predicate naming
+   [pred], writing no artifact. *)
+let assert_enrolled_gap ~label ~pred src =
+  let src_path = Filename.temp_file "ep_intdatum_gap" ".pascard" in
+  write_file src_path src;
+  let run_cli args =
+    let out_path = Filename.temp_file "ep_intdatum_gap" ".out" in
+    let status =
+      Sys.command
+        (Printf.sprintf "%s %s %s >%s 2>&1" (Filename.quote cli_path) args
+           (Filename.quote src_path) (Filename.quote out_path))
+    in
+    let log = read_file out_path in
+    (try Sys.remove out_path with Sys_error _ -> ());
+    (status, log)
   in
-  match set_datum datum (set_valid_range range base) with
-  | U.Constr (sc_tag, [ txinfo; _; si ]) ->
-      U.Constr (sc_tag, [ txinfo; redeemer; si ])
-  | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let status, _ = run_cli "parse" in
+      assert_bool (label ^ ": parse stays exit 0") (status = 0);
+      let status, log = run_cli "check" in
+      assert_bool (label ^ ": check must refuse") (status <> 0);
+      assert_bool (label ^ ": check must carry " ^ pred ^ ", got: " ^ log)
+        (contains log ("'" ^ pred ^ "'"));
+      List.iter
+        (fun (o, tag) ->
+          let uplc_path = Filename.temp_file "ep_intdatum_gap" ".uplc" in
+          (* temp_file creates the file; refusal must write nothing, so
+             remove it first and assert absence after. *)
+          (try Sys.remove uplc_path with Sys_error _ -> ());
+          let status, log =
+            run_cli
+              (Printf.sprintf "compile %s -o %s" o
+                 (Filename.quote uplc_path))
+          in
+          assert_bool (label ^ ": compile must refuse" ^ tag) (status <> 0);
+          assert_bool
+            (label ^ ": compile must carry " ^ pred ^ ", got: " ^ log)
+            (contains log ("'" ^ pred ^ "'"));
+          assert_bool (label ^ ": no artifact" ^ tag)
+            (not (Sys.file_exists uplc_path)))
+        [ ("", ""); ("-O 1", " -O1") ])
 
 let test_cu012_exemplar _ =
   (* Lane 88 r22: the partial older twin retires at default and -O1
-     (located 1:1 PASC-SURFACE-RETIRED, no artifact); the enrolled
-     CU-012 rewrite (locked) keeps the locked verdicts, including the
-     documented goal-short gap closure. *)
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact). *)
   assert_cli_retired ~label:"CU-012 partial twin/default" ~opt:""
     twin_cu012_src;
   assert_cli_retired ~label:"CU-012 partial twin/-O1" ~opt:"1"
     twin_cu012_src;
-  let locked_src = read_file cu012_path in
-  let locked = compile_cli ~label:"enrolled CU-012" ~opt:"" locked_src in
-  let locked1 = compile_cli ~label:"enrolled CU-012 -O1" ~opt:"1" locked_src in
-  let create = U.Constr (Z.zero, []) in
-  let donate = U.Constr (Z.one, []) in
-  let withdraw = U.Constr (Z.of_int 2, []) in
-  let reclaim = U.Constr (Z.of_int 3, []) in
-  let run (name, range, signatories, redeemer, datum, want_locked)
-      =
-    let arg =
-      arg_of_data (crowdfund_ctx ~range ~signatories ~redeemer ~datum)
-    in
-    assert_verdict ("locked-cu012/" ^ name) want_locked
-      (evaluate ("locked-cu012/" ^ name) locked arg);
-    assert_verdict ("locked-cu012-O1/" ^ name) want_locked
-      (evaluate ("locked-cu012-O1/" ^ name) locked1 arg)
-  in
-  let goal_met = cu012_datum ~total:60 ~goal:50 in
-  let goal_equal = cu012_datum ~total:50 ~goal:50 in
-  let goal_short = cu012_datum ~total:40 ~goal:50 in
-  List.iter run
-    [
-      (* Withdraw: all three conjuncts hold — accepts. *)
-      ( "withdraw-accepts",
-        test_interval ~lower:2001 ~closed:true,
-        [ recip28 ],
-        withdraw,
-        goal_met,
-        Accept );
-      (* Goal equality satisfies >=. *)
-      ( "withdraw-goal-equal",
-        test_interval ~lower:2001 ~closed:true,
-        [ recip28 ],
-        withdraw,
-        goal_equal,
-        Accept );
-      (* Goal short: the gap closure — locked implements the source's
-         gate and rejects where the goal-blind partial twin accepted. *)
-      ( "withdraw-goal-short",
-        test_interval ~lower:2001 ~closed:true,
-        [ recip28 ],
-        withdraw,
-        goal_short,
-        Reject );
-      (* Deadline fence binds. *)
-      ( "withdraw-at-boundary",
-        test_interval ~lower:2000 ~closed:true,
-        [ recip28 ],
-        withdraw,
-        goal_met,
-        Reject );
-      ( "withdraw-early",
-        test_interval ~lower:1999 ~closed:true,
-        [ recip28 ],
-        withdraw,
-        goal_met,
-        Reject );
-      (* Recipient signature binds. *)
-      ( "withdraw-unsigned",
-        test_interval ~lower:2001 ~closed:true,
-        [],
-        withdraw,
-        goal_met,
-        Reject );
-      ( "withdraw-wrong-signer",
-        test_interval ~lower:2001 ~closed:true,
-        [ other28 ],
-        withdraw,
-        goal_met,
-        Reject );
-      (* Reclaim: the deadline fence only — no signer. *)
-      ( "reclaim-accepts",
-        test_interval ~lower:2001 ~closed:true,
-        [],
-        reclaim,
-        goal_short,
-        Accept );
-      ( "reclaim-boundary",
-        test_interval ~lower:2000 ~closed:true,
-        [],
-        reclaim,
-        goal_met,
-        Reject );
-      (* Create/Donate accept. *)
-      ( "create-accepts",
-        test_interval ~lower:0 ~closed:true,
-        [],
-        create,
-        goal_short,
-        Accept );
-      ( "donate-accepts",
-        test_interval ~lower:0 ~closed:true,
-        [],
-        donate,
-        goal_short,
-        Accept );
-      (* Dispatch rejects unknown and non-Constr redeemers. *)
-      ( "unknown-action",
-        test_interval ~lower:2001 ~closed:true,
-        [ recip28 ],
-        U.Constr (Z.of_int 7, []),
-        goal_met,
-        Reject );
-      ( "bare-bytes",
-        test_interval ~lower:2001 ~closed:true,
-        [ recip28 ],
-        U.B (Bytes.of_string "not-a-constr"),
-        goal_met,
-        Reject );
-    ]
+  (* Lane 88 r27: the enrolled CU-012 rewrite is a RECORDED GAP
+     (ADDENDUM 13(3), batch B2). The pre-r27 form was value-proven
+     fail-open (r27 battery CU-012.prefail: the Create arm accepts
+     though the source fails Create on spend, Donate is guard-free,
+     Withdraw drops the recipient-payment leg) and now refuses with
+     the located unknown-predicate diagnostic instead of shipping
+     the divergent form. The integer-datum capability stays covered
+     by the CU-021 exemplar cell and the operator batteries above. *)
+  assert_enrolled_gap ~label:"enrolled CU-012"
+    ~pred:"CreateSpendHasNoAcceptingPath" (read_file cu012_path)
 
 (* − located checker refusals, no artifact: mixed int/bytes, unknown
    datum fields, and Data-typed datum fields (the remaining unreadable
