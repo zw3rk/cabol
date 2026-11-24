@@ -296,6 +296,17 @@ type context = {
       accumulators, linkage-leaf caches and function parameters record
       the kind the shadowed binding has in the installing (parent)
       context — exactly what peeling the layer would classify. *)
+  loop_carried : string list;
+  (** Lane 86 r26 (review r22 B5): names bound by enclosing inline-loop
+      fix-spine accumulator lambdas (counters/key-values plus body
+      accumulators, outermost first), visible to a nested loop lowered
+      in the enclosing loop's rest position. A nested loop threads the
+      names it does not itself bind as pass-through accumulator
+      parameters, so state written before, inside and after every loop
+      reaches the code after the nested loop instead of being dropped
+      at its application boundary. Plain field: [{ ctx with ... }]
+      copies preserve it; each loop lowering extends it around its own
+      rest lowering only (body lowering inherits it unchanged). *)
   paragraph_bodies : (identifier * Cps_ast.term) list;
   (** Pre-transformed CPS bodies of named paragraphs, indexed by name.
       [PERFORM] and [PERFORM ... THRU] retrieve these and splice them
@@ -1025,6 +1036,7 @@ let empty_context =
     select_script_names = [];
     select_env_loc = dummy_loc;
     local_overrides = [];
+    loop_carried = [];
     paragraph_bodies = [];
     paragraph_function_writes = [];
     paragraph_callees = [];

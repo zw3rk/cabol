@@ -260,6 +260,57 @@ let function_writes_in_body ctx body =
         | None -> [])
       reached
     |> List.filter (fun w -> not (is_linkage w))
+
+(** Lane 86 r26 (review r22 B5a): pass-through state for a nested loop.
+
+    [extra_carried ctx own] are the enclosing-loop carried names
+    ([ctx.loop_carried]) the loop being lowered does not itself bind
+    ([own]: its counter/key/value binders plus its body accumulators,
+    compared case-insensitively like every accumulator set). The
+    caller threads them as extra fix-combinator parameters —
+    initialised from the enclosing scope, stepped to themselves,
+    bound around the loop's rest — so a loop following another loop
+    (in rest position) carries the earlier loop's state instead of
+    dropping it at its application boundary. Names the loop itself
+    binds need no carrying (it re-establishes them); case-insensitive
+    dedup keeps one parameter per variable. Empty outside a loop's
+    rest (the field starts empty and only rest lowerings extend it),
+    so loop-free and body-only programs keep byte-identical UPLC. *)
+let extra_carried ctx own =
+  let bound v =
+    List.exists
+      (fun e -> String.uppercase_ascii e = String.uppercase_ascii v)
+      own
+  in
+  let rec dedup seen = function
+    | [] -> List.rev seen
+    | v :: rest ->
+        if bound v
+           || List.exists
+                (fun s ->
+                  String.uppercase_ascii s = String.uppercase_ascii v)
+                seen
+        then dedup seen rest
+        else dedup (v :: seen) rest
+  in
+  dedup [] ctx.loop_carried
+
+(** Lane 86 r26 (review r22 B5a): extend the carried set with this
+    loop's kernel parameters for its rest lowering. Order is
+    outermost-first (the existing set) with the new names appended;
+    case-insensitive dedup keeps the set minimal. *)
+let extend_carried carried params =
+  let rec loop seen acc = function
+    | [] -> List.rev acc
+    | v :: rest ->
+        let u = String.uppercase_ascii v in
+        if List.mem u seen then loop seen acc rest
+        else loop (u :: seen) (v :: acc) rest
+  in
+  let seen0 =
+    List.map String.uppercase_ascii carried
+  in
+  carried @ loop seen0 [] params
     |> List.sort_uniq String.compare
 
 (* {1 Completion-point append (lane 41: loop-boundary write threading)}
@@ -5354,6 +5405,13 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let same_name = String.uppercase_ascii in
   let accumulators =
     List.filter (fun v -> same_name v <> same_name counter_var) mutated in
+  (* Lane 86 r26 (review r22 B5a): state the enclosing loops carry
+     that this loop does not itself bind. The kernel threads every
+     name in [kernel_accums] as a fix-combinator parameter (extra
+     names pass through unchanged); records, takes and the lane-76
+     write sets keep the body's own [accumulators]. *)
+  let extra = extra_carried ctx (counter_var :: accumulators) in
+  let kernel_accums = accumulators @ extra in
   (* Lane 76 r11 (review r10 B1): the exit/body-entry invalidation
      set for this loop — T union full-descent R (pure in ctx; safe
      to fix before the snapshots below). *)
@@ -5386,7 +5444,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
            (parent) context — exactly what peeling the layer would
            classify (R5 round-5 ONE DERIVATION). *)
         (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
-      accumulators
+      kernel_accums
     @ ctx.local_overrides
   in
   (* Lane 44: the rest after a nested loop inherits the enclosing
@@ -5408,6 +5466,17 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     lane34_binder_stack =
       (counter_var, B_counter) :: ctx.lane34_binder_stack;
   } in
+  (* Lane 86 r26 (review r22 B5a): the rest lowering runs under the
+     carried set extended with this loop's kernel parameters, so a
+     loop following this one threads this loop's state as
+     pass-through parameters. The body lowering keeps
+     [body_ctx_pre] (its completion already reaches the state
+     through this loop's own recursion). *)
+  let rest_ctx_pre =
+    { body_ctx_pre with
+      loop_carried =
+        extend_carried ctx.loop_carried (counter_var :: kernel_accums) }
+  in
   (* Lane 76 r7: install the loop parameters' reaching
      representations. Each accumulator binds its entry storage
      value (the lambda holds the initializer). Body writes
@@ -5458,8 +5527,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     else
       (* R1: the rest lowers inline. Lane-38 checks record; a lowering
          error propagates (discarding the record) and the final raise
-         is at the end of [Transform.transform_program_unlocked]. *)
-      rest_stmts_fn body_ctx_pre rest_stmts
+         is at the end of [Transform.transform_program_unlocked].
+         Lane 86 r26: under the extended carried set, so a following
+         loop threads this loop's state. *)
+      rest_stmts_fn rest_ctx_pre rest_stmts
   in
   (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
      the caller's post-loop facts; snapshot them now — no later
@@ -5498,14 +5569,16 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
 
   (* Lane 44: the exit join carries the counter plus every
      accumulator, in kernel-parameter order. Lane 69 r9: the join
-     node carries the counter's installation identity. *)
+     node carries the counter's installation identity.
+     Lane 86 r26: plus the pass-through carried names, so pushed
+     rests observe them. *)
   let (exit_entry_opt, wrap_with_exit_join) =
     prepare_exit_join
       ~cbl84_binder_seqs:
         (match install_seq_opt with
         | Some q -> [ (counter_var, q) ]
         | None -> [])
-      ~exit_params:(counter_var :: accumulators)
+      ~exit_params:(counter_var :: kernel_accums)
       ~on_exit:rest_term body
   in
   let own_exits =
@@ -5583,11 +5656,11 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
         (match install_seq_opt with
         | Some q -> [ (counter_var, q) ]
         | None -> [])
-      ~cycle_params:(counter_var :: accumulators)
+      ~cycle_params:(counter_var :: kernel_accums)
       ~on_cycle:(fun () ->
         post_body
           (TApp (mk_var self_v,
-             mk_var counter_var :: List.map mk_var accumulators)))
+             mk_var counter_var :: List.map mk_var kernel_accums)))
       body
   in
   let own_cycles =
@@ -5609,7 +5682,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
 
   let accumulator_inits =
-    List.map (make_accumulator_init ctx) accumulators
+    (* Lane 86 r26: pass-through inits read the enclosing scope's
+       current value (same name, resolved before the shadowing
+       lambdas are entered). *)
+    List.map (make_accumulator_init ctx) kernel_accums
   in
   (* Lane 86 r3 (review r2 F6): arm-record sink for this body
      lowering (saves the shared flag/single/sink cells). *)
@@ -5682,7 +5758,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     let saved_digits = !(ctx.string_digits_use) in
     let saved = lane86_install_ends_aliased body_ctx_pre st in
     ctx.string_digits_use := saved_digits;
-    let r = rest_stmts_fn body_ctx_pre rest_stmts in
+    (* Lane 86 r26: under the extended carried set, like the main
+       rest above. *)
+    let r = rest_stmts_fn rest_ctx_pre rest_stmts in
     ctx.lane76_value_repr := saved;
     ctx.string_digits_use := saved_digits;
     r
@@ -5818,7 +5896,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
 
   let recurse_self =
     TApp (mk_var self_v,
-      mk_var counter_var :: List.map mk_var accumulators)
+      mk_var counter_var :: List.map mk_var kernel_accums)
   in
 
   let body_with_recurse =
@@ -5841,7 +5919,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
 
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) accumulators cycled_body in
+  ) kernel_accums cycled_body in
 
   (* Lane 44: bind the exit join around the whole loop application
      (outside the fix spine), so outer threading reaches the exit
@@ -5920,13 +5998,18 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     List.sort_uniq String.compare
       (mutated @ collect_search_stepped_indices ctx body)
   in
+  (* Lane 86 r26 (review r22 B5a): pass-through carried state (see
+     the VARYING lowering); UNTIL has no counter, so the kernel is
+     [mutated] plus extras. *)
+  let extra = extra_carried ctx mutated in
+  let kernel_accums = mutated @ extra in
   let inner_overrides =
     List.map
       (fun acc ->
         (* As above: the accumulator records the shadowed binding's
            kind in the installing (parent) context. *)
         (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
-      mutated
+      kernel_accums
     @ ctx.local_overrides
   in
   (* Lane 44: inherit the enclosing loop-exit stack (no reset);
@@ -5936,6 +6019,13 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     ctx with
     local_overrides = inner_overrides;
   } in
+  (* Lane 86 r26: the rest lowering runs under the carried set
+     extended with this loop's kernel parameters (see the VARYING
+     lowering). *)
+  let rest_ctx_pre =
+    { body_ctx_pre with
+      loop_carried = extend_carried ctx.loop_carried kernel_accums }
+  in
   (* Lane 76 r7: install every accumulator's entry storage value
      (the lambda holds the initializer; UNTIL has no counter).
      Body writes overwrite straight-line; the rest/body maps below
@@ -5971,8 +6061,9 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     else
       (* R1: the rest lowers inline. Lane-38 checks record; a lowering
          error propagates (discarding the record) and the final raise
-         is at the end of [Transform.transform_program_unlocked]. *)
-      rest_stmts_fn body_ctx_pre rest_stmts
+         is at the end of [Transform.transform_program_unlocked].
+         Lane 86 r26: under the extended carried set. *)
+      rest_stmts_fn rest_ctx_pre rest_stmts
   in
   (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
      the caller's post-loop facts; snapshot them now — no later
@@ -6005,9 +6096,10 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   in
 
   (* Lane 44: the exit join carries every accumulator, in
-     kernel-parameter order. *)
+     kernel-parameter order. Lane 86 r26: plus the pass-through
+     carried names. *)
   let (exit_entry_opt, wrap_with_exit_join) =
-    prepare_exit_join ~exit_params:mutated ~on_exit:rest_term body
+    prepare_exit_join ~exit_params:kernel_accums ~on_exit:rest_term body
   in
   let own_exits =
     match exit_entry_opt with Some entry -> [ entry ] | None -> []
@@ -6058,13 +6150,13 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      inside the lambdas), inside the exit-join wrapper. The
      accumulator-free loop still applies its unit argument. *)
   let cycle_recurse_args =
-    match mutated with
+    match kernel_accums with
     | [] -> [ mk_value VUnit ]
-    | _ -> List.map mk_var mutated
+    | _ -> List.map mk_var kernel_accums
   in
   let (cycle_entry_opt, wrap_with_cycle_join) =
     prepare_cycle_join
-      ~cycle_params:mutated
+      ~cycle_params:kernel_accums
       ~on_cycle:(fun () ->
         post_body (TApp (mk_var self_v, cycle_recurse_args)))
       body
@@ -6085,7 +6177,9 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   in
 
   let accumulator_inits =
-    List.map (make_accumulator_init ctx) mutated
+    (* Lane 86 r26: pass-through inits read the enclosing scope's
+       current value (see the VARYING lowering). *)
+    List.map (make_accumulator_init ctx) kernel_accums
   in
   (* Lane 86 r2 (review r1 B2/B3): a single-statement body may be an
      ambiguous checked statement. Mark it BEFORE the body lowers so
@@ -6184,7 +6278,8 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     let saved_digits = !(ctx.string_digits_use) in
     let saved = lane86_install_ends_aliased body_ctx_pre st in
     ctx.string_digits_use := saved_digits;
-    let r = rest_stmts_fn body_ctx_pre rest_stmts in
+    (* Lane 86 r26: under the extended carried set. *)
+    let r = rest_stmts_fn rest_ctx_pre rest_stmts in
     ctx.lane76_value_repr := saved;
     ctx.string_digits_use := saved_digits;
     r
@@ -6460,7 +6555,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      inside the lambdas (see [prepare_cycle_join]). *)
   let cycled core = wrap_with_cycle_join core in
 
-  if mutated = [] then begin
+  if kernel_accums = [] then begin
     let unit_var = fresh_var "u" in
     let recursive_call = TApp (mk_var self_v, [mk_value VUnit]) in
     (* Lane 86 r2 (review r1 B2): the until exit above already selects
@@ -6492,7 +6587,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         TApp (mk_var loop_var, [mk_value VUnit])))
   end else begin
     let recursive_call =
-      TApp (mk_var self_v, List.map mk_var mutated) in
+      TApp (mk_var self_v, List.map mk_var kernel_accums) in
     (* Lane 86 r2 (review r1 B2): the until exit above already selects
        the per-arm rest on cooperation (see the refinement after the
        body lowers); the kernel assembles as today. *)
@@ -6508,8 +6603,8 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         t)
     in
 
-    let first_var = List.hd mutated in
-    let rest_vars = List.tl mutated in
+    let first_var = List.hd kernel_accums in
+    let rest_vars = List.tl kernel_accums in
     let wrapped_body = List.fold_right (fun v inner ->
       TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
     ) rest_vars (cycled core_body) in
@@ -6600,13 +6695,20 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
          u <> String.uppercase_ascii key_var
          && u <> String.uppercase_ascii value_var)
       mutated in
+  (* Lane 86 r26 (review r22 B5a): pass-through carried state (see
+     the VARYING lowering); the MAP kernel binds key/value plus
+     [kernel_accums]. *)
+  let extra =
+    extra_carried ctx (key_var :: value_var :: accumulators)
+  in
+  let kernel_accums = accumulators @ extra in
   let accumulator_entries =
     List.map
       (fun acc ->
         (* Loop accumulators record the shadowed binding's kind in
            the installing (parent) context, as above. *)
         (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
-      accumulators
+      kernel_accums
   in
   let inner_overrides =
     (* Genuine iteration binders: the per-iteration TLets hold scalar
@@ -6742,6 +6844,9 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
          with the outer binder scope (accumulator overrides kept: the
          rest sits inside the accumulator lambdas for #157) — a WS
          homonym read after END-PERFORM classifies by the WS item. *)
+      (* Lane 86 r26: the rest runs under the carried set extended
+         with this loop's kernel parameters, and reads the carried
+         names through the accumulator lambdas. *)
       let rest_ctx = {
         body_ctx_pre with
         local_overrides = accumulator_entries @ ctx.local_overrides;
@@ -6749,6 +6854,9 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
         lane34_binder_stack = ctx.lane34_binder_stack;
         current_loop_exits = outer_exits;
         current_loop_cycles = outer_cycles;
+        loop_carried =
+          extend_carried ctx.loop_carried
+            (key_var :: value_var :: kernel_accums);
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
@@ -6792,7 +6900,8 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      kernel-parameter order). The rest above keeps the outer stack:
      an EXIT PERFORM there binds the lexically enclosing loop. *)
   let (exit_entry_opt, wrap_with_exit_join) =
-    prepare_exit_join ~exit_params:accumulators ~on_exit:rest_term
+    (* Lane 86 r26: plus the pass-through carried names. *)
+    prepare_exit_join ~exit_params:kernel_accums ~on_exit:rest_term
       body
   in
   (* Lane 44 r7 (G1): EXIT PERFORM CYCLE has no next-iteration
@@ -6820,7 +6929,9 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     @ List.map fst body_ctx.current_loop_cycles
   in
   let accumulator_inits =
-    List.map (make_accumulator_init ctx) accumulators
+    (* Lane 86 r26: pass-through inits read the enclosing scope's
+       current value (see the VARYING lowering). *)
+    List.map (make_accumulator_init ctx) kernel_accums
   in
   (* Lane 86 r11 (review r9 B3): this loop pushes no arm sink, so
      count it in [lane86_loop_depth] around the body lowering for
@@ -6874,7 +6985,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   Utils.mark_loop_machinery self_v [];
   let recursive_call =
     TApp (mk_var self_v,
-      TVar "mtail" :: List.map mk_var accumulators)
+      TVar "mtail" :: List.map mk_var kernel_accums)
   in
   let body_with_recurse =
     extend_body_with_recurse ~exit_conts:body_exit_conts body_term
@@ -6913,7 +7024,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   in
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) accumulators iter_body in
+  ) kernel_accums iter_body in
 
   let fix_term =
     TApp (mk_value (VBuiltin "fix"), [
@@ -7030,12 +7141,16 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   let same_name = String.uppercase_ascii in
   let accumulators =
     List.filter (fun v -> same_name v <> same_name counter_var) mutated in
+  (* Lane 86 r26 (review r22 B5a): pass-through carried state (see
+     the VARYING lowering). *)
+  let extra = extra_carried ctx (counter_var :: accumulators) in
+  let kernel_accums = accumulators @ extra in
 
   let inner_overrides =
     List.map
       (fun acc ->
         (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
-      accumulators
+      kernel_accums
     @ ctx.local_overrides
   in
   let body_ctx_pre = {
@@ -7053,6 +7168,14 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
       count_int_var :: count_raw_var :: counter_var
       :: ctx.program_bound_names;
   } in
+  (* Lane 86 r26: the rest lowering runs under the carried set
+     extended with this loop's kernel parameters (see the VARYING
+     lowering). *)
+  let rest_ctx_pre =
+    { body_ctx_pre with
+      loop_carried =
+        extend_carried ctx.loop_carried (counter_var :: kernel_accums) }
+  in
   (* Lane 76 r7: install every accumulator's entry storage value
      (the TIMES counter is a fresh variable no body can utter, so
      it needs no record). Body writes overwrite straight-line;
@@ -7082,7 +7205,8 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else
-      rest_stmts_fn body_ctx_pre rest_stmts
+      (* Lane 86 r26: under the extended carried set. *)
+      rest_stmts_fn rest_ctx_pre rest_stmts
   in
   (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
      the caller's post-loop facts; snapshot them now — no later
@@ -7115,7 +7239,8 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   in
 
   let (exit_entry_opt, wrap_with_exit_join) =
-    prepare_exit_join ~exit_params:(counter_var :: accumulators)
+    (* Lane 86 r26: plus the pass-through carried names. *)
+    prepare_exit_join ~exit_params:(counter_var :: kernel_accums)
       ~on_exit:rest_term body
   in
   let own_exits =
@@ -7153,11 +7278,11 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   in
   let (cycle_entry_opt, wrap_with_cycle_join) =
     prepare_cycle_join
-      ~cycle_params:(counter_var :: accumulators)
+      ~cycle_params:(counter_var :: kernel_accums)
       ~on_cycle:(fun () ->
         post_body
           (TApp (mk_var self_v,
-             mk_var counter_var :: List.map mk_var accumulators)))
+             mk_var counter_var :: List.map mk_var kernel_accums)))
       body
   in
   let own_cycles =
@@ -7176,7 +7301,9 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   in
 
   let accumulator_inits =
-    List.map (make_accumulator_init ctx) accumulators
+    (* Lane 86 r26: pass-through inits read the enclosing scope's
+       current value (see the VARYING lowering). *)
+    List.map (make_accumulator_init ctx) kernel_accums
   in
   (* Lane 86 r11 (review r9 B3): this loop pushes no arm sink, so
      count it in [lane86_loop_depth] around the body lowering for
@@ -7251,7 +7378,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
 
   let recurse_self =
     TApp (mk_var self_v,
-      mk_var counter_var :: List.map mk_var accumulators)
+      mk_var counter_var :: List.map mk_var kernel_accums)
   in
   let body_with_recurse =
     extend_body_with_recurse ~exit_conts:body_exit_conts body_term
@@ -7266,7 +7393,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
 
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) accumulators cycled_body in
+  ) kernel_accums cycled_body in
 
   let loop_term =
     wrap_with_exit_join

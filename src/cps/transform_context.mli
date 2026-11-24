@@ -147,6 +147,7 @@ type context = {
           per-clause span). *)
   local_overrides :
     (Cabol_common.Ast.identifier * (Cps_ast.var * binding_kind)) list;
+  loop_carried : string list;
   paragraph_bodies :
     (Cabol_common.Ast.identifier * Cps_ast.term) list;
   paragraph_function_writes :
