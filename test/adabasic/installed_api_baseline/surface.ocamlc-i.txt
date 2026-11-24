@@ -121,17 +121,10 @@ val pp_functions : Basic_ir.func_def list -> string
 val pp_purpose : Cabol_kernel.Script_context.purpose option -> string
 val pp_consts : (string * int) list -> string
 val pretty : Basic_ir.program -> string
-val cardano_policy_legs :
-  Basic_ir.stmt -> Basic_ir.cardano_predicate list option
-val compile_cardano_policy_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  Basic_ir.cardano_predicate list ->
-  Cabol_backend.Compile.compile_outcome option
-val compile_cardano_policy :
-  Basic_ir.cardano_predicate list ->
-  Cabol_backend.Compile.compile_outcome option
 val legacy_program_outcome :
   line:int -> message:string -> Cabol_backend.Compile.compile_outcome
+val legacy_surface_retired :
+  filename:string -> string -> Cabol_backend.Compile.compile_outcome
 val parse_and_compile_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   string -> Cabol_backend.Compile.compile_outcome
@@ -148,7 +141,3 @@ val parse_and_eval_with :
 val parse_and_eval :
   ?context:eval_context -> string -> Cabol_backend.Eval_reference.t
 val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Basic_ir.program
-val compile_c01_sc_fixture :
-  Cabol_kernel.Sc_fixture.t -> Cabol_backend.Compile.compile_outcome
-val eval_c01_sc_fixture :
-  Cabol_kernel.Sc_fixture.t -> Cabol_backend.Eval_reference.t

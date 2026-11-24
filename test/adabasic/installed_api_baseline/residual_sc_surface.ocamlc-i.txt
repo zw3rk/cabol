@@ -53,23 +53,8 @@ val parse_in_membership : string list -> (string * string list) option
 val parse_membership_expr : string list -> (string * string list) option
 val then_reject_rest : string list -> bool
 val parse_legs_lines : (int * string) list -> parse_result
-val compile_count_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?residual_mode:Arts.residual_mode ->
-  count_clause -> Cabol_backend.Compile.compile_outcome
-val compile_count :
-  ?residual_mode:Arts.residual_mode ->
-  count_clause -> Cabol_backend.Compile.compile_outcome
-val compile_signer_count_ge_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?residual_mode:Arts.residual_mode ->
-  authorized:string list ->
-  threshold:int -> unit -> Cabol_backend.Compile.compile_outcome
-val compile_signer_count_ge :
-  ?residual_mode:Arts.residual_mode ->
-  authorized:string list ->
-  threshold:int -> unit -> Cabol_backend.Compile.compile_outcome
 val narrowing_retired_message : string
+val legacy_program_retired_message : string
 val is_narrowing_candidate : string -> bool
 val is_record_candidate : string -> bool
 val try_compile_with :
