@@ -493,6 +493,37 @@
  (modules ep_karda_purpose)
  (libraries cabol.common cabol.uplc cabol.kernel))
 
+; ADDENDUM 12(4) release evidence: one tracked examples/karda/ program per
+; Plutus V3 purpose plus the R1 always-accept row, compiled with the CLI
+; (no CABOL_DEBUG_* vars) at default and -O1 and evaluated with the pinned
+; pluc on real ScriptContext fixtures (accept = (con unit ()), reject =
+; evaluation failure). Runs in the full gate via dune test.
+(test
+ (name test_karda_purpose_evidence)
+ (modules test_karda_purpose_evidence)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (deps ../../src/karda/karda_main.exe
+   ../../examples/karda/shared_signer.karda
+   ../../examples/karda/purpose_mint.karda
+   ../../examples/karda/purpose_certify.karda
+   ../../examples/karda/purpose_reward.karda
+   ../../examples/karda/purpose_vote.karda
+   ../../examples/karda/purpose_propose.karda
+   ../../examples/karda/always_accept.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_PURPOSE_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv KARDA_PURPOSE_SRC_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+    (setenv KARDA_PURPOSE_SRC_MINT %{dep:../../examples/karda/purpose_mint.karda}
+     (setenv KARDA_PURPOSE_SRC_CERTIFY %{dep:../../examples/karda/purpose_certify.karda}
+      (setenv KARDA_PURPOSE_SRC_REWARD %{dep:../../examples/karda/purpose_reward.karda}
+       (setenv KARDA_PURPOSE_SRC_VOTE %{dep:../../examples/karda/purpose_vote.karda}
+        (setenv KARDA_PURPOSE_SRC_PROPOSE %{dep:../../examples/karda/purpose_propose.karda}
+         (setenv KARDA_PURPOSE_SRC_ALWAYS_ACCEPT %{dep:../../examples/karda/always_accept.karda}
+          (setenv OUNIT_RUNNER sequential
+           (run %{test}))))))))))))
+
 (test
  (name test_ep_karda_m1)
  (modules test_ep_karda_m1)
