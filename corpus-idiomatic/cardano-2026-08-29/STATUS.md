@@ -677,3 +677,39 @@ Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
   (`sweep-final.jsonl`). Gap census at close: 8,472 bullets
   (`census-final.json`); it rose from 7,882 at stage 0 because the lanes
   appended census and posture records to the unit notes.
+
+## Lane 90 r31 — ADDENDUM 13(3) corpus ledger (2026-11-24)
+
+- **Classification: 155/155 Karda corpus-idiomatic units** by value battery on
+  data shaped like the original source (original's own tests/vectors where the
+  corpus has them; pinned pluc; compile default AND -O1):
+  **8 FAITHFUL / 12 PARTIAL / 135 RECORDED-GAP**.
+- **Ledger:** `corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl`
+  (one row per unit: unit, corpus row, original repo@commit:path, class,
+  rows tested, accepts/rejects matched, disclosure pointer) with per-unit
+  battery JSON+log in `r31-batteries/` (final + prefail + 8 independent
+  FAITHFUL spot probes). karda coverage rows re-pinned with `r31_class`.
+- **98 units converted to located refusals** (honest guard spelling the
+  source check with an inexpressible operand -> `KARD-E2905`
+  unknown-function at `check`/`compile` default/-O1, no artifact ships):
+  CU-005 (fail-open settlement path) + 57 first-fan-out conversions
+  (fail-open accepts and reject-all forms, value-proven) + 38 fail-closed
+  reject-all corrections (a unit that rejects every source-shaped input
+  must not ship as a compiled example) + CU-047/CU-107 (own review of the
+  PARTIAL disclosures found admitted fail-opens: cancel-key-signed Buy
+  without payment checks / owner-signed spends without verified payouts).
+  Every conversion carries a prefail battery (gap proof vs the pre-gap
+  form, CLAIM-NOT-VERIFIED) and a refusal battery (CLAIM-VERIFIED).
+- **37 standing refusals** (`check`/`compile` already refuse located
+  KARD-E28xx/E29xx/E280x; refusal batteries re-prove, no file change).
+- **12 PARTIAL:** stated subset proven at both levels, never accepts a
+  source-reject within the subset; unmodeled arms disclosed in the unit
+  header and the LIMITATIONS.md r31 appendix.
+- **8 FAITHFUL:** every accept+reject row matches the source verdict at
+  default and -O1; each spot-verified with an independent source-derived
+  reject row (r31-batteries/*-spot.log, all reject at both levels).
+- Drive-by repairs inside the re-pin: 2 stale-at-HEAD coverage shas
+  corrected to the committed bytes (CU-201, CU-021); CU-201 takes the r31
+  `parse-rejected-recorded-gap` term with its live diagnostic.
+- No compiler code change; only corpus `.karda`, unit LIMITATIONS.md,
+  coverage/ledger/batteries files touched.
