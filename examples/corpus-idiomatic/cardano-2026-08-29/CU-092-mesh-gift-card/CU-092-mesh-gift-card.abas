@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): redeem leg needs tx.mint inspection amount==-1 (oneshot.ak:11-18); the surface refuses the projection below.
 ' unit-id: CU-092-mesh-gift-card
 ' corpus-row: CC-0092
 ' source-repo: MeshJS/mesh
@@ -73,6 +74,7 @@ TARGET PlutusV3
 
 VALIDATOR Redeem
     SPENDING CONTEXT Ctx
+    DIM BurnedMintValue AS Integer = Ctx.Mint
 
     ' The source's spend endpoint ignores its datum, redeemer, and
     ' spent input (oneshot.ak:11); the source carries no datum

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): pinned 4-byte woop key unnameable (no key-literal spelling FAM-2) and rejected by the 28-byte pkh DIM; byte-equality scan needs raw signatories (Validator.purs:39-48); the surface refuses the projection below.
 ' unit-id: CU-232-purus-example-contracts
 ' corpus-row: CC-0232
 ' source-repo: mlabs-haskell/purus
@@ -63,6 +64,7 @@ USES SignerDatumV1
 
 VALIDATOR SignedSpend
     SPENDING CONTEXT Ctx
+    DIM RawSigners AS Integer = Ctx.Signers
     DIM SpendDatum AS SignerDatum = Ctx.Datum
 
     ' The spend must be signed by the key the datum names (the source

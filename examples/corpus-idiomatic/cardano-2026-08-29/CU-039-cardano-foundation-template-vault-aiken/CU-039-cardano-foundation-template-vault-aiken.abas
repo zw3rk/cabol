@@ -72,13 +72,10 @@ VALIDATOR Vault
             ' signature alone would let the vault drain unchecked.
             REJECT "withdraw cannot be verified"
         CASE Finalize
-            ' The arm owes: VaultState.Owner IN Ctx.Signers and the
-            ' tx starting strictly after the full cool-down
-            ' VaultState.LockTime + VaultState.WaitTime (Aiken:
-            ' valid_after(validity_range, waitTime + lock_time)).
-            ' The integer sum has no spelling on this surface;
-            ' accepting from lock_time alone would defeat the
-            ' waitTime cool-down that is the vault's purpose.
+            ' RECORDED GAP (lane 99 r24): the arm owes valid_after
+            ' (validity_range, waitTime + lock_time) (vault.ak:74-80).
+            REQUIRE VaultState.Owner IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > VaultState.WaitTime + VaultState.LockTime
             REJECT "finalize cannot be verified"
         CASE Cancel
             ' The arm owes the WITHDRAW lovelace conservation rule

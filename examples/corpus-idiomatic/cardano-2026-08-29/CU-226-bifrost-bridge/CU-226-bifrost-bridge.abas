@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): withdraw needs bridge-state reference reads, MPF proofs and BIP-322 auth (peg-in.ak:214-495); mint needs oracle proofs (:99-212); the surface refuses the projection below.
 ' unit-id: CU-226-bifrost-bridge
 ' corpus-row: CC-0226
 ' source-repo: FluidTokens/ft-bifrost-bridge
@@ -161,6 +162,7 @@ TYPE Withdraw AS CONSTR 0 ()
 
 VALIDATOR PegIn
     SPENDING CONTEXT Ctx
+    DIM BridgedMint AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE Withdraw

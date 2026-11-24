@@ -93,6 +93,11 @@ VALIDATOR Auction
     ' does (AuctionValidator.hs:104-109).
     DIM AuctionState AS AuctionDatum = Ctx.Datum
 
+    ' RECORDED GAP (lane 99 r24): payout must pay the seller exactly
+    ' the highest bid and the asset to the winner (sellerGetsHighestBid,
+    ' highestBidderGetsAsset, AuctionValidator.hs:188-214). No output,
+    ' value, or address projection exists on this surface.
+    REQUIRE Ctx.SellerOutputCount >= 1
     SELECT CASE REDEEMER
         CASE NewBid
             ' The new bid amount is locked in the redeemer payload

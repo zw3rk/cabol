@@ -66,6 +66,11 @@ VALIDATOR SimpleScript
     ' the contract's whole policy; no construct on this surface can
     ' carry or evaluate it (see header). Fail closed rather than
     ' authorize an unverified tree.
+    ' RECORDED GAP (lane 99 r24): the source evaluates the parameter
+    ' Script tree recursively over signatories and validity range
+    ' (validate_script, simple_script.py:54-108; applied :113-116). No
+    ' function, recursion, or tree-carrying form exists on this surface.
+    REQUIRE Ctx.ValidateTreeResult >= 1
     REJECT "simple script policy cannot be verified"
 END VALIDATOR
 END CONTRACT

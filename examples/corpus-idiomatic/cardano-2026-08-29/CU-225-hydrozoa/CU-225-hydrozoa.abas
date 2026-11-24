@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): vote/tally/resolve/abstain need reference inputs, commitment multisigs, value identity and output datums (DisputeResolutionScript.scala:166-631); the surface refuses the projection below.
 ' unit-id: CU-225-hydrozoa
 ' corpus-row: CC-0225
 ' source-repo: cardano-hydrozoa/hydrozoa
@@ -132,6 +133,7 @@ TYPE Abstain AS CONSTR 3 ()
 
 VALIDATOR DisputeResolution
     SPENDING CONTEXT Ctx
+    DIM BallotBoxInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Vote

@@ -81,6 +81,13 @@ VALIDATOR Vesting
 
     SELECT CASE REDEEMER
         CASE Action
+            ' RECORDED GAP (lane 99 r24): the arm owes the requested
+            ' amount bound (VestingValidator.scala:51,78-81), but the
+            ' redeemer payload Action(amount) (:23, decoded :49) cannot
+            ' be bound on this surface (ABA-20). This binding attempt
+            ' is the honest guard the source needs and the surface
+            ' refuses.
+            DIM Requested AS Integer = Ctx.Redeemer
             ' The beneficiary signature is the one expressible
             ' policy leg (VestingValidator.scala:74-77); it is
             ' spelled in source order. The requested amount is

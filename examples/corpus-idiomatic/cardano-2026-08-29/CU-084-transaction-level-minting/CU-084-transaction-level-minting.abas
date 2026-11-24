@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend/mint coupling needs tx.mint + redeemer-pair lookup (tx-level-minter.ak:20-36); the surface refuses the projection below.
 ' unit-id: CU-084-transaction-level-minting
 ' corpus-row: CC-0084
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -16,6 +17,7 @@ TARGET PlutusV3
 
 VALIDATOR ValidateMint
     SPENDING CONTEXT Ctx
+    DIM MintedPolicyTokens AS Integer = Ctx.Mint
 
     ' Transaction-level minting pattern (Anastasia Labs
     ' aiken-design-patterns). The source is a library, not a validator: it

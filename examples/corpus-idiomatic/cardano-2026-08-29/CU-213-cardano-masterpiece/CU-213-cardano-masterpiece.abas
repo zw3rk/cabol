@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): commit/edit/hatch need own-input, marker/value and output-datum legs (masterpiece.pebble:176-249,264-336,345-391); the surface refuses the projection below.
 ' unit-id: CU-213-cardano-masterpiece
 ' corpus-row: CC-0213
 ' source-repo: HarmonicLabs/the-cardano-masterpiece
@@ -140,6 +141,7 @@ TYPE Commit AS CONSTR 0 ()
 
 VALIDATOR Masterpiece
     SPENDING CONTEXT Ctx
+    DIM OwnInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Commit

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): policy needs tx.mint enumeration + input scan (lp_minting_policy.py:19-29); the surface refuses the projection below.
 ' unit-id: CU-104-opshin-example-lp-minting-policy
 ' corpus-row: CC-0104
 ' source-repo: OpShin/opshin
@@ -15,6 +16,7 @@ TARGET PlutusV3
 
 VALIDATOR MintLp
     SPENDING CONTEXT Ctx
+    DIM LpMintValue AS Integer = Ctx.Mint
 
     ' LP minting policy (OpShin example lp_minting_policy.py). The
     ' redeemer (pool_nft_cs_raw, bound as a PolicyId) is the minting

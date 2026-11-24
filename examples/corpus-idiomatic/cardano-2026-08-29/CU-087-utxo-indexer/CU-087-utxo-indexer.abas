@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): one-to-one walk needs indexed tx.inputs/outputs (multi-utxo-indexer.ak:15-55); the surface refuses the projection below.
 ' unit-id: CU-087-utxo-indexer
 ' corpus-row: CC-0087
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -28,6 +29,7 @@ TARGET PlutusV3
 
 VALIDATOR OneToOne
     SPENDING CONTEXT Ctx
+    DIM IndexedInputs AS Integer = Ctx.Inputs
 
     ' The source library's two helpers owe the following policy.
     '

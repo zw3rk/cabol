@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): RMint/RBurn legs need tx.mint inspection (plutus_nft.ak:23-46); the surface refuses the projection below.
 ' unit-id: CU-095-mesh-nft-minting-machine
 ' corpus-row: CC-0095
 ' source-repo: MeshJS/mesh
@@ -58,6 +59,7 @@ TYPE RBurn AS CONSTR 1 ()
 
 VALIDATOR PlutusNft
     SPENDING CONTEXT Ctx
+    DIM MintedValue AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE RMint

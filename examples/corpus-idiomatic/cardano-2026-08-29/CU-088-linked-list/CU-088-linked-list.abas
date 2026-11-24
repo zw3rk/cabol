@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): element transitions need tx.inputs/outputs + mint (linked-list.ak); the surface refuses the projection below.
 ' unit-id: CU-088-linked-list
 ' corpus-row: CC-0088
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -30,6 +31,7 @@ TARGET PlutusV3
 
 VALIDATOR ElementSpend
     SPENDING CONTEXT Ctx
+    DIM TransitionInputs AS Integer = Ctx.Inputs
 
     ' The source library owes the following policy.
     '

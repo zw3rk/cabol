@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): withdraw-zero coupling needs tx.withdrawals + redeemer-pair lookup (stake-validator.ak:27-77); the surface refuses the projection below.
 ' unit-id: CU-083-withdraw-zero-stake-validator
 ' corpus-row: CC-0083
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -36,6 +37,7 @@ TARGET PlutusV3
 
 VALIDATOR ValidateWithdraw
     SPENDING CONTEXT Ctx
+    DIM WithdrawWitness AS Integer = Ctx.Withdrawals
 
     ' The library owes, per function:
     '

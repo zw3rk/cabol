@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): membership needs blake2b_256, bytestring ops and the merkleUp walk (MerkleTree.scala:30-35); the surface refuses the projection below.
 ' unit-id: CU-228-scalus-merkle-tree
 ' corpus-row: CC-0228
 ' source-repo: scalus3/scalus
@@ -84,6 +85,7 @@ TARGET PlutusV3
 
 VALIDATOR VerifyMembership
     SPENDING CONTEXT Ctx
+    DIM ProofInputs AS Integer = Ctx.Inputs
 
     ' The leaf hash, the mod-33 length gate, the interleaved proof
     ' walk and the root equality have no locked-surface reading;

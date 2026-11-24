@@ -128,6 +128,11 @@ TYPE WithdrawUAdaStakingPosition AS CONSTR 2 ()
 VALIDATOR UAda
     SPENDING CONTEXT Ctx
 
+    ' RECORDED GAP (lane 99 r24): every source arm couples to the
+    ' withdrawal of the script's own staking credential
+    ' (check_withdrawal_invoked, uada.py:70-80). No withdrawal-map
+    ' projection exists on this surface.
+    REQUIRE Ctx.OwnWithdrawalCount >= 1
     SELECT CASE REDEEMER
         CASE WithdrawUAdaStakingPosition
             ' Spending leg (uada.py:147-162). Owed and unverifiable

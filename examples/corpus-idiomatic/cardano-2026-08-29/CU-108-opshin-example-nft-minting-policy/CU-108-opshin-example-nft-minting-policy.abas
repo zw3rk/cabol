@@ -53,6 +53,11 @@ VALIDATOR MintNft
     ' own symbol, its name is derived from the initial UTxO, and
     ' that UTxO is spent in the same transaction. Fail-closed
     ' rather than manufacture an accept.
+    ' RECORDED GAP (lane 99 r24): the source mints exactly one token
+    ' under its own policy id, named derive_nft_name(initial_spend),
+    ' only while initial_spend is spent (nft_minting_policy.py:18-30).
+    ' No mint, input, or bytestring projection exists on this surface.
+    REQUIRE Ctx.MintEntryCount >= 1
     REJECT "nft mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

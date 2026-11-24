@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): pairing checks need BLS12-381 millerLoop/finalVerify and G1/G2 element ops (G1Accumulator.scala:35-45); the surface refuses the projection below.
 ' unit-id: CU-230-scalus-bilinear-accumulators
 ' corpus-row: CC-0230
 ' source-repo: scalus3/scalus
@@ -32,6 +33,7 @@ TARGET PlutusV3
 
 VALIDATOR VerifyAccumulator
     SPENDING CONTEXT Ctx
+    DIM AccumulatorInputs AS Integer = Ctx.Inputs
 
     ' The library owes, per function:
     ' - verifyMembership (:35-45): take the first setup entry, the

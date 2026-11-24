@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): mint policy needs tx.mint lookup, single-token match and upper-bound deadline (MintingPolicy.scala:81-97); the surface refuses the projection below.
 ' unit-id: CU-227-scalus-starter-hello-cardano
 ' corpus-row: CC-0227
 ' source-repo: scalus3/scalus-starter
@@ -15,6 +16,7 @@ TARGET PlutusV3
 
 VALIDATOR MintHelloToken
     SPENDING CONTEXT Ctx
+    DIM MintedTokens AS Integer = Ctx.Mint
 
     ' Parameterized "Hello Cardano" minting policy (Scalus starter,
     ' MintingPolicy.scala). Configuration arrives as a

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): delegated validation needs Withdraw-purpose redeemer lookup (merkelized-validator.ak:48-76); the surface refuses the projection below.
 ' unit-id: CU-085-merkleized-validator
 ' corpus-row: CC-0085
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -73,6 +74,7 @@ TARGET PlutusV3
 
 VALIDATOR DelegatedValidation
     SPENDING CONTEXT Ctx
+    DIM DelegatedWithdrawPurpose AS Integer = Ctx.Withdrawals
 
     ' The consumer/staker coupling -- the withdrawal redeemer lookup,
     ' the Withdraw purpose match and the input-identity binding --

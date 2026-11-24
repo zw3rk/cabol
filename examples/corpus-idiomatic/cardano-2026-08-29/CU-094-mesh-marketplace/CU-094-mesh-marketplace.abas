@@ -84,12 +84,12 @@ VALIDATOR Marketplace
             ' closed rather than authorize an unverified sale.
             REJECT "buy cannot be verified"
         CASE Close
-            ' The seller must sign (marketplace.ak:53-56), but the
-            ' key must first be resolved out of the Address-typed
-            ' seller datum field and the surface has no
-            ' address-to-key resolution; fail closed rather than let
-            ' an unsigned party drain the listing.
-            REJECT "close cannot be verified"
+            ' RECORDED GAP FIX (lane 99 r24): seller-signed close
+            ' (marketplace.ak:53-56); the mined datum narrows seller
+            ' to PaymentKeyHash, carried here. Buy stays REJECT
+            ' (value legs inexpressible, disclosed gap).
+            REQUIRE Listing.Seller IN Ctx.Signers
+            ACCEPT
         CASE ELSE
             ' Unreachable in the source (its two-variant match is
             ' total); kept for explicit totality.
