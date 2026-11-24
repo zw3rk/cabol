@@ -42,6 +42,7 @@
 - diagnostic: name: CardanoFoundationTemplateVesting | params: [Context] | body: [require; require; accept]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-041: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-041.json on the pinned original (vesting.ak:30-36): 4/4 subset rows match at default and -O1 (1 accept + 3 rejects; beneficiary claim path exact). Disclosed difference, outside the battery: owner clawback path dropped fail-closed (header + LIMITATIONS.md).
 
 ## R1 K4 provenance
 

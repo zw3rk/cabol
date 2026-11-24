@@ -68,16 +68,12 @@
 program CardanoFoundationTemplateVault;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; owner: VerificationKeyHash; waitTime: Int;
 
 type
   WithdrawDatum = record
     lock_time: Integer;
   end;
-
-const
-  owner: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Spend: PlutusV3.SpendingScript;

@@ -44,7 +44,7 @@
 program CardanoFoundationTemplateSimpleTransfer;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; receiver: VerificationKeyHash;
 
 type
   SimpleTransferDatum = record

@@ -88,7 +88,7 @@ begin
     constr 0:
       require(SignedBy(ctx.TxInfo, nobody));
       accept;
-    constr 1:
+    constr 1 (newLogicHash: ValidatorHash):
       require(SignedBy(ctx.TxInfo, D.owner));
       accept;
   end;

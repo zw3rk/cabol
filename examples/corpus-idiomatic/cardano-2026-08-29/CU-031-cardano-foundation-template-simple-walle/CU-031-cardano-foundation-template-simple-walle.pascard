@@ -65,7 +65,7 @@
 program CardanoFoundationTemplateSimpleWallet;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; owner: VerificationKeyHash; wallet_script_hash: ScriptHash;
 
 type
   FundsDatum = record

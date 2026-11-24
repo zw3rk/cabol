@@ -141,7 +141,7 @@
 program CardanoFoundationTemplatePriceBetSc;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; oracleScriptHash: ByteString;
 
 type
   PricebetDatum = record

@@ -57,11 +57,7 @@
 program CardanoFoundationTemplateTokenTransfer;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
-
-const
-  receiver: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+params ctx: PlutusV3.ScriptContext; receiver: VerificationKeyHash; policy: PolicyId; assetName: ByteArray;
 
 var
   SpendScript: PlutusV3.SpendingScript;
