@@ -166,9 +166,9 @@ the CONTROLLER RULING warns purpose-agnostic acceptance too.
 | `shared_paid_to.karda` | locked | paid-to fold |
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
 | `purpose_mint.karda` | locked | mint cap (mintingValidator) |
-| `purpose_certify.karda` | locked | certificate owner (certifyingValidator) |
+| `purpose_certify.karda` | locked | RegStaking script credential 0xbb with deposit (certifyingValidator) |
 | `purpose_reward.karda` | locked | script credential is 0xcc (rewardingValidator) |
-| `purpose_vote.karda` | locked | committee voter signs (votingValidator) |
+| `purpose_vote.karda` | locked | voter is script 0xbb, admin signs (votingValidator) |
 | `purpose_propose.karda` | locked | proposal deposit (proposingValidator) |
 | `always_accept.karda` | locked | R1 always-accept (`validator`, KARD-W001) |
 
@@ -197,9 +197,12 @@ with the CLI with no `CABOL_DEBUG_*` variable set; each fixture is a
 real Plutus V3 encoding — the spending/minting rows build on the
 EP-KARDA M1 matrix builders, while the voting, certifying, proposing
 and rewarding rows use the real ScriptInfo constructors
-(CommitteeVoter over a PubKeyCredential, RegStaking, ScriptCredential,
-ProposalProcedure) over a real-width 16-field TxInfo (32-byte tx ids,
-28-byte key hashes). ACCEPT is exit 0 printing
+(CommitteeVoter over a ScriptCredential, RegStaking over a
+ScriptCredential with a real deposit, ScriptCredential with its
+withdrawal entry, ProposalProcedure carrying a real ParameterChange
+action) over a real-width 16-field TxInfo (32-byte tx ids, 28-byte
+key hashes) whose own ledger record (txCerts, wdrl, votes, proposals)
+matches the ScriptInfo. ACCEPT is exit 0 printing
 `(program 1.1.0 (con unit ()))`; REJECT is exit 6 printing
 `Evaluation error: Encountered error term`.
 
@@ -207,10 +210,10 @@ ProposalProcedure) over a real-width 16-field TxInfo (32-byte tx ids,
 |---------|---------|----------------|-------------------------|---------|-----|
 | Spending | `shared_signer.karda` | spending ctx, ben signed | spending ctx, ben absent — wrong signer | ACCEPT / REJECT | ACCEPT / REJECT |
 | Minting | `purpose_mint.karda` | minting ctx, own policy mints 1 nft | minting ctx, own policy mints 2 — cap exceeded | ACCEPT / REJECT | ACCEPT / REJECT |
-| Certifying | `purpose_certify.karda` | certifying ctx, owner is 0xbb key | certifying ctx, owner is 0xaa key — wrong credential | ACCEPT / REJECT | ACCEPT / REJECT |
+| Certifying | `purpose_certify.karda` | certifying ctx, RegStaking(ScriptCredential bb, Just deposit) | certifying ctx, RegStaking(ScriptCredential aa, Just deposit) — wrong credential | ACCEPT / REJECT | ACCEPT / REJECT |
 | Rewarding | `purpose_reward.karda` | rewarding ctx, ScriptCredential is 0xcc | rewarding ctx, ScriptCredential is 0xdd — wrong script | ACCEPT / REJECT | ACCEPT / REJECT |
-| Voting | `purpose_vote.karda` | voting ctx, committee voter signed | voting ctx, voter absent — did not sign | ACCEPT / REJECT | ACCEPT / REJECT |
-| Proposing | `purpose_propose.karda` | proposing ctx, deposit 1000 | proposing ctx, deposit 100 — too small | ACCEPT / REJECT | ACCEPT / REJECT |
+| Voting | `purpose_vote.karda` | voting ctx, CommitteeVoter(ScriptCredential bb), admin signed | voting ctx, admin absent — admin did not sign | ACCEPT / REJECT | ACCEPT / REJECT |
+| Proposing | `purpose_propose.karda` | proposing ctx, ParameterChange, deposit 1000 | proposing ctx, deposit 100 — too small | ACCEPT / REJECT | ACCEPT / REJECT |
 | R1 (KARD-W001) | `always_accept.karda` | `(con unit ())` and a real spending ctx — accepts any argument | N/A (accept-everything) | ACCEPT × 2 | ACCEPT × 2 |
 
 Karda claims all six Plutus V3 purposes; none is unsupported, so every
