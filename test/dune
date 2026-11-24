@@ -358,6 +358,17 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Lane 86 r27 item B: attached -O0..-O3 spelling equals the split twins.
+(test
+ (name reg_cli_attached_opt)
+ (libraries ounit2 unix)
+ (modules reg_cli_attached_opt)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; H5: the seven previously-unreachable UPLC builtins keep their CALL
 ; surface; this canary fails if any of them loses its route again.
 (test
