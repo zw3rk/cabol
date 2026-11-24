@@ -6,12 +6,18 @@
    pinned pluc evaluates it on a real ScriptContext fixture (accept)
    and on one that must be rejected for the stated reason. Accept
    asserts exit 0 with [(con unit ())] on stdout; reject asserts a
-   nonzero exit with [Evaluation error] on stderr. Fixtures are
-   authentic ScriptContext encodings built on Ep_karda_purpose (the
-   EP-KARDA M1 six-purpose matrix builders): the 16-field teaching
-   TxInfo with the purpose's real ScriptInfo shape — never synthetic
-   dictionaries. The R1 program with the KARD-W001 warning is a
-   separate row (accept on any argument: unit and a real context). *)
+   nonzero exit with [Evaluation error] on stderr. Fixtures are real
+   Plutus V3 encodings: the spending/minting rows build on
+   Ep_karda_purpose (the EP-KARDA M1 six-purpose matrix builders),
+   while the voting, certifying, proposing and rewarding rows use the
+   real ScriptInfo constructors — CommitteeVoter over a
+   PubKeyCredential, RegStaking, a ScriptCredential, a
+   ProposalProcedure — over a real-width 16-field TxInfo (32-byte tx
+   ids, 28-byte key hashes). Never synthetic dictionaries: a program
+   that rejects every authentic encoding is false evidence, so each
+   row carries an authentic accept twin and an authentic reject twin.
+   The R1 program with the KARD-W001 warning is a separate row
+   (accept on any argument: unit and a real context). *)
 
 open OUnit2
 
@@ -144,13 +150,6 @@ let teaching_range =
   M.interval_data ~lower_closed:true (M.Finite 2000) ~upper_closed:true
     M.Pos_inf
 
-let txinfo_of ~signatories ~mint =
-  M.txinfo ~valid_range:teaching_range ~signatories ~mint ()
-
-let script_context ~signatories ~mint ~redeemer script_info =
-  M.constr P.ScriptContext.constr_tag [ txinfo_of ~signatories ~mint; redeemer;
-    script_info ]
-
 (* Spending (shared_signer.karda): the ben key must have signed. *)
 let ben_hex =
   "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
@@ -190,62 +189,101 @@ let minting_reject =
        ~mint:(Some (mint_of policy_bytes [ (nft_name, 2) ]))
        Purpose.Minting)
 
-(* Certifying (purpose_certify.karda): the certificate owner must be the
-   28-byte 0x62 key. *)
+(* Lane 90 r33 (review r30 B2): real Plutus V3 encodings for the four
+   rebuilt rows. Every tx id is 32 bytes, every key hash 28 bytes; each
+   ScriptInfo is the real constructor — RegStaking is TxCert tag 0, the
+   voter is CommitteeVoter (Voter tag 0) over a PubKeyCredential, the
+   reward credential is a ScriptCredential (Credential tag 1, the only
+   credential a script ever sees), and the procedure is
+   ProposalProcedure tag 0 [deposit; Credential; GovernanceAction]
+   with InfoAction (tag 6). Cross-checked against
+   Cabol_common.Plutus_v3, src/pascard/gov_boundary.ml and
+   scripts/cost/contexts.py. *)
+let real_txid = Bytes.make 32 '\x11'
+
+let script_cc = String.concat "" (List.init 28 (fun _ -> "cc"))
+let script_dd = String.concat "" (List.init 28 (fun _ -> "dd"))
+
+let pubkey_credential hex = M.constr 0 [ M.fb hex ]
+let script_credential hex = M.constr 1 [ M.fb hex ]
+
+let real_txinfo ~signatories ~mint =
+  let empty_list = M.dlist [] in
+  let empty_map = U.Map [] in
+  M.constr P.TxInfo.constr_tag
+    [ M.dlist
+        [ M.constr 0
+            [ M.constr 0 [ U.B real_txid; M.i 0 ];
+              M.txout M.pkh_b (M.value_map 10) ] ];
+      empty_list;
+      M.dlist [ M.txout M.pkh_b (M.value_map 5) ];
+      M.i 0;
+      mint;
+      empty_list;
+      empty_map;
+      teaching_range;
+      M.dlist signatories;
+      empty_map;
+      empty_map;
+      U.B real_txid;
+      empty_map;
+      empty_list;
+      M.nothing;
+      M.nothing ]
+
+let real_context ~signatories ~mint ~redeemer script_info =
+  M.constr P.ScriptContext.constr_tag
+    [ real_txinfo ~signatories ~mint; redeemer; script_info ]
+
+(* Certifying (purpose_certify.karda): the RegStaking certificate's
+   registered credential must be the 28-byte 0xbb key. *)
+let reg_staking hex = M.constr 0 [ pubkey_credential hex; M.nothing ]
+
 let cert_ctx cert =
-  script_context ~signatories:[] ~mint:(U.Map []) ~redeemer:(M.i 0)
+  real_context ~signatories:[] ~mint:(U.Map []) ~redeemer:(M.i 0)
     (M.constr P.ScriptInfo.certifying_tag [ M.i 0; cert ])
 
-let certifying_accept =
-  lazy (cert_ctx (M.constr 0 [ M.fb M.pkh_b; M.fb M.pkh_a ]))
+let certifying_accept = lazy (cert_ctx (reg_staking M.pkh_b))
+let certifying_reject = lazy (cert_ctx (reg_staking M.pkh_a))
 
-let certifying_reject =
-  lazy (cert_ctx (M.constr 0 [ M.fb M.pkh_a; M.fb M.pkh_b ]))
-
-(* Rewarding (purpose_reward.karda): the stake key holder must sign. *)
-let reward_ctx ~credential ~signatories =
-  script_context ~signatories ~mint:(U.Map []) ~redeemer:(M.i 0)
+(* Rewarding (purpose_reward.karda): the ScriptCredential must be the
+   28-byte 0xcc script hash. *)
+let reward_ctx credential =
+  real_context ~signatories:[] ~mint:(U.Map []) ~redeemer:(M.i 0)
     (M.constr P.ScriptInfo.rewarding_tag [ credential ])
 
-let rewarding_accept =
-  lazy
-    (reward_ctx
-       ~credential:(M.constr 0 [ M.fb M.pkh_a ])
-       ~signatories:[ M.fb M.pkh_a; M.fb M.pkh_b ])
+let rewarding_accept = lazy (reward_ctx (script_credential script_cc))
+let rewarding_reject = lazy (reward_ctx (script_credential script_dd))
 
-let rewarding_reject =
-  lazy
-    (reward_ctx
-       ~credential:(M.constr 0 [ M.fb M.pkh_a ])
-       ~signatories:[ M.fb M.pkh_b ])
-
-(* Voting (purpose_vote.karda): the committee voter must sign. *)
-let voter_key = String.make 28 'v'
-let other_key = String.make 28 'o'
+(* Voting (purpose_vote.karda): the CommitteeVoter's credential key must
+   sign. *)
+let committee_voter hex = M.constr 0 [ pubkey_credential hex ]
 
 let vote_ctx ~voter ~signatories =
-  script_context ~signatories ~mint:(U.Map []) ~redeemer:(M.i 0)
+  real_context ~signatories ~mint:(U.Map []) ~redeemer:(M.i 0)
     (M.constr P.ScriptInfo.voting_tag [ voter ])
 
 let voting_accept =
   lazy
     (vote_ctx
-       ~voter:(M.constr 0 [ M.b voter_key ])
-       ~signatories:[ M.b other_key; M.b voter_key ])
+       ~voter:(committee_voter M.pkh_a)
+       ~signatories:[ M.fb M.pkh_a; M.fb M.pkh_b ])
 
 let voting_reject =
   lazy
     (vote_ctx
-       ~voter:(M.constr 0 [ M.b voter_key ])
-       ~signatories:[ M.b other_key ])
+       ~voter:(committee_voter M.pkh_a)
+       ~signatories:[ M.fb M.pkh_b ])
 
-(* Proposing (purpose_propose.karda): the deposit must reach 500. *)
-let prop_key = String.make 28 'p'
+(* Proposing (purpose_propose.karda): the deposit (procedure field 0,
+   ScriptInfo field 1 — not the ScriptInfo index) must reach 500. *)
+let proposal_procedure ~deposit ~credential =
+  M.constr 0 [ M.i deposit; credential; M.constr 6 [] ]
 
 let propose_ctx deposit =
-  script_context ~signatories:[] ~mint:(U.Map []) ~redeemer:(M.i 0)
+  real_context ~signatories:[] ~mint:(U.Map []) ~redeemer:(M.i 0)
     (M.constr P.ScriptInfo.proposing_tag
-       [ M.i 0; M.constr 0 [ M.i deposit; M.b prop_key; M.b (String.make 28 'b') ] ])
+       [ M.i 0; proposal_procedure ~deposit ~credential:(pubkey_credential M.pkh_b) ])
 
 let proposing_accept = lazy (propose_ctx 1000)
 let proposing_reject = lazy (propose_ctx 100)
@@ -287,14 +325,14 @@ let rows =
       file_key = "CERTIFY";
       accept = certifying_accept;
       reject = Some certifying_reject;
-      reject_reason = "wrong credential (owner mismatch)";
+      reject_reason = "wrong registered credential (0xaa, not 0xbb)";
     };
     {
       name = "rewarding";
       file_key = "REWARD";
       accept = rewarding_accept;
       reject = Some rewarding_reject;
-      reject_reason = "stake key holder did not sign";
+      reject_reason = "wrong script credential (0xdd, not 0xcc)";
     };
     {
       name = "voting";

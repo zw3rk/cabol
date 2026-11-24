@@ -1,16 +1,23 @@
 / purpose_vote.karda — locked Karda module form (FAM-1 forward surface).
-/ Voting-purpose release evidence (ADDENDUM 12(4)): the voter's declared
-/ committee key must be among the transaction's signatories. The declared
-/ record BeneficiaryDatumV1.BeneficiaryDatum is the CommitteeVoter's own
-/ Constr shape (Constr 0 [PubKeyHash]).
-imports:`PlutusV3`BeneficiaryDatumV1;
+/ Voting-purpose release evidence (ADDENDUM 12(4)): the committee
+/ voter's credential key must be among the transaction's signatories.
+/ The vote is a real Plutus V3 CommitteeVoter: Constr 0 [Credential]
+/ with a PubKeyCredential. The declared record AccountDatumV1.
+/ AccountDatum is the same shape (Constr tag 0, one unchecked field),
+/ so the cast binds the voter and `accountOwner reads the voter's
+/ credential Constr; first[constrFields[...]] unwraps it to the 28-byte
+/ credential key. A DRepVoter (tag 1) or StakePoolVoter (tag 2) fails
+/ the declared-shape tag check fail-closed — this program serves the
+/ committee-voter (credential) case only.
+imports:`PlutusV3`AccountDatumV1;
 votePolicy:{[tx;voter]
-  require["the voter did not sign";voter`beneficiary in tx`signatories];
+  k: first[constrFields[voter`accountOwner]];
+  require["the voter did not sign"; k in tx`signatories];
   1b
  };
 / The combinator fixes the voting purpose and the declared voter record.
 compiledValidator:PlutusV3.votingValidator[
-  BeneficiaryDatumV1.BeneficiaryDatum;
+  AccountDatumV1.AccountDatum;
   votePolicy
  ];
 / Entry selection is explicit; the binding name has no special meaning.
