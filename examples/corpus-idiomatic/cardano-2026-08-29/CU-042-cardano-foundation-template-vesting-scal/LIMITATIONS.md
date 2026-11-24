@@ -6,7 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Reject-all posture (ABA-22 rung b): the artifact accepts no spends; the source accepts correctly-formed vested withdrawals — artifact is strictly stronger; net relation stated in the artifact comments.
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2206] at line 90 (`DIM Requested AS Integer = Ctx.Redeemer`); the gap needs a source guard per the arm-level RECORDED GAP comment.
+- Diagnostic-vs-capability note: the diagnostic is a type refusal (`Ctx.Redeemer` has type ScriptContext, not Integer); the gap is the redeemer-payload Action(amount) binding per the header and arm-level RECORDED GAP comment.
+- Recorded gap (ABA-22 rung b): no spend is expressible; the unit ships nothing, so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts correctly-formed vested withdrawals).
 - Redeemer payload Action.amount unreadable (ABA-20 redeemer-binding gap): requestedAmount > 0 (:51) and the vested-amount bound (:78-81) are unenforced and ride in the rejected remainder.
 - Linear-vesting arithmetic (initialAmount*(t-start)/duration, :124-131) has no spelling (no arithmetic on the locked surface): released/availableAmount (:70-72) untranslatable.
 - Single-vesting-input double-satisfaction guard (:59-62, findOwnInputsByCredential length) inexpressible (no input scanning or list length).
@@ -15,11 +17,11 @@ deviation — never a silent simplification.
 - No standalone time leg spelled: source time enters only via the prorated arithmetic, so no faithful Ctx.ValidityStart comparison exists (spelling one would tighten without grounding — e.g. it would reject the source-accepted withdraw-the-excess-before-start case).
 - Boundary strengthening: source getValidityStartTime maps an unbounded range to BigInt(0) (Contexts.scala:1175-1178); surface Ctx.ValidityStart rejects instead (LD-A3).
 - USES ConfigV1 / type Config / local VestingConfig are campaign datum-module stand-ins (no schema products resolve at this base); deliberately distinct from sibling CU-041's VestingDatumV1.
-- Expressible signature leg spelled before the fail-closed REJECT (rung-a default) rather than CU-040's comment-only style; semantically inert, disclosed in comments.
+- Expressible signature leg spelled before the unreached REJECT (rung-a default) rather than CU-040's comment-only style; semantically inert, disclosed in comments.
 - Source inline error-string vals (:134-144) collapse to the two quoted REJECT messages ("withdrawal cannot be verified", "unsupported redeemer") per the ABA-22 house pattern; error strings carry no acceptance semantics — policy content preserved in the reject-all posture.
 - Parse route (dune exec adabasic -- parse) NOT run — prohibited for this lane (controller verifies); artifact stands accepted-pending-route per checklist A5/A6.
 
-Lane uncertainties for the reviewer: CASE-label semantics on a FIELD-ED constructor are unattested: the artifact treats CASE Action as tag discrimination only (LD-A4 sanctions the shape; payload/type-check behavior unknown) — sound here because every branch rejects. Whether the reviewer prefers CU-040's comment-only style for expressible-but-insufficient legs over my spelled REQUIRE before the fail-closed REJECT is a judgment call; the REQUIRE is semantically inert (nothing accepts) and flagged in comments. The getValidityStartTime BigInt(0)-sentinel vs rejecting-ValidityStart divergence is derived from the pinned copy's own match arm. Parse route not run (lane prohibition); A5/A6 route verification is controller-owned.
+Lane uncertainties for the reviewer: CASE-label semantics on a FIELD-ED constructor are unattested: the recorded file treats CASE Action as tag discrimination only (LD-A4 sanctions the shape; payload/type-check behavior unknown) — sound here because every branch ends in its REJECT statement below the check refusal (unreached). Whether the reviewer prefers CU-040's comment-only style for expressible-but-insufficient legs over my spelled REQUIRE before the unreached REJECT is a judgment call; the REQUIRE is semantically inert (check refuses first; the unit ships nothing) and flagged in comments. The getValidityStartTime BigInt(0)-sentinel vs rejecting-ValidityStart divergence is derived from the pinned copy's own match arm. Parse route not run (lane prohibition); A5/A6 route verification is controller-owned.
 
 ## cabol
 

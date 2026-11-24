@@ -34,6 +34,9 @@ TARGET PlutusV3
 VALIDATOR Reveal
     SPENDING CONTEXT Ctx
     DIM RevealInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 36 above;
+    ' the reveal-projection gap needs a source guard per the line-1 comment.
     ' The reveal policy owes: (1) own-input lookup by output
     ' reference; (2) the spent input's value holding exactly one
     ' non-ada token of quantity 1, whose asset name is taken as the
@@ -44,9 +47,9 @@ VALIDATOR Reveal
     ' None is expressible here: no own-input or value/token
     ' projection, no typed redeemer binding, no iteration over
     ' Ctx.Signers, no byte concatenation, and no blake2b-256
-    ' hashing. Accepting an unverifiable reveal would let any
-    ' spender claim any commitment, so the reveal path fails
-    ' closed.
+    ' hashing. As written the reveal path ends in REJECT, but the unit
+    ' ships nothing (see the gap note at the DIM above), so no fail-closed
+    ' posture is deployed.
     REJECT "anonymous-data reveal cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

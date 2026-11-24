@@ -24,18 +24,18 @@
 ' the state UTxO and burn the LOTTERY_TOKEN under the validator's
 ' policy_id, retiring the game.
 '
-' Fail-closed posture (ABA-22(b)). The locked surface exposes no
-' bytestring literal or equality spelling (the source's
-' empty-bytes reveal sentinels, lottery.ak:22-24), no redeemer
-' payload binding, no blake2b_256 or other crypto predicate, no
-' mint/burn inspection (only_minted_token ... -1, lottery.ak:100-
-' 105, 114-119, 137-142), no output/address inspection
-' (script_utxo_consumed, lottery.ak:71-76), and no integer
+' Recorded gap (ABA-22(b) rung): no leg is expressible on the locked
+' surface. The locked surface exposes no bytestring literal or
+' equality spelling (the source's empty-bytes reveal sentinels,
+' lottery.ak:22-24), no redeemer payload binding, no blake2b_256 or
+' other crypto predicate, no mint/burn inspection (only_minted_token
+' ... -1, lottery.ak:100-105, 114-119, 137-142), no output/address
+' inspection (script_utxo_consumed, lottery.ak:71-76), and no integer
 ' arithmetic (end_reveal + delta, lottery.ak:111; the
-' int.from_utf8 decode and parity winner pick, lottery.ak:127-
-' 135). Every redeemer leg therefore loses at least one
-' policy-critical conjunct and fails closed with one REJECT
-' message per leg.
+' int.from_utf8 decode and parity winner pick, lottery.ak:127-135); each
+' redeemer leg therefore loses a policy-critical conjunct, and each leg
+' keeps its REJECT below (unreached — check refuses at line 73);
+' the unit ships nothing: nothing is accepted, rejected, or fail-closed by it.
 '
 ' The validator parameters policy_id and _game_index have no
 ' locked construct (ABA-24(3)). policy_id selects the spent input
@@ -48,10 +48,10 @@
 ' 54) are covered by the typed DIM decode below up to the
 ' inline-only distinction, which this surface cannot observe.
 '
-' Net acceptance relation: every leg fails closed, so this
-' artifact accepts strictly fewer spends than the source (it
+' Net acceptance relation as written: every leg ends in REJECT, so
+' this artifact accepts strictly fewer spends than the source (it
 ' accepts none). The source catch-all else(_) fail
-' (lottery.ak:147-149) is covered by the SPENDING purpose
+' (lottery.ak:147-149) is carried by the SPENDING purpose
 ' constraint and by CASE ELSE below.
 
 CONTRACT FamilyLottery
@@ -71,10 +71,14 @@ TYPE Settle AS CONSTR 4 ()
 VALIDATOR Lottery
     SPENDING CONTEXT Ctx
     DIM StateUtxo AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 73 above;
+    ' the input-selection and state-continuation gaps need a source guard
+    ' per the line-1 comment.
     ' The source requires an inline datum on the spent input
     ' (lottery.ak:54) and decodes the eight-field LotteryDatum;
-    ' this typed DIM rejects a missing or malformed datum before
-    ' any policy statement runs.
+    ' as written this typed DIM ends in REJECT on a missing or
+    ' malformed datum before any policy statement runs.
     DIM GameState AS LotteryDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
@@ -92,7 +96,7 @@ VALIDATOR Lottery
             ' sentinel enforces order against grinding), the
             ' revealed bytes must hash to commit2, and the state
             ' UTxO continues (lottery.ak:89-92). Same inexpressible
-            ' commitment core; fails closed.
+            ' commitment core; ends in REJECT as written.
             REJECT "reveal 2 cannot be verified"
         CASE Timeout1
             ' P1 never revealed: n1 still unrevealed, tx validity
@@ -103,7 +107,7 @@ VALIDATOR Lottery
             ' The unrevealed precondition is what distinguishes a
             ' lawful timeout from P2 taking the pot after P1 did
             ' reveal, so the signer and deadline subset alone
-            ' would invert the leg; it fails closed.
+            ' would invert the leg; as written it ends in REJECT.
             REJECT "timeout 1 cannot be verified"
         CASE Timeout2
             ' P1 revealed, P2 silent past the +delta grace: n2
@@ -112,7 +116,7 @@ VALIDATOR Lottery
             ' player1 signs, close, burn (lottery.ak:110-119).
             ' Both the deadline and the unrevealed precondition
             ' are inexpressible; player1-signed alone would let
-            ' P1 claim the pot mid-game.
+            ' P1 claim the pot mid-game, so as written it ends in REJECT.
             REJECT "timeout 2 cannot be verified"
         CASE Settle
             ' Both numbers revealed; parity of their sum picks
@@ -122,7 +126,7 @@ VALIDATOR Lottery
             ' computing parity (int.from_utf8, mod 2) has no
             ' spelling here, so the winner-only-signer
             ' requirement, the leg's entire point, cannot be
-            ' enforced; it fails closed.
+            ' enforced; as written it ends in REJECT.
             REJECT "settle cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"

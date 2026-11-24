@@ -6,7 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Reject-all posture (ABA-22(b)): all five redeemer legs fail closed; artifact accepts strictly fewer spends than the source (accepts none); each leg's owed policy is documented in its CASE comment with lottery.ak line refs.
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 73 (`DIM StateUtxo AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the input-selection, state-continuation-output, mint/burn-inspection and reveal-arithmetic projection per the line-1 comment.
+- Recorded gap (ABA-22(b) rung): no redeemer leg is expressible; all five legs keep REJECT statements below the check refusal (unreached); the unit ships nothing, so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it. Each leg's owed policy is documented in its CASE comment with lottery.ak line refs.
 - Reveal legs (lottery.ak:81-84, 89-92): blake2b_256 commitment equality, empty-bytes sentinel comparisons, redeemer payload binding, and the state-UTxO continuation requirement are inexpressible (ABA-20); signer-only acceptance was rejected because it would record unproven numbers as reveals.
 - Timeout1 (lottery.ak:96-105): n1-unrevealed precondition, burn, and close checks inexpressible; signer+strict-deadline subset would let P2 take the pot after P1 revealed, inverting the leg, so it rejects.
 - Timeout2 (lottery.ak:110-119): end_reveal+delta arithmetic has no spelling; deadline and n2-precondition both inexpressible, and P1-signed alone would allow mid-game claims, so it rejects.

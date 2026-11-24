@@ -18,6 +18,10 @@ TARGET PlutusV3
 VALIDATOR MultisigWallet
     SPENDING CONTEXT Ctx
     DIM RawSigners AS Integer = Ctx.Signers
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2206] at line 20 above;
+    ' the m-of-n threshold-counting gap needs a source guard per the
+    ' line-1 comment.
 
     ' The Scala source defines no Plutus validator. SimpleWalletTransactions
     ' is an off-chain tx builder over a plain pubkey address: the owner's
@@ -41,8 +45,9 @@ VALIDATOR MultisigWallet
     ' surface has no spelling: only a Plutus VALIDATOR with SPENDING
     ' CONTEXT exists.
     '
-    ' The validator therefore fails closed rather than accept a spend
-    ' whose required owner signatures have not been proven.
+    ' As written the validator ends in REJECT rather than accept a spend
+    ' whose required owner signatures have not been proven, and the unit
+    ' ships no artifact (see the gap note at the DIM above).
     REJECT "m-of-n owner-signature policy is not expressible on this surface"
 END VALIDATOR
 END CONTRACT

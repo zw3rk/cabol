@@ -35,21 +35,25 @@ USES BetDatumV1
 
 ' Redeemer tags mined from the CABOL translation of this CU (Action:
 ' JOIN = Constr 0 fieldless, ANNOUNCE_WINNER = Constr 1); the winner
-' field stays unread — see the arm note. Both arms fail closed
-' (r4 A1); this unit has rejection coverage only (no accept-leg
-' evidence). Net acceptance relation: strictly stronger than the
-' source.
+' field stays unread — see the arm note. As written both arms end in
+' REJECT (r4 A1); the unit ships no artifact (see the gap note below):
+' the REJECT statements are unreached since check refuses first, so
+' nothing is accepted, rejected, or fail-closed by it.
 TYPE Join AS CONSTR 0 ()
 TYPE AnnounceWinner AS CONSTR 1 ()
 
 VALIDATOR Bet
     SPENDING CONTEXT Ctx
     ' The source spend arm requires its typed input datum in
-    ' both redeemers (Aiken: expect Some(input_datum)); this
-    ' decode rejects a missing or malformed datum before any
-    ' policy statement runs.
+    ' both redeemers (Aiken: expect Some(input_datum)); as written
+    ' the decode ends in REJECT on a missing or malformed datum
+    ' before any policy statement runs.
     DIM BetState AS BetDatum = Ctx.Datum
     DIM BetInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 52 above;
+    ' the JOIN/ANNOUNCE_WINNER leg gaps need a source guard per the
+    ' line-1 comment.
 
     SELECT CASE REDEEMER
         CASE Join
@@ -66,7 +70,7 @@ VALIDATOR Bet
             ' the input, and the tx upper validity bound is
             ' before expiration (source valid_before; the
             ' validity upper bound has no spelling here). Nothing
-            ' of the leg is enforceable, so it fails closed.
+            ' of the leg is enforceable, so as written it ends in REJECT.
             REJECT "join cannot be verified"
         CASE AnnounceWinner
             ' Source action ANNOUNCE_WINNER, spelled in this
@@ -86,8 +90,8 @@ VALIDATOR Bet
             ' need transaction output inspection this surface
             ' does not have. Accepting on signature and time alone
             ' would authorize unpaid or misrouted settlements the
-            ' source rejects, so the arm fails closed (ABA-22
-            ' rung b, r4 A1).
+            ' source rejects, so as written the arm ends in REJECT
+            ' (ABA-22 rung b, r4 A1).
             REJECT "settlement legs cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"

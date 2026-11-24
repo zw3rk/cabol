@@ -39,8 +39,8 @@
 ' (amount, so isPositive at :66 is uncheckable), the per-arm
 ' exactly-one-own-output guard (:68-71), the output-value equality
 ' balance + amount (:73-76), and output-datum preservation (:77-78);
-' value arithmetic and output access are unsanctioned (ABA-20). The
-' arm fails closed (ABA-22 rung b): the owner signature is a
+' value arithmetic and output access are unsanctioned (ABA-20). As
+' written the arm ends in REJECT (ABA-22 rung b): the owner signature is a
 ' necessary condition, not an entitlement to move value, and the
 ' source's Deposit legs confine every owner-signed spend to a
 ' value-preserving-and-increasing continuation, so accepting on the
@@ -52,17 +52,17 @@
 ' (:81), the withdraw-all no-own-output arm (:82-84), the
 ' partial-withdraw residual accounting balance - withdraw with
 ' unchanged datum (:85-97), and the exceeds-balance failure (:98).
-' The amount leg is unbindable on this bindless arm, so the arm
-' fails closed (ABA-22 rung b, r4 A1) rather than accepting on the
-' signature alone (no rung-a entitlement: the signature never
+' The amount leg is unbindable on this bindless arm, so as written the
+' arm ends in REJECT (ABA-22 rung b, r4 A1) rather than accepting on
+' the signature alone (no rung-a entitlement: the signature never
 ' suffices without the positive amount).
 '
-' Net acceptance relation: strictly stronger than the source
-' (accepts strictly fewer transactions). Both arms fail closed:
-' Deposit rejects every source-accepted deposit (accounting legs
-' inexpressible), and Withdraw rejects every source-accepted
-' withdraw (amount leg inexpressible). This unit has rejection
-' coverage only (no accept-leg evidence).
+' Recorded gap (r4 A1): the unit ships no artifact; check refuses first
+' (see the gap note), so no posture is deployed and nothing is accepted,
+' rejected, or fail-closed by it. The source accepts deposits whose gating
+' legs hold (SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78) and
+' withdraws with signature plus a positive amount (:80-81); the accounting
+' and amount legs are inexpressible here (see the arm notes).
 '
 ' Schema note: USES PartiesDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -81,8 +81,12 @@ USES PartiesDatumV1
 VALIDATOR SimpleTransfer
     SPENDING CONTEXT Ctx
     DIM OwnInputs AS Integer = Ctx.Inputs
-    ' Decode the spent datum once; a missing or malformed datum
-    ' rejects here, as the source's getOrFail("Datum not found") and
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 83 above;
+    ' the own-input/output and amount-payload gaps need a source guard per
+    ' the line-1 comment.
+    ' Decode the spent datum once; as written a missing or malformed datum
+    ' ends in REJECT here, as the source's getOrFail("Datum not found") and
     ' to[Parties] decode failure do (SimpleTransferValidator.scala:48-49).
     DIM Parties AS PartiesDatum = Ctx.Datum
 
@@ -94,15 +98,15 @@ VALIDATOR SimpleTransfer
             ' (:66, :68-71, :73-76, :77-78), all inexpressible on the
             ' locked surface (ABA-20). Accepting on the signature alone
             ' would let an owner-signed spend drain the balance, a
-            ' state transition the source never authorizes, so the
-            ' arm fails closed (ABA-22 rung b; CU-022 Reveal precedent).
+            ' state transition the source never authorizes, so as written
+            ' the arm ends in REJECT (ABA-22 rung b; CU-022 Reveal precedent).
             REJECT "deposit accounting cannot be verified"
         CASE Withdraw
             ' Withdraw must be signed by the recipient AND move a
             ' positive amount (SimpleTransferValidator.scala:80-81).
             ' The amount payload is unbindable on this bindless arm,
-            ' so the arm fails closed (ABA-22 rung b, r4 A1): the
-            ' signature alone does not entail the transition.
+            ' so as written the arm ends in REJECT (ABA-22 rung b,
+            ' r4 A1): the signature alone does not entail the transition.
             REJECT "withdrawal accounting cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"

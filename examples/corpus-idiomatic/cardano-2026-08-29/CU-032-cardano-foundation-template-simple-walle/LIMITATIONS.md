@@ -6,9 +6,11 @@ deviation — never a silent simplification.
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2206] at line 20 (`DIM RawSigners AS Integer = Ctx.Signers`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a type refusal (the signer view is LIST OF PaymentKeyHash, not Integer); the gap is the m-of-n threshold counting over raw signatories per the line-1 comment.
 - Source defines no Plutus validator: SimpleWalletTransactions is off-chain-only (pubkey wallet), so transfer/withdrawAll have no validator to translate; amount/recipient/change are off-chain tx parameters, not on-chain policy.
-- MultiSigWallet's policy is a native Timelock m-of-n script, not Plutus; the locked surface has no native-script spelling, so it is represented by a Plutus SPENDING VALIDATOR whose body fails closed with the policy documented in comments.
-- Semantic deviation: the source native script accepts when the required owners sign; this artifact always rejects — fail-closed chosen over accepting an unproven spend (CU-029/CU-005 precedent).
+- MultiSigWallet's policy is a native Timelock m-of-n script, not Plutus; the locked surface has no native-script spelling, so it is represented by a Plutus SPENDING VALIDATOR shell with no reachable body (check refuses at line 20; the unit ships nothing) with the policy documented in comments.
+- Semantic deviation: the source native script accepts when the required owners sign; this unit ships no artifact and has no reachable body (check refuses at line 20), so nothing is accepted, rejected, or fail-closed by it — no unproven spend is authorized (CU-029/CU-005 precedent).
 - Owner identities (IndexedSeq[AddrKeyHash]) and the required threshold are constructor parameters with no datum in the source; locked surface has no validator-parameter declaration and no sanctioned key-hash constant spelling (ABA-16/FAM-2 gap), so no signer REQUIRE can be written.
 - m-of-n threshold check needs signature counting or threshold logic; locked surface has no loop (ABA-13) and no AND/OR combination (ABA-20 gap table).
 - No USES module declared: the source carries no datum type and none was invented.

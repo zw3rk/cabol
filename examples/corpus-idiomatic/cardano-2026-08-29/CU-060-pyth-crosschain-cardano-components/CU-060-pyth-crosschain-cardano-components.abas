@@ -6,7 +6,7 @@
 ' source-path: lazer/contracts/cardano/validators/pyth_price.ak
 ' source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
 ' license: Apache-2.0
-' purpose: certifying/rewarding (source validator has no spending purpose; both legs recorded fail-closed on the spending shell)
+' purpose: certifying/rewarding (source validator has no spending purpose; the spending shell is unreached — check refuses first, and the unit ships nothing)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0060-adabasic
@@ -52,9 +52,9 @@
 '
 ' None of that is expressible on this surface. Only SPENDING
 ' CONTEXT is sanctioned and neither source purpose is spending
-' (ABA-20), so this contract is a fail-closed record of the owed
-' policy and must not be deployed in the source's place. There is
-' no reference-input access or value/NFT predicate, no credential
+' (ABA-20), so this contract is an unreached record of the owed
+' policy, not deployable in the source's place. There
+' is no reference-input access or value/NFT predicate, no credential
 ' inspection or script-hash equality, no iteration over the update
 ' list or the deprecated-script list (ABA-13), no byte-array
 ' values, framing parse, or byte-array literal spelling, no ed25519
@@ -77,20 +77,20 @@
 '
 ' The source's checks are expect-based gates: they abort the
 ' certificate or withdrawal when the registration shape, the
-' self-credential binding, or any message verification fails. This
-' validator therefore fails closed rather than authorize an
-' unverified price update or registration (ABA-22).
+' self-credential binding, or any message verification fails. No
+' accept without those verifications is spelled here: the validator
+' keeps its REJECT below (unreached — check refuses at line 100).
 '
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on any shared
-' input, and exercised on a different purpose than either source
-' leg). The source accepts a certificate invocation when it carries
-' a stake-credential registration of this script, and accepts a
-' withdrawal when the withdrawn credential is the active or
-' validity-covered deprecated withdraw script of the state-NFT'd
-' reference datum and every redeemer message passes framing,
-' signature, and trusted-signer verification within the
+' Recorded gap: the unit ships no artifact, so nothing is accepted,
+' rejected, or fail-closed by it. The source accepts a certificate
+' invocation when it carries a stake-credential registration of this
+' script, and accepts a withdrawal when the withdrawn credential is
+' the active or validity-covered deprecated withdraw script of the
+' state-NFT'd reference datum and every redeemer message passes
+' framing, signature, and trusted-signer verification within the
 ' transaction's validity range.
+' The purposes here (certifying and withdrawing) have no SPENDING
+' counterpart in this file.
 
 CONTRACT FamilyPythPrice
 TARGET PlutusV3
@@ -98,6 +98,10 @@ TARGET PlutusV3
 VALIDATOR PriceFeed
     SPENDING CONTEXT Ctx
     DIM PriceInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 100 above;
+    ' the state-NFT reference-lookup, credential-binding and
+    ' message-verification gaps need a source guard per the line-1 comment.
 
     ' Both source purposes (publish, withdraw) and every policy leg
     ' documented above are unspellable here; nothing is authorized

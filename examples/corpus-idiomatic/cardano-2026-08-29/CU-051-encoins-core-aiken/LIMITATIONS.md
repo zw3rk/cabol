@@ -48,6 +48,8 @@ Lane uncertainties for the reviewer: 1) At the pinned commit the policy body ref
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 79 (`DIM LedgerInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the paired-mint redeemer proof via the TxInfo.redeemers projection per the line-1 comment.
 - Minting-policy leg unrendered: only SPENDING CONTEXT is sanctioned (ABA-20); heading encoinsPolicyCheck (encoins.ak:65-165) as a spending validator would swap its purpose, so it is carried by the artifact header only.
 - cond0 (minted token list equals redeemer deposit list and no other policy mints; encoins.ak:84-85) inexpressible: no tx mint-field or value access on the locked surface.
 - cond1 (ed25519 verifier signature over sha2_256(serialise_data(...)); encoins.ak:40-43,88) inexpressible: no crypto/serialisation predicates (SHA2_256_EQ is pre-lock only, ABA-20).
@@ -56,8 +58,8 @@ Lane uncertainties for the reviewer: 1) At the pinned commit the policy body ref
 - cond5 (per-output lovelace/asset-count ladder via recursive checkLedgerOuputValue1/2; encoins.ak:18,45-63,132) inexpressible: no iteration and no functions on the locked surface (ABA-13, ABA-20).
 - cond6 (protocol skim covered by a changeAddr output; encoins.ak:134-151) inexpressible: no output-address or lovelace predicates (OUTPUT_PAID_TO family is pre-lock, ABA-20).
 - cond7 (every minted/burnt quantity abs==1; encoins.ak:154-161) inexpressible: no mint-value enumeration or arithmetic.
-- Ledger leg's sole condition has_key(info.redeemers, Mint(policyId)) (encoins.ak:178-182) inexpressible: locked context exposes only Signers/ValidityStart/Datum (ABA-08); rendered fail-closed REJECT (ABA-22 rung b) since accepting would authorize unverified ledger-UTxO spends.
-- Net acceptance relation vs source: strictly stronger — the artifact accepts nothing; the source conditionally accepts verifier-signed, correctly balanced ENCOINS operations and their paired ledger spends.
+- Ledger leg's sole condition has_key(info.redeemers, Mint(policyId)) (encoins.ak:178-182) inexpressible: locked context exposes only Signers/ValidityStart/Datum (ABA-08); the leg keeps its REJECT statement below the check refusal (unreached; ABA-22 rung b) since spelling an accept would authorize unverified ledger-UTxO spends. The unit ships nothing, so no fail-closed posture is deployed.
+- Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. The source conditionally accepts verifier-signed, correctly balanced ENCOINS operations and their paired ledger spends.
 - Validator parameters (beacon: Value, verifierPKH: ByteArray, policyId: PolicyId) have no locked parameter form (ABA-24.3); used only inside gapped conditions, so recorded in the header, not datum-relocated, with no key/policy literal fabricated (ABA-16, FAM-2).
 - Void datum/redeemer ignored: no USES module or DIM declared (no Void schema exists, ABA-03; CU-084 datum-agnostic convention).
 - Source constants minAdaTxOutInLedger=4000000 and minMaxAdaTxOutInLedger=1000000000 (encoins.ak:16,18) unrepresented (no CONST spelling, FAM-2 open decision); consumed only by gapped conditions.

@@ -26,14 +26,14 @@
 ' failed REQUIRE itself (ABA-05). The spent-output reference the
 ' source ignores (_utxo, :10) stays unused.
 '
-' Mapping. The expect-Some unwrap is the DIM's typed decode here: a
-' missing or malformed datum rejects at the DIM before any policy
-' statement runs (ABA-07; LD-A3) - the same class the source's expect
-' rejects. The signer check is typed membership in Ctx.Signers
-' (ABA-15), the authority's projection of TxInfo.signatories (LD-A3)
-' - the collection the source reads as extra_signatories - with the
-' helper function inlined into the REQUIRE (in-file functions are
-' pre-lock only, ABA-20; the inline loses no semantics).
+' Mapping. The expect-Some unwrap is the DIM's typed decode here: as
+' written a missing or malformed datum ends in REJECT at the DIM before
+' any policy statement runs (ABA-07; LD-A3) - the same class the
+' source's expect rejects. The signer check is typed membership in
+' Ctx.Signers (ABA-15), the authority's projection of
+' TxInfo.signatories (LD-A3) - the collection the source reads as
+' extra_signatories - with the helper function inlined into the
+' REQUIRE (in-file functions are pre-lock only, ABA-20; no semantics lost).
 '
 ' Inexpressible leg (ABA-22 rung a, the expressible-subset default).
 ' The redeemer leg provided_owner_hash == owner cannot be spelled:
@@ -44,22 +44,22 @@
 ' key-hash values (the fixture and authority sanction only IN
 ' membership and PosixTime comparisons; the CU-141 grounding). The
 ' signer leg is the authorization boundary and is fully expressible,
-' so the artifact keeps it and drops only the restatement leg:
-' provided_owner_hash re-states a public datum value and adds no
-' second authorization factor, so accepting after the verified signer
-' gate authorizes no unverified transition (contrast the
+' so as written the artifact keeps it and drops only the restatement
+' leg (provided_owner_hash re-states a public datum value, adding no
+' second authorization factor); accepting after the verified signer
+' gate would authorize no unverified transition (contrast the
 ' CU-141/CU-063 reject-alls, where nothing was verified before
 ' accept). The validator declares no deployment parameters, so the
 ' ABA-24(3) relocation rule is not triggered.
 '
-' Net acceptance relation (ABA-22): this validator accepts exactly
-' the spends whose datum decodes as BridgeDatum and whose transaction
-' carries the datum owner's signature. The source additionally
-' requires the redeemer to decode as SpendRedeemer and to carry
-' provided_owner_hash equal to the datum owner. The artifact is
-' therefore weaker than the source: it accepts every source-accepted
-' spend plus owner-signed spends with any other redeemer. It must not
-' be deployed in the source's place.
+' Net acceptance relation as written (ABA-22): this validator would
+' accept exactly the spends whose datum decodes as BridgeDatum and
+' whose transaction carries the datum owner's signature. The source
+' additionally requires the redeemer to decode as SpendRedeemer and to
+' carry provided_owner_hash equal to the datum owner. The artifact is
+' therefore weaker than the source, accepting every source-accepted
+' spend plus owner-signed spends with any other redeemer; it must not
+' be deployed in the source's place, and the unit ships no artifact.
 '
 ' The rest of the pinned tree is EVM-side project plumbing
 ' (package.json, truffle-config.js, migrations/, src/); validators/
@@ -74,6 +74,10 @@ VALIDATOR Bridge
     SPENDING CONTEXT Ctx
     DIM SpendDatum AS BridgeDatum = Ctx.Datum
     DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 76 above;
+    ' the redeemer-field-binding gap needs a source guard per the line-1
+    ' comment.
 
     ' Only the owner named in the datum may spend (bridge.ak:17,20;
     ' must_be_signed_by :28-30). Ctx.Signers is the locked projection

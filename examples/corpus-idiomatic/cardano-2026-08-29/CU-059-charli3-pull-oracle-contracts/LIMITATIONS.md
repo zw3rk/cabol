@@ -48,8 +48,10 @@ Lane uncertainties for the reviewer: License: row is a user-ruling copyleft prom
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 216 (`DIM OracleInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the input/output/reference-scan, value-identity and multisig-median projection per the line-1 comment.
 - Purpose gap: source minting validator oracle_nfts (oracle.ak:51-207) has no boundary on this surface (ABA-20); its MintToken/ScaleToken/BurnToken policy is recorded in header prose only, not enforced.
-- All six oracle_manager legs fail closed (ABA-22 rung b): the artifact accepts nothing — strictly stronger than the source on any shared spending input; must not be deployed in the source's place.
+- Recorded gap (ABA-22 rung b): no oracle_manager leg is expressible; all six legs keep REJECT statements below the check refusal (unreached); the unit ships nothing, so no posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts well-formed oracle-manager spends). Nothing here may be deployed in the source's place.
 - Datum-variant discrimination inexpressible: OracleDatum's AggState/OracleSettings/RewardAccount sum is unobservable; no USES/no DIM (ABA-03/ABA-20; CU-142/CU-060 posture) — each CASE arm rejects for every datum variant.
 - (redeemer, datum) pairing selection unspellable; source mispairings failing @"E3" (:534) map to the same rejects plus CASE ELSE.
 - Redeemer payloads unreadable (bare constructor selection only, ABA-12/ABA-20): ManageSettings action, RedeemRewards collector/corresponding_out_ix, OdvAggregate message.

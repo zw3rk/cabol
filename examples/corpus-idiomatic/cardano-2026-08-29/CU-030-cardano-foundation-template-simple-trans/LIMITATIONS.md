@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 83 (`DIM OwnInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the own-input/output enumeration, amount-payload and value/datum-accounting projection per the line-1 comment.
 - Gap: source guard 'exactly one own input' (SimpleTransferValidator.scala:57) inexpressible — no own-input projection on locked surface (ABA-08/ABA-20); dropped, not approximated.
 - Gap: source guard 'at most one own output' (SimpleTransferValidator.scala:58-61) inexpressible; dropped.
 - Gap: Deposit per-arm 'exactly one own output' (SimpleTransferValidator.scala:68-71) inexpressible; dropped.
@@ -16,11 +18,11 @@ deviation — never a silent simplification.
 - Gap: source's 'Withdraw exceeds balance' failure (SimpleTransferValidator.scala:98) has no artifact counterpart (no amount notion); dropped.
 - Gap: output-datum preservation `datum === OutputDatum(datumData)` (SimpleTransferValidator.scala:77-78, 96-97) inexpressible; dropped.
 - Gap: own-input lookup `findOwnInputOrFail(ownRef)` and balance derivation (SimpleTransferValidator.scala:50-54) have no artifact footprint — they only feed the dropped value/guard legs.
-- Net relation (ABA-22): strictly stronger than the source (r4 A1) — both arms fail closed. Deposit rejects every Deposit spend the source accepts (gating legs SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78 inexpressible). Withdraw rejects every Withdraw spend the source accepts: the source requires signature AND a positive amount (:80-81) and the amount leg is unbindable on the bindless arm, so the signature alone never suffices (no rung-a entitlement); stated in artifact comments. Rejection coverage only.
+- Recorded gap (ABA-22, r4 A1): the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. Deposit's gating legs (SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78) and Withdraw's amount leg (:80-81) are inexpressible (see the arm notes); both arms keep REJECT statements below the check refusal (unreached).
 - Deviation: datum type carried by campaign stand-in module PartiesDatumV1 (no schema products resolve at base 2c2700dcc); shape Owner/Recipient PaymentKeyHash per Parties (SimpleTransferValidator.scala:12-16); deliberately distinct from pilot CU-029's SimpleTransferDatumV1 (aiken dialect bakes receiver as parameter, simple-transfer.ak:5-11).
 - Not run: `dune exec adabasic -- parse` — parser/builds are forbidden for this lane (controller verifies); expect accepted-pending-route per style guide at this base.
 
-Lane uncertainties for the reviewer: Posture judgment (revised r4 A1; supersedes the W1 round-1 review F-1 split): both arms fail closed, rung (b). Deposit keeps its fail-closed (owner signature only a necessary condition). Withdraw no longer takes rung (a): the source's full-drain entitlement (SimpleTransferValidator.scala:82-84) is still gated on the positive-amount payload (:81), which is unbindable on the bindless arm, so the signature alone authorizes nothing the source accepts. PartiesDatumV1 stand-in name and bare SELECT CASE over payload-carrying variants follow CU-022/LD-A4 precedent. Parse route not run (forbidden for this lane; controller verifies); the round-1 review reproduced the expected pre-lock route rejection at the locked TARGET line (a6_confirmed true).
+Lane uncertainties for the reviewer: Posture judgment (revised r4 A1; supersedes the W1 round-1 review F-1 split): both arms keep REJECT statements below the check refusal (unreached; rung (b) record). Deposit keeps its REJECT (owner signature only a necessary condition). Withdraw no longer takes rung (a): the source's full-drain entitlement (SimpleTransferValidator.scala:82-84) is still gated on the positive-amount payload (:81), which is unbindable on the bindless arm, so the signature alone authorizes nothing the source accepts. PartiesDatumV1 stand-in name and bare SELECT CASE over payload-carrying variants follow CU-022/LD-A4 precedent. Parse route not run (forbidden for this lane; controller verifies); the round-1 review reproduced the expected pre-lock route rejection at the locked TARGET line (a6_confirmed true).
 
 ## cabol
 

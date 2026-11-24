@@ -37,14 +37,16 @@ Lane uncertainties for the reviewer: Parse gate not run — the ask forbids runn
 
 ## adabasic
 
-- Minting purpose inexpressible (ABA-20): artifact boundary is SPENDING CONTEXT; the artifact is a fail-closed record, not deployable as the policy's replacement.
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 105 (`DIM IssuanceInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the node-output/reference-input custody and delegate-proof projection per the line-1 comment.
+- Minting purpose inexpressible (ABA-20): artifact boundary is SPENDING CONTEXT; the file is an unreached record (check refuses; the unit ships nothing), not deployable as the policy's replacement; nothing is accepted, rejected, or fail-closed by it.
 - Four validator parameters (programmable_logic_base, registry_node_cs, minting_logic_cred, params_policy, :20-37) have no construct and no constant-literal spelling; the mint purpose reads no script datum so ABA-24 relocation is unavailable — recorded gap, no placeholder consts, no fabricated hashes.
 - minting_logic_invoked withdrawal scan (:45-51) unexpressible: needs iteration (ABA-13) and a withdrawals projection (ABA-08); carried as owed in both arm REJECTs.
 - OutputIndex arm (:88-105) gapped: indexed output access, list.at/expect, strict-NFT value check, inline RegistryNode decode, key==own_policy equality, no_escape custody.
 - RefInput arm (:107-125) gapped: reference-input access plus the delegate-covers-OR-custody disjunction.
 - Delegation (:222-265, :273-283, :288-329, :343-350) gapped: coordination-UTxO location by params NFT, live delegate-credential datum reads (fields 2/3), redeemers-map lookup with Withdraw-purpose/credential equality, TokenExists proof membership; the source's fail-safe fallback (:216-221) is therefore also unrenderable.
 - no_escape (:143-176) gapped: address payment-credential comparison, inline-stake-credential requirement, seizable-shape test (external assets module), and per-output token-dict emptiness via value inspection.
-- Net acceptance relation vs source: artifact accepts nothing (strictly stronger); source accepts correctly formed issuance mints under either custody mode; artifact additionally not deployable as the policy at all.
+- Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. The source accepts correctly formed issuance mints under either custody mode; nothing here is deployable as the policy at all.
 - CASE ELSE arm kept for explicit totality (LD-A4/ABA-12); unreachable in the source, whose two-variant match is total.
 - No builds, parsers, or semantic-equivalence checks run (lane law; controller-owned): route verification per checklist A5/A6 not executed in this lane.
 

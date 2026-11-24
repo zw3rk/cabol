@@ -43,13 +43,13 @@
 ' datum equality against the continuation datum; neither arithmetic
 ' nor datum equality is spellable on the locked surface.
 '
-' Net relation: this validator accepts nothing. The source accepts a
-' spending execution exactly when the chosen action's datum
-' transition holds and the continuing pool output holds exactly the
-' new reserves, and a minting execution exactly when the LP delta
-' matches the datum's supply change. Fail-closed (ABA-22 rung b)
-' rather than manufacture an accept; this validator must not be
-' deployed in the source's place.
+' The source accepts a spending execution exactly when the chosen
+' action's datum transition holds and the continuing pool output holds
+' exactly the new reserves, and a minting execution exactly when the
+' LP delta matches the datum's supply change. This unit ships no
+' artifact — check refuses first (see the gap note) — so no fail-closed
+' posture is deployed and nothing is accepted, rejected, or
+' fail-closed by it; nothing here may be deployed in the source's place.
 '
 ' AmmParams is not relocated into the datum (ABA-24(3) default set
 ' aside, CU-113 posture): no leg could consume the pair or the fee
@@ -75,11 +75,15 @@ TYPE Swap AS CONSTR 2 ()
 
 VALIDATOR AmmPool
     SPENDING CONTEXT Ctx
-    ' Decode the spent pool datum once; a missing or malformed datum
-    ' rejects here, as the source's d.getOrFail(...).to[AmmDatum]
+    ' Decode the spent pool datum once; as written a missing or malformed
+    ' datum ends in REJECT here, as the source's d.getOrFail(...).to[AmmDatum]
     ' decode does (:100).
     DIM PoolState AS AmmDatum = Ctx.Datum
     DIM PoolInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 82 above;
+    ' the pool-output-scan and reserve-arithmetic gaps need a source guard
+    ' per the line-1 comment.
 
     SELECT CASE REDEEMER
         CASE Deposit

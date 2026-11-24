@@ -6,6 +6,8 @@ deviation — never a silent simplification.
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 104 (`DIM CampaignInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the Withdraw/Reclaim payout-output, token-burn and index-leg projection per the line-1 comment.
 - Mint purpose of CrowdfundingValidator (campaign-NFT create/burn, Crowdfunding.scala:674-684, :686-766, :768-776) not rendered — only SPENDING CONTEXT is sanctioned (ABA-20); recorded purpose gap.
 - DonationMintingPolicy script (:144-245), the campaign-parameterized donation-token mint/burn policy, not rendered — same non-spending purpose gap (ABA-20).
 - Redeemer payload fields (amount, campaignInputIdx, campaignOutputIdx, donationOutputIdx, recipientOutputIdx, donationInputIndices, reclaimerOutputIndices, and Create's goal/recipient/deadline) unreadable beyond constructor selection (ABA-20).
@@ -15,7 +17,7 @@ deviation — never a silent simplification.
 - Datum arithmetic (totalSum+amount :392, withdrawn+total :484/:584) unattested on this surface — dropped; needed only inside already-dropped legs.
 - Recipient field type coarsened: the source datum declares Recipient PubKeyHash (:36); the artifact's schema note and signer leg spell PaymentKeyHash, the surface's signer type (Ctx.Signers is LIST OF PaymentKeyHash, LD-A3) — nominal coarsening per the CU-008 sibling precedent, disclosed in the artifact header schema note (review N-1, W2-r1).
 - Donation-UTxO validator runs reject at the DIM where the source accepts membership-holding runs (:317-322, :356-361) — instance/trust deviation disclosed in the artifact comments; net relation unchanged.
-- Net acceptance relation: the artifact accepts no spends — strictly stronger than the source; the spelled Withdraw/Reclaim legs still end in fail-closed REJECT (ABA-22 rung b) because neither pair bounds a payout.
+- Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it (the source accepts correctly formed Donate/Withdraw/Reclaim spends). The spelled Withdraw/Reclaim legs keep their REJECT statements below the check refusal (unreached) because neither pair bounds a payout.
 
 Lane uncertainties for the reviewer: 1. Field-vs-field compare (TotalSum >= Goal) judged expressible from the fixture's typed-expression REQUIRE (ABA-14/ABA-21 spell >=/> against datum fields); no sibling spells a field-vs-field compare, so the reviewer may want to confirm. No arithmetic (+) is used anywhere. 2. The DIM decodes CampaignDatum although Withdraw/Reclaim also run on donation UTxOs holding DonationDatum; the source accepts those runs (membership-only, :317-322/:356-361) while the artifact rejects them at the decode — subsumed by the strictly-stronger relation but a reviewer-visible posture call (CU-006/CU-008 had no analog). 3. USES CampaignDatumV1 is a stand-in; no schema products resolve at the campaign base. 4. Parse route not run — the lane ask forbids running parsers; the controller verifies, so the artifact is accepted-pending-route pending A5/A6.
 

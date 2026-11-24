@@ -40,13 +40,15 @@ Lane uncertainties for the reviewer: Parse/check NOT run (lane law; controller v
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 76 (`DIM MintedBurn AS Integer = Ctx.Mint`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic names the unsanctioned mint projection (no checked lowering for the `Ctx.Mint` shape); the gap is the seed-consumption/one-shot mint-name and creator-sign/NFT-burn policy per the line-1 comment.
 - Minting policy (validateCreate/validateDestroy, Factory.scala:88-127,145-155) has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20 row 1); owed policy recorded in comments, not executable
 - Seed-UTxO-consumed one-shot check (:96) inexpressible: no transaction-input access on locked surface
 - Token-name derivation blake2b_256(serialiseData(seedUtxo)) (:62-63) inexpressible: no crypto/serialisation builtins or Data spelling
 - Mint-map inspection (exactly one token, quantity +1/-1) (:102-107,150-154) inexpressible: no mint access and no iteration (ABA-13/ABA-20)
 - Product-output scan at spendingScriptHash with NFT qty 1 and inline datum (:110-116,121-126) inexpressible: no output/value/output-datum access
 - Redeemer payload binding Create(tag,seedUtxo) unattested beyond SELECT CASE selection (ABA-20); moot here since the minting side is unwritable and the spending entry takes no redeemer
-- Spending-side burn leg (:182-190) inexpressible (own-input token extraction + mint quantityOf): entry fails closed after the live signer REQUIRE; net acceptance relation: artifact accepts no spends, strictly stronger than source
+- Spending-side burn leg (:182-190) inexpressible (own-input token extraction + mint quantityOf): entry keeps its REJECT statement below the check refusal (unreached) after the live signer REQUIRE; the unit ships nothing, so the REJECT deploys no fail-closed posture and nothing is accepted, rejected, or fail-closed by it
 - Factory policy id and spending script hash are validator parameters with no locked spelling and no safe datum relocation (datum must not name its own authorization policy, ABA-24(3)) — recorded gap
 - USES ProductDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at base 2c2700dc)
 - Validator named ProductSpend for source validateSpend; names carry no ABI meaning (LD-A3)
