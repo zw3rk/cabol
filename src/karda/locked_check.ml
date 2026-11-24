@@ -376,27 +376,35 @@ let refuse_or_decode_txid ~span (raw : bytes) : lexpr =
     admit integer expressions as bounds ([is_int_lowerable]), so a
     bound spelled [1+2], [2*3] or [bytes[`len("abc")]] is still a known
     length. Content-dependent integer views ([LByteAt], [LByteInt]) and
-    counts of non-literal lists stay unknown. *)
-let rec known_byte_len ~env ~(prefix : checked_stmt list ref)
+    counts of non-literal lists stay unknown. Lane 90 r32: the integer
+    half is a top-level mutual partner ([known_int_of]) so the
+    fixed-width gate can judge a known length bound without changing
+    this law. *)
+let rec known_int_of ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) ((e', _) : lexpr * ty) : int option =
+  match resolve_origin_typed ~env ~prefix seen (e', TInt) with
+  | LInt v, _ -> if Z.fits_int v then Some (Z.to_int v) else None
+  | LAdd (a, b), _ -> (
+      match
+        (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
+      with
+      | Some x, Some y -> Some (x + y)
+      | _ -> None)
+  | LMul (a, b), _ -> (
+      match
+        (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
+      with
+      | Some x, Some y -> Some (x * y)
+      | _ -> None)
+  | LByteLen x, _ -> known_byte_len ~env ~prefix seen (x, TBytes)
+  | LCount s, _ -> (
+      match resolve_origin ~env ~prefix [] s with
+      | LBytesList (elems, _) -> Some (List.length elems)
+      | _ -> None)
+  | _ -> None
+
+and known_byte_len ~env ~(prefix : checked_stmt list ref)
     (seen : string list) ((e, ty) : lexpr * ty) : int option =
-  let rec known_int ((e', _) : lexpr * ty) : int option =
-    match resolve_origin_typed ~env ~prefix seen (e', TInt) with
-    | LInt v, _ -> if Z.fits_int v then Some (Z.to_int v) else None
-    | LAdd (a, b), _ -> (
-        match (known_int (a, TInt), known_int (b, TInt)) with
-        | Some x, Some y -> Some (x + y)
-        | _ -> None)
-    | LMul (a, b), _ -> (
-        match (known_int (a, TInt), known_int (b, TInt)) with
-        | Some x, Some y -> Some (x * y)
-        | _ -> None)
-    | LByteLen x, _ -> known_byte_len ~env ~prefix seen (x, TBytes)
-    | LCount s, _ -> (
-        match resolve_origin ~env ~prefix [] s with
-        | LBytesList (elems, _) -> Some (List.length elems)
-        | _ -> None)
-    | _ -> None
-  in
   match resolve_origin_typed ~env ~prefix seen (e, ty) with
   | LBytes raw, _ -> Some (Bytes.length raw)
   | LByteConcat (a, b), _ -> (
@@ -409,8 +417,8 @@ let rec known_byte_len ~env ~(prefix : checked_stmt list ref)
   | LByteSlice (x, f, t), _ -> (
       match
         ( known_byte_len ~env ~prefix seen (x, TBytes),
-          known_int (f, TInt),
-          known_int (t, TInt) )
+          known_int_of ~env ~prefix seen (f, TInt),
+          known_int_of ~env ~prefix seen (t, TInt) )
       with
       | Some _, Some from, Some len when from >= 0 && len >= 0 ->
           Some len
@@ -649,6 +657,160 @@ let rec judge_txid_side ~env ~(prefix : checked_stmt list ref) ~span
       match txabs_of ~env ~prefix e with
       | A_Txid | A_Ledger | A_Unknown -> e
       | A_Known _ | A_Computed _ -> refuse_computed resolved)
+
+(** ADDENDUM 12 (1), lane 90 r32: the fixed-width ledger field gate.
+    The r30 txid lattice stays exactly as it is (same trigger, same
+    judge, same messages): the txid slot is a strict allow-list (only a
+    64-hex literal or a pure ledger read passes). Every OTHER
+    fixed-width ledger field the locked surface reads is a pure width
+    rule instead: a comparison or membership between the field and
+    compile-time-known bytes of a DIFFERENT width can never match and
+    refuses located [KARD-E2823]; known bytes of the RIGHT width, a
+    ledger-vs-ledger pair, and a computed-from-ledger side of unknown
+    width keep compiling unchanged, byte-identical to before. One
+    analysis ([ledger_field_width_of] below, over the same normalised
+    form), one code, applied at every comparison and membership shape
+    after the txid gate. Key slots already strict by FAM-2 (a quoted
+    string against a key, the signatory-needle slot) keep their codes:
+    this gate never fires where FAM-2 already refused.
+
+    Widths, checked against the Plutus V3 ledger types (TxId and
+    DatumHash are Blake2b-256, 32 bytes; PubKeyHash, ScriptHash,
+    credentials, DRep/committee credentials and pool ids are
+    Blake2b-224, 28 bytes; AssetName is at most 32 bytes):
+    - input-txid rows and the script's own TxOutRef id: 32 (owned by
+      the r30 txid gate; reported here only so [bytes[`len]]] views
+      over the own txid judge the same 32);
+    - mint-policy rows ([tx[`mint;`policy]], currency symbols of minted
+      assets — the empty Ada symbol cannot be minted, so every minted
+      row is a 28-byte script hash): 28;
+    - signatory elements ([tx`signatories], PubKeyHashes): 28;
+    - declared [PlutusV3.PubKeyHash] field reads (datum, credential and
+      voter records, e.g. [cred`beneficiary]): 28 by definition-site
+      type ([Locked_prim.pub_key_hash_bytes]) when the value is
+      ledger-built.
+    No datum-hash byte view exists on the locked surface (inline datums
+    only), and DRep/committee credentials and pool ids reach the
+    surface only inside user-typed cells — their declared-PubKeyHash
+    subfields are covered above; anything else has unknown width and
+    keeps comparing. Token names are already capped at 32 bytes at the
+    mint-view argument (even-length hex up to 64 characters,
+    [KARD-E2827]), so no gate is needed there. Paid-to filter keys and
+    single-needle list membership ([paid_to("ben")],
+    [["ben"]] in signatories) are program-supplied filter values, not
+    comparisons, and stay as the documented teaching pattern. *)
+
+(** The known fixed width of a ledger field read: the field name for
+    the diagnostic and its width in bytes. Runs on the normalised form
+    (every nested binding resolved through the check env and the
+    dispatch-arm prefix chain, as in the r30 lattice), so a bound mint
+    walk, a helper-passed policy list, or an arm-rebinding resolves
+    before matching. The declared-key-hash fallback recovers the
+    definition-site type through bindings, helper cells and dispatch
+    arms ([resolve_origin_typed]); a direct (unbound) nominal read
+    keeps its use-site type, and a quoted/0x literal or user value is
+    never a field (they are the KNOWN side, judged by width). *)
+let ledger_field_width_of ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : (string * int) option =
+  let n = norm_txid ~env ~prefix [] e in
+  match n with
+  | LMintPolicy -> Some ("a mint policy id", 28)
+  | LTxSignatories -> Some ("a transaction signatory", 28)
+  | (LField (s, 0) | LNominalField (s, 0)) when norm_is_outref_data s ->
+      Some ("the transaction id", 32)
+  | LFirst (LConstrFields s) when norm_is_outref_data s ->
+      Some ("the transaction id", 32)
+  | _ -> (
+      match resolve_origin_typed ~env ~prefix [] (e, ty) with
+      | _, TPubKeyHash -> (
+          (* A non-literal key-hash value is exactly 28 bytes on every
+             path that does not fault: a 0x literal by parse, a declared
+             [PlutusV3.PubKeyHash] field by the runtime Shape_bytes28
+             check — through bindings, helper cells and dispatch arms,
+             and across the user-cast datum boundary (the cast enforces
+             the width; the r30 datum/user provenance law is about the
+             txid allow-list, not about widths). A literal normalises to
+             [LBytes]: it is the KNOWN side, judged by width instead, so
+             pure user-literal pairs keep comparing as before. *)
+          match n with
+          | LBytes _ -> None
+          | _ -> Some ("a declared key hash", 28))
+      | _ -> None)
+
+(** The known width of the KNOWN side of a width comparison: what
+    [known_byte_len] sees, plus a [first] head over a literal list
+    (the r30 first-head law — one literal, one meaning: [first[["ab"]]]
+    IS the 2-byte "ab"). Only one level: deeper nestings keep comparing
+    as before. Never used by the txid judge, so r30 messages do not
+    move. *)
+let known_gate_width ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : int option =
+  match known_byte_len ~env ~prefix [] (e, ty) with
+  | Some _ as m -> m
+  | None -> (
+      match resolve_origin ~env ~prefix [] e with
+      | LFirst subj -> (
+          match resolve_origin ~env ~prefix [] subj with
+          | LBytesList (head :: _, _) ->
+              known_byte_len ~env ~prefix [] (head, ty)
+          | _ -> None)
+      | _ -> None)
+
+(** Refuse a width-dead byte check with the one KARD code. *)
+let refuse_width_mismatch ~span (fname : string) (w : int) (m : int) =
+  refuse code_cmp_types span
+    (Printf.sprintf
+       "%s is %d bytes; this compile-time-known value is %d bytes, so \
+        the check can never match" fname w m)
+
+(** Gate one pair of byte-comparison sides: when exactly one side is a
+    fixed-width ledger field and the other is compile-time-known bytes
+    of a different width, refuse; right-width, ledger-vs-ledger and
+    unknown-width pairs pass through untouched. *)
+let gate_width_pair ~env ~(prefix : checked_stmt list ref) ~span
+    (((le, lty) as l : lexpr * ty)) (((re, rty) as r : lexpr * ty)) : unit =
+  match
+    ( ledger_field_width_of ~env ~prefix l,
+      ledger_field_width_of ~env ~prefix r )
+  with
+  | Some _, Some _ | None, None -> ()
+  | Some (fname, w), None -> (
+      match known_gate_width ~env ~prefix (re, rty) with
+      | Some m when m <> w -> refuse_width_mismatch ~span fname w m
+      | _ -> ())
+  | None, Some (fname, w) -> (
+      match known_gate_width ~env ~prefix (le, lty) with
+      | Some m when m <> w -> refuse_width_mismatch ~span fname w m
+      | _ -> ())
+
+(** Gate an integer comparison between a [bytes[`len]]] view and a
+    known bound: when the view reads a fixed-width ledger field and
+    the bound is a different width, the check is statically decided
+    and refuses ([=] can never match; [<>] can never fail, so the
+    clause it guards is silently ignored — both are ADDENDUM 12 (1)
+    dead checks). A bound equal to the width, an unknown bound, and a
+    non-field subject keep compiling. Ordering comparisons are out of
+    scope and unchanged. *)
+let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
+    ((l : lexpr * ty)) ((r : lexpr * ty)) : unit =
+  let width_of_len_side (e, _) =
+    match e with
+    | LByteLen s -> ledger_field_width_of ~env ~prefix (s, TBytes)
+    | _ -> None
+  in
+  let check (fname, w) (other_e, other_ty) =
+    match known_int_of ~env ~prefix [] (other_e, other_ty) with
+    | Some n when n <> w ->
+        refuse code_cmp_types span
+          (Printf.sprintf
+             "%s is %d bytes; this compile-time-known length is %d, so \
+              the check can never match" fname w n)
+    | _ -> ()
+  in
+  match (width_of_len_side l, width_of_len_side r) with
+  | Some fw, _ -> check fw r
+  | _, Some fw -> check fw l
+  | None, None -> ()
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
@@ -1222,6 +1384,24 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | LBytesList ([ _ ], _) as lit -> lit
         | _ -> le
       in
+      (* ADDENDUM 12 (1), lane 90 r32: a scalar needle against the
+         signatory list is a 28-byte slot — compile-time-known bytes of
+         another width can never match a signatory and refuse located
+         KARD-E2823. Quoted-string needles keep the FAM-2 key-slot code
+         (they never reach here), list needles (single-needle teaching
+         fragments) keep comparing, and right-width, ledger and unknown
+         needles pass through untouched. *)
+      (match lty with
+       | TPubKeyHash | TUnknown | TBytes -> (
+           match norm_txid ~env ~prefix [] re with
+           | LTxSignatories -> (
+               match known_gate_width ~env ~prefix (le, lty) with
+               | Some m when m <> 28 ->
+                   refuse_width_mismatch ~span "a transaction signatory" 28
+                     m
+               | _ -> ())
+           | _ -> ())
+       | _ -> ());
       (match lty with
        | TPubKeyHash | TUnknown | TBytes -> (LIn (le, re, elem), TBool)
        | TString when elem = BEPlain -> (LIn (le, re, elem), TBool)
@@ -1276,7 +1456,20 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 ("the row list of an element-wise txid comparison is not \
                   a value read from the ledger: " ^ txid_slot_rule));
           judge_txid_side ~env ~prefix ~span (scalar_e, scalar_ty)
-        end else scalar_e
+        end else begin
+          (* ADDENDUM 12 (1), lane 90 r32: mint-policy rows are 28-byte
+             ledger reads — a compile-time-known scalar of another width
+             can never match a row and refuses located KARD-E2823. The
+             list side is always a genuine row list here (the element-wise
+             arms fix it to [TBytesList BERow]); a right-width, ledger or
+             unknown-width scalar passes through untouched. *)
+          match ledger_field_width_of ~env ~prefix (list_e, TBytes) with
+          | Some (fname, w) -> (
+              match known_gate_width ~env ~prefix (scalar_e, scalar_ty) with
+              | Some m when m <> w -> refuse_width_mismatch ~span fname w m
+              | _ -> scalar_e)
+          | None -> scalar_e
+        end
       in
       let elem_eq =
         match op, lty, rty with
@@ -1408,6 +1601,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                       judge_txid_side ~env ~prefix ~span (re, rty) )
                   else (le, re)
                 in
+                (* ADDENDUM 12 (1), lane 90 r32: after the txid gate, a
+                   fixed-width ledger field against known bytes of another
+                   width refuses located KARD-E2823. *)
+                gate_width_pair ~env ~prefix ~span (le, lty) (re, rty);
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             (* FAM-2: key-to-key (or key-to-unchecked) equality stays
@@ -1430,10 +1627,21 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                       judge_txid_side ~env ~prefix ~span (re, rty) )
                   else (le, re)
                 in
+                (* ADDENDUM 12 (1), lane 90 r32: after the txid gate, a
+                   declared key hash (28 bytes, ledger-built) against
+                   known bytes of another width refuses located
+                   KARD-E2823. Quoted strings never reach here (FAM-2
+                   refuses them first); right-width, ledger-vs-ledger and
+                   unknown-width pairs pass through untouched. *)
+                gate_width_pair ~env ~prefix ~span (le, lty) (re, rty);
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             | _ ->
                 check_int_shape ();
+                (* ADDENDUM 12 (1), lane 90 r32: integer views of
+                   fixed-width fields — [bytes[`len(x)]] against a known
+                   bound of another width refuses located KARD-E2823. *)
+                gate_len_pair ~env ~prefix ~span (le, lty) (re, rty);
                 (if op = Eq then (LCmpInt (IEq, le, re), TBool)
                  else (LNot (LCmpInt (IEq, le, re)), TBool)))
         | Ge | Gt | Le | Lt ->
