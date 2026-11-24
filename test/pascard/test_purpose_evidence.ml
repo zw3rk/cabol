@@ -173,12 +173,44 @@ let classify label (code, stdout, stderr) =
     Reject
   else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
 
-let evaluate label uplc arg =
+let run_on_uplc _label uplc arg =
   let uplc_path = Filename.temp_file "purpose-ev-uplc" ".uplc" in
   write_file uplc_path uplc;
   Fun.protect
     ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
-    (fun () -> classify label (run_pluc uplc_path arg))
+    (fun () -> run_pluc uplc_path arg)
+
+let evaluate label uplc arg = classify label (run_on_uplc label uplc arg)
+
+let find_from needle haystack from =
+  let n = String.length needle and m = String.length haystack in
+  let rec go i =
+    if i + n > m then None
+    else if String.sub haystack i n = needle then Some (i + n)
+    else go (i + 1)
+  in
+  go from
+
+let digits_from s from =
+  let n = String.length s in
+  let i = ref from in
+  while !i < n && (s.[!i] < '0' || s.[!i] > '9') do
+    incr i
+  done;
+  let j = ref !i in
+  while !j < n && s.[!j] >= '0' && s.[!j] <= '9' do
+    incr j
+  done;
+  if !i >= n then "?" else String.sub s !i (!j - !i)
+
+let costs_of_stdout stdout =
+  match find_from "({cpu:" stdout 0 with
+  | None -> ("?", "?")
+  | Some after_cpu -> (
+      let cpu = digits_from stdout after_cpu in
+      match find_from "mem:" stdout after_cpu with
+      | None -> (cpu, "?")
+      | Some after_mem -> (cpu, digits_from stdout after_mem))
 
 let assert_verdict label expected actual =
   let show = function Accept -> "accept" | Reject -> "reject" in
@@ -637,6 +669,61 @@ let cell_r1 _ =
            (arg_of_data (minting_ctx [ (policy, [ ("tok", 1) ]) ]))))
     levels
 
+(* The README cost table (cpu/mem per --costs-stdout) is produced by the
+   costs cell below, gated on PASCARD_PURPOSE_COSTS=<outpath>: for every
+   row's must-accept fixture it re-asserts accept and appends one
+   "COSTS <row>/<level> cpu=<N> mem=<M>" line. File output (not stdout)
+   so the OUnit log capture cannot swallow it. *)
+let cost_rows =
+  [
+    ("spending", "shared_signer.pascard", lazy (spending_ctx [ ben ]));
+    ( "minting",
+      "purpose_minting.pascard",
+      lazy (minting_ctx [ (policy, [ ("tok", 1) ]) ]) );
+    ( "rewarding",
+      "purpose_rewarding.pascard",
+      lazy (rewarding_ctx reward_script 2000000) );
+    ( "certifying",
+      "purpose_certifying.pascard",
+      lazy (certifying_ctx cert_reg_staking) );
+    ( "certifying-just",
+      "purpose_certifying.pascard",
+      lazy (certifying_ctx cert_reg_staking_just) );
+    ( "voting",
+      "purpose_voting.pascard",
+      lazy (voting_ctx (committee_voter vote_script)) );
+    ("proposing", "purpose_proposing.pascard", lazy (proposing_ctx 1000));
+    ("r1", "always_accept.pascard", lazy (spending_ctx [ ben ]));
+  ]
+
+let cell_costs _ =
+  match Sys.getenv_opt "PASCARD_PURPOSE_COSTS" with
+  | None | Some "" ->
+      skip_if true
+        "set PASCARD_PURPOSE_COSTS=<outpath> for the README cost table"
+  | Some path ->
+      let oc = open_out_gen [ Open_append; Open_creat ] 0o644 path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () ->
+          List.iter
+            (fun (name, file, ctx) ->
+              List.iter
+                (fun (level, opt) ->
+                  let uplc, _ =
+                    compile_cli ~label:(name ^ "/" ^ level) ~opt file
+                  in
+                  let label = name ^ "/" ^ level in
+                  assert_verdict (label ^ ": costs probe accepts") Accept
+                    (evaluate label uplc (arg_of_data (Lazy.force ctx)));
+                  let _, stdout, _ =
+                    run_on_uplc label uplc (arg_of_data (Lazy.force ctx))
+                  in
+                  let cpu, mem = costs_of_stdout stdout in
+                  Printf.fprintf oc "COSTS %s cpu=%s mem=%s\n" label cpu mem)
+                levels)
+            cost_rows)
+
 let suite =
   "purpose-evidence"
   >::: [
@@ -656,6 +743,8 @@ let suite =
          "proposing: GovPropose accept + below-minimum/wrong-purpose reject"
          >:: cell_proposing;
          "r1: AlwaysAccept warns once and accepts any argument" >:: cell_r1;
+         "costs: accept-probe costs table (PASCARD_PURPOSE_COSTS-gated)"
+         >:: cell_costs;
          "mutants-spending" >:: cell_mutants "spending" ~cast:"SpendingScript"
            ~must_accept:(spending_ctx [ ben ])
            ~must_reject:[ spending_ctx [ other ] ];
