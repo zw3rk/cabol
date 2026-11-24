@@ -1,7 +1,7 @@
 {
  "unit": "CU-059-charli3-pull-oracle-contracts",
  "corpus_row": "CC-0059",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-059.head.pascard",
  "oracle": {
   "repo": "Charli3-Official/charli3-pull-oracle-contracts",
   "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335",

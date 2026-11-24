@@ -1,7 +1,7 @@
 {
  "unit": "CU-133-plutus-cardano-samples",
  "corpus_row": "CC-133",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-133.head.pascard",
  "oracle": {
   "repo": "ernius/plutus-cardano-samples",
   "commit": "3b5476e45725578622889114e1b36d9a6cf56535",

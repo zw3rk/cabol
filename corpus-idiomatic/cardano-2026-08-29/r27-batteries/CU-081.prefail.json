@@ -1,7 +1,7 @@
 {
  "unit": "CU-081-cardano-ctf-aiken-challenges",
  "corpus_row": "CC-0081",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-081.head.pascard",
  "oracle": {
   "repo": "Invariant-0/cardano-ctf",
   "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d",

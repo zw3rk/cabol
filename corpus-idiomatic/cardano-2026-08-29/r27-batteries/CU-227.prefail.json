@@ -1,7 +1,7 @@
 {
  "unit": "CU-227-scalus-starter-hello-cardano",
  "corpus_row": "CC-0227",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-227.head.pascard",
  "oracle": {
   "repo": "scalus3/scalus-starter",
   "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420",

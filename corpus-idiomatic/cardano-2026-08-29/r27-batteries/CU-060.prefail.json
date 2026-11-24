@@ -1,7 +1,7 @@
 {
  "unit": "CU-060-pyth-crosschain-cardano-components",
  "corpus_row": "CC-0060",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-060.head.pascard",
  "oracle": {
   "repo": "pyth-network/pyth-crosschain",
   "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43",

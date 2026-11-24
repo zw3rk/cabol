@@ -249,6 +249,84 @@ def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
         if claim == "RECORDED-GAP" and (
                 "compile default exit=1" not in log or "compile -O1 exit=1" not in log):
             fail("%s: gap log lacks refused compiles at both levels" % batt_path.name)
+    check_log_body(batt_path, batt, log, is_prefail)
+
+
+def check_log_body(batt_path: Path, batt: dict, log: str, is_prefail: bool) -> None:
+    """B2: read every log body. Fail on any setup failure, missing row,
+    verdict mismatch, tally mismatch or result/claim mismatch. A keeper
+    battery (non-prefail) must end CLAIM-VERIFIED <its claim> or
+    REFUSAL-VERIFIED <its claim>; a CLAIM-NOT-VERIFIED body is allowed
+    only for .prefail.json gap-proof batteries."""
+    name = batt_path.name
+    for bad in ("OPERATIONAL-ERROR", "File not found", "No such file"):
+        if bad in log:
+            fail("%s: log body contains setup failure %r" % (name, bad))
+    results = [ln for ln in log.splitlines() if ln.startswith("RESULT:")]
+    if len(results) != 1:
+        fail("%s: log body has %d RESULT lines, want 1" % (name, len(results)))
+        return
+    m = re.match(
+        r"RESULT: (CLAIM-VERIFIED|CLAIM-NOT-VERIFIED|REFUSAL-VERIFIED)( (\S+))?$",
+        results[0])
+    if not m:
+        fail("%s: log body RESULT line has unknown form %r" % (name, results[0]))
+        return
+    status, result_claim = m.group(1), m.group(3)
+    rows = batt.get("rows") or []
+    if status in ("CLAIM-VERIFIED", "REFUSAL-VERIFIED"):
+        if result_claim != batt.get("claim"):
+            fail("%s: log body RESULT claim %s != battery claim %s"
+                 % (name, result_claim, batt.get("claim")))
+        if status == "REFUSAL-VERIFIED" and batt.get("expect_compiles", True):
+            fail("%s: REFUSAL-VERIFIED log on an expect_compiles battery" % name)
+    else:
+        if not is_prefail:
+            fail("%s: keeper log body ends CLAIM-NOT-VERIFIED" % name)
+    if status == "CLAIM-NOT-VERIFIED" and not is_prefail:
+        return
+    tally = re.search(
+        r"rows_tested=(\S+) accepts_matched=(\S+) rejects_matched=(\S+)", log)
+    if not tally:
+        fail("%s: log body lacks a tally line" % name)
+        return
+    try:
+        tested, acc, rej = int(tally.group(1)), int(tally.group(2)), int(tally.group(3))
+    except ValueError:
+        fail("%s: log body tally line is not numeric" % name)
+        return
+    if tested != len(rows):
+        fail("%s: log body rows_tested=%d != battery rows %d"
+             % (name, tested, len(rows)))
+    if status == "CLAIM-VERIFIED" and (acc, rej) != (
+            sum(1 for r in rows if r.get("expect") == "accept"),
+            sum(1 for r in rows if r.get("expect") == "reject")):
+        fail("%s: log body tallies accept=%d reject=%d do not match battery rows"
+             % (name, acc, rej))
+    seen: dict[str, str] = {}
+    for ln in log.splitlines():
+        rm = re.match(r"row (\S+)\s+expect=(\S+) default=(\S+) o1=(\S+)(.*)$", ln)
+        if rm:
+            seen[rm.group(1)] = ln
+    want = {r.get("name", "") for r in rows}
+    if set(seen) != want:
+        fail("%s: log body rows %s != battery rows %s"
+             % (name, sorted(seen), sorted(want)))
+        return
+    by_name = {r.get("name", ""): r for r in rows}
+    for row_name, ln in seen.items():
+        rm = re.match(r"row \S+\s+expect=(\S+) default=(\S+) o1=(\S+)(.*)$", ln)
+        assert rm is not None
+        expect, default, o1, tail = rm.group(1), rm.group(2), rm.group(3), rm.group(4)
+        if default not in ("accept", "reject") or o1 not in ("accept", "reject"):
+            fail("%s: log body row %s has no real verdicts (%s/%s)"
+                 % (name, row_name, default, o1))
+        if expect != (by_name[row_name].get("expect") or ""):
+            fail("%s: log body row %s expect=%s != battery expect=%s"
+                 % (name, row_name, expect, by_name[row_name].get("expect")))
+        if status == "CLAIM-VERIFIED" and ("MISMATCH" in tail or "OK" not in tail):
+            fail("%s: log body row %s not clean on a CLAIM-VERIFIED log"
+                 % (name, row_name))
 
 
 def main() -> int:

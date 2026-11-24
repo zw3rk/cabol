@@ -1,7 +1,7 @@
 {
  "unit": "CU-115-teddyswap-uada",
  "corpus_row": "CC-0115",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-115.head.pascard",
  "oracle": {
   "repo": "teddy-swap/uada-contracts",
   "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8",

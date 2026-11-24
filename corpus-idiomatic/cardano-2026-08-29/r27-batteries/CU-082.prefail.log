@@ -6,29 +6,30 @@ cli: _build/install/default/bin/pascard
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: WingridersParsingComparison
-check exit=1
-  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard
-  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard:165:11: error: [PASC-EP-E008] unknown predicate 'RequestCompensationValid': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
-compile default exit=1
-  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard:165:11: error: [PASC-EP-E008] unknown predicate 'RequestCompensationValid': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
-compile -O1 exit=1
-  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard:165:11: error: [PASC-EP-E008] unknown predicate 'RequestCompensationValid': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
-row accept-evolve-shape                        expect=accept default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR MISMATCH
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-082.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-evolve-shape                        expect=accept default=accept o1=accept OK
   why: source accepts an Evolve flow of this shape (one request index, pool output plus compensation, pool.ak:29-31,62-93); artifact accepts every shape
-  default exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-default.uplc': No such file or directory
-  o1 exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-o1.uplc': No such file or directory
-row reject-empty-request-set                   expect=reject default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR MISMATCH
+row reject-empty-request-set                   expect=reject default=accept o1=accept MISMATCH
   why: source rejects: no request processed violates list.length(parsed_requests) > 0 (pool.ak:88-93); artifact accepts
-  default exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-default.uplc': No such file or directory
-  o1 exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-o1.uplc': No such file or directory
-row reject-duplicate-index                     expect=reject default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR MISMATCH
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-duplicate-index                     expect=reject default=accept o1=accept MISMATCH
   why: source rejects: duplicated request index violates no_request_duplicated (pool.ak:88-93); artifact accepts
-  default exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-default.uplc': No such file or directory
-  o1 exit=5 tail: File not found: Cannot open file '/Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r30/work/rerun/prog-o1.uplc': No such file or directory
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
 rows_tested=3 accepts_matched=-1 rejects_matched=-1
 
 RESULT: CLAIM-NOT-VERIFIED
-  - compile failed (default=1 o1=1)
-  - row accept-evolve-shape mismatch (default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR)
-  - row reject-empty-request-set mismatch (default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR)
-  - row reject-duplicate-index mismatch (default=OPERATIONAL-ERROR o1=OPERATIONAL-ERROR)
+  - row reject-empty-request-set mismatch (default=accept o1=accept)
+  - row reject-duplicate-index mismatch (default=accept o1=accept)

@@ -1,7 +1,7 @@
 {
  "unit": "CU-082-wingriders-parsing-comparison",
  "corpus_row": "CC-0082",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-082.head.pascard",
  "oracle": {
   "repo": "WingRiders/parsing-education",
   "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f",

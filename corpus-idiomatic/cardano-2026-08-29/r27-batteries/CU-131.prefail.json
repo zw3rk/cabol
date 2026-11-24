@@ -1,7 +1,7 @@
 {
  "unit": "CU-131-littercoin",
  "corpus_row": "CC-131",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-131.head.pascard",
  "oracle": {
   "repo": "lley154/littercoin",
   "commit": "1e5a9a71d27d493292766601f76a2118124a4fac",
