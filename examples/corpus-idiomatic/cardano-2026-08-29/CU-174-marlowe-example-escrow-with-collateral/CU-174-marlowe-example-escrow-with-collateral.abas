@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): five When stages need deposit/pay input scan Ctx.Inputs (escrow-with-collateral.yaml:39-149); the surface refuses the projection below.
 ' unit-id: CU-174-marlowe-example-escrow-with-collateral
 ' corpus-row: CC-0174
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -117,6 +118,7 @@ TYPE INotify AS CONSTR 7 ()
 
 VALIDATOR EscrowWithCollateral
     SPENDING CONTEXT Ctx
+    DIM EscrowDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE IDeposit

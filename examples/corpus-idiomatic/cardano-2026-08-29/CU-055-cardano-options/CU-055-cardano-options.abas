@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend arms need spent-input lookup, redeemers-map + withdrawals proofs (cardano-options.ak:52-222); the surface refuses the projection below.
 ' unit-id: CU-055-cardano-options
 ' corpus-row: CC-0055
 ' source-repo: fallen-icarus/cardano-options
@@ -139,6 +140,7 @@ VALIDATOR Options
     ' rejects here at the DIM before any policy statement, as the
     ' failed decode does in the source.
     DIM ContractDatum AS OptionsDatum = Ctx.Datum
+    DIM OptionsInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE CloseOrUpdateProposal

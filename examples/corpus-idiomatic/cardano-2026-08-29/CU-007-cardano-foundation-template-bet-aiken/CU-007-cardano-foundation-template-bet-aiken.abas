@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): JOIN needs bet-token value, output datum + upper-bound legs and ANNOUNCE_WINNER needs payout shape (bet.ak:93-143); the surface refuses the projection below.
 ' unit-id: CU-007-cardano-foundation-template-bet-aiken
 ' corpus-row: CC-0007
 ' source-repo: cardano-foundation/cardano-templates
@@ -48,6 +49,7 @@ VALIDATOR Bet
     ' decode rejects a missing or malformed datum before any
     ' policy statement runs.
     DIM BetState AS BetDatum = Ctx.Datum
+    DIM BetInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Join

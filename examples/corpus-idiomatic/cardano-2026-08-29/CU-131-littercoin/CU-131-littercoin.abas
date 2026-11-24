@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): exactly-one-continuation-output leg needs Ctx.TxOutputs (lcValidator.hl:60-62); the surface refuses the projection below.
 ' unit-id: CU-131-littercoin
 ' corpus-row: CC-0131
 ' source-repo: lley154/littercoin
@@ -75,6 +76,7 @@ VALIDATOR LittercoinPool
     ' typed decode (:57); a missing or malformed datum rejects here,
     ' before any redeemer arm.
     DIM PoolState AS LittercoinDatum = Ctx.Datum
+    DIM ContinuationOutputs AS Integer = Ctx.TxOutputs
 
     SELECT CASE REDEEMER
         CASE AddAda

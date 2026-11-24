@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): Deposit/Pay/Refund need balance, output-count + datum-preservation legs (EscrowValidator.scala:69-184); the surface refuses the projection below.
 ' unit-id: CU-018-cardano-foundation-template-escrow-scalu
 ' corpus-row: CC-0018
 ' source-repo: cardano-foundation/cardano-templates
@@ -78,6 +79,7 @@ VALIDATOR Escrow
     ' datum rejects here, as the source's datum.getOrFail and
     ' receivedData.to[Config] do (EscrowValidator.scala:51-52).
     DIM EscrowConfig AS Config = Ctx.Datum
+    DIM EscrowInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Deposit

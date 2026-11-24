@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): BID needs output scan, refund/value legs + validity upper bound (auction.ak:85-241); WITHDRAW always-fail; the surface refuses the projection below.
 ' unit-id: CU-005-cardano-foundation-template-auction-aike
 ' corpus-row: CC-0005
 ' source-repo: cardano-foundation/cardano-templates
@@ -25,6 +26,7 @@ TYPE Settle AS CONSTR 2 ()
 VALIDATOR Auction
     SPENDING CONTEXT Ctx
     DIM AuctionState AS AuctionDatum = Ctx.Datum
+    DIM AuctionInputs AS Integer = Ctx.Inputs
 
     ' English auction: the source validator pairs a minting arm
     ' (START, creates the auction output) with this spending arm

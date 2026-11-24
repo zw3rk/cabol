@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): one-shot mint equality C0 needs mint-value projection Ctx.Mint (Currency.hs:92-99); the surface refuses the projection below.
 ' unit-id: CU-137-plutus-apps-use-case-currency
 ' corpus-row: CC-0137
 ' source-repo: IntersectMBO/plutus-apps
@@ -15,6 +16,7 @@ TARGET PlutusV3
 
 VALIDATOR MintCurrency
     SPENDING CONTEXT Ctx
+    DIM ExpectedMint AS Integer = Ctx.Mint
 
     ' One-shot custom-currency minting policy (plutus-apps use case
     ' "Currency"; module doc Currency.hs:14-15). The policy parameter

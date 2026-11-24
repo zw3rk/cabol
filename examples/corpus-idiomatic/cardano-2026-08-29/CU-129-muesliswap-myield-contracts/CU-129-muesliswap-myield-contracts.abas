@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): mint-shape gate needs mint-value projection Ctx.Mint (Minting.hs:83-105); the surface refuses the projection below.
 ' unit-id: CU-129-muesliswap-myield-contracts
 ' corpus-row: CC-0129
 ' source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
@@ -85,6 +86,7 @@ TARGET PlutusV3
 
 VALIDATOR Mint
     SPENDING CONTEXT Ctx
+    DIM MintedUnderSymbol AS Integer = Ctx.Mint
 
     ' The whole MYIELD policy -- mint-shape gate, owner signature, the
     ' before-deadline mint window -- is inexpressible here (see the

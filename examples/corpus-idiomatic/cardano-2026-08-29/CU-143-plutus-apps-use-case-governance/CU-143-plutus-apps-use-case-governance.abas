@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) MintTokens leg needs mint-field access for the voting-value distribution (Governance.hs:187-191); the surface refuses the projection below.
 ' unit-id: CU-143-plutus-apps-use-case-governance
 ' corpus-row: CC-0143
 ' source-repo: IntersectMBO/plutus-apps
@@ -128,6 +129,7 @@ TYPE Check AS CONSTR 4 ()
 
 VALIDATOR Machine
     SPENDING CONTEXT Ctx
+    DIM VotingMint AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE MintTokens

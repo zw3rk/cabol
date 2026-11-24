@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) validate needs the count of present signatories against minNumSignatures (MultiSig.hs:62-65); the surface refuses the projection below.
 ' unit-id: CU-144-plutus-apps-use-case-multisig
 ' corpus-row: CC-0144
 ' source-repo: IntersectMBO/plutus-apps
@@ -24,6 +25,7 @@ TARGET PlutusV3
 
 VALIDATOR Unlock
     SPENDING CONTEXT Ctx
+    DIM PresentCount AS Integer = Ctx.SignerCount
 
     ' The source on-chain policy (validate) counts how many of the
     ' parameter signatories appear in the transaction's required

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) validate needs the transaction spent value for the custody check (TokenAccount.hs:127-129); the surface refuses the projection below.
 ' unit-id: CU-152-plutus-apps-use-case-token-account
 ' corpus-row: CC-0152
 ' source-repo: IntersectMBO/plutus-apps
@@ -59,6 +60,7 @@ TARGET PlutusV3
 
 VALIDATOR Account
     SPENDING CONTEXT Ctx
+    DIM SpentValue AS Integer = Ctx.Inputs
 
     ' The custody check (:129) needs the transaction's spent value
     ' and an asset-class containment test; neither is exposed on

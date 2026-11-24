@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) ProposePayment leg needs the machine locked value for Value.leq (MultiSigStateMachine.hs:164-165,197-204); the surface refuses the projection below.
 ' unit-id: CU-145-plutus-apps-use-case-multisig-state-mach
 ' corpus-row: CC-0145
 ' source-repo: IntersectMBO/plutus-apps
@@ -111,6 +112,7 @@ TYPE Pay AS CONSTR 3 ()
 
 VALIDATOR Machine
     SPENDING CONTEXT Ctx
+    DIM LockedFunds AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE ProposePayment

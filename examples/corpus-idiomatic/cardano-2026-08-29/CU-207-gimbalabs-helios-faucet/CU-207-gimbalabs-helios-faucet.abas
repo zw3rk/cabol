@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): locked-value/output/datum legs SPV1-SPV6 need Ctx.TxOutputs (faucet.hl); the surface refuses the projection below.
 ' unit-id: CU-207-gimbalabs-helios-faucet
 ' corpus-row: CC-0207
 ' source-repo: gimbalabs/ppbl-2024-helios-examples
@@ -56,6 +57,7 @@ VALIDATOR Faucet
     ' source's typed decode: a missing or malformed datum rejects
     ' here, as it does when the source casts its Datum struct.
     DIM FaucetState AS FaucetDatum = Ctx.Datum
+    DIM FaucetOutputs AS Integer = Ctx.TxOutputs
 
     SELECT CASE REDEEMER
         CASE Withdraw

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) RevokeCredential leg needs mint-field access for the token burn (StateMachine.hs:71-76); the surface refuses the projection below.
 ' unit-id: CU-147-plutus-apps-use-case-prism
 ' corpus-row: CC-0147
 ' source-repo: IntersectMBO/plutus-apps
@@ -101,6 +102,7 @@ USES IDStateV1
 
 VALIDATOR Credential
     SPENDING CONTEXT Ctx
+    DIM BurnedToken AS Integer = Ctx.Mint
     ' Decode the credential record once; a missing or malformed
     ' datum rejects here before any policy runs (LD-A3).
     DIM CredentialDatum AS IDState = Ctx.Datum

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): one-shot UTxO-consumed leg needs input outRef scan Ctx.Inputs (ExampleContracts.hs:27-29); password guard needs SHA3-256 (:75-78); the surface refuses the projection below.
 ' unit-id: CU-134-plutus-scaffold
 ' corpus-row: CC-0134
 ' source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
@@ -107,6 +108,7 @@ TARGET PlutusV3
 
 VALIDATOR PasswordCheck
     SPENDING CONTEXT Ctx
+    DIM SpentOutRef AS Integer = Ctx.Inputs
 
     ' The whole policy is one guard: SHA3-256 of the redeemer
     ' bytestring equal to the hash embedded at parameterization

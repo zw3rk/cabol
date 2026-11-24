@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): bond purchase/redemption and barrier observation need pay/auth scan Ctx.Inputs (StructuredProducts.hs); the surface refuses the projection below.
 ' unit-id: CU-181-marlowe-example
 ' corpus-row: CC-0181
 ' source-repo: https://github.com/marlowe-lang/marlowe-cardano
@@ -179,6 +180,7 @@ TYPE UnderlyingDelivery AS CONSTR 3 ()
 
 VALIDATOR ReverseConvertible
     SPENDING CONTEXT Ctx
+    DIM BondDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE BondPurchase

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): guarantee/fund/coupon/repay stages need deposit scan Ctx.Inputs (coupon-bond-guaranteed.yaml:38-177); the surface refuses the projection below.
 ' unit-id: CU-175-marlowe-example-guaranteed-coupon-bond
 ' corpus-row: CC-0175
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -151,6 +152,7 @@ TYPE Repay AS CONSTR 3 ()
 
 VALIDATOR GuaranteedCouponBond
     SPENDING CONTEXT Ctx
+    DIM CouponDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Guarantee

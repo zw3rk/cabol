@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): redeemer leg needs provided_owner_hash == owner binding (bridge.ak:20; lib/bridge/types.ak:8-10); the surface refuses the projection below.
 ' unit-id: CU-058-adasouls-cardano-evm-bridge
 ' corpus-row: CC-0058
 ' source-repo: https://github.com/AdaSouls/cardano-evm-bridge
@@ -72,6 +73,7 @@ USES BridgeDatumV1
 VALIDATOR Bridge
     SPENDING CONTEXT Ctx
     DIM SpendDatum AS BridgeDatum = Ctx.Datum
+    DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash
 
     ' Only the owner named in the datum may spend (bridge.ak:17,20;
     ' must_be_signed_by :28-30). Ctx.Signers is the locked projection

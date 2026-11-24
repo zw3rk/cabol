@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): blacklist init/insert/remove need input/output scans, mint quantities + datum decodes (blacklist_mint.ak:27-139); the surface refuses the projection below.
 ' unit-id: CU-053-cip-113-programmable-tokens-platform
 ' corpus-row: CC-0053
 ' source-repo: cardano-foundation/cip113-programmable-tokens-platform
@@ -115,6 +116,7 @@ TYPE BlacklistRemove AS CONSTR 2 ()
 
 VALIDATOR BlacklistMint
     SPENDING CONTEXT Ctx
+    DIM BlacklistInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE BlacklistInit

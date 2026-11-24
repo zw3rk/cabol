@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) MintStablecoin/MintReserveCoin legs need the forwarding-policy mint (Stablecoin.hs:293-304); the surface refuses the projection below.
 ' unit-id: CU-150-plutus-apps-use-case-stablecoin
 ' corpus-row: CC-0150
 ' source-repo: IntersectMBO/plutus-apps
@@ -122,6 +123,7 @@ TYPE Input AS CONSTR 0 ()
 
 VALIDATOR Machine
     SPENDING CONTEXT Ctx
+    DIM MintedCoins AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE Input

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): paired-mint redeemer proof needs TxInfo.redeemers (encoins.ak:172-184); the surface refuses the projection below.
 ' unit-id: CU-051-encoins-core-aiken
 ' corpus-row: CC-0051
 ' source-repo: encryptedcoins/encoins-core-aiken
@@ -75,6 +76,7 @@ TARGET PlutusV3
 
 VALIDATOR LedgerCheck
     SPENDING CONTEXT Ctx
+    DIM LedgerInputs AS Integer = Ctx.Inputs
 
     ' Source ledgerValidatorCheck (validators/encoins.ak:172-184): the
     ' transaction must carry a mint redeemer for this policy

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend needs key split, extra-signatory proof, epoch fence + Groth16 verify (zk_login.ak:22-34); the surface refuses the projection below.
 ' unit-id: CU-063-zklogin-aiken
 ' corpus-row: CC-0063
 ' source-repo: eryxcoop/zklogin-aiken
@@ -92,6 +93,7 @@ TARGET PlutusV3
 
 VALIDATOR ZkLogin
     SPENDING CONTEXT Ctx
+    DIM ZkLoginInputs AS Integer = Ctx.Inputs
 
     ' The key split, the ephemeral-signature membership, the epoch
     ' fence, and the Groth16 proof all have no locked-surface

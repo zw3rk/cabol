@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): NFT1-NFT5 minted-value legs need mint-value projection Ctx.Mint (index.tsx:168-196); the surface refuses the projection below.
 ' unit-id: CU-203-nft-multisig
 ' corpus-row: CC-0203
 ' source-repo: lley154/helios-examples
@@ -16,6 +17,7 @@ TARGET PlutusV3
 
 VALIDATOR MintNftMultisig
     SPENDING CONTEXT Ctx
+    DIM MultisigMint AS Integer = Ctx.Mint
 
     ' Row subject (strongest on-chain policy the row contains): the
     ' source page is an off-chain Next.js tx builder whose on-chain

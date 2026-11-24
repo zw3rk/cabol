@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): margin deposits and oracle choices need input scan Ctx.Inputs (contract-for-differences-with-oracle.yaml); the surface refuses the projection below.
 ' unit-id: CU-176-marlowe-example-cfd-with-oracle
 ' corpus-row: CC-0176
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -192,6 +193,7 @@ TYPE INotify AS CONSTR 4 ()
 
 VALIDATOR ContractForDifferenceWithOracle
     SPENDING CONTEXT Ctx
+    DIM MarginDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE IDeposit

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) isGoodGuess needs the clear redeemer bytes with sha2_256 equality to the datum digest (Alonzo.hs:120-125); the surface refuses the projection below.
 ' unit-id: CU-141-plutus-apps-use-case-game
 ' corpus-row: CC-0141
 ' source-repo: IntersectMBO/plutus-apps
@@ -61,6 +62,7 @@ TARGET PlutusV3
 
 VALIDATOR Guess
     SPENDING CONTEXT Ctx
+    DIM ClearSecret AS Integer = Ctx.RedeemerBytes
 
     ' The whole policy (datum digest == sha2_256 of the clear
     ' redeemer) is inexpressible here (grounding above); nothing is

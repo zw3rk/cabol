@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): reveal needs own-input lookup, single-token value check, signer scan + blake2b_256 of pkh||nonce (anonymous-data.ak:40-62); the surface refuses the projection below.
 ' unit-id: CU-001-cardano-foundation-template-anonymous-da
 ' corpus-row: CC-0001
 ' source-repo: cardano-foundation/cardano-templates
@@ -32,6 +33,7 @@ TARGET PlutusV3
 
 VALIDATOR Reveal
     SPENDING CONTEXT Ctx
+    DIM RevealInputs AS Integer = Ctx.Inputs
     ' The reveal policy owes: (1) own-input lookup by output
     ' reference; (2) the spent input's value holding exactly one
     ' non-ada token of quantity 1, whose asset name is taken as the

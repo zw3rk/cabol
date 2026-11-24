@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): Withdraw/Reclaim need payout outputs, token burns + index legs (Crowdfunding.scala:309-605); the surface refuses the projection below.
 ' unit-id: CU-012-cardano-foundation-template-crowdfund-sc
 ' corpus-row: CC-0012
 ' source-repo: cardano-foundation/cardano-templates
@@ -100,6 +101,7 @@ VALIDATOR Crowdfunding
     ' DonationDatum in hand) also reject at this decode; see the
     ' provenance notes above.
     DIM CampaignState AS CampaignDatum = Ctx.Datum
+    DIM CampaignInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Donate

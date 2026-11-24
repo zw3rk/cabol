@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): claim amount/schedule/continuation legs need Ctx.TxOutputs (index.pebble:42-101); the surface refuses the projection below.
 ' unit-id: CU-211-pebble-linear-vesting
 ' corpus-row: CC-0211
 ' source-repo: HarmonicLabs/pebble
@@ -73,6 +74,7 @@ TYPE Claim AS CONSTR 0 ()
 VALIDATOR LinearVesting
     SPENDING CONTEXT Ctx
     DIM VestingState AS VestingDatum = Ctx.Datum
+    DIM VestingOutputs AS Integer = Ctx.TxOutputs
 
     SELECT CASE REDEEMER
         CASE Claim

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) MintToken leg needs mint-field access for the single guess token (GameStateMachine.hs:197-205); the surface refuses the projection below.
 ' unit-id: CU-142-plutus-apps-use-case-game-state-machine
 ' corpus-row: CC-0142
 ' source-repo: IntersectMBO/plutus-apps
@@ -97,6 +98,7 @@ TYPE Guess AS CONSTR 1 ()
 
 VALIDATOR Game
     SPENDING CONTEXT Ctx
+    DIM MintedGuess AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE MintToken

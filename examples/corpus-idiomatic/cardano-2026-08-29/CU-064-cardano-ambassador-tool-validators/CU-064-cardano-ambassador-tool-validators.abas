@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend needs oracle reference lookup, own-input value + single-token burn (spend.ak:16-23); the surface refuses the projection below.
 ' unit-id: CU-064-cardano-ambassador-tool-validators
 ' corpus-row: CC-0064
 ' source-repo: cardano-foundation/cardano-ambassador-tool
@@ -86,6 +87,7 @@ TARGET PlutusV3
 
 VALIDATOR Proposal
     SPENDING CONTEXT Ctx
+    DIM ProposalInputs AS Integer = Ctx.Inputs
 
     ' Every leg of the burn gate documented above is unspellable
     ' here; nothing is authorized without them.

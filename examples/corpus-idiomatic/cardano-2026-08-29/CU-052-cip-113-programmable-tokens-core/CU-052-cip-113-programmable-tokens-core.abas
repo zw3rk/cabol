@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): issuance arms need node-output/reference-input custody + delegate proofs (issuance_mint.ak:45-141); the surface refuses the projection below.
 ' unit-id: CU-052-cip-113-programmable-tokens-core
 ' corpus-row: CC-0052
 ' source-repo: cardano-foundation/cip113-programmable-tokens
@@ -101,6 +102,7 @@ TYPE OutputIndex AS CONSTR 1 ()
 
 VALIDATOR IssuanceMint
     SPENDING CONTEXT Ctx
+    DIM IssuanceInputs AS Integer = Ctx.Inputs
 
     ' The source's shared conjunct - a withdrawal carrying
     ' minting_logic_cred (:45-51) ANDed with the arm's custody check

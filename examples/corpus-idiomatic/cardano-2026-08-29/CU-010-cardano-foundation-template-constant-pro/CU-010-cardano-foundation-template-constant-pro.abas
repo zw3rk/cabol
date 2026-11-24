@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend needs pool-output scan, value quantityOf + reserve arithmetic (AmmValidator.scala:87-208); the surface refuses the projection below.
 ' unit-id: CU-010-cardano-foundation-template-constant-pro
 ' corpus-row: CC-0010
 ' source-repo: cardano-foundation/cardano-templates
@@ -78,6 +79,7 @@ VALIDATOR AmmPool
     ' rejects here, as the source's d.getOrFail(...).to[AmmDatum]
     ' decode does (:100).
     DIM PoolState AS AmmDatum = Ctx.Datum
+    DIM PoolInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Deposit

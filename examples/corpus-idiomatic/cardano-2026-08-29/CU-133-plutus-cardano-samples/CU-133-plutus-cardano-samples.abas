@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): solution check x*x==y needs datum target integer (MathBounty.hs:49-52,62); the surface refuses the projection below.
 ' unit-id: CU-133-plutus-cardano-samples
 ' corpus-row: CC-0133
 ' source-repo: ernius/plutus-cardano-samples
@@ -68,6 +69,7 @@ VALIDATOR Solution
     ' wrapValidator @MathBountyDatum decode (:84-85). A missing or
     ' malformed datum rejects here.
     DIM BountyState AS MathBountyDatum = Ctx.Datum
+    DIM BountyTarget AS Integer = Ctx.Datum
 
     ' The source policy is the solution check x*x == y against the
     ' datum target (:62). The redeemer's integer value is unreadable

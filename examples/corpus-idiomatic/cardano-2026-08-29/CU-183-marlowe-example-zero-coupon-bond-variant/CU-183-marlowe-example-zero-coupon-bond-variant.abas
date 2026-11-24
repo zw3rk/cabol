@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): lend/repay and relative +240s fences need deposit scan Ctx.Inputs (zero-coupon-bond-delayed-timeout.yaml); the surface refuses the projection below.
 ' unit-id: CU-183-marlowe-example-zero-coupon-bond-variant
 ' corpus-row: CC-0183
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -138,6 +139,7 @@ TYPE Repay AS CONSTR 1 ()
 
 VALIDATOR ZeroCouponBondVariant
     SPENDING CONTEXT Ctx
+    DIM LoanDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Lend

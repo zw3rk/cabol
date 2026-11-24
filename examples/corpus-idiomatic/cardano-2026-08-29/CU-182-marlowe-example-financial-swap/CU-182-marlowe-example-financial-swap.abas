@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): two-stage deposit/swap needs deposit scan Ctx.Inputs (swap-of-ada-for-ada.yaml); the surface refuses the projection below.
 ' unit-id: CU-182-marlowe-example-financial-swap
 ' corpus-row: CC-0182
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -130,6 +131,7 @@ TYPE OtherDeposit AS CONSTR 1 ()
 
 VALIDATOR FinancialSwap
     SPENDING CONTEXT Ctx
+    DIM SwapDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE AdaDeposit

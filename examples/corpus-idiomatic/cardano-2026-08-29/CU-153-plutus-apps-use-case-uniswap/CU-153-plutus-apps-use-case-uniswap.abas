@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) action legs need the mint-symbol scan and mint value (OnChain.hs:78-84); the surface refuses the projection below.
 ' unit-id: CU-153-plutus-apps-use-case-uniswap
 ' corpus-row: CC-0153
 ' source-repo: IntersectMBO/plutus-apps
@@ -131,6 +132,7 @@ TYPE Add AS CONSTR 4 ()
 
 VALIDATOR Uniswap
     SPENDING CONTEXT Ctx
+    DIM PoolMint AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE Create

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend needs config reference, bank/account input counts + balance conservation (bank.ak:23-161); the surface refuses the projection below.
 ' unit-id: CU-081-cardano-ctf-aiken-challenges
 ' corpus-row: CC-0081
 ' source-repo: https://github.com/Invariant-0/cardano-ctf
@@ -81,6 +82,7 @@ TARGET PlutusV3
 
 VALIDATOR Bank
     SPENDING CONTEXT Ctx
+    DIM BankInputs AS Integer = Ctx.Inputs
 
     ' The whole bank accounting policy (deposits, withdrawals,
     ' transfers, account opening) is below the expressive subset:

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spent-value currency-symbol scan needs Ctx.Inputs (FaucetValidator.hs:122-126); the surface refuses the projection below.
 ' unit-id: CU-124-plinth-faucet-validator
 ' corpus-row: CC-0124
 ' source-repo: lley154/cardano-plinth-examples
@@ -86,6 +87,7 @@ VALIDATOR Faucet
     ' source's SpendingScript datum match: a missing or malformed
     ' datum rejects here, as the source's "No datum found" does.
     DIM FaucetState AS FaucetDatum = Ctx.Datum
+    DIM SpentSymbols AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE FaucetRedeemer

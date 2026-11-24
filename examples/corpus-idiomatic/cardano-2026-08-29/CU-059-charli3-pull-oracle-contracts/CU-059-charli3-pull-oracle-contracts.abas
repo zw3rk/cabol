@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): aggregation/payout/governance need input/output/reference scans, value identity + multisig median legs (oracle.ak:228-532); the surface refuses the projection below.
 ' unit-id: CU-059-charli3-pull-oracle-contracts
 ' corpus-row: CC-0059
 ' source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
@@ -212,6 +213,7 @@ TYPE DismissRewards AS CONSTR 5 ()
 
 VALIDATOR OracleManager
     SPENDING CONTEXT Ctx
+    DIM OracleInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE OdvAggregateMsg

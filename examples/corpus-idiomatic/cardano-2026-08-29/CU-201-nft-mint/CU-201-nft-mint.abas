@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): one-shot mint boundary needs mint-value projection Ctx.Mint (nft.hl:17-27); the surface refuses the projection below.
 ' unit-id: CU-201-nft-mint
 ' corpus-row: CC-0201
 ' source-repo: lley154/helios-examples
@@ -16,6 +17,7 @@ TARGET PlutusV3
 
 VALIDATOR MintNft
     SPENDING CONTEXT Ctx
+    DIM MintedNft AS Integer = Ctx.Mint
 
     ' One-shot UTxO-bound NFT minting policy (Helios example nft.hl,
     ' declared `minting nft`). The source ignores its single-variant

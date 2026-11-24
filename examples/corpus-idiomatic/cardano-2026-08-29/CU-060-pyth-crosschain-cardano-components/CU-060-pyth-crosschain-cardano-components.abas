@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): withdraw needs state-NFT reference lookup, credential binding + message verification (pyth_price.ak:23-39); the surface refuses the projection below.
 ' unit-id: CU-060-pyth-crosschain-cardano-components
 ' corpus-row: CC-0060
 ' source-repo: pyth-network/pyth-crosschain
@@ -96,6 +97,7 @@ TARGET PlutusV3
 
 VALIDATOR PriceFeed
     SPENDING CONTEXT Ctx
+    DIM PriceInputs AS Integer = Ctx.Inputs
 
     ' Both source purposes (publish, withdraw) and every policy leg
     ' documented above are unspellable here; nothing is authorized

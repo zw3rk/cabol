@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): subscription legs need indexed input/output/reference reads, token proofs + installment arithmetic (payment-multi-validator.ak:48-144; validation.ak:223-686); the surface refuses the projection below.
 ' unit-id: CU-062-payment-subscription
 ' corpus-row: CC-0062
 ' source-repo: Anastasia-Labs/payment-subscription
@@ -148,6 +149,7 @@ TYPE SubscriberWithdraw AS CONSTR 3 ()
 
 VALIDATOR Payment
     SPENDING CONTEXT Ctx
+    DIM SubscriptionInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Extend
