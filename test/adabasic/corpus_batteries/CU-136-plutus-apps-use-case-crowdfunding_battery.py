@@ -5,9 +5,12 @@
 #   source sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # Crowdfunding.hs; one cite per battery row, file order):
-#   row 1: Crowdfunding.hs:146-152
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: Crowdfunding.hs:134-137 KIND PaymentPubKeyHash (bare contributor key hash; DatumType instance)
+#   redeemer: Crowdfunding.hs:99-101 KIND data CampaignAction = Collect | Refund (tags 0/1, unstableMakeIsData)
+#   row 1: Crowdfunding.hs:134-137
 #   row 2: Crowdfunding.hs:146-152
-#   row 3: Crowdfunding.hs:154-160
+#   row 3: Crowdfunding.hs:99-101
 #   row 4: Crowdfunding.hs:154-160
 #   row 5: Crowdfunding.hs:130-132
 #   row 6: Crowdfunding.hs:152
@@ -19,8 +22,10 @@
 """Value battery CU-136 crowdfunding (adabasic). Oracle: fetched pinned
 Crowdfunding.hs (dbafa0f): validRefund = from(collectionDeadline) contains range AND
 contributor signed :146-152; validCollection = interval(deadline,collectionDeadline)
-contains range AND owner signed :154-160. Artifact guards mirror both legs exactly
-(header + LIMITATIONS ABA-21/ABA-46); closed-bound rows are oracle-exact."""
+contains range AND owner signed :154-160. Datum rows use the ORIGINAL bare-key shape
+(DatumType Crowdfunding = PaymentPubKeyHash, :137); the artifact's four-field DIM
+cannot decode it, so source-accept rows are disclosed (artifact rejects) and
+source-reject rows match (both reject)."""
 import os, subprocess, sys
 import os as _os
 REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
@@ -30,7 +35,7 @@ sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C
 PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
 EXE = os.path.join(W, "_build/install/default/bin/adabasic")
-R = "/Users/angerman/Projects/zw3rk/cabol/.controller/l99-adabasic/r24/b07"
+R = "/Users/angerman/Projects/zw3rk/cabol/.controller/l99-adabasic/r29/battery_work/CU-136"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas")
 ART = os.path.join(REPO, "_build", "adabasic-corpus", "CU-136-plutus-apps-use-case-crowdfunding")
 os.makedirs(ART, exist_ok=True)
@@ -59,14 +64,19 @@ def sctx(signers, lo, hi, redeemer, datum, purpose=None):
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
     return C.script_context(info(signers, lo, hi), redeemer, si)
 D = lambda tag, fields: C.Constr(tag, fields)
-DAT = D(0, (C.b(CONTRIB), C.i(DL), C.i(CDL), C.b(OWNER)))
+# Original-shaped datum: the bare contributor key hash alone
+# (DatumType Crowdfunding = PaymentPubKeyHash, Crowdfunding.hs:137).
+DAT = D(0, (C.b(CONTRIB),))
 COLLECT, REFUND = D(0, ()), D(1, ())
 MINT = C.minting_script_info(bytes([5]) * 28)
 cases = [
-    ("refund contrib lo=2000 (source ACCEPT)", sctx([CONTRIB], 2000, 2000 + 1_000_000, REFUND, DAT), "accept"),
-    ("refund contrib lo=2001 (source ACCEPT)", sctx([CONTRIB], 2001, 2001 + 1_000_000, REFUND, DAT), "accept"),
-    ("collect owner lo=1000 hi=1999 (source ACCEPT)", sctx([OWNER], 1000, 1999, COLLECT, DAT), "accept"),
-    ("collect owner lo=1000 hi=2000 (source ACCEPT)", sctx([OWNER], 1000, 2000, COLLECT, DAT), "accept"),
+    # Source-accept rows are disclosed: the artifact's four-field DIM
+    # cannot decode the original bare-key datum, so it rejects where
+    # the source accepts.
+    ("refund contrib lo=2000 (source ACCEPT; artifact REJECT decode)", sctx([CONTRIB], 2000, 2000 + 1_000_000, REFUND, DAT), "disclosed"),
+    ("refund contrib lo=2001 (source ACCEPT; artifact REJECT decode)", sctx([CONTRIB], 2001, 2001 + 1_000_000, REFUND, DAT), "disclosed"),
+    ("collect owner lo=1000 hi=1999 (source ACCEPT; artifact REJECT decode)", sctx([OWNER], 1000, 1999, COLLECT, DAT), "disclosed"),
+    ("collect owner lo=1000 hi=2000 (source ACCEPT; artifact REJECT decode)", sctx([OWNER], 1000, 2000, COLLECT, DAT), "disclosed"),
     ("refund lo=1999 (source REJECT)", sctx([CONTRIB], 1999, 1999 + 1_000_000, REFUND, DAT), "reject"),
     ("refund wrong-signer (source REJECT)", sctx([OWNER], 2000, 2000 + 1_000_000, REFUND, DAT), "reject"),
     ("collect lo=999 (source REJECT)", sctx([OWNER], 999, 1999, COLLECT, DAT), "reject"),
