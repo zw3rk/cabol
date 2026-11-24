@@ -1024,13 +1024,17 @@ let payload_and_legs supply span ~(family : family) ~script_info_var
          governanceAction]) — a bare Integer, since Plutus V3 Lovelace is
          a transparent newtype. The ScriptInfo Integer at field 0 is the
          0-based index into txInfoProposalProcedures, never the deposit
-         (lane 99 r27 B1: the old code UnIData'd the index). Unwrap the
-         procedure (tag 0, fail closed), UnIData its deposit field (a
-         non-integer deposit errors — fail closed, error term), and keep
-         the procedure raw for the legs. The index itself is unread and
-         unchecked at runtime (a malformed index is ignored per the
-         unread-data rule); only the procedure shape and its deposit are
-         enforced. *)
+         (lane 99 r27 B1: the old code UnIData'd the index). The index is
+         unread by every leg but kind-tested here (lane 99 r29 B1): a
+         non-integer index errors — fail closed, error term — per the
+         2026-11-09 ruling (a wrong Data kind in a ScriptInfo payload
+         field rejects by default). Unwrap the procedure (tag 0, exactly
+         3 fields, fail closed), UnIData its deposit field (a non-integer
+         deposit errors — fail closed, error term), and keep the procedure
+         raw for the legs. *)
+      let index_data = fresh supply "proposal_index_data" span in
+      let index_drop_k = fresh supply "proposal_index_drop_k" span in
+      let index_drop = fresh supply "proposal_index_drop" span in
       let procedure_fields = fresh supply "proposal_procedure_fields" span in
       let deposit_data = fresh supply "proposal_deposit_data" span in
       let deposit_k = fresh supply "proposal_deposit_k" span in
@@ -1040,21 +1044,36 @@ let payload_and_legs supply span ~(family : family) ~script_info_var
         (exact_list supply span ~label:"ProposingScript"
            ~from_var:si_fields ~expected:2
            (list_field supply span ~label:"ProposingScript"
-              ~from_var:si_fields
-              ~index:P.ScriptInfo.Proposing.procedure_idx
-              ~field_var:procedure_data_var
-              (constr_tagged supply span ~label:"proposal-procedure"
-                 ~from_data:procedure_data_var ~tag:0
-                 ~reject_message:proposal_procedure_reject
-                 ~fields_var:procedure_fields
-                 (list_field supply span ~label:"proposal-procedure"
-                    ~from_var:procedure_fields ~index:0 ~field_var:deposit_data
-                    (Builder.letcont sp deposit_k [ deposit_var ] payload_decode
-                       (when_data_kind supply span ~label:"proposal-procedure"
-                          ~cell:deposit_data ~want:3
-                          ~reject:proposal_procedure_reject
-                          (Builder.prim sp C.PUnIData [ v sp deposit_data ]
-                             deposit_k)))))))
+              ~from_var:si_fields ~index:P.ScriptInfo.Proposing.index_idx
+              ~field_var:index_data
+              (Builder.letcont sp index_drop_k [ index_drop ]
+                 (list_field supply span ~label:"ProposingScript"
+                    ~from_var:si_fields
+                    ~index:P.ScriptInfo.Proposing.procedure_idx
+                    ~field_var:procedure_data_var
+                    (constr_tagged supply span ~label:"proposal-procedure"
+                       ~from_data:procedure_data_var ~tag:0
+                       ~reject_message:proposal_procedure_reject
+                       ~fields_var:procedure_fields
+                       (exact_list supply span ~label:"proposal-procedure"
+                          ~from_var:procedure_fields ~expected:3
+                          (list_field supply span
+                             ~label:"proposal-procedure"
+                             ~from_var:procedure_fields ~index:0
+                             ~field_var:deposit_data
+                             (Builder.letcont sp deposit_k [ deposit_var ]
+                                payload_decode
+                                (when_data_kind supply span
+                                   ~label:"proposal-procedure"
+                                   ~cell:deposit_data ~want:3
+                                   ~reject:proposal_procedure_reject
+                                   (Builder.prim sp C.PUnIData
+                                      [ v sp deposit_data ]
+                                      deposit_k)))))))
+                 (when_data_kind supply span ~label:"ProposingScript"
+                    ~cell:index_data ~want:3 ~reject:proposing_purpose_reject
+                    (Builder.prim sp C.PUnIData [ v sp index_data ]
+                       index_drop_k)))))
 
 let backend_config version =
   let config = Config.default () in

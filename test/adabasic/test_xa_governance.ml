@@ -671,17 +671,33 @@ let test_malformed_proposing_script_info _ =
                  [ credential cred_bytes;
                    credential other_bytes;
                    action_info ] ]));
-  (* The ScriptInfo index is unread by the leg (lane 99 r27 B1): a
-     non-integer index with a valid procedure still evaluates (unread
-     data may be ignored). *)
-  assert_accept ~label:"non-integer index ignored" arts
+  (* The ScriptInfo index is unread by every leg but kind-tested
+     (lane 99 r29 B1): a non-integer index errors — fail closed, error
+     term — per the 2026-11-09 ruling, even with a valid procedure. *)
+  assert_reject_policy_error ~label:"bytes proposing index" arts
     (base_context
      |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
      |> with_script_info
           (d_constr P.ScriptInfo.proposing_tag
-             [ credential cred_bytes;
+             [ d_b "x";
                proposal_procedure ~deposit:0
                  ~addr:(credential other_bytes) ~action:action_info ]));
+  assert_reject_policy_error ~label:"constr proposing index" arts
+    (base_context
+     |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
+     |> with_script_info
+          (d_constr P.ScriptInfo.proposing_tag
+             [ d_constr 0 [];
+               proposal_procedure ~deposit:0
+                 ~addr:(credential other_bytes) ~action:action_info ]));
+  (* The procedure is exactly Constr 0 [deposit; returnAddr; action]
+     (lane 99 r29 N1): a short procedure errors — fail closed. *)
+  assert_reject_policy_error ~label:"short proposal procedure" arts
+    (base_context
+     |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
+     |> with_script_info
+          (d_constr P.ScriptInfo.proposing_tag
+             [ d_i 0; d_constr 0 [ d_i 0; credential other_bytes ] ]));
   (* A zero-field ProposingScript errors on the exact-arity shape check. *)
   assert_reject_policy_error ~label:"proposing script info zero fields" arts
     (base_context
