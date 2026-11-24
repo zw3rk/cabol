@@ -196,6 +196,23 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-24 — AdaBasic non-txid dead-width gate (lane l99 r26)
+
+ADDENDUM 12(1) on non-txid fixed-width ledger fields: the only live
+class is the `ByteString` policy (28 bytes) and token-name (at most 32
+bytes) operands of the value legs. `ABAS-E2318` refuses
+compile-time-known values of other widths at check time (default and
+`-O1`, `check` and `compile` alike), located, with no artifact; quoted
+literals keep `ABAS-E2255`/`E2256`, right-width known values and
+ledger/datum reads are unchanged. Everything else is closed by
+construction (nominal `PaymentKeyHash` slots, `ABAS-E2317` txids,
+literal-free credentials, strict `SHA2_256_EQ` digest) or has no surface
+read (datum hashes, pool ids, script hashes, stake-key bytes; no length
+view). Matrix: 122 cells x default/`-O1`/`check` x BASE/HEAD = 732
+rows, 0 failures; all 227 tracked `.abas` byte-identical or
+same-refusal vs r25 HEAD (0 moves). `test_r26_width_slots.ml` (20
+cells, incl. Eval + pluc value proofs of the sanctioned spelling).
+
 ### 2026-11-24 — AdaBasic docs true under ADDENDUM 15 + R2 warning (lane l99 r25)
 
 Closes the Opus review r22 REVISE: B1 is not a release blocker (the

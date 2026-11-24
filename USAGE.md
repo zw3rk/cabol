@@ -599,7 +599,12 @@ older route's `PASC-E2502`).
   pass-through helper parameter or a `DIM` keep the nominal-`TxId`-type
   refusals `ABAS-E2206` / `E2228` / `E2245`; no `PARAMETER AS TxId`
   reaches a slot) is documented in `examples/adabasic/README.md`
-  ("``TxId`` slot rule").
+  ("``TxId`` slot rule"). The policy/token-name width rule (policy is 28
+  bytes, token names at most 32 bytes; `ABAS-E2318` refuses
+  compile-time-known values of other widths at check time, located, with
+  no artifact; right-width known values, ledger reads and quoted
+  literals are unchanged) is documented in
+  `examples/adabasic/README.md` ("Policy / token-name width rule").
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape

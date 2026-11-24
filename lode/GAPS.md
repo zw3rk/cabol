@@ -1,3 +1,41 @@
+## 2026-11-24 AdaBasic lane 99 r26 — ADDENDUM 12(1) non-txid dead checks (width gate ABAS-E2318)
+
+**CLOSED (lane 99 r26, branch `family/adabasic-residuals-20261116`).**
+A comparison or membership between a ledger field of fixed width and
+compile-time-known bytes of a different width can never match. Per-field
+analysis of the AdaBasic forward surface (probes at default, `-O1` and
+`check`, `T/l99-adabasic/r26/matrix/`: 122 cells x 3 levels x BASE/HEAD =
+732 rows, 0 failures): the only live class is the `ByteString` policy
+(28 bytes) and token-name (at most 32 bytes) operands of the value legs.
+`ABAS-E2318` refuses known-wrong widths at check time, located, with no
+artifact (wording: "<field> is N bytes / at most N bytes; this
+compile-time-known value is M bytes, so the check can never match").
+Before the gate these compiled through the check layer and were refused
+late at lowering (`ABAS-LOWER`, width-blind); now they are refused early
+with the width. Right-width known values, ledger/datum reads,
+dispatch-arm binds, loop variables and pass-through helper parameters
+are unchanged (still dynamic); quoted literals keep `ABAS-E2255`/`E2256`.
+Sweep of all 227 tracked `.abas` at default and `-O1` vs r25 HEAD: 118
+identical artifacts, 336 same refusals, 0 moves — nothing that compiles
+is newly refused.
+
+- Closed by nominal types / strict literals (probed, no gate needed):
+  payment/stake key slots (`ABAS-E2315`/`E2316`), txids (`ABAS-E2317`,
+  r18), Credential operands (no literal spelling, `ABAS-E2273`), the
+  `SHA2_256_EQ` digest (strict 64-hex literal, `ABAS-E2251`), the FC06
+  hashlock digest (exactly-32 parameter gate).
+- Recorded vacuous: datum hashes, pool ids, script hashes and stake-key
+  bytes have no forward-surface byte read (governance identities come
+  from the context or as `Credential`-typed datum fields; pool-register
+  certificates carry no credential); token names longer than 32 bytes are
+  refused, the empty name stays legal. No integer length view exists on
+  the forward surface (`LEN(...)` is the located `ABAS-E2226`
+  unknown-function refusal), so the integer-view row is vacuous.
+- Recorded gap (unchanged, pre-existing): a `DIM` with a non-datum
+  initializer is refused (`ABAS-E2101` datum-module gate), so `DIM`
+  cannot bind known bytes; `LET` is not a `WITH`-arm item (bind before
+  `WITH`). Both are located refusals either way.
+
 ## 2026-11-24 AdaBasic lane 99 r20 — r18 REVISE close-out (txid slot contract)
 
 **OPEN (recorded lane 99 r20, branch `family/adabasic-residuals-20261116`).**

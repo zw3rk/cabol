@@ -288,6 +288,40 @@ A 64-hex literal in the slot compiles and lowers byte-identically to the
 same value declared as `CONST T AS TxId` (the decoded 32 bytes, not the
 64 ASCII characters — a context carrying the 64 ASCII bytes rejects).
 
+### Policy / token-name width rule (`ABAS-E2318`)
+
+Every policy (currency-symbol, 28 bytes) and token-name (at most 32
+bytes) operand of the value legs (`MINTS_ASSET_AT_LEAST`,
+`MINTS_ASSET_EXACTLY`, `INPUTS_PAY_ASSET_AT_LEAST`,
+`OUTPUTS_PAY_ASSET_AT_LEAST`, `OUTPUT_PAID_ANY_ASSET`, the two
+own-script twins, and the `MINTS_OWN_*` name legs) is compared against a
+ledger field of fixed width — so a compile-time-known byte value of a
+different width can never match. `ABAS-E2318` refuses it at check time
+(default and `-O1`, `check` and `compile` alike), located, with no
+artifact:
+
+```text
+doc_pol.abas:14:34: error: [ABAS-E2318] policy is 28 bytes; this compile-time-known value is 3 bytes, so the check can never match
+doc_name.abas:14:42: error: [ABAS-E2318] token name is at most 32 bytes; this compile-time-known value is 33 bytes, so the check can never match
+```
+
+The gate sees through the same origins as the `TxId` rule: names bound
+to known bytes (`CONST`, typed `CONST`, `COMPUTE`, `LET` aliases),
+parenthesised names, and helper calls that `RETURN` known bytes (nested
+calls resolve to the callee's recorded origin). Quoted literals keep the
+operand type codes (`ABAS-E2255`/`E2256`: policy and token names carry
+no literal spelling); ledger and datum reads, dispatch-arm binds, loop
+variables and pass-through helper parameters stay dynamic and are
+unchanged, as are known values of the right width (a 28-byte policy, a
+name of at most 32 bytes — the empty name is legal) and ledger-vs-ledger
+comparisons. Every other fixed-width field needs no gate: key slots are
+nominal `PaymentKeyHash` (`ABAS-E2315`/`E2316`), txids keep `ABAS-E2317`,
+credentials carry no literal spelling (`ABAS-E2273`), the `SHA2_256_EQ`
+digest is a strict 64-hex literal (`ABAS-E2251`), and datum hashes, pool
+ids, script hashes and stake-key bytes have no forward-surface read
+(there is no length view either, so a `LEN(...)` spelling is the located
+`ABAS-E2226` unknown-function refusal).
+
 ### R1 always-accept warning (`ABAS-W2406`)
 
 R1 is the purpose-free validator whose body reads no ledger context
