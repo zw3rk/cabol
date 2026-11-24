@@ -1135,3 +1135,18 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
   (setenv ADABASIC_R21_CLI %{dep:../../src/adabasic/adabasic_main.exe}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
+
+; Lane 99 r23 (ADDENDUM 12(4)): release evidence — one tracked program per
+; Plutus V3 purpose plus R1, compiled with the CLI and evaluated with the
+; approved pluc on authentic ScriptContext fixtures at default and -O1.
+(test
+ (name test_adabasic_purpose_evidence)
+ (modules test_adabasic_purpose_evidence)
+ (libraries cabol.backend cabol.kernel cabol.common cabol.uplc ounit2 unix zarith)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (package cabol)
+ (action
+  (setenv ADABASIC_EVIDENCE_CLI %{dep:../../src/adabasic/adabasic_main.exe}
+   (setenv ADABASIC_EVIDENCE_EXAMPLES %{workspace_root}/examples/adabasic
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
