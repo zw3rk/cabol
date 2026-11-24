@@ -53,11 +53,21 @@ type bound = binding StringMap.t
    variable repeats in some clause head. Both feed [check_call_order]:
    a call that passes its unbound variable twice, or into a repeated
    head variable, names the true cause (the In-mode violation or the
-   callee's own later binder) instead of the caller's later goal. *)
+   callee's own later binder) instead of the caller's later goal.
+   Lane 94 r24 (review r22 B1/N2): the binder's owner (the predicate
+   whose body holds that later binder), an alias flag (the formal is
+   passed twice into one call inside the callee, so the variable is
+   bound through itself one level down), and the owner's formal name
+   at the position (so a wildcard-derived actual prints the formal
+   instead of `_`). All three propagate through intermediate callers
+   with the consumer label, so a chain names the true cause. *)
 type sens_entry = {
   pos : int;
   consumer : string;
   binder : string option;
+  owner : (string * int) option;
+  alias : bool;
+  formal : string option;
 }
 
 type call_sensitivity = {
@@ -2646,9 +2656,14 @@ let compute_sensitivity
   let direct = ref [] in
   let edges = ref [] in
   let repeat = ref [] in
-  let note_direct key consumer binder =
+  let alias_direct_tbl = ref [] in
+  let note_direct key consumer binder owner formal =
     if not (List.exists (fun (known, _) -> known = key) !direct) then
-      direct := !direct @ [ (key, (consumer, binder)) ]
+      direct := !direct @ [ (key, (consumer, binder, owner, formal)) ]
+  in
+  let note_alias_direct key =
+    if not (List.mem key !alias_direct_tbl) then
+      alias_direct_tbl := !alias_direct_tbl @ [ key ]
   in
   let note_repeat key idxs =
     let prev =
@@ -2705,12 +2720,39 @@ let compute_sensitivity
     | [] -> ()
     | _ -> note_repeat (namespace, name, arity) repeat_idxs);
     let bound = ref Locked_core.StringSet.empty in
+    (* Lane 94 r24 (review r22 B1): a caller formal passed as an
+       actual twice (or more) within one call goal aliases with
+       itself one level down (e.g. `r(W) :- p6(W, W)`): an unbound
+       actual at a call to this predicate is bound through that
+       self-alias, so the outer call names the in-callee binder. *)
+    let note_doubled_formals args =
+      List.iter
+        (function
+          | T.A_var var when not (String.equal var "_") -> (
+              let occurrences =
+                List.filter
+                  (function
+                    | T.A_var other -> String.equal other var
+                    | _ -> false)
+                  args
+              in
+              if List.length occurrences >= 2 then
+                match formal_idx var with
+                | Some idx when not (Locked_core.StringSet.mem var !bound) ->
+                    note_alias_direct (namespace, name, arity, idx)
+                | _ -> ())
+          | _ -> ())
+        args
+    in
     let use_var goal_idx consumer var =
       if not (String.equal var "_") then
         match formal_idx var with
         | Some idx when not (Locked_core.StringSet.mem var !bound) ->
             let binder = binder_after clause.T.body var goal_idx in
-            note_direct (namespace, name, arity, idx) consumer binder
+            let formal_name = List.nth_opt formals idx |> Option.join in
+            note_direct
+              (namespace, name, arity, idx)
+              consumer binder (Some (name, arity)) formal_name
         | _ -> ()
     in
     List.iteri
@@ -2725,6 +2767,7 @@ let compute_sensitivity
               args);
         (match goal with
         | T.G_call { name = callee; arity = callee_arity; args; kind; _ } -> (
+            note_doubled_formals args;
             let target =
               match kind with
               | T.K_declared _ | T.K_defined ->
@@ -2769,23 +2812,44 @@ let compute_sensitivity
     libraries;
   (* Least fixpoint: a caller formal reading through a callee's
      reading position reads too, with the innermost consumer label
-     (first wins; the walk and edge order are deterministic). A
-     propagated entry carries no in-callee binder (Lane 94 r22): the
-     recorded binder belongs to the inner callee's body, not to the
-     caller's, so naming it at the outer call would mislead; the
-     outer call falls back to the caller-side text. *)
+     (first wins; the walk and edge order are deterministic). Lane 94
+     r24 (review r22 B1): the in-callee binder, its owner, the alias
+     flag and the formal name ride the same edges, so an outer call
+     through a helper chain names the true cause (the predicate whose
+     body holds the later binder) instead of the caller's later goal.
+     The alias flag only ever flips false-to-true and the key set only
+     grows, so the loop terminates. *)
+  let sens_alias = ref [] in
+  let alias_of key =
+    List.mem key !alias_direct_tbl
+    ||
+    (match List.assoc_opt key !sens_alias with Some flag -> flag | None -> false)
+  in
   let sens = ref (List.map (fun (key, _) -> key) !direct) in
+  List.iter
+    (fun key -> sens_alias := (key, List.mem key !alias_direct_tbl) :: !sens_alias)
+    !sens;
   let changed = ref true in
   while !changed do
     changed := false;
     List.iter
       (fun (caller, callee) ->
-        if List.mem callee !sens && not (List.mem caller !sens) then (
-          sens := !sens @ [ caller ];
+        if List.mem callee !sens then (
           (match List.assoc_opt callee !direct with
-          | Some (consumer, _) -> note_direct caller consumer None
+          | Some (consumer, binder, owner, formal) ->
+              note_direct caller consumer binder owner formal
           | None -> ());
-          changed := true))
+          let want = List.mem caller !alias_direct_tbl || alias_of callee in
+          (match List.assoc_opt caller !sens_alias with
+          | Some true -> ()
+          | _ ->
+              sens_alias :=
+                (caller, want)
+                :: List.filter (fun (known, _) -> known <> caller) !sens_alias;
+              if want then changed := true);
+          if not (List.mem caller !sens) then (
+            sens := !sens @ [ caller ];
+            changed := true)))
       !edges
   done;
   let group namespace =
@@ -2793,9 +2857,9 @@ let compute_sensitivity
     List.iter
       (fun (key_namespace, name, arity, idx) ->
         if key_namespace = namespace then
-          let consumer, binder =
+          let consumer, binder, owner, formal =
             match List.assoc_opt (namespace, name, arity, idx) !direct with
-            | Some pair -> pair
+            | Some quad -> quad
             | None -> assert false
           in
           let key = (name, arity) in
@@ -2805,7 +2869,15 @@ let compute_sensitivity
             | None -> []
           in
           grouped :=
-            (key, positions @ [ { pos = idx; consumer; binder } ])
+            (key,
+             positions
+             @ [ { pos = idx;
+                   consumer;
+                   binder;
+                   owner;
+                   alias = alias_of (namespace, name, arity, idx);
+                   formal;
+                 } ])
             :: List.filter (fun (known, _) -> known <> key) !grouped)
       !sens;
     !grouped
@@ -2889,9 +2961,21 @@ let check_call_order (scope : scope) bound (goal : T.goal)
                     match List.find_opt (binds var) rest with
                     | None -> loop more
                     | Some binder_goal ->
-                        let shown, shown_span = display_var scope var span in
+                        (* Lane 94 r24 (review r22 N2): a wildcard-derived
+                           actual prints the callee formal at the
+                           reporting goal span (the position where the
+                           user acts) instead of `_` at the outer call
+                           span. *)
+                        let shown, shown_span =
+                          match display_var scope var span with
+                          | source, _ when String.equal source "_" -> (
+                              ( Option.value entry.formal ~default:source,
+                                span ))
+                          | named -> named
+                        in
                         let aliased =
                           repeated_actual idx var || List.mem idx repeat_idxs
+                          || entry.alias
                         in
                         let in_position =
                           match mode_at idx with
@@ -2918,21 +3002,34 @@ let check_call_order (scope : scope) bound (goal : T.goal)
                                    ADDENDUM 11 order: name it, with a
                                    fix that compiles (moving the
                                    caller's later goal would not
-                                   help). *)
+                                   help). Lane 94 r24 (review r22 B1):
+                                   through a helper chain the binder
+                                   lives in the owner predicate, so the
+                                   owner is named instead of the called
+                                   predicate (for a direct call the
+                                   owner is the callee itself). *)
+                                let owner_name, owner_arity =
+                                  match entry.owner with
+                                  | Some (owner_name, owner_arity) ->
+                                      (owner_name, owner_arity)
+                                  | None -> (name, arity)
+                                in
                                 if String.equal consumer "not/1" then
                                   Printf.sprintf
                                     "`%s` is used by negation `%s` in `%s/%d` here but \
                                      `%s/%d` binds it only later by `%s`; bind `%s` \
                                      before the negation in `%s/%d`"
-                                    shown consumer name arity name arity
-                                    callee_binder shown name arity
+                                    shown consumer name arity owner_name
+                                    owner_arity callee_binder shown
+                                    owner_name owner_arity
                                 else
                                   Printf.sprintf
                                     "`%s` is grouped by `%s` in `%s/%d` here but \
                                      `%s/%d` binds it only later by `%s`; bind `%s` \
                                      before the aggregate in `%s/%d`"
-                                    shown consumer name arity name arity
-                                    callee_binder shown name arity
+                                    shown consumer name arity owner_name
+                                    owner_arity callee_binder shown
+                                    owner_name owner_arity
                             | None ->
                                 let binder = render_binder binder_goal in
                                 if String.equal consumer "not/1" then

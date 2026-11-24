@@ -1124,6 +1124,32 @@ let equal_grounds_here (env : var_env) name (equal : equal_goal) : bool =
   | _, Variable mine when String.equal mine name -> true
   | _ -> true
 
+(* Lane 94 r24 (review r22 N1): the other side of a variable-variable
+   `=` may become bound by a goal between the negation and the `=`
+   (`not(bad(K)), tx_output(J, _), K = J`): then the move grounds, so
+   the move advice stays and the binds-nothing text must not fire.
+   [equal] is the found later binder itself, so only goals strictly
+   before it in [later] count. *)
+let equal_grounds_before_eq (st : check_state) (env : var_env)
+    (later : goal list) name (equal : equal_goal) : bool =
+  if equal_grounds_here env name equal then true
+  else
+    let open Syntax in
+    match (equal.left.node, equal.right.node) with
+    | Variable left, Variable right
+      when (String.equal left name || String.equal right name)
+           && not (String.equal left right) -> (
+        let other = if String.equal left name then right else left in
+        let rec before = function
+          | [] -> false
+          | goal :: rest -> (
+              match goal with
+              | G_equal found when found == equal -> false
+              | _ -> later_goal_binds st other goal || before rest)
+        in
+        before later)
+    | _ -> false
+
 (* EP-F1 M4: ground negation in the reference executor's shape. Every
    named argument is bound or a ground literal (`_` binds nothing and
    stays); the inner call runs in a child scope so no binding escapes,
@@ -1154,11 +1180,13 @@ let check_not (st : check_state) (env : var_env) (negation : not_goal)
                         name))
             | Some binder -> (
                 match binder with
-                | G_equal equal when not (equal_grounds_here env name equal) ->
+                | G_equal equal
+                  when not (equal_grounds_before_eq st env later name equal) ->
                     (* Lane 94 r22 (review r20 N4): the later `=`
-                       binds nothing (both sides unbound), so moving
-                       it before the negation still refuses. Advise a
-                       fix that compiles instead of the move. *)
+                       binds nothing (both sides unbound, even at the
+                       `=`), so moving it before the negation still
+                       refuses. Advise a fix that compiles instead of
+                       the move. *)
                     Error
                       (err "CLOG-E3103" argument.span
                          (Printf.sprintf
