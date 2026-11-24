@@ -376,33 +376,10 @@ let test_disabled_routes_stay_none _ =
        let outcome = Residual.compile_outcome ~threshold:1 residual in
        match outcome.artifacts with
        | Some artifacts -> assert_equal None artifacts.Arts.source_map_v3
-       | None -> assert_failure "hand residual compile failed");
-  let host = Ir.require_positive ~name:"disabled-fold" ~x:1 in
-  let outcome =
-    Ir.compile_program
-      ~config:
-        {
-          (Config.default ()) with
-          language_id = "adabasic";
-          emit_source_map = false;
-        }
-      host
-  in
-  match outcome.artifacts with
-  | Some artifacts -> assert_equal None artifacts.Arts.source_map_v3
-  | None -> assert_failure "map-disabled Basic_ir compile failed"
-
-let test_unlocated_raw_ir_keeps_empty_skeleton _ =
-  let outcome = Ir.compile_program (Ir.require_positive ~name:"skel" ~x:1) in
-  match (artifacts_exn outcome).source_map_v3 with
-  | None -> assert_failure "unlocated Basic_ir still requests a map skeleton"
-  | Some map ->
-      (match
-         Source_map.decode ~empty_policy:Source_map.Allow_empty map
-       with
-       | Error error -> assert_failure (Source_map.error_to_string error)
-       | Ok decoded ->
-           assert_equal [] decoded.named_mappings)
+       | None -> assert_failure "hand residual compile failed")
+(* Lane 99 r22 (B1): the map-disabled Basic_ir teaching compile pinned
+   the deleted [Basic_ir.compile_program] lowering — gone with the route.
+   The unlocated-skeleton pin below went with it. *)
 
 let test_fc01_signer_vesting_maps_keep_core_spans _ =
   let vesting =
@@ -503,11 +480,8 @@ let test_route_inventory _ =
       | Error message -> assert_failure message
       | Ok residual ->
           (Residual.compile_outcome ~threshold:1 residual).artifacts);
-  classify "raw-basic-ir-unlocated-skeleton" `Unlocated (fun () ->
-      (Ir.compile_program
-         (Ir.purpose_accept ~name:"inv"
-            ~purpose:Cabol_kernel.Script_context.Spending))
-        .artifacts);
+  (* Lane 99 r22 (B1): the raw-basic-ir classify pinned the deleted
+     teaching lowering — gone with the route. *)
   (* FAM-1 (lane 96): the flip is armed — the legs fixture retires with
      the located ABAS-SURFACE-RETIRED diagnostic (the FAM-2 bare-label
      key discipline is subsumed by the retirement). *)
@@ -651,8 +625,6 @@ let suite =
          "O0/O1/O2/O3 repeated-use order and UPLC identity"
          >:: test_repeated_use_order_and_uplc_identity_at_all_levels;
          "disabled routes emit None" >:: test_disabled_routes_stay_none;
-         "unlocated raw IR keeps empty skeleton"
-         >:: test_unlocated_raw_ir_keeps_empty_skeleton;
          "FC01 signer/vesting maps keep Core spans"
          >:: test_fc01_signer_vesting_maps_keep_core_spans;
          "public route inventory" >:: test_route_inventory ]

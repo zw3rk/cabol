@@ -4,11 +4,13 @@
    stamped on the artifact must equal the request; a call without a request
    keeps the default outcome (the old value and its [_with] sibling agree).
    Lane 96 (FAM-1 flip): the narrowing and legacy PROGRAM entries retire on
-   every route (test_narrowing_entries, test_legacy_entries); the BasicIR
-   fallback and cardano policy entries still forward levels. Lane 99 r19
+   every route (test_narrowing_entries, test_legacy_entries). Lane 99 r19
    (ADDENDUM 12(7)): the older-route lowering is deleted, so the legs
    compiler entries are gone with their route; retirement entries pin the
-   refusal instead. *)
+   refusal instead. Lane 99 r22 (B1, ruling option (a)): the BasicIR
+   fallback and cardano policy entries are deleted too (the "ben"/"abc123"
+   pins go with them); retired legs pin the refusal and forward twins
+   pin level forwarding on the forward surface. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -120,21 +122,58 @@ let test_legacy_entries _ =
                src)))
     [ ("always-accept", legacy_always); ("signer", legacy_signer) ]
 
+(* Lane 99 r22 (B1, FAM-1 rule 4, controller ruling option (a)): the
+   BasicIR fallback and the cardano-policy entries are deleted with the
+   retired route — the old "ben"/"abc123" accept-pins go with them.
+   Every older spelling retires at every level through the surviving
+   Surface entry. *)
 let test_legacy_basic_ir_fallback _ =
-  check_levels "Surface.parse_and_compile_with (BasicIR fallback)" (fun level ->
+  check_retired "Surface.parse_and_compile_with (legacy host fallback)"
+    (fun level ->
       Surface.parse_and_compile_with ~requested_optimization:level legacy_host)
 
-let test_cardano_policy _ =
+let retired_legs =
+  [ ("always-accept", "PROGRAM Fwd-Always\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n");
+    ("mint", "PROGRAM Fwd-Mint\nREQUIRE MINTS_ONE\nACCEPT\n");
+    ( "redeemer",
+      "PROGRAM Fwd-Redeemer\nREQUIRE HAS_SIGNER \"ben\"\nREQUIRE REDEEMER_MESSAGE \
+       \"Hello\"\nACCEPT\n" );
+    ("signer", "PROGRAM Fwd-Signer\nREQUIRE HAS_SIGNER \"ben\"\nACCEPT\n") ]
+
+let test_retired_legs _ =
   List.iter
-    (fun (label, legs) ->
-      check_levels ("Surface.compile_cardano_policy_with " ^ label) (fun level ->
-          some label
-            (Surface.compile_cardano_policy_with ~requested_optimization:level
-               legs)))
-    [ ("always-accept", [ Basic_ir.Ada_always_accept ]);
-      ("mint", [ Basic_ir.Ada_mints_one ]);
-      ("redeemer", [ Basic_ir.Ada_redeemer_message "Hello"; Basic_ir.Ada_has_signer "ben" ]);
-      ("signer", [ Basic_ir.Ada_has_signer "ben" ]) ]
+    (fun (label, src) ->
+      check_retired ("Surface.parse_and_compile_with " ^ label) (fun level ->
+          Surface.parse_and_compile_with ~requested_optimization:level src))
+    retired_legs
+
+(* FAM-1 rule 4 forward twins: the same capabilities on the forward
+   surface still compile and still forward the requested level.
+   Minting dispatch and redeemer-driven Claim/Cancel live in the
+   contract-route suites (test_contract_context_fc0506,
+   test_a4m_family_fc05_fc06). *)
+let fwd_accept =
+  "CONTRACT FwdAccept\nTARGET Cardano.PlutusV3\nVALIDATOR Only SPENDING\nACCEPT\n\
+   END VALIDATOR\nEND CONTRACT\n"
+
+let fwd_signer =
+  Printf.sprintf
+    "CONTRACT FwdSigner\nTARGET Cardano.PlutusV3\n\
+     TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8\n\
+     VALIDATOR Only SPENDING\n\
+     PARAMETER TxSigners AS TxSigners\n\
+     REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash(\"%s\"))\n\
+     ACCEPT\n\
+     END VALIDATOR\nEND CONTRACT\n"
+    fwd_hex
+
+let test_forward_twins _ =
+  check_levels "Surface.parse_and_compile_with (forward accept)"
+    (fun level ->
+      Surface.parse_and_compile_with ~requested_optimization:level fwd_accept);
+  check_levels "Surface.parse_and_compile_with (forward signer)"
+    (fun level ->
+      Surface.parse_and_compile_with ~requested_optimization:level fwd_signer)
 
 (* No request: the old value and its sibling agree — including on a
    retired narrowing source, where both facades return the same
@@ -153,5 +192,6 @@ let () =
      >::: [ "narrowing entries" >:: test_narrowing_entries;
             "legacy entries" >:: test_legacy_entries;
             "legacy BasicIR fallback" >:: test_legacy_basic_ir_fallback;
-            "cardano policy" >:: test_cardano_policy;
+            "retired legs" >:: test_retired_legs;
+            "forward twins" >:: test_forward_twins;
             "default unchanged" >:: test_default_unchanged ])
