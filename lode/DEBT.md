@@ -4499,15 +4499,12 @@ plan route lands. Close by adding the locked plan entry (or an explicit
 decision that planning stays off the locked surface) and re-pointing the
 GEN-9:2 cell.
 
-### DEBT-L94-R25-BARE-REDEEMER: no locked bare-bytes redeemer relation (open)
+### DEBT-L94-R25-BARE-REDEEMER: no locked bare-bytes redeemer relation (removed false)
 
-**OPEN (recorded lane 94 r25; GAPS row WO-K:8).** The locked schema reads
-redeemers Constr-typed only (`tx_redeemer_constr/1`,
-`redeemer_constr_tag/2`, `redeemer_field_bytes/3`); the older
-`tx_redeemer_message` bare-bytes gating (FC02) has no locked spelling.
-Close by landing a bare-redeemer relation on the locked schema and
-re-grounding the WO-K:8 cell (signer+message conjunctions, both leg
-orders).
+**REMOVED (recorded lane 94 r25; removed lane 94 r27 B4).** The WO-K:8
+premise was false: `redeemer_as_bytes/2` is the locked bare-bytes
+redeemer spelling. No relation needs landing; the K-04 leg-order cell
+runs on the locked FC02 port in both orders.
 
 ### DEBT-L94-R25-SMAP-ORIGIN: narrowing source-map attribution has no locked twin (open)
 

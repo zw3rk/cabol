@@ -42,8 +42,10 @@
 
 ## 2026-11-24 lane 94 r25 CardaLog older-route retirement (branch family/cardalog-count-20261114)
 
-Three shipped-user-facing capabilities have no locked-surface equivalent
-after the ADDENDUM 12(3)(5)(6)(7) retirement. Each retired source refuses
+Two shipped-user-facing capabilities have no locked-surface equivalent
+after the ADDENDUM 12(3)(5)(6)(7) retirement (a third, WO-K:8, was
+recorded in error and removed in lane 94 r27 B4: `redeemer_as_bytes/2`
+is the locked bare-bytes redeemer spelling). Each retired source refuses
 with located `CLOG-SURFACE-RETIRED` and no artifact; the pins live in-tree
 at the cited cells.
 
@@ -53,14 +55,13 @@ at the cited cells.
   artifact). General planning from a `.clog` policy is unavailable until
   a locked plan route lands. Pinned in
   `test/cardalog/test_gen9_cli_honesty.ml` (refusal + no-artifact cell).
-- **GAP (WO-K:8):** bare-bytes redeemer gating (`tx_redeemer_message`,
-  FC02) has no locked spelling (locked redeemer reads are Constr-typed:
-  `tx_redeemer_constr/1`, `redeemer_constr_tag/2`,
-  `redeemer_field_bytes/3`). Signer+message conjunctions and
-  leg-order-insensitivity are unavailable until a bare-redeemer relation
-  lands on the locked schema. Pinned in
-  `test/cardalog/test_cardalog_defect_r1.ml:351` (located
-  `CLOG-SURFACE-RETIRED` + no artifact).
+- **REMOVED (lane 94 r27 B4):** the WO-K:8 entry (bare-bytes redeemer
+  gating has no locked spelling) was recorded in error —
+  `redeemer_as_bytes/2` (`src/cardalog/lib/cardano_plutus_v3.clog`)
+  is the locked bare-bytes redeemer spelling, documented in
+  `examples/cardalog/README.md` and used by the shipped FC02 port.
+  Both leg orders verify on the locked port
+  (`test_k04_locked_route_accepts_reordered_fc02_legs`).
 - **GAP (B05:8 + B05:11):** narrowing-route source-map origin attribution
   has no locked-route twin. The cells pin only the located
   `CLOG-SURFACE-RETIRED` refusal on the public route; mapping behavior
