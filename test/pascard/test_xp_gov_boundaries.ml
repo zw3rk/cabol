@@ -552,14 +552,6 @@ let test_proposal_deposit_at_least _ =
                [ U.B key_bytes; pubkey_cred key_bytes; action_treasury_withdrawals ] ))
           ()))
 
-(* Lane 88 r26 (FAM-1 rule 4): the retired negative-deposit cell moves
-   to the locked surface — a negative bound is not a value operand, so
-   the program refuses at check time (PASC-EP-E008) and never evaluates. *)
-let test_proposal_deposit_negative_refuses _ =
-  assert_locked_refuses ~msg:"negative deposit bound"
-    ~code:"PASC-EP-E008"
-    (locked_proposal_deposit_at_least (-1))
-
 (* 7-8. Wrong-purpose gates and located diagnostics (retired).       *)
 (* ------------------------------------------------------------------ *)
 
@@ -725,6 +717,15 @@ let assert_locked_refuses ~msg ~code src =
     (List.exists
        (fun (d : Diag.t) -> String.equal d.Diag.code code)
        outcome.Cabol_backend.Compile.diagnostics)
+
+(* Lane 88 r26 (FAM-1 rule 4): the retired negative-deposit cell moves
+   to the locked surface — a negative bound is not a value operand, so
+   the program refuses at check time (PASC-EP-E008) and never evaluates.
+   (Placed after [assert_locked_refuses]: OCaml order matters.) *)
+let test_proposal_deposit_negative_refuses _ =
+  assert_locked_refuses ~msg:"negative deposit bound"
+    ~code:"PASC-EP-E008"
+    (locked_proposal_deposit_at_least (-1))
 
 let rec twin13_render_data = function
   | U.Constr (tag, fields) ->

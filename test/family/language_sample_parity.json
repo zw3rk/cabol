@@ -135,10 +135,11 @@
    "language_version": "0.1.0-rc1",
    "source_discovery": {
     "extension": ".pascard",
-    "recursive_count": 48,
-    "public_top_level_count": 7,
+    "recursive_count": 54,
+    "public_top_level_count": 13,
     "make_target": "examples-pascard",
     "human_sources": [
+     "examples/pascard/always_accept.pascard",
      "examples/pascard/canonical_claim_v2.pascard",
      "examples/pascard/canonical_recovery_vault.pascard",
      "examples/pascard/canonical_threshold_v2.pascard",
@@ -183,13 +184,18 @@
      "examples/pascard/legacy/wirth_case_of.pascard",
      "examples/pascard/legacy/wirth_minting_scalar.pascard",
      "examples/pascard/legacy/wirth_variant_portfolio.pascard",
+     "examples/pascard/purpose_certifying.pascard",
+     "examples/pascard/purpose_minting.pascard",
+     "examples/pascard/purpose_proposing.pascard",
+     "examples/pascard/purpose_rewarding.pascard",
+     "examples/pascard/purpose_voting.pascard",
      "examples/pascard/shared_paid_to.pascard",
      "examples/pascard/shared_signer.pascard",
      "examples/pascard/shared_signer_count.pascard",
      "examples/pascard/shared_valid_from.pascard"
     ],
     "supplemental_family_count": 12,
-    "total_language_source_count": 60,
+    "total_language_source_count": 66,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
      "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
