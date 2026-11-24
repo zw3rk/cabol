@@ -20,7 +20,7 @@
     - plutus-version → locked [PASC-EP-E010] ([test_b1_plutus_span_ignores_comment_text]).
     - builtin mismatch E2202 → covered by [test_datum_bound_wrong_field_type_located]
       (test/pascard/test_pascard.ml).
-    - FLAG/GAP (no locked spelling): reversed bounds, duplicate types,
+    - FLAG/GAP (no locked spelling): reversed bounds,
       singleton/arbitrary-precision/signed bound identity, fingerprint /
       Pretty round-trip, forward references, hyphenated type/field names,
       [constr]-named fields, teaching source-map site pins, residual-scanner
@@ -409,8 +409,8 @@ let unknown_field_source =
       "" ]
 
 (** Line 5 [type Deadline = 2..8;] — second name token cols 6..14. *)
-(* dup_file retired with the duplicate-type pin: the locked surface accepts
-   the duplicate declaration. *)
+(* dup_file retired with the duplicate-type pin: the locked surface refuses
+   a duplicate declaration with [PASC-EP-E013] (pinned below). *)
 let unk_file = "ox_e10_unk_b.pascard"
 
 let assert_primary ~msg ~filename ~line ~col_start ~col_end (d : Diag.t) =
@@ -452,6 +452,31 @@ let locked_unknown_field_source =
       "end.";
       "" ]
 
+(** Locked twin of the duplicate-type check: the second [D] declaration
+    refuses with [PASC-EP-E013] (product CLI: [9:3: error: [PASC-EP-E013]
+    duplicate type declaration 'D'], lane 88 r26). *)
+let locked_duplicate_type_source =
+  String.concat "\n"
+    [ "program Dup;";
+      "uses PlutusV3;";
+      "plutus v3;";
+      "params ctx: PlutusV3.ScriptContext;";
+      "type";
+      "  D = record";
+      "    x: Integer;";
+      "  end;";
+      "  D = record";
+      "    y: Integer;";
+      "  end;";
+      "var";
+      "  SpendScript: PlutusV3.SpendingScript;";
+      "begin";
+      "  SpendScript :=";
+      "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+      "  accept";
+      "end.";
+      "" ]
+
 let test_parse_meta_no_cross_contamination _ =
   (* Restored (Fable r9 BL-1, disarmed): the older route refuses again at
      the product route. The locked surface refuses duplicate type
@@ -460,6 +485,21 @@ let test_parse_meta_no_cross_contamination _ =
   assert_cli_retired ~label:"duplicate types older route"
     duplicate_deadline_source;
   assert_cli_retired ~label:"unknown field older route" unknown_field_source;
+  (* Locked duplicate-type twin (lane 88 r26): the retired "locked
+     accepts" comment was false — the locked surface refuses the second
+     declaration with [PASC-EP-E013]. *)
+  (match
+     List.filter
+       (fun d -> String.equal d.Diag.code "PASC-EP-E013")
+       (Pascard.check_source ~filename:unk_file locked_duplicate_type_source)
+   with
+  | [ d ] ->
+      assert_primary ~msg:"duplicate" ~filename:unk_file ~line:9
+        ~col_start:3 ~col_end:4 d
+  | hits ->
+      assert_failure
+        (Printf.sprintf "duplicate: expected exactly one E013, got %d"
+           (List.length hits)));
   let run_unk () =
     let diags =
       Pascard.check_source ~filename:unk_file locked_unknown_field_source

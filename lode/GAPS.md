@@ -2050,8 +2050,9 @@ diagnostics.
   retire (FAM-1), and every rewritten program carries a single section set.
   DONE (lane l88): the locked surface enforces a single section set and
   inclusive subranges; `set of` sources retire at the product route with
-  PASC-SURFACE-RETIRED, pinned in test_forward_set_decl.ml (bridge E004
-  kept, product pins retired, forward threshold is the locked FC03 port)
+  PASC-SURFACE-RETIRED, pinned in test_forward_set_decl.ml (bridge
+  deleted in the r22 dedicated deletion lane — no E004 kept anywhere;
+  product pins retired, forward threshold is the locked FC03 port)
   and test_named_not_set.ml; docs in USAGE.md, examples/pascard/README.md
   and docs/family-site/pascard.html describe only the locked form
   (commits f416c3665, 518f9f3e4, 73bee6f71). Remaining older-route sources

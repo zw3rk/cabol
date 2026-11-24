@@ -89,8 +89,9 @@ let assert_public_retires ~label source =
 let test_public_fc01_typed_artifact_identity _ =
   (* Lane 88 r22: the canonical FC01 source is not the locked surface,
      so the public route retires it with the single retirement
-     diagnostic and no artifact (the internal canonical route still
-     compiles it — the parity below is gone by design). *)
+     diagnostic and no artifact. The internal canonical route is deleted
+     (r22 dedicated deletion lane): nothing compiles that source — the
+     parity below is gone by design (lane 88 r26). *)
   assert_public_retires ~label:"FC01" E.fc01_source
 
 let test_public_fc01_same_artifact_differential _ =

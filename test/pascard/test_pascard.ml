@@ -5072,8 +5072,9 @@ let test_defect_r1_case_da_arm_intersection _ =
    non-locked, so each refuses at the product route with the single
    located 1:1 [PASC-SURFACE-RETIRED] diagnostic and no artifact. The
    retired per-occurrence diagnostics (PASC-P5-E001/E015/E021) went with
-   the retired route; the locked surface has no duplicate-decl spelling
-   (first-wins silently accepts — the forward shape). *)
+   the retired route; the locked surface spells a duplicate declaration
+   too and refuses it with [PASC-EP-E013] (pinned in
+   test_ox_e10_subranges.ml). *)
 let test_defect_r1_duplicate_sources_retire _ =
   let check_retires ~label src =
     let diags = Pascard.check_source src in
@@ -8073,8 +8074,9 @@ let test_pc_id06_canonical_diagnostics _ =
     ];
   (* Lane 88 r22: every non-locked source refuses at [check_source]
      with the single located retirement diagnostic — the older
-     PASC-E2502 ownership is gone with the older route (the locked
-     twin's first-wins acceptance is the forward shape). *)
+     PASC-E2502 ownership is gone with the older route. The locked
+     twin of a duplicate type name refuses with [PASC-EP-E013] (pinned
+     in test_ox_e10_subranges.ml), not first-wins. *)
   let diags = Pascard.check_source ~filename:dup_file duplicate_type_source in
   let errors =
     List.filter
