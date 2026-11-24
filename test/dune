@@ -424,6 +424,20 @@
  (action
   (run %{test})))
 
+; Lane 86 r26 (review r22 B4+B5): SHARED-PARAGRAPH STATE — return
+; continuation into loop exits (B4 cells), earlier-loop writes
+; surviving a following loop (B5a cells), over-budget THRU with P
+; pasted and S shared (B5b cells, one generated past the sharing
+; budget), and the structural no-unit net biting on a deliberately
+; broken build. Real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86_sizeerr_r26)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_sizeerr_r26)
+ (action
+  (run %{test})))
+
 ; M13: multi-use inlining must alpha-freshen spliced lambda binders.
 (test
  (name reg_M13_alpha_freshened_inline)
