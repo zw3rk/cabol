@@ -3011,6 +3011,204 @@ let test_diag_txid_strict_r27 _ =
          "  n: first[l] = \"" ^ r25_hex64 ^ "\";";
          "  require[\"t\"; n];" ])
 
+(* ADDENDUM 12 (8), lane 90 r30 (review r27 REVISE B1/B2): ONE semantic
+   txid analysis over the normalised form. The trigger is the abstract
+   value, not the spelling: a bound outref, a helper parameter or
+   result, or [first[constrFields[...]]] is the own txid, and a scalar
+   computed from the own txid against the mint-policy rows is a txid
+   comparison. Each affected spelling refuses located KARD-E2823 (or
+   decodes, for 64-hex) by construction. *)
+let r30_short = "abc123"
+
+let r30_bound_source lit =
+  r25_spending_source
+    [ "  ref: sp`txOutRef;";
+      "  o: field[ref; 0];";
+      "  n: o = \"" ^ lit ^ "\";";
+      "  require[\"t\"; n];" ]
+
+let r30_bound_in_source lit =
+  r25_spending_source
+    [ "  ref: sp`txOutRef;";
+      "  n: \"" ^ lit ^ "\" in [field[ref; 0]];";
+      "  require[\"t\"; n];" ]
+
+let r30_helper_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "h:{[r]";
+      "  field[r; 0]";
+      " };";
+      "p:{[ctx]";
+      "  sp: Spending $ ctx`scriptInfo;";
+      "  n: h[sp`txOutRef] = \"" ^ lit ^ "\";";
+      "  require[\"t\"; n];";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r30_helper_cmp_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "h:{[r;x]";
+      "  field[r; 0] = x";
+      " };";
+      "p:{[ctx]";
+      "  sp: Spending $ ctx`scriptInfo;";
+      "  n: h[sp`txOutRef; \"" ^ lit ^ "\"];";
+      "  require[\"t\"; n];";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let r30_constrfields_source lit =
+  r25_spending_source
+    [ "  n: first[constrFields[sp`txOutRef]] = \"" ^ lit ^ "\";";
+      "  require[\"t\"; n];" ]
+
+let r30_constrfields_bound_source lit =
+  r25_spending_source
+    [ "  c: sp`txOutRef;";
+      "  n: first[constrFields[c]] = \"" ^ lit ^ "\";";
+      "  require[\"t\"; n];" ]
+
+let r30_constrfields_in_source lit =
+  r25_spending_source
+    [ "  n: \"" ^ lit ^ "\" in [first[constrFields[sp`txOutRef]]];";
+      "  require[\"t\"; n];" ]
+
+let r30_constrfields_ne_source lit =
+  r25_spending_source
+    [ "  n: first[constrFields[sp`txOutRef]] <> \"" ^ lit ^ "\";";
+      "  require[\"t\"; n];" ]
+
+let r30_mint_scalar_source =
+  r25_spending_source
+    [ "  o: field[sp`txOutRef; 0];";
+      "  n: ctx`tx[`mint;`policy] = bytes[`slice(o;0;0)];";
+      "  require[\"t\"; (+/ int[n]) >= 1];" ]
+
+let r30_mint_scalar_left_source =
+  r25_spending_source
+    [ "  o: field[sp`txOutRef; 0];";
+      "  n: bytes[`slice(o;0;0)] = ctx`tx[`mint;`policy];";
+      "  require[\"t\"; (+/ int[n]) >= 1];" ]
+
+let r30_mint_concat_source =
+  r25_spending_source
+    [ "  o: field[sp`txOutRef; 0];";
+      "  n: ctx`tx[`mint;`policy] = bytes[`concat(o;\"\")];";
+      "  require[\"t\"; (+/ int[n]) >= 1];" ]
+
+let r30_cast_bound_source lit =
+  r25_spending_source
+    [ "  ref: sp`txOutRef;";
+      "  r: cast[PlutusV3.TxOutRef; ref];";
+      "  n: r`id = \"" ^ lit ^ "\";";
+      "  require[\"t\"; n];" ]
+
+let test_diag_txid_r30_semantic _ =
+  let short = "got 6 characters" in
+  (* B1: the own txid behind a bound outref, a helper parameter, or
+     [first[constrFields[...]]] is still a txid comparison: a short
+     literal refuses located KARD-E2823. *)
+  assert_txid_refusal_at ~label:"diag-txid-r30-bound" ~line:6 ~expect:short
+    (r30_bound_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-bound-in" ~line:5
+    ~expect:short (r30_bound_in_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-helper" ~line:7
+    ~expect:short (r30_helper_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-helper-cmp" ~line:3
+    ~expect:short (r30_helper_cmp_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-constrfields" ~line:4
+    ~expect:short (r30_constrfields_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-constrfields-bound" ~line:5
+    ~expect:short (r30_constrfields_bound_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-constrfields-in" ~line:4
+    ~expect:short (r30_constrfields_in_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-constrfields-ne" ~line:4
+    ~expect:short (r30_constrfields_ne_source r30_short);
+  assert_txid_refusal_at ~label:"diag-txid-r30-cast-bound" ~line:6
+    ~expect:short (r30_cast_bound_source r30_short);
+  (* B2: the element-wise arm triggers on a txid-derived scalar too:
+     a zero-width slice (or a concat) of the own txid against the mint
+     rows refuses located KARD-E2823 in both orders. *)
+  assert_txid_refusal_at ~label:"diag-txid-r30-mint-scalar" ~line:5
+    ~expect:"a compile-time-known value is not a transaction id"
+    r30_mint_scalar_source;
+  assert_txid_refusal_at ~label:"diag-txid-r30-mint-scalar-left" ~line:5
+    ~expect:"a compile-time-known value is not a transaction id"
+    r30_mint_scalar_left_source;
+  assert_txid_refusal_at ~label:"diag-txid-r30-mint-concat" ~line:5
+    ~expect:"a compile-time-known value is not a transaction id"
+    r30_mint_concat_source;
+  (* -O1 refuses the same way on the bound, helper, constrFields and
+     mint-scalar routes. *)
+  assert_txid_o1_refusal ~label:"diag-txid-r30-bound-o1" ~line:6
+    ~expect:short (r30_bound_source r30_short);
+  assert_txid_o1_refusal ~label:"diag-txid-r30-helper-o1" ~line:7
+    ~expect:short (r30_helper_source r30_short);
+  assert_txid_o1_refusal ~label:"diag-txid-r30-constrfields-o1" ~line:4
+    ~expect:short (r30_constrfields_source r30_short);
+  assert_txid_o1_refusal ~label:"diag-txid-r30-mint-scalar-o1" ~line:5
+    ~expect:"a compile-time-known value is not a transaction id"
+    r30_mint_scalar_source;
+  (* A 64-hex literal through the same spellings still decodes to the
+     same 32 bytes (one literal, one meaning): each compiles. *)
+  assert_check_positive_aux "txid-r30-bound-64"
+    (r30_bound_source r25_hex64);
+  assert_check_positive_aux "txid-r30-helper-64"
+    (r30_helper_source r25_hex64);
+  assert_check_positive_aux "txid-r30-constrfields-64"
+    (r30_constrfields_source r25_hex64);
+  assert_check_positive_aux "txid-r30-constrfields-bound-64"
+    (r30_constrfields_bound_source r25_hex64);
+  assert_check_positive_aux "txid-r30-cast-bound-64"
+    (r30_cast_bound_source r25_hex64)
+
+let test_eval_txid_r30_verdicts _ =
+  (* The new spellings read the live own txid: the teaching context
+     spends its own outref ("in_tx", 0), so the input-txid walk meets
+     every spelling of it. Both at default and -O1. *)
+  let check label src =
+    let arts =
+      artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src)
+    in
+    let arts_o1 = compile_o1 ~label src in
+    let ctx =
+      spending_ctx ~datum:None ~tag_override:None ~signatories:[]
+        ~lower_closed:true (Finite 2000) ()
+    in
+    assert_accept ~label:(label ^ "-spending") arts ctx;
+    assert_accept ~label:(label ^ "-spending-O1") arts_o1 ctx
+  in
+  check "eval-txid-r30-bound-vs-in"
+    (r25_spending_source
+       [ "  ref: sp`txOutRef;";
+         "  o: field[ref; 0];";
+         "  n: ctx`tx[`inputs;`txid] = o;";
+         "  require[\"t\"; (+/ int[n]) >= 1];";
+         "  1b" ]);
+  check "eval-txid-r30-helper-vs-in"
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "h:{[r]";
+         "  field[r; 0]";
+         " };";
+         "p:{[ctx]";
+         "  sp: Spending $ ctx`scriptInfo;";
+         "  n: ctx`tx[`inputs;`txid] = h[sp`txOutRef];";
+         "  require[\"t\"; (+/ int[n]) >= 1];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  check "eval-txid-r30-constrfields-vs-in"
+    (r25_spending_source
+       [ "  n: ctx`tx[`inputs;`txid] = first[constrFields[sp`txOutRef]];";
+         "  require[\"t\"; (+/ int[n]) >= 1];";
+         "  1b" ])
+
 let test_eval_txid_dollar_datum_verdicts _ =
   (* Lane 90 r27 (review r25 B3): the `$` cast over a datum or
      redeemer subject keeps the Just unwrap (BASE behaviour); only
@@ -5457,6 +5655,7 @@ let () =
              "txid-haystack-own" >:: test_diag_txid_haystack_own;
              "txid-cast-own" >:: test_diag_txid_cast_own;
              "txid-strict-r27" >:: test_diag_txid_strict_r27;
+             "txid-r30-semantic" >:: test_diag_txid_r30_semantic;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
@@ -5491,6 +5690,7 @@ let () =
              "mint-once-verdicts" >:: test_eval_mint_once_verdicts;
              "txid-in-routes-verdicts" >:: test_eval_txid_in_routes_verdicts;
              "txid-ownref-verdicts" >:: test_eval_txid_ownref_verdicts;
+             "txid-r30-verdicts" >:: test_eval_txid_r30_verdicts;
              "txid-cast-own-verdicts" >:: test_eval_txid_cast_own_verdicts;
              "txid-dollar-datum-verdicts"
              >:: test_eval_txid_dollar_datum_verdicts;

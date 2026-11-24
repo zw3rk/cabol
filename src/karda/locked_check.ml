@@ -168,34 +168,50 @@ let rec resolve_where_alias (env : cenv)
         | Some en -> resolve_where_alias env (n :: seen) en.cexpr)
   | _ -> e
 
-(** ADDENDUM 12 (8), lane 90 r27 (review r25 B1/B2): the txid
-    comparison as a strict allow-list by origin. A comparison or
-    membership is a txid comparison when either side — or any haystack
-    element — derives from a txid source through ANY operation or
-    binding ([expr_derives_from_txid]). In a txid comparison EVERY side
-    must be exactly (i) a 64-hex literal (decoded to 32 bytes, reached
-    directly or through bindings/helpers/[first]/list elements), or
-    (iii) a ledger read path ([is_ledger_read_path]: a ledger, datum or
-    redeemer cell reached only by bindings, field projections,
-    indexing, first/element selection and casts). There is no (ii):
-    no txid-typed constant or script-parameter spelling exists in
-    Karda today. ANY other value — a quoted literal of another width,
-    a 0x key, a computed value (concat, slice, sha256,
-    arithmetic-dependent widths) even with ledger leaves, a computed
-    form of the script's own txid — refuses located [KARD-E2823].
-    Values the checker cannot see (parameters with no definition-site
-    value) keep comparing bytewise, as before: the rule judges a
-    definition-site value, never a runtime one.
-    One mechanism serves every route: resolve each value reaching the
-    txid slot through the check env AND the checked prefixes (lane 90
-    r24 B1: the dispatch-arm chain below). Helper arguments evaluate
-    once into [$aN] cells and caller bindings ([SBind]) freshen to
-    unique [$bN] internals ([check_call], lane 90 r15 B2); every
-    internal is globally unique, so following the links denotes the
-    definition-site value at any helper nesting depth. A quoted literal
-    is exactly a use-site [TString] value resolving to terminal [LBytes]
-    ([EStr] is the only [TString]-typed [LBytes] producer; a [0x] key is
-    [TPubKeyHash] and keeps its bytes). *)
+(** ADDENDUM 12 (8), lane 90 r30 (review r27 B1/B2): the txid
+    comparison as ONE semantic analysis over the checker's
+    resolved/normalised form. Every comparison or membership in which
+    either side's abstract value includes [Txid] is a txid comparison;
+    the ADDENDUM 12(8) strict rule is then applied by ONE function
+    ([judge_txid_side]) whose default arm REFUSES located [KARD-E2823].
+    The abstract value lattice ([txabs]):
+    - [A_Known bytes]: a compile-time-known byte literal (the
+      definition-site type decides it: a quoted string decodes only as
+      64-hex, a 0x key is never a txid, any other width refuses).
+    - [A_Txid]: a pure txid-source read — the per-input spent-txid view
+      ([LInputsTxid]), or field 0 of the script's own TxOutRef however
+      it is spelled (positional [field], [cast]/[$], [first] over
+      [constrFields], through bindings, helper parameters and results,
+      dispatch-arm cells) — normalised before matching, so no spelling
+      hides it. A pure read IS ledger data and passes the gate; the
+      OTHER side's literal-ness is judged strictly.
+    - [A_Ledger]: a pure non-txid ledger/datum/redeemer read path
+      (bindings, field projections, indexing, first/element selection
+      and casts only). Passes the gate.
+    - [A_Computed txid_inside]: byte/integer computation over visible
+      parts (concat, slice, sha256, lengths, arithmetic, counts,
+      data-shape readers, nested comparisons) or a literal list that is
+      not a pure read. NEVER passes the gate: with [txid_inside] it is
+      a known value derived from the txid; without, it is still not an
+      allowed side. There is no txid-typed constant or script-parameter
+      spelling in Karda today.
+    - [A_Unknown]: a name the checker cannot see (no definition-site
+      value) — keep comparing bytewise, as before: the rule judges a
+      definition-site value, never a runtime one.
+    Transfer rules: projections ([LField]/[LNominalField]), [first],
+    [constrFields] and casts propagate their subject's value; every
+    other form folds its parts ([txid_inside] when any part hides the
+    txid). The normaliser ([norm_txid]) resolves EVERY nested name
+    through the check env AND the checked prefixes (lane 90 r24 B1:
+    the dispatch-arm chain below) before classification, so an alias
+    one step further out still triggers the gate. Helper arguments
+    evaluate once into [$aN] cells and caller bindings ([SBind])
+    freshen to unique [$bN] internals ([check_call], lane 90 r15 B2);
+    every internal is globally unique, so following the links denotes
+    the definition-site value at any helper nesting depth. A quoted
+    literal is exactly a use-site [TString] value resolving to terminal
+    [LBytes] ([EStr] is the only [TString]-typed [LBytes] producer; a
+    [0x] key is [TPubKeyHash] and keeps its bytes). *)
 
 (** Lane 90 r24 (review r23 B1): the dispatch-arm prefix chain. An
     [on[...]] arm checks against a fresh prefix, so resolving through
@@ -297,36 +313,36 @@ let is_spending_outref ~env ~(prefix : checked_stmt list ref)
       true
   | _ -> false
 
-(** Lane 90 r24: the single-leaf txid-source test. One expression IS
-    a transaction-id read: the per-row spent-input txid view, or the
-    script's own TxOutRef txid read — [field] of the Spending outref
-    cell (the TxId constructor), or [field] of that (the raw 32 bytes).
-    Lane 90 r25 (review r24 B4): any value whose origin is the own
-    TxOutRef id counts, however it is spelled — positional
-    [field[sp`txOutRef; 0]], [cast[PlutusV3.TxOutRef; sp`txOutRef]] then
-    [r`id], or [PlutusV3.TxOutRef $ sp`txOutRef] then [r`id] (lane 90
-    r25 N1: the [$] form lowers to the same cast). The [TxOutRef]
-    nominal declares [`id`idx] ([src/karda/lib/PlutusV3.karda]), so
-    field 0 of a [PlutusV3.TxOutRef] cast over the spending outref is
-    the txid; a user module's same-named type is a different spelling
-    and never matches. Lane 90 r27 (review r25 B2): this stays the
-    single-leaf test — [expr_derives_from_txid] above is the trigger
-    that finds such a leaf through ANY operation or binding. *)
-let is_txid_source ~env ~(prefix : checked_stmt list ref)
-    (e : lexpr) : bool =
-  match resolve_origin ~env ~prefix [] e with
-  | LInputsTxid -> true
-  | LField (LNominalField (cell, 0), 0)
-    when is_spending_script_cell ~env ~prefix cell ->
-      true
-  | LField (LField (LNominalField (cell, 0), 0), 0)
-    when is_spending_script_cell ~env ~prefix cell ->
-      true
-  | LNominalField (subj, 0) -> (
-      match resolve_origin ~env ~prefix [] subj with
-      | LCast c when String.equal c.cspelling "PlutusV3.TxOutRef" ->
-          is_spending_outref ~env ~prefix c.csubject
-      | _ -> false)
+(** Lane 90 r30 (review r27 B1/B2): the normalised txid-source
+    matchers. These run on NORMALISED terms ([norm_txid] below has
+    already resolved every nested name through the check env and the
+    checked prefixes), so a bound outref ([ref: sp`txOutRef]), a helper
+    parameter cell ([$aN]), or a dispatch-arm rebinding is already its
+    definition-site value before matching — no spelling hides the own
+    txid. One expression IS a transaction-id read: the per-row
+    spent-input txid view, or field 0 of the script's own TxOutRef —
+    positional [field[sp`txOutRef; 0]] (or [field] of that, the raw 32
+    bytes), [cast[PlutusV3.TxOutRef; sp`txOutRef]] then [r`id], or
+    [PlutusV3.TxOutRef $ sp`txOutRef] then [r`id] (lane 90 r25 N1: the
+    [$] form lowers to the same cast), or [first[constrFields[outref]]]
+    (field 0 of the outref Constr is the txid). The [TxOutRef] nominal
+    declares [`id`idx] ([src/karda/lib/PlutusV3.karda]), so field 0 of
+    a [PlutusV3.TxOutRef] cast over the spending outref is the txid; a
+    user module's same-named type is a different spelling and never
+    matches. *)
+let norm_is_spending_cell (cell : lexpr) : bool =
+  match cell with
+  | LCast c -> String.equal c.cspelling "PlutusV3.SpendingScript"
+  | _ -> false
+
+(** The normalised script's-own-output-reference data: the Spending
+    view's outref field, or a [PlutusV3.TxOutRef] checked cell over it
+    (the lane 90 r27 direct-cast form, or the [$]/[cast] desugar). *)
+let rec norm_is_outref_data (n : lexpr) : bool =
+  match n with
+  | LNominalField (cell, 0) -> norm_is_spending_cell cell
+  | LCast c when String.equal c.cspelling "PlutusV3.TxOutRef" ->
+      norm_is_outref_data c.csubject
   | _ -> false
 
 (** ADDENDUM 10 gate shared by both txid comparison shapes: a quoted
@@ -411,23 +427,47 @@ let byte_view_key : lexpr -> string = function
   | LSha256 _ -> "sha256"
   | _ -> "bytes"
 
-(** Lane 90 r27 (review r25 B2): the txid-comparison trigger uses
-    origin, not spelling. A side of a comparison — or a haystack
-    element of a membership — derives from a txid source when its
-    resolved tree contains a txid-source read ([is_txid_source]) in ANY
-    position: the input txid view, the own TxOutRef id in any spelling
-    (positional [field], [cast[...]], [$], [first[[o]]], [[first[l]]],
-    [concat(o;"")]), or a name, helper result or dispatch-arm cell
-    resolving to one — including inside byte computations and slice
-    bounds. The whole tree is walked through bindings (the check env
-    and the checked prefixes, lane 90 r24 B1), so an alias one step
-    further out still triggers the gate. *)
-let rec expr_derives_from_txid ~env ~(prefix : checked_stmt list ref)
-    (seen : string list) (e : lexpr) : bool =
-  let self = expr_derives_from_txid ~env ~prefix in
+(** Lane 90 r30 (review r27 B1/B2): the txid abstract value
+    lattice. The trigger and the gate share ONE analysis over the
+    normalised form — every comparison or membership in which either
+    side's abstract value includes [Txid] is a txid comparison, and the
+    strict rule below is applied by ONE function whose default arm
+    REFUSES. Transfer rules:
+    - projections ([LField]/[LNominalField]), [first], [constrFields]
+      and casts propagate their subject's value;
+    - every other form folds its parts ([A_Computed true] when any part
+      hides the txid, [A_Computed false] for clean computations);
+    - a literal byte list is a computation for gate purposes (its
+      elements are judged individually at membership), so it never
+      classifies as a pure read even when an element hides the txid. *)
+type txabs =
+  | A_Known of bytes  (** a compile-time-known byte literal *)
+  | A_Txid  (** a pure txid-source read (per-input view or own-txid read) *)
+  | A_Ledger  (** a pure non-txid ledger/datum/redeemer read path *)
+  | A_Computed of bool  (** computation; flag = hides a txid read *)
+  | A_Unknown  (** invisible to the checker: no definition-site value *)
+
+(** A comparison or membership side (or haystack element) makes the
+    whole comparison a txid comparison exactly when its abstract value
+    includes [Txid]: a pure read, or a computation hiding one. *)
+let txid_inside (v : txabs) : bool =
+  match v with A_Txid | A_Computed true -> true | _ -> false
+
+(** Lane 90 r30 (review r27 B1): normalise before classifying. EVERY
+    nested name resolves through the check env AND the checked prefixes
+    (lane 90 r24 B1: the dispatch-arm chain), so a bound outref, a
+    helper-parameter cell ([$aN]), a caller-rebinding internal ([$bN])
+    or a dispatch-arm field is already its definition-site value before
+    the matchers run. Terminates: every binder freshens to a unique
+    internal denoting its definition ([check_call], lane 90 r15 B2),
+    so definition-site values never cycle back through the name being
+    resolved; the [seen] guard closes the loop defensively. *)
+let rec norm_txid ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) (e : lexpr) : lexpr =
+  let self = norm_txid ~env ~prefix in
   match e with
   | LName n ->
-      if List.mem n seen then false
+      if List.mem n seen then e
       else (
         match env_find env n with
         | Some en -> self (n :: seen) en.cexpr
@@ -436,61 +476,99 @@ let rec expr_derives_from_txid ~env ~(prefix : checked_stmt list ref)
               find_cell_in_chain n (!prefix :: !outer_prefix_chain)
             with
             | Some (lx, _) -> self (n :: seen) lx
-            | None -> false))
-  | _ when is_txid_source ~env ~prefix e -> true
-  | LFirst s | LConstrFields s | LCount s | LDataKind s | LConstrTag s
-  | LByteLen s | LByteInt s | LSha256 s | LSumVec s | LAllVec s | LNot s
-  | LField (s, _) | LNominalField (s, _) ->
-      self seen s
-  | LCast c -> self seen c.csubject
-  | LBytesList (elems, _) -> List.exists (self seen) elems
-  | LAdd (a, b) | LMul (a, b) | LByteConcat (a, b) | LByteAt (a, b)
-  | LAnd (a, b) | LOr (a, b) | LEqBytes (a, b) | LNeBytes (a, b)
-  | LEqBool (a, b) | LNeBool (a, b) | LCmpInt (_, a, b) | LIn (a, b, _)
-  | LInVec (a, b, _) | LEqVec (a, b, _, _) | LAndVec (a, b)
-  | LWhere (a, b) ->
-      self seen a || self seen b
+            | None -> e))
+  | LField (s, i) -> LField (self seen s, i)
+  | LNominalField (s, i) -> LNominalField (self seen s, i)
+  | LFirst s -> LFirst (self seen s)
+  | LConstrFields s -> LConstrFields (self seen s)
+  | LCast c -> LCast { c with csubject = self seen c.csubject }
+  | LBytesList (elems, kind) ->
+      LBytesList (List.map (self seen) elems, kind)
+  | LIn (a, b, k) -> LIn (self seen a, self seen b, k)
+  | LInVec (a, b, k) -> LInVec (self seen a, self seen b, k)
+  | LEqVec (a, b, f, w) -> LEqVec (self seen a, self seen b, f, w)
+  | LAndVec (a, b) -> LAndVec (self seen a, self seen b)
+  | LWhere (a, b) -> LWhere (self seen a, self seen b)
+  | LAdd (a, b) -> LAdd (self seen a, self seen b)
+  | LMul (a, b) -> LMul (self seen a, self seen b)
+  | LAnd (a, b) -> LAnd (self seen a, self seen b)
+  | LOr (a, b) -> LOr (self seen a, self seen b)
+  | LEqBytes (a, b) -> LEqBytes (self seen a, self seen b)
+  | LNeBytes (a, b) -> LNeBytes (self seen a, self seen b)
+  | LEqBool (a, b) -> LEqBool (self seen a, self seen b)
+  | LNeBool (a, b) -> LNeBool (self seen a, self seen b)
+  | LCmpInt (op, a, b) -> LCmpInt (op, self seen a, self seen b)
+  | LByteConcat (a, b) -> LByteConcat (self seen a, self seen b)
+  | LByteAt (a, b) -> LByteAt (self seen a, self seen b)
   | LByteSlice (x, f, t) ->
-      self seen x || self seen f || self seen t
-  | _ -> false
+      LByteSlice (self seen x, self seen f, self seen t)
+  | LSha256 s -> LSha256 (self seen s)
+  | LSumVec s -> LSumVec (self seen s)
+  | LAllVec s -> LAllVec (self seen s)
+  | LNot s -> LNot (self seen s)
+  | LConstrTag s -> LConstrTag (self seen s)
+  | LCount s -> LCount (self seen s)
+  | LDataKind s -> LDataKind (self seen s)
+  | LByteLen s -> LByteLen (self seen s)
+  | LByteInt s -> LByteInt (self seen s)
+  | LMintAsset _ as leaf -> leaf
+  | LPaidTo k -> LPaidTo (self seen k)
+  | ( LBool _ | LInt _ | LBytes _ | LTxSignatories | LValidityFrom
+    | LValidityTo | LMintCountAt | LMintCount | LInputsTxid
+    | LInputsIndex | LMintPolicy | LMintQuantity ) as leaf ->
+      leaf
 
-(** Lane 90 r27 (review r25 B1): the ledger read path. A value reaching
-    a txid comparison passes the gate — beyond a 64-hex literal — only
-    when it is a ledger, datum or redeemer cell reached through bindings
-    ([LName]), field projections ([LField]/[LNominalField]), first or
-    element selection ([LFirst] over a ledger list) and casts ([LCast])
-    only. Byte computation ([LByteConcat], [LByteSlice], [LSha256],
-    lengths, arithmetic, counts, data-shape readers) is never a read
-    path, even when every leaf is ledger-read: a computed value with
-    ledger leaves (a concat with ledger bytes, a slice with ledger
-    bounds, a sha256 of ledger bytes) still refuses. A name with no
-    definition-site value (a parameter the checker cannot see) keeps
-    comparing bytewise, as before: the rule judges a definition-site
-    value, never a runtime one. *)
-let rec is_ledger_read_path ~env ~(prefix : checked_stmt list ref)
-    (seen : string list) ((e, _) : lexpr * ty) : bool =
-  let self = is_ledger_read_path ~env ~prefix in
-  match resolve_origin_typed ~env ~prefix seen (e, TUnknown) with
-  | LName _, _ -> true
-  | ( LInputsTxid | LInputsIndex | LMintPolicy | LMintQuantity
-    | LTxSignatories | LValidityFrom | LValidityTo | LMintCount
-    | LMintCountAt ),
-    _ ->
-      true
-  | LMintAsset _, _ | LPaidTo _, _ -> true
-  | (LField (s, _) | LNominalField (s, _) | LFirst s), _ ->
-      self seen (s, TUnknown)
-  | LConstrFields s, _ ->
-      (* The `$` datum/redeemer cast unwraps one `Just` layer as
-         [first (constrFields subject)] (lane 90 r27 B3): reading the
-         payload out of its Maybe wrapper is a decode step, not byte
-         computation, so the field-list read stays transparent exactly
-         like the projections above. *)
-      self seen (s, TUnknown)
-  | LCast c, _ -> self seen (c.csubject, TUnknown)
-  | _ -> false
+(** Lane 90 r30 (review r27 B1/B2): classify the NORMALISED form. The
+    own-txid leaves ([norm_is_own_txid_read]) and the per-input view
+    match first; projections and casts propagate; every other form
+    folds. A literal byte list folds too: as a whole it is never a pure
+    read (membership judges its elements one by one), so a list hiding
+    the txid triggers as a computation and refuses as a whole. *)
+let rec txabs_of_norm (n : lexpr) : txabs =
+  let self = txabs_of_norm in
+  let fold2 a b =
+    if txid_inside (self a) || txid_inside (self b) then A_Computed true
+    else A_Computed false
+  in
+  let fold1 a = if txid_inside (self a) then A_Computed true else A_Computed false in
+  match n with
+  | LInputsTxid -> A_Txid
+  | LField (s, 0) when norm_is_outref_data s -> A_Txid
+  | LNominalField (s, 0) when norm_is_outref_data s -> A_Txid
+  | LFirst (LConstrFields s) when norm_is_outref_data s -> A_Txid
+  | LBytes b -> A_Known b
+  | LName _ -> A_Unknown
+  | LTxSignatories | LValidityFrom | LValidityTo | LMintCountAt
+  | LMintCount | LInputsIndex | LMintPolicy | LMintQuantity ->
+      A_Ledger
+  | LField (s, _) | LNominalField (s, _) | LFirst s | LConstrFields s ->
+      self s
+  | LCast c -> self c.csubject
+  | LBytesList (elems, _) ->
+      if List.exists (fun e -> txid_inside (self e)) elems then
+        A_Computed true
+      else A_Computed false
+  | LIn (a, b, _) | LInVec (a, b, _) | LEqVec (a, b, _, _)
+  | LAndVec (a, b) | LWhere (a, b) | LAdd (a, b) | LMul (a, b)
+  | LAnd (a, b) | LOr (a, b) | LEqBytes (a, b) | LNeBytes (a, b)
+  | LEqBool (a, b) | LNeBool (a, b) | LCmpInt (_, a, b)
+  | LByteConcat (a, b) | LByteAt (a, b) ->
+      fold2 a b
+  | LByteSlice (x, f, t) ->
+      if txid_inside (self x) || txid_inside (self f)
+         || txid_inside (self t) then A_Computed true
+      else A_Computed false
+  | LSha256 s | LSumVec s | LAllVec s | LNot s | LConstrTag s | LCount s
+  | LDataKind s | LByteLen s | LByteInt s | LPaidTo s ->
+      fold1 s
+  | LBool _ | LInt _ | LMintAsset _ -> A_Computed false
 
-(** Lane 90 r27 (review r25 B1/B2/B4): the txid comparison's closed
+(** The abstract value of a CHECKED expression: normalise, then
+    classify. *)
+let txabs_of ~env ~(prefix : checked_stmt list ref) (e : lexpr) : txabs =
+  txabs_of_norm (norm_txid ~env ~prefix [] e)
+
+(** Lane 90 r30 (review r27 B1/B2/B4): the txid comparison's closed
     rule, shared by every diagnostic below. A txid comparison takes a
     64-hex literal (32 bytes) or a value read from the ledger — a
     ledger, datum or redeemer cell reached only by bindings, field
@@ -505,38 +583,38 @@ let txid_slot_rule =
    script-parameter spelling); computed bytes (concat, slice, sha256, \
    arithmetic-dependent widths) are not allowed"
 
-(** Lane 90 r27 (review r25 B1): gate one value reaching a txid
-    comparison as a strict allow-list. Returns the term to lower: the
-    decoded bytes for a 64-hex literal — directly, or as the head of
-    [first] over a literal list — otherwise the ORIGINAL term when the
-    value is a ledger read path ([is_ledger_read_path]). Any other
-    value refuses located [KARD-E2823]: a computed value (concat,
-    slice, sha256, arithmetic-dependent widths) refuses even when
-    every leaf is read from the ledger, and so does a computed form of
-    the script's own txid. Callers substitute the result only when the
-    gate changes it (lane 90 r24 B2). *)
-let rec gate_txid_candidate ~env ~(prefix : checked_stmt list ref) ~span
+(** Lane 90 r30 (review r27 B1/B2): the ONE judge for every value
+    reaching a txid comparison. Returns the term to lower: the decoded
+    bytes for a 64-hex literal — directly, or as the head of [first]
+    over a literal list — otherwise the ORIGINAL term when the abstract
+    value is a pure txid read ([A_Txid]: ledger data, judged strictly
+    on the other side), a pure ledger read ([A_Ledger]), or invisible
+    ([A_Unknown]: bytewise, as before). The default arm REFUSES located
+    [KARD-E2823]: a computed value (concat, slice, sha256,
+    arithmetic-dependent widths) refuses even when every leaf is read
+    from the ledger, and so does any other known non-txid value.
+    Callers substitute the result only when the judge changes it (lane
+    90 r24 B2). *)
+let rec judge_txid_side ~env ~(prefix : checked_stmt list ref) ~span
     ((e, ty) : lexpr * ty) : lexpr =
-  let gate_resolved resolved =
-    if is_ledger_read_path ~env ~prefix [] (resolved, TUnknown) then e
-    else
-      match resolved with
-      | LByteConcat _ | LByteSlice _ | LSha256 _ as view -> (
-          match known_byte_len ~env ~prefix [] (view, TBytes) with
-          | Some n ->
-              refuse code_cmp_types span
-                (Printf.sprintf
-                   "a compile-time-known bytes[`%s] result (%d bytes) is \
-                    not a transaction id: %s" (byte_view_key view) n
-                   txid_slot_rule)
-          | None ->
-              refuse code_cmp_types span
-                ("a compile-time-known value is not a transaction id: "
-                ^ txid_slot_rule))
-      | _ ->
-          refuse code_cmp_types span
-            ("a compile-time-known value is not a transaction id: "
-            ^ txid_slot_rule)
+  let refuse_computed (resolved : lexpr) =
+    match resolved with
+    | LByteConcat _ | LByteSlice _ | LSha256 _ as view -> (
+        match known_byte_len ~env ~prefix [] (view, TBytes) with
+        | Some n ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "a compile-time-known bytes[`%s] result (%d bytes) is \
+                  not a transaction id: %s" (byte_view_key view) n
+                 txid_slot_rule)
+        | None ->
+            refuse code_cmp_types span
+              ("a compile-time-known value is not a transaction id: "
+              ^ txid_slot_rule))
+    | _ ->
+        refuse code_cmp_types span
+          ("a compile-time-known value is not a transaction id: "
+          ^ txid_slot_rule)
   in
   match resolve_origin_typed ~env ~prefix [] (e, ty) with
   | LBytes raw, TString -> refuse_or_decode_txid ~span raw
@@ -553,7 +631,7 @@ let rec gate_txid_candidate ~env ~(prefix : checked_stmt list ref) ~span
          its head element — a 64-hex head decodes to the same 32 bytes
          as the direct form (one literal, one meaning), a key head
          refuses as a key, any other known head refuses. A non-literal
-         list takes the ledger-read-path test below. *)
+         list is judged by its abstract value below. *)
       match resolve_origin ~env ~prefix [] subj with
       | LBytesList (head :: _, kind) -> (
           let assumed =
@@ -561,12 +639,16 @@ let rec gate_txid_candidate ~env ~(prefix : checked_stmt list ref) ~span
             | BEHash28 -> TPubKeyHash
             | BEPlain | BERow -> TString
           in
-          let g =
-            gate_txid_candidate ~env ~prefix ~span (head, assumed)
-          in
+          let g = judge_txid_side ~env ~prefix ~span (head, assumed) in
           if g == head then e else g)
-      | _ -> gate_resolved (LFirst subj))
-  | resolved, _ -> gate_resolved resolved
+      | _ -> (
+          match txabs_of ~env ~prefix e with
+          | A_Txid | A_Ledger | A_Unknown -> e
+          | A_Known _ | A_Computed _ -> refuse_computed e))
+  | resolved, _ -> (
+      match txabs_of ~env ~prefix e with
+      | A_Txid | A_Ledger | A_Unknown -> e
+      | A_Known _ | A_Computed _ -> refuse_computed resolved)
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
@@ -1042,19 +1124,19 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               element-wise with `=`"
        | _ -> ());
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
-      (* ADDENDUM 12 (8), lane 90 r27 (review r25 B1/B2): the txid
+      (* ADDENDUM 12 (8), lane 90 r30 (review r27 B1/B2): the txid
          comparison as membership needle or haystack. The comparison
-         is a txid comparison when either side — or any haystack
-         element — derives from a txid source through ANY operation or
-         binding ([expr_derives_from_txid]: the input txid view, the
-         own TxOutRef id in any spelling, a name/helper/dispatch cell
-         resolving to one, even inside byte computations). Then EACH
-         side is gated: the needle, and every haystack element (or the
-         haystack itself when it is not a list); any other value
+         is a txid comparison when either side's abstract value — or
+         any haystack element's — includes [Txid] ([txid_inside] over
+         the normalised form: the input txid view, the own TxOutRef id
+         in any spelling, a name/helper/dispatch cell resolving to
+         one, even inside byte computations). Then EACH side is judged
+         by the ONE judge: the needle, and every haystack element (or
+         the haystack itself when it is not a list); any other value
          refuses located KARD-E2823, and a 64-hex literal decodes to 32
          bytes exactly as the direct form does. The span is the
          membership operator, as in the direct route. Lane 90 r24 B2:
-         the original haystack (or needle) term is kept when the gate
+         the original haystack (or needle) term is kept when the judge
          changes nothing, so programs untouched by the rule lower
          exactly as before. *)
       let gate_haystack_elems elems kind =
@@ -1068,7 +1150,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           List.map
             (fun e ->
               let g =
-                gate_txid_candidate ~env ~prefix ~span (e, assumed)
+                judge_txid_side ~env ~prefix ~span (e, assumed)
               in
               if g != e then changed := true;
               g)
@@ -1076,7 +1158,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         in
         (gated, kind, !changed)
       in
-      let derives e = expr_derives_from_txid ~env ~prefix [] e in
+      let txid_side e = txid_inside (txabs_of ~env ~prefix e) in
       let haystack_elems =
         match resolve_origin ~env ~prefix [] re with
         | LBytesList (elems, kind) -> Some (elems, kind)
@@ -1084,13 +1166,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       in
       let haystack_derives =
         match haystack_elems with
-        | Some (elems, _) -> List.exists derives elems
+        | Some (elems, _) -> List.exists txid_side elems
         | None -> false
       in
       let (le, re) =
-        if derives le || derives re || haystack_derives then
+        if txid_side le || txid_side re || haystack_derives then
           let needle' =
-            gate_txid_candidate ~env ~prefix ~span (le, lty)
+            judge_txid_side ~env ~prefix ~span (le, lty)
           in
           match haystack_elems with
           | Some (elems, kind) ->
@@ -1102,7 +1184,7 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               in
               (needle', re')
           | None ->
-              (needle', gate_txid_candidate ~env ~prefix ~span (re, rty))
+              (needle', judge_txid_side ~env ~prefix ~span (re, rty))
         else (le, re)
       in
       (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
@@ -1171,32 +1253,42 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          policies) and integers (input indexes, mint quantities); any
          other row pairing refuses here, before the like-units rule, so
          row lists never meet ordering comparisons or foreign widths. *)
-      (* ADDENDUM 12 (8), lane 90 r27 (review r25 B1/B2): the
-         txid slot is a strict allow-list by origin. A scalar against a
-         row list deriving from a txid source through ANY operation or
-         binding (resolved through names, at any helper nesting depth
-         and inside dispatch arms) must itself be a 64-hex literal or a
-         ledger read path: a 64-hex literal decodes to 32 bytes, a
-         ledger/datum/redeemer read passes through, and any other value
-         — including computed bytes with ledger leaves — refuses
-         located KARD-E2823. Values the checker cannot see keep
-         comparing as before. Hoisted out of the arms: both orders
-         share one gate. *)
+      (* ADDENDUM 12 (8), lane 90 r30 (review r27 B1/B2): the
+         txid slot is a strict allow-list by abstract value. A row
+         triggers when EITHER the row list or the scalar includes
+         [Txid] — a scalar computed from the own txid against the mint
+         policy rows is a txid comparison even though the list is
+         clean. When it fires, the scalar is judged by the ONE judge
+         (a 64-hex literal decodes to 32 bytes, a ledger/datum/redeemer
+         read passes through, any other value refuses located
+         KARD-E2823), and the row list must itself be a ledger read —
+         a computed row list is not a walk. Values the checker cannot
+         see keep comparing as before. Hoisted out of the arms: both
+         orders share one gate. *)
       let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
-        if expr_derives_from_txid ~env ~prefix [] list_e then
-          gate_txid_candidate ~env ~prefix ~span (scalar_e, scalar_ty)
-        else scalar_e
+        let list_abs = txabs_of ~env ~prefix list_e
+        and scalar_abs = txabs_of ~env ~prefix scalar_e in
+        if txid_inside list_abs || txid_inside scalar_abs then begin
+          (match list_abs with
+          | A_Ledger | A_Txid | A_Unknown -> ()
+          | A_Known _ | A_Computed _ ->
+              refuse code_cmp_types span
+                ("the row list of an element-wise txid comparison is not \
+                  a value read from the ledger: " ^ txid_slot_rule));
+          judge_txid_side ~env ~prefix ~span (scalar_e, scalar_ty)
+        end else scalar_e
       in
       let elem_eq =
         match op, lty, rty with
         | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash) ->
-            (* ADDENDUM 12 (8): the txid slot is an allow-list by origin
-               — a scalar against a txid source must resolve to a 64-hex
-               literal, a txid-typed constant/parameter, or a ledger
-               read; any other compile-time-known byte value refuses.
-               Lane 90 r10 F-A: a bare name denoting a where nest resolves
-               to the nest (the emitter materializes no where binding, so
-               the A2b inline path is the only sound lowering). *)
+            (* ADDENDUM 12 (8), lane 90 r30: the scalar is judged by the
+               ONE judge when either side includes [Txid]
+               ([decode_txid_scalar] above — the row list must be a
+               ledger read, the scalar a 64-hex literal or a ledger
+               read). Lane 90 r10 F-A: a bare name denoting a where
+               nest resolves to the nest (the emitter materializes no
+               where binding, so the A2b inline path is the only sound
+               lowering). *)
             let list_e = resolve_where_alias env [] le in
             let scalar_e = resolve_where_alias env [] re in
             let scalar_e' =
@@ -1301,19 +1393,19 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                    refuses the equality instead of guessing a shape at \
                    runtime (KRD-09: like units only)"
             (* A quoted string reads as bytes outside the key slots —
-               except at the txid slot (ADDENDUM 12 (8), lane 90 r27,
-               review r25 B1/B2): when either side derives from a txid
-               source through ANY operation or binding, EACH side is
-               gated — a 64-hex literal or a ledger read path passes,
-               anything else (including a computed form of the script's
-               own txid) refuses located KARD-E2823. *)
+               except at the txid slot (ADDENDUM 12 (8), lane 90 r30,
+               review r27 B1/B2): when either side's abstract value
+               includes [Txid], EACH side is judged by the ONE judge —
+               a 64-hex literal or a pure read passes, anything else
+               (including a computed form of the script's own txid)
+               refuses located KARD-E2823. *)
             | (TBytes | TString | TUnknown), (TBytes | TString | TUnknown) ->
                 let (le, re) =
-                  if expr_derives_from_txid ~env ~prefix [] le
-                     || expr_derives_from_txid ~env ~prefix [] re
+                  if txid_inside (txabs_of ~env ~prefix le)
+                     || txid_inside (txabs_of ~env ~prefix re)
                   then
-                    ( gate_txid_candidate ~env ~prefix ~span (le, lty),
-                      gate_txid_candidate ~env ~prefix ~span (re, rty) )
+                    ( judge_txid_side ~env ~prefix ~span (le, lty),
+                      judge_txid_side ~env ~prefix ~span (re, rty) )
                   else (le, re)
                 in
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
@@ -1322,18 +1414,20 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                bytewise equality, and so does key-to-computed-bytes: only
                a quoted string in a key slot refuses — except at the
                txid slot, where a key literal is a known non-txid byte
-               value and refuses like any other (ADDENDUM 12 (8)). *)
+               value and refuses like any other (ADDENDUM 12 (8), lane
+               90 r30: either side including [Txid] triggers the ONE
+               judge). *)
             | (TPubKeyHash, TPubKeyHash)
             | (TPubKeyHash, TUnknown)
             | (TUnknown, TPubKeyHash)
             | (TPubKeyHash, TBytes)
             | (TBytes, TPubKeyHash) ->
                 let (le, re) =
-                  if expr_derives_from_txid ~env ~prefix [] le
-                     || expr_derives_from_txid ~env ~prefix [] re
+                  if txid_inside (txabs_of ~env ~prefix le)
+                     || txid_inside (txabs_of ~env ~prefix re)
                   then
-                    ( gate_txid_candidate ~env ~prefix ~span (le, lty),
-                      gate_txid_candidate ~env ~prefix ~span (re, rty) )
+                    ( judge_txid_side ~env ~prefix ~span (le, lty),
+                      judge_txid_side ~env ~prefix ~span (re, rty) )
                   else (le, re)
                 in
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
