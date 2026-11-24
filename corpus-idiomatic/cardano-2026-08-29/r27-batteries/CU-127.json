@@ -56,5 +56,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "PARTIAL subset: CancelOrder arm + dispatch only; FullMatch arm fail-closed (no matches accepted); datum ABI narrowed to the consumed creator field (buy currency/token/amount dropped); see unit header + LIMITATIONS.md pascard section",
- "reason": "CancelOrder arm exact; fail-closed narrowings disclosed; no fail-open arm"
+ "reason": "CancelOrder arm exact; fail-closed narrowings disclosed; no fail-open arm",
+ "superseded_by": "r31-batteries/CU-127.json (lane 88 r31 review-r30 B1: the flat-[creator]-ABI retired artifact rejected every nested source-shaped datum; RECORDED-GAP refusal battery with the honest DatumHasNestedOrder guard)"
 }
