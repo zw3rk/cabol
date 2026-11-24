@@ -11,6 +11,17 @@
 / lane: w1-cu-164-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): vesting schedule satisfied  -- the linear-schedule and payout legs (143-153, 211-238),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-164-plinth-plutarch-comparison-vesting-spend.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r31 battery CU-164-plinth-plutarch-comparison-vesting-spend.prefail
+/ (gap proof vs the pre-gap form) and CU-164-plinth-plutarch-comparison-vesting-spend.json (refusal,
+/ CLAIM-VERIFIED).
+
 / Plinth-Plutarch comparison vesting, spending side (the Plutarch
 / mkVestingValidator), translated onto the locked Karda surface. One
 / vesting UTxO carries the schedule in its datum: a beneficiary
@@ -113,7 +124,9 @@ vestingLogic:{[tx;datum]
   / unspellable on this surface; tx and datum carry the combinator's
   / checked types. Fail closed: a 0b result rejects every spend of
   / the vesting UTxO.
-  0b
+  require["recorded gap: vesting schedule satisfied (linear equation 211-220, ADA scans 46-99, continuation 223-238) (inexpressible operand)";
+    VestingScheduleSatisfied[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

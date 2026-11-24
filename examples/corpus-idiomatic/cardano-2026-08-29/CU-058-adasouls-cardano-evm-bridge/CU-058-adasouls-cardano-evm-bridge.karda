@@ -11,6 +11,17 @@
 / lane: w7-cu-0058-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): redeemer echo matches datum owner  -- the provided_owner_hash == owner conjunct (bridge.ak:20),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-058-adasouls-cardano-evm-bridge.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r31 battery CU-058-adasouls-cardano-evm-bridge.prefail
+/ (gap proof vs the pre-gap form) and CU-058-adasouls-cardano-evm-bridge.json (refusal,
+/ CLAIM-VERIFIED).
+
 / AdaSouls Cardano-EVM bridge (validators/bridge.ak, validator
 / bridge, spend purpose), translated onto the locked Karda surface.
 / The validator is the Cardano-side owner gate for a bridged UTxO:
@@ -88,6 +99,8 @@ bridgeLogic:{[tx;datum]
   / Conjunct 2 (bridge.ak:17, 28-30): must_be_signed_by -- the owner
   / signs.
   require["unauthorized";(datum`owner) in tx`signatories];
+  require["recorded gap: redeemer echo matches datum owner (bridge.ak:20) (inexpressible operand)";
+    RedeemerEchoMatchesOwner[tx;datum]];
   1b
  };
 

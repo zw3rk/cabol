@@ -75,3 +75,13 @@ Lane uncertainties for the reviewer: TokenTransferDatumV1 is referenced per the 
 - accepted-pending-route (A6): locked forms fail today's check route (HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE); no check route was run by this lane.
 
 Lane uncertainties for the reviewer: The None-arm fail-closed posture is a CLG-17 judgment call: the arm's body is a bare accept and its guard inexpressible; I took rung (b) because an unguarded clause would also accept asset-present spends the source's signature and anti-batching conjuncts forbid. A reviewer could instead read CLG-17(c) (documented fail-open, the CU-084 case) as covering a bare accept conditional on an inexpressible guard; the alternative and my rejection reason are recorded in the artifact header. token_receiver/1 is clauseless: as authored the entry rejects every context until deployment facts extend it (CU-019 precedent) - flagged so it is not misread as designed reject-all (the CU-033 form). Checks run this session: shasum -a 256 on the source (exact match) and textual self-checks; no check route or build was run (lanes never run builds; locked forms are accepted-pending-route per A6). Sibling-lane artifacts (.abas/.karda/.pascard) sat in the unit dir; untouched.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Target-branch value-inspection legs behind the receiver gate: value battery CU-035-cardano-foundation-template-token-transf.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `TokenTransferOutputsClean` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-035-cardano-foundation-template-token-transf.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

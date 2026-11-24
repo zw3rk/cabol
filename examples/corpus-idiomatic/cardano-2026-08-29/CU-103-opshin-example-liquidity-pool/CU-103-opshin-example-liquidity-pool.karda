@@ -11,6 +11,17 @@
 / lane: w4-cu-0103-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): liquidity-pool transition valid  -- the four PoolAction arm obligations (348-595),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-103-opshin-example-liquidity-pool.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r31 battery CU-103-opshin-example-liquidity-pool.prefail
+/ (gap proof vs the pre-gap form) and CU-103-opshin-example-liquidity-pool.json (refusal,
+/ CLAIM-VERIFIED).
+
 / OpShin example AMM liquidity pool (examples/smart_contracts/
 / liquidity_pool.py), translated onto the locked Karda surface. One
 / pool UTxO carries the PoolState datum (182-187): immutable params
@@ -163,7 +174,9 @@ poolLogic:{[tx;datum]
   / locked contract (recorded gaps); a surrogate condition would
   / state a rule the source does not make, so the policy states
   / none.
-  0b
+  require["recorded gap: liquidity-pool transition valid (arm obligations 348-595) (inexpressible operand)";
+    LiquidityPoolTransitionValid[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

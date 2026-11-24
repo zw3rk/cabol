@@ -91,3 +91,13 @@ Lane uncertainties for the reviewer: Posture judgment call: fail-closed (CU-040-
 - Net acceptance relation (PAS-19): neither weaker nor stronger than the source - reveal branches accept strictly more (state-blindness + dropped guards); Lose/Timeout accept more on their PlayerOneRevealed legs but reject the source-accepting mirrored PlayerTwoRevealed legs.
 
 Lane uncertainties for the reviewer: Leg choice: with the state discriminator inexpressible, Lose/Timeout render the PlayerOneRevealed legs (first revealed state in source order, the legs the source's comments narrate); a reviewer could prefer the common-core-only rendering (Timeout: fence only; Lose: bare accept per CU-006 Start/Bid precedent) or the maximal fail-closed both-secrets conjunction (unsatisfiable - dead branch); the choice is disclosed in the header. Context.Redeemer.Sha256 on a two-payload redeemer (Lose carries preimage+winnerOutputIdx) is unexercised evidence - FC06 is single-payload. The StartsAfter mapping is grounded on the corpus Scalus checkout ea3f939bdc3b, which postdates the template's 0.18.2 pin (build.sbt:6) - same version caveat as CU-022. Parse gate NOT run (ask forbids parsers/compilers; controller verifies); shell 1 is the parse-expected route-register form. reviewer left 'queued'; I never self-accept.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Commit-reveal lottery transitions with hash and ledger-traversal legs: value battery CU-024-cardano-foundation-template-lottery-scal.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `LotteryRevealTransitionValid` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-024-cardano-foundation-template-lottery-scal.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

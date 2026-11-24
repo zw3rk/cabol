@@ -102,3 +102,13 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Redeemer echo conjunct behind the owner gate: value battery CU-058-adasouls-cardano-evm-bridge.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `RedeemerEchoMatchesOwner` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-058-adasouls-cardano-evm-bridge.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

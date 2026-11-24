@@ -11,6 +11,17 @@
 / lane: w6-cu-176-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): marlowe step advances the contract  -- the applied-contract step legs (yaml:41-191),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-176-marlowe-example-cfd-with-oracle.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r31 battery CU-176-marlowe-example-cfd-with-oracle.prefail
+/ (gap proof vs the pre-gap form) and CU-176-marlowe-example-cfd-with-oracle.json (refusal,
+/ CLAIM-VERIFIED).
+
 / Marlowe example contract for differences with oracle (marlowe-cli
 / inline role-based test scenario, testName "Contract for Differences
 / with Oracle", yaml:1), translated onto the locked Karda surface. The
@@ -241,7 +252,9 @@ contractForDifferenceWithOracleLogic:{[tx;datum]
   / name/owner equality, role-token presence, and the interpreter's
   / let, Cond, observation, payout and re-lock machinery are all
   / outside the sanctioned surface - fail closed.
-  0b
+  require["recorded gap: marlowe step advances the contract (yaml:41-191 applied semantics) (inexpressible operand)";
+    MarloweStepAdvancesContract[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

@@ -11,6 +11,17 @@
 / lane: w2-cu-139-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): escrow redeem terms hold  -- the Redeem arm legs (112-118),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-139-plutus-apps-use-case-simple-escrow.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r31 battery CU-139-plutus-apps-use-case-simple-escrow.prefail
+/ (gap proof vs the pre-gap form) and CU-139-plutus-apps-use-case-simple-escrow.json (refusal,
+/ CLAIM-VERIFIED).
+
 / plutus-apps use-case simple escrow (SimpleEscrow.hs, "This simple
 / escrow contract facilitiates and exchange of currencies", :17),
 / spending side. The file's only on-chain subject is the spending
@@ -128,6 +139,8 @@ escrowLogic:{[tx;datum]
   / `expecting` ("escrow-not-paid") are an upper-bound validity
   / projection and an output/value traversal outside the locked
   / contract (KRD-15(5),(6)); recorded gaps, no surrogate.
+  require["recorded gap: escrow redeem terms hold (notLapsed deadline fence plus valuePaidTo payee >= expecting, 112-118) (inexpressible operand)";
+    EscrowRedeemTermsPaid[tx;datum]];
   1b
  };
 

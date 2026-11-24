@@ -64,3 +64,13 @@ Lane uncertainties for the reviewer: Reviewer field is `queued` per KRD-19(1) â€
 - Single artifact file only per lane law: no SOURCE.md/LIMITATIONS.md written; all disclosures carried in the % header per W6 sibling convention
 
 Lane uncertainties for the reviewer: This appears to be the unit's first artifact: no CU-176 sibling-language files existed to cross-check per-unit consistency (git status and examples/ listing show only CU-169..175); the controller reconciles the unit across its five lanes. Route status is accepted-pending-route per A6 (locked surface rejected by today's dune check route, HARNESS 2026-09-22 baseline); per the work order I ran no builds/parsers/compilers - only the ask-named shasum -a 256 check (passed, matches b9d709dd...ce956) plus static text checks. The source yaml pins no validity-interval edge semantics; the residual start-vs-end fence-edge class is disclosed in the header, not silently resolved. Sibling CU-171 cites Semantics.hs:601-603 for the non-positive-pay arm; my own grep at the pinned commit pins the guard at :601 and ReduceNonPositivePay at :603 - same reading, my citations are grep-verified.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Applied-contract step legs over opaque Marlowe records: value battery CU-176-marlowe-example-cfd-with-oracle.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `MarloweStepAdvancesContract` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-176-marlowe-example-cfd-with-oracle.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.
