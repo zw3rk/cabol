@@ -677,3 +677,35 @@ Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
   (`sweep-final.jsonl`). Gap census at close: 8,472 bullets
   (`census-final.json`); it rose from 7,882 at stage 0 because the lanes
   appended census and posture records to the unit notes.
+
+## Lane 99 r24 — AdaBasic ADDENDUM 13(3) corpus ledger (2026-11-24)
+
+Value-battery classification of all 155 AdaBasic corpus units (claims are
+value evidence only; exit 0 is not faithful). Machine-readable ledger:
+`corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl` (one row per
+unit: unit, original, class, rows tested, accepts/rejects matched, disclosure
+pointer); per-unit batteries, logs and refusal/fix proof logs under the
+controller scratch `T/l99-adabasic/r24/b01-b15/` (lane-99 worktree commits
+`11dd44f0e`, `a31065bf4`, `56498bd08`, `fb4f5b8d3`).
+
+- **Tallies (AdaBasic): 3 FAITHFUL / 18 PARTIAL / 134 RECORDED-GAP.**
+- FAITHFUL (value battery gives the original's verdict on every row, accept
+  and reject, default and -O1, approved pluc; spot-verified with fresh rows):
+  CU-033 storage (source accepts nothing, 0/0 + 3/3), CU-112 opshin vesting
+  (3/3 + 6/6), CU-136 crowdfunding (4/4 + 6/6).
+- PARTIAL (matches on a stated subset, every difference disclosed in the
+  unit header/LIMITATIONS): CU-021, CU-022, CU-029, CU-031, CU-035, CU-048,
+  CU-057, CU-094 (Close arm guard-restored this round, 1/2 + 5/5), CU-117,
+  CU-127, CU-138, CU-146 (test-pinned: test_ep_m3_modules.ml asserts its
+  reject verdicts, kept compiling), CU-148, CU-212, CU-231, CU-233, CU-235,
+  CU-236. Known accepted divergence: CU-058 wrong-redeemer accept eliminated
+  by refusal; CU-148/CU-029/CU-031 cross-key datum relocation disclosed
+  (ABA-24(3)).
+- RECORDED-GAP: 50 units already refusing with a located check/compile
+  diagnostic (verified honest: refused construct needed by a source guard);
+  84 units converted this round from compiling-but-vacuous (or CU-058
+  fail-open) to located refusals, each parse 0 / check+compile dflt/-O1
+  exit 1 with the same ABAS-Exxxx diagnostic, verified in-tree.
+- Coverage rows: `state` values unchanged (campaign record); `artifact_sha256`
+  re-pinned for the 85 edited AdaBasic artifacts only (other lanes' pins
+  untouched; 15 pre-existing AdaBasic stales predate this round).
