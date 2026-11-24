@@ -3013,9 +3013,14 @@ let push_shared_tail ~site k t =
      term of a value-position [TLet]) are left alone. *)
   let rec splice_kernel selfs t =
     match strip_located_term t with
-    | TLocated (loc, t) ->
+    | TLocated (loc, t) as outer ->
         let changed, t' = splice_kernel selfs t in
-        (changed, if changed then TLocated (loc, t') else t)
+        ( changed,
+          if changed then (
+            let w = TLocated (loc, t') in
+            Utils.cbl84_carry_binder ~from:outer ~to_:w;
+            w)
+          else t )
     | TValue VUnit -> (true, k)
     | TIf (c, th, el) ->
         let thc, th' = splice_kernel selfs th in
@@ -3111,23 +3116,58 @@ let push_shared_tail ~site k t =
   in
   (* Main traversal over completion positions, tracking the value
      binders dominating the descent for the gate's paste context. *)
+  (* Lane 86 r26: every rebuild below carries the occurrence tags
+     forward ([Utils.cbl84_carry_binder], the file-wide convention):
+     the post-splice walk keys binder/occurrence/search/loop-exit
+     identity by node, so a rebuilt spine without carried tags reads
+     as tagless and changes lane-69 candidacy (review r22 followup:
+     R17-B2 b0 refusals inverted their did-you-mean). The [TLocated]
+     rewrap carries from the outer wrapper; inner rebuilds carry from
+     the stripped node. The [decide_loop] wrap-after [TLet] is a
+     genuinely new sequencing node and carries nothing. *)
   let rec go paste t =
-    match strip_located_term t with
-    | TLocated (loc, t) -> TLocated (loc, go paste t)
-    | TIf (c, th, el) -> TIf (c, go paste th, go paste el)
-    | TLet (x, e, body) -> (
-        match loop_self_of e with
-        | Some _self when tail_applies_var x body ->
-            decide_loop paste (TLet (x, e, body)) x e body
-        | _ ->
-            let paste' = VarSet.add x paste in
-            TLet (x, e, go paste' body))
-    | TLetCont (kc, ps, c, a) ->
-        let paste' =
-          List.fold_left (fun s p -> VarSet.add p s) paste ps
-        in
-        TLetCont (kc, ps, go paste' c, go paste a)
-    | _ -> t
+    match t with
+    | TLocated (loc, inner) -> (
+        let inner' = go paste inner in
+        if inner' == inner then t
+        else
+          let t' = TLocated (loc, inner') in
+          Utils.cbl84_carry_binder ~from:t ~to_:t';
+          t')
+    | _ -> (
+        match strip_located_term t with
+        | TIf (c, th, el) as ts ->
+            let th' = go paste th in
+            let el' = go paste el in
+            if th' == th && el' == el then t
+            else
+              let t' = TIf (c, th', el') in
+              Utils.cbl84_carry_binder ~from:ts ~to_:t';
+              t'
+        | TLet (x, e, body) as ts -> (
+            match loop_self_of e with
+            | Some _self when tail_applies_var x body ->
+                decide_loop paste ts x e body
+            | _ ->
+                let paste' = VarSet.add x paste in
+                let body' = go paste' body in
+                if body' == body then t
+                else
+                  let t' = TLet (x, e, body') in
+                  Utils.cbl84_carry_binder ~from:ts ~to_:t';
+                  t')
+        | TLetCont (kc, ps, c, a) as ts ->
+            let paste' =
+              List.fold_left (fun s p -> VarSet.add p s) paste ps
+            in
+            let c' = go paste' c in
+            let a' = go paste a in
+            if c' == c && a' == a then t
+            else
+              let t' = TLetCont (kc, ps, c', a') in
+              Utils.cbl84_carry_binder ~from:ts ~to_:t';
+              t'
+        | _ -> t)
   in
   go VarSet.empty t
 
