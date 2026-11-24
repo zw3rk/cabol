@@ -712,14 +712,20 @@
    "language_version": "0.0.0",
    "source_discovery": {
     "extension": ".karda",
-    "recursive_count": 9,
-    "public_top_level_count": 5,
+    "recursive_count": 15,
+    "public_top_level_count": 11,
     "make_target": "examples-karda",
     "human_sources": [
+     "examples/karda/always_accept.karda",
      "examples/karda/legacy/array_showcase.karda",
      "examples/karda/legacy/vault_fixture_residual.karda",
      "examples/karda/legacy/vault_s3_residual_sc.karda",
      "examples/karda/legacy/vector_paid_to.karda",
+     "examples/karda/purpose_certify.karda",
+     "examples/karda/purpose_mint.karda",
+     "examples/karda/purpose_propose.karda",
+     "examples/karda/purpose_reward.karda",
+     "examples/karda/purpose_vote.karda",
      "examples/karda/shared_paid_to.karda",
      "examples/karda/shared_signer.karda",
      "examples/karda/shared_signer_count.karda",
@@ -727,7 +733,7 @@
      "examples/karda/vault_s3_cancel.karda"
     ],
     "supplemental_family_count": 13,
-    "total_language_source_count": 22,
+    "total_language_source_count": 28,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/karda/port.karda",
      "examples/family/contracts/FC01-vesting/karda/claim.karda",

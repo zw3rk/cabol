@@ -33,7 +33,7 @@ Captured at `2026-08-11T14:45:34Z` from base `204b14f5db67f9f075e0f4434b79fdc6c2
 | PasCard | 48 | 12 | 60 | 7 | `make examples-pascard` |
 | AdaBasic | 18 | 13 | 31 | 3 | `make examples-adabasic` |
 | CardaLog | 17 | 15 | 32 | 6 | `make examples-cardalog` |
-| Karda | 9 | 13 | 22 | 5 | `make examples-karda` |
+| Karda | 15 | 13 | 28 | 11 | `make examples-karda` |
 
 ## Canonical semantic portfolio
 
