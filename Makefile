@@ -295,7 +295,7 @@ test-locked-surface-write-acl: ## Check exact first-package ownership and worktr
 audit-locked-surface-worktrees: ## Check this campaign's recorded worktrees exist
 	@python3 scripts/test/family/check_locked_surface_write_acl.py --preflight
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples test-karda-purpose-evidence examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
 
 test-family-source-sidecar: ## Check private source-output and frozen-policy byte boundaries
 	@OUNIT_RUNNER=sequential timeout 120 dune exec -j1 test/family/test_qualification_source_output.exe -- -runner sequential
@@ -676,6 +676,19 @@ examples-karda: ## Compile every examples/karda/*.karda via karda CLI
 	@echo OK
 
 test-karda-examples: examples-karda ## Gate: examples/karda compile (depends on examples-karda)
+
+test-karda-purpose-evidence: ## Plutus V3 purpose accept/reject release evidence (ADDENDUM 12(4))
+	@echo "Running Karda purpose evidence (test_karda_purpose_evidence)..."
+	@dune build -j 1 src/karda/karda_main.exe test/karda/test_karda_purpose_evidence.exe
+	@KARDA_PURPOSE_CLI="$(CURDIR)/_build/default/src/karda/karda_main.exe" \
+	 KARDA_PURPOSE_SRC_SHARED_SIGNER="$(CURDIR)/examples/karda/shared_signer.karda" \
+	 KARDA_PURPOSE_SRC_MINT="$(CURDIR)/examples/karda/purpose_mint.karda" \
+	 KARDA_PURPOSE_SRC_CERTIFY="$(CURDIR)/examples/karda/purpose_certify.karda" \
+	 KARDA_PURPOSE_SRC_REWARD="$(CURDIR)/examples/karda/purpose_reward.karda" \
+	 KARDA_PURPOSE_SRC_VOTE="$(CURDIR)/examples/karda/purpose_vote.karda" \
+	 KARDA_PURPOSE_SRC_PROPOSE="$(CURDIR)/examples/karda/purpose_propose.karda" \
+	 KARDA_PURPOSE_SRC_ALWAYS_ACCEPT="$(CURDIR)/examples/karda/always_accept.karda" \
+	 OUNIT_RUNNER=sequential dune exec -j 1 test/karda/test_karda_purpose_evidence.exe -- -runner sequential
 
 test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4) + examples compile
 	@echo "Running CardaLog smoke tests (test/cardalog)..."

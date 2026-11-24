@@ -143,6 +143,12 @@ none warns.
 | `vault_s3_cancel.karda` | locked | custodian signed |
 | `shared_paid_to.karda` | locked | paid-to fold |
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
+| `purpose_mint.karda` | locked | mint cap (mintingValidator) |
+| `purpose_certify.karda` | locked | certificate owner (certifyingValidator) |
+| `purpose_reward.karda` | locked | stake key holder signs (rewardingValidator) |
+| `purpose_vote.karda` | locked | committee voter signs (votingValidator) |
+| `purpose_propose.karda` | locked | proposal deposit (proposingValidator) |
+| `always_accept.karda` | locked | R1 always-accept (`validator`, KARD-W001) |
 
 Every tracked non-`lode/` Karda source is on the locked surface (lane
 90 r2 item 4 rewrites, lane 90 r18 corpus-idiomatic rewrites). Verdict
@@ -158,6 +164,33 @@ retired-route sources are
 `test/karda/array_showcase_malformed.karda`, which pins the
 `KARD-SURFACE-RETIRED` refusal. `karda compile` on a retired source
 exits non-zero with `KARD-SURFACE-RETIRED` and writes no artifact.
+
+## Purpose release evidence (ADDENDUM 12(4))
+
+Every Plutus V3 purpose Karda claims has a tracked program above with
+a pluc ACCEPT and a pluc REJECT on the release build, at default and
+`-O1` (durable test `test/karda/test_karda_purpose_evidence.ml`,
+make target `test-karda-purpose-evidence`). Each program is compiled
+with the CLI with no `CABOL_DEBUG_*` variable set; each fixture is a
+real ScriptContext encoding (the 16-field teaching TxInfo with the
+purpose's real ScriptInfo shape, built on the EP-KARDA M1 matrix
+builders). ACCEPT is exit 0 printing `(program 1.1.0 (con unit ()))`;
+REJECT is exit 6 printing `Evaluation error: Encountered error term`.
+
+| Purpose | Program | Accept fixture | Reject fixture + reason | Default | -O1 |
+|---------|---------|----------------|-------------------------|---------|-----|
+| Spending | `shared_signer.karda` | spending ctx, ben signed | spending ctx, ben absent — wrong signer | ACCEPT / REJECT | ACCEPT / REJECT |
+| Minting | `purpose_mint.karda` | minting ctx, own policy mints 1 nft | minting ctx, own policy mints 2 — cap exceeded | ACCEPT / REJECT | ACCEPT / REJECT |
+| Certifying | `purpose_certify.karda` | certifying ctx, owner is 0xbb key | certifying ctx, owner is 0xaa key — wrong credential | ACCEPT / REJECT | ACCEPT / REJECT |
+| Rewarding | `purpose_reward.karda` | rewarding ctx, stake key holder signed | rewarding ctx, other party signed — holder absent | ACCEPT / REJECT | ACCEPT / REJECT |
+| Voting | `purpose_vote.karda` | voting ctx, committee voter signed | voting ctx, voter absent — did not sign | ACCEPT / REJECT | ACCEPT / REJECT |
+| Proposing | `purpose_propose.karda` | proposing ctx, deposit 1000 | proposing ctx, deposit 100 — too small | ACCEPT / REJECT | ACCEPT / REJECT |
+| R1 (KARD-W001) | `always_accept.karda` | `(con unit ())` and a real spending ctx — accepts any argument | N/A (accept-everything) | ACCEPT × 2 | ACCEPT × 2 |
+
+Karda claims all six Plutus V3 purposes; none is unsupported, so every
+purpose has a row above (no located refusal to record). The `validator`
+(R1) and `anyValidator` (R2) forms are covered by `always_accept.karda`
+and the `shared_*`/`vault_s3_cancel.karda` anyValidator programs.
 
 ## Legacy archive
 
