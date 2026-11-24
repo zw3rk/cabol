@@ -80,6 +80,14 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 C3): the unit ships no artifact. The corpus
+    form is FAIL-OPEN on Buy: the constr-0 arm is bare accept while the
+    source Buy arm demands the full payout-verification policy, so a Buy
+    with no payout outputs is accepted here and rejected by the source —
+    value-proven on source-shaped data at default and -O1 (r27 battery
+    CU-047.prefail). The honest Buy guard below spells the source's
+    payout leg, which has no surface predicate, so check/compile refuse
+    with the located unknown-predicate diagnostic and no artifact ships.
 *)
 program JpgStoreContractsV3;
 uses PlutusV3;
@@ -102,6 +110,7 @@ begin
     Spend.Datum as AskDatum;
   case ctx.Redeemer of
     constr 0:
+      require(JpgPayoutsVerified(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.owner));

@@ -65,6 +65,25 @@ Lane uncertainties for the reviewer: Aiken constructor tags assumed declaration 
 Lane uncertainties for the reviewer: Posture: kept the single expressible guard (WithdrawOrUpdate owner signature, KRD-17 rung a, CU-005 pilot precedent) rather than reject-all/no-export; a reviewer may prefer reject-all since the marketplace-dominant Buy leg is wholly untranslated, and the unconditional guard gives the owner a liveness veto over Buys the source does not have. ListingDatumV1 is my coinage following the sibling convention (VestingDatumV1, AuctionDatumV1); the module does not resolve at base commit, so the controller owns its constrType record (payouts: list of {address, amount_lovelace}; owner: PubKeyHash) or re-pins the name. Parse gate not run by this lane (L-4; the ask forbids builds/parsers) — expect A6 accepted-pending-route per HARNESS.md baseline evidence (route rejects even the locked fixture).
 
 ## pascard
+- Lane l88 r27 (batch C3, verified centrally):
+- Corpus form is fail-open on Buy: the constr-0 arm is bare accept while the
+  source Buy arm demands the payout-verification policy (find_payout_outputs
+  slicing, per-payout address/datum/value checks, payout summation, the
+  marketplace-fee approximation payouts_sum*50/49/50, authorizer-discount
+  branch — ask.ak Buy arm with utils.ak check_payouts/check_marketplace_
+  payout). A Buy naming no payout outputs is accepted here and rejected by
+  the source — value-proven on source-shaped data at default and -O1
+  (r27 battery CU-047.prefail: reject-buy-no-payouts).
+- Honest guard: `require(JpgPayoutsVerified(ctx.TxInfo, ctx.Redeemer))`
+  spelling the source's payout leg (outputs, offset payload, datum tag);
+  output slicing, value operations, datum-tag hashing and the fee arithmetic
+  sit below the expressive subset (PAS-15(6)/(11)/(12)), so it trips the
+  located unknown-predicate refusal (PASC-EP-E008) and no artifact ships.
+  The Cancel arm (owner signature) is kept as the expressible subset.
+- Net acceptance: the proposed file compiles nothing (refusal); the corpus
+  form is neither weaker nor stronger than the source (Buy strictly weaker,
+  WithdrawOrUpdate fail-closed on source-shaped datums per the recorded
+  wire-ABI position shift).
 
 - Buy branch is bare accept (documented fail-open): the entire payout-verification policy (check_payouts, check_marketplace_payout) is below the expressive subset; Buy is strictly weaker than source on that leg (accepts anything the redeemer names)
 - datum wire-ABI position shift (W2-r1 senior review F-1): dropping the leading payouts: List<Payout> field (ask.ak:16) moves owner from source datum wire-field 1 to declared record field 0; this route binds datum fields by 0-based declared position (src/pascard/canonical_v2.ml:919-928; compiled, the arm-1 signer applies headList directly to the datum constr's sndPair field list with no tailList, then unBData, site L80C5); against a source-shaped datum Constr 0 [payouts, owner] (ask.ak:13-20) the read hits the payouts List and the unBData errors, so the WithdrawOrUpdate leg rejects every source-shaped datum, including owner-signed ones — fail-closed on that leg, not faithful
