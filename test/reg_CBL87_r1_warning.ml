@@ -1,0 +1,291 @@
+(** CBL-W87 R1 always-accept warning (lane 86 r27 item A, ADDENDUM 13(6)).
+
+    A script whose artifact accepts every transaction (the USAGE R1 form:
+    no SCRIPT-PURPOSE, no LINKAGE, no USING, PROCEDURE DIVISION with
+    ACCEPT) compiles unchanged (exit 0, byte-identical artifact) with ONE
+    located warning [CBL-W87] "this script accepts every transaction (no
+    purpose declared)" on every compiling path (compile at every -O
+    level, blueprint, run, batch). The verdict is artifact semantics, not
+    syntax: REJECT-everything, purposeful ACCEPT, and the ANY-purpose
+    ACCEPT (whose artifact still rejects) all stay silent.
+
+    CLI-level test: drives the real [cabol] executable. The path arrives
+    via [CABOL_REVIEW_CLI] (set by the dune stanza); fixtures are inline. *)
+
+open OUnit2
+
+let cabol_exe =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some path -> path
+  | None -> Filename.concat (Filename.dirname Sys.executable_name) "../src/cabol.exe"
+
+let warning_sentence =
+  "this script accepts every transaction (no purpose declared)"
+
+(* PROCEDURE DIVISION is line 12, column 8 in this layout (pinned below). *)
+let r1_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-WARN-PROBE.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           ACCEPT.
+      *
+       END CONTRACT R1-WARN-PROBE.
+|}
+
+let reject_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-REJECT-PROBE.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           REJECT.
+      *
+       END CONTRACT R1-REJECT-PROBE.
+|}
+
+let spending_accept_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-SPENDING-PROBE.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 TEST-DATUM.
+          15 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           ACCEPT.
+      *
+       END CONTRACT R1-SPENDING-PROBE.
+|}
+
+let any_accept_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-ANY-PROBE.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+       SCRIPT-PURPOSE. ANY.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-LOGIC.
+           ACCEPT.
+      *
+       END CONTRACT R1-ANY-PROBE.
+|}
+
+let contains_sub haystack needle =
+  let n = String.length needle and h = String.length haystack in
+  let rec loop i =
+    if i + n > h then false
+    else if String.sub haystack i n = needle then true
+    else loop (i + 1)
+  in
+  loop 0
+
+let ends_with haystack suffix =
+  let h = String.length haystack and s = String.length suffix in
+  h >= s && String.sub haystack (h - s) s = suffix
+
+(* Run [cabol args...], capturing stdout/stderr lines and the exit code. *)
+let run_cabol args =
+  let argv = Array.of_list (cabol_exe :: args) in
+  let stdout_ch, stdin_ch, stderr_ch =
+    Unix.open_process_args_full cabol_exe argv (Unix.environment ())
+  in
+  close_out stdin_ch;
+  let rec drain ch acc =
+    match input_line ch with
+    | line -> drain ch (line :: acc)
+    | exception End_of_file -> List.rev acc
+  in
+  let out_lines = drain stdout_ch [] in
+  let err_lines = drain stderr_ch [] in
+  let status = Unix.close_process_full (stdout_ch, stdin_ch, stderr_ch) in
+  let code =
+    match status with Unix.WEXITED n -> n | _ -> 255
+  in
+  (code, out_lines, err_lines)
+
+let warning_lines err_lines =
+  List.filter (fun line -> contains_sub line "CBL-W87") err_lines
+
+let write_temp_source source =
+  let path = Filename.temp_file "cabol-cbl-w87-" ".cabol" in
+  Out_channel.with_open_bin path (fun oc -> output_string oc source);
+  path
+
+let compile_to_file extra_args src =
+  let out = Filename.temp_file "cabol-cbl-w87-" ".uplc" in
+  let code, _, err =
+    run_cabol ([ "compile" ] @ extra_args @ [ src; "-o"; out ])
+  in
+  let bytes =
+    if Sys.file_exists out then (
+      let ic = open_in_bin out in
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      close_in ic;
+      Bytes.to_string buf)
+    else ""
+  in
+  (try Sys.remove out with Sys_error _ -> ());
+  (code, bytes, err)
+
+let test_r1_warns_default _ =
+  let src = write_temp_source r1_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let code, bytes, err = compile_to_file [] src in
+      assert_equal ~msg:"exit 0" 0 code;
+      let warns = warning_lines err in
+      assert_equal ~msg:"exactly one CBL-W87 line" 1 (List.length warns);
+      assert_bool "exact located sentence"
+        (ends_with (List.hd warns)
+           (":12:8: warning: [CBL-W87] " ^ warning_sentence));
+      assert_bool "artifact is the constant R1 form"
+        (contains_sub bytes "(lam ctx_0 (con unit ()))"))
+
+let test_r1_warns_all_levels _ =
+  let src = write_temp_source r1_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let _, base_bytes, _ = compile_to_file [] src in
+      List.iter
+        (fun args ->
+          let code, bytes, err = compile_to_file args src in
+          let label = String.concat " " args in
+          assert_equal ~msg:("exit 0: " ^ label) 0 code;
+          assert_equal ~msg:("one warning: " ^ label) 1
+            (List.length (warning_lines err));
+          assert_equal ~msg:("artifact unchanged: " ^ label) base_bytes bytes)
+        [ [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ]; [ "-O1" ] ])
+
+let test_reject_stays_silent _ =
+  let src = write_temp_source reject_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let code, _, err = compile_to_file [] src in
+      assert_equal ~msg:"exit 0" 0 code;
+      assert_equal ~msg:"no CBL-W87 for REJECT-all" [] (warning_lines err))
+
+let test_spending_accept_stays_silent _ =
+  let src = write_temp_source spending_accept_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let code, _, err = compile_to_file [] src in
+      assert_equal ~msg:"exit 0" 0 code;
+      assert_equal ~msg:"no CBL-W87 for purposeful ACCEPT" []
+        (warning_lines err))
+
+let test_any_accept_stays_silent _ =
+  let src = write_temp_source any_accept_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let code, _, err = compile_to_file [] src in
+      assert_equal ~msg:"exit 0" 0 code;
+      assert_equal ~msg:"no CBL-W87 for ANY-purpose ACCEPT" []
+        (warning_lines err))
+
+let test_blueprint_warns _ =
+  let src = write_temp_source r1_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let out = Filename.temp_file "cabol-cbl-w87-" ".json" in
+      Fun.protect
+        ~finally:(fun () -> (try Sys.remove out with Sys_error _ -> ()))
+        (fun () ->
+          let code, _, err = run_cabol [ "blueprint"; src; "-o"; out ] in
+          assert_equal ~msg:"exit 0" 0 code;
+          assert_equal ~msg:"one blueprint warning" 1
+            (List.length (warning_lines err))))
+
+let test_run_warns _ =
+  let src = write_temp_source r1_source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      let code, _, err = run_cabol [ "run"; src; "--" ] in
+      assert_equal ~msg:"exit 0" 0 code;
+      assert_equal ~msg:"one run warning" 1
+        (List.length (warning_lines err)))
+
+let test_batch_warns _ =
+  let dir = Filename.concat (Filename.get_temp_dir_name ())
+    ("cabol-cbl-w87-batch-" ^ string_of_int (Unix.getpid ())) in
+  (try Unix.mkdir dir 0o700 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  let src = Filename.concat dir "r1.cabol" in
+  Out_channel.with_open_bin src (fun oc -> output_string oc r1_source);
+  let outdir = Filename.concat dir "out" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src with Sys_error _ -> ());
+      (try Sys.remove (Filename.concat outdir "r1.uplc") with Sys_error _ -> ());
+      (try Unix.rmdir outdir with Unix.Unix_error _ -> ());
+      (try Unix.rmdir dir with Unix.Unix_error _ -> ()))
+    (fun () ->
+      let code, _, err =
+        run_cabol [ "batch"; "--output-dir"; outdir; Filename.concat dir "*.cabol" ]
+      in
+      assert_equal ~msg:"exit 0" 0 code;
+      assert_equal ~msg:"one batch warning" 1
+        (List.length (warning_lines err)))
+
+let suite =
+  "cbl_w87_r1_warning"
+  >::: [
+         "r1_warns_default" >:: test_r1_warns_default;
+         "r1_warns_all_levels" >:: test_r1_warns_all_levels;
+         "reject_stays_silent" >:: test_reject_stays_silent;
+         "spending_accept_stays_silent" >:: test_spending_accept_stays_silent;
+         "any_accept_stays_silent" >:: test_any_accept_stays_silent;
+         "blueprint_warns" >:: test_blueprint_warns;
+         "run_warns" >:: test_run_warns;
+         "batch_warns" >:: test_batch_warns;
+       ]
+
+let () = run_test_tt_main suite

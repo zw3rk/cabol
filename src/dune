@@ -27,7 +27,7 @@
 (executable
  (public_name cabol)
  (name cabol)
- (modules cabol cli_args cli_support batch_compile
+ (modules cabol cli_args cli_support batch_compile r1_warning
   midnight_product_cli midnight_product_values midnight_product_json
   midnight_product_bridge midnight_product_config midnight_product_commands)
  (libraries

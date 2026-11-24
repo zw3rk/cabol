@@ -94,6 +94,9 @@ let compile_cardano_file (opts : compile_options) file output_file program =
   match outcome.artifacts with
   | None -> Error (Printf.sprintf "backend compile failed for %s" file)
   | Some artifacts ->
+      (* ADDENDUM 13(6): the R1 always-accept warning, same as compile. *)
+      R1_warning.warn_if_always_accept ~file program
+        artifacts.Cabol_backend.Backend_artifacts.uplc_program;
       let oc = open_out output_file in
       output_string oc artifacts.uplc_text;
       close_out oc;

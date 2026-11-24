@@ -617,6 +617,10 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
   match outcome.artifacts with
   | None -> exit 1
   | Some artifacts ->
+      (* ADDENDUM 13(6): the R1 always-accept warning fires on the real
+         artifact, on every compiling path, without touching it. *)
+      R1_warning.warn_if_always_accept ~file:opts.input_file program
+        artifacts.Cabol_backend.Backend_artifacts.uplc_program;
       (* The audit-honesty law surfaces unconditionally: an artifact
          that is not deployable must never look like a plain success.
          (Other backend warnings stay --verbose-gated.) *)
@@ -888,6 +892,8 @@ let run_command (opts : Cli_args.run_options) =
         direct_optimized_uplc ~optimization:opts.optimization_level program
           cps_prog
       in
+      (* ADDENDUM 13(6): the R1 always-accept warning, same as compile. *)
+      R1_warning.warn_if_always_accept ~file:opts.input_file program uplc_prog;
 
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
 
@@ -971,6 +977,10 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
         direct_optimized_uplc ~optimization:opts.optimization_level program
           cps_prog
       in
+      (* ADDENDUM 13(6): the R1 always-accept warning fires on blueprint
+         too (it is a compiling path), unconditionally: CI consumers see
+         the same located line as compile users. *)
+      R1_warning.warn_if_always_accept ~file:opts.input_file program uplc_prog;
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
       (* Round-trip through pluc to get flat bytes, then CBOR-wrap. *)
       let flat = pluc_flat_encode uplc_text in

@@ -369,6 +369,17 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Lane 86 r27 item A: CBL-W87 R1 always-accept warning on every compiling path.
+(test
+ (name reg_CBL87_r1_warning)
+ (libraries ounit2 unix)
+ (modules reg_CBL87_r1_warning)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; H5: the seven previously-unreachable UPLC builtins keep their CALL
 ; surface; this canary fails if any of them loses its route again.
 (test

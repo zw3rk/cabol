@@ -227,13 +227,23 @@ an unknown name is an error for `ON` as well as `OFF`.
 Scope (user decision 2026-11-11): the `ledger-context` checks apply to
 scripts that declare or read a purpose. A script that declares no
 purpose (R1) compiles to `(lam ctx (con unit ()))` and accepts any
-argument, under every flag. The five R1 forms:
+argument, under every flag. Per user decision 2026-11-23 (ADDENDUM
+13(6)), such a compile additionally prints ONE located warning on
+stderr and still exits 0 with a byte-identical artifact, on every
+compiling path. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
 - PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
 - AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
+
+CABOL reports the R1 shape with a located compile warning (rule
+CBL-87), e.g. `prog.cabol:12:8: warning: [CBL-W87] this script accepts
+every transaction (no purpose declared)` at the `PROCEDURE DIVISION`
+header, and likewise warns for any purpose-agnostic script whose
+artifact accepts every well-formed transaction (decided by artifact
+semantics, not syntax); purposeful scripts stay silent.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
