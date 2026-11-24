@@ -2403,15 +2403,20 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
               ();
           ];
       }
-  | Adabasic_canonical_cli.Legacy_program ->
+  | Adabasic_canonical_cli.Legacy_program -> (
       (* Lane 99 r22 (ADDENDUM 12(3), controller ruling B1 option (a)): no
          older route ships in ANY entry point, CLI or installed library.
-         Every older PROGRAM source retires here with the located
-         ABAS-SURFACE-RETIRED diagnostic naming the older surface
-         generically and pointing at the forward form; no artifact. The
-         cardano-policy lowering and the teaching Basic_ir fallback behind
-         this arm are deleted. *)
-      legacy_surface_retired ~filename:"<input>" src
+         The facade retires every route it recognizes (narrowing, record,
+         legs, MODE scan) with its located ABAS-SURFACE-RETIRED refusal;
+         anything else — including the teaching PROGRAM surface, whose
+         cardano-policy lowering and Basic_ir fallback are deleted — retires
+         here at the route head. No artifact on any path. *)
+      match
+        Residual_sc_surface.try_compile_with ?requested_optimization
+          ~filename:"<input>" src
+      with
+      | Some out -> out
+      | None -> legacy_surface_retired ~filename:"<input>" src)
 
 (** Teaching ScriptContext stand-in under which [parse_and_eval] observes the
     compiled artifact.
