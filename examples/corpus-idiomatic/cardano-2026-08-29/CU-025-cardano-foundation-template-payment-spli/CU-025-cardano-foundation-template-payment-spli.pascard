@@ -18,15 +18,13 @@
     addition or equality form); the fee-payer change branch is
     if/then/else (PAS-15(5), payment-splitter.ak:77-84); and the
     Option/list plumbing (list.head with option.or_else) has no
-    declared form (PAS-15(8)). The expressible subset is therefore the
-    spending program shell alone; its bare accept failed OPEN (retired form) where the
-    source accepts only compliant equal splits and rejects everything
-    else. Net acceptance relation: strictly WEAKER than the source, a
-    recorded deviation, not a silence. This surface has no reject
-    statement (PAS-15(4)) and no not-exported posture (a program is
-    always the entry), so the sibling cabol artifact's fail-closed
-    rendering cannot be spelled here; the PAS-19 posture is left for
-    the queued senior review. The payees are a validator parameter
+    declared form (PAS-15(8)). (Retired form) The expressible subset
+    was therefore the spending program shell alone; its bare accept
+    failed OPEN where the source accepts only compliant equal splits
+    and rejects everything else. Net acceptance relation was: strictly
+    WEAKER than the source, a recorded deviation, not a silence. The
+    current unit ships no artifact (the payees-list datum field refuses
+    at check — RECORDED GAP); review set the posture (PAS-19). The payees are a validator parameter
     (script_hashes: List<VerificationKeyHash>, payment-splitter.ak:23;
     each splitter group has its own script hash); the surface has no
     validator-parameter construct, and the artifact neither

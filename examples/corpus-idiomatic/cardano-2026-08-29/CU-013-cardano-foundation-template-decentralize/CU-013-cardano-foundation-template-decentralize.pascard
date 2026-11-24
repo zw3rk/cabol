@@ -57,23 +57,21 @@
    VerificationKeyHash is coarsened to PaymentKeyHash, the surface's
    only key-hash type (CU-029 precedent).
 
-   Net acceptance relation against the source: weaker — the source
+   (Retired form) Net acceptance relation was: weaker — the source
    accepts only owner-signed transactions that also satisfy the
-   continuing-output, delegate-list and value legs; this artifact
-   accepts every owner-signed transaction on all three arms, so an
-   owner-signed tx may rotate ownership to an arbitrary key, rewrite or
-   drop the delegate set the datum cannot carry, destroy the state cell,
-   or move its value (PAS-19 disclosure; posture rung (a),
-   expressible-subset faithful). The source's exhaustive when-dispatch
-   is preserved by the exhaustive three-branch case; no non-spend claim
-   is made — the purpose clause pins spending.
+   continuing-output, delegate-list and value legs; the retired
+   artifact accepted every owner-signed transaction on all three arms,
+   so an owner-signed tx could rotate ownership to an arbitrary key,
+   rewrite or drop the delegate set the datum cannot carry, destroy
+   the state cell, or move its value. The current unit ships no
+   artifact (RECORDED GAP below).
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
 
-    RECORDED GAP (lane 88 r27 batch B2): all three arms accept on the owner signature alone with no continuing-UTxO, datum-rewrite, or value checks; value-proven fail-open at default and -O1 (r27 battery CU-013.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-013.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-013.json (refusal, CLAIM-VERIFIED).
+    RECORDED GAP (lane 88 r27 batch B2; wording lane 88 r31, review r30 B3c): the retired form accepted on the owner signature alone on all three arms with no continuing-UTxO, datum-rewrite, or value checks; value-proven fail-open at default and -O1 (r27 battery CU-013.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-013.prefail (gap proof vs the retired form, CLAIM-NOT-VERIFIED) and CU-013.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateDecentralize;
 uses PlutusV3;

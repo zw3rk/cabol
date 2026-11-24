@@ -23,12 +23,13 @@
     parameters (PAS-15(7), PAS-04), and its generic
     ParameterizedRedeemer/Parameter records are not declarable (PAS-04) with
     field types that would be fabricated. The expressible subset is therefore
-    the spending program shell alone; its bare accept fails OPEN where the
-    source wrapper accepts only transactions whose redeemer-carried resolved
-    parameter serialises and blake2b_224-hashes to the wrapper's baked-in
-    parameter hash and whose validator_function passes - the artifact is
-    strictly weaker (accepts a strict superset), a recorded deviation, not a
-    silence. The source has no concrete signers, deadlines, datum, or hash
+    the spending program shell alone; its bare accept failed OPEN (retired
+    form) where the source wrapper accepts only transactions whose
+    redeemer-carried resolved parameter serialises and blake2b_224-hashes
+    to the wrapper's baked-in parameter hash and whose validator_function
+    passes - the retired artifact was strictly weaker (accepted a strict
+    superset), a recorded deviation, not a silence. The current unit
+    ships no artifact (r27 lane-88-c5 refusal below). The source has no concrete signers, deadlines, datum, or hash
     literals beyond the two ByteArray consts (recorded here verbatim:
     param_header_28_bytes = 004c011e581c, postfix = 0001); nothing is
     fabricated (A7). The off-chain dummy-instance codegen use of apply_* for

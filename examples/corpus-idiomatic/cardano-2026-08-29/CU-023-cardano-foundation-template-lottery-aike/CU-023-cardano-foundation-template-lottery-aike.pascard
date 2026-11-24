@@ -15,24 +15,26 @@
    Commit-reveal two-player lottery (Cardano Foundation template, Aiken)
    under the locked PasCard surface, spending purpose. Source lifecycle
    Reveal1 -> Reveal2 -> Settle with Timeout1/Timeout2 escape hatches and
-   winner = (n1+n2) mod 2; each branch keeps its expressible guards.
-   Reveal1/Reveal2 keep only the player signature: the blake2b_256 commit
-   preimage checks have no counterpart (the sole evidenced redeemer hash
-   predicate on this surface is Sha256), nor do the empty-bytes reveal
-   sentinels, so those two branches accept strictly more than the source
-   (recorded fail-open). Timeout1 keeps the fence strictly after end_reveal
+   winner = (n1+n2) mod 2. (Retired form — the paragraphs below describe
+   the retired fail-open artifact in the past tense; the unit ships no
+   artifact — RECORDED GAP refusal below.)
+   Reveal1/Reveal2 kept only the player signature: the blake2b_256 commit
+   preimage checks had no counterpart (the sole evidenced redeemer hash
+   predicate on this surface is Sha256), nor did the empty-bytes reveal
+   sentinels, so those two branches accepted strictly more than the source
+   (recorded fail-open). Timeout1 kept the fence strictly after end_reveal
    (source vodka valid_after, strict per the pinned helper mapping) plus
-   the player2 signature. Timeout2 keeps player1's signature with the same
+   the player2 signature. Timeout2 kept player1's signature with the same
    fence collapsed from end_reveal+delta (the +delta arithmetic is
-   inexpressible), which drops the source's grace window: the artifact
-   accepts player1-signed Timeout2 claims inside
+   inexpressible), which dropped the source's grace window: the retired
+   artifact accepted player1-signed Timeout2 claims inside
    (end_reveal, end_reveal+delta] that the source rejects, fail-open on
    the fence dimension.
-   Settle requires BOTH players' signatures because the parity winner
-   cannot be computed and disjunction is inexpressible, a fail-closed
+   Settle required BOTH players' signatures because the parity winner
+   could not be computed and disjunction is inexpressible, a fail-closed
    tightening of the source's winner-only signature. The no-continuing
    output state checks and the LOTTERY_TOKEN burn checks are recorded
-   capability gaps on every leg. The datum record types the four
+   capability gaps on every leg. The datum record typed the four
    expressible source datum fields (source positions 0,1,6,7); the
    ByteArray fields commit1/commit2/n1/n2 have no type on this surface.
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
@@ -41,7 +43,7 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
 
-    RECORDED GAP (lane 88 r27 batch B2): every arm accepts on signatures and the expiry fence alone, dropping the blake2b commitment checks, reveal ordering and sentinels, pot routing, continuing-state, consumed-UTxO, and lottery-token-burn checks; value-proven fail-open at default and -O1 (r27 battery CU-023.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-023.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-023.json (refusal, CLAIM-VERIFIED).
+    RECORDED GAP (lane 88 r27 batch B2; wording lane 88 r31, review r30 B3c): the retired form accepted on signatures and the expiry fence alone on every arm, dropping the blake2b commitment checks, reveal ordering and sentinels, pot routing, continuing-state, consumed-UTxO, and lottery-token-burn checks; value-proven fail-open at default and -O1 (r27 battery CU-023.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-023.prefail (gap proof vs the retired form, CLAIM-NOT-VERIFIED) and CU-023.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateLottery;
 uses PlutusV3;

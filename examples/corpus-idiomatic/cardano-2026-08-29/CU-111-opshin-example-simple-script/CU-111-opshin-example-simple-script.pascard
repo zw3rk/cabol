@@ -36,12 +36,14 @@
     placeholder instant would be fail-open, so no time guard is written.
     The final else-assert ("Invalid simple script passed") is unreachable
     for a fixed tree. The --force-three-params build note and the
-    opshin.prelude import are tooling plumbing, not policy. Net
-    acceptance: for the instantiated RequireSignature(placeholder) tree
-    the artifact and the source coincide; against other parameter
-    instantiations neither weaker nor stronger in general — the artifact
-    accepts only placeholder-key-signed transactions, regardless of the
-    validity range a time-fence tree would demand.
+    opshin.prelude import are tooling plumbing, not policy. (Retired
+    form) Net acceptance was: for the instantiated
+    RequireSignature(placeholder) tree the retired artifact and the
+    source coincided; against other parameter instantiations neither
+    weaker nor stronger in general — the retired artifact accepted only
+    placeholder-key-signed transactions, regardless of the validity
+    range a time-fence tree would demand. The current unit ships no
+    artifact (r27 C6 refusal below).
 
     unit-id: CU-111-opshin-example-simple-script
     corpus-row: CC-0111
