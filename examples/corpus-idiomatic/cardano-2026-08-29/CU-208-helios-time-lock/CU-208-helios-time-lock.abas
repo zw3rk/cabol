@@ -12,17 +12,20 @@
 ' reviewer: queued
 CONTRACT FamilyHeliosTimeLock
 TARGET PlutusV3
-USES VestingDatumV1
+USES TimeLockDatumV1
 
 VALIDATOR TimeLock
     SPENDING CONTEXT Ctx
-    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+    DIM ClaimDatum AS TimeLockDatum = Ctx.Datum
 
     ' A time-locked dual-owner spend: before lock_until passes the
     ' owner may spend, after it only the beneficiary may. The
     ' source's struct Datum (lockUntil, owner, beneficiary) is
-    ' decoded once as the typed datum above; a missing or malformed
-    ' datum rejects at the DIM before any policy statement runs.
+    ' decoded once as the typed datum above (TimeLockDatumV1, whose
+    ' members are exactly the source fields; lane 99 r27 corrected a
+    ' VestingDatumV1 misassignment that refused with ABAS-E2218);
+    ' a missing or malformed datum rejects at the DIM before any
+    ' policy statement runs.
     ' The source's helpers (traceIfFalse, is_after, is_signed_by)
     ' are inlined into the statements below; a failed REQUIRE
     ' rejects where the source's trace strings would have reported.
