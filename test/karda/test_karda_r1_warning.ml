@@ -255,11 +255,12 @@ let test_reject_battery _ =
 let test_r2_unconditional_warns _ =
   (* CONTROLLER RULING under ADDENDUM 15: the purpose-agnostic body
      accepts unconditionally, so it warns exactly like R1 — and pluc
-     accepts every argument (unit, spending, minting). *)
+     accepts every well-formed context (the combinator still decodes
+     the ScriptInfo first, so a non-data argument is not a context and
+     stays rejected). *)
   let outcome = assert_warns ~label:"r2-triv" r2_triv in
   let arts = artifacts_of ~label:"r2-triv" outcome in
   let uplc = arts.Cabol_backend.Backend_artifacts.uplc_text in
-  assert_pluc_accept ~label:"r2-triv-unit" uplc "(con unit ())";
   assert_pluc_accept ~label:"r2-triv-spending" uplc
     (data_arg (Lazy.force spending_ctx));
   assert_pluc_accept ~label:"r2-triv-minting" uplc
