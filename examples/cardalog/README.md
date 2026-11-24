@@ -20,6 +20,13 @@ and no library guarantee is offered.
 Legacy line `.clog` (`FACT`, `THRESHOLD`, `:- residual_sc`, …) is archived
 under `legacy/` and refuses like every other non-locked source.
 
+The exact refusal (exit 1, empty stdout, no artifact; `FILE:LINE` varies)
+is:
+
+```text
+cardalog compile: CLOG-SURFACE-RETIRED: FILE:1:1-1:1: this source is not the locked module form. CardaLog's one forward surface is the locked module form: a `:- module(name, [entry/1]).` header as the first statement, checked by the locked reader and lowered by the locked route (`cardalog check`, `cardalog compile`, `cardalog cost`, `cardalog map`). The model program is examples/cardalog/shared_signer.clog. Rewrite the policy on the locked surface, keeping the accept/reject verdicts; a payment key spells pkh('<56 hex characters>'). The bounded-auth/typed, family-port, Surface, narrowing and residual-line routes no longer compile.
+```
+
 ## Examples
 
 All six tracked examples are locked modules and compile at default and

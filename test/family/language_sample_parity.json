@@ -648,8 +648,8 @@
      "id": "cardalog-human-source",
      "source": "examples/cardalog/bounded_auth.clog",
      "source_facts": {
-      "length": 1215,
-      "sha256": "fd475f70d339aa673b03a3348179171fb09108c0414191340b55a38a5367ac00"
+      "length": 1554,
+      "sha256": "53f4e31a17187fd999e594ea41c71812570a8e29b8a6dcba81f6a236093f1535"
      },
      "compile_command": {
       "argv": [
@@ -678,8 +678,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 15902,
-      "sha256": "4436b3abe30926c1a682cb21f98a5b7d15cf6f054e78893343beb57a79fcea67"
+      "length": 12962,
+      "sha256": "7555d0a0de5b85e71b4b70851b63caa721f308f0ea46fa5445dc06012bc30aa2"
      },
      "version_command": {
       "argv": [
@@ -2443,8 +2443,8 @@
        "status": "present",
        "value": {
         "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
-        "bytes": 575,
-        "sha256": "02e516907c3161311a2414b44e62726a5f79c5e63663b06bae5a75361d92175f"
+        "bytes": 1013,
+        "sha256": "cf743133709e47e235fb2f4a1ede394956cf543721d5f04bb93d0e5bf0b837ed"
        }
       },
       "pretty_uplc": {
@@ -2590,8 +2590,8 @@
        "status": "present",
        "value": {
         "path": "examples/cardalog/bounded_auth.clog",
-        "bytes": 1215,
-        "sha256": "fd475f70d339aa673b03a3348179171fb09108c0414191340b55a38a5367ac00"
+        "bytes": 1554,
+        "sha256": "53f4e31a17187fd999e594ea41c71812570a8e29b8a6dcba81f6a236093f1535"
        }
       },
       "pretty_uplc": {
