@@ -77,7 +77,7 @@ Tallies: 2 FAITHFUL / 19 PARTIAL / 134 RECORDED-GAP
 | CU-088-linked-list | Anastasia-Labs/aiken-design-patterns@dab059406035 | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
 | CU-089-validity-range-handling | Anastasia-Labs/aiken-design-patterns@dab059406035 | RECORDED-GAP | 5 | 0/3 | 0/2 | True |
 | CU-092-mesh-gift-card | MeshJS/mesh@bb18f6138413 | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
-| CU-094-mesh-marketplace | MeshJS/mesh@bb18f6138413 | PARTIAL | 19 | 6/6 | 13/13 | True |
+| CU-094-mesh-marketplace | MeshJS/mesh@bb18f6138413 | PARTIAL | 19 | 4/4 | 13/13 | True |
 | CU-095-mesh-nft-minting-machine | MeshJS/mesh@bb18f6138413 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
 | CU-097-mesh-swap | MeshJS/mesh@bb18f6138413 | RECORDED-GAP | 5 | 0/2 | 0/3 | True |
 | CU-103-opshin-example-liquidity-pool | OpShin/opshin@870817746fec | RECORDED-GAP | 5 | 0/2 | 0/3 | True |
@@ -109,7 +109,7 @@ Tallies: 2 FAITHFUL / 19 PARTIAL / 134 RECORDED-GAP
 | CU-135-plutus-apps-use-case-auction | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-136-plutus-apps-use-case-crowdfunding | IntersectMBO/plutus-apps@dbafa0ffdc1b | FAITHFUL | 10 | 0/0 | 6/6 | True |
 | CU-137-plutus-apps-use-case-currency | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
-| CU-138-plutus-apps-use-case-escrow | IntersectMBO/plutus-apps@dbafa0ffdc1b | PARTIAL | 8 | 2/2 | 5/5 | True |
+| CU-138-plutus-apps-use-case-escrow | IntersectMBO/plutus-apps@dbafa0ffdc1b | PARTIAL | 8 | 0/0 | 5/5 | True |
 | CU-139-plutus-apps-use-case-simple-escrow | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 3 | 0/1 | 0/2 | True |
 | CU-141-plutus-apps-use-case-game | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 5 | 0/2 | 0/3 | True |
 | CU-142-plutus-apps-use-case-game-state-machine | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 5 | 0/2 | 0/3 | True |
@@ -168,6 +168,7 @@ Tallies: 2 FAITHFUL / 19 PARTIAL / 134 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | PARTIAL | 6 | 2/2 | 3/3 | True |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
 <!-- ADABASIC-CORPUS-END -->
+
 
 
 
