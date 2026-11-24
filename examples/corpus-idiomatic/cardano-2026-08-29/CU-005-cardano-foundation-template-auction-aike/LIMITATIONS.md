@@ -95,3 +95,15 @@ Lane uncertainties for the reviewer: AuctionDatumV1 does not exist in the produc
 Lane uncertainties for the reviewer: Header `purpose: spending` chosen because units.jsonl CC-0005 pins no single purpose ('on-chain spending+minting'); if the registry intends minting, the token needs controller correction. Clause order at authoring was program/plutus v3/purpose/params/type; review round 1 (F-2) found no route accepts that assembly and repaired it to the FC05/FC06 shape — program/params/type with no `plutus v3` or `purpose` clause; purpose remains stated by the provenance-header `purpose: spending` token (PAS-02/A9). Guard-free `begin accept end` branch bodies have no route-register precedent (all FC branches carry >=1 require); legality must be confirmed at the gate. Positional Constr 0/1/2 encoding for (Bid, Withdraw, Settle) is asserted from Pascal enum positionality (Phase 8: 'positional field order remains meaningful'), not verified. Parse gate NOT run — lane law L-4 and the ask forbid lanes running parsers; the controller verifies. Artifact sha256 (revised at review round 1): 2a84d258eda3b7a7762a7c981bc6b76fa513b0f5f9a726cdd4818be9f135caa2; pre-revision 05392df95f0a6235e0dffc5fe5e82214b00d366fddbb376c05dda519854ccd00 (the hash the round-1 review audited).
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: StartsAfter(expiration), SignedBy(seller); 3-arm constr dispatch. Verdict battery pairs-4.json CU-005 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The END traversal
+  guards (line 66) and the reduced-guard-set acceptance (line 73) are
+  fail-open, value-proven by r31 battery CU-005.prefail (artifact ACCEPTS a
+  source-shaped expired+signed settlement whose teaching outputs satisfy none
+  of the source's settlement payments; source REJECTS; default and -O1,
+  pinned pluc). The guard cannot be restored on the locked surface (no output
+  or value traversal), so the artifact now refuses: the honest guard
+  SettlementPaysSellerAtLeastBid[tx;datum] spells the source check with an
+  inexpressible operand and `karda check` / `karda compile` refuse with the
+  located KARD-E2905 diagnostic (line 50), no artifact ships. Battery
+  CU-005.json re-verifies the refusal (CLAIM-VERIFIED).
