@@ -711,7 +711,15 @@ let cmd_compile_public_profile ?requested_optimization
                           artifacts.build_fingerprint;
                         pending_text ~path:profile.blueprint blueprint ]
                   with
-                  | Ok () -> 0
+                  | Ok () ->
+                      (* Lane 99 r27 N1: the family profile surfaces
+                         language warnings (ABAS-W codes, today exactly
+                         the R1/R2 always-accept warning [ABAS-W2406]) on
+                         success too — the machine protocol carries
+                         errors only, so warnings stay human-readable on
+                         stderr and never change the exit status. *)
+                      print_check_warnings outcome.diagnostics;
+                      0
                   | Error message ->
                       prerr_endline message;
                       2))))

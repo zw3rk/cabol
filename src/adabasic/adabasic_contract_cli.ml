@@ -886,6 +886,20 @@ let resolve_pending_catalog request (validator_name, missing_flag) source =
           cli_error "ABAS-CLI-CONTRACT-MISSING"
             (missing_flag ^ " is required"))
 
+(** Lane 99 r27 N1: contract routes surface language warnings (ABAS-W
+    codes) on success — today exactly the R1/R2 always-accept warning
+    [ABAS-W2406] — exactly as [compile] and [check] do. Backend
+    structural notes stay silent here; a Warning never changes the exit
+    status. *)
+let print_contract_warnings (diags : Diagnostic.t list) =
+  List.iter
+    (fun (d : Diagnostic.t) ->
+      if d.Diagnostic.severity = Diagnostic.Warning
+         && String.length d.Diagnostic.code >= 6
+         && String.sub d.Diagnostic.code 0 6 = "ABAS-W"
+      then prerr_endline (Diagnostic.to_string d))
+    diags
+
 let prepare_source_validator ?requested_optimization request named source =
   match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
@@ -909,6 +923,7 @@ let prepare_source_validator ?requested_optimization request named source =
               match outcome.artifacts with
               | Some artifacts
                 when not (Diagnostic.has_error outcome.diagnostics) ->
+                  print_contract_warnings outcome.diagnostics;
                   Ok
                     (Prepared_source
                        (request, selected.name, artifacts, source))
@@ -1062,8 +1077,19 @@ let explain_prepared contract = function
         Arts.string_of_residual_mode
           (Option.value ~default:Arts.Residual artifacts.Arts.residual_mode)
       in
-      explain_checked contract ~validator ~purpose:"Spending"
-        ~residual_mode ~fingerprint:artifacts.Arts.build_fingerprint
+      (* Lane 99 r27 N1: never report a purpose the script does not
+         declare — the old hard-coded "Spending" lied on purpose-free
+         (R1) and purpose-agnostic (R2) validators. *)
+      let purpose =
+        match selected_validator validator contract with
+        | Some selected -> (
+            match selected.Core.purpose with
+            | None -> "NONE"
+            | Some declared -> Basic_core.purpose_name declared)
+        | None -> "UNKNOWN"
+      in
+      explain_checked contract ~validator ~purpose ~residual_mode
+        ~fingerprint:artifacts.Arts.build_fingerprint
         ~policy_identity:"source" ~source_filename:request.contract_source
         ~source_content:source
 
