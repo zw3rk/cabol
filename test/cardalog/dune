@@ -1120,3 +1120,20 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Lane 94 r27 B2: the FC06 claim is a faithful port of the retired
+; older-route original (raw-bytes redeemer, frozen buyer, deployment
+; hashlock parameter): the original's accepts accept and every
+; original reject — including Constr-0 attacker redeemers and the
+; Minting/Rewarding purposes — rejects, at default and -O1 through
+; the pinned pluc.
+(test
+ (name test_fc06_claim_faithful)
+ (modules test_fc06_claim_faithful)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (deps ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+       ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.params.json)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

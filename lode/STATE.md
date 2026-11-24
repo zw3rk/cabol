@@ -196,6 +196,16 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-25 — CardaLog review-r25 REVISE B1-B2 (lane 94 r27, in progress)
+
+Closes the r25 corpus findings: B1 purpose-gates `bounded_auth`,
+`shared_paid_to`, `shared_signer_count` on Spending (the r25 rewrites
+accepted Minting/Rewarding the originals reject; Minting/Rewarding
+reject cells in `test_locked_retired_examples.ml`, 28/28). B2 re-ports
+the FC06 claim faithfully (Spending-only, raw-bytes redeemer,
+enrolled buyer, deployed hashlock from `claim.params.json`;
+`test_fc06_claim_faithful.ml`, 25/25 on the original's data).
+
 ### 2026-11-25 — CardaLog CLI spelling, governance audit, purpose evidence (lane 94 r26)
 
 Attached `-O0`/`-O1`/`-O2`/`-O3` restored in shared
@@ -220,9 +230,11 @@ the `cardalog` executable (`check`, `compile`, `cost`, `map`). Every
 older route refuses with located `CLOG-SURFACE-RETIRED` (no artifact);
 the OCaml library is internal (ADDENDUM 15). Six tracked examples
 rewritten to locked modules with value proofs (accept/reject at default
-and `-O 1` on original-shaped data through the pinned pluc); three
-recorded gaps (GEN-9:2 locked `plan`, WO-K:8 bare redeemer bytes,
-B05:8/11 narrowing source-map attribution — `lode/GAPS.md`).
+and `-O 1` on original-shaped data through the pinned pluc; corrected
+in r27 — see the 2026-11-25 r27 section: the B1 purpose gates and the
+B2 faithful FC06 parameterised port); three recorded gaps (GEN-9:2
+locked `plan`, WO-K:8 bare redeemer bytes — removed as false in r27
+B4, B05:8/11 narrowing source-map attribution — `lode/GAPS.md`).
 `test/cardalog` (101 suites) and `test/family` green; 271-source
 default/`-O 1` sweep: 210 byte-identical, 12 rewritten-example diffs,
 14 retired-fixture flips, 102 refusals now carrying the single code.
