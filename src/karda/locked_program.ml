@@ -438,6 +438,20 @@ let r1_unconditional_accept (prog : program) (policy : lambda) : bool =
     | Some (RBool true) -> true
     | _ -> false
 
+(** CONTROLLER RULING under ADDENDUM 15 (2026-11-24): a purpose-agnostic
+    [anyValidator] policy takes exactly [ctx], but the context reads
+    stay silent in the closed folder (no closed spelling), so a body
+    that never reads the context still folds to [RBool true] exactly
+    when it accepts every transaction. Conditional bodies (a [require]
+    over the context, a narrow, a context read) fold to [None] and stay
+    silent; purposeful validators never reach this gate. *)
+let r2_unconditional_accept (prog : program) (policy : lambda) : bool =
+  if List.length policy.lparams <> 1 then false
+  else
+    match r1_body prog [] [ policy.lname ] policy.lbody policy.lfinal with
+    | Some (RBool true) -> true
+    | _ -> false
+
 (** The located KARD-W001 warning at the validator header. *)
 let r1_warning_at ~(path : string) (span : S.span) : Cabol_backend.Diagnostic.t
     =
@@ -714,5 +728,7 @@ let check_program ~(dir : string) (prog : program) : checked_program =
     cp_stmts = stmts;
     cp_final = final;
     cp_policy_span = policy.lspan;
-    cp_r1_warn = kind = KNoPurpose && r1_unconditional_accept prog policy;
+    cp_r1_warn =
+      (kind = KNoPurpose && r1_unconditional_accept prog policy)
+      || (kind = KAnyPurpose && r2_unconditional_accept prog policy);
     cp_combinator_span = comb_span }

@@ -2870,6 +2870,24 @@ let test_diag_txid_haystack_own _ =
   assert_check_positive_aux "txid-hay-own-64"
     (r25_hay_needle_source ("\"" ^ r25_hex64 ^ "\" in [o]") [])
 
+let test_diag_txid_needle_list_64 _ =
+  (* Lane 90 r33 (review r30 N3): a needle list of fully
+     compile-time-known bytes decodes element-wise — a 64-hex needle
+     inside the list decodes to the same 32 bytes as the direct form
+     (one literal, one meaning; probe-side pluc: accepts exactly
+     0x11*32, rejects 64 ASCII bytes). A short needle in the list
+     still refuses with the width message, and a list hiding a ledger
+     or txid read keeps the whole-list judge. *)
+  assert_check_positive_aux "txid-needle-list-64"
+    (r25_hay_needle_source ("[\"" ^ r25_hex64 ^ "\"] in [o]") []);
+  assert_txid_refusal_at ~label:"diag-txid-needle-list-short" ~line:5
+    ~expect:"got 6 characters"
+    (r25_hay_needle_source "[\"abc123\"] in [o]" []);
+  assert_txid_refusal_at ~label:"diag-txid-needle-list-key" ~line:5
+    ~expect:
+      "a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id"
+    (r25_hay_needle_source ("[0x" ^ String.make 56 'a' ^ "] in [o]") [])
+
 let r25_cast_source cast needle =
   r25_spending_source
     [ "  r: " ^ cast ^ ";";
@@ -6275,6 +6293,7 @@ let () =
              "txid-computed-bounds" >:: test_diag_txid_computed_bounds;
              "txid-first" >:: test_diag_txid_first;
              "txid-haystack-own" >:: test_diag_txid_haystack_own;
+             "txid-needle-list-64" >:: test_diag_txid_needle_list_64;
              "txid-cast-own" >:: test_diag_txid_cast_own;
              "txid-user-cast-own" >:: test_diag_txid_user_cast_own;
              "txid-strict-r27" >:: test_diag_txid_strict_r27;

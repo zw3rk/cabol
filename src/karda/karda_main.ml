@@ -704,7 +704,13 @@ let cmd_compile_public_profile ?requested_optimization
                              check_policy)
                         ]
                     with
-                    | Ok () -> 0
+                    | Ok () ->
+                        (* Lane 90 r33 (review r30 B4.5): the public
+                           profile carries every compile warning too
+                           (e.g. KARD-W001), exactly as the default
+                           route prints them on success. *)
+                        print_diagnostics outcome.diagnostics;
+                        0
                     | Error message ->
                         prerr_endline message;
                         2))))))

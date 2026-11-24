@@ -1369,7 +1369,27 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       let (le, re) =
         if txid_side le || txid_side re || haystack_derives then
           let needle' =
-            judge_txid_side ~env ~prefix ~span (le, lty)
+            match resolve_origin ~env ~prefix [] le with
+            | LBytesList (elems, kind)
+              when elems <> []
+                   && List.for_all
+                        (fun e ->
+                          match txabs_of ~env ~prefix e with
+                          | A_Known _ -> true
+                          | _ -> false)
+                        elems ->
+                (* Lane 90 r33 (review r30 N3): a needle list of fully
+                   compile-time-known bytes decodes element-wise — one
+                   literal, one meaning, exactly like the haystack side
+                   and [first] over a literal list — so a 64-hex needle
+                   against a txid haystack decodes to 32 bytes instead
+                   of refusing with the wrong message. A list hiding a
+                   txid read, a ledger read or a computation keeps the
+                   whole-list judge below, so [o] (or [o; "abc"]) in
+                   the signatories still refuses as before. *)
+                let gated, kind, changed = gate_haystack_elems elems kind in
+                if changed then LBytesList (gated, kind) else le
+            | _ -> judge_txid_side ~env ~prefix ~span (le, lty)
           in
           match haystack_elems with
           | Some (elems, kind) ->

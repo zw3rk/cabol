@@ -5,10 +5,13 @@
    Every such compile and check carries one located warning [KARD-W001]
    ("this script accepts every transaction (no purpose declared)") at
    the validator header (the [validator] combinator name) on stderr,
-   exit 0, with the artifact byte-identical. R2 ([anyValidator]) and
-   purposeful scripts carry no such warning, and neither does an R1
-   shape that rejects (the gate folds the closed policy exactly, so a
-   warning is present exactly where pluc accepts). *)
+   exit 0, with the artifact byte-identical. The CONTROLLER RULING under
+   ADDENDUM 15 extends this to purpose-agnostic ([anyValidator])
+   scripts whose body accepts unconditionally (a conditional
+   anyValidator body — a [require], a narrow, a context read — stays
+   silent, as do purposeful scripts), and neither does an R1 shape that
+   rejects (the gate folds the closed policy exactly, so a warning is
+   present exactly where pluc accepts). *)
 
 open OUnit2
 open Cabol_backend
@@ -249,8 +252,20 @@ let test_reject_battery _ =
         arts.Cabol_backend.Backend_artifacts.uplc_text "(con unit ())")
     r1_reject_shapes
 
-let test_r2_silent _ =
-  ignore (assert_silent ~label:"r2-triv" r2_triv);
+let test_r2_unconditional_warns _ =
+  (* CONTROLLER RULING under ADDENDUM 15: the purpose-agnostic body
+     accepts unconditionally, so it warns exactly like R1 — and pluc
+     accepts every argument (unit, spending, minting). *)
+  let outcome = assert_warns ~label:"r2-triv" r2_triv in
+  let arts = artifacts_of ~label:"r2-triv" outcome in
+  let uplc = arts.Cabol_backend.Backend_artifacts.uplc_text in
+  assert_pluc_accept ~label:"r2-triv-unit" uplc "(con unit ())";
+  assert_pluc_accept ~label:"r2-triv-spending" uplc
+    (data_arg (Lazy.force spending_ctx));
+  assert_pluc_accept ~label:"r2-triv-minting" uplc
+    (data_arg (Lazy.force minting_ctx))
+
+let test_r2_conditional_silent _ =
   ignore (assert_silent ~label:"r2-timelock" r2_timelock)
 
 let test_purposeful_silent _ =
@@ -284,7 +299,8 @@ let suite =
          "shifted-span" >:: test_shifted_span;
          "warn-battery" >:: test_warn_battery;
          "reject-battery" >:: test_reject_battery;
-         "r2-silent" >:: test_r2_silent;
+         "r2-unconditional-warns" >:: test_r2_unconditional_warns;
+         "r2-conditional-silent" >:: test_r2_conditional_silent;
          "purposeful-silent" >:: test_purposeful_silent;
          "levels-warn" >:: test_levels_warn;
          "pluc-contexts" >:: test_pluc_contexts;
