@@ -1,0 +1,67 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-112-opshin-example-vesting.log
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"blob_sha": "2f3f9bab877b85c0c7f505ced9beefb668dc355c", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "VestingParams datum (beneficiary, deadline); Spending assert; interval containment via make_from/contains", "path": "examples/smart_contracts/vesting.py", "repo": "OpShin/opshin", "sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_374_21506
+compile o1 exit=0
+  diag: CPS optimizations: 26 substitutions
+row accept-canonical-closed-at  expect=accept
+  why: ben signs, closed lower D: contains(make_from(D), range) true; vesting.py:31-37; interval.py:67-83,99-104; canonical tag Constr 1441327542
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row accept-canonical-closed-after  expect=accept
+  why: ben signs, closed lower D+5: lower inside from-interval; interval.py:79-83; canonical tag
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row accept-tag0-closed-at  expect=accept
+  why: ben signs, closed lower D, tag-0 datum: positional cast reads fields without tag check; vesting.py:35-37
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row reject-tag0-closed-early  expect=reject
+  why: ben signs, closed lower D-1: D > D-1, contains false; interval.py:71,83
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row accept-tag0-open-lower-before  expect=accept
+  why: DISCLOSED ledger-unreachable tick (artifact accepts, source rejects): ben signs, open lower D-1: limits differ, closedness not consulted; interval.py:71,83 (open finite lower bounds never built by the ledger)
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row accept-tag0-open-lower-at  expect=accept
+  why: ben signs, open lower D: tie compare(0,1)=1 -> contains true; interval.py:72-75
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row reject-tag0-posinf-degenerate  expect=reject
+  why: DISCLOSED degenerate corner (artifact rejects, source accepts): PosInf lower: source Finite-vs-PosInf -> 1; interval.py:32-44 (from-view rejects infinite on access)
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row reject-tag0-neginf  expect=reject
+  why: ben signs, NegInf lower: contains false; interval.py:32-44
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row reject-tag0-stranger  expect=reject
+  why: X signs, late: beneficiary missing; vesting.py:36
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row accept-tag0-cosigned  expect=accept
+  why: X and A sign, late: A present; vesting.py:12,36
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row accept-tag0-datum-hash  expect=accept
+  why: ben signs late, datum by hash: resolved datum guards hold; vesting.py:31-37
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row reject-tag0-extra-field  expect=reject
+  why: DISCLOSED arity corner (artifact rejects, source accepts): tag-0 + extra field; source has no field-count check; ConstantNthFieldFast positional reads
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+row reject-tag0-minting  expect=reject
+  why: ben signs late, MINTING purpose: assert isinstance(purpose, Spending); vesting.py:33
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast) Purpose assert isinstance(purpose, Spending), vesting.py:33.
+row reject-canonical-extra-field  expect=reject
+  why: DISCLOSED arity corner (artifact rejects, source accepts): canonical tag + extra field; as above
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:8-11 (default tag 1441327542); fields read positionally (ConstantNthFieldFast)
+rows_tested=14 accepts_matched=7 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED

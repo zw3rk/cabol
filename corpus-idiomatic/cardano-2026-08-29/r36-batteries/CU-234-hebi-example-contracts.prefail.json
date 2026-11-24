@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-234-hebi-example-contracts.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0234",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23",
+  "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac",
+  "note": "Buy pays vendor (marketplace.py:29-36,:63), Unlist needs owner sig (:51-52,:65), shared single-utxo guard (:39-48,:61); PRE-GAP form battery",
+  "path": "examples/smart_contracts/marketplace.py",
+  "repo": "OpShin/hebi",
+  "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #6c697374696e675f7574786f), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #88888888888888888888888888888888888888888888888888888888)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 2 [(Constr 0 [(I 5000000), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #11111111111111111111111111111111111111111111111111111111)])]), (Constr 1 [])])]), (Constr 0 [(Constr 0 [(B #6c697374696e675f7574786f), (I 1)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #88888888888888888888888888888888888888888888888888888888)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 2 [(Constr 0 [(I 5000000), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #11111111111111111111111111111111111111111111111111111111)])]), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 5000000), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "probe-double-input-unlist",
+   "why": "PROBE fail-open: owner AA signs Unlist (Constr 1, marketplace.py:20-23) so artifact ACCEPTS; source rejects: two contract inputs violate check_single_utxo_spent (marketplace.py:39-48, called at :61)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 5000000), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-unlist-unsigned",
+   "why": "source Unlist rejects: owner does not sign (marketplace.py:51-52, :65); artifact rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 5000000), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-buy-unpaid",
+   "why": "source Buy rejects: redeemer Constr 0 selects Buy (:14-17) but no output pays vendor SS the price (check_paid :29-36); teaching outputs pay 5 lovelace to bb; artifact rejects (owner absent)"
+  }
+ ],
+ "unit": "CU-234-hebi-example-contracts"
+}

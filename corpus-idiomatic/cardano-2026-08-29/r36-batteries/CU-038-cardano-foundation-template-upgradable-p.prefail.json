@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-038-cardano-foundation-template-upgradable-p.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0038",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "5552f462929e261ccb852ea4413558c3252af469",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Upgrade/Call (UpgradeableProxyValidator.scala:43-92); PRE-GAP form battery",
+  "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "probe-owner-signed-no-continuation",
+   "why": "PROBE fail-open: artifact owner-guard passes so artifact ACCEPTS; source Upgrade rejects: no continuation output preserving value/owner, no logic-script withdrawal (UpgradeableProxyValidator.scala:59-92)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-stranger-signs",
+   "why": "source rejects: stranger is not the proxy owner (:88); artifact membership fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-unsigned",
+   "why": "source rejects: no owner signature for Upgrade (:88) and no logic invocation for Call (:79-80); artifact rejects"
+  }
+ ],
+ "unit": "CU-038-cardano-foundation-template-upgradable-p"
+}

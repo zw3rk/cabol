@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-051-encoins-core-aiken.log
+unit: CU-051-encoins-core-aiken  corpus-row: CC-0051
+oracle: {"blob_sha": "505556774d150b4ef9f25af43f3caab99654a744", "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a", "note": "standing refusal at check; source at pinned path (see oracle)", "path": "validators/encoins.ak", "repo": "encryptedcoins/encoins-core-aiken", "sha256": "a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2827 line 138, column 17-line 138, column 22: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, 
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2827 line 138, column 17-line 138, column 22: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, 
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

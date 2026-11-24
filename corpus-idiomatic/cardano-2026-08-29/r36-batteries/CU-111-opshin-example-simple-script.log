@@ -1,0 +1,75 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-111-opshin-example-simple-script.log
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "blob_sha": "3c397221ee25a2d86aafd9098dc292d5707e3560", "sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c", "note": "parameterized validator(script, context); six-constructor Script tree; instance maps the tree to the spending datum (KRD-19(3))"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_285_25850
+compile o1 exit=0
+  diag: CPS optimizations: 26 substitutions
+row accept-sig-member  expect=accept
+  why: Sig(A), A signs: vkeyhash in signatories (param=datum instance mapping); simple_script.py:60-61,113-116
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row accept-sig-member-multi  expect=accept
+  why: Sig(A), A among [X, A]; simple_script.py:61
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row reject-sig-nonmember  expect=reject
+  why: Sig(A), A not among [X]; simple_script.py:61,114-116
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row reject-sig-empty  expect=reject
+  why: Sig(A), empty signatories; simple_script.py:61
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row accept-sig-datum-hash  expect=accept
+  why: Sig(A), A signs, datum by hash: datum never read by source; simple_script.py:61
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row reject-anyof-unrendered  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): AnyOf(Sig X, Sig A), A signs; source any(...); simple_script.py:66-69 (recursive interpreter unrendered)
+  default=reject o1=reject OK
+  encode: RequireAnyOf CONSTR_ID 2 [scripts:List], simple_script.py:11-14; this row uses Constr 2 [[Sig X, Sig A]]
+row reject-allof-unrendered  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): AllOf([]) with no signatories; source all([])=True; simple_script.py:62-65
+  default=reject o1=reject OK
+  encode: RequireAllOf CONSTR_ID 1 [scripts:List], simple_script.py:8-10; this row uses Constr 1 [[]]
+row reject-mof-unrendered  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): MOf(1, Sig X, Sig A), A signs; source 1-of-2; simple_script.py:70-79
+  default=reject o1=reject OK
+  encode: RequireMOf CONSTR_ID 3 [num:int, scripts:List], simple_script.py:16-20; this row uses Constr 3 [I 1, [Sig X, Sig A]]
+row accept-after-closed-at  expect=accept
+  why: After(10000), closed lower 10000 >= 10000; simple_script.py:93-99
+  default=accept o1=accept OK
+  encode: RequireAfter CONSTR_ID 5 [punixtimestamp:int], simple_script.py:26-30; this row uses Constr 5 [I <t>]
+row reject-after-closed-early  expect=reject
+  why: After(10001): closed lower 10000 >= 10001 false; simple_script.py:99
+  default=reject o1=reject OK
+  encode: RequireAfter CONSTR_ID 5 [punixtimestamp:int], simple_script.py:26-30; this row uses Constr 5 [I <t>]
+row reject-before-unrendered  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): Before(20001), open upper 20000 < 20001; simple_script.py:80-88 (upper-bound view inexpressible)
+  default=reject o1=reject OK
+  encode: RequireBefore CONSTR_ID 4 [punixtimestamp:int], simple_script.py:22-25; this row uses Constr 4 [I 20001]
+row reject-minting-purpose  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): minting purpose, Sig(A), A signs; source has no purpose check; simple_script.py:113-116 (Spending narrow rejects)
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row reject-datumless  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): datumless spend, Sig(A), A signs; source ignores datum; simple_script.py:113-116 (required-Just datum rejects)
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row accept-relocated-param  expect=accept
+  why: DISCLOSED KRD-19(3) relocation (artifact accepts, source rejects): datum Sig(B), B signs, but build-time parameter is RequireSignature(A); simple_script.py:61,113-116
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row reject-extra-field  expect=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): Constr 0 [B A, I 7]; source isinstance checks tag only; simple_script.py:60-61 (exact-arity decode rejects)
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-9; this row uses Constr 0 [B <key>]
+row accept-after-open-at  expect=accept
+  why: DISCLOSED ledger-unreachable tick (artifact accepts, source rejects): After(10000), open lower 10000: source needs L > t (10000 > 10000 false); simple_script.py:93-99 (open finite lower bounds never built by the ledger)
+  default=accept o1=accept OK
+  encode: RequireAfter CONSTR_ID 5 [punixtimestamp:int], simple_script.py:26-30; this row uses Constr 5 [I <t>]
+rows_tested=16 accepts_matched=6 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED

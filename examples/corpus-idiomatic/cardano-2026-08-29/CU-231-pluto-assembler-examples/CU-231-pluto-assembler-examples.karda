@@ -1,9 +1,9 @@
 / unit-id: CU-231-pluto-assembler-examples
 / corpus-row: CC-0231
 / source-repo: Plutonomicon/pluto
-/ source-commit: e0b3263702329be09a636a16b64251a5f5e1590
+/ source-commit: e0b3263702329be09a636a16b64251b15f5e1590
 / source-path: examples/contracts/sample/validator.pluto
-/ source-sha256: 98ce993ea539a6fed24bfcdb8ffd6077de97e8b27c58d768468d403a6cf20b74
+/ source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

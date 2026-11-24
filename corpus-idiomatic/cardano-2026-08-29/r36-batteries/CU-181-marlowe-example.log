@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-181-marlowe-example.log
+unit: CU-181-marlowe-example  corpus-row: CC-0181
+oracle: {"blob_sha": "77f4231f9bb9541cd6769a3838cbc2c409569e70", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "spend structured products (StructuredProducts.hs): deposit, choice, observation, payout and re-lock legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs", "repo": "marlowe-lang/marlowe-cardano", "sha256": "3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 237, column 137-line 237, column 158: unknown function `MarloweDepositApplies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 237, column 137-line 237, column 158: unknown function `MarloweDepositApplies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

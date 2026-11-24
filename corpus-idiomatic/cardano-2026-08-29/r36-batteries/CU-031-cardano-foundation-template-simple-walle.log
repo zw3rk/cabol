@@ -1,0 +1,40 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-031-cardano-foundation-template-simple-walle.log
+unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
+oracle: {"blob_sha": "1d9fa58ef29fd8fce3f27e51bc67ac9cdb7c207e", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_230_17430
+compile o1 exit=0
+  diag: CPS optimizations: 29 substitutions
+row withdraw-owner  expect=accept
+  why: Withdraw accepts: key_signed(owner) over extra_signatories (funds.ak:75); datum ignored (funds.ak:22)
+  default=accept o1=accept OK
+  encode: datum FundsDatum tag 0 (owner), relocated per KRD-19(3) (source ignores datum funds.ak:22); redeemer Withdraw Constr 1 [] funds.ak:15-17
+row executetx-owner-signed  expect=reject
+  why: PARTIAL-direction: source ExecuteTx rejects (no intent input, exact payment, or burn; funds.ak:36-67); artifact rejects fail-closed
+  default=reject o1=reject OK
+  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-16; violated legs funds.ak:36-67
+row executetx-cosigned  expect=reject
+  why: source ExecuteTx rejects: co-signature supplies no intent, payment, or burn (funds.ak:36-67)
+  default=reject o1=reject OK
+  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-16; violated legs funds.ak:36-67
+row withdraw-stranger  expect=reject
+  why: key_signed(owner) fails (funds.ak:75); ExecuteTx likewise needs owner (funds.ak:67)
+  default=reject o1=reject OK
+  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15,17
+row junk-redeemer  expect=reject
+  why: I(7) is not Action-shaped (funds.ak:15-17); validator expects ExecuteTx | Withdraw
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed
+  encode: datum as above; redeemer-shape negative: no Action encoder covers I data (funds.ak:15-17)
+row minting-purpose  expect=reject
+  why: non-spend purpose: else(_) { fail } (funds.ak:78-80)
+  default=reject o1=reject OK
+  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15,17
+row withdraw-none-datum  expect=reject
+  why: PARTIAL-direction: source accepts (datum ignored, funds.ak:22,75); artifact requires FundsDatum and rejects Artifact requires a decodable FundsDatum; source ignores the datum (funds.ak:22) and accepts the owner sweep -- disclosed PARTIAL deviation, fail-closed.
+  default=reject o1=reject OK
+  encode: datum None (source ignores datum funds.ak:22); redeemer Withdraw Constr 1 [] funds.ak:15,17
+rows_tested=7 accepts_matched=1 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED

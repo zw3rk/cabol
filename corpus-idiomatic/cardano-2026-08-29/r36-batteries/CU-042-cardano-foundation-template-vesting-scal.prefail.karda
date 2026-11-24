@@ -1,0 +1,103 @@
+/ unit-id: CU-042-cardano-foundation-template-vesting-scal
+/ corpus-row: CC-0042
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: vesting/fullstack/scalus/VestingValidator.scala
+/ source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-042-karda
+/ reviewer: queued
+
+/ Linear vesting (Cardano Foundation Scalus template, validator
+/ VestingValidator, spending purpose only), translated onto the locked
+/ Karda surface. The spending datum (the source's Config) carries the
+/ beneficiary payment-key hash, the schedule start and duration as
+/ POSIX millisecond times, and the initial locked lovelace amount.
+/ The source redeemer Action(amount) carries the requested withdrawal.
+/ A beneficiary-signed spend may withdraw at most the linearly vested
+/ balance (initialAmount times elapsed over duration inside the
+/ schedule window, all of it once the window closes, nothing before
+/ it opens) minus what earlier withdrawals already released; the ada
+/ flowing to the beneficiary credential must net exactly the request
+/ minus the transaction fee; spending more than one vesting UTxO per
+/ transaction is refused (double satisfaction); and a partial
+/ withdrawal must continue the vesting in exactly one output at the
+/ same address with the value minus the request and the original
+/ datum.
+
+/ Mapping: the spendingValidator combinator owns the required-Just
+/ datum decode (the source's datum.getOrFail(DatumNotFound)) and
+/ checks the spent output reference (the source's
+/ findOwnInputOrFail(txOutRef)), and it passes no redeemer, so the
+/ source's Action(requestedAmount) - the quantity every amount leg
+/ consumes - is inexpressible on this surface (KRD-15-class gap).
+/ The remaining checks need views this surface does not sanction:
+/ own-input and own-output traversal by credential (the
+/ single-vesting-input guard MultipleVestingInputs, contractAmount,
+/ contractOutputs, and the beneficiary ada accounting
+/ BeneficiaryOutputMismatch of adaInOutputs against requestedAmount
+/ plus adaInInputs minus txInfo.fee), value arithmetic (the
+/ continuing output's value pin ContinuingValueMismatch), the
+/ full-versus-partial branch on requestedAmount === contractAmount
+/ (no branching on this surface, KRD-07), and the continuing-output
+/ address and datum pins (ContinuingAddressMismatch, InvalidDatum).
+/ linearVesting itself is datum arithmetic with division - not
+/ sanctioned - and it feeds only the inexpressible amount relation;
+/ the source has no bare validity fence (the time input
+/ getValidityStartTime would read as the documented effective
+/ lower-bound view tx[`validity;`from], but its only consumer is
+/ that unsanctioned schedule arithmetic), so no strict-versus-
+/ inclusive time mapping arises for this artifact.
+/ The beneficiary signature (isSignedBy, membership over the
+/ complete signatory list) and a start-time fence are individually
+/ spellable, but enforcing them without the amount core admits
+/ source-rejected spends - e.g. a beneficiary-signed full drain one
+/ tick after startTimestamp, refused by the source with
+/ AmountExceedsAvailable - so none is enforced: the policy fails
+/ closed and never admits (KRD-17(b); the CU-017/CU-040 karda
+/ posture).
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern: constructor
+/ tag 0 with fields beneficiary, startTimestamp, duration,
+/ initialAmount in that order; beneficiary is a 28-byte payment-key
+/ hash (the source's PubKeyHash), startTimestamp and duration are
+/ POSIX-millisecond times (the source's PosixTime), and initialAmount
+/ is an arbitrary-precision lovelace integer (the source's Lovelace).
+
+imports:`PlutusV3`VestingConfigV1;
+
+/ Pure business logic receives checked TxInfo and Config values.
+vestingLogic:{[tx;datum]
+  / Source obligations in spend order (VestingValidator.scala:47-121),
+  / all outside the sanctioned surface once the datum decode and the
+  / spent output reference are the combinator's: requestedAmount > 0
+  / (NonPositiveAmount); exactly one own input at the contract
+  / credential (MultipleVestingInputs); availableAmount =
+  / linearVesting(config, validity start) minus released, released =
+  / initialAmount - contractAmount; beneficiary signature
+  / (NoBeneficiarySignature); requestedAmount <= availableAmount
+  / (AmountExceedsAvailable); beneficiary ada accounting
+  / (BeneficiaryOutputMismatch); then either a full drain or exactly
+  / one continuing output at the pinned address keeping the value
+  / minus the request and the original datum
+  / (NotExactlyOneContractOutput, ContinuingAddressMismatch,
+  / ContinuingValueMismatch, InvalidDatum). No admissible input can
+  / be verified without the redeemer amount, so admit nothing.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingConfigV1.Config;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

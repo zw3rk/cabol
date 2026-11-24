@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-042-cardano-foundation-template-vesting-scal.log
+unit: CU-042-cardano-foundation-template-vesting-scal  corpus-row: CC-0042
+oracle: {"blob_sha": "da42c5cddfd9c61a9e983bba2c6367eaecb21b87", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the guard-free path", "path": "vesting/fullstack/scalus/VestingValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 108, column 5-line 108, column 36: unknown function `RequestedWithinAvailableVesting`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 108, column 5-line 108, column 36: unknown function `RequestedWithinAvailableVesting`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

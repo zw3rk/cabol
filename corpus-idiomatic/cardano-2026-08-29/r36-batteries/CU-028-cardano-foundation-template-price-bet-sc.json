@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0028",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "converted form refuses instead of shipping the gapped policy (Join/Win/Timeout dispatch, PricebetValidator.scala:39-42); pre-gap bytes saved as CU-028-cardano-foundation-template-price-bet-sc.prefail.karda",
+  "path": "pricebet/fullstack/scalus/PricebetValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .PricebetJoinLocksDoubledPot.",
+ "rows": [],
+ "unit": "CU-028-cardano-foundation-template-price-bet-sc"
+}

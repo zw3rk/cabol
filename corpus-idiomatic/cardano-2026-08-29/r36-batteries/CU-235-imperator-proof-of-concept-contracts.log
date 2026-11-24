@@ -1,0 +1,39 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-235-imperator-proof-of-concept-contracts.log
+unit: CU-235-imperator-proof-of-concept-contracts  corpus-row: CC-0235
+oracle: {"blob_sha": "2eabd2520c7840f3add29e6e6ec23ad21386348f", "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2", "note": "PlutusScriptV1 3-arg program (datum, redeemer, ctx); single beneficiary-signature gate; validator.imp twin is the readable policy source", "path": "examples/validator/validator.pluto", "repo": "OpShin/imperator", "sha256": "177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_163_8426
+compile o1 exit=0
+  diag: CPS optimizations: 20 substitutions
+row accept-bare-key-signer  expect=accept
+  why: bare B A datum, A signs: sig ==d pkh counted, valid_sigs=1; validator.imp:6-16 (orig_eval_v1=accept)
+  default=accept o1=accept OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+row accept-bare-key-cosigned  expect=accept
+  why: bare B A datum, X and A sign: one ==d match suffices; validator.imp:6-16 (orig_eval_v1=accept)
+  default=accept o1=accept OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+row reject-bare-key-stranger  expect=reject
+  why: bare B A datum, X signs: no match, valid_sigs <i 1; validator.imp:13-16 (orig_eval_v1=reject)
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+row reject-bare-key-unsigned  expect=reject
+  why: bare B A datum, nobody signs: valid_sigs=0; validator.imp:13-16 (orig_eval_v1=reject)
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+row reject-record-datum-signer  expect=reject
+  why: record Constr 0 [B A] datum, A signs: Constr ==d bytes is False; validator.imp:8 -> :13-16 (orig_eval_v1=reject)
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+row reject-record-datum-stranger  expect=reject
+  why: record Constr 0 [B A] datum, X signs: no ==d match; validator.imp:13-16 (orig_eval_v1=reject)
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+row reject-int-datum-signer  expect=reject
+  why: int I 7 datum, A signs: Int ==d bytes is False; validator.imp:6-16 (orig_eval_v1=reject)
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; validator.imp:1-5; validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED

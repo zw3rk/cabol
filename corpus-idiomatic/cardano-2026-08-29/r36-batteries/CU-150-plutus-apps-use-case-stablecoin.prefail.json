@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-150-plutus-apps-use-case-stablecoin.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0150",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "a60f231d2de4d796b12d4a5120f58147703a4e05",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spend state-machine step (Stablecoin.hs:309-314): applyInput (Stablecoin.hs:288-306) first decodes the oracle message via verifySignedMessageConstraints scOracle (Stablecoin.hs:290), then MintStablecoin raises bsStablecoins/reserves with mustMintCurrency (Stablecoin.hs:293-298) and MintReserveCoin likewise (Stablecoin.hs:299-304), both gated by mustValidateInTimeRange from obsTime (Stablecoin.hs:305); PRE-GAP battery (accept row is scenario-level: the oracle-signed transition the source accepts cannot be byte-exhibited without the oracle key, so the row documents the divergence at scenario level while reject rows are byte-exact)",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 5000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 6000)]), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(I 5)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 0), (I 0), (I 0), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)])])])]))",
+   "expect": "accept",
+   "name": "accept-oracle-signed-mint-stable",
+   "why": "source accepts (scenario-level): MintStablecoin with a valid oracle-signed ConversionRate, exact forwarding-policy mint and a recomputed BankState output datum (Stablecoin.hs:288-306, step Stablecoin.hs:309-314); the teaching context carries the datum and time shape but only an oracle-unsigned placeholder message, which the artifact never reads; artifact rejects every ctx (fail-closed 0b), proving the gap"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 5000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 6000)]), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(I 5)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 0), (I 0), (I 0), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)])])])]))",
+   "expect": "reject",
+   "name": "reject-transition-no-oracle-sig",
+   "why": "source rejects: oracle message check fails verifySignedMessageConstraints scOracle (Stablecoin.hs:290); artifact rejects: 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 5000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 6000)]), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 [(I 3)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 0), (I 0), (I 0), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd)])])])]))",
+   "expect": "reject",
+   "name": "reject-unsigned-step",
+   "why": "source rejects: step transition without participation fails the machine guards (Stablecoin.hs:279-314); artifact rejects: 0b"
+  }
+ ],
+ "unit": "CU-150-plutus-apps-use-case-stablecoin"
+}

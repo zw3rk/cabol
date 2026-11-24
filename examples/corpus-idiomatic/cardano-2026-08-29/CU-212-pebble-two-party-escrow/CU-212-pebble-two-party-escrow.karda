@@ -1,9 +1,9 @@
 / unit-id: CU-212-pebble-two-party-escrow
 / corpus-row: CC-0212
 / source-repo: HarmonicLabs/pebble
-/ source-commit: 9f1ee2edb7d8a9e12093146bf8ac957ae1
+/ source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
 / source-path: examples/two-party-escrow/src/index.pebble
-/ source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc99fada99dff
+/ source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

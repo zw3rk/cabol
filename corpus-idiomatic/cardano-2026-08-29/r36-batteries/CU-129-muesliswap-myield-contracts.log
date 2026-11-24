@@ -1,0 +1,95 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-129-muesliswap-myield-contracts.log
+unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-0129
+oracle: {"repo": "MuesliSwapTeam/muesliswap-myield-contracts", "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73", "path": "src/MuesliSwapMYield/Minting.hs", "blob_sha": "999fcc0df621db66a1b625f9941c2028963d4013", "sha256": "0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_fmc_count_185_93956
+compile o1 exit=0
+  diag: CPS optimizations: 40 substitutions
+row burn-owner-post-deadline  expect=accept
+  why: n<0 and owner signed; Minting.hs:86
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row burn-unsigned  expect=reject
+  why: n<0, signedByOwner false -> error; Minting.hs:86
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-pre-deadline  expect=accept
+  why: n>=0, signed, upper D-1000 open < D; Minting.hs:88
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-upper-D-open  expect=accept
+  why: UpperBound(Finite D,True) > UpperBound(Finite D,False) (open < closed at equal value); Minting.hs:88
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-upper-D-closed  expect=reject
+  why: UpperBound(Finite D,True) > UpperBound(Finite D,True) is False; Minting.hs:88
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-upper-D-1-closed  expect=accept
+  why: D > D-1 closed; Minting.hs:88
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-upper-D+1-open  expect=reject
+  why: D > D+1 false; Minting.hs:88
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-post-deadline  expect=reject
+  why: after D fails; Minting.hs:88
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-upper-posinf  expect=reject
+  why: Finite D > PosInf false; Minting.hs:88
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-lower-neginf-upper-pre  expect=accept
+  why: only the upper end matters; Minting.hs:88
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-unsigned-pre-deadline  expect=reject
+  why: signedByOwner false; Minting.hs:88
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-owner-among-signers  expect=accept
+  why: txSignedBy membership; Minting.hs:88,105
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-MY+extra-name  expect=reject
+  why: own map != singleton {MYIELD->n} -> error; Minting.hs:99-100
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-foreign-name-only  expect=reject
+  why: own map {OTHER->100} != {MYIELD->0}; Minting.hs:99-100
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row burn-MY+extra-burn-name  expect=reject
+  why: own map not singleton; Minting.hs:99-100
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-MY-plus-other-policy  expect=accept
+  why: Map.lookup ownSymbol only sees own entry; other policies invisible; Minting.hs:99,88
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row burn-MY-plus-other-policy-mint  expect=accept
+  why: own entry {MY:-5}, signed; Minting.hs:86,99
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-MY-under-other-policy-only  expect=reject
+  why: own symbol absent: Map.lookup -> Nothing /= Just .. -> error; Minting.hs:99-100
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-zero-MY-owner-pre  expect=accept
+  why: n=0 -> otherwise arm, signed & pre-deadline; Minting.hs:87-88
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row mint-arbitrary-redeemer  expect=accept
+  why: redeemer discarded `_`; Minting.hs:85
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+row spending-purpose  expect=reject
+  why: ownCurrencySymbol errors for a non-Minting purpose (Minting.hs:94)
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps
+rows_tested=21 accepts_matched=10 rejects_matched=11
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,60 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-212-pebble-two-party-escrow.log
+unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
+oracle: {"blob_sha": "00b80153a11b517f35549c78f89f3bbf409e65e6", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/two-party-escrow/src/index.pebble", "repo": "HarmonicLabs/pebble", "sha256": "01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_156_40724
+compile o1 exit=0
+  diag: CPS optimizations: 38 substitutions
+row accept-settle-both-sign  expect=accept
+  why: buyer + seller sign (index.pebble:87-88)
+  default=accept o1=accept OK
+  encode: Escrow Constr 0 [deadline], index.pebble:37-38; endpoint index settle=2 in declaration order, index.pebble:85; instance params in artifact escrow Constr 0 [deadline,buyer,seller,price]
+row reject-settle-buyer-only  expect=reject
+  why: seller leg fails (index.pebble:88)
+  default=reject o1=reject OK
+  encode: endpoint index settle=2, index.pebble:85; buyer/seller params, index.pebble:33-34; artifact escrow record
+row reject-settle-seller-only  expect=reject
+  why: buyer leg fails (index.pebble:87)
+  default=reject o1=reject OK
+  encode: endpoint index settle=2, index.pebble:85; artifact escrow record
+row accept-refund-buyer-past-deadline  expect=accept
+  why: buyer signs + txEarliest past deadline (index.pebble:76,80-81)
+  default=accept o1=accept OK
+  encode: Escrow Constr 0 [deadline], index.pebble:37-38; endpoint index refund=1, index.pebble:73; strict past-deadline fence, index.pebble:80-81
+row reject-refund-exact-boundary  expect=reject
+  why: strict > fails at equality (index.pebble:81)
+  default=reject o1=reject OK
+  encode: endpoint index refund=1, index.pebble:73; strict fence, index.pebble:80-81
+row reject-refund-seller-only-late  expect=reject
+  why: buyer leg fails (index.pebble:76)
+  default=reject o1=reject OK
+  encode: endpoint index refund=1, index.pebble:73; buyer param, index.pebble:33
+row disclosed-accept-seller-paid-tagged  expect=reject
+  why: DISCLOSED DROP: source accepts (seller signs, upper fence, one escrow input, payment + tag, index.pebble:45-69); arm fails closed (no output/value/upper-bound/input-scan views, KRD-15(5),(6)) Artifact rejects (arm fails closed); source-accept disclosed.
+  default=reject o1=reject OK
+  encode: endpoint index accept=0, index.pebble:41; seller payment >= price with TxOutRef tag, index.pebble:58-69
+row disclosed-recover-wellformed-nosigs  expect=reject
+  why: DISCLOSED (disputed index): bare recover body accepts (index.pebble:95) under the declaration-order reading (recover=Constr 3); driver-reading dispute noted in verdict; arm fails closed Artifact rejects (arm fails closed); source-accept under the declaration-order reading disclosed.
+  default=reject o1=reject OK
+  encode: endpoint index accept/refund/settle/recover, index.pebble:41,73,85,95; bare recover body, index.pebble:95
+row reject-settle-no-datum  expect=reject
+  why: missing spent datum fails the state-datum destructure (index.pebble:42,74,87)
+  default=reject o1=reject OK
+  encode: state Escrow datum required, index.pebble:37-42; spent-output datum position
+row reject-junk-redeemer  expect=reject
+  why: no endpoint for Constr 7 (index.pebble:41-95)
+  default=reject o1=reject OK
+  encode: endpoints accept/refund/settle/recover, index.pebble:41,73,85,95; this row uses Constr 7 []
+row reject-redeemer-I0  expect=reject
+  why: endpoint-index decode cannot match a non-Constr redeemer (index.pebble:41-95)
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed
+  encode: endpoint redeemer indices, index.pebble:41,73,85,95; this row uses I 0
+row reject-minting-purpose  expect=reject
+  why: spending contract (index.pebble:31); Minting ScriptInfo fails the Spending cast
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Spending contract gate, index.pebble:31.
+rows_tested=12 accepts_matched=2 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED

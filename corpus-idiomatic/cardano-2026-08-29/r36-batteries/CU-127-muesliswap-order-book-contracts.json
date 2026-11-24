@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0127",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "65167e2bc03af6337d05ff6e61fd7840b9fc7441",
+  "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9",
+  "note": "spend CancelOrder/FullMatch; datum is nested OrderDatum{odOrder::Order} (OrderValidator.hs:72-76); flat datum source-rejects (OrderValidator.hs:76,160-165); PRE-GAP form battery",
+  "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs",
+  "repo": "MuesliSwapTeam/muesliswap-cardano-contracts",
+  "sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748"
+ },
+ "reason": "fail-open flat-datum path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `NestedOrderCreatorSigns`",
+ "rows": [],
+ "unit": "CU-127-muesliswap-order-book-contracts"
+}

@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-103-opshin-example-liquidity-pool.prefail.log
+unit: CU-103-opshin-example-liquidity-pool  corpus-row: CC-0103
+oracle: {"blob_sha": "efa48c39e1b27d506e35807bed3897faab03d4d5", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spend PoolAction dispatch (liquidity_pool.py:323): AddLiquidity/RemoveLiquidity need a valid license, exact LP mint, covered value, unchanged address/datum (liquidity_pool.py:348-437); SwapAsset needs license + x-y-k amounts (liquidity_pool.py:440-524); PoolUpgrade needs the dummy tally proposal (liquidity_pool.py:527-595); PRE-GAP battery (accept row is scenario-level: the licensed multi-input tx the source accepts cannot be byte-exhibited in the teaching context, so the row documents the divergence at scenario level while reject rows are byte-exact)", "path": "examples/smart_contracts/liquidity_pool.py", "repo": "OpShin/opshin", "sha256": "5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_103_10065
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-licensed-add-liquidity  expect=accept
+  why: source accepts (scenario-level): a licensed, correctly balanced AddLiquidity carrying a valid license input (liquidity_pool.py:333-345), the x-y-k expected deposit and exact LP mint (liquidity_pool.py:361-409), covered output value, unchanged address and an updated PoolState output datum (liquidity_pool.py:411-437); the teaching context abstracts that multi-input licensed tx (see note above); artifact rejects every ctx (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-unlicensed-add  expect=reject
+  why: source rejects: no valid license input present (check_valid_license_present, liquidity_pool.py:333-345); artifact rejects: 0b
+  default=reject o1=reject OK
+  encode: 
+row reject-unbalanced-swap  expect=reject
+  why: source rejects: SwapAsset output value does not cover input plus expected change (liquidity_pool.py:498-511); artifact rejects: 0b
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-licensed-add-liquidity mismatch (default=reject o1=reject)

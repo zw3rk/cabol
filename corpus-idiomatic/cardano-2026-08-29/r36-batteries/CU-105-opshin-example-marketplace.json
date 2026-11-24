@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0105",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "184e69106fb5003debd62c897340353caf7ef864",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "note": "spend Buy/Unlist (marketplace.py:64-75); converted form refuses instead of shipping the guard-free path",
+  "path": "examples/smart_contracts/marketplace.py",
+  "repo": "OpShin/opshin",
+  "sha256": "3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952"
+ },
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .VendorPaidAtLeastPrice.",
+ "rows": [],
+ "unit": "CU-105-opshin-example-marketplace"
+}

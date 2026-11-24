@@ -1,0 +1,60 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-021-cardano-foundation-template-htlc-aiken.log
+unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
+oracle: {"blob_sha": "afd432fa42b9b01d26f6078507d25f4a024ee38a", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "htlc/onchain/aiken/validators/htlc.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_323_42395
+compile o1 exit=0
+  diag: CPS optimizations: 29 substitutions
+row withdraw-owner-lower-E+1  expect=accept
+  why: WITHDRAW: closed lower E+1 > E (vodka valid_after htlc.ak:14) and owner signs (key_signed); htlc.ak:33-36
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row withdraw-owner-lower-E  expect=reject
+  why: WITHDRAW: closed lower E, E > E false (vodka htlc.ak:14); htlc.ak:34
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row withdraw-owner-open-lower-E  expect=accept
+  why: WITHDRAW: open lower E, E >= E true (vodka valid_after htlc.ak:15); htlc.ak:34
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row withdraw-owner-neginf-lower  expect=reject
+  why: WITHDRAW: non-finite lower -> False (cocktail valid_after helper; withdraw arm htlc.ak:33-36)
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row withdraw-unsigned-post-expiry  expect=reject
+  why: WITHDRAW: owner not in extra_signatories (key_signed false); htlc.ak:35
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row guess-correct-preimage-pre-expiry-unsigned  expect=accept
+  why: GUESS: sha2_256(answer) == secret, no other constraint; htlc.ak:29
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row guess-correct-preimage-post-expiry-stranger  expect=accept
+  why: GUESS: sha2_256(answer) == secret; htlc.ak:29
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row guess-correct-preimage-no-datum  expect=reject
+  why: artifact requires a decodable HtlcDatum (Maybe-cell peel rejects datum-less spends); source ignores the datum (htlc.ak:19) and accepts this row -- disclosed PARTIAL deviation, fail-closed
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row guess-WRONG-preimage-post-expiry-owner-signed  expect=reject
+  why: GUESS arm selected: sha2_256('wrong guess') != secret -> False; htlc.ak:29 (WITHDRAW arm not taken)
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row redeemer-I0-post-expiry-owner-signed  expect=reject
+  why: redeemer I 0 is not an Htlc constructor: `when redeemer is` (htlc.ak:20,25) cannot match a non-Constr; the repo battery's accept row uses this redeemer
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed
+  encode: non-Constr redeemer matches no Htlc arm (`when redeemer is`, htlc.ak:20,25); constructors htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row withdraw-owner-post-expiry-no-datum  expect=reject
+  why: artifact requires a decodable HtlcDatum; source ignores the datum (htlc.ak:19,33-36) and accepts -- disclosed PARTIAL deviation, fail-closed
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+row minting-purpose-withdraw  expect=reject
+  why: non-spend purpose: else(_) { fail }; htlc.ak:40-42
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O])
+rows_tested=12 accepts_matched=4 rejects_matched=8
+
+RESULT: CLAIM-VERIFIED

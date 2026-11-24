@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-114-steak-protocol.log
+unit: CU-114-steak-protocol  corpus-row: CC-0114
+oracle: {"blob_sha": "08820040fd06a0d7df5b53b589591de31ccc7fc8", "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d", "note": "five-arm stakechain (stakechain_v1.py:538-728) over opaque registry/chain/producer records; redeemer dispatch, election sampling, hash checks and mint/output traversal are outside the locked surface; converted form refuses instead of shipping the gap", "path": "steak_protocol/onchain/stakechain/stakechain_v1.py", "repo": "STEAKProtocol/STEAKProtocol", "sha256": "31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 242, column 5-line 242, column 33: unknown function `StakeChainArmObligationsHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 242, column 5-line 242, column 33: unknown function `StakeChainArmObligationsHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

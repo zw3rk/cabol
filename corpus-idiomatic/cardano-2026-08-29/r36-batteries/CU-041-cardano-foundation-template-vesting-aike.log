@@ -1,0 +1,52 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
+unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-0041
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/onchain/aiken/validators/vesting.ak", "blob_sha": "d2c8e30a07e5b288b14c44e246505eddba8154f9", "sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef", "note": "spending validator vesting/spend; 3-field VestingDatum datum; vodka valid_after pin"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_245_27070
+compile o1 exit=0
+  diag: CPS optimizations: 9 substitutions
+row accept-beneficiary-after-lock  expect=accept
+  why: beneficiary signs, closed lower T+1 > T: or{clawback, and{signed,time}} second arm; vodka_validity_range.ak:14 (closed b -> b > t); vesting.ak:34-36
+  default=accept o1=accept OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-early-closed  expect=reject
+  why: beneficiary signs, closed lower T: T > T false, owner not signed; vodka_validity_range.ak:14; vesting.ak:32-38
+  default=reject o1=reject OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row accept-beneficiary-open-lower  expect=accept
+  why: beneficiary signs, open lower T: T >= T true; vodka_validity_range.ak:15 (open b -> b >= t); vesting.ak:34-36
+  default=accept o1=accept OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-open-lower-early  expect=reject
+  why: beneficiary signs, open lower T-1: T-1 >= T false; vodka_validity_range.ak:15
+  default=reject o1=reject OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-neginf-lower  expect=reject
+  why: beneficiary signs, NegInf lower: non-finite lower -> False; vodka_validity_range.ak:16; vesting.ak:32-38
+  default=reject o1=reject OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row accept-owner-clawback-neginf  expect=accept
+  why: owner signs, NegInf lower: owner clawback arm, time unchecked (or{...} first arm); vesting.ak:33
+  default=accept o1=accept OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-stranger-signs  expect=reject
+  why: stranger signs, late: neither owner nor beneficiary signed; vesting.ak:32-38
+  default=reject o1=reject OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-unsigned  expect=reject
+  why: nobody signs, late: no signatories; vesting.ak:32-38
+  default=reject o1=reject OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-minting-purpose  expect=reject
+  why: beneficiary signs late, MINTING purpose: non-spending purpose -> else fail; vesting.ak:41-43
+  default=reject o1=reject OK
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+row reject-two-field-datum  expect=reject
+  why: artifact 2-field Constr 0 [B ben, I T] datum: not a VestingDatum (field0 must be Int, 3 fields); vesting.ak:13-20,24,29
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1))_failed
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+rows_tested=10 accepts_matched=3 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED

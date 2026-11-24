@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0208",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636",
+  "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973",
+  "note": "spend time-lock; datum is a Helios List [lockUntil,owner,beneficiary] (validator.hl:3-7,20); Constr datum source-rejects (validator.hl:20 unListData); PRE-GAP form battery",
+  "path": "validator.hl",
+  "repo": "wowica/helios-time-lock",
+  "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893"
+ },
+ "reason": "fail-open Constr-datum path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `ListDatumTimeLockHolds`",
+ "rows": [],
+ "unit": "CU-208-helios-time-lock"
+}

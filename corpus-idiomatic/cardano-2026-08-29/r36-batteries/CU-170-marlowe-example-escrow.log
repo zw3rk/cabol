@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-170-marlowe-example-escrow.log
+unit: CU-170-marlowe-example-escrow  corpus-row: CC-0170
+oracle: {"blob_sha": "fac1da32612f91a944361db10db86bef27ad1627", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "fail closed: role-token authorization, exact deposit matching and timeout reduction need input/value/time views with no locked form (header :36-64; escrow.yaml:41-136); body admits nothing; converted form refuses instead of shipping the reject-all policy", "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "5efa64317554370e4d55758ca2d91406f2fa074d123978d5fa42541067cfdcfc"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 226, column 5-line 226, column 32: unknown function `EscrowDepositMatchesExactly`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 226, column 5-line 226, column 32: unknown function `EscrowDepositMatchesExactly`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

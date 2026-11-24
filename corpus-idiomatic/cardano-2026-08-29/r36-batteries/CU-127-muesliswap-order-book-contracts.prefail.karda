@@ -1,0 +1,132 @@
+/ unit-id: CU-127-muesliswap-order-book-contracts
+/ corpus-row: CC-0127
+/ source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
+/ source-commit: bdd5b2f344697b3d866d12918e1a03c9009bc3e9
+/ source-path: order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+/ source-sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0127-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ PARTIAL (lane 90 r31): value battery CU-127-muesliswap-order-book-contracts (r34-batteries/CU-127-muesliswap-order-book-contracts.log, CLAIM-VERIFIED default and -O1) proves the CancelOrder-arm subset: creator-signed spends accept (exactly the source CancelOrder-valid set); non-creator-signed spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+
+/ MuesliSwap order-book order validator (order-validator/src/
+/ Cardano/MuesliSwapOrderValidator/OrderValidator.hs), translated
+/ onto the locked Karda surface (locked FC01 fixture layer: slash
+/ comments and q-shaped bindings). A Plutus V1 spending validator
+/ for the order-book escrow UTxO: a maker locks funds at the order
+/ address together with the datum OrderDatum = OrderDatum
+/ {odOrder :: Order} (72-74), Order = {oCreator :: PubKeyHash,
+/ oBuyCurrency :: CurrencySymbol, oBuyToken :: TokenName,
+/ oBuyAmount :: Integer} (48-53) -- the maker offers the held value
+/ and demands oBuyAmount of (oBuyCurrency, oBuyToken) back. The
+/ redeemer is OrderAction = CancelOrder | FullMatch (67-70;
+/ unstableMakeIsData constr tags 0 and 1 in declaration order), and
+/ mkOrderValidator dispatches the two legs on it (86-91).
+/
+/ Purpose: spending -- the source's only entry is the typed spending
+/ validator OrderDatum -> OrderAction -> ScriptContext (85,
+/ 160-165); the module's remainder is serialization of that one
+/ validator (167-182).
+/
+/ CancelOrder leg (88): txSignedBy info (oCreator order) (148-149)
+/ -- the datum creator's key hash signs the transaction, and
+/ nothing else.
+/
+/ FullMatch leg (89-91): correctFull and twoParties, each behind
+/ its own traceIfFalse. correctFull (141-146): the outputs paid to
+/ the datum creator total at least the ordered value plus 1500000
+/ lovelace -- getsValue (113-118) sums txOutValue over txInfoOutputs
+/ whose address resolves back to the creator (toPubKeyHash at 117,
+/ Nothing errors "invalid public key hash" at 111); the ordered
+/ value is singleton (oBuyCurrency, oBuyToken, oBuyAmount)
+/ (100-102), and the threshold is orderedValue <> lovelaceValueOf
+/ 1500000 (144). And the value held by the order's own script
+/ inputs is at least ordered + own + 1500000 lovelace --
+/ inputValueFromScript (131-136) sums the resolved values of
+/ txInfoInputs that are own script inputs (isOwnScriptInput
+/ 124-129: the resolved output carries a datum hash and its address
+/ equals scriptAddress, 120-122); ownInValue (104-106) is the spent
+/ order UTxO's own value via findOwnInput; the threshold at
+/ 145-146. twoParties (151-156): the own-script inputs number
+/ exactly two ([_,_] at 155).
+/
+/ Mapping: the spendingValidator combinator owns the boundary --
+/ the spending purpose stated at the call site, the required-Just
+/ OrderDatum decode matching the source's unstableMakeIsData datum
+/ decode, and the Boolean-to-Unit conversion. The redeemer is
+/ boundary-invisible: no redeemer reaches the policy (KRD-15(4),
+/ (6)), and a redeemer-blind body is sound only if every tx it
+/ admits is still accepted by the source under some arm (the
+/ adjudicated CU-212/CU-138 soundness rule). Here the CancelOrder
+/ arm is exactly the creator-signature check, so the stated guard
+/ below -- the datum creator among the complete checked signatory
+/ list, the fixture's signer idiom (KRD-10) -- admits precisely the
+/ source's CancelOrder-valid set: sound, and the maximal
+/ expressible redeemer-blind subset (KRD-17(a)). The FullMatch legs
+/ are not stated beside it and are not approximated: each needs
+/ unsanctioned views end to end -- the output traversal and the
+/ address-to-key-hash resolution of getsValue, the value
+/ construction and lovelace projection of orderedValue and
+/ lovelaceValueOf, and the own-input scan with its datum-hash and
+/ own-address reads of inputValueFromScript, ownInValue, and
+/ twoParties (KRD-15(5), (6)); the corpus code record attests no
+/ value construction or output/input traversal on this surface. A
+/ surrogate condition would state a rule the source does not make,
+/ so the policy states the cancel rule and no more.
+/
+/ Net acceptance relation: strictly stronger than the source. The
+/ artifact admits exactly the well-formed-datum, creator-signed
+/ spends -- the set the source's CancelOrder arm admits -- and
+/ refuses the source's FullMatch admits: matches paying the creator
+/ the ordered value plus 1.5 ADA without the creator's signature
+/ and pair-matched two-input matches generally (liveness loss on
+/ the match path only; no artifact-admitted spend is source-
+/ refused).
+/
+/ OrderDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares OrderDatum
+/ as constrType tag 0 with the four source leaf components in
+/ source order: creator (PubKeyHash, the attested spelling),
+/ buyCurrency and buyToken (byte strings), buyAmount (integer).
+/ Recorded deviation: the source's datum nests a one-field wrapper
+/ -- OrderDatum{odOrder :: Order} (72-74) around Order (48-53) --
+/ and no nested datum read exists on this surface (single-key
+/ lookups only, KRD-06), so the module record flattens the wrapper
+/ and carries the four leaves at top level, leaf order preserved;
+/ the wrapper/nested-record and byte-string/integer field spellings
+/ are owned by the module record (KRD-12, KRD-15(1); the
+/ adjudicated CU-110/CU-128 module convention). Only creator is
+/ read; buyCurrency, buyToken, and buyAmount are consumed by the
+/ unstated FullMatch legs and ride the datum shape unread. The
+/ 1500000-lovelace constant and the source's remaining trace and
+/ error messages ("expected creator to get all of what she
+/ ordered", "only matches of pairs of orders allowed", "invalid
+/ public key hash") belong to those unstated legs and are recorded
+/ here, not instantiated.
+
+imports:`PlutusV3`OrderDatumV1;
+
+/ Pure business logic receives checked TxInfo and OrderDatum values.
+/ The stated guard is the source's CancelOrder arm exactly; the
+/ FullMatch obligations live in the mapping comments above.
+orderLogic:{[tx;datum]
+  / CancelOrder (OrderValidator.hs:88) -- the datum creator signs
+  / (txSignedBy, 148-149); the source's trace message is kept.
+  require["signature does not match creator in datum";(datum`creator) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's unstableMakeIsData decode matches the
+/ required-Just OrderDatum decode.
+compiledValidator:PlutusV3.spendingValidator[
+  OrderDatumV1.OrderDatum;
+  orderLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

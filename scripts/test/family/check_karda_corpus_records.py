@@ -11,7 +11,7 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      records the fetched blob sha per unit; the ledger row carries the same
      blob sha and the manifest sha256 equals the SOURCE.md sha256.
   D. FAITHFUL/PARTIAL batteries: the ledger-named battery under
-     corpus-idiomatic/.../r34-batteries/ (.log + sibling .json) carries the
+     corpus-idiomatic/.../r36-batteries/ (.log + sibling .json) carries the
      pinned commit, the fetched blob sha + sha256, and per-row cites into
      the original's wire shape (<source-basename>:<lines>, at least
      rows_tested of them); every row carries its own `encode:` log line
@@ -59,7 +59,10 @@ LEDGER_REL = ("corpus-idiomatic/cardano-2026-08-29/"
 FETCH_REL = ("corpus-idiomatic/cardano-2026-08-29/"
              "karda-r34-fetch.jsonl")
 UNITS_REL = "examples/corpus-idiomatic/cardano-2026-08-29"
-BATT_REL = "corpus-idiomatic/cardano-2026-08-29/r34-batteries"
+BATT_REL = "corpus-idiomatic/cardano-2026-08-29/r36-batteries"
+RELEASE_MANIFEST_REL = ("corpus-idiomatic/cardano-2026-08-29/"
+                        "r36-batteries/NOT-FOR-RELEASE.md")
+BATTERY_DIRS = ("r31-batteries", "r34-batteries", "r36-batteries")
 STATUS_REL = "corpus-idiomatic/cardano-2026-08-29/STATUS.md"
 NOTES_REL = "RELEASE-NOTES.md"
 EXE_REL = "_build/install/default/bin/karda"
@@ -460,6 +463,34 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
                      % (name, pat, text[max(0, i - 60):i + 60].replace("\n", " / ")))
 
 
+def check_release_manifest(root):
+    """Rule G2 (r36): the generated NOT-FOR-RELEASE manifest lists exactly
+    the fail-open prefail sources in the active battery dir (evidence, not
+    examples), and no *.prefail.karda lives outside the frozen battery dirs
+    (never under examples/)."""
+    manp = os.path.join(root, RELEASE_MANIFEST_REL)
+    if not os.path.exists(manp):
+        fail("-", "release-manifest", "missing %s" % RELEASE_MANIFEST_REL)
+        return
+    listed = set()
+    for m in re.finditer(r"^-\s+(\S+)$", open(manp).read(), re.M):
+        listed.add(m.group(1))
+    batt = os.path.join(root, os.path.dirname(LEDGER_REL), "r36-batteries")
+    present = set("corpus-idiomatic/cardano-2026-08-29/r36-batteries/" + f
+                  for f in os.listdir(batt) if f.endswith(".prefail.karda")) \
+        if os.path.isdir(batt) else set()
+    for p in sorted(present - listed):
+        fail("-", "release-manifest", "prefail source not listed: %s" % p)
+    for p in sorted(listed - present):
+        fail("-", "release-manifest", "listed prefail source missing: %s" % p)
+    for dirpath, _, files in os.walk(os.path.join(root, "examples")):
+        for f in files:
+            if f.endswith(".prefail.karda"):
+                fail("-", "release-manifest",
+                     "prefail source outside battery dirs: %s"
+                     % os.path.join(dirpath, f))
+
+
 def short(u):
     return u.split("-")[1] if "-" in (u or "") else (u or "?")
 
@@ -472,7 +503,7 @@ def render_status_block(rows):
     g = sorted(u for u, r in ((r.get("unit"), r) for r in rows) if r.get("class") == "RECORDED-GAP")
     lines = []
     lines.append(STATUS_BEGIN)
-    lines.append("## Lane 90 r34 — Karda mechanically checked corpus records")
+    lines.append("## Lane 90 r36 — Karda mechanically checked corpus records")
     lines.append("")
     lines.append("Value-battery classification of all %d Karda corpus units," % len(rows))
     lines.append("checked by `scripts/test/family/check_karda_corpus_records.py`")
@@ -482,7 +513,7 @@ def render_status_block(rows):
     lines.append("`corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl`;")
     lines.append("fetch provenance:")
     lines.append("`corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;")
-    lines.append("batteries: `corpus-idiomatic/cardano-2026-08-29/r34-batteries/`.")
+    lines.append("batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.")
     lines.append("")
     lines.append("- **Tallies (Karda): %d FAITHFUL / %d PARTIAL / %d RECORDED-GAP.**"
                  % (n.get("FAITHFUL", 0), n.get("PARTIAL", 0), n.get("RECORDED-GAP", 0)))
@@ -503,7 +534,7 @@ def render_notes_table(rows):
     lines.append("")
     lines.append("Tallies: %d FAITHFUL / %d PARTIAL / %d RECORDED-GAP"
                  % (n.get("FAITHFUL", 0), n.get("PARTIAL", 0), n.get("RECORDED-GAP", 0)))
-    lines.append("(SOURCE.md-pinned Karda records, lane 90 r34).")
+    lines.append("(SOURCE.md-pinned Karda records, lane 90 r36).")
     lines.append("")
     lines.append("| Unit | Original | Class | Rows | Accepts | Rejects | dflt/-O1 agree |")
     lines.append("|------|----------|-------|------|---------|---------|-----------------|")
@@ -670,6 +701,7 @@ def main(argv):
     batteries = []
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
         check_row(root, r, fetch, batteries)
+    check_release_manifest(root)
     if mode == "--regen":
         sp = os.path.join(root, STATUS_REL)
         new_status = splice(sp, STATUS_BEGIN, STATUS_END,

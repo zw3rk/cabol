@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0204",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "fbae6f3e668fc72f1b62abfeae17e0177a7e192c",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "note": "converted form refuses instead of shipping the guard-free path",
+  "path": "vesting/contracts/vesting.hl",
+  "repo": "lley154/helios-examples",
+  "sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992"
+ },
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .RedeemerDispatchSelectsClaim.",
+ "rows": [],
+ "unit": "CU-204-vesting"
+}

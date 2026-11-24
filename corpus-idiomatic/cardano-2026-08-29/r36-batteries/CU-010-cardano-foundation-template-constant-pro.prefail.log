@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-010-cardano-foundation-template-constant-pro.prefail.log
+unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
+oracle: {"blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; PRE-GAP form battery", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-zero-amount-swap  expect=reject
+  why: source Swap rejects: amountIn must be positive (AmmValidator.scala:178-208); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+  encode: 
+row reject-over-redeem  expect=reject
+  why: source Redeem rejects: 0 < lp <= lpSupply required (AmmValidator.scala:154-176); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+  encode: 
+row reject-ratio-breaking-deposit  expect=reject
+  why: source Deposit rejects: x0*r1 == x1*r0 ratio plus continuation-datum match required (AmmValidator.scala:126-152); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+  encode: 
+row accept-deposit  expect=accept
+  why: source accepts Deposit(100,100) against reserves (1000,1000,lpSupply 100): amounts positive with ratio 100*1000==100*1000 (AmmValidator.scala:126-152); the arg carries the Deposit payload and datum; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-deposit mismatch (default=reject o1=reject)

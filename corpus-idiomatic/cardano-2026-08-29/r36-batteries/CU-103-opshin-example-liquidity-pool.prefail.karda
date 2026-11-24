@@ -1,0 +1,179 @@
+/ unit-id: CU-103-opshin-example-liquidity-pool
+/ corpus-row: CC-0103
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/liquidity_pool.py
+/ source-sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0103-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ OpShin example AMM liquidity pool (examples/smart_contracts/
+/ liquidity_pool.py), translated onto the locked Karda surface. One
+/ pool UTxO carries the PoolState datum (182-187): immutable params
+/ (164-169: token_a, token_b, pool_nft, pool_lp_token -- Token is a
+/ policy-id/token-name pair, opshin prelude.py:17-23), upgradeable
+/ params (173-178: fee as a Fraction numerator/denominator record,
+/ std/fractions.py:31-34, auth_nft, license_policy_id,
+/ last_applied_proposal_id), global_liquidity_tokens, and spent_for
+/ (Union[TxOutRef, Nothing]). The validator (610-643) asserts the
+/ Spending purpose (get_spending_purpose 604-607, called at 615),
+/ integrity-checks the redeemer and the datum (617-619,
+/ std/integrity.py:8-16), recovers the pool input as
+/ transaction.inputs[redeemer.pool_input_index] with an out_ref ==
+/ purpose.tx_out_ref assert (620-623), takes the pool output as
+/ outputs[redeemer.pool_output_index] (625), and dispatches a
+/ four-variant PoolAction redeemer (323): SwapAsset (288-294),
+/ AddLiquidity (298-303), RemoveLiquidity (307-312), PoolUpgrade
+/ (316-320). The LP token's minting policy is a separate script
+/ (corpus unit CU-104); this validator only inspects the
+/ transaction's mint field and declares no minting face.
+/
+/ Purpose: spending -- the source's only entry asserts the Spending
+/ purpose (604-607, 615).
+/
+/ Arm obligations, stated here because none is expressible below:
+/ AddLiquidity and RemoveLiquidity (check_change_liquidity 348-437):
+/ a valid license is present (333-345); the liquidity delta's sign
+/ is pinned (364, 383); the x-y-k math (362, 381) fixes the expected
+/ counter-deposit and the expected minted or burnt LP amount
+/ (361-398); check_mint_exactly_n_with_name (35-43, called at
+/ 404-409) requires the mint field to move exactly that amount of
+/ exactly the pool's LP token and nothing else under the LP policy;
+/ the output value covers the input value plus the expected deposits
+/ (check_greater_or_equal_value 24-32, 411-424); the address is
+/ unchanged (427-429); and the output datum equals PoolState with
+/ global_liquidity_tokens updated and spent_for set to the spent
+/ input's out_ref (430-437).
+/ SwapAsset (check_swap 440-524): a valid license is present; the
+/ swap amount is positive (454); the branch on swap_token (462, 476)
+/ fixes a deposit of delta + ceil(fee*delta) of the given token and
+/ a payout of -floor(pool_b - a*b/(a+delta)) of the other (462-489);
+/ no LP token of the pool is minted or burnt
+/ (check_mint_exactly_nothing 46-55, called at 491-496); the output
+/ value covers the input value plus the expected change (498-511);
+/ the address is unchanged (513-516); the datum is unchanged except
+/ spent_for (517-524).
+/ PoolUpgrade (check_upgrade 527-595): no LP mint or burn (537-542);
+/ the winning tally (544-550) is the source's declared dummy
+/ (203-221, comment 213) returning an all-Nothing PoolUpgradeParams
+/ (191-200) with proposal_id = last_applied + 1, integrity-checked
+/ (553); old_pool_nft is pinned when present (555-562); the new
+/ params come from the tally or are preserved with the bumped
+/ proposal id (564-578); the output address comes from the tally or
+/ is preserved (579-584); the output datum equals the recomputed
+/ PoolState (585-592); the output value covers the input value
+/ (593-595).
+/ The Add, Remove, and Swap arms additionally require a valid
+/ license (check_valid_license_present 333-345): the resolved input
+/ at license_input_index carries the license policy (339-341), and
+/ the expiry decoded big-endian from the license token name's bytes
+/ 16:32 (license_validity_from_name 326-330, std/math.py:18-24) lies
+/ after the whole validity range (before_ext 259-269, 343-345).
+/
+/ Mapping: the spendingValidator combinator owns the boundary -- the
+/ spending purpose, the spent-input identity (the source recovers it
+/ by redeemer index plus the out_ref assert 620-623), and the
+/ required-Just datum decode of PoolState, which matches the
+/ source's own_datum_unsafe (618). The redeemer is
+/ boundary-invisible: no redeemer reaches the policy (KRD-15(4),
+/ (6)), so the four arms are unreachable and a redeemer-blind policy
+/ is sound only if it holds for every redeemer the transaction
+/ could carry. The arms have disjoint obligations with no common
+/ conjunct beyond the datum presence the boundary already owns, and
+/ the source has no signer check on any arm. Every arm additionally
+/ needs unsanctioned views end to end: tx.mint inspection
+/ (KRD-15(6)), input/output/value traversal including per-input
+/ resolved values, output addresses, and output datums (KRD-15(5)),
+/ token-name byte slicing with a big-endian integer decode, and the
+/ validity-range upper bound -- before_ext compares against the
+/ expiry over the whole range, while the only sanctioned time view
+/ is the effective finite lower bound tx[`validity;`from] (CU-089
+/ precedent). The datum-side fraction arithmetic is q-expressible in
+/ principle, but no arm's decisive operands (pool reserves, mint
+/ quantities, output values, license expiry) are reachable from
+/ [tx;datum]. check_integrity's serialization round-trip
+/ (std/integrity.py:8-16) has no locked counterpart; the boundary's
+/ checked decode covers the constructor/field shape only. Per the
+/ KRD-17 ladder the policy therefore states no rule and fails
+/ closed: a 0b result rejects every spend (CU-019/CU-056 posture).
+/ The obligation each arm owes is stated in the policy comments
+/ below and in the lane limitations, not approximated by a
+/ surrogate.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend, while the source admits licensed,
+/ correctly balanced add-liquidity, remove-liquidity, swap, and
+/ upgrade spends over a pool UTxO.
+/
+/ PoolStateV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolState
+/ as constrType tag 0 with the four source fields in source order
+/ (182-187): im_pool_params and up_pool_params (nested constructor
+/ records: ImmutablePoolParams 164-169 with the four token-pair
+/ fields; UpgradeablePoolParams 173-178 with fee as a
+/ numerator/denominator rational record, auth_nft as a token pair,
+/ license_policy_id as a byte string, and last_applied_proposal_id
+/ as an integer), global_liquidity_tokens (integer), and spent_for
+/ (optional output reference). Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract, and PoolState
+/ carries neither: the token-pair, byte-string, rational,
+/ nested-record, and option spellings are owned by the module record
+/ and the gaps are recorded in the lane limitations (the adjudicated
+/ CU-011/CU-019/CU-144 module convention, CU-056 sibling). No policy
+/ leg reads any field, so they are declared for datum-shape fidelity
+/ only.
+
+imports:`PlutusV3`PoolStateV1;
+
+/ Pure business logic receives checked TxInfo and PoolState values.
+/ The source's four redeemer arms have disjoint obligations with no
+/ common conjunct, so no rule is stated and every spend rejects.
+poolLogic:{[tx;datum]
+  / AddLiquidity and RemoveLiquidity obligations (348-437): a valid
+  / license input (333-345); the delta sign pinned (364, 383); the
+  / x-y-k expected counter-deposit and LP amount (361-398); the mint
+  / field moves exactly the expected LP amount of exactly the pool's
+  / LP token and nothing else under that policy (35-43, 404-409);
+  / the output value covers the input value plus the expected
+  / deposits (24-32, 411-424); the address is unchanged (427-429);
+  / the output datum is PoolState with global_liquidity_tokens
+  / updated and spent_for set to the spent input's out_ref (430-437).
+  / SwapAsset obligations (440-524): a valid license input; a
+  / positive swap amount (454); a deposit of delta + ceil(fee*delta)
+  / of the given token and a payout of -floor(pool_b -
+  / a*b/(a+delta)) of the other (462-489); no LP token of the pool
+  / minted or burnt (46-55, 491-496); the output value covers the
+  / input value plus the expected change (498-511); the address is
+  / unchanged (513-516); the datum is unchanged except spent_for
+  / (517-524).
+  / PoolUpgrade obligations (527-595): no LP mint or burn (537-542);
+  / the dummy tally's proposal (203-221, 544-550) integrity-checked
+  / (553); old_pool_nft pinned when present (555-562); new params
+  / from the tally or preserved with the bumped proposal id
+  / (564-578); the output address from the tally or preserved
+  / (579-584); the output datum the recomputed PoolState (585-592);
+  / the output value covers the input value (593-595).
+  / The redeemer itself, the mint view, the input/output/value
+  / traversals, the output-datum reads, the license-expiry byte
+  / decode, and the validity-range upper bound are all outside the
+  / locked contract (recorded gaps); a surrogate condition would
+  / state a rule the source does not make, so the policy states
+  / none.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's own_datum_unsafe (618) matches the
+/ required-Just decode; the spent-input identity the source recovers
+/ by index with the out_ref assert (620-623) is boundary work.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolStateV1.PoolState;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

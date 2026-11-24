@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.log
+unit: CU-142-plutus-apps-use-case-game-state-machine  corpus-row: CC-0142
+oracle: {"blob_sha": "6590a871a0d97f5c0b635e89cc8d5c238a006e93", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "MintToken/Guess transition arms (GameStateMachine.hs transition :197-219); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 192, column 136-line 192, column 163: unknown function `StateMachineTransitionHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 192, column 136-line 192, column 163: unknown function `StateMachineTransitionHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

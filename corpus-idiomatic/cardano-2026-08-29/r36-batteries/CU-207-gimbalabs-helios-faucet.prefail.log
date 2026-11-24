@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-207-gimbalabs-helios-faucet.prefail.log
+unit: CU-207-gimbalabs-helios-faucet  corpus-row: CC-0207
+oracle: {"blob_sha": "07b2cbf8241b915e33f630b7ac444c6ff18101e4", "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd", "note": "spending Withdraw over SPV1-SPV4 + shape checks (faucet.hl:24-57); every check needs output traversal keyed by validator hash/sender key, per-asset-class value reads, inline-datum inspection; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); PRE-GAP form battery", "path": "contracts/faucet.hl", "repo": "gimbalabs/ppbl-2024-helios-examples", "sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-withdraw-valid  expect=accept
+  why: source Withdraw accepts when the sender-keyed checks pass: continuation at the validator hash keeps the spent datum (SPV4, faucet.hl:38-40), the recipient output carries withdrawalAmount faucet tokens (SPV2, :42,45) and an output carries exactly 1 access token (SPV3, :43,46); sender aa signs here on the faucet datum; the output-traversal and per-asset value legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-no-continuation  expect=reject
+  why: source rejects: no continuation output at the validator hash carrying the spent datum (faucet.hl:38-40, SPV4); artifact 0b rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-short-payment  expect=reject
+  why: source SPV2 rejects: recipient output carries != withdrawalAmount faucet tokens (faucet.hl:42,45); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-withdraw-valid mismatch (default=reject o1=reject)

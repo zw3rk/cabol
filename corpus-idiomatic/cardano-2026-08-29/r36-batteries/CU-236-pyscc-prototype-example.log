@@ -1,0 +1,36 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-236-pyscc-prototype-example.log
+unit: CU-236-pyscc-prototype-example  corpus-row: CC-0236
+oracle: {"repo": "OpShin/pyscc", "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246", "path": "examples/real_sc.py", "blob_sha": "d6b0c8ef10154931797cc946ec63916ddd0f2b4b", "sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2", "note": "signature-gated spend (real_sc.py:13-14); Python reading: pyscc at the pinned commit cannot compile real_sc.py so no on-chain original exists; well-formed empty-CancelRedeemer subset battery"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row wellformed-signer  expect=accept
+  why: source admits: a signatory equals datum pubkeyhash (real_sc.py:13-14 any() True); artifact admits: membership holds
+  default=accept o1=accept OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer
+row wellformed-signer-last-of-3  expect=accept
+  why: source admits: datum pubkeyhash is the last of 3 signatories (real_sc.py:14 any()); artifact admits
+  default=accept o1=accept OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer
+row wellformed-other-signer  expect=reject
+  why: source refuses: no signatory equals datum pubkeyhash (real_sc.py:14); artifact refuses: membership fails
+  default=reject o1=reject OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer
+row wellformed-no-signer  expect=reject
+  why: source refuses: empty signatory list, any()=False (real_sc.py:14); artifact refuses
+  default=reject o1=reject OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer
+row datum-int-field  expect=reject
+  why: source refuses: pubkeyhash is bytes (real_sc.py:6), I 5 never equals a signatory (real_sc.py:14); artifact refuses at decode
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_5))_failed
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); row uses Constr 0 [I 5] datum (ill-typed field) with empty Constr 0 [] redeemer
+row datum-short-bytes-not-signer  expect=reject
+  why: source refuses: no 27-byte signatory equals the datum bytes (real_sc.py:14); artifact refuses
+  default=reject o1=reject OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED

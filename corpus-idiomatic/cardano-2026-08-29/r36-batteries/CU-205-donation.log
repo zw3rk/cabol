@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-205-donation.log
+unit: CU-205-donation  corpus-row: CC-0205
+oracle: {"blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "converted form refuses instead of shipping the payment-free admin-signature path (dropped exact-payment legs, donation.hl:63-73)", "path": "donation/contracts/donation.hl", "repo": "lley154/helios-examples", "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 27: unknown function `ExactSplitPaymentsMade`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 27: unknown function `ExactSplitPaymentsMade`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

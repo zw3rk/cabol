@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-230-scalus-bilinear-accumulators.log
+unit: CU-230-scalus-bilinear-accumulators  corpus-row: CC-0230
+oracle: {"blob_sha": "ccb4ef05c7c4411556c358a5a987797c3faca991", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "note": "standing refusal: library module calling the inexpressible BLS12-381 millerLoop", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala", "repo": "scalus3/scalus", "sha256": "ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 119, column 8-line 119, column 28: unknown function `bls12_381_millerLoop`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 119, column 8-line 119, column 28: unknown function `bls12_381_millerLoop`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

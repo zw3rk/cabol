@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-013-cardano-foundation-template-decentralize.log
+unit: CU-013-cardano-foundation-template-decentralize  corpus-row: CC-0013
+oracle: {"blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "owner-only TransferOwner/AddDelegate/RemoveDelegate over an identity state cell (identity.ak:75-109); no expressible subset admits a transaction without authorizing unverified state transitions; converted form refuses instead of shipping the gap", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 120, column 5-line 120, column 32: unknown function `IdentityTransitionPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 120, column 5-line 120, column 32: unknown function `IdentityTransitionPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

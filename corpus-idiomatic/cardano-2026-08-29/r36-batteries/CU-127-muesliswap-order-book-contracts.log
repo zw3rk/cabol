@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-127-muesliswap-order-book-contracts.log
+unit: CU-127-muesliswap-order-book-contracts  corpus-row: CC-0127
+oracle: {"repo": "MuesliSwapTeam/muesliswap-cardano-contracts", "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9", "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs", "blob_sha": "65167e2bc03af6337d05ff6e61fd7840b9fc7441", "sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748", "note": "spend CancelOrder/FullMatch; datum is nested OrderDatum{odOrder::Order} (OrderValidator.hs:72-76); flat datum source-rejects (OrderValidator.hs:76,160-165); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 50, column 5-line 50, column 28: unknown function `NestedOrderCreatorSigns`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 50, column 5-line 50, column 28: unknown function `NestedOrderCreatorSigns`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

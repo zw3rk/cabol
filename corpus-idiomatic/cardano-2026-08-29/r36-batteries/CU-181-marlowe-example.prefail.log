@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-181-marlowe-example.prefail.log
+unit: CU-181-marlowe-example  corpus-row: CC-0181
+oracle: {"blob_sha": "77f4231f9bb9541cd6769a3838cbc2c409569e70", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "spend structured products (StructuredProducts.hs): deposit, choice, observation, payout and re-lock legs inexpressible, policy fails closed (0b); PRE-GAP form battery", "path": "marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs", "repo": "marlowe-lang/marlowe-cardano", "sha256": "3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-no-role-token  expect=reject
+  why: source rejects: lovelace-only inputs carry no investor or BondProvider role-token deposits (StructuredProducts.hs reverseConvertible/barrier legs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row reject-no-choice-sig  expect=reject
+  why: source rejects: no participant signature for Exercise Put or payout choices (StructuredProducts.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row reject-no-continuation  expect=reject
+  why: source rejects: no re-lock/continuation outputs; interpreter Close/timeout legs unmet (StructuredProducts.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row accept-investor-deposit  expect=accept
+  why: source accepts the investor's funded pre-fixing deposit leg (zcb deposit of issuePrice into the investor's own account, choosable before fixing with timeout continuation Close: StructuredProducts.hs:94-106 via ZeroCouponBond.hs:60-68, choosability while the interval ends before the timeout Semantics.hs:623); teaching ctx models a pre-timeout spend of the Marlowe datum, role-token and continuation legs beyond teaching shape (disclosed); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-investor-deposit mismatch (default=reject o1=reject)

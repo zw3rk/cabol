@@ -1,0 +1,48 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-029-cardano-foundation-template-simple-trans.log
+unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
+oracle: {"blob_sha": "21ea15e41a87c669e4e394c5c705d474f81578e2", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row receiver-signs-datum-R  expect=accept
+  why: key_signed(extra_signatories, receiver) true; simple-transfer.ak:11
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row receiver-among-several-signers  expect=accept
+  why: list.has finds receiver; simple-transfer.ak:11 (vodka key_signed simple-transfer.ak:13-14)
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row receiver-signs-arbitrary-redeemer  expect=accept
+  why: redeemer is Data and ignored; simple-transfer.ak:10-11
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row receiver-signs-redeemer-I0  expect=accept
+  why: redeemer ignored; simple-transfer.ak:10
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row stranger-signs  expect=reject
+  why: receiver absent from extra_signatories; simple-transfer.ak:11
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row no-signers  expect=reject
+  why: empty extra_signatories; simple-transfer.ak:11
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row receiver-signs-NO-datum  expect=reject
+  why: _datum_opt: Option<Data> ignored, a datum-less spend is valid; simple-transfer.ak:7,10-11 Artifact requires a decodable SimpleTransferDatum; source ignores the datum (simple-transfer.ak:10) and accepts -- disclosed PARTIAL deviation, fail-closed.
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row receiver-signs-datum-I42  expect=reject
+  why: any datum is ignored; simple-transfer.ak:10-11 Artifact role-types the datum field (bytes); source leaves the datum raw and accepts -- disclosed PARTIAL deviation, fail-closed.
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_42))_failed
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+row minting-purpose-receiver-signs  expect=reject
+  why: only a spend handler; Aiken's default else fails for other purposes (simple-transfer.ak:8-14)
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R])
+rows_tested=9 accepts_matched=4 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED

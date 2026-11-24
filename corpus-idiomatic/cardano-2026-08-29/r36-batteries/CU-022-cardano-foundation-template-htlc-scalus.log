@@ -1,0 +1,60 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-022-cardano-foundation-template-htlc-scalus.log
+unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
+oracle: {"blob_sha": "f405e07f44fffdf449fcfe4cfa1fd655fea08dff", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_420_97419
+compile o1 exit=0
+  diag: CPS optimizations: 34 substitutions
+row timeout-committer-at-T  expect=accept
+  why: Timeout arm accepts: validFrom 1000 >= timeout 1000 (inclusive; HtlcValidator.scala:57-60) and committer signs
+  default=accept o1=accept OK
+  encode: datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24
+row timeout-committer-after-T  expect=accept
+  why: Timeout arm accepts: validFrom T+1 >= timeout (HtlcValidator.scala:57-60) and committer signs
+  default=accept o1=accept OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24
+row timeout-before-T  expect=reject
+  why: Timeout fence fails: validFrom 500 < timeout 1000 (HtlcValidator.scala:57-59)
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24
+row timeout-receiver-only  expect=reject
+  why: Timeout needs committer sig (HtlcValidator.scala:60); Reveal needs preimage+receiver (HtlcValidator.scala:62-66)
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24
+row junk-redeemer  expect=reject
+  why: I(7) is not Action-shaped: redeemer.to[Action] decode fails (HtlcValidator.scala:55)
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed
+  encode: datum Config HtlcValidator.scala:14-17; redeemer-shape negative: no Action encoder covers I data (HtlcValidator.scala:23-25)
+row minting-purpose  expect=reject
+  why: non-spend purpose: ScriptInfo is not SpendingScript (HtlcValidator.scala:40-42)
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24
+row reveal-wrong-preimage  expect=reject
+  why: Reveal arm rejects: sha3_256(wrong) != image (HtlcValidator.scala:66); Timeout arm inapplicable (HtlcValidator.scala:55)
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17 (image = sha3_256 digest); redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25
+row reveal-good-committer-signed  expect=reject
+  why: Reveal arm needs the RECEIVER signature (HtlcValidator.scala:65); committer sig authorizes only Timeout
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25
+row reveal-after-timeout  expect=reject
+  why: Reveal fence fails: validTo 1001 > timeout 1000 (HtlcValidator.scala:62-64); strict artifact fence coincides on exclusive uppers
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25
+row reveal-unbounded-upper  expect=reject
+  why: source finiteOrFail rejects unbounded upper (HtlcValidator.scala:63); artifact to-fence FALSE on infinite
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17; redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25
+row reveal-good-sha3-preimage  expect=reject
+  why: PARTIAL-direction: source Reveal accepts (sha3 match + receiver + in-window, HtlcValidator.scala:62-66); artifact checks sha256 and rejects (hash-family deviation 1) Artifact checks sha256 (instance deviation for the source sha3_256, disclosed); source-accept disclosed fail-closed.
+  default=reject o1=reject OK
+  encode: datum Config HtlcValidator.scala:14-17 (image = sha3_256(preimage)); redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25
+row spend-missing-datum  expect=reject
+  why: source getOrFail(InvalidDatum) rejects (HtlcValidator.scala:54); artifact Config decode rejects
+  default=reject o1=reject OK
+  encode: datum None (missing); redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24
+rows_tested=12 accepts_matched=2 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,39 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-231-pluto-assembler-examples.log
+unit: CU-231-pluto-assembler-examples  corpus-row: CC-0231
+oracle: {"blob_sha": "feec5828e939ebfe2cab935b5b9293cb9d26027e", "commit": "e0b3263702329be09a636a16b64251b15f5e1590", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/contracts/sample/validator.pluto", "repo": "Plutonomicon/pluto", "sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_163_8426
+compile o1 exit=0
+  diag: CPS optimizations: 20 substitutions
+row accept-beneficiary-signed  expect=accept
+  why: datum-carried key among signatories (hasElem, validator.pluto:56; decision validator.pluto:58)
+  default=accept o1=accept OK
+  encode: datum bare key-hash bytes bound at validator.pluto:50; redeemer ignored, validator.pluto:50
+row accept-beneficiary-I0-redeemer  expect=accept
+  why: redeemer ignored by both twins (validator.pluto:50; Haskell.hs:25); membership holds
+  default=accept o1=accept OK
+  encode: datum bare key-hash bytes, validator.pluto:50; this row uses I 0 redeemer
+row reject-stranger-signed  expect=reject
+  why: key not among signatories (validator.pluto:56-58)
+  default=reject o1=reject OK
+  encode: datum bare key-hash bytes, validator.pluto:50; redeemer ignored, validator.pluto:50
+row reject-unsigned  expect=reject
+  why: empty signatory list fails hasElem (validator.pluto:28-35,58)
+  default=reject o1=reject OK
+  encode: datum bare key-hash bytes, validator.pluto:50
+row reject-no-datum  expect=reject
+  why: datum position empty; pkh binds from the datum position (validator.pluto:50)
+  default=reject o1=reject OK
+  encode: datum position (spent-output datum); validator.pluto:50
+row reject-constr-datum  expect=reject
+  why: EqualsData walk finds no match for Constr datum (validator.pluto:33); signatories carry key-hash bytes
+  default=reject o1=reject OK
+  encode: datum bare key-hash bytes, validator.pluto:50; this row uses Constr 0 [B aa] datum
+row reject-minting-purpose  expect=reject
+  why: spending validator (validator.pluto:50); Minting ScriptInfo fails the Spending cast
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Spending-only validator read (validator.pluto:50 entry narrow).
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED

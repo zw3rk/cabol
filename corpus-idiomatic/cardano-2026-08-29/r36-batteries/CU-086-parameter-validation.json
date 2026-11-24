@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0086",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "note": "wrapper family on-chain leg (parameter-validation.ak:179-299); the checker refuses the blake2b_224 preimage call (KRD-06)",
+  "path": "lib/aiken-design-patterns/parameter-validation.ak",
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b"
+ },
+ "reason": "standing located refusal at check/compile; no artifact ships",
+ "refusal_re": "KARD-E2905.*unknown function .blake2b_224.",
+ "rows": [],
+ "unit": "CU-086-parameter-validation"
+}

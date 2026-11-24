@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0152",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "d4e4fcca2d0a100591d29337be1cf3cc4d1f3768",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spend token account (TokenAccount.hs validate :129): whole-input value traversal and multi-asset comparison inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path",
+  "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .InputsHoldAccountToken.",
+ "rows": [],
+ "unit": "CU-152-plutus-apps-use-case-token-account"
+}

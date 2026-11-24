@@ -1,0 +1,64 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-144-plutus-apps-use-case-multisig.log
+unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
+oracle: {"blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_236_15906
+compile o1 exit=0
+  diag: CPS optimizations: 26 substitutions
+row 2of3-k2  expect=accept
+  why: present=2 >= 2; MultiSig.hs:64-65
+  default=accept o1=accept OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row 3of3-k2-plus-stranger  expect=accept
+  why: present=3 >= 2; MultiSig.hs:64-65
+  default=accept o1=accept OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row 1of3-k2  expect=reject
+  why: present=1 < 2; MultiSig.hs:65
+  default=reject o1=reject OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row strangers-only-k1  expect=reject
+  why: present=0 < 1; MultiSig.hs:65
+  default=reject o1=reject OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row k0-no-signers  expect=accept
+  why: present=0 >= 0; MultiSig.hs:65
+  default=accept o1=accept OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row k-negative  expect=accept
+  why: 0 >= -1; MultiSig.hs:65
+  default=accept o1=accept OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row k-exceeds-m  expect=reject
+  why: present=2 < 3 (docstring invariant not enforced); MultiSig.hs:51-52,65
+  default=reject o1=reject OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row dup-configured-signer-k2  expect=accept
+  why: filter counts each list element: [S1,S1] with S1 signing -> 2 >= 2; MultiSig.hs:64
+  default=accept o1=accept OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row dup-tx-signatory-k2  expect=reject
+  why: configured [S1,S2], signatories [S1,S1]: filter over configured list -> 1 < 2; MultiSig.hs:64
+  default=reject o1=reject OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row empty-config-k0  expect=accept
+  why: 0 >= 0; MultiSig.hs:65
+  default=accept o1=accept OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row redeemer-unit-extra-field  expect=reject
+  why: () decode checks constructor index 0 only (TH-derived unsafeFromBuiltinData) (boundary MultiSig.hs:74-76) Artifact rejects on the exact Constr 0 [] gate (disclosed PARTIAL deviation, fail-closed).
+  default=reject o1=reject OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; extra-field acceptance depends on plutus-tx () decoder, not re-derived here
+row redeemer-I0-2of3  expect=reject
+  why: unsafeFromBuiltinData @() on I 0 fails (mkUntypedValidator, MultiSig.hs:74-76); repo battery uses this redeemer
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+row redeemer-constr1-2of3  expect=reject
+  why: unsafeFromBuiltinData @() requires index 0 (MultiSig.hs:68,74-76)
+  default=reject o1=reject OK
+  encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]
+rows_tested=13 accepts_matched=6 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED

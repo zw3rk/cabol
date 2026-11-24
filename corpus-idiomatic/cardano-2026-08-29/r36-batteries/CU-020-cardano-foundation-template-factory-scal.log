@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-020-cardano-foundation-template-factory-scal.log
+unit: CU-020-cardano-foundation-template-factory-scal  corpus-row: CC-0020
+oracle: {"blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the guard-free path", "path": "factory/fullstack/scalus/Factory.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 125, column 5-line 125, column 32: unknown function `SpentInputHoldsFactoryToken`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 125, column 5-line 125, column 32: unknown function `SpentInputHoldsFactoryToken`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0017",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "89cbddf53ed625f429030f26a9bec7b08ed90719",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (escrow.ak:101-103, escrow.ak:106-131; karda header mapping); converted form refuses instead of shipping the reject-all escrow",
+  "path": "escrow/onchain/aiken/validators/escrow.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36"
+ },
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `EscrowCancelRepaysBothSides.",
+ "rows": [],
+ "unit": "CU-017-cardano-foundation-template-escrow-aiken"
+}

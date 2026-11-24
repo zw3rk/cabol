@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-138-plutus-apps-use-case-escrow.prefail.log
+unit: CU-138-plutus-apps-use-case-escrow  corpus-row: CC-0138
+oracle: {"blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend Redeem/Refund; both paths fail closed; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8346
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-refund-contributor-signed  expect=accept
+  why: source Refund accepts when the contributor signs with validity from the deadline (Escrow.hs:215); contributor cc signs here and validity [2000,+inf) is from-deadline shaped on the contributor datum; the meetsTarget payout-output legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-redeem-range-unsigned  expect=reject
+  why: source rejects under both redeemers: Redeem needs the range entirely before the deadline (Escrow.hs:210-211; teaching range ends at +inf) and Refund needs the contributor signature (:215); artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-refund-unsigned-bounded  expect=reject
+  why: source rejects: Redeem fails (range fence :210-211 or unpaid targets :212 - teaching outputs pay bb, not the parameter targets) and Refund fails (contributor does not sign :215); artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-refund-contributor-signed mismatch (default=reject o1=reject)

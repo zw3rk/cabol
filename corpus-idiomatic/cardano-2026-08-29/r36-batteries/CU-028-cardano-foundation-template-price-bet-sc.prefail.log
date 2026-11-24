@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-028-cardano-foundation-template-price-bet-sc.prefail.log
+unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-0028
+oracle: {"blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Join/Win/Timeout dispatch; Timeout legs are exactly owner signs (PricebetValidator.scala:149) + start past deadline (PricebetValidator.scala:152); Join needs doubled pot (PricebetValidator.scala:73-79), Win needs oracle auth (PricebetValidator.scala:110-145); PRE-GAP form battery", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_108_26301
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-owner-signed-garbage-redeemer  expect=reject
+  why: PROBE fail-open: owner AA signs with validity start 9000 past deadline 5000 so artifact ACCEPTS; source rejects: redeemer Constr 9 matches no Action arm (Join/Win/Timeout, PricebetValidator.scala:39-42), no arm is entered at dispatch (PricebetValidator.scala:59-60); artifact Timeout guard is exact only under the Timeout redeemer (header net relation)
+  default=accept o1=accept MISMATCH
+  encode: 
+row reject-early-unsigned  expect=reject
+  why: source rejects: garbage redeemer matches no arm (PricebetValidator.scala:39-42); artifact rejects: validity start 1000 not past deadline 5000
+  default=reject o1=reject OK
+  encode: 
+row reject-post-deadline-unsigned  expect=reject
+  why: source rejects: garbage redeemer matches no arm (PricebetValidator.scala:39-42); artifact rejects: owner absent from signatories (PricebetValidator.scala:149)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-owner-signed-garbage-redeemer mismatch (default=accept o1=accept)

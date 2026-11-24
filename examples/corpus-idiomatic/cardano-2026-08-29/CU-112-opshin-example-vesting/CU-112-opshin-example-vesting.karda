@@ -3,7 +3,7 @@
 / source-repo: OpShin/opshin
 / source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
 / source-path: examples/smart_contracts/vesting.py
-/ source-sha256: 9bff7695d586b202fd1828810d345f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+/ source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f

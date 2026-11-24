@@ -1,0 +1,123 @@
+/ unit-id: CU-011-cardano-foundation-template-crowdfund-ai
+/ corpus-row: CC-0011
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: crowdfund/onchain/aiken/validators/crowdfund.ak
+/ source-sha256: a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-011-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ All-or-nothing crowdfund (Cardano Foundation Aiken template, validator
+/ crowdfund/spend, crowdfund.ak:27-128), translated onto the locked
+/ Karda surface. Donors accumulate lovelace into a single script UTxO
+/ whose datum is a per-donor ledger (wallets: Pairs<VerificationKeyHash,
+/ Int>), and the validator parameters beneficiary, goal, and deadline
+/ fix the campaign at script-hash time. Three redeemer arms: WITHDRAW
+/ pays the pot out once the tx starts strictly after the deadline, the
+/ pot has reached the goal, and the beneficiary signs (crowdfund.ak:46-
+/ 50); RECLAIM lets donors recover stakes after a failed campaign --
+/ the signers' ledger entries are summed, a full drain needs pot <=
+/ goal with no continuing output, and a partial reclaim must rebuild
+/ the script UTxO with every signer deleted from the ledger
+/ (anti-replay), new pot + donated >= pot, pot < goal, under
+/ valid_after(deadline) (crowdfund.ak:53-94); DONATE appends to the
+/ ledger and grows the pot under a continuing-output + inline-datum +
+/ ledger-sum-equals-new-balance discipline with no signer or deadline
+/ gate (crowdfund.ak:100-116). Datum-less UTxOs at the address are
+/ unlocked unconditionally as a dust rescue (crowdfund.ak:121), and
+/ "else(_) { fail }" (crowdfund.ak:125-127) rejects every other
+/ purpose.
+
+/ Mapping: the locked spendingValidator hands the policy only the
+/ checked TxInfo and the decoded datum -- no redeemer reaches the
+/ policy (KRD-15(4)), so the three-way Action dispatch cannot be
+/ preserved and this artifact states the expressible guard set of the
+/ WITHDRAW settlement path, the arm whose signer and time legs are
+/ expressible here. Its guards mirror the source conjunct order:
+/ valid_after(validity_range, deadline) becomes a strict comparison
+/ against the effective validity start (pinned sidan-lab/vodka 0.1.23
+/ valid_after is STRICT over the effective finite lower bound, so the
+/ comparison spells > per KRD-16, the CU-041/CU-021 sibling
+/ precedent), and key_signed over extra_signatories becomes membership
+/ over the complete signatory list (crowdfund.ak:49). The deadline is
+/ read from the datum, never written into the source, so one artifact
+/ serves every campaign. WITHDRAW's goal-met leg,
+/ assets.lovelace_of(spent_utxo.output.value) >= goal
+/ (crowdfund.ak:48), is a value-traversal view outside the locked
+/ contract (KRD-15(5)) and is dropped: a signed, after-deadline spend
+/ is admitted regardless of pot size. The RECLAIM ledger arithmetic
+/ (per-signer ledger sum, full-drain vs partial branch on
+/ donated == pot, the pot <= goal and pot < goal goal-failed gates,
+/ the partial-rebuild continuing-output and inline-datum checks, and
+/ the anti-replay signer-deletion check) and the DONATE discipline
+/ (continuing output at the script address, inline-datum continuation,
+/ ledger-sum == new balance, balance monotonicity) are output, value,
+/ and ledger-construction traversal outside the locked contract
+/ (KRD-15(5),(6)); no expressible subset approximates them. Net
+/ acceptance relation: neither weaker nor stronger -- the artifact
+/ accepts spends the source rejects (a beneficiary-signed,
+/ after-deadline drain with no continuing output while the pot is
+/ below goal, under any redeemer) and rejects spends the source
+/ accepts (datum-less dust rescues, which the required-Just combinator
+/ datum rejects per KRD-15(3), and anonymous before-deadline DONATEs,
+/ which here need the beneficiary's signature).
+
+/ Parameter relocation (KRD-19(3)): beneficiary (VerificationKeyHash,
+/ the key_signed operand, becomes PubKeyHash), goal (Int, lovelace, an
+/ arbitrary-precision integer), and deadline (Int, POSIX ms, becomes
+/ POSIXTime) travel as constrType fields of the decoded spending datum
+/ beside the source datum's wallets ledger -- the standard
+/ instance/trust-model change: parameter selection moves to
+/ output-datum configuration, so the source's per-campaign distinct
+/ script address does not survive (CU-039/CU-021 sibling precedent).
+/
+/ CrowdfundDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ CrowdfundDatum as constrType tag 0 with the fields beneficiary of
+/ type PubKeyHash, goal of an arbitrary-precision integer type, and
+/ deadline of type POSIXTime -- validator parameters first in their
+/ source order -- then wallets, the source datum's
+/ Pairs<VerificationKeyHash, Int> donor ledger, as a list of
+/ (PubKeyHash, integer) pairs. Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract: the module record
+/ owns the bare-integer and list-of-pairs spellings, and the gaps are
+/ recorded in the lane limitations (the adjudicated CU-019/CU-144
+/ FactoryDatumV1 convention). goal and wallets are declared for
+/ datum-shape fidelity; no in-policy leg can read them (no lovelace
+/ view, no ledger iteration on this surface).
+
+imports:`PlutusV3`CrowdfundDatumV1;
+
+/ Pure business logic receives checked TxInfo and CrowdfundDatum
+/ values. Both guards state the WITHDRAW arm; no DONATE or RECLAIM arm
+/ exists on this surface, and the deadline is read from the datum,
+/ never written into the source, so one artifact serves every
+/ campaign.
+crowdfundLogic:{[tx;datum]
+  / WITHDRAW conjunct 1: valid_after -- the tx starts strictly
+  / after the deadline.
+  require["too early";tx[`validity;`from]>datum`deadline];
+  / WITHDRAW conjunct 2 -- assets.lovelace_of(spent_utxo.output.value)
+  / >= goal -- has no locked-surface form: no sanctioned TxInfo view
+  / exposes the spent output's value (recorded gap).
+  / WITHDRAW conjunct 3: key_signed -- the beneficiary signs.
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the spent
+/ output reference the source recovers via find_input. The source's
+/ non-spend else(_) { fail } rejection is the same boundary's purpose
+/ pinning.
+compiledValidator:PlutusV3.spendingValidator[
+  CrowdfundDatumV1.CrowdfundDatum;
+  crowdfundLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
