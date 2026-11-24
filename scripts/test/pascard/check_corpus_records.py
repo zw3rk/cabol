@@ -55,7 +55,8 @@ REPO = Path(__file__).resolve().parents[3]
 UNITS = Path("examples/corpus-idiomatic/cardano-2026-08-29")
 # ... while the ledger, coverage, and batteries live here.
 CORPUS = Path("corpus-idiomatic/cardano-2026-08-29")
-BATTERY_DIRS = ("r27-batteries", "r28-batteries", "r30-batteries")
+BATTERY_DIRS = ("r27-batteries", "r28-batteries", "r30-batteries",
+                "r31-batteries")
 
 HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
 HEX40 = re.compile(r"\A[0-9a-f]{40}\Z")
@@ -291,6 +292,8 @@ def main() -> int:
             fail("missing battery dir %s" % bdir)
             continue
         for bj in sorted(bp.glob("*.json")):
+            if bj.name.endswith(".params.json"):
+                continue  # deployment sidecar, not a battery (r31)
             check_battery(bj, units, live)
 
     ledger_rows = [

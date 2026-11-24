@@ -50,5 +50,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "Stated subset: owner-signature kernel on well-formed-datum spends, exact vs source PubKey.hs:38-39 (txSignedBy the owner). Validator parameter pk relocated to the spent datum (no key invented); fail-closed datum narrowing: source datum is (), the artifact requires the typed record decode (malformed-datum twins rejected by both). No signer/time/mint legs exist in the source; none added. See unit header + LIMITATIONS.md pascard section (lane l88 r27).",
- "reason": "owner-signature kernel exact on well-formed-datum spends; datum narrowing disclosed"
+ "reason": "owner-signature kernel exact on well-formed-datum spends; datum narrowing disclosed",
+ "superseded_by": "r31-batteries/CU-148.json (lane 88 r31 review-r30 B1: rebuilt with the source parameter as a PAS-26 typed script parameter and every row in the original wire shape; this r27 battery covered the relocated-datum artifact shape only)"
 }
