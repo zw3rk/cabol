@@ -39,10 +39,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: OpshinExampleVesting | params: [Context] | body: [require; require; accept]
+- diagnostic: name: OpshinExampleVesting | params: [ctx] | body: [require-cardano; require-cardano; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-112-opshin-example-vesting: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-112.json verifies the subset on the fetched pinned original (vesting.py): 8/8 rows match at default and -O1 (3 accepts + 5 rejects; closed bounds tick-exact, open b>=deadline agree, datum/purpose rejections agree). Disclosed difference, outside the battery: open lower bound deadline-1 accepted here (route +1 grain) and rejected by the source's tie-break (header + LIMITATIONS.md).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-112.json verifies the subset on the fetched pinned original (vesting.py): 8/8 rows match at default and -O1 (3 accepts + 5 rejects; closed bounds tick-exact, open b>=deadline agree, datum/purpose rejections agree). Disclosed difference, outside the battery: open lower bound deadline-1 accepted here (route +1 grain) and rejected by the source's tie-break (header + LIMITATIONS.md). SUPERSEDED by the r31 rebuild below (tag-0 artifact datum shape; off-tag row mis-scored).
+- lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B1): r31 battery r31-batteries/CU-112.json verifies 10/10 rows at default and -O1 (4 accepts + 6 rejects), every row built in the original's wire shape (datum Constr 1441327542 [beneficiary, deadline]). Disclosure: off-tag datums accepted by the source (index reads) are rejected here (decided datum-shape strictness); the open-lower-bound deadline-1 corner is now pinned as row accept-open-corner-999. See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## RC N-1 provenance
 

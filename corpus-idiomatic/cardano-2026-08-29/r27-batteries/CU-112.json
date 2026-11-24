@@ -62,5 +62,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "unit header + LIMITATIONS.md pascard section: open-lower-bound one-tick grain (route reads open b as b+1; open deadline-1 accepted here, rejected by source); matched subset = closed bounds exact + open b>=deadline + datum/purpose rejections",
- "reason": "8/8 subset rows match at default and -O1; one-tick open-bound divergence disclosed, outside battery"
+ "reason": "8/8 subset rows match at default and -O1; one-tick open-bound divergence disclosed, outside battery",
+ "superseded_by": "r31-batteries/CU-112.json (lane 88 r31 review-r30 B1: rebuilt against the OpShin hash-tag datum (record constr 1441327542); this r27 battery covered the tag-0 artifact datum shape only and mis-scored the off-tag row)"
 }

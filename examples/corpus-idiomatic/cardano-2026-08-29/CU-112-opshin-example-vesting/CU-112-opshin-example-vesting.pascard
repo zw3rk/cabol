@@ -21,8 +21,17 @@
     require guards (no function declarations on this surface) and the assert
     message strings are dropped (no reject-with-message form; a failed
     require aborts). beneficiary is the source bytes verification-key hash
-    as PaymentKeyHash; deadline keeps the source POSIX-time integer in an
-    Integer field (no PosixTime type on this surface; no unit conversion).
+    as PaymentKeyHash; deadline keeps the source POSIX-time integer in a
+    PosixTime field (no unit conversion). The source datum carries the
+    OpShin hash tag: VestingParams serialises as
+    Constr 1441327542 [beneficiary, deadline] (sha256 of the OpShin
+    record-type string, mod 2^32 — value-verified against the pinned
+    compiler in lane l88 r31), and the record below declares that tag
+    (`record constr 1441327542`), so the typed decode accepts exactly
+    the on-chain wire shape. The source itself reads datum fields by
+    index and never checks the tag, so off-tag datums are a disclosed
+    strictness difference (decided datum-shape rule, ADDENDUM 2):
+    the source accepts them, this artifact rejects them.
     The source uses no redeemer and states no value, output, or mint
     constraint; the redeemer stays unconstrained and none is added. The
     opshin.ledger.interval and opshin.prelude imports are library plumbing,
@@ -53,6 +62,10 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-112-opshin-example-vesting
     (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): datum record declares the OpShin hash tag
+    (record constr 1441327542 — review r30 B1); the artifact now decodes
+    the original's wire shape. r31 battery r31-batteries/CU-112.json
+    rebuilds every row in that shape (pinned pluc, default and -O1).
 *)
 program OpshinExampleVesting;
 uses PlutusV3;
@@ -60,7 +73,7 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  VestingParams = record
+  VestingParams = record constr 1441327542
     beneficiary: PaymentKeyHash;
     deadline: PosixTime;
   end;
