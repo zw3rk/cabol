@@ -710,9 +710,9 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 |-----------|--------|-------|
 | MOVE | DONE | Simple and CORRESPONDING |
 | MOVE CORRESPONDING | DONE | Group-to-group field transfer by matching leaf field names |
-| ADD | DONE | TO form, ON SIZE ERROR / NOT ON SIZE ERROR / END-ADD (CBL-86 boundaries: edited receivers, unresolvable-bound refusals, `ROUNDED` pending — see the CBL-86 register entry) |
-| SUBTRACT | DONE | FROM form, ON SIZE ERROR / NOT ON SIZE ERROR / END-SUBTRACT (same CBL-86 boundaries) |
-| COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE (same CBL-86 boundaries) |
+| ADD | DONE | TO form, ON SIZE ERROR / NOT ON SIZE ERROR / END-ADD, per-receiver `ROUNDED` (CBL-86 boundaries: edited receivers, unresolvable-bound refusals — see the CBL-86 register entry) |
+| SUBTRACT | DONE | FROM form, ON SIZE ERROR / NOT ON SIZE ERROR / END-SUBTRACT, per-receiver `ROUNDED` (same CBL-86 boundaries) |
+| COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE, per-receiver `ROUNDED` (same CBL-86 boundaries) |
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation; recursive PERFORM (direct/mutual cycles) lowers to bounded shared call/return with WORKING-STORAGE threaded as state |

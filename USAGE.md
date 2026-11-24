@@ -1765,12 +1765,40 @@ a statement with no `PIC`-bounded receiver but a zero divisor still
 runs the `ON SIZE ERROR` body on divide-by-zero.) A `USAGE DATA`
 receiver with no clause keeps today's behaviour. With several
 receiving fields, each stores iff it fits and the `ON SIZE ERROR`
-body runs iff any one of them overflows. CABOL has no `MULTIPLY` or
-`DIVIDE` statements, no `GIVING` and no `ROUNDED` phrase: `*` and `/`
-are only the `COMPUTE` operators, `ADD`/`SUBTRACT` take a single
-receiver, and `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a
-second receiving field. `ROUNDED` itself is not implemented (pending,
-ADDENDUM 14): `COMPUTE N ROUNDED = 7 / 2` stores `3`, not `4`.
+body runs iff any one of them overflows. CABOL has no
+`MULTIPLY`/`DIVIDE` statements and no `GIVING`: `*` and `/` are only
+the `COMPUTE` operators and `ADD`/`SUBTRACT` take a single receiver.
+`ROUNDED` is implemented with COBOL semantics (user decision
+2026-11-24, ADDENDUM 14): `COMPUTE`, `ADD` and `SUBTRACT` accept a
+`ROUNDED` phrase on each receiving field — `COMPUTE N ROUNDED = 7 / 2`
+stores `4`; `ADD 100 TO N ROUNDED`; `SUBTRACT 1 FROM N ROUNDED`. The
+phrase rounds half away from zero at the receiver's last digit
+position: integer receivers round to the unit (`7 / 2` into `PIC 9`
+gives `4`; `0 - 7 / 2` into signed `S9` gives `-4`); `V` and
+editing-point (`.`) fraction positions round at the last fraction
+digit (`1 / 3` into `9V9` gives `0.3`, `2 / 3` gives `0.7`, `0.05`
+gives `0.1`); numeric-edited receivers round at their editing decimal
+point (`1 / 8` into `ZZ9.99` gives `0.13`); trailing-`P` receivers
+round at their last (`10^tp`) position (`750` into `9PP` gives `800`).
+The intermediate result is computed exactly (the full rational value,
+with operand reads at their own picture scale) and rounded once at the
+store, so halfway cases decide correctly. With several receiving fields
+the phrase is per receiver: `COMPUTE A ROUNDED B = 7 / 2` rounds `A` to
+`4` and keeps `B`'s truncation (`3`); rounding both rounds both. An
+unrounded receiver in a rounded statement keeps today's truncation
+exactly (the classic per-operation value). With `ON SIZE ERROR` the size
+check uses the `ROUNDED` value (`19 / 2` into `PIC 9` rounds to `10`,
+which overflows: the `ON` body runs and the field keeps its old value);
+with only `NOT ON SIZE ERROR` the field stores the rounded value
+truncated to the receiver width (the low-order digits that fit,
+fraction-aware) and the `NOT` body is skipped. Statements without
+`ROUNDED` keep today's truncation. `ROUNDED` is a reserved word and never
+a receiver field name: declaring a field named `ROUNDED`, or writing it
+where a receiver belongs (`COMPUTE ROUNDED = ...`,
+`ADD 1 TO ROUNDED`, a doubled `N ROUNDED ROUNDED`), is a located
+`[CBL-86]` error. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the phrase
+is accepted but not applied (the Midnight lowering keeps the historical
+truncation, like the CBL-86 exemption).
 The checked lowering, the sign/width rules, and the `ZZZ`/`***`
 integer-zero initialisation change codegen only where the review
 found defects: all 803 tracked CABOL sources compile to
@@ -1858,8 +1886,8 @@ a shared paragraph (over the sharing budget) holding a loop inside an
 `IF`/`EVALUATE` arm can still lower to `(con unit ())`, and state
 written by an earlier loop of a performed paragraph can still be lost
 when a later loop follows (review r22 B4/B5, next round); the
-triple-nest `[CBL-86]` refusals and the `ROUNDED` behaviour above are
-the other boundaries. `Midnight` targets are unaffected. Register entry: CBL-86 in
+triple-nest `[CBL-86]` refusals above are the other boundary.
+`Midnight` targets are unaffected. Register entry: CBL-86 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Recursive PERFORM uses call/return with shared WORKING-STORAGE

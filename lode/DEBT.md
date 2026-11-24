@@ -2354,6 +2354,16 @@ would need an escape hatch; ask first, since a refusal where the
 base compiler accepts is a public-contract change). Pre-existing,
 outside lane 86.
 
+Resolved 2026-11-24 (lane 86 r25, ADDENDUM 14(1)): `ROUNDED` is a
+per-receiver phrase on `COMPUTE`/`ADD`/`SUBTRACT` (round half away
+from zero at the receiver scale, exact intermediate, size check on
+the rounded value) and a reserved word everywhere else — a field
+named `ROUNDED`, a bare `COMPUTE ROUNDED = ...`, a doubled phrase, or
+`ADD 1 TO ROUNDED` is a located `[CBL-86]` refusal. Regression:
+test/reg_CBL86_rounded.ml (58 cells with real pluc at O3/O1/O0,
+default and zero call budgets) plus the rounded-word-is-phrase cell in
+test/reg_CBL86_on_size_error.ml (106 tests).
+
 ### DEBT-CABOL-PARA-AFTER-ORACLE: no-clause oracle gap behind six CBL85 re-pins
 
 Seen 2026-11-15 (lane 86 r6, review r5 N7): the six re-pinned CBL85
