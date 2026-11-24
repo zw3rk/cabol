@@ -1033,6 +1033,17 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 99 r26 (ADDENDUM 12(1)): dead checks on non-txid fixed-width
+; ledger fields (ABAS-E2318 width gate on policy/token-name operands).
+(test
+ (name test_r26_width_slots)
+ (modules test_r26_width_slots)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith str unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Lane 89 r2 (FAM-1 parity): forward CONTRACT redeemer/script-field views.
 (test
  (name test_cap_forward_views)
