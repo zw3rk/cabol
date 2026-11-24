@@ -928,8 +928,17 @@ let test_r16_comment_garbage_ignored _test_ctxt =
   let src = r16_shell ^ "\n{ @@@ }\n" in
   assert_bool "R16 comment garbage: stays on the locked route"
     (Ep_compile.is_locked_surface src);
-  assert_equal ~msg:"R16 comment garbage: checks clean" []
-    (Ep_compile.check_source ~filename:"<r16>" src)
+  (* Lane 88 r28 N2: the probe shell is the degenerate R2 always-accept
+     form, so check carries the mandated PASC-W001 warning; the comment
+     garbage itself contributes no diagnostic. *)
+  let diags = Ep_compile.check_source ~filename:"<r16>" src in
+  assert_bool "R16 comment garbage: checks with no error"
+    (List.for_all
+       (fun (d : Diag.t) -> d.Diag.severity <> Diag.Error)
+       diags);
+  assert_equal ~msg:"R16 comment garbage: only the always-accept warning"
+    ~printer:(String.concat ";") [ "PASC-W001" ]
+    (List.map (fun (d : Diag.t) -> d.Diag.code) diags)
 
 let () =
   run_test_tt_main

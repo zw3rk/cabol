@@ -50,6 +50,23 @@ let contains ~needle haystack =
 
 let quote = Filename.quote
 
+(* Lane 88 r28 N3: the public compile profile prints every warning on
+   stderr on success (previously it dropped them, including PASC-W001).
+   Success stderr is therefore warning-only lines; exit 0 and empty
+   stdout are unchanged. *)
+let assert_success_stderr_warnings_only context stderr_text =
+  let lines =
+    String.split_on_char '\n' stderr_text
+    |> List.filter (fun line -> String.trim line <> "")
+  in
+  assert_bool (context ^ ": success stderr carries the N3 warnings")
+    (lines <> []);
+  List.iter
+    (fun line ->
+      assert_bool (context ^ ": stderr line is a warning: " ^ line)
+        (contains ~needle:"warning:" line))
+    lines
+
 let remove_path path =
   match Unix.lstat path with
   | { Unix.st_kind = Unix.S_DIR; _ } -> Unix.rmdir path
@@ -277,8 +294,7 @@ let test_distinct_paths_positive _ =
         status;
       assert_equal ~msg:"positive stdout is empty" ~printer:(fun s -> s) ""
         stdout_text;
-      assert_equal ~msg:"positive stderr is empty" ~printer:(fun s -> s) ""
-        stderr_text;
+      assert_success_stderr_warnings_only "positive" stderr_text;
       List.iter
         (fun (label, path) ->
           assert_bool (label ^ " exists") (Sys.file_exists path);
@@ -379,8 +395,7 @@ let test_distinct_symlink_parent_positive _ =
         ~printer:string_of_int 0 status;
       assert_equal ~msg:"success stdout is empty" ~printer:(fun s -> s) ""
         stdout_text;
-      assert_equal ~msg:"success stderr is empty" ~printer:(fun s -> s) ""
-        stderr_text;
+      assert_success_stderr_warnings_only "success" stderr_text;
       List.iter
         (fun (label, path) ->
           assert_bool (label ^ " is nonempty") ((Unix.stat path).Unix.st_size > 0))
@@ -499,7 +514,7 @@ let umask_case mask variants malformed =
         assert_bool "no uncaught exception" (not (contains ~needle:"Fatal error:" stderr_text)))
       else (
         assert_equal ~msg:("distinct outputs publish under inherited umask: " ^ stderr_text) ~printer:string_of_int 0 status;
-        assert_equal ~msg:"success stderr is empty" "" stderr_text;
+        assert_success_stderr_warnings_only "umask success" stderr_text;
         assert_bool "fresh output inodes are distinct" ((Unix.stat left).Unix.st_ino <> (Unix.stat right).Unix.st_ino);
         List.iter (fun (_, path) -> assert_bool "artifact is nonempty" ((Unix.stat path).Unix.st_size > 0)) (output_roles roles));
       let success = not aliases && not malformed in

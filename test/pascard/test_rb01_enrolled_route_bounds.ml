@@ -160,6 +160,24 @@ let direct_lower ~label ~output_file:_output_file path =
         ^ String.concat "; "
             (List.map Diag.to_string outcome.Compile.diagnostics))
 
+(* Lane 88 r28 N3: the public compile profile prints every warning on
+   stderr on success (previously it dropped them, including PASC-W001).
+   Installed-route stderr is therefore warning-only lines; exit 0, empty
+   stdout, and byte-identical artifacts are unchanged. *)
+let assert_installed_stderr_warnings_only ~label stderr_text =
+  let lines =
+    String.split_on_char '\n' stderr_text
+    |> List.map String.trim
+    |> List.filter (fun line -> line <> "")
+  in
+  assert_bool (label ^ " installed stderr carries the N3 warnings")
+    (lines <> []);
+  List.iter
+    (fun line ->
+      assert_bool (label ^ " installed stderr line is a warning: " ^ line)
+        (String.starts_with ~prefix:"warning:" line))
+    lines
+
 let compile_installed_route (label, relative, _) =
   let path = abs relative in
   let root = Filename.temp_file "pascard_rb01_" "" in
@@ -189,7 +207,7 @@ let compile_installed_route (label, relative, _) =
       assert_equal ~msg:(label ^ " installed CLI: " ^ read_text stderr)
         ~printer:string_of_int 0 status;
       assert_equal ~msg:(label ^ " installed stdout") "" (read_text stdout);
-      assert_equal ~msg:(label ^ " installed stderr") "" (read_text stderr);
+      assert_installed_stderr_warnings_only ~label (read_text stderr);
       let direct = direct_lower ~label ~output_file:pretty path in
       let shipped =
         { direct with Arts.uplc_text = read_text pretty;

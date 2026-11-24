@@ -49,6 +49,23 @@ let contains ~needle haystack =
   in
   loop 0
 
+(* Lane 88 r28 N3: the public compile profile prints every warning on
+   stderr on success (previously it dropped them, including PASC-W001).
+   Success stderr is therefore warning-only lines; exit 0 and empty
+   stdout are unchanged. *)
+let assert_success_stderr_warnings_only context stderr_text =
+  let lines =
+    String.split_on_char '\n' stderr_text
+    |> List.filter (fun line -> String.trim line <> "")
+  in
+  assert_bool (context ^ ": success stderr carries the N3 warnings")
+    (lines <> []);
+  List.iter
+    (fun line ->
+      assert_bool (context ^ ": stderr line is a warning: " ^ line)
+        (contains ~needle:"warning:" line))
+    lines
+
 let replace_first ~needle ~replacement haystack =
   let needle_length = String.length needle in
   let rec loop offset =
@@ -177,7 +194,7 @@ let test_exact_public_compile_profile _ =
       let status = run_compile ~source:fc00_path output in
       assert_equal ~printer:string_of_int ~msg:(read_text output.stderr) 0 status;
       assert_equal ~msg:"positive stdout is empty" "" (read_text output.stdout);
-      assert_equal ~msg:"positive stderr is empty" "" (read_text output.stderr);
+      assert_success_stderr_warnings_only "positive" (read_text output.stderr);
       List.iter2 assert_nonempty
         [ "pretty"; "compact"; "map"; "fingerprint"; "blueprint" ]
         (artifact_paths output);
