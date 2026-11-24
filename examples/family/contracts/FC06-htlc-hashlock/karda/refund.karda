@@ -1,8 +1,12 @@
-/ FC06 HTLC refund — locked rewrite (lane 90 r2 item 4, subset read).
+/ FC06 HTLC refund — locked rewrite (lane 90 r2 item 4, subset read,
+/ lane 90 r33 B3).
 /
-/ Teaching fragment, kept exactly: the "seller" label signed, and the
-/ validity lower bound reached the datum deadline (`>=`: equal accepts).
-/ The retired legs (quoted verbatim from the array route):
+/ Policy: the seller key
+/ 0x91919191919191919191919191919191919191919191919191919191 signed,
+/ and the validity lower bound reached the datum deadline (`>=`: equal
+/ accepts). Lane 90 r33 review r30 B3: the retired "seller" string list
+/ was bytes, never a key, and now refuses; the list spells the 0x
+/ seller key. The retired legs (quoted verbatim from the array route):
 /   authorized: ["seller"]
 /   signed: authorized in tx`signatories
 /   flags: int' signed
@@ -12,10 +16,9 @@
 /   ok: signer_ok & unlocked
 /   require["refund"] ok
 / The locked form spells the same legs with shipped prims plus the 3G
-/ subset projection. The "seller" string list stays bytes (FAM-2: never
-/ a key). The retired ambient `datum`deadline` reads field 1 of the
-/ datum Constr (any tag, arity >= 2); the locked form spells that read
-/ with the shipped Maybe unwrap (Just tag 0, arity 1, named checks
+/ subset projection. The retired ambient `datum`deadline` reads field 1
+/ of the datum Constr (any tag, arity >= 2); the locked form spells that
+/ read with the shipped Maybe unwrap (Just tag 0, arity 1, named checks
 / matching the retired envelope strictness) plus `field[datum; 1]`
 / (positional, any tag, arity at least 2, faulting out-of-range exactly
 / like the older route's per-field read). An exact whole-datum cast
@@ -25,7 +28,7 @@
 / strict `>` bound).
 imports:`PlutusV3;
 refundLogic:{[ctx]
-  authorized: ["seller"];
+  authorized: [0x91919191919191919191919191919191919191919191919191919191];
   signed: authorized in ctx`tx`signatories;
   flags: int[signed];
   hits: +/ flags;

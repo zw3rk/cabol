@@ -246,15 +246,20 @@ let test_shared_signer =
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
+(** Lane 90 r33 (review r30 B3, FAM-2): the 2-of-3 policy tests the
+    three authorized keys (was: teaching labels "a1"/"a2"/"a3"). *)
+let signer_k1 = String.make 28 '\x11'
+let signer_k2 = String.make 28 '\x22'
+
 let test_shared_signer_count =
   check ~label:"shared_signer_count"
     (read_file (port_path "examples/karda/shared_signer_count.karda"))
     [ ( "two of three accepts",
-        ctx ~datum:two_field_datum ~signatories:[ "a1"; "a2" ] ~lower:2000
-          ~outputs:[ other10 ] (),
+        ctx ~datum:two_field_datum ~signatories:[ signer_k1; signer_k2 ]
+          ~lower:2000 ~outputs:[ other10 ] (),
         `Accept );
       ( "one of three rejects",
-        ctx ~datum:two_field_datum ~signatories:[ "a1" ] ~lower:2000
+        ctx ~datum:two_field_datum ~signatories:[ signer_k1 ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
@@ -303,11 +308,15 @@ let test_shared_paid_to =
           ~script_info:minting_script_info (),
         `Reject ) ]
 
+(** Lane 90 r33 (review r30 B3, FAM-2): the custodian slot takes the
+    0x custodian key (was: the teaching label "cust"). *)
+let custodian_key = String.make 28 '\x99'
+
 let test_vault_s3_cancel =
   check ~label:"vault_s3_cancel"
     (read_file (port_path "examples/karda/vault_s3_cancel.karda"))
     [ ( "custodian signs accepts",
-        ctx ~datum:two_field_datum ~signatories:[ "cust" ] ~lower:2000
+        ctx ~datum:two_field_datum ~signatories:[ custodian_key ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "stranger rejects",
