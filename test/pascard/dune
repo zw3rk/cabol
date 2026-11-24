@@ -1078,6 +1078,29 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Release evidence: Plutus V3 purpose accept/reject battery via the
+; pinned pluc (lane 88 r25, ADDENDUM 12(4)).
+(test
+ (name test_purpose_evidence)
+ (modules test_purpose_evidence)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/pascard/shared_signer.pascard
+  ../../examples/pascard/always_accept.pascard
+  ../../examples/pascard/purpose_minting.pascard
+  ../../examples/pascard/purpose_rewarding.pascard
+  ../../examples/pascard/purpose_certifying.pascard
+  ../../examples/pascard/purpose_voting.pascard
+  ../../examples/pascard/purpose_proposing.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Redeemer sha256 on the locked route (capability 5).
 (test
  (name test_ep_sha256)

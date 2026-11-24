@@ -640,6 +640,13 @@ check-pascard: pascard ## pascard check decided current-surface examples and fam
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
 
+.PHONY: test-pascard-purpose-evidence
+test-pascard-purpose-evidence: ## Plutus V3 purpose accept/reject evidence via pinned pluc (ADDENDUM 12(4))
+	@echo "Running PasCard purpose evidence (test/pascard/test_purpose_evidence)..."
+	@PASCARD_PUBLIC_CLI="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 PASCARD_WORKSPACE_ROOT="$(CURDIR)" \
+	 OUNIT_RUNNER=sequential dune exec -j 1 test/pascard/test_purpose_evidence.exe
+
 examples-adabasic: ## Compile every examples/adabasic/*.abas via adabasic CLI
 	@echo "Compiling examples/adabasic/..."
 	@for f in examples/adabasic/*.abas; do \
