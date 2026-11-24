@@ -1,0 +1,17 @@
+/ purpose_reward.karda — locked Karda module form (FAM-1 forward surface).
+/ Rewarding-purpose release evidence (ADDENDUM 12(4)): the stake key
+/ holder recorded in the declared credential must have signed the
+/ transaction. The declared record BeneficiaryDatumV1.BeneficiaryDatum
+/ is the credential's own Constr shape.
+imports:`PlutusV3`BeneficiaryDatumV1;
+claimReward:{[tx;cred]
+  require["unauthorized";cred`beneficiary in tx`signatories];
+  1b
+ };
+/ The combinator fixes the rewarding purpose and the declared credential record.
+compiledValidator:PlutusV3.rewardingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  claimReward
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

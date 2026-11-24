@@ -1,0 +1,16 @@
+/ purpose_propose.karda — locked Karda module form (FAM-1 forward surface).
+/ Proposing-purpose release evidence (ADDENDUM 12(4)): the proposal
+/ deposit (lockUntil) must reach 500. The declared record
+/ TimeLockDatumV1.TimeLockDatum is the procedure's own Constr shape.
+imports:`PlutusV3`TimeLockDatumV1;
+propPolicy:{[tx;proposal]
+  require["deposit too small";proposal`lockUntil>=500];
+  1b
+ };
+/ The combinator fixes the proposing purpose and the declared proposal record.
+compiledValidator:PlutusV3.proposingValidator[
+  TimeLockDatumV1.TimeLockDatum;
+  propPolicy
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
