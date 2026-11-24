@@ -582,11 +582,12 @@
    "language_version": "0.0.0",
    "source_discovery": {
     "extension": ".clog",
-    "recursive_count": 17,
-    "public_top_level_count": 6,
+    "recursive_count": 24,
+    "public_top_level_count": 13,
     "make_target": "examples-cardalog",
     "human_sources": [
      "examples/cardalog/bounded_auth.clog",
+     "examples/cardalog/certifying_kind.clog",
      "examples/cardalog/legacy/payment_bare.clog",
      "examples/cardalog/legacy/payment_forbid.clog",
      "examples/cardalog/legacy/payment_rule.clog",
@@ -599,13 +600,19 @@
      "examples/cardalog/legacy/vault_s3_cancel.clog",
      "examples/cardalog/legacy/vault_s3_residual_sc.clog",
      "examples/cardalog/line_always_accept.clog",
+     "examples/cardalog/minting_one_shot.clog",
+     "examples/cardalog/proposing_deposit.clog",
+     "examples/cardalog/r1_always_accept.clog",
+     "examples/cardalog/rewarding_credential.clog",
      "examples/cardalog/shared_paid_to.clog",
      "examples/cardalog/shared_signer.clog",
      "examples/cardalog/shared_signer_count.clog",
-     "examples/cardalog/shared_valid_from.clog"
+     "examples/cardalog/shared_valid_from.clog",
+     "examples/cardalog/spending_paid_to.clog",
+     "examples/cardalog/voting_role.clog"
     ],
     "supplemental_family_count": 15,
-    "total_language_source_count": 32,
+    "total_language_source_count": 39,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
      "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
