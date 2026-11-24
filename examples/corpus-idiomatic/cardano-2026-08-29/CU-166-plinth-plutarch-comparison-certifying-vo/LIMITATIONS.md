@@ -14,6 +14,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) REDEEMER OF SCRIPT-CONTEXT as the VALIDATE TIME-RANGE operand is grammar-conformant (GRAMMAR 149-150, 183, 191) and CU-110 shows a bare integer REDEEMER referenced by name, but no prior artifact validates against the redeemer itself - r1 review should confirm the spelling reads as the expiration. 2) The PPosInf divergence direction assumes the locked lower-bound view rejects non-finite bounds (CU-164 banner note citing FC05 tx-valid-from) - not independently re-verified this session. 3) Certificate tags 4..7 numbering (genTxCert order) is not asserted by the artifact; only the source-hardcoded 0..3 and the tag-1/tag-1 pair are load-bearing.
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Vacuous (fail-closed placeholder-signer posture rejects every transaction, including every source-accepted certificate); located refusal, no artifact ships
+- Honest guard CertifyingScriptAuthorizesCertificate (PCertifyingScript match + certificate dispatch, Certifying.hs:84-93); the certifying ScriptInfo view is unexposed (PAS-05).
+- Battery refs: r27 battery CU-166.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: vacuity (two source-accepted certificates, both rejected)) and CU-166.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - purpose certifying has no surface clause (gap 13, PAS-15(13)) - clauseless shell carries the purpose in the header only, never swapped to spending
 - certifying script-info view unexposed (only SpendingScript downcast is evidenced, PAS-05) - the certificate, its constr index and Delegatee/DRep field inspection are recorded, not rendered

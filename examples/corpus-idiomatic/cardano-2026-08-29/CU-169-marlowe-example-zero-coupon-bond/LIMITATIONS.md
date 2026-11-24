@@ -18,6 +18,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: The compiled marlowe-semantics validator is a precompiled blob in the pinned snapshot (Scripts.hs:9-10), so role authorization and payout delivery are rendered from the pinned repo's own CLI role-extraction/payout code (Run.hs:1070-1076, 1092, 779-780) plus the reference semantics module, not from validator source; a reviewer may weigh that basis differently. The ambiguity-span equivalence (both fences reject where Marlowe errors TEAmbiguousTimeIntervalError) rests on the effective-endpoint identity with Marlowe's inclusive TimeInterval (Types.hs:151-152). Parse was NOT run (lane law L-4; controller verifies): locked-surface forms (USAGE DATA TAG, EVALUATE MATCHING, POSIX-TIME-RANGE) are expected to be rejected by the pre-lock route per A6, so the cell should land accepted-pending-route with the reproduced diagnostic.
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Fail-open (BorrowerRepay reachable with no prior LenderDeposit; no upper-bound timeout fence); located refusal, no artifact ships
+- LenderDeposit honest guard LenderDepositLocksFiftyMillionToScript (exact 50M deposit into the Lender account, zero-coupon-bond.yaml:39-50); Marlowe state threading and the upper-bound timeout fences are inexpressible.
+- Battery refs: r27 battery CU-169.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: BorrowerRepay with no prior deposit + repay past the inner timeout) and CU-169.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Role-token authorization (one token under rolesCurrency per role-party input, Transaction.hs:167-175) has no surface carrier — substituted by datum-key SignedBy; neither subsumes the other
 - Both timeout fences are upper-bound requirements (interval end strictly before timeout, Semantics.hs:620-630); no upper-bound Validity predicate evidenced — dropped, arms fail-open in time; timeout_continuation close consequences unenforceable

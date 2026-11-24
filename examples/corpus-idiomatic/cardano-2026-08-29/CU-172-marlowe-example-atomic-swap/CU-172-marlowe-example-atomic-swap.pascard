@@ -167,6 +167,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-6.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing, amounts and time at default and -O1 (the swap fires without either deposit locked). The guard cannot be
+    restored on the locked surface (no state threading (PAS-15(3)), no value-received-by-script accessor (PAS-12)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (30M AdaProvider deposit into-account leg + deposit order, swap-of-ada-for-ada.yaml:35-60), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-172.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-172.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program MarloweExampleAtomicSwap;
 uses PlutusV3;
@@ -190,6 +199,7 @@ begin
     Spend.Datum as AtomicSwapDatum;
   case ctx.Redeemer of
     constr 0:
+      require(AdaDepositLocksThirtyMillionToScript(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.adaProvider));
       accept;
     constr 1:

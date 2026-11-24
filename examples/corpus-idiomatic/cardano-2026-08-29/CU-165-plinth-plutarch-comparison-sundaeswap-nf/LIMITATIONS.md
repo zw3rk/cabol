@@ -20,6 +20,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License: BSD-3-Clause is recorded verbatim from the work order per the W7 caveat; I did not read the corpus license registry, so if this row is a user-ruling promotion that fact lives in the controller's records — disclosed here as instructed. The 'SundaeSwap' attribution comes from the corpus row title; the pinned source file names no protocol, so the artifact describes it as the repo's settings validator. Datum/redeemer constructor tags are cross-file pins from sibling SettingsState.hs (same commit; sha256 cfe2642d… verified this session), not from the pinned file. The cabol parser was NOT run (forbidden for this lane; controller verifies; locked forms are expected to reject on the pre-lock route per style-guide A6 — reported as not run, not passed). CU-161's walk cites an apparently undeclared name (TX-REF-INPUTS against a FILLER position); I declared named positions instead and did not inherit that pattern.
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Fail-open on the mint arm (wrong token name and missing settings-script output become accepts); located refusal, no artifact ships
+- Honest guard MintedTokenNameIsSettingsAndPaysSettingsScript (exactly-one 'settings' token under the own policy + paysToSettingsScript, Settings.hs:345-400); no token-name pin or output-scan conjunct exists on the surface.
+- Battery refs: r27 battery CU-165.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: wrong-token-name and no-settings-output mints) and CU-165.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Spending entry psettingsValidator (:294-323) not rendered — one program per file (PAS-01) plus the row subject pin the minting entry; whole-validator scope disclosure, not a leg-level silence.
 - Continuing-output-at-own-address guard (:299-313) inexpressible — no own-address/first-output accessor (gaps 6/8).

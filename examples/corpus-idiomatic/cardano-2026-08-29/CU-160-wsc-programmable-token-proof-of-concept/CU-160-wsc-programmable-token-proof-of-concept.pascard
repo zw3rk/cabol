@@ -133,6 +133,15 @@ Family CU-160 WSC programmable-token proof of concept (input-output-hk
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on both redeemer arms at default and -O1 (each source reject with no witnessed withdrawal becomes an accept). The guard cannot be
+    restored on the locked surface (no withdrawals accessor (PAS-15(6)), no credential equality (PAS-15(10))), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (witnessed entry credential == claimed validator, ProgrammableLogicBase.hs:818-821), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-160.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-160.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program WscProgrammableTokenProofOfConcept;
 uses PlutusV3;
@@ -147,8 +156,10 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(GlobalValidatorInvokedAtWitnessedIndex(ctx.TxInfo));
       accept;
     constr 1:
+      require(SeizeValidatorInvokedAtWitnessedIndex(ctx.TxInfo));
       accept;
   end;
 end.

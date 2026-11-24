@@ -15,6 +15,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: The parser/compiler was NOT run (the ask forbids builds/parsers/compilers; the controller verifies) - grammar-level acceptance of COMPUTE with +, nested EVALUATE MATCHING on REDEEMER and USAGE-DATA bind targets, and the nominal PIC X(14)/X(15)/X(21)/X(22) unwrap widths is argued from precedent (CU-169/CU-027/FC05, verified in-session) and flagged for review in the banner. The CU-169 cabol sibling cell appeared mid-task and is itself reviewer-queued, so its conventions (model tag numbering, NormalInput wrapper flattening, role-token authorization mapping) are followed but not yet review-blessed. State-tag, payout-pin and refund-pin gaps are classified CBL-28(b) on CU-169's ruling; a reviewer could plausibly demand a different rung for the S2/S3 continuation-tag gap (its forgery leads to a stranded state rather than extraction).
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Fail-open (oracle reports and settlement fire with no prior margin; price and timeout legs dropped); located refusal, no artifact ships
+- Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin, contract-for-differences.yaml:39-50); state threading, choice values, settlement arithmetic and the upper-bound fences are inexpressible.
+- Battery refs: r27 battery CU-171.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: unfunded oracle report + unordered settlement) and CU-171.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Deposit exact-amount legs (Semantics.hs:685) unexpressible: no value-received-by-script accessor (PAS-12 bars output scans) - both deposit arms fail-open on amount.
 - Four upper-bound timeout fences (1929587625000 :181-182, 1961123625000 :179-180, 2024195625000 :177-178, 2087267625000 :175-176) unexpressible: only lower-bound validity views evidenced - every arm fail-open past its fence; fences not carried as dead datum fields.

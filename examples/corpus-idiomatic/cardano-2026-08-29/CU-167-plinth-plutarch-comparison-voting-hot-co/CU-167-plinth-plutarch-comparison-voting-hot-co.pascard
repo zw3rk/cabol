@@ -94,6 +94,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-167-plinth-plutarch-comparison-voting-hot-co
     (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted vote. The guard cannot be
+    restored on the locked surface (voting purpose unexercised (gap 13), no input walk or value lookup (gaps 6/12/11)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (PVotingScript match + input NFT presence, Voting.hs:83-95), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-167.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-167.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonVotingHotCo;
 uses PlutusV3;
@@ -111,6 +120,7 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(VotingScriptSeesProviderNftInInputs(ctx.TxInfo));
   require(SignedBy(ctx.TxInfo, signatory));
   accept
 end.

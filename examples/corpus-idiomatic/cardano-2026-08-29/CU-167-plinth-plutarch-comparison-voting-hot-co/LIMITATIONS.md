@@ -17,6 +17,10 @@ Lane uncertainties for the reviewer: 1) CU-167 is the campaign's first voting-pu
 
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Vacuous (fail-closed placeholder-signer posture rejects every transaction, including every source-accepted vote); located refusal, no artifact ships
+- Honest guard VotingScriptSeesProviderNftInInputs (PVotingScript match + input NFT presence, Voting.hs:83-95); input walks and value lookups are below the surface (gaps 6/12).
+- Battery refs: r27 battery CU-167.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: vacuity (two source-accepted votes, both rejected)) and CU-167.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Voting purpose unexercised on this surface (gap 13): purpose carried in header only, never swapped to spending
 - NFT-presence-in-input leg inexpressible: pfix/pelimList input walk needs collection iteration (gap 6)

@@ -17,6 +17,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) The chain-level role-coverage and locked-value comparisons live in compiled aiken blobs in this pin (marlowe/scripts/*.plutus, Scripts.hs:13-16) and are NOT readable; legs are grounded in the readable V1 semantics module plus the yaml's own role-token circulation and balance trail (140-160, 205-231). 2) Payout attribution uses the shared role-payout address: the ADA leg sums all payouts there and the payee is pinned by the role-token-at-address leg - exact for this contract, which pays exactly one role per close. 3) Datum stage and choice-id encodings are disclosed translations (the source has no Plutus datum/redeemer type); if the controller prefers other encodings the rename must stay consistent across the unit. 4) LIMITATIONS.md/SOURCE.md were NOT written: this lane's scope is exactly one artifact file; the banner carries the full disclosures for the controller to mirror.
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Fail-open (funded-state payments fire with no prior deposit; amounts and timeout fences dropped); located refusal, no artifact ships
+- Deposit honest guard BuyerDepositLocksFiftyMillionToScript (exact 50M buyer deposit into the seller account, escrow.yaml:39-55); state threading, amount legs and the four timeout fences are inexpressible.
+- Battery refs: r27 battery CU-170.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: seller payment with no deposit + unfunded mediator payment) and CU-170.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Four per-state timeout fences (1929587625000/:135, 1961123625000/:133, 1992659625000/:131, 2024195625000/:129) dropped: upper-bound requirements, only lower-bound validity views evidenced (CU-138 precedent); every arm fail-open in time; not carried as dead datum fields (CU-142 precedent).
 - No state threading: no state discriminator or continuation-datum check (PAS-15(3), PAS-12) — arms fireable out of order and without a prior deposit (CU-142 precedent).

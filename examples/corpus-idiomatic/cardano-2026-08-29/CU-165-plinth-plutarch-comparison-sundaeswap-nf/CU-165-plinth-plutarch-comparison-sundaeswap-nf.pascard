@@ -105,6 +105,15 @@ Family CU-165 SundaeSwap NFT - the Plinth-Plutarch comparison's Settings
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on the mint arm at default and -O1 (wrong token name and missing settings-script output become accepts). The guard cannot be
+    restored on the locked surface (no token-name pin (Settings.hs:387), no output-scan conjunct (:397-398)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (exactly-one "settings" token + paysToSettingsScript, Settings.hs:345-400), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-165.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-165.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonSundaeswapNf;
 uses PlutusV3;
@@ -117,6 +126,7 @@ var
 begin
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintedTokenNameIsSettingsAndPaysSettingsScript(ctx.TxInfo));
   require(MintsExactlyOne(ctx.TxInfo));
   require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
   accept;

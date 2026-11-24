@@ -153,6 +153,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing, margins and time at default and -O1 (oracle reports and settlement fire without any prior margin). The guard cannot be
+    restored on the locked surface (no state threading (PAS-15(3)), no exact-amount or choice-value carriers (PAS-12/13)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (20M party margin into-account leg + deposit order, contract-for-differences.yaml:39-64), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-171.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-171.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program MarloweExampleContractForDifference;
 uses PlutusV3;
@@ -177,6 +186,7 @@ begin
     Spend.Datum as ContractForDifferenceDatum;
   case ctx.Redeemer of
     constr 0:
+      require(PartyDepositLocksTwentyMillionToScript(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.party));
       accept;
     constr 1:

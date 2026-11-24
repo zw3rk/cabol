@@ -108,6 +108,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-166-plinth-plutarch-comparison-certifying-vo
     (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted certificate. The guard cannot be
+    restored on the locked surface (certifying purpose unexercised (gap 13), certifying ScriptInfo view unexposed (PAS-05)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (PCertifyingScript match + certificate dispatch, Certifying.hs:84-93), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-166.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-166.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonCertifyingVo;
 uses PlutusV3;
@@ -125,6 +134,7 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(CertifyingScriptAuthorizesCertificate(ctx.TxInfo));
   require(SignedBy(ctx.TxInfo, signatory));
   accept
 end.

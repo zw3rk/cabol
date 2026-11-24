@@ -19,6 +19,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Sibling divergence resolved by fusion: CU-170 wrote payout-address value legs, CU-169/CU-171 keyed fail-closed; I grounded the value legs in Run.hs:1056-1059/Export.hs:676-680 and keyed on the unreadable per-payee datum. The datum encoding is a third disclosed variant (stage+minTime) that closes CU-169's continuation-tag gap but adds an initial-stage configuration trust note. == vs >= on locked value: chose >= after grounding Run.hs:1030-1044 (output = accounts total) and coin-selection balancing :1100-1112; CU-171 used == on margin arms — reviewer may reconcile. W6 sibling cells are themselves unreviewed (queued), so conventions may shift. Per the ask I ran no builds/parsers — the controller verifies; locked forms are expected to be rejected by the pre-lock route (style-guide A6).
 
 ## pascard
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Fail-open (swap fires with neither deposit locked; exact amounts and timeout fences dropped); located refusal, no artifact ships
+- Deposit honest guard AdaDepositLocksThirtyMillionToScript (exact 30M ADA-provider deposit, swap-of-ada-for-ada.yaml:35-47); state threading, exact amounts and the upper-bound fences are inexpressible.
+- Battery refs: r27 battery CU-172.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: swap with no deposits + wrong-amount deposit) and CU-172.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Both upper-bound timeout fences (1929587625000 outer :88-89, 1961123625000 inner :86-87, timeout_continuation close) dropped: arms fail-open in time - only lower-bound Validity predicates are evidenced (PAS-16/CU-138); close consequences unenforceable.
 - AdaProviderDeposit is fail-open on the exact 30000000 amount and into-account leg (no value-received-by-script accessor; PAS-12 bars output scans).

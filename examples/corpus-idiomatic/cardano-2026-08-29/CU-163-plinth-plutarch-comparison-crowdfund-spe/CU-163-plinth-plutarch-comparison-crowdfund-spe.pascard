@@ -105,6 +105,15 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on the Donate arm (bare accept) and weakened Withdraw/Reclaim arms at default and -O1. The guard cannot be
+    restored on the locked surface (no output/datum scans (gaps 6/8/12), no map-sum or membership reads (PAS-15(11)/(12))), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (Donate continuing-output ledger rebuild, Crowdfund.hs:182-242; Withdraw goal leg, :259-260; Reclaim donor gate, :281-283), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-163.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-163.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonCrowdfund;
 uses PlutusV3;
@@ -129,8 +138,10 @@ begin
     Spend.Datum as CrowdfundDatum;
   case ctx.Redeemer of
     constr 0:
+      require(DonateRebuildsContinuingOutputWithGrownLedger(ctx.TxInfo));
       accept;
     constr 1:
+      require(WithdrawAmountMeetsGoalFromLedgerSums(ctx.TxInfo, D.goal));
       require(SignedBy(ctx.TxInfo, D.recipient));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
       accept;
