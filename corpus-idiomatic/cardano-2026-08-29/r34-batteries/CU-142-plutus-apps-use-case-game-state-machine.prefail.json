@@ -1,0 +1,42 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-142-plutus-apps-use-case-game-state-machine.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0142",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "6590a871a0d97f5c0b635e89cc8d5c238a006e93",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "MintToken/Guess transition arms (GameStateMachine.hs transition :197-219); battery covers source-rejected inputs only (KRD-17(b)); PRE-GAP form battery",
+  "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as reject-all conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #7365637265742d313432)])])])]))",
+   "expect": "reject",
+   "name": "reject-wrong-guess",
+   "why": "source Guess rejects: the teaching tx carries no ClearString guess so checkGuess fails against the datum digest (:206-207); artifact rejects: 0b fail-closed body"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #7365637265742d313432)])])])]))",
+   "expect": "reject",
+   "name": "reject-mint-wrong-count",
+   "why": "source MintToken rejects: teaching mint is empty, not exactly 1 of the mph/guess token (:199); artifact rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #7365637265742d313432)])])])]))",
+   "expect": "reject",
+   "name": "reject-guess-no-payment",
+   "why": "source Guess rejects: the one-unit guess token is not paid to any recipient (:208); artifact rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (Map [((B #6775657373), (I 1))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #7365637265742d313432)])])])]))",
+   "expect": "accept",
+   "name": "accept-mint-token",
+   "why": "source MintToken accepts minting exactly 1 guess token under the forwarding minting policy (GameStateMachine.hs:197-199, forwardingMintingPolicyHash :250, token name 'guess' :251); teaching ctx models the exact-one mint, the policy-hash identity is a teaching stand-in (disclosed); artifact rejects: 0b fail-closed body"
+  }
+ ],
+ "unit": "CU-142-plutus-apps-use-case-game-state-machine"
+}

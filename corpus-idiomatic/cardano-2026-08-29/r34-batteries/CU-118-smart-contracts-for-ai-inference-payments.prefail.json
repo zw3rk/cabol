@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-118-smart-contracts-for-ai-inference-payments.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0118",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "4f9b77aea9e09d2dfcf7b9a5b9fbac7105ad82f1",
+  "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0",
+  "note": "UpdateSubscription/UnlockPayment/PauseResume dispatch (contract.py:8-40,178-179); update needs only owner sig; unlock needs model-owner sig + matured + unpaused; PRE-GAP form battery",
+  "path": "onchain/contract.py",
+  "repo": "https://github.com/unboundedmarket/Smart-Contracts-for-AI",
+  "sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #68686868686868686868686868686868686868686868686868686868), (I 5000), (I 86400), (I 1000000), (B #555354), (Constr 0 []), (I 0)])])])]))",
+   "expect": "accept",
+   "name": "accept-update-projection",
+   "why": "source UpdateSubscription accepts (projection): the owner signature is the whole check, no fence or value leg (contract.py:68-73); owner AA signs; redeemer UpdateSubscription assumed Constr 1 by union order; artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #68686868686868686868686868686868686868686868686868686868)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 9 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #68686868686868686868686868686868686868686868686868686868), (I 5000), (I 86400), (I 1000000), (B #555354), (Constr 0 []), (I 0)])])])]))",
+   "expect": "reject",
+   "name": "reject-unlock-unmatured",
+   "why": "source UnlockPayment rejects: validity start 1000 not strictly above next_payment_date 5000 (contract.py:91-92); artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 9000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #68686868686868686868686868686868686868686868686868686868)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 9 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #68686868686868686868686868686868686868686868686868686868), (I 5000), (I 86400), (I 1000000), (B #555354), (Constr 0 []), (I 0)])])])]))",
+   "expect": "reject",
+   "name": "reject-paused-unlock",
+   "why": "source UnlockPayment rejects: garbage redeemer matches no PaymentRedeemer arm (contract.py:178-179); artifact 0b rejects"
+  }
+ ],
+ "unit": "CU-118-smart-contracts-for-ai-inference-payments"
+}

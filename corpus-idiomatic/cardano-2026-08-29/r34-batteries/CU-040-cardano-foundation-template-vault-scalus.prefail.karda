@@ -1,0 +1,101 @@
+/ unit-id: CU-040-cardano-foundation-template-vault-scalus
+/ corpus-row: CC-0040
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: vault/fullstack/VaultValidator.scala
+/ source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-040-karda
+/ reviewer: queued
+
+/ Vault with delayed withdrawal and recovery key (Cardano Foundation
+/ Scalus template, validator VaultValidator, spending purpose only),
+/ translated onto the locked Karda surface. The spending datum (the
+/ source's State) carries the owner and recovery payment-key hashes,
+/ the Idle/Pending status, the vault lovelace amount, the wait time,
+/ and the finalization deadline. The source redeemer Action dispatches
+/ four state transitions: Deposit (anyone adds ada, state machine
+/ unchanged), InitiateWithdrawal (owner signs; the output datum turns
+/ Pending with the deadline set to the finite validity upper bound
+/ plus the wait time), FinalizeWithdrawal (after the deadline the
+/ whole vault is paid to the owner), Cancel (the recovery key, not
+/ the owner, returns a Pending vault to Idle).
+
+/ Mapping: the spendingValidator combinator owns the required-Just
+/ datum decode (the source's d.getOrFail(NoDatumExists)), checks the
+/ spent output reference (the source's ownRef), and passes no
+/ redeemer, so the Action dispatch is inexpressible on this surface
+/ (KRD-15-class gap). One body serves all four paths, and a
+/ redeemer-blind policy is sound only if it enforces every path's
+/ guards at once; the datum status guards already contradict
+/ (InitiateWithdrawal needs Idle while FinalizeWithdrawal and Cancel
+/ need Pending), so no nontrivial sound policy exists even before
+/ the inexpressible obligations are counted. Every path's core
+/ checks - continuation-output datum and value inspection, ada-only
+/ deposits, the upper-bound request time, owner payout accounting -
+/ need views this surface does not sanction (no output/value
+/ traversal, no finite upper-bound view). Accepting anything would
+/ authorize an unverified state transition for whichever Action the
+/ transaction actually carries, so the policy fails closed and never
+/ admits (KRD-17(b); the CU-017 karda posture).
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects. The two signature guards
+/ and the finalize time fence are individually spellable here, but
+/ enforcing any of them without the redeemer still admits
+/ source-rejected spends (a recovery-key-signed finalize that pays
+/ the owner nothing), so none is enforced.
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern: constructor
+/ tag 0 with fields owner, recoveryKey, status, amount, waitTime,
+/ finalizationDeadline in that order; owner and recoveryKey are
+/ 28-byte payment-key hashes (the source stores ByteStrings but uses
+/ each only as a PubKeyHash); waitTime and finalizationDeadline are
+/ POSIX-millisecond times; amount is an arbitrary-precision lovelace
+/ integer. The source's Status sum type (Idle = Constr 0, Pending =
+/ Constr 1, no fields) has no single-tag constrType spelling - the
+/ module owns that field's spelling; the gap is recorded.
+
+imports:`PlutusV3`VaultStateV1;
+
+/ Pure business logic receives checked TxInfo and State values.
+vaultLogic:{[tx;datum]
+  / Source obligations per Action redeemer (VaultValidator.scala):
+  / Deposit - no signature; exactly one continuation output at the
+  /   vault script address keeping owner, recovery key, wait time,
+  /   deadline AND status; ada only; output lovelace strictly above
+  /   the spent vault input; the spent input lovelace equals the
+  /   datum amount (entire vault spent); output datum amount equals
+  /   its lovelace.
+  / InitiateWithdrawal - status Idle; owner signs; exactly one
+  /   continuation output at the vault address keeping owner and
+  /   recovery key with lovelace conserved; request time is the
+  /   finite validity UPPER bound; output datum Pending with
+  /   deadline equal to request time plus wait time.
+  / FinalizeWithdrawal - status Pending; whole validity range
+  /   strictly after the datum deadline (spellable here only as a
+  /   strict > over the effective finite lower-bound view); entire
+  /   vault spent; nothing sent back to the vault credential; the
+  /   outputs to the owner credential total at least datum amount.
+  / Cancel - status Pending; RECOVERY key signs; exactly one
+  /   continuation output keeping owner, amount and wait time,
+  /   holding exactly the datum amount in lovelace, with datum Idle.
+  / Redeemer dispatch, continuation-output datum reads, value and
+  / credential traversal, and the upper-bound view are all outside
+  / the sanctioned surface, and the status guards contradict across
+  / paths - so no transaction can be admitted soundly. Fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VaultStateV1.State;
+  vaultLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

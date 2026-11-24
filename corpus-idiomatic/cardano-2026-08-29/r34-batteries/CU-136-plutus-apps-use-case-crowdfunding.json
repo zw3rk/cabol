@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0136",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "645299e42c01d239d8fb8b4e4039056d78117576",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "converted form refuses instead of shipping the redeemer-blind Refund guards (Collect-labeled fail-open, Crowdfunding.hs:147-160)",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"
+ },
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .CollectArmOwnerAndWindowAuthorize.",
+ "rows": [],
+ "unit": "CU-136-plutus-apps-use-case-crowdfunding"
+}

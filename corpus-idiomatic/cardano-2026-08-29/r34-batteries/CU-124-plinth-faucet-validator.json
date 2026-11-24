@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0124",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "9d069a119bfafbcc3220e3dac7cb269e83872afa",
+  "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe",
+  "note": "converted form refuses instead of shipping the guard-free path",
+  "path": "src/FaucetValidator.hs",
+  "repo": "lley154/cardano-plinth-examples",
+  "sha256": "1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229"
+ },
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .FaucetPaysWithdrawalAmount.",
+ "rows": [],
+ "unit": "CU-124-plinth-faucet-validator"
+}

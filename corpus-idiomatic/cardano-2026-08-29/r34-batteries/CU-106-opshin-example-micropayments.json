@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0106",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "note": "spend Micropayments/TearDown (micropayments.py:85-176); TearDown lets either party close once each party's outputs pay at least its datum balance (karda header); TearDown redeemer is Constr 1 no fields (CU-106 cabol :38); datum in source order (karda header); converted form refuses instead of shipping the reject-all channel",
+  "path": "examples/smart_contracts/micropayments.py",
+  "repo": "OpShin/opshin",
+  "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"
+ },
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `ChannelTearDownPayouts.",
+ "rows": [],
+ "unit": "CU-106-opshin-example-micropayments"
+}

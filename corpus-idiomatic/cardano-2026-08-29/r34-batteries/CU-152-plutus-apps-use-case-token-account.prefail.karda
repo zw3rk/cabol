@@ -1,0 +1,123 @@
+/ unit-id: CU-152-plutus-apps-use-case-token-account
+/ corpus-row: CC-0152
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+/ source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-152-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use case TokenAccount: "an account that can be unlocked
+/ with a token. Whoever owns the token can spend the outputs locked by
+/ the contract" (:13-16). The module's only on-chain subject is the
+/ spending validator validate :: Account -> () -> () -> ScriptContext
+/ -> Bool (:127-129), deployed per account through the parameterized
+/ typedValidator (mkTypedValidatorParam, :131-137); address and
+/ validatorHash (:138-142) derive the deployment site from the
+/ instance. Both the datum and the redeemer are () (ValidatorTypes,
+/ :76-79) and validate ignores both. The validator's one helper is
+/ accountToken (:123-125): assetClassValue currency 1, a single-
+/ asset Value holding exactly one token of the account's asset
+/ class (pinned IntersectMBO/plutus c3077e3665ff,
+/ plutus-ledger-api/src/PlutusLedgerApi/V1/Value.hs:410-411) --
+/ Account is a newtype over AssetClass (accountOwner ::
+/ AssetClass, :69), itself a (CurrencySymbol, TokenName) pair
+/ (pinned IntersectMBO/plutus c3077e3665ff,
+/ plutus-ledger-api/src/PlutusLedgerApi/V1/Value.hs:207).
+
+/ The gate, validate (:129): valueSpent (scriptContextTxInfo ptx)
+/   `Value.geq` accountToken account. In the pinned Value module geq
+/   is checkBinRel (>=) (Value.hs:485-500): asset-wise, left quantity
+/   >= right quantity with missing entries as zero, so against a
+/   one-token singleton the gate reads "the transaction's total spent
+/   value contains at least one token of the account's asset class".
+/   valueSpent is the fold of every resolved input's output value
+/   (pinned V1/Contexts.hs:267-269; the V2 Contexts the source uses
+/   re-exports it). The token is the capability: no signature, no
+/   deadline, no state.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ScriptContext decode, the
+/ required-Just datum handling, and the Boolean-to-Unit conversion;
+/ the untyped-wrapper plumbing (Scripts.mkUntypedValidator, :136) and
+/ the parameter's Data codec (makeLift / unstableMakeIsData, :230-231)
+/ are boundary machinery the combinator replaces. The locked policy
+/ receives only the checked TxInfo and the decoded datum. The source
+/ inspects no redeemer, and neither does the policy.
+
+/ Inexpressible core, recorded not silenced: valueSpent sums the
+/ values of every transaction input, and geq compares multi-asset
+/ Values. The surface's documented TxInfo views are the signatory
+/ list and the effective validity lower bound (KRD-06); input/value
+/ traversal views and value sums are attested only on the pre-lock
+/ route, not in the locked contract (KRD-15(5), KRD-15(6)), and no
+/ asset-class membership spelling exists. The source's single policy
+/ leg -- and therefore its whole policy -- has no spelling here.
+/ Posture (KRD-17(b)): fail closed. Fail-open would authorize
+/ spending any account's outputs without holding its token, which is
+/ exactly the state transition the validator exists to verify.
+/
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ The Account parameter travels as the single accountOwner field of
+/ the decoded spending datum instead of a script parameter (the
+/ CU-148 relocation). AccountDatumV1 (the locked module form,
+/ resolved from the installed module set like the fixture's
+/ VestingDatumV1) declares AccountDatum as constrType tag 0 with the
+/ single field accountOwner. The field's payload, the AssetClass pair
+/ of byte-string currency symbol and token name (:69, Value.hs), has
+/ no sanctioned type spelling (KRD-12, KRD-15(1): byte-string
+/ identity literals are an open decision; the CU-149 byte-string-pair
+/ disposition), so the module owns that structure; the gap is
+/ recorded. The relocated field is unread: the gate it would feed is
+/ the inexpressible one (the CU-149 unread-field precedent).
+/ Deviations recorded: a spend here requires a Just AccountDatum on
+/ the spent output where the source carried a () datum (locked at
+/ :149, mustPayToTheScriptWithDatumInTx ()); and the per-account
+/ distinct-script-address deployment of typedValidator account /
+/ address account (:131-142) does not survive -- the account instance
+/ is chosen per lock-up through the spent output's datum instead of
+/ at script creation (instance/trust-model change, KRD-19(3)).
+
+/ The rest of the module is off-chain Contract-monad client
+/ machinery: the pay/redeem/new-account endpoints and their loop
+/ (tokenAccountContract :106-121), the payTx/redeemTx constraint
+/ builders (:145-149, :170-190), pay/redeem/balance (:152-167,
+/ :193-203, :207-214), and newAccount (:217-228), which mints the one
+/ account token by delegating to the separate Currency contract's
+/ policy (Currency.mintContract, :226) -- a different module's
+/ minting policy, and minting is outside this surface's sanctioned
+/ purposes (KRD-15(2)). The locked surface expresses on-chain
+/ validators only, so that machinery has no representation here; the
+/ on-chain validator subset is translated faithfully.
+
+imports:`PlutusV3`AccountDatumV1;
+
+/ Pure business logic receives checked TxInfo and AccountDatum values.
+/ The source's one gate (validate, :129) needs whole-input value
+/ traversal and a multi-asset Value comparison -- both outside the
+/ sanctioned surface -- so the body admits nothing.
+tokenAccountLogic:{[tx;datum]
+  / valueSpent txInfo `Value.geq` accountToken account -- the total
+  /   input value must contain at least one token of the datum's
+  /   asset class. No sanctioned view spells either side; fail
+  /   closed (KRD-17(b)).
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  AccountDatumV1.AccountDatum;
+  tokenAccountLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

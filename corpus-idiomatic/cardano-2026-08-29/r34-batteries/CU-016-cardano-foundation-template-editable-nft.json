@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0016",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend/burn arms of EditableNftValidator (EditableNftValidator.scala); battery covers source-rejected inputs only, no accept path is modeled (KRD-17(b)); converted form refuses instead of shipping the reject-all path",
+  "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SpendPreservesTokenId.",
+ "rows": [],
+ "unit": "CU-016-cardano-foundation-template-editable-nft"
+}

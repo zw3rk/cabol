@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0138",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spend Redeem/Refund; both paths fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-138-plutus-apps-use-case-escrow.prefail.karda",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"
+ },
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .RefundReturnsContributorFunds.",
+ "rows": [],
+ "unit": "CU-138-plutus-apps-use-case-escrow"
+}

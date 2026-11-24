@@ -1,0 +1,182 @@
+/ unit-id: CU-149-plutus-apps-use-case-sealed-bid-auction
+/ corpus-row: CC-0149
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs
+/ source-sha256: db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-149-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case sealed-bid auction (Plutus.Contract.StateMachine),
+/ spending side. The file's only on-chain subject is the state machine
+/ spending validator - auctionTransition (:170-240), auctionStateMachine
+/ (:243-248), mkValidator and typedValidator (:250-261); the seller and
+/ bidder clients (startAuction :283-287, bid :289-293, reveal :295-298,
+/ payout :300-302, sellerContract :305-306, bidderContract :309-310)
+/ are off-chain Contract-monad host code, not policy - translated onto
+/ the locked Karda surface. The instance is parameterized by
+/ AuctionParams (:80-88): apOwner, the address that receives the
+/ proceeds (:82); apAsset, the auctioned value locked by the script
+/ output (:83); apEndTime, when bidding ends (:84); apPayoutTime, when
+/ revealing ends (:85). Unlike the CU-135 auction this machine carries
+/ no thread token (SM.mkStateMachine Nothing, :245). The spent datum is
+/ AuctionState (:117-124), a three-constructor sum Ongoing [SealedBid] /
+/ AwaitingPayout RevealedBid [SealedBid] / Finished; a SealedBid is the
+/ bid hash plus the bidder's address (:93-99), a RevealedBid the bid
+/ integer plus the bidder's address (:106-112); the redeemer is
+/ AuctionInput = PlaceBid SealedBid | RevealBid RevealedBid | Payout
+/ (:131-138). The initial state is Ongoing [] (:127-128).
+
+/ Bid hashing: packInteger (:146-150) packs the integer little-endian
+/ under a leading sign byte (1 negative, 0 otherwise) and hashInteger
+/ (:153-154) is sha2_256 over that packing - the on-chain spelling used
+/ by sealBid (:162). The off-chain bid endpoint instead seals through
+/ hashSecretInteger (:157-158), the Secret-preserving escape_sha2_256 of
+/ Plutus.Contract.Secrets (:292-293). The module's own note (:53-64)
+/ warns that unsalted integer hashes are brute-forceable in the bidding
+/ phase.
+
+/ Source transitions, auctionTransition (:170-240); every other state
+/ and input combination is disallowed (:240):
+/ PlaceBid bid, only while Ongoing and only when that bidder has not
+/   already bid (sealedBidBidder bid notElem the recorded bidders,
+/   :179); the validity range must lie entirely before apEndTime - 1
+/   (Interval.lessThan, :180); the machine value is unchanged and the
+/   sealed bid joins the datum list (:182-186).
+/ RevealBid bid from Ongoing, only when sealBid bid is among the sealed
+/   bids (:191); the validity range must lie inside [apEndTime,
+/   apPayoutTime] (Interval.interval, :192); the state becomes
+/   AwaitingPayout with the claimed seal removed (:196) and the revealed
+/   lovelace joins the machine value (:197).
+/ Payout from Ongoing - nobody revealed: the validity range must start
+/   at apPayoutTime (Interval.from, :203); the owner is paid the asset
+/   (:204); the state becomes Finished with an empty value (:205-209).
+/ RevealBid bid from AwaitingPayout, only when the revealed integer
+/   strictly exceeds the standing highest bid and sealBid bid is among
+/   the remaining sealed bids (:215-216); the validity range must lie
+/   entirely before 1 + apPayoutTime (:217); the standing highest
+/   bidder is refunded their bid (:219); the state becomes
+/   AwaitingPayout bid with the claim removed (:222) and the machine
+/   value drops the old highest bid, keeps every non-Ada asset, and
+/   locks the new bid (:223).
+/ Payout from AwaitingPayout: the validity range must start at
+/   apPayoutTime (:229); the owner is paid the highest bid (:230) and
+/   the highest bidder receives the asset (:231); Finished, empty value
+/   (:232-236). Finished is the machine's final state (:247-248).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the state machine's Data unwrapping and the
+/ untyped-wrapper plumbing (Scripts.mkUntypedValidator, :261;
+/ V2.mkTypedValidatorParam, :257) are boundary machinery the combinator
+/ replaces. The locked policy receives only the checked TxInfo and the
+/ decoded datum; no redeemer reaches it, so the PlaceBid/RevealBid/
+/ Payout dispatch and the redeemer-carried SealedBid and RevealedBid
+/ payloads have no carrier here (KRD-15(4), KRD-15(6); the CU-135/
+/ CU-138 precedent). One body serves all three inputs, and a
+/ redeemer-blind policy is sound only if it holds for every redeemer
+/ the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the PlaceBid fence
+/ contradicts every other path's fence outright - validity entirely
+/ before apEndTime - 1 (:180) cannot coexist with a range from
+/ apPayoutTime (:203, :229) or inside [apEndTime, apPayoutTime] (:192) -
+/ and each reveal fence meets a payout fence only at the single closed
+/ range resting exactly on apPayoutTime, so a redeemer-blind policy
+/ holding any one path's fence admits source-rejected spends of the
+/ others (a bid after close, an early or late reveal). The PlaceBid and
+/ RevealBid fences additionally need a finite UPPER-bound validity
+/ projection, and only the effective lower bound tx[`validity;`from] is
+/ a documented checked view (KRD-15(5), KRD-15(6)); the Payout fence
+/ would spell as an inclusive >= over that view (the Interval.from
+/ helper's own inclusive reading, KRD-16; the CU-135 Interval.from
+/ reading), but apPayoutTime is a validator parameter and the datum
+/ carries no time - no policy carrier; the interval helpers live in the
+/ external plutus-ledger-api dependency, not pinned in the corpus. The
+/ sealed-bid core - sha2_256 over the sign-prefixed little-endian
+/ packing (packInteger/hashInteger, :146-154), the reveal equality
+/ sealBid bid elem bids (:191, :216), and the one-bid-per-bidder guard
+/ (:179) - compares redeemer-carried integers, hashes and addresses
+/ against datum-carried list entries, and the hashing itself has no
+/ sanctioned locked spelling (the pre-lock route's sha256' is retired,
+/ KRD-15(5)): doubly out of reach. The lock-the-bid (:197),
+/ outbid-refund (:219), value-relock (:223) and payout legs (:204,
+/ :230-231) are output and value obligations (mustPayToAddress) -
+/ traversal this surface does not sanction (KRD-15(5)). The source
+/ requires no signature on any path - bidders and the owner are
+/ recorded payees only - so there is not even a spellable signer guard
+/ to hold redeemer-blind (unlike the CU-040 vault's signature legs).
+/ Posture (KRD-17(b)): fail closed.
+
+/ Net acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects.
+
+/ AuctionStateV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; named for the source's
+/ own datum type) declares AuctionState as constrType tag 0 with the
+/ single field sealedBids, mirroring the machine's initial state
+/ Ongoing [] (:127-128) whose payload is the sealed-bid list. The list
+/ element - a hash byte string paired with the bidder's full address
+/ (:93-99) - has no sanctioned type spelling, so the module owns that
+/ structure; the module likewise owns the source's three-way
+/ Ongoing/AwaitingPayout/Finished tag distinction (declaration order,
+/ :117-124), whose constructors carry three different payloads and have
+/ no single-tag constrType spelling, and the policy reads no datum
+/ field (the CU-135/CU-040 precedent). The gap is recorded.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ AuctionParams has no locked construct: apOwner is a full Address, an
+/ identity with no sanctioned constant-literal spelling (KRD-12,
+/ KRD-19); apAsset is a whole multi-asset Value; apEndTime and
+/ apPayoutTime's only consumers sit in the contradicting path fences.
+/ Relocating the times into the datum record would reshape the source's
+/ AuctionState, which carries no times, and move instance selection to
+/ output-datum configuration while buying no enforceable check (the
+/ CU-135/CU-006 disposition). The parameter record is a recorded gap -
+/ not relocated and not left an unresolved symbol.
+
+/ The source module also ships the secret-bid client machinery - the
+/ bid endpoint's SecretArgument extraction and escape_sha2_256 sealing
+/ (:66, :157-158, :289-293), the reveal and payout endpoints
+/ (:295-302), and the seller/bidder top-level contracts (:305-310).
+/ The locked surface expresses on-chain validators only, so that
+/ machinery has no representation here; the on-chain validator subset
+/ is translated faithfully.
+
+imports:`PlutusV3`AuctionStateV1;
+
+/ Pure business logic receives checked TxInfo and AuctionState values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+sealedBidAuctionLogic:{[tx;datum]
+  / PlaceBid - one bid per bidder, validity entirely before apEndTime
+  /   - 1, the sealed bid joins the list. RevealBid from Ongoing - the
+  /   hashed reveal matches a sealed bid, validity inside [apEndTime;
+  /   apPayoutTime], the bid locks into the machine value. RevealBid
+  /   from AwaitingPayout - strictly over the standing highest and
+  /   matching a remaining seal, validity before 1 + apPayoutTime, the
+  /   previous bidder refunded, the value relocked. Payout - validity
+  /   from apPayoutTime; from Ongoing the owner receives the asset,
+  /   from AwaitingPayout the owner the highest bid and the winner the
+  /   asset. Redeemer dispatch, redeemer-carried bids, hashes and
+  /   addresses, the parameter fences, the upper-bound views, hashing,
+  /   and output and value traversal are all outside the sanctioned
+  /   surface - fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  AuctionStateV1.AuctionState;
+  sealedBidAuctionLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
