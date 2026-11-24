@@ -3209,6 +3209,496 @@ let test_eval_txid_r30_verdicts _ =
          "  require[\"t\"; (+/ int[n]) >= 1];";
          "  1b" ])
 
+(* ------------------------------------------------------------------ *)
+(* Lane 90 r32 (ADDENDUM 12 (1)): the fixed-width ledger field gate.   *)
+(* A comparison or membership between a NON-txid fixed-width ledger   *)
+(* field and compile-time-known bytes of a different width can never  *)
+(* match and refuses located KARD-E2823: mint-policy rows (28),       *)
+(* signatory elements (28), declared PubKeyHash reads (28), and       *)
+(* bytes[`len] views of the own txid (32) and of declared keys (28).  *)
+(* Right-width, ledger-vs-ledger and unknown-width pairs keep         *)
+(* compiling; FAM-2 key slots keep their codes; paid-to filter keys   *)
+(* and single-needle list membership stay as the teaching pattern.    *)
+(* ------------------------------------------------------------------ *)
+
+(** An anyValidator program running one body line, plus the reduction
+    a Boolean vector leg needs. *)
+let w32_any_source line =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  " ^ line;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let w32_vec_source cmp =
+  w32_any_source
+    ("n: ctx`tx[`mint;`policy] = " ^ cmp ^ ";\n  require[\"t\"; (+/ int[n]) >= 1];")
+
+let w32_vec_left_source cmp =
+  w32_any_source
+    ("n: " ^ cmp ^ " = ctx`tx[`mint;`policy];\n  require[\"t\"; (+/ int[n]) >= 1];")
+
+let w32_mint_bound_source lit =
+  w32_any_source
+    ("s: \"" ^ lit ^ "\";\n  n: ctx`tx[`mint;`policy] = s;\n  require[\"t\"; (+/ int[n]) >= 1];")
+
+let w32_mint_helper_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "h:{[x]";
+      "  x";
+      " };";
+      "p:{[ctx]";
+      "  n: ctx`tx[`mint;`policy] = h[\"" ^ lit ^ "\"];";
+      "  require[\"t\"; (+/ int[n]) >= 1];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let w32_mint_arm_source lit =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  Go: Constr 0 [];";
+      "  on[ctx`redeemer;";
+      "     Go: [n: ctx`tx[`mint;`policy] = \"" ^ lit ^ "\";";
+      "          require[\"t\"; (+/ int[n]) >= 1];];";
+      "     other: reject \"x\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let w32_sig_source needle =
+  w32_any_source
+    ("c: " ^ needle ^ ";\n  ok: c in ctx`tx`signatories;\n  require[\"t\"; ok];")
+
+let w32_sig_arm_source =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  Go: Constr 0 [];";
+      "  on[ctx`redeemer;";
+      "     Go: [c: bytes[`concat(\"ab\";\"cd\")];";
+      "          ok: c in ctx`tx`signatories;";
+      "          require[\"t\"; ok];];";
+      "     other: reject \"x\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** A rewarding program with a BeneficiaryDatumV1 credential comparing
+    one body line: the declared-key-hash gate. *)
+let w32_rewarding_source body =
+  String.concat "\n"
+    [ "/ reward claim policy: the stake key holder signs.";
+      "imports:`PlutusV3`BeneficiaryDatumV1;";
+      "claimReward:{[tx;cred]";
+      "  " ^ body;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.rewardingValidator[";
+      "  BeneficiaryDatumV1.BeneficiaryDatum;";
+      "  claimReward";
+      " ];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+(** A spending program reading the own TxOutRef id for len views. *)
+let w32_len_source body =
+  String.concat "\n"
+    [ "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  sp: Spending $ ctx`scriptInfo;";
+      "  o: field[sp`txOutRef; 0];";
+      "  " ^ body;
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_mint_policy_width _ =
+  let expect3 =
+    "a mint policy id is 28 bytes; this compile-time-known value is 3 \
+     bytes, so the check can never match"
+  in
+  (* Direct, <>, scalar-left, bound, helper and dispatch-arm routes. *)
+  assert_txid_refusal_at ~label:"diag-mintpol-short" ~line:3 ~expect:expect3
+    (w32_vec_source "\"abc\"");
+  assert_txid_refusal_at ~label:"diag-mintpol-ne" ~line:3 ~expect:expect3
+    (w32_any_source
+       "n: ctx`tx[`mint;`policy] <> \"abc\";\n  require[\"t\"; (+/ int[n]) >= 1];");
+  assert_txid_refusal_at ~label:"diag-mintpol-left" ~line:3 ~expect:expect3
+    (w32_vec_left_source "\"abc\"");
+  assert_txid_refusal_at ~label:"diag-mintpol-bound" ~line:4 ~expect:expect3
+    (w32_mint_bound_source "abc");
+  assert_txid_refusal_at ~label:"diag-mintpol-helper" ~line:6 ~expect:expect3
+    (w32_mint_helper_source "abc");
+  assert_txid_refusal_at ~label:"diag-mintpol-arm" ~line:5 ~expect:expect3
+    (w32_mint_arm_source "abc");
+  (* Every other wrong width refuses the same way: empty, slice, sha256,
+     27, 29, 32 and 64 bytes. *)
+  assert_txid_refusal_at ~label:"diag-mintpol-empty" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 0 \
+       bytes, so the check can never match"
+    (w32_vec_source "\"\"");
+  assert_txid_refusal_at ~label:"diag-mintpol-slice" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 3 \
+       bytes, so the check can never match"
+    (w32_vec_source "bytes[`slice(\"abcdef\";0;3)]");
+  assert_txid_refusal_at ~label:"diag-mintpol-sha" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 32 \
+       bytes, so the check can never match"
+    (w32_vec_source "sha256[\"abc\"]");
+  assert_txid_refusal_at ~label:"diag-mintpol-27" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 27 \
+       bytes, so the check can never match"
+    (w32_vec_source ("\"" ^ String.make 27 'a' ^ "\""));
+  assert_txid_refusal_at ~label:"diag-mintpol-29" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 29 \
+       bytes, so the check can never match"
+    (w32_vec_source ("\"" ^ String.make 29 'a' ^ "\""));
+  assert_txid_refusal_at ~label:"diag-mintpol-64" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 64 \
+       bytes, so the check can never match"
+    (w32_vec_source ("\"" ^ String.make 64 '1' ^ "\""));
+  (* -O1 refuses the same way on the direct and helper routes. *)
+  assert_txid_o1_refusal ~label:"diag-mintpol-short-o1" ~line:3 ~expect:expect3
+    (w32_vec_source "\"abc\"");
+  assert_txid_o1_refusal ~label:"diag-mintpol-helper-o1" ~line:6
+    ~expect:expect3 (w32_mint_helper_source "abc");
+  (* Right-width bytes keep compiling: a 28-byte literal, a 0x key, a
+     28-byte concat, and a ledger-vs-ledger pair (the own txid, whose
+     slot the txid gate owns — both sides are reads, so the width gate
+     passes through). *)
+  assert_check_positive_aux "mintpol-28-ok"
+    (w32_vec_source ("\"" ^ String.make 28 'a' ^ "\""));
+  assert_check_positive_aux "mintpol-key-ok"
+    (w32_vec_source ("0x" ^ String.make 56 'a'));
+  assert_check_positive_aux "mintpol-concat28-ok"
+    (w32_vec_source
+       ("bytes[`concat(\"" ^ String.make 14 'a' ^ "\";\"" ^ String.make 14 'b'
+      ^ "\")]"));
+  assert_check_positive_aux "mintpol-own-txid-ok"
+    (w32_any_source
+       "sp: Spending $ ctx`scriptInfo;\n  o: field[sp`txOutRef; 0];\n  n: ctx`tx[`mint;`policy] = o;\n  require[\"t\"; (+/ int[n]) >= 1];")
+
+let test_diag_signatory_needle_width _ =
+  let expect4 =
+    "a transaction signatory is 28 bytes; this compile-time-known value \
+     is 4 bytes, so the check can never match"
+  in
+  (* A scalar computed needle of the wrong width refuses: direct, bound,
+     helper and dispatch-arm routes, plus slice, sha256 and first-head
+     (the list-member route) spellings. *)
+  assert_txid_refusal_at ~label:"diag-signl-concat" ~line:4 ~expect:expect4
+    (w32_sig_source "bytes[`concat(\"ab\";\"cd\")]");
+  assert_txid_refusal_at ~label:"diag-signl-bound" ~line:4 ~expect:expect4
+    (w32_any_source
+       "b: bytes[`concat(\"ab\";\"cd\")];\n  ok: b in ctx`tx`signatories;\n  require[\"t\"; ok];");
+  assert_txid_refusal_at ~label:"diag-signl-helper" ~line:6 ~expect:expect4
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "h:{[x]";
+         "  x";
+         " };";
+         "p:{[ctx]";
+         "  ok: h[bytes[`concat(\"ab\";\"cd\")]] in ctx`tx`signatories;";
+         "  require[\"t\"; ok];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  assert_txid_refusal_at ~label:"diag-signl-arm" ~line:6 ~expect:expect4
+    w32_sig_arm_source;
+  assert_txid_refusal_at ~label:"diag-signl-slice" ~line:4
+    ~expect:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 3 bytes, so the check can never match"
+    (w32_sig_source "bytes[`slice(\"abcdef\";0;3)]");
+  assert_txid_refusal_at ~label:"diag-signl-sha" ~line:4
+    ~expect:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 32 bytes, so the check can never match"
+    (w32_sig_source "sha256[\"abc\"]");
+  assert_txid_refusal_at ~label:"diag-signl-first" ~line:4
+    ~expect:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 2 bytes, so the check can never match"
+    (w32_sig_source "first[[\"ab\"]]");
+  (* -O1 refuses the same way on the direct route. *)
+  assert_txid_o1_refusal ~label:"diag-signl-concat-o1" ~line:4 ~expect:expect4
+    (w32_sig_source "bytes[`concat(\"ab\";\"cd\")]");
+  (* Right-width, ledger and unknown needles keep compiling: a 0x key,
+     a 28-byte concat, a declared key (the purpose-reward pattern) and
+     a bound unknown. *)
+  assert_check_positive_aux "signl-key-ok"
+    (w32_any_source
+       ("ok: 0x" ^ String.make 56 'a' ^ " in ctx`tx`signatories;\n  require[\"t\"; ok];"));
+  assert_check_positive_aux "signl-concat28-ok"
+    (w32_sig_source
+       ("bytes[`concat(\"" ^ String.make 14 'a' ^ "\";\"" ^ String.make 14 'b'
+      ^ "\")]"));
+  assert_check_positive_aux "signl-declared-ok"
+    (w32_rewarding_source
+       "require[\"unauthorized\";cred`beneficiary in tx`signatories];")
+
+let test_diag_declared_key_width _ =
+  let expect4 =
+    "a declared key hash is 28 bytes; this compile-time-known value is 4 \
+     bytes, so the check can never match"
+  in
+  (* A declared PubKeyHash read against computed bytes of another width
+     refuses: direct, bound, helper and dispatch-arm routes, <>, sha256
+     and first-head spellings. *)
+  assert_txid_refusal_at ~label:"diag-pkh-concat" ~line:4 ~expect:expect4
+    (w32_rewarding_source "b: bytes[`concat(\"ab\";\"cd\")];\n  ok: cred`beneficiary = b;\n  require[\"t\"; ok];");
+  assert_txid_refusal_at ~label:"diag-pkh-direct" ~line:4 ~expect:expect4
+    (w32_rewarding_source
+       "ok: cred`beneficiary = bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; ok];");
+  assert_txid_refusal_at ~label:"diag-pkh-ne" ~line:4 ~expect:expect4
+    (w32_rewarding_source
+       "ok: cred`beneficiary <> bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; ok];");
+  assert_txid_refusal_at ~label:"diag-pkh-helper" ~line:7 ~expect:expect4
+    (String.concat "\n"
+       [ "/ reward claim policy.";
+         "imports:`PlutusV3`BeneficiaryDatumV1;";
+         "h:{[x]";
+         "  x";
+         " };";
+         "claimReward:{[tx;cred]";
+         "  ok: cred`beneficiary = h[bytes[`concat(\"ab\";\"cd\")]];";
+         "  require[\"t\"; ok];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.rewardingValidator[";
+         "  BeneficiaryDatumV1.BeneficiaryDatum;";
+         "  claimReward";
+         " ];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  assert_txid_refusal_at ~label:"diag-pkh-sha" ~line:4
+    ~expect:
+      "a declared key hash is 28 bytes; this compile-time-known value is \
+       32 bytes, so the check can never match"
+    (w32_rewarding_source
+       "ok: cred`beneficiary = sha256[\"abc\"];\n  require[\"t\"; ok];");
+  assert_txid_refusal_at ~label:"diag-pkh-first" ~line:4
+    ~expect:
+      "a declared key hash is 28 bytes; this compile-time-known value is \
+       2 bytes, so the check can never match"
+    (w32_rewarding_source
+       "ok: cred`beneficiary = first[[\"ab\"]];\n  require[\"t\"; ok];");
+  (* -O1 refuses the same way on the direct route. *)
+  assert_txid_o1_refusal ~label:"diag-pkh-direct-o1" ~line:4 ~expect:expect4
+    (w32_rewarding_source
+       "ok: cred`beneficiary = bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; ok];");
+  (* Right-width, ledger-vs-ledger and unknown pairs keep compiling: a
+     28-byte concat, a 0x key, the field against itself, and an unknown
+     (declared Bytes) field. *)
+  assert_check_positive_aux "pkh-concat28-ok"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`concat(\"" ^ String.make 14 'a'
+      ^ "\";\"" ^ String.make 14 'b' ^ "\")];\n  require[\"t\"; ok];"));
+  assert_check_positive_aux "pkh-key-ok"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = 0x" ^ String.make 56 'a' ^ ";\n  require[\"t\"; ok];"));
+  assert_check_positive_aux "pkh-ledger-ok"
+    (w32_rewarding_source
+       "b: cred`beneficiary;\n  ok: b = cred`beneficiary;\n  require[\"t\"; ok];")
+
+let test_diag_len_view_width _ =
+  let expect3 =
+    "the transaction id is 32 bytes; this compile-time-known length is 3, \
+     so the check can never match"
+  in
+  (* bytes[`len] of the own txid against a wrong bound refuses: direct,
+     arithmetic-bound, <>, bound, helper and dispatch-arm routes. *)
+  assert_txid_refusal_at ~label:"diag-len-short" ~line:5 ~expect:expect3
+    (w32_len_source "n: bytes[`len(o)] = 3;\n  require[\"t\"; n];");
+  assert_txid_refusal_at ~label:"diag-len-add" ~line:5 ~expect:expect3
+    (w32_len_source "n: bytes[`len(o)] = 1 + 2;\n  require[\"t\"; n];");
+  assert_txid_refusal_at ~label:"diag-len-ne" ~line:5 ~expect:expect3
+    (w32_len_source "n: bytes[`len(o)] <> 3;\n  require[\"t\"; n];");
+  assert_txid_refusal_at ~label:"diag-len-bound" ~line:6 ~expect:expect3
+    (w32_len_source "l: bytes[`len(o)];\n  n: l = 3;\n  require[\"t\"; n];");
+  assert_txid_refusal_at ~label:"diag-len-helper" ~line:7 ~expect:expect3
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "h:{[x]";
+         "  bytes[`len(x)]";
+         " };";
+         "p:{[ctx]";
+         "  sp: Spending $ ctx`scriptInfo;";
+         "  n: h[field[sp`txOutRef; 0]] = 3;";
+         "  require[\"t\"; n];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  assert_txid_refusal_at ~label:"diag-len-arm" ~line:7 ~expect:expect3
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  Go: Constr 0 [];";
+         "  sp: Spending $ ctx`scriptInfo;";
+         "  on[ctx`redeemer;";
+         "     Go: [o: field[sp`txOutRef; 0];";
+         "          n: bytes[`len(o)] = 3;";
+         "          require[\"t\"; n];];";
+         "     other: reject \"x\"];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  (* A declared key hash reads 28 through len too. *)
+  assert_txid_refusal_at ~label:"diag-len-pkh" ~line:5
+    ~expect:
+      "a declared key hash is 28 bytes; this compile-time-known length is \
+       3, so the check can never match"
+    (w32_rewarding_source
+       "b: cred`beneficiary;\n  n: bytes[`len(b)] = 3;\n  require[\"t\"; n];");
+  (* -O1 refuses the same way on the direct route. *)
+  assert_txid_o1_refusal ~label:"diag-len-short-o1" ~line:5 ~expect:expect3
+    (w32_len_source "n: bytes[`len(o)] = 3;\n  require[\"t\"; n];");
+  (* The width itself, a literal length, and a user-literal subject keep
+     compiling: len is only gated on ledger fields. *)
+  assert_check_positive_aux "len-32-ok"
+    (w32_len_source "n: bytes[`len(o)] = 32;\n  require[\"t\"; n];");
+  assert_check_positive_aux "len-pkh-28-ok"
+    (w32_rewarding_source
+       "b: cred`beneficiary;\n  n: bytes[`len(b)] = 28;\n  require[\"t\"; n];");
+  assert_check_positive_aux "len-literal-ok"
+    (w32_any_source "n: bytes[`len(\"abc\")] = 3;\n  require[\"t\"; n];");
+  assert_check_positive_aux "len-key-ok"
+    (w32_any_source
+       ("n: bytes[`len(0x" ^ String.make 56 'a' ^ ")] = 28;\n  require[\"t\"; n];"))
+
+let test_diag_token_name_cap _ =
+  (* Token names are already capped at 32 bytes at the mint-view
+     argument: a longer hex name refuses located KARD-E2827, a 64-hex
+     (32-byte) name compiles. *)
+  (match
+     compile_auto ~path:"token-cap-long.karda"
+       (w32_any_source
+          "n: ctx`tx[`mint;`asset(`script;\"aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa\")];\n  require[\"t\"; n >= 1];")
+   with
+   | Ok _ -> assert_failure "diag-token-cap-long: expected refusal, compiled cleanly"
+   | Error message ->
+       assert_bool
+         "diag-token-cap-long: expected code KARD-E2827 in: " message
+         (contains_sub ~sub:"KARD-E2827" message);
+       assert_bool
+         "diag-token-cap-long: expected located span at line 3 in: " message
+         (contains_sub ~sub:"line 3," message));
+  assert_check_positive_aux "token-cap-32-ok"
+    (w32_any_source
+       "n: ctx`tx[`mint;`asset(`script;\"aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899\")];\n  require[\"t\"; n >= 1];")
+
+let test_eval_w32_verdicts _ =
+  (* Right-width cells evaluate on live ledger bytes: a 28-byte policy
+     accepts exactly its own mint row, a 28-byte signatory needle
+     accepts exactly its own signer, a 28-byte concat accepts exactly
+     its own declared key, and len of the own txid reads the live id
+     (the teaching context spends ("in_tx", 0), so len is 5 there).
+     Both at default and -O1. *)
+  let policy28 = Bytes.of_string (String.make 28 'a') in
+  let other28 = Bytes.of_string (String.make 28 'b') in
+  let mint_of policy =
+    U.Map [(U.B policy, U.Map [(U.B Bytes.empty, i 1)])]
+  in
+  let mint_src =
+    w32_vec_source ("\"" ^ String.make 28 'a' ^ "\"")
+  in
+  let mint_arts = artifacts_of ~label:"w32-mint" (compile_auto ~path:"w32_mint.karda" mint_src) in
+  let mint_arts_o1 = compile_o1 ~label:"w32-mint" mint_src in
+  let mint_ctx policy =
+    spending_ctx ~datum:None ~tag_override:None ~signatories:[]
+      ~mint:(Some (mint_of policy)) ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"w32-mint-accept" mint_arts (mint_ctx policy28);
+  assert_accept ~label:"w32-mint-accept-O1" mint_arts_o1 (mint_ctx policy28);
+  assert_reject ~label:"w32-mint-reject" mint_arts (mint_ctx other28);
+  assert_reject ~label:"w32-mint-reject-O1" mint_arts_o1 (mint_ctx other28);
+  let sig_src =
+    w32_sig_source
+      ("bytes[`concat(\"" ^ String.make 14 'a' ^ "\";\"" ^ String.make 14 'a'
+     ^ "\")]")
+  in
+  let sig_arts = artifacts_of ~label:"w32-sig" (compile_auto ~path:"w32_sig.karda" sig_src) in
+  let sig_arts_o1 = compile_o1 ~label:"w32-sig" sig_src in
+  let sig_ctx key =
+    spending_ctx ~datum:None ~tag_override:None ~signatories:[ U.B key ]
+      ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"w32-sig-accept" sig_arts (sig_ctx policy28);
+  assert_accept ~label:"w32-sig-accept-O1" sig_arts_o1 (sig_ctx policy28);
+  assert_reject ~label:"w32-sig-reject" sig_arts (sig_ctx other28);
+  assert_reject ~label:"w32-sig-reject-O1" sig_arts_o1 (sig_ctx other28);
+  let pkh_datum key = constr 0 [ U.B key; i 2000 ] in
+  let pkh_ctx key =
+    spending_ctx ~datum:(Some (pkh_datum key)) ~tag_override:None
+      ~signatories:[] ~lower_closed:true (Finite 2000) ()
+  in
+  (* The declared key read evaluates under a spending hosting too — the
+     datum shape is the same Constr 0 [28 bytes; int]. *)
+  let pkh_src_spending =
+    String.concat "\n"
+      [ "imports:`PlutusV3`BeneficiaryDatumV1;";
+        "p:{[tx;datum]";
+        "  ok: datum`beneficiary = bytes[`concat(\"" ^ String.make 14 'a'
+        ^ "\";\"" ^ String.make 14 'a' ^ "\")];";
+        "  require[\"t\"; ok];";
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.spendingValidator[";
+        "  BeneficiaryDatumV1.BeneficiaryDatum;";
+        "  p";
+        " ];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  let pkh_sp_arts =
+    artifacts_of ~label:"w32-pkh-sp" (compile_auto ~path:"w32_pkh_sp.karda" pkh_src_spending)
+  in
+  let pkh_sp_arts_o1 = compile_o1 ~label:"w32-pkh-sp" pkh_src_spending in
+  assert_accept ~label:"w32-pkh-accept" pkh_sp_arts (pkh_ctx policy28);
+  assert_accept ~label:"w32-pkh-accept-O1" pkh_sp_arts_o1 (pkh_ctx policy28);
+  assert_reject ~label:"w32-pkh-reject" pkh_sp_arts (pkh_ctx other28);
+  assert_reject ~label:"w32-pkh-reject-O1" pkh_sp_arts_o1 (pkh_ctx other28);
+  let len_src =
+    w32_len_source "n: bytes[`len(o)] = 5;\n  require[\"t\"; n];"
+  in
+  let len_arts = artifacts_of ~label:"w32-len" (compile_auto ~path:"w32_len.karda" len_src) in
+  let len_arts_o1 = compile_o1 ~label:"w32-len" len_src in
+  let len_ctx =
+    spending_ctx ~datum:None ~tag_override:None ~signatories:[]
+      ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"w32-len-accept" len_arts len_ctx;
+  assert_accept ~label:"w32-len-accept-O1" len_arts_o1 len_ctx;
+  (* The teaching context spends ("in_tx", 0), so = 32 rejects there while
+     = 5 accepts: len reads the live id, not a constant. A wrong bound
+     never compiles (the refusal cells above), so there is no
+     compile-then-reject wrong-bound cell. *)
+  let len_src_32 =
+    w32_len_source "n: bytes[`len(o)] = 32;\n  require[\"t\"; n];"
+  in
+  let len_32_arts =
+    artifacts_of ~label:"w32-len-32" (compile_auto ~path:"w32_len_32.karda" len_src_32)
+  in
+  let len_32_arts_o1 = compile_o1 ~label:"w32-len-32" len_src_32 in
+  assert_reject ~label:"w32-len-reject" len_32_arts len_ctx;
+  assert_reject ~label:"w32-len-reject-O1" len_32_arts_o1 len_ctx
+
 let test_eval_txid_dollar_datum_verdicts _ =
   (* Lane 90 r27 (review r25 B3): the `$` cast over a datum or
      redeemer subject keeps the Just unwrap (BASE behaviour); only
@@ -5656,6 +6146,12 @@ let () =
              "txid-cast-own" >:: test_diag_txid_cast_own;
              "txid-strict-r27" >:: test_diag_txid_strict_r27;
              "txid-r30-semantic" >:: test_diag_txid_r30_semantic;
+             "mint-policy-width" >:: test_diag_mint_policy_width;
+             "signatory-needle-width" >:: test_diag_signatory_needle_width;
+             "declared-key-width" >:: test_diag_declared_key_width;
+             "len-view-width" >:: test_diag_len_view_width;
+             "token-name-cap" >:: test_diag_token_name_cap;
+             "w32-verdicts" >:: test_eval_w32_verdicts;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
