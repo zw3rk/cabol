@@ -131,23 +131,27 @@ authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must
 
 Every purpose PasCard claims has a tracked program below, compiled with
 the public CLI (no debug env vars) at default and `-O1`, applied with
-the pinned `pluc` to an authentic `ScriptContext` fixture built by the
-repo's existing `Cabol_kernel.Sc_fixture` builders (rendered to pluc's
-`(con data ...)` argument). Accept asserts `(con unit ())`; reject
-asserts evaluation failure (fail closed). PasCard supports all six V3
-purposes — no purpose refuses. Durable proof:
+the pinned `pluc` to a REAL Plutus V3 `ScriptContext` fixture (real
+`ScriptInfo` subject — real `TxCert` constructor, `ScriptCredential`
+staking subject, real `Voter` + `GovernanceActionId`, real
+`ProposalProcedure` — and the purpose's real `TxInfo` ledger entries,
+rendered to pluc's `(con data ...)` argument; lane 88 r29, the
+fixture-authenticity rule). Each program tests a REAL condition of the
+transaction for its purpose, not only the purpose tag. Accept asserts
+`(con unit ())`; reject asserts evaluation failure (fail closed).
+PasCard supports all six V3 purposes — no purpose refuses. Durable proof:
 `make test-pascard-purpose-evidence`
-(`test/pascard/test_purpose_evidence.ml`, 8 cells, also in
-`make test-pascard`).
+(`test/pascard/test_purpose_evidence.ml`, 16 cells incl. per-row
+always-accept/always-reject mutants, also in `make test-pascard`).
 
 | purpose | program | accept fixture | reject fixture + reason | default | -O1 |
 |---|---|---|---|---|---|
-| Spending | `shared_signer.pascard` | ben signer present | stranger signer (wrong signer) | ACCEPT 5890947/29263 | ACCEPT 31891748/128155 |
+| Spending | `shared_signer.pascard` | ben signer present | stranger signer (wrong signer) | ACCEPT 5913047/29294 | ACCEPT 32075511/128718 |
 | Minting | `purpose_minting.pascard` | one-shot mint of own policy | empty mint (missing mint); spending ctx (wrong purpose) | ACCEPT 7419049/30335 | ACCEPT 26549034/104262 |
-| Rewarding | `purpose_rewarding.pascard` | matching `RewardCredIs` credential | other credential (wrong credential); spending ctx (wrong purpose) | ACCEPT 3958523/17252 | ACCEPT 15791588/61904 |
-| Certifying | `purpose_certifying.pascard` | Certifying `ScriptInfo` | spending ctx (wrong purpose) | ACCEPT 3182679/15992 | ACCEPT 21624113/84954 |
-| Voting | `purpose_voting.pascard` | Voting `ScriptInfo` | spending ctx (wrong purpose) | ACCEPT 3017935/15060 | ACCEPT 19993317/78091 |
-| Proposing | `purpose_proposing.pascard` | Proposing `ScriptInfo` | spending ctx (wrong purpose) | ACCEPT 4662273/23282 | ACCEPT 30719885/121604 |
+| Rewarding | `purpose_rewarding.pascard` | `ScriptCredential` + 2000000 withdrawal (`RewardCredIs` + `WithdrawsAtLeast`) | other script credential; 1999999 withdrawal (below minimum); spending ctx (wrong purpose) | ACCEPT 10410974/44067 | ACCEPT 28601718/111370 |
+| Certifying | `purpose_certifying.pascard` | RegStaking `ScriptCredential` cert, kind + credential; RegStaking with Just 2000000 deposit | UnRegStaking cert (wrong kind); spending ctx (wrong purpose) | ACCEPT 8275365/22834 | ACCEPT 21176478/73687 |
+| Voting | `purpose_voting.pascard` | CommitteeVoter `ScriptCredential` voter, kind + credential | other script credential; DRepVoter (wrong kind); spending ctx (wrong purpose) | ACCEPT 8027295/22338 | ACCEPT 19190356/65560 |
+| Proposing | `purpose_proposing.pascard` | InfoAction procedure with 1000 deposit, action + deposit | 999 deposit (below minimum); spending ctx (wrong purpose) | ACCEPT 7547196/30597 | ACCEPT 29156310/113735 |
 | R1 (no purpose) | `always_accept.pascard` | spending ctx; minting ctx (accepts any argument) | n/a: accepts all (PASC-W001 warns once per compile) | ACCEPT 64100/500 | ACCEPT 64100/500 |
 
 (Costs are `cpu/mem` per `--costs-stdout`; fees are not a release gate
