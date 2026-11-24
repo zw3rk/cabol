@@ -230,8 +230,18 @@
 (test
  (name test_ox_h11_prolog_nongoals)
  (modules test_ox_h11_prolog_nongoals)
- (libraries cabol.cardalog cabol.backend ounit2 unix str zarith yojson)
- (deps ../../src/cardalog/cardalog_main.exe)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix str zarith yojson)
+ (deps ../../src/cardalog/cardalog_main.exe
+   ../../examples/cardalog/bounded_auth.clog
+   ../../examples/cardalog/shared_signer.clog
+   ../../examples/cardalog/shared_signer_count.clog
+   ../../examples/cardalog/shared_paid_to.clog
+   ../../examples/cardalog/shared_valid_from.clog
+   ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog
+   ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
