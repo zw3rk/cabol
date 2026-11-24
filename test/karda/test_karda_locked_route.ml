@@ -3525,6 +3525,71 @@ let test_diag_signatory_needle_width _ =
     (w32_rewarding_source
        "require[\"unauthorized\";cred`beneficiary in tx`signatories];")
 
+let test_diag_key_slot_string_lists _ =
+  (* Lane 90 r33 (review r30 B3, FAM-2): key slots take only a 0x key, a
+     declared key, or a ledger read. A quoted string refuses as a scalar
+     needle (already), as every element of a list-left needle, and as a
+     paid_to filter key — even through a binding, and even when the
+     characters are hex. A 0x needle list and a datum-key paid_to key
+     keep compiling (probe-side pluc: the 0x rows accept with the key
+     and reject without). *)
+  let assert_o1_refusal ~label ~code ~line src =
+    match
+      (try
+         Ok
+           (Surface.compile_auto_with
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~path:(label ^ "-O1.karda") src)
+       with Invalid_argument message -> Error message)
+    with
+    | Ok _ -> assert_failure (label ^ ": expected -O1 refusal, compiled cleanly")
+    | Error message ->
+        assert_bool
+          (label ^ ": expected code " ^ code ^ " in: " ^ message)
+          (contains_sub ~sub:code message);
+        assert_bool
+          (label ^ ": expected located span at line " ^ string_of_int line
+           ^ " in: " ^ message)
+          (contains_sub ~sub:(Printf.sprintf "line %d," line) message)
+  in
+  assert_refusal_at ~label:"diag-keylist-ben" ~code:"KARD-E2825" ~line:3
+    (w32_any_source "ok: [\"ben\"] in ctx`tx`signatories;\n  require[\"t\"; ok];");
+  assert_refusal_at ~label:"diag-keylist-multi" ~code:"KARD-E2825" ~line:3
+    (w32_any_source
+       "ok: [\"ben\";\"bob\"] in ctx`tx`signatories;\n  require[\"t\"; ok];");
+  assert_refusal_at ~label:"diag-keylist-bound" ~code:"KARD-E2825" ~line:4
+    (w32_any_source
+       "a: [\"ben\"];\n  ok: a in ctx`tx`signatories;\n  require[\"t\"; ok];");
+  assert_refusal_at ~label:"diag-keylist-hex56str" ~code:"KARD-E2825" ~line:3
+    (w32_any_source
+       ("ok: [\"" ^ String.make 56 'a' ^ "\"] in ctx`tx`signatories;\n  require[\"t\"; ok];"));
+  assert_refusal_at ~label:"diag-paidto-ben" ~code:"KARD-E2827" ~line:3
+    (w32_any_source
+       "paid: ctx`tx[`outputs;`paid_to(\"ben\")];\n  ok: paid >= 40;\n  require[\"t\"; ok];");
+  assert_refusal_at ~label:"diag-paidto-hex56str" ~code:"KARD-E2827" ~line:3
+    (w32_any_source
+       ("paid: ctx`tx[`outputs;`paid_to(\"" ^ String.make 56 'a'
+      ^ "\")];\n  ok: paid >= 40;\n  require[\"t\"; ok];"));
+  (* -O1 refuses the same way on the list and paid_to routes. *)
+  assert_o1_refusal ~label:"diag-keylist-ben-o1" ~code:"KARD-E2825" ~line:3
+    (w32_any_source "ok: [\"ben\"] in ctx`tx`signatories;\n  require[\"t\"; ok];");
+  assert_o1_refusal ~label:"diag-paidto-ben-o1" ~code:"KARD-E2827" ~line:3
+    (w32_any_source
+       "paid: ctx`tx[`outputs;`paid_to(\"ben\")];\n  ok: paid >= 40;\n  require[\"t\"; ok];");
+  (* A 0x needle list, a 0x paid_to key and a datum paid_to key keep
+     compiling. *)
+  assert_check_positive_aux "keylist-0x-ok"
+    (w32_any_source
+       ("ok: [0x" ^ String.make 56 'a'
+      ^ "] in ctx`tx`signatories;\n  require[\"t\"; ok];"));
+  assert_check_positive_aux "paidto-0x-ok"
+    (w32_any_source
+       ("paid: ctx`tx[`outputs;`paid_to(0x" ^ String.make 56 'a'
+      ^ ")];\n  ok: paid >= 40;\n  require[\"t\"; ok];"));
+  assert_check_positive_aux "paidto-datum-ok"
+    (w32_rewarding_source
+       "paid: tx[`outputs;`paid_to(cred`beneficiary)];\n  ok: paid >= 0;\n  require[\"t\"; ok];")
+
 let test_diag_declared_key_width _ =
   let expect4 =
     "a declared key hash is 28 bytes; this compile-time-known value is 4 \
@@ -6216,6 +6281,7 @@ let () =
              "txid-r30-semantic" >:: test_diag_txid_r30_semantic;
              "mint-policy-width" >:: test_diag_mint_policy_width;
              "signatory-needle-width" >:: test_diag_signatory_needle_width;
+             "key-slot-string-lists" >:: test_diag_key_slot_string_lists;
              "declared-key-width" >:: test_diag_declared_key_width;
              "len-view-width" >:: test_diag_len_view_width;
              "token-name-cap" >:: test_diag_token_name_cap;

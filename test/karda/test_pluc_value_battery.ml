@@ -273,23 +273,33 @@ let test_shared_valid_from =
 let minting_script_info =
   data_constr P.ScriptInfo.minting_tag [ data_b (unhex (String.make 56 'a')) ]
 
+(** Lane 90 r33 (review r30 B3, FAM-2): the paid_to filter spells the
+    28-byte ben key (the 0x070a...f3 literal in the source); the funded
+    outputs carry that key hash, so the accept row funds the key and the
+    reject rows starve it. *)
+let ben_key = unhex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
 let test_shared_paid_to =
   check ~label:"shared_paid_to"
     (read_file (port_path "examples/karda/shared_paid_to.karda"))
     [ ( "paid 50 accepts",
         ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+          ~outputs:[ other10; (ben_key, 50) ] (),
         `Accept );
       ( "paid 5 rejects",
         ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 5) ] (),
+          ~outputs:[ other10; (ben_key, 5) ] (),
+        `Reject );
+      ( "unfunded key rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
+          ~outputs:[ other10; ("other", 50) ] (),
         `Reject );
       (* B2 (lane 90 r4): the Spending $ purpose gate — a Minting context
          rejects even when funded, as on the retired `purpose: spending`
          envelope. *)
       ( "minting purpose rejects when funded",
         ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ]
+          ~outputs:[ other10; (ben_key, 50) ]
           ~script_info:minting_script_info (),
         `Reject ) ]
 
@@ -448,31 +458,31 @@ let test_fc05_claim =
     (read_file
        (port_path
           "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda"))
-    (* FC05-claim pins the "ben"/"cust" teaching literals: the program
-       hardcodes those literals (lenient Bytes walks, no datum read),
-       so KRD-10 28-byte elements are not required here — unlike the
-       port below, which reads the datum beneficiary through a scalar
-       PubKeyHash walk. *)
+    (* Lane 90 r33 (review r30 B3, FAM-2): FC05-claim pins the ben KEY
+       (the 0x070a...f3 literal in the program): the signer list and the
+       paid outputs carry the 28-byte key hash, unlike the port below,
+       which reads the datum beneficiary through a scalar PubKeyHash
+       walk. *)
     [ ( "beneficiary paid accepts",
-        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+        ctx ~datum:fc05_datum ~signatories:[ ben_key ] ~lower:2000
+          ~outputs:[ other10; (ben_key, 50) ] (),
         `Accept );
       (* Lane 97: equal amounts both count — 20 + 20 = 40 accepts. *)
       ( "equal beneficiary payments accept",
-        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 20); ("ben", 20) ] (),
+        ctx ~datum:fc05_datum ~signatories:[ ben_key ] ~lower:2000
+          ~outputs:[ other10; (ben_key, 20); (ben_key, 20) ] (),
         `Accept );
       ( "underpayment rejects",
-        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 5) ] (),
+        ctx ~datum:fc05_datum ~signatories:[ ben_key ] ~lower:2000
+          ~outputs:[ other10; (ben_key, 5) ] (),
         `Reject );
       ( "custodian cannot claim",
         ctx ~datum:fc05_datum ~signatories:[ "cust" ] ~lower:2000
-          ~outputs:[ other10; ("ben", 50) ] (),
+          ~outputs:[ other10; (ben_key, 50) ] (),
         `Reject );
       ( "early validity rejects",
-        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:500
-          ~outputs:[ other10; ("ben", 50) ] (),
+        ctx ~datum:fc05_datum ~signatories:[ ben_key ] ~lower:500
+          ~outputs:[ other10; (ben_key, 50) ] (),
         `Reject ) ]
 
 let fc05_port_src =

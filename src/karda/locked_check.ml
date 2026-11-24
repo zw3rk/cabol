@@ -701,10 +701,11 @@ let rec judge_txid_side ~env ~(prefix : checked_stmt list ref) ~span
     subfields are covered above; anything else has unknown width and
     keeps comparing. Token names are already capped at 32 bytes at the
     mint-view argument (even-length hex up to 64 characters,
-    [KARD-E2827]), so no gate is needed there. Paid-to filter keys and
-    single-needle list membership ([paid_to("ben")],
-    [["ben"]] in signatories) are program-supplied filter values, not
-    comparisons, and stay as the documented teaching pattern. *)
+    [KARD-E2827]), so no gate is needed there. Lane 90 r33 (review r30
+    B3): paid-to filter keys and list-left needles against key lists
+    are key slots too — a quoted string there ([paid_to("ben")],
+    [["ben"]] in signatories) is a dead check and refuses with the
+    FAM-2 key-slot code, exactly like the scalar slot. *)
 
 (** The known fixed width of a ledger field read: the field name for
     the diagnostic and its width in bytes. Runs on the normalised form
@@ -1239,18 +1240,29 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         refuse code_lib span
           "the PlutusV3 library declares no outputs paid-to view: the \
            tx[`outputs;`paid_to(KEY)] view is unavailable";
-      (* The filter key is a bytewise value, not a key slot: a 0x literal,
-         a declared PubKeyHash field, a name bound to one, unchecked bytes,
-         or a quoted string — mirroring the older route's `credentials =
-         KEY` bytewise equality (the shared examples filter on "ben"). *)
+      (* Lane 90 r33 (review r30 B3, FAM-2): the paid-to filter key is
+         a key slot — a 0x literal (0x followed by 56 hex characters, 28
+         bytes), a declared PubKeyHash field or param, a name bound to
+         one, or a value read from the ledger (declared plain bytes and
+         computed byte values still filter bytewise, as before). A quoted
+         string is bytes, never a key: it can never match a payment
+         credential and refuses located (ADDENDUM 12 (1)). *)
       let (ke, kty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl key in
       (match kty with
-       | TPubKeyHash | TUnknown | TBytes | TString -> (LPaidTo ke, TInt)
+       | TPubKeyHash | TUnknown | TBytes -> (LPaidTo ke, TInt)
+       | TString ->
+           refuse code_tx_view span
+             "the paid-to view filters on a payment key hash (KRD-10): \
+              the key here is a quoted string, not a key. A key is a 0x \
+              literal (0x followed by 56 hex characters, 28 bytes), a \
+              declared PubKeyHash field (as in datum`beneficiary), a name \
+              bound to one, or a value read from the ledger — a quoted \
+              string is bytes, never a key (FAM-2)"
        | _ ->
            refuse code_tx_view span
-             "the paid-to view's key is a bytewise filter value (a 0x \
-              literal, a declared key field, or quoted bytes); this key \
-              is not a byte value"))
+             "the paid-to view's key is a payment key hash (a 0x literal, \
+              a declared key field, or a ledger read); this key is not a \
+              byte value"))
   | EList (elems, span) -> (
       (* Extension D: every element checks as data; the elements share one
          contract — all payment-key literals or names (BEHash28) or all
@@ -1375,11 +1387,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
       (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
          list) never tests a quoted string — even when its characters are
          hex, and even through a binding. Computed or declared plain bytes
-         still test bytewise, as before. *)
+         still test bytewise, as before. Lane 90 r33 (review r30 B3): the
+         same rule covers list-left needles — every element of a needle
+         list against a key list is a key slot too. *)
       let key_slot_refusal () =
         let needle =
           match left with
           | EStr _ -> "a quoted string"
+          | EList _ -> "a quoted string in this list"
           | EName (n, _) -> Printf.sprintf "the value bound to `%s`" n
           | _ -> "this value"
         in
@@ -1411,9 +1426,14 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          signatory list is a 28-byte slot — compile-time-known bytes of
          another width can never match a signatory and refuse located
          KARD-E2823. Quoted-string needles keep the FAM-2 key-slot code
-         (they never reach here), list needles (single-needle teaching
-         fragments) keep comparing, and right-width, ledger and unknown
-         needles pass through untouched. *)
+         (they never reach here). Lane 90 r33 (review r30 B3): a
+         list-left needle against a payment-key list is a key slot too —
+         a needle list of fully compile-time-known bytes holds no key
+         (a 0x key list checks BEHash28, never here) and no ledger read,
+         so it is a dead check and refuses located; lists holding a
+         name, a computation or a ledger read keep comparing, and
+         right-width, ledger and unknown needles pass through
+         untouched. *)
       (match lty with
        | TPubKeyHash | TUnknown | TBytes -> (
            match norm_txid ~env ~prefix [] re with
@@ -1423,6 +1443,21 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                    refuse_width_mismatch ~span "a transaction signatory" 28
                      m
                | _ -> ())
+           | _ -> ())
+       | _ -> ());
+      (* Lane 90 r33 (review r30 B3): the list-left key-slot rule. A
+         BEPlain needle list that resolves to fully known bytes against
+         a BEHash28 (payment-key) haystack is a dead check — every
+         element is a quoted-string byte value, never a key — and
+         refuses with the FAM-2 key-slot code. *)
+      (match lty with
+       | TBytesList _ when elem = BEHash28 -> (
+           match resolve_origin ~env ~prefix [] le with
+           | LBytesList (elems, BEPlain)
+             when List.for_all
+                    (function LBytes _ -> true | _ -> false)
+                    elems ->
+               key_slot_refusal ()
            | _ -> ())
        | _ -> ());
       (match lty with
