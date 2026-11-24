@@ -390,6 +390,11 @@ let fc06_refund_legacy_artifact () =
   artifacts_of (M.compile_located ~path:"karda-fc06-refund-legacy.karda"
                   fc06_refund_legacy_base)
 
+(* Lane 90 r33 (review r30 B3, FAM-2): the seller slot takes the 0x
+   seller key (0x9191...91, was: the teaching label "seller"). *)
+let seller_key = String.make 28 '\x91'
+let buyer_key = String.make 28 '\xee'
+
 let fc06_legacy_context ~deadline ~signatories ~validity_lower =
   Fixture.to_script_context_data ~signatories ~validity_lower ~output_addrs:[]
     (Fixture.Spending
@@ -408,20 +413,20 @@ let test_refund_legacy_after_datum_deadline _ =
   (let arts = fc06_refund_legacy_artifact () in
    (* The seller, after the deadline the datum carries. *)
    accepts arts
-     (fc06_legacy_context ~deadline:1000 ~signatories:[ "seller" ]
+     (fc06_legacy_context ~deadline:1000 ~signatories:[ seller_key ]
         ~validity_lower:2000);
    (* Too early: the same datum, an earlier transaction. *)
    rejects arts
-     (fc06_legacy_context ~deadline:1000 ~signatories:[ "seller" ]
+     (fc06_legacy_context ~deadline:1000 ~signatories:[ seller_key ]
         ~validity_lower:999);
    (* The deadline is read from the datum, so raising it makes the same
       transaction too early and a later one acceptable — one artifact, every
       agreement, which a baked deadline could not do. *)
    rejects arts
-     (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
+     (fc06_legacy_context ~deadline:5000 ~signatories:[ seller_key ]
         ~validity_lower:2000);
    accepts arts
-     (fc06_legacy_context ~deadline:5000 ~signatories:[ "seller" ]
+     (fc06_legacy_context ~deadline:5000 ~signatories:[ seller_key ]
         ~validity_lower:5000)
   );
   assert_retired ~label:"fc06-refund-legacy-deadline"
@@ -436,10 +441,10 @@ let test_refund_legacy_is_the_sellers _ =
      in both states; the retirement diagnostic is additional when ON. *)
   (let arts = fc06_refund_legacy_artifact () in
    rejects arts
-     (fc06_legacy_context ~deadline:1000 ~signatories:[ "buyer" ]
+     (fc06_legacy_context ~deadline:1000 ~signatories:[ buyer_key ]
         ~validity_lower:2000);
    rejects arts
-     (Fixture.to_script_context_data ~signatories:[ "seller" ]
+     (Fixture.to_script_context_data ~signatories:[ seller_key ]
         ~validity_lower:2000
         (Fixture.Minting
            { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
