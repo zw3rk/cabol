@@ -182,15 +182,12 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): both arms are value-proven vacuous: the compiled form rejects every source-shaped input, including correctly licensed and priced swaps and batched order applications the source accepts (r27 battery CU-128.prefail accept rows mismatch), because the whole per-branch policy - value algebra, the fee-adjusted constant-product bound, datum continuity, the license fences and the order fold (OnChain.hs:229-390) - is inexpressible. The honest guards above spell those source checks (ApplyPool first, DirectSwap second, in source arm order), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-128.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-128.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program MuesliswapPoolContracts;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Spend: PlutusV3.SpendingScript;
@@ -200,10 +197,10 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(BatcherOrdersConserveValueAndMintLiquidityDelta(ctx.TxInfo));
       accept;
     constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(FeeAdjustedConstantProductBoundHoldsWithLicensedSwapper(ctx.TxInfo));
       accept;
   end;
 end.

@@ -26,6 +26,7 @@
   values verified against units.jsonl (coverage controller_fix).
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-118: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-118.json verifies 7/7 rows at default and -O1 (2 accepts + 5 rejects). Disclosure: PARTIAL subset: UpdateSubscription arm + dispatch only; UnlockPayment/PauseResumeSubscription arms fail-closed (nothing accepted there); datum ABI narrowed (payment_token/is_paused dropped, pause_start_time shifted); see unit header + LIMITATIONS.md pascard section
 
 ## adabasic
 

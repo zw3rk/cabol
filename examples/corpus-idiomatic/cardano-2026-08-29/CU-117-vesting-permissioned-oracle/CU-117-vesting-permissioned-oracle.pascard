@@ -72,6 +72,7 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the Claim arm is value-proven fail-open on source-shaped scenarios (r27 battery CU-117.prefail: a beneficiary-signed, deadline-passed, fee-paid claim with no oracle reference input satisfying info > limit is accepted here while the source rejects it - the reference-input scan (contract.py:82-91) cannot be spelled on the locked surface). The honest guard above spells that source check, but the operand is inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. The Refund arm is exact and unchanged; the file refuses on the Claim guard. Battery refs: r27 battery CU-CU-117.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-117.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program VestingPermissionedOracle;
 uses PlutusV3;
@@ -102,6 +103,7 @@ begin
       require(SignedBy(ctx.TxInfo, D.beneficiary));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.fee_address, D.fee));
+      require(OracleReferenceInputExceedsLimit(ctx.TxInfo, D.limit));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.source));

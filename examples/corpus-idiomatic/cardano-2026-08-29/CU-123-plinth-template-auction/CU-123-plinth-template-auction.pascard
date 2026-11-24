@@ -39,6 +39,7 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the NewBid arm is value-proven fail-open (r27 battery CU-123.prefail: a bare NewBid is accepted here while the source demands a higher bid, a valid bid time, a refund of the previous highest bid and a correct continuing output (AuctionValidator.hs:113-184)), and the Payout arm is fail-open on overpayment (source demands exact seller equality :195). The honest guards above spell those source checks, but the operands (continuing-output datum/value scan, exact asset leg) are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-123.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-123.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program PlinthTemplateAuction;
 uses PlutusV3;
@@ -64,10 +65,12 @@ begin
     Spend.Datum as AuctionDatum;
   case ctx.Redeemer of
     constr 0:
+      require(NewBidExceedsHighestBidAndRebuildsContinuingOutput(ctx.TxInfo, D.highest_bid));
       accept;
     constr 1:
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
+      require(SellerPaidExactlyHighestBidAndWinnerReceivesAsset(ctx.TxInfo, D.seller));
       accept;
   end;
 end.

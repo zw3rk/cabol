@@ -21,6 +21,12 @@ Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601 at t
 
 
 ## pascard
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Fail-open (bare accept admits token-less, no-return and datum-changing drips the source rejects); located refusal, no artifact ships
+- Honest guard SpentInputCarriesAccessToken: inputHasAccessToken (FaucetValidator.hs:122-126) - no value-symbol enumeration (PAS-15(6)/(12))
+- Honest guard SenderReceivesAccessTokenAndFaucetTokens: outputHasAccessToken (:131-132) + outputHasFaucetToken (:134-135) - token-quantity floors, no per-token lookup (PAS-15(12))
+- Honest guard RemainingTokensReturnToContinuingOutputWithSameDatum: exactly-one continuing output (:137-146), remaining-tokens equality (:154-157), datum preserved (:159-175) - no output-enumeration or datum-inspection forms (PAS-15(6)/(8)/(11))
+- Battery refs: CU-124.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-124.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Whole source policy below the expressive subset: artifact is a bare accept, documented fail-open (PAS-19(c)); net acceptance relation unconditionally strictly weaker than the source; posture review-set.
 - inputHasAccessToken (FaucetValidator.hs:122-126) dropped: no value-symbol enumeration/membership form (PAS-15(6)/(12)); AuthoritySpent refused (would pin a concrete policy-and-index input the source never pins, CU-104/CU-113 precedent).

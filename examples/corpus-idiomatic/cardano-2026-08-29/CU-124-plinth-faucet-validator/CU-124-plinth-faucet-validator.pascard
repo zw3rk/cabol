@@ -100,6 +100,7 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-124-plinth-faucet-validator
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the bare accept is value-proven fail-open (r27 battery CU-124.prefail: token-less, no-return and datum-changing drips are accepted here while the source rejects them - every source condition lives in the spent value, the continuing output and its datum (FaucetValidator.hs:122-175), none of which the locked surface can express). The honest guards above spell those source checks, but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-124.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-124.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program PlinthFaucetValidator;
 uses PlutusV3;
@@ -113,5 +114,8 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(SpentInputCarriesAccessToken(ctx.TxInfo));
+  require(SenderReceivesAccessTokenAndFaucetTokens(ctx.TxInfo));
+  require(RemainingTokensReturnToContinuingOutputWithSameDatum(ctx.TxInfo));
   accept
 end.

@@ -26,6 +26,7 @@
   values verified against units.jsonl (coverage controller_fix).
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-127: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-127.json verifies 7/7 rows at default and -O1 (2 accepts + 5 rejects). Disclosure: PARTIAL subset: CancelOrder arm + dispatch only; FullMatch arm fail-closed (no matches accepted); datum ABI narrowed to the consumed creator field (buy currency/token/amount dropped); see unit header + LIMITATIONS.md pascard section
 
 ## adabasic
 

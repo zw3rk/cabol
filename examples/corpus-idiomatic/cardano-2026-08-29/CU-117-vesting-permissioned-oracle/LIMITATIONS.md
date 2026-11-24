@@ -55,6 +55,11 @@ Lane uncertainties for the reviewer: The INCLUSIVE make_from/contains reading re
 Lane uncertainties for the reviewer: Syntax route not run: the lane ask forbids running parsers/compilers (controller verifies). Per the style guide's verification note the base-commit route rejects locked forms anyway, so A6 accepted-pending-route applies with re-verification at the integration gate. Module name VestingDatumV1 is per-unit-resolved ('resolved from the installed module set'); this unit's six-field shape needs controller reconciliation against sibling vesting units using the same module name (CU-112 two-field fixture shape, CU-204 three-field). Lane id w1-cc-0117-karda per KRD-19(2); header date is the ask-pinned 2026-09-22. Source `validator` compiles for spending purpose in opshin; purpose recorded as spending.
 
 ## pascard
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Fail-open (Claim accepts beneficiary-signed/deadline-passed/fee-paid claims with no oracle reference input satisfying info > limit); located refusal, no artifact ships
+- Claim honest guard OracleReferenceInputExceedsLimit: reference-input scan for SomeOutputDatum PublishParams with info > datum.limit (contract.py:82-91) - no reference-input access, no loops, no Option/datum handling (PAS-15(6)/(8))
+- Refund arm exact and unchanged (SignedBy(source)); the file refuses on the Claim guard
+- Battery refs: CU-117.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-117.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Oracle leg (contract.py:82-91) dropped: no reference-input/other-input access, no loops (PAS-15(6)), no Option/SomeOutputDatum (PAS-15(8)); PublishParams (25-36) undeclared.
 - Net acceptance relation: strictly weaker than source on Claim (accepts deadline-passed, fee-paid claims with no oracle datum info > limit); Refund arm exactly the source relation; unknown redeemer rejects as source (PAS-19 record).

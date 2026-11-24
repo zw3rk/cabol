@@ -25,6 +25,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License recorded exactly as given ('unknown'); the row's user-ruling promotion and empty corpus license record are disclosed here per the ask's caveat. Reviewer token stays 'queued' — senior review pending, never self-accepted. The V3 rewarding payload IS the credential (Constr 0|1 [28-byte hash]) — V2->V3 translation: StakingCredential wrapper removed by the ledger; the source's StakingPtr assert has no V3 counterpart. The credential's wire tag is unpinned in-repo (plutus_v3.ml pins ScriptInfo tags only), so the artifact pins neither arm and derives the hash (field 0, one unwrap) arm-agnostically (CU-083 no-fabrication rule). Census lookup of ADA under zero-length keys was pinned from probe implementations (value_of_asset_lookup / lovelace path in transform.ml:3240-3271), not by executing anything. No parse/compile was run — the work order forbids builds; locked forms are expected to be rejected by today's pre-lock route (A6 accepted-pending-route; controller verifies).
 
 ## pascard
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Fail-open (guard-free Withdraw/ContractInteraction/Nothing arms accept withdraw-less, NFT-less and wrong-arm spends the source rejects); located refusal, no artifact ships
+- Withdraw honest guard WithdrawalInvokedForOwnStakingCredential: check_withdrawal_invoked (uada.py:155, own staking credential in tx withdrawals) - no withdrawal/credential accessor (PAS-15(10)); unique-NFT leg (uada.py:159-162) dies with it
+- ContractInteraction honest guard NoContractInteractionPathAtSpendingPurpose: source asserts False at spending (uada.py:214-215); no reject statement on the surface
+- Nothing honest guard NoNothingDatumPathAtSpendingPurpose: source asserts False at spending (uada.py:214-215); no reject statement on the surface
+- Battery refs: CU-115.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-115.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Single-purpose artifact: the tri-purpose source (minting/spending/rewarding dispatch, uada.py:138-215) renders only the spending leg; the minting leg (spellable purpose, sole policy = withdrawal invocation :142) is the disclosed dropped alternative - net acceptance relation weaker
 - PAS-15(13): no `purpose rewarding` clause on this surface - the rewarding leg holding the circulating-supply invariant and treasury fees (:163-213) is unspellable and dropped

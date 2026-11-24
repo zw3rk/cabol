@@ -143,6 +143,20 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch F1): the UpgradeProtocol arm is
+    value-proven fail-open on source-shaped scenarios (r27 battery
+    CU-114.prefail: a forged flattened datum naming the attacker's key,
+    attacker-signed, is accepted here while the source rejects it - the
+    source pins upgrade_approval through the linear state thread and the
+    whole-datum equalities, which the surface cannot spell). The honest
+    guard above spells that source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-114.prefail (gap proof vs the current form,
+    runner reports CLAIM-NOT-VERIFIED) and CU-114.json (refusal, rows [],
+    runner reports CLAIM-VERIFIED).
 *)
 program SteakProtocol;
 uses PlutusV3;
@@ -188,6 +202,7 @@ begin
       accept;
     constr 6:
       require(SignedBy(ctx.TxInfo, D.upgrade_approval));
+      require(UpgradeApprovalPinnedByLinearStateThread(ctx.TxInfo, D.upgrade_approval));
       accept;
   end;
 end.

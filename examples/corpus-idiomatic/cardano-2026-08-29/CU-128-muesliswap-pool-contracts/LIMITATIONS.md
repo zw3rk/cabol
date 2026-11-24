@@ -22,6 +22,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License recorded as GPL-3.0 exactly as the controller's row gives it (W7 user-ruling promotion; I did not independently verify the repo's license file — disclosure per the ask's caveat). The ADA-corner limitation rests on the probes treating empty policy+name as lovelace (transform.ml:2662-2666); if the route normalizes V2 ('','lovelace') datums that corner is void. The CU-213 citation in my banner is second-hand (taken from CU-110's accepted banner), not verified in-tree. No parse/compile was run — the ask forbids it; locked forms are expected to be route-rejected (A6). The ApplyPool arm-level fail-closed posture is my CBL-28(b) judgment call (without the walk, leg 7's mint==declared-delta tie lets the batcher mint arbitrary LP); a reviewer could instead prefer rendering its expressible legs before rejection — the banner records the full leg inventory either way.
 
 ## pascard
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Vacuous (fail-closed nobody rejects every source-shaped input, including licensed/priced swaps and batched applications the source accepts); located refusal, no artifact ships
+- ApplyPool honest guard BatcherOrdersConserveValueAndMintLiquidityDelta: output classification, batcher signature/license, NFT/factory quantities, LP mint delta, datum equalities, order fold (OnChain.hs:313-390) - loops, value lookups, arithmetic all below the surface
+- DirectSwap honest guard FeeAdjustedConstantProductBoundHoldsWithLicensedSwapper: pool value, NFT/factory/LP quantities, no-mint, fee-adjusted constant-product bound, datum continuity, license fence, batcher isolation (OnChain.hs:229-238)
+- Battery refs: CU-128.prefail.json (vacuous-reject proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-128.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Whole DirectSwap policy inexpressible: value-length classification assertPoolValue (OnChainUtils.hs:29-43) needs Value algebra (PAS-15(12))
 - Pool-NFT identity, factory-coin quantity 1, LP-unchanged checks: asset-class value lookups (PAS-15(12)); NFT/factory/license symbols are compile-time params left unconsumed (PAS-21(3))

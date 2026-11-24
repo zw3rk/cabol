@@ -106,6 +106,7 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the Withdraw arm is value-proven fail-open on source-shaped scenarios (r27 battery CU-115.prefail: spends with no withdrawal invocation and no unique NFT in the named input are accepted here while the source rejects them - the withdrawal-map and value lookups the source demands (uada.py:155, :159-162) cannot be spelled on the locked surface; the ContractInteraction and Nothing arms bare-accept at spending where the source asserts False (uada.py:214-215)). The honest guards above spell those source checks, but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-115.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-115.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program TeddySwapUada;
 uses PlutusV3;
@@ -120,10 +121,13 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(WithdrawalInvokedForOwnStakingCredential(ctx.TxInfo));
       accept;
     constr 1:
+      require(NoContractInteractionPathAtSpendingPurpose(ctx.TxInfo));
       accept;
     constr 2:
+      require(NoNothingDatumPathAtSpendingPurpose(ctx.TxInfo));
       accept;
   end;
 end.

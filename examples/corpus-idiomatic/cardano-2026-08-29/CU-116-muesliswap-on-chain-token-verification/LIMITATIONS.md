@@ -17,6 +17,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: The double CURRENT-POLICY-ID in one USING list (script-hash arg == policy arg, inherent to the source's self-referential pid) has no sibling precedent but matches the lowering (each operand lifted independently, transform.ml:3190-3225); not parser-verified (forbidden in this lane). count-signatures-in with literal present-flag 1 is grounded in transform_v3_helpers.ml:299-308 (PEq present 1, TError on absent). Registration.signer = Constr field 1 assumes opshin dataclass declaration order (token_trust.py:6-9), the same convention CU-113 relied on. Locked-surface forms are expected to be rejected by today's pre-lock route (A6 caveat); accepted-pending-route posture is the controller's call. I did not run the parser, build, or any compiler — controller verifies.
 
 ## pascard
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Vacuous (fail-closed nobody rejects every source-shaped input, including signer-signed revocations the source accepts); located refusal, no artifact ships
+- Output-loop honest guards TrustedTokensReturnToContractOrBurn + SuccessorDatumNamesConsentingSignerOrMinter: per-output trusted-token scan (:28-33), output-datum resolution (:37-43), successor-datum gate (:44-48) - no iteration, Value/dict lookups, or datum-resolution forms (PAS-15(6)/(8)/(12))
+- Oracle derived from SOURCE.md + LIMITATIONS.md quotes of the original (upstream repo gone: fetch 404 at pin and branches)
+- Battery refs: CU-116.prefail.json (vacuous-reject proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-116.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Minting leg dropped: one dual-purpose source validator (`opshin build any`, build_contracts.sh:7) whose Minting arm (token_trust.py:17-19) has no surface-expressible content and no declarable datum; rendered leg is spending (PAS-17 one purpose per file).
 - Purpose else-arm `assert False, 'Wrong purpose'` (:26-27) held structurally: non-spending invocations never reach a purpose-spending program.
