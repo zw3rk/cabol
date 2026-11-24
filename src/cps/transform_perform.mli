@@ -20,6 +20,30 @@ type transform_stmts_fn =
 val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 86 r26 (review r22 B4): sequence a shared-function body's
+   return continuation after every loop exit in every conditional
+   arm (loop-aware; [replace_terminal_unit]-identical on loop-free
+   bodies). *)
+val thread_shared_tail :
+  site:string -> Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 86 r26 (review r22 B4): kapp-aware loop-exit threading for
+   shared function bodies (rewrites exactly the unit-valued kernel
+   exits; loop-free and already-returning trees unchanged). *)
+val push_shared_tail :
+  site:string -> Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 86 r26 (review r22 B4): kernel-aware unit-escape check (sees
+   loop-kernel exits; a unit inside a sound wrap is protected). *)
+val shared_body_escapes_unit : Cps_ast.var -> Cps_ast.term -> bool
+(* Lane 86 r26 (review r22 B4): fail the compile with a located
+   internal error naming the paragraph when a shared function body
+   can escape with unit instead of applying its return
+   continuation. *)
+val assert_shared_body_returns :
+  para:string ->
+  khead:Cps_ast.var ->
+  Cabol_common.Ast.loc option ->
+  Cps_ast.term ->
+  unit
 (* Lane 44: [?exit_conts] lists the in-scope loop-exit join
    continuations (innermost first). An application of one of them (an
    EXIT PERFORM transfer) already runs the loop's exit code with the

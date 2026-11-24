@@ -2118,7 +2118,28 @@ let assert_no_halt_erase ?para term =
           | Some _ -> tail_applies_var x b
           | None -> false
         in
-        if may_halt e && not is_loop_binding then
+        (* Lane 86 r26 (review r22 B5b): binding a closure value
+           sequences nothing — a lambda or a recognized loop spine
+           (deferred closure, lane 42 r12) never halts at the binding
+           point; the halt its body may contain runs only when the
+           closure is invoked (the walk below still checks the body,
+           in tail position for lambdas). Without this a shared call
+           inside a pasted loop kernel — whose return continuation is
+           a lambda reaching the program rest — falsely trips the
+           guard. Plain variables stay checked (a surviving marker
+           must still fire here); non-spine [fix] applications run at
+           the binding point and stay checked. *)
+        let is_value_binding =
+          match strip_located_term e with
+          | TValue _ -> true
+          | TApp (f, _) -> (
+              match strip_located_term f with
+              | TValue (VBuiltin "lambda") -> true
+              | TValue (VBuiltin "fix") -> loop_self_of e <> None
+              | _ -> false)
+          | _ -> false
+        in
+        if may_halt e && not is_loop_binding && not is_value_binding then
           refuse_halt_erase ?para ~site:"final-guard" []
         else begin
           walk false e;
@@ -2861,6 +2882,329 @@ let thread_tail_kapp ~site ?(exit_conts = []) rest_term k =
     match append_after_loop_exits ~site ~exit_conts rest_term k with
     | Some t -> t
     | None -> Utils.CpsPatterns.sequence [ rest_term; k ]
+
+(** Test-only override for the r26 B4 mutation check: with
+    [CABOL_DEBUG_NO_SHARED_TAIL_THREAD=1] the shared-body tail
+    threading below is skipped, restoring the pre-r26 shape where a
+    loop exit in a conditional arm completes with unit. The
+    structural check ([assert_shared_body_returns]) then fires. Never
+    set in normal builds. *)
+let shared_tail_chunk_no = ref 0
+
+let shared_tail_thread_disabled () =
+  Sys.getenv_opt "CABOL_DEBUG_NO_SHARED_TAIL_THREAD" = Some "1"
+
+(* Lane 86 r26 (review r22 B4): the first r26 attempt threaded the
+   shared return continuation with the general loop appender, which
+   double-applies it on arms that already apply it (see s29). The
+   kapp-aware traversal below supersedes it. *)
+(** Lane 86 r26 (review r22 B4): structural net for shared function
+    bodies. No shared body may escape with a unit value: every
+    completion path must apply the return continuation (or halt, or
+    raise). A unit-escaping body would evaluate to [(con unit ())]
+    at every call site — a release-blocking wrong value — so fail
+    the compile with a located internal error naming the paragraph
+    instead of emitting it.
+
+    The check is kernel-aware ([has_terminal_unit] cannot see loop
+    exits: a loop application sits in argument position of the fix
+    spine). A unit inside a sound wrap — a loop application sequenced
+    before the return continuation, whose completion value is
+    discarded — is protected: it cannot become the body's value. *)
+let shared_body_escapes_unit khead t =
+  let completes t = completes_through khead t in
+  let is_spine_head f =
+    match strip_located_term f with
+    | TValue (VBuiltin "fix") -> true
+    | TValue (VBuiltin "lambda") -> true
+    | _ -> false
+  in
+  let rec go protected t =
+    match strip_located_term t with
+    | TValue VUnit -> not protected
+    | TLet (_x, e, body) ->
+        go protected body || go (protected || completes body) e
+    | TLetCont (_, _, c, a) -> go protected c || go protected a
+    | TIf (_, th, el) -> go protected th || go protected el
+    | TApp (f, args) when is_spine_head f ->
+        List.exists (go protected) args
+    | _ -> false
+  in
+  let rec path protected t =
+    let here =
+      match strip_located_term t with
+      | TValue VUnit -> "VUnit"
+      | TVar v -> "TVar(" ^ v ^ ")"
+      | TLet (x, _, _) -> "TLet(" ^ x ^ ")"
+      | TLetCont (k, _, _, _) -> "TLetCont(" ^ k ^ ")"
+      | TIf _ -> "TIf"
+      | TApp _ -> "TApp"
+      | TContApp (k, _) -> "TContApp(" ^ k ^ ")"
+      | TPrimApp _ -> "TPrimApp"
+      | THalt _ -> "THalt"
+      | TError _ -> "TError"
+      | TSelect _ -> "TSelect"
+      | _ -> "?"
+    in
+    match strip_located_term t with
+    | TValue VUnit -> if protected then [] else [ here ]
+    | TLet (_, e, body) -> (
+        match path protected body with
+        | [] -> (
+            let p' = protected || completes body in
+            match path p' e with [] -> [] | p -> here :: "e" :: p)
+        | p -> here :: "body" :: p)
+    | TLetCont (_, _, c, a) -> (
+        match path protected c with
+        | [] -> (
+            match path protected a with [] -> [] | p -> here :: "a" :: p)
+        | p -> here :: "c" :: p)
+    | TIf (_, th, el) -> (
+        match path protected th with
+        | [] -> (
+            match path protected el with [] -> [] | p -> here :: "el" :: p)
+        | p -> here :: "th" :: p)
+    | TApp (f, args) when is_spine_head f ->
+        List.fold_left
+          (fun acc a -> if acc = [] then path protected a else acc)
+          [] args
+    | _ -> []
+  in
+  (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+  | Some "1" ->
+      Printf.eprintf "SHARED-TAIL escape-path=%s\n%!"
+        (String.concat "/" (path false t))
+  | _ -> ());
+  go false t
+
+(** Lane 86 r26 (review r22 B4): kapp-aware loop-exit threading for
+    shared function bodies.
+
+    The historical [replace_terminal_unit] splice cannot see loop
+    exits (a loop application sits in argument position of the fix
+    spine), so a paragraph performed from two sites whose loop sits
+    in an IF/EVALUATE arm compiled to [(con unit ())] once the
+    paragraph was shared. This traversal rewrites exactly the
+    unit-valued loop-kernel exits to [k]: at a loop-application tail
+    whose kernel can complete with unit, the dataflow gate decides —
+    pushed into the exits when it selects them (state-precise: the
+    continuation's arguments resolve through the accumulator
+    shadowing), sequenced after the loop application when it does not
+    (sound: with no shared names, and on the veto path with
+    outer-denoting reads, the arguments resolve lexically to the
+    current bindings — unless the loop halts, in which case it is
+    left alone). Branches already completing through [k] (checked
+    take arms whose lowering already applied the return continuation),
+    halting branches, transfers and calls are never rewritten, so
+    loop-free bodies and paragraphs whose arms already return keep
+    byte-identical trees: the general loop appender is deliberately
+    not used here because its completion-point wrapping would apply
+    the return continuation twice on arms that already apply it. *)
+let push_shared_tail ~site k t =
+  let is_spine_head f =
+    match strip_located_term f with
+    | TValue (VBuiltin "fix") -> true
+    | TValue (VBuiltin "lambda") -> true
+    | _ -> false
+  in
+  (* [splice_kernel selfs] rewrites unit-valued kernel exits to [k];
+     [true] iff any exit was rewritten. Only completion positions are
+     rewritten: argument positions (primop/call operands, the bound
+     term of a value-position [TLet]) are left alone. *)
+  let rec splice_kernel selfs t =
+    match strip_located_term t with
+    | TLocated (loc, t) ->
+        let changed, t' = splice_kernel selfs t in
+        (changed, if changed then TLocated (loc, t') else t)
+    | TValue VUnit -> (true, k)
+    | TIf (c, th, el) ->
+        let thc, th' = splice_kernel selfs th in
+        let elc, el' = splice_kernel selfs el in
+        if thc || elc then
+          let t' = TIf (c, th', el') in
+          Utils.cbl84_carry_binder ~from:t ~to_:t';
+          (true, t')
+        else (false, t)
+    | TLet (x, e, body) -> (
+        let bc, body' = splice_kernel selfs body in
+        match loop_self_of e with
+        | Some s ->
+            let ec, e' = splice_kernel (s :: selfs) e in
+            if bc || ec then
+              let t' = TLet (x, e', body') in
+              Utils.cbl84_carry_binder ~from:t ~to_:t';
+              (true, t')
+            else (false, t)
+        | None ->
+            if bc then
+              let t' = TLet (x, e, body') in
+              Utils.cbl84_carry_binder ~from:t ~to_:t';
+              (true, t')
+            else (false, t))
+    | TLetCont (kc, ps, c, a) ->
+        let cc, c' = splice_kernel selfs c in
+        let ac, a' = splice_kernel selfs a in
+        if cc || ac then
+          let t' = TLetCont (kc, ps, c', a') in
+          Utils.cbl84_carry_binder ~from:t ~to_:t';
+          (true, t')
+        else (false, t)
+    | TApp (f, args) when is_spine_head f ->
+        let changed = ref false in
+        let args' =
+          List.map
+            (fun a ->
+              let c, a' = splice_kernel selfs a in
+              changed := !changed || c;
+              a')
+            args
+        in
+        if !changed then
+          let t' = TApp (f, args') in
+          Utils.cbl84_carry_binder ~from:t ~to_:t';
+          (true, t')
+        else (false, t)
+    | _ -> (false, t)
+  in
+  (* [kernel_has_unit selfs e]: [e] is a loop fix spine whose kernel
+     can complete with a unit value. Mirrors [splice_kernel]'s reach
+     (completion positions only). *)
+  let rec kernel_has_unit selfs t =
+    match strip_located_term t with
+    | TValue VUnit -> true
+    | TIf (_, th, el) ->
+        kernel_has_unit selfs th || kernel_has_unit selfs el
+    | TLet (_x, e, body) -> (
+        kernel_has_unit selfs body
+        ||
+        match loop_self_of e with
+        | Some s -> kernel_has_unit (s :: selfs) e
+        | None -> false)
+    | TLetCont (_, _, c, a) ->
+        kernel_has_unit selfs c || kernel_has_unit selfs a
+    | TApp (f, args) when is_spine_head f ->
+        List.exists (kernel_has_unit selfs) args
+    | _ -> false
+  in
+  (* Thread [k] through the loop-application tail
+     [TLet (x, e, body)]: splice it into unit-valued kernel exits when
+     the gate selects them; sequence it after the loop when the gate
+     does not (unless the loop halts — then leave it alone). *)
+  let decide_loop paste node x e body =
+    let has = kernel_has_unit [] e in
+    let gate = has && loop_push_needed ~site ~veto_scope:k ~paste e k in
+    let changed, e' = if gate then splice_kernel [] e else (false, e) in
+    (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+    | Some "1" when has ->
+        Printf.eprintf "SHARED-TAIL decide has=%b gate=%b changed=%b halts=%b\n%!"
+          has gate changed (branch_halts node)
+    | _ -> ());
+    if not has then node
+    else if gate then
+      if changed then
+        let t' = TLet (x, e', body) in
+        Utils.cbl84_carry_binder ~from:node ~to_:t';
+        t'
+      else node
+    else if branch_halts node then node
+    else TLet (fresh_var "ignore", node, k)
+  in
+  (* Main traversal over completion positions, tracking the value
+     binders dominating the descent for the gate's paste context. *)
+  let rec go paste t =
+    match strip_located_term t with
+    | TLocated (loc, t) -> TLocated (loc, go paste t)
+    | TIf (c, th, el) -> TIf (c, go paste th, go paste el)
+    | TLet (x, e, body) -> (
+        match loop_self_of e with
+        | Some _self when tail_applies_var x body ->
+            decide_loop paste (TLet (x, e, body)) x e body
+        | _ ->
+            let paste' = VarSet.add x paste in
+            TLet (x, e, go paste' body))
+    | TLetCont (kc, ps, c, a) ->
+        let paste' =
+          List.fold_left (fun s p -> VarSet.add p s) paste ps
+        in
+        TLetCont (kc, ps, go paste' c, go paste a)
+    | _ -> t
+  in
+  go VarSet.empty t
+
+let thread_shared_tail ~site body k =
+  (* Lane 86 r26: the already-returns check runs on the unreplaced
+     body — after [replace_terminal_unit] every replaced position
+     mentions the continuation trivially. *)
+  let already_returns =
+    match tail_cont_head k with
+    | Some v -> completes_through v body
+    | None -> false
+  in
+  let body1 = Utils.replace_terminal_unit body k in
+  (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+  | Some "1" ->
+      Printf.eprintf "SHARED-TAIL site=%s units=%b already=%b disabled=%b\n%!"
+        site (has_terminal_unit body1) already_returns
+        (shared_tail_thread_disabled ())
+  | _ -> ());
+  (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL_CHUNK" with
+  | Some dir ->
+      let n = !shared_tail_chunk_no in
+      incr shared_tail_chunk_no;
+      let oc =
+        open_out_bin (Filename.concat dir (Printf.sprintf "chunk_%03d.cps" n))
+      in
+      output_string oc (Cps_pp.term_to_string body1);
+      close_out oc
+  | None -> ());
+  if already_returns || shared_tail_thread_disabled () then body1
+  else (
+    let t = push_shared_tail ~site k body1 in
+    (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+    | Some "1" -> (
+        match tail_cont_head k with
+        | Some v ->
+            Printf.eprintf "SHARED-TAIL after-push escapes=%b\n%!"
+              (shared_body_escapes_unit v t)
+        | None -> ())
+    | _ -> ());
+    t)
+
+
+let assert_shared_body_returns ~para ~khead site body =
+  if shared_body_escapes_unit khead body then (
+    (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+    | Some "1" ->
+        let rec skel d t =
+          if d <= 0 then "…"
+          else
+            match strip_located_term t with
+            | TValue VUnit -> "VUnit"
+            | TVar v -> "TVar(" ^ v ^ ")"
+            | TLet (x, e, _b) -> "TLet(" ^ x ^ "," ^ skel (d - 1) e ^ ","
+            | TLetCont (k, _, c, a) ->
+                "TLetCont(" ^ k ^ "," ^ skel (d - 1) c ^ "," ^ skel (d - 1) a
+                ^ ")"
+            | TIf (_, th, el) ->
+                "TIf(" ^ skel (d - 1) th ^ "," ^ skel (d - 1) el ^ ")"
+            | TApp (f, _) -> "TApp(" ^ skel (d - 1) f ^ ",…)"
+            | TContApp (k, _) -> "TContApp(" ^ k ^ ")"
+            | TPrimApp _ -> "TPrimApp"
+            | THalt _ -> "THalt"
+            | TError _ -> "TError"
+            | TSelect _ -> "TSelect"
+            | _ -> "?"
+        in
+        Printf.eprintf "SHARED-TAIL escape para=%s skel=%s\n%!" para
+          (skel 4 body)
+    | _ -> ());
+    Error.raise_located site
+      (Printf.sprintf
+         "error: [CBL-86] internal error: shared function body for \
+          paragraph %s can escape with unit () instead of applying \
+          its return continuation; the loop-exit threading missed a \
+          completion point"
+         para))
 
 (** Extend a loop body with the recursive call by sequencing it after
     every completion point: plain terminals as before
@@ -10533,6 +10877,39 @@ type func_entry = {
   splice_body : term;
 }
 
+(** Physical subterm occurrence (lane 86 r26, review r22 B5b): true
+    iff [needle] itself occurs anywhere inside [hay] (pointer equality
+    at each node — resolution threads the hole/rest pointer through
+    calls and splices by reference, never deep-copying it, so a
+    threaded hole is physically present). Used by [res_tail]'s [TLet]
+    sibling rule below: resolving the bound value with the sibling
+    rest as its hole embeds that rest when a loop-kernel exit marker
+    becomes a call (or a hole-carrying splice) — the sibling must
+    then be dropped otherwise the rest runs twice. A hole-less
+    resolution (paste, hole-ignoring splice) leaves no physical
+    trace and the sibling is kept. *)
+let rec term_contains_phys needle hay =
+  needle == hay
+  ||
+  match hay with
+  | TLocated (_, inner) -> term_contains_phys needle inner
+  | TLet (_, e, b) ->
+      term_contains_phys needle e || term_contains_phys needle b
+  | TLetCont (_, _, c, a) ->
+      term_contains_phys needle c || term_contains_phys needle a
+  | TApp (f, args) ->
+      term_contains_phys needle f
+      || List.exists (term_contains_phys needle) args
+  | TContApp (_, args) | TPrimApp (_, args, _) ->
+      List.exists (term_contains_phys needle) args
+  | TIf (c, th, el) ->
+      term_contains_phys needle c
+      || term_contains_phys needle th
+      || term_contains_phys needle el
+  | TSelect (e, _) -> term_contains_phys needle e
+  | THalt t -> term_contains_phys needle t
+  | TValue _ | TVar _ | TError _ -> false
+
 (** Resolve markers targeting [funcs] to calls. Markers to pasted
     paragraphs must already be gone (Phase A); unknown markers are
     left alone (today's validator error). [seed] names the binders in
@@ -11738,6 +12115,23 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
             let call_site =
               match locs with loc :: _ -> Some loc | [] -> site
             in
+            (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+            | Some "1" -> (
+                match find name with
+                | Some f
+                  when not
+                         (params_suppliable bound f.spec
+                         && not (uses_var x body')) ->
+                    Printf.eprintf
+                      "SHARED-TAIL tlet-splice para=%s uses=%b missing=[%s]\n\
+                       %!"
+                      f.spec.pname (uses_var x body')
+                      (String.concat ","
+                         (List.filter
+                            (fun p -> not (suppliable bound p))
+                            f.spec.params))
+                | _ -> ())
+            | _ -> ());
             match find name with
             | Some f
               when (not (uses_var x body'))
@@ -11797,16 +12191,50 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                 r
             | None -> carry (TLet (x, res_nohole site bound e, body')))
         | None ->
-            if uses_var x body' then carry (TLet (x, res_nohole site bound e, body'))
+            if uses_var x body' then
+              match loop_self_of e with
+              | Some _self when tail_applies_var x body' ->
+                  (* Lane 86 r26 (review r22 B5b): a loop-start tail —
+                     the closure bound here is independent of the
+                     kernel exits (the tail application starts the
+                     loop; the exits run during it). Resolving the
+                     kernel hole-lessly strands exit markers as
+                     pasted splices with raw unit terminals, dropping
+                     the state the exits carry. Threading the node's
+                     hole into the kernel lets exit markers receive
+                     their rest (calls thread state through
+                     parameters; splices thread the hole). Non-loop
+                     closures keep the hole-less shape: their value
+                     may genuinely escape through [body']. *)
+                  carry (TLet (x, res_tail bound e hole site, body'))
+              | _ -> carry (TLet (x, res_nohole site bound e, body'))
             else if hole_used e then res_tail bound e (Some body') site
-            else carry (TLet (x, res_tail bound e (Some body') site, body')))
+            else
+              let e' = res_tail bound e (Some body') site in
+              if term_contains_phys body' e' then e'
+              else carry (TLet (x, e', body')))
     | TVar v -> (
         match marker_func v with
         | Some f -> (
             match hole with
             | Some h when params_suppliable bound f.spec ->
                 build_call ~ctx ?site f.spec h
-            | Some h ->
+            | Some h -> (
+                (match Sys.getenv_opt "CABOL_DEBUG_SHARED_TAIL" with
+                | Some "1" ->
+                    Printf.eprintf
+                      "SHARED-TAIL splice-fallback para=%s missing=[%s] \
+                       hole-istvar=%b\n\
+                       %!"
+                      f.spec.pname
+                      (String.concat ","
+                         (List.filter
+                            (fun p -> not (suppliable bound p))
+                            f.spec.params))
+                      (match strip_located_term h with
+                      | TVar _ -> true
+                      | _ -> false)
+                | _ -> ());
                 (* Lane 86 r23: a cycle member never pastes (its splice
                    body carries the cycle). Refuse located instead. *)
                 (match f.spec.stag with
@@ -11955,7 +12383,7 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                               "%s is read where no declaration or loop \
                                counter reaches it"
                               v )));
-                r
+                r)
             | None ->
                 (* Lane 86 r23: a cycle member never pastes (its splice
                    body carries the cycle). Refuse located instead. *)

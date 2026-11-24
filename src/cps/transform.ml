@@ -13149,11 +13149,27 @@ let transform_procedure ctx proc_div =
                 Transform_perform.substitute_paragraph_markers
                   resolved_pasted body
               in
-              let body = Utils.replace_terminal_unit body kapp in
-              Transform_perform.resolve_function_markers ~ctx:ctx_ext
-                ~funcs:(member_entries @ tab) ~top_hole:(Some kapp)
-                ~seed:(group.gtag :: spec.params @ [ spec.kname ])
-                ~scc_info:selection.scc_info body)
+              (* Lane 86 r26 (review r22 B4): thread the return
+                 continuation into every loop exit in every
+                 conditional arm. *)
+              let body =
+                Transform_perform.thread_shared_tail
+                  ~site:"shared-body-tail" body kapp
+              in
+              let resolved =
+                Transform_perform.resolve_function_markers ~ctx:ctx_ext
+                  ~funcs:(member_entries @ tab) ~top_hole:(Some kapp)
+                  ~seed:(group.gtag :: spec.params @ [ spec.kname ])
+                  ~scc_info:selection.scc_info body
+              in
+              let chunk_loc =
+                match chunk_stmts with
+                | s :: _ -> Some s.loc
+                | [] -> None
+              in
+              Transform_perform.assert_shared_body_returns
+                ~para:spec.pname ~khead:spec.kname chunk_loc resolved;
+              resolved)
             in
             (* Split one member's statements into sequential chunk
                bodies, each ending in [kapp] — the same splitter the
@@ -13226,6 +13242,12 @@ let transform_procedure ctx proc_div =
                           ?site:para_loc hspec acc)
                       helper_pairs kapp
                   in
+                  (* Lane 86 r26: the assembled chain ends in the
+                     return application by construction; refuse
+                     rather than emit a unit body. *)
+                  Transform_perform.assert_shared_body_returns
+                    ~para:spec.pname ~khead:spec.kname para_loc
+                      main_body;
                   (helper_pairs, main_body, para_loc)
             in
             let branches =
@@ -13430,13 +13452,28 @@ let transform_procedure ctx proc_div =
                     Transform_perform.substitute_paragraph_markers
                       resolved_pasted body
                   in
+                  (* Lane 86 r26 (review r22 B4): thread the return
+                     continuation into every loop exit in every
+                     conditional arm. *)
                   let body =
-                    Utils.replace_terminal_unit body kapp
+                    Transform_perform.thread_shared_tail
+                      ~site:"shared-body-tail" body kapp
                   in
-                  Transform_perform.resolve_function_markers ~ctx:ctx_ext
-                    ~funcs:(entry :: tab) ~top_hole:(Some kapp)
-                    ~seed:(spec.params @ [ spec.kname ])
-                    ~scc_info:selection.scc_info body)
+                  let resolved =
+                    Transform_perform.resolve_function_markers ~ctx:ctx_ext
+                      ~funcs:(entry :: tab) ~top_hole:(Some kapp)
+                      ~seed:(spec.params @ [ spec.kname ])
+                      ~scc_info:selection.scc_info body
+                  in
+                  let chunk_loc =
+                    match chunk_stmts with
+                    | s :: _ -> Some s.loc
+                    | [] -> None
+                  in
+                  Transform_perform.assert_shared_body_returns
+                    ~para:spec.pname ~khead:spec.kname chunk_loc
+                      resolved;
+                  resolved)
                 in
                 (* Split a statement list into chunk bodies of at most
                    [function_body_chunk_nodes] CPS nodes each. Every
@@ -13525,6 +13562,12 @@ let transform_procedure ctx proc_div =
                             ?site:para_loc hspec acc)
                         helper_pairs kapp
                     in
+                    (* Lane 86 r26: the assembled chain ends in the
+                       return application by construction; refuse
+                       rather than emit a unit body. *)
+                    Transform_perform.assert_shared_body_returns
+                      ~para:spec.pname ~khead:spec.kname para_loc
+                        main_body;
                     let main_lam =
                       Transform_perform.nest_lambdas
                         (spec.params @ [ spec.kname ])
