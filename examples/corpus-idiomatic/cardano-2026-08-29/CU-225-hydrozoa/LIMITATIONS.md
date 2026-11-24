@@ -23,6 +23,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime utxo's holder as the head multisig native-script address, taken from the off-chain fallback (RuleBasedRegimeUtxo.scala 18-19,79); the on-chain source locates the regime only by HRWT token, so the address pin is my deployment-constant reading of off-chain practice. 2) WS-HEAD-POLICY as a per-head deployment constant assumes Hydrozoa deploys one script set per head (the source discovers headMp from the box value at runtime); if cross-head sharing is intended this is an instance narrowing — disclosed in banner and limitations. 3) Commitment pinned X(48) (compressed G1, VoteState.scala 97-98) and headId X(32) (canonical token-name width) — fixed-width disclosures, fail-closed on divergence. 4) The CIP-67 beacon prefix 01349900 appears only in banner/comments; its enforcement legs are gapped, never approximated in code.
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Abstain arm (constr 3) honest guard AbstainSpendsSingleAwaitingVoteBox: the AwaitingVote(peer) box state (:604-610), the single-box input bound (:591-601), and the continuing-output bundle (:611-631); all unread on the surface.
+- Vote/Tally/Resolve arms (constr 0-2) fail closed on the nobody placeholder (disclosed liveness loss).
+- Battery refs: CU-225.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-225.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - voteStatus variant (AwaitingVote/Voted/Abstain) flattened to record fields - no variant datum form (PAS-15(3)); no guard distinguishes Reserved from Open boxes
 - Voted payload dropped: KZG commitment is a ByteString with no evidenced field type (PAS-15(10)); versionMinor Integer not lifted (no guard could read it)

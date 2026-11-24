@@ -18,6 +18,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parser/build not run (lane-forbidden); locked-surface forms are expected to hit the style-guide A6 pre-lock rejection — controller verifies (accepted-pending-route). CURRENT-POLICY-ID minting binding is taken from wave usage (CU-201:100-117, CU-203:102-104, CU-108:37-39) plus CU-084's transform.ml:4830 note, not re-derived here. INSPECT-over-MAP-OF is the CU-084-F4 sanctioned-but-unfixture-exercised class; its decode-side behavior for a tagged-LINKAGE child was flagged genuinely open there and remains so. Whether the checker requires the TIME-RANGE declaration for the tx-valid-to probe (CU-089 declares it; CU-203 leaves FILLER when the leg is absent) is unverified; I copied CU-089:113. The one-tick open-bound divergence rests on CU-089:25's probe-semantics note, not on execution. Phase 8 HTML was read through line 1001 of 1338 (normative fixture and all LD-C actions fully covered); the tail is implementation-plan/coverage sections.
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Mint honest guard MintEntryMatchesConfiguredName: the entry token-name match against the configured tokenName (:81-94); the configured name has no surface channel.
+- Deadline upper fence spelled as the strict EndsBefore fence against literal 1893456000000 (:90-92) - a value-proven fail-closed narrowing (r27 EndsBefore tick probe, CLAIM-VERIFIED).
+- The burn path rejects source-accepts (MintsExactlyOne pins quantity +1; disclosed liveness loss).
+- Battery refs: CU-227.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-227.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - tokenName equality leg dropped: no mint-entry access or byte-string comparison form (PAS-11, PAS-15(11)); TokenName not declarable (PAS-15(10))
 - mint-deadline leg dropped: no validity upper-bound view (only lower-bound StartsAtOrAfter/StartsAfter evidenced; no Ends* spelling in any pascard artifact, grep-verified 2026-09-27); 1893456000000 recorded in header only

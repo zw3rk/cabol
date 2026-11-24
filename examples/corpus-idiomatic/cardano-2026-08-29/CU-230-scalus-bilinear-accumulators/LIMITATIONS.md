@@ -20,6 +20,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parse/build verification is the controller's (ask forbids running parsers/compilers); the new spellings — BLS FUNCTION names, subscripted MOVE targets, USAGE INTEGER OCCURS DYNAMIC, BYTE-STRING OCCURS DYNAMIC — are compiler-attested (citations in banner flags 1-6) but unexercised here. The fold-from-first-term replacement for foldLeft(G2.zero) is value-identical only because setup !! 0 is accessed first in both gates; reviewers should confirm that ordering. All hashes cited in the banner were recomputed and matched this session (source, Poly.scala, List.scala, G2.scala). The net acceptance relation (CBL-28) is stated in the banner: neither weaker nor stronger on honest in-capacity carriers, weaker at the disclosed capacity bound and long counts.
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (bare accept vs abort/false-returning pairing gates); located refusal, no artifact ships
+- Honest guard AccumulatorPairingVerifiesMembership: the membership pairing equation e(acc, g2) == e(proof, getG2Commitment(setup, subset)) (:41-44) and the non-membership product equation (:68-74); the BLS12-381 builtins (millerLoop, mulMlResult, finalVerify) have no surface spelling.
+- Curve-element parameter types G1Element/G2Element (:36-40, :66-71) are inexpressible (PAS-15(10)); the (G2Element, G1Element) proof pair with projection (:73-74) needs tuples; setup !! 0 indexing (:41, :68) and the commitment fold need list-index/fold (PAS-15(7)).
+- Battery refs: CU-230.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-230.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - G1Element/G2Element curve-element parameter types (G1Accumulator.scala:36-40,66-71) inexpressible: PAS-15(10) — evidenced field types are PaymentKeyHash and Integer only.
 - BLS12-381 builtins bls12_381_millerLoop/finalVerify/mulMlResult (:42-44,:73-77) and Poly's bls12_381_G2_scalarMul/G2_add (Poly.scala:68,70) have no surface spelling — only evidenced crypto predicates are SignedBy and Context.Redeemer.Sha256 (PAS-08/PAS-13); grep over all prior-wave pascard artifacts finds bls/pairing/miller only in header prose (sole hit CU-087:53).

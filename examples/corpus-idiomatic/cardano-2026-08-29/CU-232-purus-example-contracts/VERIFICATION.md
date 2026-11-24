@@ -21,6 +21,7 @@
 - diagnostic: name: PurusExampleContracts | params: [Context] | body: [require; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-232-purus-example-contracts: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (FAITHFUL, ADDENDUM 13(3)): r27 battery CU-232.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects) on the pinned original (mlabs-haskell/purus:tests/purus/passing/CoreFn/Validator/Validator.purs). R27 CLAIM-VERIFIED FAITHFUL.
 
 ## adabasic
 

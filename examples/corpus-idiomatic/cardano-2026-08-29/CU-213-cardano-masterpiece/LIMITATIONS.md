@@ -23,6 +23,10 @@ Lane uncertainties for the reviewer: Wire tag numbering is pinned by the repo's 
 
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Init honest guard InitMintsEightySixUnitsToRootAndNursery: the exact 86-unit mint under the own policy, the locking genesis-UTxO spend pin, and the nursery/root output datums (masterpiece.pebble:103-161); mint shape and output datums are unread on the surface.
+- Battery refs: CU-213.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-213.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - commit/edit/hatch spending entries are untranslated: no artifact text accepts in their place, and every spending invocation of this script rejects structurally via the minting purpose clause (fail-closed for the three state-machine legs).
 - Param genesisUtxo: TxOutRef has no surface form on a minting endpoint (no datum to relocate to): rendered as the disclosed 64-zero-TxId / index-0 placeholder inside AuthoritySpent; deployment must substitute the real genesis reference (PAS-21(3) analog).

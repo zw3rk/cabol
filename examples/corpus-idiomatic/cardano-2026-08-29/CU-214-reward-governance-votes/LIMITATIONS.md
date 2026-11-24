@@ -17,6 +17,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Reviewer-token is 'queued' per CBL-30(1); controller fills on ACCEPT. The unit's LIMITATIONS.md/SOURCE.md/VERIFICATION.md are controller-owned — this lane writes exactly one artifact file, so the full gap record lives inline in the banner; the limitations array here is the per-language record. Two W5 lane-id spellings coexist (CU-143 'w5-cu-0NNN-cabol' vs CU-063 'wave-<slug>-cabol'); I used the CBL-30(2) rule-text form. No ACCEPT sentence exists (CU-063 accept-nothing spelling, reasoned in banner against CU-143/145's vestigial ACCEPT — this contract's recoverExpired leg forbids the datum-required outer IF that hangs their ACCEPT).
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- RecoverExpired arm (constr 1) honest guard RecoverPaysSoleOutputToOwner: exactly one output (index.pebble:22) paying the owner credential (:23); outputs are unread on the surface.
+- RecoverExpired keeps the StartsAfter fence with the disclosed one-tick class at an open bound equal to expiry; rewardVote arm (constr 0) fails closed on the unclaimable placeholder (disclosed liveness loss).
+- Battery refs: CU-214.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-214.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - rewardVote vote-existence leg (tx.votes lookup by datum voter then govActionId, index.pebble:14-15) inexpressible - no votes accessor or map lookup on this surface (PAS-15(15), new); arm fails closed, rejecting every transaction including source-valid voting claims (PAS-19(b), CU-143 posture) - strictly stronger on the whole rewardVote class, a disclosed liveness loss
 - rewardVote datum-presence leg (optionalDatum Some{expectedVoter as Voter}, index.pebble:11) subsumed by the reject-all gate

@@ -102,6 +102,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the recoverExpired arm (constr 1) accepts source-rejects - no exactly-one-output count (:22), no owner-credential output pin (:23) - and is one tick fail-open at an open bound equal to expiry (:21); value-proven fail-open at default and -O1 (r27 battery CU-214.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-214.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-214.json (refusal, CLAIM-VERIFIED).
+
 *)
 program RewardGovernanceVotes;
 uses PlutusV3;
@@ -134,6 +136,7 @@ begin
       accept;
     constr 1:
       require(StartsAfter(ctx.TxInfo.Validity, D.expiry));
+      require(RecoverPaysSoleOutputToOwner(ctx.TxInfo, D.ownerPkh));
       accept;
   end;
 end.

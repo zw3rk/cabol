@@ -165,6 +165,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the Abstain arm (constr 3) accepts source-rejects - the AwaitingVote(peer) box state (:604-610), the single-box input bound (:591-601), and the continuing-output bundle (:611-631) are all unread; value-proven fail-open at default and -O1 (r27 battery CU-225.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-225.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-225.json (refusal, CLAIM-VERIFIED).
+
 *)
 program HydrozoaDisputeResolution;
 uses PlutusV3;
@@ -204,6 +206,7 @@ begin
       accept;
     constr 3:
       require(SignedBy(ctx.TxInfo, D.peer));
+      require(AbstainSpendsSingleAwaitingVoteBox(ctx.TxInfo, D.peer));
       accept;
   end;
 end.

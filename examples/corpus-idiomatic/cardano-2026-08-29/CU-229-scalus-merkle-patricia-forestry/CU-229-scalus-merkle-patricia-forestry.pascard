@@ -120,6 +120,8 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepts every well-formed spending context while the source aborts via require on the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); value-proven fail-open at default and -O1 (r27 battery CU-229.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-229.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-229.json (refusal, CLAIM-VERIFIED).
+
 *)
 program ScalusMerklePatriciaForestry;
 uses PlutusV3;
@@ -132,6 +134,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(ForestryProofVerifiesAgainstRoot(ctx.TxInfo));
   accept
 end.

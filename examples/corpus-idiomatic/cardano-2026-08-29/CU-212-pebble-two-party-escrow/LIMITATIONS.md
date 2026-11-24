@@ -62,6 +62,13 @@ Lane uncertainties for the reviewer: Pebble's dispatch under a malformed datum w
 Lane uncertainties for the reviewer: Main judgment: rendering the settle arm exactly instead of CU-211/CU-138-style fail-closed 0b. Grounding: settle (index.pebble:85-89) is fully expressible, and every body-admitted tx (well-formed datum, both signatures) is settle-valid in the source, so nothing unsanctioned is admitted — KRD-17(a) is the highest viable rung; the sibling pascard artifact likewise kept per-arm expressible legs. Integer datum field spellings (deadline, price) rest on the datum module's implementation contract (no locked literal form; CU-011/CU-008 gap, CU-018 module note). Syntax check NOT run: the ask forbids running parsers/compilers (controller verifies per A6 accepted-pending-route; style guide Verification note records the base-commit route rejects the locked surface). Reviewer left queued per KRD-19(1).
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Accept arm (constr 0) honest guard AcceptSpendsExactlyOneInput: the exactly-one-input-by-payment-credential double-satisfaction guard (index.pebble:54-56); needs input filtering and counting (PAS-15(6)).
+- Accept arm (constr 0) honest guard AcceptPinsSellerPaymentToSpentRef: the paid output must carry an InlineDatum TxOutRef equal to the spent ref (index.pebble:66-69); needs output-datum inspection and TxOutRef equality.
+- Accept-arm upper-bound leg spelled as the strict EndsBefore fence against D.deadline (index.pebble:49-50) - a value-proven fail-closed narrowing (r27 EndsBefore tick probe, CLAIM-VERIFIED: exact except the closed-bound == deadline class).
+- Refund arm (constr 1) keeps StartsAfter with the disclosed one-tick fail-open at an open lower bound equal to the deadline; settle arm (constr 2) keeps both signer legs.
+- Battery refs: CU-212.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-212.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - buyer/seller/price validator params (index.pebble:33-35) relocate into the datum (PAS-21(3)) - instance/trust-model change: one address no longer pins one pair (source counterparty-proof-by-address, index.pebble:17-19); datum extends Constr 0 [deadline] to four fields, deadline kept at position 0
 - accept upper-bound leg - Finite{to.boundary} with txLatest <= deadline (index.pebble:49-50) - dropped: no upper-bound Validity predicate evidenced anywhere on this surface (grep census of 12 examples + all corpus artifacts shows only StartsAfter/StartsAtOrAfter); accept residual is fail-open in time

@@ -18,6 +18,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parse gate NOT run (L-4 forbids; controller owns A5/A6) - locked forms (USAGE DATA TAG, OPTIONAL, IS OMITTED, VALIDATE SIGNATURE OF...USING, EVALUATE MATCHING) are expected rejected by the pre-lock route per style-guide A6, so accepted-pending-route is the expected status. Checks I did run: source shasum matches pin; column/header/balance/forbidden-construct scans clean; LINKAGE signature-identical and PROCEDURE skeleton line-identical to accepted CU-105. Lane id spelled wave-cu-234-hebi-example-contracts-cabol per CBL-30(2)/CU-231; W6 siblings CU-232/233 used short w6-cu-NNNN-cabol - controller may normalize. reviewer left literal "queued" (template), not the extended W6 sibling wording. Hebi isinstance is tag-level, so WHEN CONSTR n () empty binds may reject arity-mismatched redeemers the source's Buy branch admits after check_paid - strictly-stronger-only edge, stated in banner. V2-vs-V3 boundary adaptation is disclosed in-banner; signatories position 8 and Spending TxOutRef coincide across both shapes.
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Buy arm (constr 0) honest guard BuySpendsExactlyOneOwnInput: check_single_utxo_spent, exactly one own-address input on the Buy path (marketplace.py:39-48); inputs are unread on the surface.
+- Unlist arm (constr 1) honest guard UnlistSpendsExactlyOneOwnInput: the same count == 1 guard on the Unlist path (:61).
+- Battery refs: CU-234.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-234.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - check_single_utxo_spent (marketplace.py:39-48, applied to both branches at :61) inexpressible: input enumeration/counting and own-input resolution (resolve_spent_utxo :59; hebi/prelude.py:60-62) have no form on this surface (PAS-15(6)) — dropped, identical recorded gap in CU-105 and CU-094.
 - Net acceptance relation vs source: strictly weaker — the shared single-contract-UTxO guard is fail-open on both branches; each kept require is a conjunct of the source's own branch condition (PAS-19 wording in header).

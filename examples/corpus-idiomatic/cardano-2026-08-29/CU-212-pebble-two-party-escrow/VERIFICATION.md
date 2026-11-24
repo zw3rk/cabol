@@ -42,6 +42,7 @@
 - diagnostic: name: PebbleTwoPartyEscrow | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-212: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-212.prefail value-proves the pre-r27 form fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:15), no artifact. R27 battery CU-212.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 K3 provenance
 

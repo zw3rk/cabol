@@ -79,6 +79,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the accept arm (constr 0) keeps its expressible legs plus the upper-bound fence spelled as the strict EndsBefore fence (txLatest <= deadline, index.pebble:49-50), a value-proven fail-closed narrowing (r27 EndsBefore tick probe, CLAIM-VERIFIED: exact except the closed-bound == deadline class, which rejects where the source accepts) - but still accepts source-rejects: no exactly-one-input guard (:54-56) and no seller-payment inline-datum pin (:66-69) are expressible, and the refund arm is one tick fail-open at an open lower bound equal to the deadline; value-proven fail-open at default and -O1 (r27 battery CU-212.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-212.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-212.json (refusal, CLAIM-VERIFIED).
+
 *)
 program PebbleTwoPartyEscrow;
 uses PlutusV3;
@@ -105,7 +107,10 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, D.seller));
+      require(EndsBefore(ctx.TxInfo, D.deadline));
+      require(AcceptSpendsExactlyOneInput(ctx.TxInfo));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.price));
+      require(AcceptPinsSellerPaymentToSpentRef(ctx.TxInfo, D.seller));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.buyer));

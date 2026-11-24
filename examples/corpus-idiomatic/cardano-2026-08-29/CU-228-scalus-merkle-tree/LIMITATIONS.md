@@ -16,6 +16,10 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Three forms flagged in-banner for senior review per the CU-086/CU-087 pattern: (1) variable PERFORM VARYING bound (WS-LEVELS) — grammar and exercised by accepted CU-087:229/CU-145:452 but not by FC set/LOCK; (2) FUNCTION BLAKE2B-256 — grammar-catalogued, exercised by test/contracts/blaster_append_bytestring_function_theorem_test.cabol:36, not by FC/LOCK; (3) INDEX-BYTES with variable index and SLICE-BYTES with variable start — attested uses show literal indices (variable length only, CU-060:295). Nominal-width carriers WS-ELEMENT/WS-PROOF PIC X(1) rest on the CU-087 WS-SER convention + transform.ml:4159-4170 (#151 binds only VALUE literals) — whole-value flow was read, not executed. Parse/compiler checks were NOT run (ask forbids parsers/builds); controller owns the route check and accepted-pending-route decision.
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Honest guard MerkleProofVerifiesAgainstRoot: the membership gate over the redeemer-carried proof against the datum-carried root - malformed proof length aborts (MerkleTree.scala:33), root mismatch aborts (:35); no proof-walk or hash-comparison spelling exists on the surface.
+- Battery refs: CU-228.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-228.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Whole policy inexpressible: artifact is the PAS-17 shell-1 skeleton with bare accept — documented fail-open (PAS-19(c), CU-085/CU-086 precedent); net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any validator calling verifyMembership.
 - blake2b_256 leaf and per-level parent hashes (source :31, :52-54) untranslated: PAS-13 — only Context.Redeemer.Sha256 is evidenced; grep over all prior-wave pascard artifacts shows blake only in header prose.
