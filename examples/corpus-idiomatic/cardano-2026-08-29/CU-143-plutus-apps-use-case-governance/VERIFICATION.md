@@ -21,6 +21,7 @@
 - diagnostic: name: PlutusAppsUseCaseGovernance | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-143: BASE-vs-HEAD agree (pinned pluc, default and -O1, 19 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-143.prefail value-proves the pre-r27 form vacuous fail-closed (corpus form rejects every source-accepted transition); transition legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (158:15), no artifact. R27 battery CU-143.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

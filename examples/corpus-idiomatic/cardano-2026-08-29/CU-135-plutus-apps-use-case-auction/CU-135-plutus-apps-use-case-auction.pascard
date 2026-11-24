@@ -46,6 +46,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-135.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-135.prefail (gap proof vs the current compiling form) and
+    CU-135.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusAppsUseCaseAuction;
 uses PlutusV3;
@@ -71,9 +80,11 @@ begin
     Spend.Datum as AuctionDatum;
   case ctx.Redeemer of
     constr 0:
+      require(BidOutbidsWithContinuingRelock(ctx.TxInfo, D.highest_bid));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.highest_bidder, D.highest_bid));
       accept;
     constr 1:
+      require(PayoutDeliversAssetToHighestBidder(ctx.TxInfo, D.highest_bidder));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.highest_bid));
       accept;

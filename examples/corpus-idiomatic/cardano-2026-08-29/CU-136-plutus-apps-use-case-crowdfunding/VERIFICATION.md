@@ -42,6 +42,7 @@
 - diagnostic: name: PlutusAppsUseCaseCrowdfunding | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-136: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-136.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects). Disclosure: PARTIAL subset: both branches exact on the artifact datum ABI; disclosed difference only the datum-ABI relocation (campaign deadline/collectionDeadline/owner move from validator parameters into the spent datum, source-shaped datums fail the 4-field decode fail-closed); see unit header + LIMITATIONS.md pascard section
 
 ## R1 L2B provenance
 

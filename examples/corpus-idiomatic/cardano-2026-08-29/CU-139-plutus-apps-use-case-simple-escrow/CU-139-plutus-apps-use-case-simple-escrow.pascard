@@ -46,6 +46,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-139.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-139.prefail (gap proof vs the current compiling form) and
+    CU-139.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusAppsUseCaseSimpleEscrow;
 uses PlutusV3;
@@ -71,6 +80,7 @@ begin
     Spend.Datum as EscrowParams;
   case ctx.Redeemer of
     constr 0:
+      require(RedeemBeforeDeadline(ctx.TxInfo.Validity, D.deadline));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.payee, D.expecting));
       accept;
     constr 1:

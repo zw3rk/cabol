@@ -59,6 +59,12 @@ Lane uncertainties for the reviewer: Redeem=Constr 0 / Refund=Constr 1 assumed f
 Lane uncertainties for the reviewer: Ledger.Interval after/before definitions live in the external plutus-ledger-api dependency, not pinned in the corpus; their readings (Redeem fence = range ends before deadline; Refund fence = range starts at/after deadline) are derived from the same file's own drivers (:307, :345) and its contract model (test/Spec/Escrow.hs:134-135, :225) — residual bound-openness risk does not change the reject-all posture. Sibling lanes of this unit differ: abas rendered the Refund arm (its surface dispatches the redeemer; net relation 'neither weaker nor stronger in general') while karda's locked combinator passes no redeemer to the policy, so the CU-135 redeemer-blind rule forces fail-closed here — subject consistent, acceptance relations differ by surface capability. Route check not run (work order forbids running parsers/compilers); locked-form artifacts are accepted-pending-route per the style guide's verification note.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (late redeem accepts on payment alone); located refusal, no artifact ships
+- Redeem honest guard RedeemMeetsAllTargetsBeforeDeadline: escrowDeadline-after plus meetsTarget payment of 1500 (Escrow.hs:211-212); no deadline/meets-target spelling on this entry. Refund keeps contributor signature with the disclosed StartsAtOrAfter lower fence.
+- Battery refs: CU-138.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-138.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Target-list reduction: unbounded escrowTargets (Escrow.hs:147) reduced to one expressible pkh target (datum recipient/amount); redeem checks only that target — fail-open vs the source's all-targets check (no list types PAS-15(9), no loops PAS-15(6)).
 - ScriptTarget leg (scriptOutputsAt + OutputDatumHash equality + value geq, Escrow.hs:199-204) untranslated: no output-datum inspection or script-address value check on this surface — recorded capability gap.

@@ -35,9 +35,12 @@
    ValidityInterval.interval lower bound, the inclusive CU-154 reading)
    and the signature as Context.Tx.SignedBy(Datum.owner); the upper
    containment (validity must end strictly before collectionDeadline)
-   has no upper-bound Validity predicate on this surface and is a
-   recorded capability gap (the same gap CU-135 recorded), so the
-   Collect residual is fail-open past the window's upper edge. Refund
+   renders as the evidenced EndsBefore fence over the transaction
+   (the CU-022 tick-exact precedent): an open upper at E satisfies
+   E <= collectionDeadline exactly when the effective inclusive upper
+   E-1 is strictly below it, a closed upper at E satisfies E <
+   collectionDeadline directly, and an infinite upper rejects on the
+   locked leg exactly where the source containment fails. Refund
    (Crowdfunding.hs validRefund) requires the tx validity range
    contained in [collectionDeadline, unbounded above] (closed
    ValidityInterval.from lower bound) plus the contributor signature:
@@ -49,15 +52,28 @@
    endpoints, the wallet refund-claim driver, the emulator traces, and
    theCampaign's sample parameters (startTime + 20000 / + 30000,
    wallet 1 owner) are host orchestration or instantiation, not on-chain
-   policy: none is translated. Net relation: the Refund branch is
-   equivalent to the source; the Collect branch is strictly weaker
-   (the upper-window leg is missing) — on its own datum ABI the
-   artifact is strictly weaker than the source (see lane limitations).
+   policy: none is translated. Net relation: both branches are exact on
+   the artifact's datum ABI — Collect keeps lower fence, upper fence and
+   owner signature; Refund keeps lower fence and contributor signature
+   (see lane limitations). The artifact stays PARTIAL, not FAITHFUL,
+   only over the disclosed datum-ABI relocation (campaign parameters
+   move from validator parameterization to output-datum configuration;
+   source-shaped datums fail the 4-field decode fail-closed).
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    R27 E1 FIX (lane 88 r27 batch E1): the current compiling form is
+    value-proven fail-open past the window's upper edge (r27 battery
+    CU-136.prefail vs the corpus file, runner reports CLAIM-NOT-VERIFIED;
+    the -O1 column carries the clean per-row evidence). This proposed file
+    closes the gap with the evidenced EndsBefore upper fence (CU-022
+    tick-exact precedent): both branches are exact on the artifact's datum
+    ABI, claim PARTIAL over the disclosed datum-relocation difference.
+    Battery refs: CU-136.prefail (gap proof vs the current form) and
+    CU-136.json (PARTIAL, 12 rows incl. the open/closed/infinite upper
+    boundary sweep, runner reports CLAIM-VERIFIED at -O1).
 *)
 program PlutusAppsUseCaseCrowdfunding;
 uses PlutusV3;
@@ -84,6 +100,7 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      require(EndsBefore(ctx.TxInfo, D.collectionDeadline));
       require(SignedBy(ctx.TxInfo, D.owner));
       accept;
     constr 1:

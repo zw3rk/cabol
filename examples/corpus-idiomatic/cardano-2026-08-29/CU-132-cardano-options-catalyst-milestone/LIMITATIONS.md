@@ -22,6 +22,14 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Subject choice: CU-055 (same repo family) rendered the spend validator; CU-113 chose mint when spend identity was inexpressible. Here spend identity is placeholder-expressible (WS-OWN-HASH) and the spend validator carries the full state machine, so spend is the CBL-29 strongest-subject pick — the controller reconciles cross-language consistency for CC-0132. read-reference-input-datum-field-* is in the shipped registry (src/cps/transform.ml:3629-3631) but has no prior corpus use. cons-bytestring with a qualified INTEGER linkage operand (vs CU-113's literal 119) is grammar-supported but unparse-verified — the lane law forbids running the parser; route verification is the controller's. IS AT OR AFTER is locked-surface pending-route per A6 (parser.mly:1869-1876 has only IS AFTER/IS BEFORE), as in 12 accepted artifacts.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (execute/cancelEarly arms accept on lower-bound/signature alone); located refusal, no artifact ships
+- Execute honest guard ExecuteBurnsOptionTokensAndPaysPrice: option-token burn, price payment, NFT retention (option.ak:179-184); no burn/payment-amount spelling on this entry.
+- Retrieve honest guard RetrieveBurnsNftAndPaysSeller: NFT burn, seller signature, lower bound 6000 at/after end 5000, payment to seller key (option.ak:270-288); no NFT-burn spelling.
+- CancelEarly honest guard CancelEarlyBurnsDepositBeforeCutoff: deposit/NFT burns before the cutoff (option.ak:314-318); no burn spelling.
+- Battery refs: CU-132.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-132.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Dual-validator source rendered as one subject: option_mint (option.ak:351-429, minting) is a disclosed dropped subject (I-6/PAS-01 single file; hub logic: option_mint takes spend's hash, option.ak:349-351) — its full mint/burn policy is unrendered; purpose preserved in header only.
 - No upper-bound validity form exists in any register (session grep census of all 12 FC examples + all accepted corpus artifacts: only StartsAfter/StartsAtOrAfter) — NEW capability gap; valid_until_at_most legs dropped: Execute ub<=end (option.ak:63-68,172-177) and CancelEarly cutoff (option.ak:304-305).

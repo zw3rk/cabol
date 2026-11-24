@@ -18,6 +18,13 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: The decisive semantic fact is a derivation, not a pinned ruling: at the repo's own dependency pin (cabal.project, plutus cc72a56e), upstream Plutus/V1/Ledger/Interval.hs defines `after h (Interval _ t) = upperBound h > t` — the deadline is later than the range's END, so the mint leg is an upper-bound relation (the mint window CLOSES at 2022-08-27T15:00:00Z; only burns remain after). CBL-27 pins no Plutus-helper mapping by name; I fetched and quoted the file at that exact commit this session (plus Crypto.hs/Bytes.hs for the hex-decoded 28-byte owner hash, and Value.hs for the nested mint map), derived closed/open corner deltas as exact, and flagged the mapping for review in the banner. License 'unknown' recorded verbatim per the ask; CU-129 is a W7 user-ruling promotion whose corpus license record I did not independently inspect. No parse/compile run (work-order interlock; accepted-pending-route per A6). Sibling-language lanes wrote their artifacts alongside; this lane touched only the .cabol.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (wrong-composition + post-deadline mints accept); located refusal, no artifact ships
+- Mint arm honest guard MintedCompositionIsSingletonMyield: the nOfMYield singleton-{MYIELD:1} composition pin (Minting.hs:97-102); no minted-asset composition spelling on the surface.
+- Mint arm honest guard MintWindowClosesAtDeadline: the mpDeadline-after-validRange upper fence (Minting.hs:88); no upper-bound validity fence on this entry (PAS-15(11)).
+- Battery refs: CU-129.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-129.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Minted-composition leg dropped (Minting.hs:97-102): the singleton {MYIELD: n} txInfoMint check needs Value algebra (PAS-15(12)) and a mint accessor (PAS-11 DON'T); fail-open on minted quantities and token composition under the own currency; MintsExactlyOne/AuthoritySpent deliberately not fabricated (CU-137 reasoning).
 - Burn/mint branch on sign of minted quantity (Minting.hs:86-90) inexpressible: no if/then/else (PAS-15(5)), no minted-quantity read (PAS-15(12)); only the common signedByOwner conjunct is carried, unconditionally and exactly.

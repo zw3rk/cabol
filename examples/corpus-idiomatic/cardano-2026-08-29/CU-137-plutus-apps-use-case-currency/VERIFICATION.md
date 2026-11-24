@@ -21,6 +21,7 @@
 - diagnostic: name: PlutusAppsUseCaseCurrency | params: [Context] | body: [require; accept]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-5.json CU-137: BASE-vs-HEAD agree (pinned pluc, default and -O1, 9 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-137.prefail value-proves the pre-r27 form fail-open (arbitrary/empty mints accept on placeholder spend alone); exact-value leg inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (70:11), no artifact. R27 battery CU-137.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

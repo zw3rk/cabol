@@ -16,6 +16,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (Apache-2.0); W7 includes user-ruling promotions whose corpus license records were empty or copyleft, so if CC-0133 is among them this value reflects the ruling, not an independent registry check (I read only the pinned source file, hash-verified twice). Parse conformance NOT verified: the ask prohibits running builds/parsers, so the controller must verify; this artifact uses only LOCK/CU-124/CU-107-sanctioned forms, which the style guide (A6) says the pre-lock route may reject pending-route. The square runs in the surface-mandated PIC S9(18) COMP-5 carrier vs the source's arbitrary-precision Integer; carrier behavior at |x*x| >= 10^18 is unverified here. The unit directory also holds four sibling-language artifacts written by parallel lanes; I touched only the .cabol.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (any solution accepted, no arithmetic on the surface); located refusal, no artifact ships
+- Honest guard SolutionSquaresToTarget: solution* solution == target (MathBounty.hs:60-62); no multiplication/arithmetic on this surface (PAS-15(11)).
+- Battery refs: CU-133.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-133.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Core policy x*x == y (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the artifact accepts any spend of the bounty output.
 - No integer-equality predicate exists on this surface (PAS-13 redeemer predicates are Sha256/Message only), so even x == y cannot be spelled.

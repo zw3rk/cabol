@@ -103,6 +103,15 @@ Family CU-129 MuesliSwap mYield contracts: the MYIELD minting policy
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-129-muesliswap-myield-contracts
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-129.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-129.prefail (gap proof vs the current compiling form) and
+    CU-129.json (refusal, CLAIM-VERIFIED).
 *)
 program MuesliswapMyieldContracts;
 uses PlutusV3;
@@ -121,5 +130,7 @@ begin
     ctx.ScriptInfo as PlutusV3.MintingScript;
 
   require(SignedBy(ctx.TxInfo, owner));
+  require(MintedCompositionIsSingletonMyield(ctx.TxInfo));
+  require(MintWindowClosesAtDeadline(ctx.TxInfo.Validity));
   accept
 end.

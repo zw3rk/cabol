@@ -21,6 +21,14 @@ Lane uncertainties for the reviewer: resolved in W3 round 1 - the round-1 uncert
 
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (addAda/mint/burn arms accept on signature alone); located refusal, no artifact ships
+- AddAda honest guard AddAdaLocksThreadTokenAndMintsRewards: single continuing output locking the thread token plus ada, donation-rewards mint (lcValidator.hl:62-87); no continuing-output/thread-token spelling.
+- Mint honest guard MintPreservesLockedAdaValue: LCV1 continuing-output gate with locked-value and mint legs (lcValidator.hl:108); no locked-value spelling.
+- Burn honest guard BurnPaysMerchantAndPreservesValue: merchant payment legs (lcValidator.hl:130,149-151); no merchant-payment spelling.
+- Battery refs: CU-131.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-131.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - AddAda branch is documented fail-open: bare accept where the source demands the continuing-output gate, locked thread-token+ada value, 2-ada delta floor, and donation-rewards mint (LCV1-3, lcValidator.hl:79-81) — strictly weaker.
 - Continuing-output scan (tx.outputs_locked_by length==1 + inline-datum decode, :62-87/:90-115/:118-156) inexpressible (PAS-15(6)/(8)) — dropped on all three branches.

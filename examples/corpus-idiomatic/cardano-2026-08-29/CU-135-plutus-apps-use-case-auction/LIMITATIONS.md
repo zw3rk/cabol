@@ -70,6 +70,13 @@ Lane uncertainties for the reviewer: Inline-datum assumption: the head uses the 
 Lane uncertainties for the reviewer: Purpose recorded as spending: the source's declared subject is the state machine spending validator (V2 typed validator via SM.mkValidator); the thread token's one-shot mint lives in the state-machine library (SM.getThreadToken), not this file, so no minting purpose is declared in CU-135's source — if the corpus counts that implicit mint as a unit purpose, it belongs to the library, not this row. Datum-module field types (lovelace integer for Ada.Ada; full credential Address for highestBidder) follow the CU-123/CU-006 product-datum-library precedent since sanctioned constrType field types are attested only for PubKeyHash/POSIXTime. Syntax route not run (ask forbids parser/compiler runs; controller verifies) — accepted-pending-route per A6/HARNESS.md, matching every locked-form sibling.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (low/late bids accept on payback alone); located refusal, no artifact ships
+- Bid honest guard BidOutbidsWithContinuingRelock: strictly higher bid, payback of highestBid 1000, validity inside the window (Auction.hs:131-134); no bid-comparison/relock spelling.
+- Payout honest guard PayoutDeliversAssetToHighestBidder: late payout of owner 1000 plus stipulated apAsset to bidder (Auction.hs:146-148); no asset-delivery spelling on this entry.
+- Battery refs: CU-135.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-135.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Bid redeemer payload (newBid :: Ada, newBidder :: Address) has no surface redeemer form (PAS-13) — the new bid amount/bidder cannot be carried or checked
 - Strict guard newBid > highestBid (Auction.hs:131) inexpressible: comparison > is unevidenced (PAS-15(11), verified no artifact uses it) — no bid-amount guard rendered

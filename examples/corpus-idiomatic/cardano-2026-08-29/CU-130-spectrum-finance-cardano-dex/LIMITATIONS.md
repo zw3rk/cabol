@@ -20,6 +20,15 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-233) precede the action pmatch; under strict Plutarch plet they may force findPoolOutput even for ChangeStakingPool (DCE-dependent). The artifact follows the policy-level per-arm `valid` reading; that arm rejects regardless, so no acceptance consequence. 2) The MOVE 9223372036854775807 literal (19 digits into S9(18) COMP-5) and near-ceiling lq0 behavior were not executed by this lane — controller verifies parse/arithmetic. 3) I considered and rejected a selfIx == TX-INDEX check as incomparable (inputs list position is not the outRef index component in general); the census substitution was chosen instead. 4) Sibling CU-130 languages went bare-accept; unit-level reconciliation is controller-owned.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (deposit/swap/destroy/stake-change arms bare-accept source-rejects); located refusal, no artifact ships
+- Deposit arm honest guard DepositPreservesPoolSuccessor: exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:165-175, :221); no successor-scan spelling.
+- Swap arm honest guard SwapHoldsConstantProductInvariant: fee-adjusted constant-product legs (PPool.hs:263-274); no arithmetic/invariant spelling (PAS-15(11)).
+- Destroy arm honest guard DestroyBurnsAboveLockedFloor: burnLqInitial floor on outstanding liquidity with successor burn (PPool.hs:214-215); no liquidity-amount spelling.
+- Stake-change arm honest guard StakeChangeMintsAdminToken: single head-policy mint on transitions outside 0..3 (PPool.hs:77-89, :177-184, :275); no mint-name spelling on this entry.
+- Battery refs: CU-130.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-130.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Whole per-branch pool policy inexpressible: reserve/mint readings need Value operations (PAS-15(12)); artifact adds no value constraint (net relation vs source: weaker).
 - Integer arithmetic and equality/<= comparisons (liquidity = maxLqCap - negLq :156, dx/dy/dlq :231-233, swap bounds :267-273, deposit/redeem bounds :278, lqBound floor :247, destroy lq0<=burnLqInitial :215) below the surface - only >= is evidenced (PAS-15(11)).

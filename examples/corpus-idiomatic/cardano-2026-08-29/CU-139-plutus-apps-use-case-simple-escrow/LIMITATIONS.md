@@ -57,6 +57,12 @@ Lane uncertainties for the reviewer: The pinned corpus plutus checkout (c3077e36
 Lane uncertainties for the reviewer: Posture choice flagged for senior review: the Refund arm's two expressible guards are kept redeemer-blind (CU-097 accepted precedent) rather than CU-135's fail-closed — defensible because the redeemer label is spender-chosen and every admitted tx is source-admissible under Refund, but the sibling precedents diverge and this unit sits between them (CU-135 had zero expressible legs; CU-139 has two). EscrowParamsV1's paying/expecting Value field spelling is unattested on the locked contract (adjudicated module-record convention, CU-144/CU-097). Degenerate never-range: source `before` is vacuously true while the checked view aborts on infinite bounds — unreachable on-chain, not recorded as a deviation. Syntax route not run: the work order forbids parser runs; A6 accepted-pending-route per the style guide's verification note (base route rejects locked forms), re-verified at the wave gate.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (late redeem accepts on payment alone); located refusal, no artifact ships
+- Redeem honest guard RedeemBeforeDeadline: escrow-deadline-lapsed plus escrow-not-paid expecting 1000 (SimpleEscrow.hs:117,119); no deadline/amount spelling on this entry. Refund keeps payee signature with the disclosed StartsAtOrAfter lower fence.
+- Battery refs: CU-139.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-139.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Redeem notLapsed leg (deadline `after` txInfoValidRange, SimpleEscrow.hs:114; whole validity range strictly before deadline per vendored plutus Interval.hs:430-431) dropped: no upper-bound Validity predicate exists on this surface (only Starts* evidenced, PAS-10); Redeem residual is fail-open in time, accepting txs valid at/after deadline that the source rejects.
 - Net acceptance relation (PAS-19): artifact is strictly weaker than the source — Redeem loses the deadline upper bound; Refund is neither weaker nor stronger (both legs exact).

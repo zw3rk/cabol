@@ -18,6 +18,14 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1. MintingPolicyHash's ToData instance lives in Plutus.V1.Ledger.Scripts, not vendored in the corpus tree (searched IntersectMBO/plutus@ c3077e3665ff and plutus-apps@ dbafa0ff) - the datum's mph field is read as raw 28 bytes per the accepted CU-142/CU-145 same-repo convention; under a Constr-wrapped encoding the bytes probes error and arms reject (fail-closed either way). TokenName/POSIXTime transparency was verified directly (vendored V1/Value.hs 154-170, V1/Time.hs 62-68). 2. Probe CALL table verified at working-tree HEAD (src/cps/transform.ml 3555-3658, helpers 994-1011), not the campaign base pin 2c2700dcc. 3. Parse NOT run - the work order forbids parsers/compilers; accepted-pending-route per A6; byte-level self-checks (no tabs, no trailing WS, ASCII-only, 9/9 EVALUATE, 28/28 IF, balanced bind arities, all CALL names in the dispatch table, single ACCEPT path, line-length ceiling matching CU-145's 76) ran and passed.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Vacuous fail-closed (corpus form rejects every source-accepted transition); located refusal, no artifact ships
+- MintTokens honest guard MintTokensMintVotingTokensToHolders: one voting token to each initial holder plus the total mint (Governance.hs:186-191); no distribution spelling.
+- AddVote honest guard AddVoteCastsVoteBeforeDeadline: token custody with in-window validity (Governance.hs:197-201); no custody spelling.
+- ProposeChange honest guard ProposeChangePaysVotingTokenToOwner; FinishVoting honest guard FinishVotingTalliesVotesToLaw; no-transition honest guard NoCheckTransitionExists (Governance.hs:208 catch-all S6): transition legs inexpressible; the corpus zero-placeholder form rejects every source-shaped input, so the unit refuses instead of shipping it.
+- Battery refs: CU-143.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-143.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - MintTokens mint+payment constraints (:187-191) unexpressible: mint accessors evidenced only under the canonical minting shell (W4 r1 F-1; CU-142 record), policy-symbol value construction barred (PAS-15(12)) - branch fails closed (PAS-19(b))
 - ProposeChange voting-token custody payment (:194, ownsVotingToken :180-181) unexpressible (PAS-15(12)); voting==Nothing state gate has no variant datum form (PAS-15(3)) - fail closed

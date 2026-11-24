@@ -42,6 +42,7 @@
 - diagnostic: name: PlutusAppsUseCaseAuction | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-135: BASE-vs-HEAD agree (pinned pluc, default and -O1, 19 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-135.prefail value-proves the pre-r27 form fail-open (low/late bids accept on payback alone); outbid/relock legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (83:15), no artifact. R27 battery CU-135.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P2 CU-135-plutus-apps-use-case-auction provenance (lane R4P2L, 2026-10-13)
 

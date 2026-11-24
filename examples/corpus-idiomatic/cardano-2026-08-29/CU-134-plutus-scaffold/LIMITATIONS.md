@@ -20,6 +20,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License: row record empty, user ruling 2026-09-30 promoted it into W7; header records license: unknown exactly as given — never upgraded. Subject: the row names no contract ("empty record — promoted"; T-27 secondary ground "engineering scaffold"), so I applied the CBL-29 strength ladder and rendered nftMp; the three dropped siblings are disclosed in the banner. If the CU-134 lanes in other languages picked different subjects, the controller must reconcile per unit (CBL-29 keep-consistent rule). The SELECT UTXO-REFERENCE literal pins the disclosed all-zero txid + index 0 instantiation stand-in (compile-examples 2026-10-15; retired the "TO_BE_FILLED_BY_COMPILER" spelling the compiler refuses); deployment re-pins. Locked-surface conformance is by construction from LOCK/CU precedents; the A6 parse diagnostic was NOT reproduced because the lane is barred from running the parser — expect accepted-pending-route.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (ref-consumption leg missing, quantity-only mint accepts); located refusal, no artifact ships
+- Honest guard MintConsumesAnchorUtxo: the anchor-UTxO-consumed leg beside pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-29); no spent-input-identity spelling beyond the value fence.
+- Battery refs: CU-134.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-134.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Rendered subject is nftMp only; alwaysSucceeds, mkSimpleMP and mkPasswordValidator are not rendered — the one-artifact-per-lane constraint (I-6) rules out the PAS-01 role-named sibling split (CU-001 pattern).
 - nftMp's ref-consumption leg ('UTxO not consumed', source :27-29) dropped: Context.Tx.AuthoritySpent accepts only a frozen compile-time (txid,index) literal (src/backend/residual_sc_fragment.ml:1936-1944); pinning one would fabricate an anchor the source never pins (CU-104/CU-108 objection).
