@@ -44,6 +44,7 @@
 - exit: 1
 - diagnostic: CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
 - `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 64:41 diagnostic)
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-019.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## R4-P2 R4P2A provenance
 

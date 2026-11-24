@@ -23,6 +23,7 @@
 - exit: 1
 - diagnostic: CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
 - `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 48:6 diagnostic)
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-141.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## adabasic
 

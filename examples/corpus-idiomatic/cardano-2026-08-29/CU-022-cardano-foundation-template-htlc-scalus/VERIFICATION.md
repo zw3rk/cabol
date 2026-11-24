@@ -44,6 +44,7 @@
 - exit: 0
 - `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts (DeepNesting/ExcessiveBuiltinApplications BE-UPLC-STRUCT-W warnings only)
 - value battery T/l88-pascard/r26/b2/cu022_battery.py on source-shaped data (pinned pluc, default and -O1 agree, 0 mismatches): commit arm 4/4, reveal arm time/signature rows agree, 7-tick open/closed boundary sweep agrees, sha3/sha256 cross-family rows follow the disclosed substitution
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-022.json re-verifies on the fetched pinned original (HtlcValidator.scala spend 56-65): 9/9 rows match at default and -O1 (1 accept + 8 rejects; commit arm exact, reveal fence/nosig/badhash/unbounded/purpose/tag rejections); the sha3/sha256 reveal-accept difference stays disclosed in the header/LIMITATIONS, outside the battery subset.
 
 ## RC N-1 provenance
 

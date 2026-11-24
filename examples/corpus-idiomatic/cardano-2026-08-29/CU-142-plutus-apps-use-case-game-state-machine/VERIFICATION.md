@@ -23,6 +23,7 @@
 - exit: 1
 - diagnostic: CU-142-plutus-apps-use-case-game-state-machine.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
 - `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-142.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## adabasic
 
