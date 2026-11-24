@@ -2285,6 +2285,34 @@ after a checked statement in an inner `TEST AFTER` loop faults or
 loses effects there too. HEAD gives the COBOL value on the double
 nests and refuses located on the triple nests.
 
+Note 2026-11-24 (lane 86 r24, review r22 B1/B2/B3, closed): the
+size bound now follows the full COBOL picture-editing rules —
+sign from `S`, `-`/`+` (including floating `---`/`+++`), and
+`CR`/`DB`; floating `$$$`/`---`/`+++` strings count their
+positions minus one as digit positions; `Z` and `*` are digit
+positions; `B`, `0`, `/` and `,` are insertion characters; the
+`.` editing character (or `V`) ends the integer part — so `-999`
+receiving `-5` stores `-5` and runs `NOT` (was: ran `ON`),
+`$$$9` holds three digits, `ZZ9.99` has three integer digits, and
+pictures with no `9` (`ZZZ`, `***`) get the check. The digit rule
+is shared with the numeric-storage classifier, so `ZZZ`/`***`
+fields bind integer zero instead of an empty bytestring. A
+checked statement whose receiver has no derivable bound (`USAGE
+DATA`, group, undeclared, non-numeric picture) is refused with a
+located `[CBL-86]` error naming the receiver and its declared
+shape; a zero divisor with no `PIC`-bounded receiver keeps the
+guards-only plan. A `SEARCH` in an `ON SIZE ERROR` handler inside
+an inline loop now threads its stepped index out of the loop
+(review r22 B3: `s62a`/`s62d` give COBOL 27). After this round no
+code path ignores the `ON SIZE ERROR` body: the historical
+lowering fails loudly if ever reached with an `ON` body. Open,
+not this round: review r22 B4 (shared paragraph with a loop in an
+`IF`/`EVALUATE` arm lowering to `(con unit ())`), B5 (writes from
+an earlier loop of a performed paragraph lost when a later loop
+follows; over-budget `THRU` ranges losing `S` state), and B6
+(`ROUNDED` unimplemented, ADDENDUM 14). Regression:
+test/reg_CBL86_on_size_error.ml (105 tests).
+
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
 Seen 2026-11-15 (lane 86 r6, review r5 N1/N2): a checked

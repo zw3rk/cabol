@@ -1725,7 +1725,16 @@ field:
 
 - if the result fits the field's integer digits (an unsigned field
   receiving a negative result does not fit), it is stored and the
-  `NOT ON SIZE ERROR` body runs;
+  `NOT ON SIZE ERROR` body runs. The integer digits follow the full
+  COBOL picture-editing rules: `9`, `Z` and `*` are digit positions;
+  a floating insertion string (`$$$`, `---`, `+++`) counts its
+  positions minus one as digit positions (`$$$9` holds three digits);
+  `B`, `0`, `/` and `,` are insertion characters, not digits; and the
+  `.` editing character (or `V`) is the decimal point, so `ZZ9.99`
+  has three integer digits. A picture is signed when it carries `S`,
+  a `-`/`+` sign, or the `CR`/`DB` debit symbols (a negative result
+  then fits, as in COBOL); any other numeric picture is unsigned, so
+  a negative result is a size error (user decision 2026-11-13);
 - if it does not fit and the statement carries `ON SIZE ERROR`, the
   field keeps its old value and the `ON SIZE ERROR` body runs
   instead;
@@ -1746,15 +1755,30 @@ so the `ON SIZE ERROR` body runs (with `NOT` only, the `NOT` body is
 skipped and nothing stores); without the clause it faults as
 before, and a literal `/ 0` without the clause is still refused
 (`STMT002`). Truncation of excess fraction digits is not a size
-error — only the integer part is checked. `USAGE DATA` receivers are
-not `PIC`-bounded, so no check applies to them. With several
+error — only the integer part is checked. A checked statement whose
+receiver has no derivable numeric bound is refused with a located
+`[CBL-86]` error naming the receiver and its declared shape — a
+`USAGE DATA` receiver, a group item, an undeclared name, or a
+non-numeric picture — because the historical lowering would silently
+drop the `ON SIZE ERROR` body. (The one exception is a zero divisor:
+a statement with no `PIC`-bounded receiver but a zero divisor still
+runs the `ON SIZE ERROR` body on divide-by-zero.) A `USAGE DATA`
+receiver with no clause keeps today's behaviour. With several
 receiving fields, each stores iff it fits and the `ON SIZE ERROR`
 body runs iff any one of them overflows. CABOL has no `MULTIPLY` or
 `DIVIDE` statements, no `GIVING` and no `ROUNDED` phrase: `*` and `/`
 are only the `COMPUTE` operators, `ADD`/`SUBTRACT` take a single
 receiver, and `COMPUTE WS-N ROUNDED = ...` parses `ROUNDED` as a
-second receiving field. Statements without the clause compile exactly
-as before (byte-identical UPLC at default, `-O1` and `-O0`).
+second receiving field. `ROUNDED` itself is not implemented (pending,
+ADDENDUM 14): `COMPUTE N ROUNDED = 7 / 2` stores `3`, not `4`.
+The checked lowering, the sign/width rules, and the `ZZZ`/`***`
+integer-zero initialisation change codegen only where the review
+found defects: all 803 tracked CABOL sources compile to
+byte-identical UPLC at default and `-O1` against the parent commit
+(tracked-source sweep in the lane report), and the changed behaviour
+is proven by the probe matrix and the regression suite instead.
+Statements without the clause keep today's lowering (no
+truncation).
 
 Nesting boundary: a checked take followed by further statements
 inside a `PERFORM n TIMES` loop that is itself inside one other
@@ -1825,9 +1849,17 @@ with `01 WS-N PIC 9(3) VALUE 950.` leaves `WS-N` at `950` and sets
 `1`. The rule holds on the pasted and the shared-`PERFORM` path, and
 through recursive `PERFORM` call/return edges, at
 the default and the zero call budget, and inside every inline loop
-form. A recursive `PERFORM` call is a call edge, not a new inline-loop
+form — including a `SEARCH` in an `ON SIZE ERROR` handler inside a
+loop, whose stepped index threads out of the loop like the `NOT`
+body's. A recursive `PERFORM` call is a call edge, not a new inline-loop
 level: the loop-depth count above does not include call edges, and
-handler writes thread through recursive calls. `Midnight` targets are unaffected. Register entry: CBL-86 in
+handler writes thread through recursive calls. Open, not this round:
+a shared paragraph (over the sharing budget) holding a loop inside an
+`IF`/`EVALUATE` arm can still lower to `(con unit ())`, and state
+written by an earlier loop of a performed paragraph can still be lost
+when a later loop follows (review r22 B4/B5, next round); the
+triple-nest `[CBL-86]` refusals and the `ROUNDED` behaviour above are
+the other boundaries. `Midnight` targets are unaffected. Register entry: CBL-86 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Recursive PERFORM uses call/return with shared WORKING-STORAGE

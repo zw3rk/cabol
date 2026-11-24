@@ -9631,7 +9631,7 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 | GAP-M2: No V3 script purpose | Purpose-specific preambles |
 | GAP-M3: No PERFORM UNTIL | Fix combinator loops |
 | GAP-M4: No qualified fields | Field resolver |
-| GAP-M5: No ON SIZE ERROR (closed 2026-11-13, lane 86: checked ADD/SUBTRACT/COMPUTE lowering, CBL-86) | Scope terminators |
+| GAP-M5: No ON SIZE ERROR (closed 2026-11-13, lane 86: checked ADD/SUBTRACT/COMPUTE lowering, CBL-86; r24 2026-11-24: full picture-editing bounds, unresolvable-bound `[CBL-86]` refusals, `SEARCH`-in-`ON`-handler index threading; open B4/B5 shared-paragraph state and `ROUNDED` pending per ADDENDUM 14) | Scope terminators |
 | GAP-M6: No EVALUATE ranges | THRU/THROUGH support |
 | GAP-M7: Validation not in pipeline | Post-parse integration |
 | GAP-M8: Dynamic CALL | Compile-time dispatch |
