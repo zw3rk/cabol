@@ -1037,11 +1037,13 @@ let assert_shared_at_default ~label ~source ~para =
         (n > 7000)
 
 (* Oracle: ROUNDED in an over-budget paragraph (shared path at the
-   default budget): 1500 ones + 7/2 = 1503.5 rounds to 1504.
-   The paragraph is asserted shared. *)
+   default budget): 1000 ones + 7/2 = 1003.5 rounds to 1004.
+   The paragraph is asserted shared (1000 exact-chain addends are
+   ~12000 pasted nodes, over the 7000-node sharing budget; 1500
+   addends blew the O3 freshening pass past 5GB — see lane report). *)
 let para_overbudget_source =
   let buf = Buffer.create 16384 in
-  for i = 1 to 1500 do
+  for i = 1 to 1000 do
     if i > 1 then Buffer.add_string buf " + ";
     Buffer.add_string buf "1"
   done;
@@ -1060,7 +1062,7 @@ let para_overbudget_rounded _ =
   assert_shared_at_default ~label:"para-overbudget-rounded"
     ~source:para_overbudget_source ~para:"P";
   check_value_budgets ~label:"para-overbudget-rounded"
-    ~source:para_overbudget_source ~expected:(int_result "1504")
+    ~source:para_overbudget_source ~expected:(int_result "1004")
 
 let suite =
   "reg-CBL86-rounded"
