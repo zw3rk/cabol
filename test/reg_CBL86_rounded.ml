@@ -242,7 +242,7 @@ let check_value_budgets ~label ~source ~expected =
     [error: [CODE] ...]), not in [format_error] text — unlike
     transform diagnostics, which embed "[CBL-86]" in the message —
     so a code-pinned cell asserts both the code and the text. *)
-let expect_parse_refusal ?code ~label ~source ~needle =
+let expect_parse_refusal ~code ~label ~source ~needle =
   match Parse.parse_string ~filename:(label ^ ".cabol") source with
   | Ok _ -> assert_failure (label ^ ": malformed source parsed")
   | Error err ->
@@ -941,7 +941,7 @@ let recursive_rounded _ =
 (* Malformed twins: ROUNDED with no preceding receiver is a located
    refusal, never a second field. *)
 let rounded_bare_is_refused _ =
-  expect_parse_refusal ~code:"CBL-86"
+  expect_parse_refusal ~code:(Some \"CBL-86\")
     ~label:"rounded-bare-is-refused"
     ~source:
       (prog ws_n
@@ -951,7 +951,7 @@ let rounded_bare_is_refused _ =
     ~needle:"reserved word"
 
 let rounded_double_is_refused _ =
-  expect_parse_refusal ~code:"CBL-86"
+  expect_parse_refusal ~code:(Some \"CBL-86\")
     ~label:"rounded-double-is-refused"
     ~source:
       (prog ws_n
@@ -961,7 +961,7 @@ let rounded_double_is_refused _ =
     ~needle:"Duplicate ROUNDED phrase"
 
 let rounded_dest_is_refused _ =
-  expect_parse_refusal ~code:"CBL-86"
+  expect_parse_refusal ~code:(Some \"CBL-86\")
     ~label:"rounded-dest-is-refused"
     ~source:
       (prog ws_n
@@ -971,7 +971,7 @@ let rounded_dest_is_refused _ =
     ~needle:"reserved word"
 
 let rounded_field_decl_is_refused _ =
-  expect_parse_refusal ~code:"CBL-86"
+  expect_parse_refusal ~code:(Some \"CBL-86\")
     ~label:"rounded-field-decl-is-refused"
     ~source:
       (prog
