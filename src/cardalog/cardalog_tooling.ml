@@ -1543,9 +1543,22 @@ let check_route_structured ~input_file =
         }
   | Ok source when Surface.has_narrowing_header source ->
       Error (narrowing_route_failure ~input_file source)
-  | Ok source when Locked_surface.has_module_skeleton source ->
-      locked_check_ok ~input_file ~source
-        (Locked_surface.check_program ~filename:input_file source)
+  | Ok source when Locked_surface.has_module_skeleton source -> (
+      match
+        locked_check_ok ~input_file ~source
+          (Locked_surface.check_program ~filename:input_file source)
+      with
+      | Error _ as error -> error
+      | Ok manifest ->
+          (* ADDENDUM 13(6) (lane 94 r23): [check] prints the R1
+             always-accept warning too. The lowering runs quietly (no
+             artifact is published and no stub warning is emitted);
+             a lowering miss after a passing check stays silent, and
+             the manifest is unchanged. *)
+          (match Locked_lower.r1_check_warning ~filename:input_file source with
+          | Some span -> prerr_endline (R1_warning.format ~command:"check" span)
+          | None -> ());
+          Ok manifest)
   | Ok _source -> (
       match prepare_bounded_auth_structured ~input_file with
       | Ok prepared -> Ok (check_bounded_auth prepared)

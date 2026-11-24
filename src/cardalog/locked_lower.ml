@@ -1352,9 +1352,15 @@ type compiled = {
   outcome : Backend.Compile.compile_outcome;
   policy : Cabol_common.Check_policy.t;
   fail_closed_stub : string option;
+  (* ADDENDUM 13(6) (lane 94 r23): [Some] the first entry clause span when
+     the compiled artifact accepts every transaction (R1); the callers
+     print the located [R1_warning] warning. [None] otherwise — including
+     reject-all programs and programs that inspect their context. *)
+  r1_warning : Syntax.span option;
 }
 
 let compile_with ?requested_optimization ?output_file
+    ?(quiet : bool = false)
     ?(script_params : Cabol_backend.Backend_config.script_param list = [])
     ~filename (source : string) =
   let* typed =
@@ -1441,7 +1447,7 @@ let compile_with ?requested_optimization ?output_file
   in
   let outcome = Compile.compile_from_cps ?requested_optimization config input in
   match outcome with
-  | { Compile.artifacts = Some _; _ } -> (
+  | { Compile.artifacts = Some arts; _ } -> (
       let fail_closed_stub =
         match typed.T.entry_clauses with
         | [] ->
@@ -1449,11 +1455,26 @@ let compile_with ?requested_optimization ?output_file
             Some (fail_closed_stub_message ~entry_name ~entry_arity)
         | _ :: _ -> None
       in
-      (match fail_closed_stub with
-      | None -> ()
-      | Some message ->
-          prerr_endline (Printf.sprintf "cardalog compile: warning: %s" message));
-      Ok { program; outcome; policy; fail_closed_stub })
+      (* ADDENDUM 13(6) (lane 94 r23): the R1 verdict is computed on the
+         real backend term (spine-strip + free-variable check + unit-apply
+         evaluation in [R1_warning]); the artifact is untouched. The
+         warning is located at the first entry clause (the validator
+         header position, where a purpose would be declared). *)
+      let r1_warning =
+        match typed.T.entry_clauses with
+        | first :: _ when R1_warning.accepts_everything arts ->
+            Some first.T.span
+        | _ -> None
+      in
+      (match (quiet, fail_closed_stub) with
+      | false, Some message ->
+          prerr_endline (Printf.sprintf "cardalog compile: warning: %s" message)
+      | _ -> ());
+      (match (quiet, r1_warning) with
+      | false, Some span ->
+          prerr_endline (R1_warning.format ~command:"compile" span)
+      | _ -> ());
+      Ok { program; outcome; policy; fail_closed_stub; r1_warning })
   | { Compile.artifacts = None; diagnostics } ->
       let message =
         match diagnostics with
@@ -1469,4 +1490,22 @@ let compile_with ?requested_optimization ?output_file
       Error { code = "CLOG-E3104"; span; message }
 let compile ~filename __p1 =
   compile_with ~filename __p1
+
+(* ADDENDUM 13(6) (lane 94 r23): the [check] route runs the lowering
+   quietly (no artifact is published and no warning is printed here)
+   and reports only whether the module is R1. [None] when the source
+   does not check, does not lower, or is not accept-everything. *)
+let r1_check_warning ~filename (source : string) : Syntax.span option =
+  match Locked_surface.check_program_typed ~filename source with
+  | Error _ -> None
+  | Ok typed ->
+      let policy =
+        Cabol_common.Check_policy.with_d2_for_level
+          Cabol_common.Optimization_level.default
+          (policy_of_program ~filename typed)
+      in
+      with_policy policy (fun () ->
+        match compile_with ~quiet:true ~filename source with
+        | Ok compiled -> compiled.r1_warning
+        | Error _ -> None)
 

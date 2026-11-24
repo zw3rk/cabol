@@ -874,6 +874,19 @@
  (modules test_locked_range)
  (libraries cabol.cardalog cabol.common ounit2)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; Lane 94 r23 (ADDENDUM 13(6)): the R1 always-accept located warning —
+; warning text and span on every R1 shape, absence on reject-all, R2 and
+; purposeful programs. Every file the suite reads is a stanza dep.
+(test
+ (name test_r1_warning)
+ (modules test_r1_warning)
+ (libraries cabol.cardalog cabol.backend ounit2)
+ (deps ../../test/cardalog/boundary_id/unused_ctx_after.clog
+       ../../test/cardalog/boundary_id/unused_ctx_before.clog
+       ../../test/cardalog/boundary_id/owner_wins.clog
+       ../../test/family/ledgershape/cardalog-unused-spending.clog)
+ (package cabol)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 ; EP-F1 follow-up: the purpose matrix of the locked surface.
 (test
  (name test_locked_purpose)
