@@ -773,6 +773,81 @@ let known_gate_width ~env ~(prefix : checked_stmt list ref)
           | _ -> None)
       | _ -> None)
 
+(** Lane 90 r35 (review r33 B2): whether a key-slot value is dead on
+    arrival. Runs on the ABSTRACT value, never the literal syntax: every
+    binding, helper result, dispatch-arm rebinding, [first] head and byte
+    computation resolves through [resolve_origin_typed] before judging
+    (one default-refuse analysis, as r30's txid lattice). [Dead_string]
+    is a quoted string (bytes, never a key, FAM-2, whatever its width);
+    [Dead_width m] is compile-time-known bytes of width [m] other than
+    28. [Live_key] is anything that may be a key: a 0x literal, a
+    declared key, a ledger read, invisible (unknown) bytes, or computed
+    bytes of exactly 28 (which still filter bytewise, as before). *)
+type key_slot_value =
+  | Dead_string
+  | Dead_width of int
+  | Live_key
+
+let key_slot_value_of ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : key_slot_value =
+  match resolve_origin_typed ~env ~prefix [] (e, ty) with
+  | LBytes _, TString -> Dead_string
+  | _ -> (
+      match known_gate_width ~env ~prefix (e, ty) with
+      | Some m when m <> 28 -> Dead_width m
+      | _ -> Live_key)
+
+(** Lane 90 r35 (review r33 B2): the declared type of a nominal
+    field read. A direct [LNominalField (se, i)] keeps the use-site dummy
+    type ([TBytes] under [bytes[`len]]), so the width gates cannot see it.
+    The subject's definition-site type (a lambda parameter or binding
+    holding the declared record) names the record, and field [i]'s
+    declared meaning is the definition-site type of the read — the same
+    projection the checker uses at [EKey]. *)
+let nominal_field_declared_ty ~env ~(prefix : checked_stmt list ref)
+    (se : lexpr) (i : int) : ty option =
+  let rse, sty = resolve_origin_typed ~env ~prefix [] (se, TUnknown) in
+  match sty with
+  | TNominal n -> (
+      match List.nth_opt n.nfields i with
+      | Some (_, NFChecked ty) -> Some ty
+      | Some (_, NFShape Shape_bytes28) -> Some TPubKeyHash
+      | Some (_, NFShape Shape_bytes) -> Some TBytes
+      | Some (_, NFShape Shape_int) -> Some TInt
+      | _ -> None)
+  | _ -> (
+      (* The definition-site chain degrades to [TUnknown] where it crosses
+         the library application boundary (the policy parameter carries
+         the argument's use-site type), but the resolved value is the
+         library's cast cell, whose [cshapes] are index-aligned with the
+         declared fields — a [Shape_bytes28] field reads exactly 28 bytes
+         on every path that does not fault, so it judges like a declared
+         key. Fields the cast does not shape stay unknown. *)
+      match rse with
+      | LCast c -> (
+          match List.nth_opt c.cshapes i with
+          | Some (Some Shape_bytes28) -> Some TPubKeyHash
+          | Some (Some Shape_bytes) -> Some TBytes
+          | Some (Some Shape_int) -> Some TInt
+          | _ -> None)
+      | _ -> None)
+
+(** Lane 90 r35 (review r33 B2): a declared-key haystack — a key list
+    every element of which resolves to a declared (non-literal) key
+    read: a datum, credential or voter field, or a name, helper result
+    or dispatch-arm rebinding resolving to one. A literal 0x list is
+    user-supplied bytes and keeps comparing bytewise, as does anything
+    the checker cannot see. *)
+let declared_key_haystack ~env ~(prefix : checked_stmt list ref)
+    (elems : lexpr list) : bool =
+  List.for_all
+    (fun e ->
+      match resolve_origin_typed ~env ~prefix [] (e, TPubKeyHash) with
+      | LBytes _, _ | LName _, _ -> false
+      | _, TPubKeyHash -> true
+      | _ -> false)
+    elems
+
 (** Refuse a width-dead byte check with the one KARD code. *)
 let refuse_width_mismatch ~span (fname : string) (w : int) (m : int) =
   refuse code_cmp_types span
@@ -828,9 +903,21 @@ let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
     match s0 with
     | None -> None
     | Some s0 ->
+        let ns0 = norm_txid ~env ~prefix [] s0 in
         let _, sty = resolve_origin_typed ~env ~prefix [] (s0, TBytes) in
-        ledger_field_width_of ~env ~prefix
-          (norm_txid ~env ~prefix [] s0, sty)
+        (* Lane 90 r35 (review r33 B2): a direct nominal read keeps the
+           use-site dummy type, so recover its declared type — a
+           [bytes[`len]] view of a declared key against a wrong bound is
+           statically decided, exactly like the bound spelling. *)
+        let sty =
+          match ns0, sty with
+          | LNominalField (se, i), (TBytes | TUnknown) -> (
+              match nominal_field_declared_ty ~env ~prefix se i with
+              | Some ty -> ty
+              | None -> sty)
+          | _ -> sty
+        in
+        ledger_field_width_of ~env ~prefix (ns0, sty)
   in
   let check (fname, w) (other_e, other_ty) =
     match known_int_of ~env ~prefix [] (other_e, other_ty) with
@@ -1258,16 +1345,38 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          string is bytes, never a key: it can never match a payment
          credential and refuses located (ADDENDUM 12 (1)). *)
       let (ke, kty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl key in
+      let quoted_string_key_refusal () =
+        refuse code_tx_view span
+          "the paid-to view filters on a payment key hash (KRD-10): \
+           the key here is a quoted string, not a key. A key is a 0x \
+           literal (0x followed by 56 hex characters, 28 bytes), a \
+           declared PubKeyHash field (as in datum`beneficiary), a name \
+           bound to one, or a value read from the ledger — a quoted \
+           string is bytes, never a key (FAM-2)"
+      in
       (match kty with
-       | TPubKeyHash | TUnknown | TBytes -> (LPaidTo ke, TInt)
-       | TString ->
-           refuse code_tx_view span
-             "the paid-to view filters on a payment key hash (KRD-10): \
-              the key here is a quoted string, not a key. A key is a 0x \
-              literal (0x followed by 56 hex characters, 28 bytes), a \
-              declared PubKeyHash field (as in datum`beneficiary), a name \
-              bound to one, or a value read from the ledger — a quoted \
-              string is bytes, never a key (FAM-2)"
+       | TPubKeyHash | TUnknown | TBytes -> (
+           (* Lane 90 r35 (review r33 B2): the key slot judges the abstract
+              value — a bound name, helper result, [first] head or computed
+              bytes reaching the filter refuses exactly like the literal:
+              a quoted string is never a key, and known bytes of another
+              width can never match a payment credential (ADDENDUM 12
+              (1)). Real keys, declared key params and ledger reads keep
+              filtering bytewise, as does 28-byte computed bytes. *)
+           match key_slot_value_of ~env ~prefix (ke, kty) with
+           | Dead_string -> quoted_string_key_refusal ()
+           | Dead_width m ->
+               refuse code_tx_view span
+                 (Printf.sprintf
+                    "the paid-to view filters on a payment key hash (KRD-10): \
+                     this compile-time-known key is %d bytes, not 28, so it \
+                     can never match a payment credential. A key is a 0x \
+                     literal (0x followed by 56 hex characters, 28 bytes), \
+                     a declared PubKeyHash field (as in datum`beneficiary), \
+                     a name bound to one, or a value read from the ledger \
+                     (FAM-2)" m)
+           | Live_key -> (LPaidTo ke, TInt))
+       | TString -> quoted_string_key_refusal ()
        | _ ->
            refuse code_tx_view span
              "the paid-to view's key is a payment key hash (a 0x literal, \
@@ -1475,19 +1584,69 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                | _ -> ())
            | _ -> ())
        | _ -> ());
-      (* Lane 90 r33 (review r30 B3): the list-left key-slot rule. A
-         BEPlain needle list that resolves to fully known bytes against
-         a BEHash28 (payment-key) haystack is a dead check — every
-         element is a quoted-string byte value, never a key — and
-         refuses with the FAM-2 key-slot code. *)
+      (* Lane 90 r35 (review r33 B2): a declared-key haystack is a 28-byte
+         slot like the signatories — a scalar needle of known bytes of
+         another width can never match a declared key and refuses located
+         KARD-E2823. Quoted-string needles keep the FAM-2 key-slot code
+         (they never reach here); right-width, ledger and unknown needles
+         pass through untouched. *)
+      (match lty with
+       | TPubKeyHash | TUnknown | TBytes -> (
+           match resolve_origin ~env ~prefix [] re with
+           | LBytesList (elems, BEHash28)
+             when declared_key_haystack ~env ~prefix elems -> (
+               match known_gate_width ~env ~prefix (le, lty) with
+               | Some m when m <> 28 ->
+                   refuse_width_mismatch ~span "a declared key hash" 28 m
+               | _ -> ())
+           | _ -> ())
+       | _ -> ());
+      (* Lane 90 r35 (review r33 B2): the list-left key-slot rule runs on
+         the abstract value, not the literal syntax. Every element of a
+         BEPlain needle list against a BEHash28 (payment-key) haystack is
+         judged like a key-slot value — a bound name, helper result,
+         dispatch-arm rebinding, [first] head or computed bytes that is a
+         quoted string or known bytes of another width is dead. The list
+         refuses only when every element is dead (a live element — a real
+         key, a declared key, a ledger read, unknown bytes — may still
+         match, so the membership keeps comparing). A dead list of quoted
+         strings keeps the FAM-2 key-slot code; a dead list of computed
+         bytes names the first wrong width. *)
       (match lty with
        | TBytesList _ when elem = BEHash28 -> (
            match resolve_origin ~env ~prefix [] le with
-           | LBytesList (elems, BEPlain)
-             when List.for_all
-                    (function LBytes _ -> true | _ -> false)
-                    elems ->
-               key_slot_refusal ()
+           | LBytesList (elems, BEPlain) -> (
+               (* Elements of a BEPlain list are quoted-string or
+                  plain-bytes values: assume TString so an unresolved
+                  literal keeps its stringness (a quoted string is dead
+                  whatever its width); resolved names carry their stored
+                  type. *)
+               let verdicts =
+                 List.map
+                   (fun e -> key_slot_value_of ~env ~prefix (e, TString))
+                   elems
+               in
+               let dead v =
+                 match v with
+                 | Live_key -> false
+                 | Dead_string | Dead_width _ -> true
+               in
+               if List.for_all dead verdicts then
+                 if List.exists (( = ) Dead_string) verdicts then
+                   key_slot_refusal ()
+                 else (
+                   match verdicts with
+                   | Dead_width m :: _ ->
+                       refuse code_membership span
+                         (Printf.sprintf
+                            "membership in a payment-key list tests a payment \
+                             key hash (KRD-10): this compile-time-known needle \
+                             is %d bytes, not 28, so it can never match a \
+                             payment key. A key is a 0x literal (0x followed \
+                             by 56 hex characters, 28 bytes), a declared \
+                             PubKeyHash field (as in datum`beneficiary), or a \
+                             name bound to one (FAM-2)" m)
+                   | _ -> key_slot_refusal ()))
            | _ -> ())
        | _ -> ());
       (match lty with

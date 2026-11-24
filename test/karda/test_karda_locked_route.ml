@@ -3812,6 +3812,204 @@ let test_diag_slice_end_index_width _ =
     (w32_rewarding_source
        ("ok: cred`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";2;30)];\n  require[\"t\"; ok];"))
 
+let test_diag_key_slot_abstract_value _ =
+  (* Lane 90 r35 (review r33 B2): key slots and fixed widths run on the
+     abstract value, not the literal syntax. Every spelling below refuses
+     located at default: bound names, helper results, dispatch-arm
+     bindings, [first] heads and computed bytes (concat/sha256/slice) in
+     needles and paid_to keys, lists of declared keys against the
+     signatories, and [len] of a declared key against a wrong bound. Real
+     keys, declared key params and ledger reads keep compiling, as does a
+     28-byte computed value (bytewise, as before). *)
+  let a64 = String.make 64 'a' in
+  let paid_src key =
+    w32_any_source
+      ("paid: ctx`tx[`outputs;`paid_to(" ^ key ^ ")];\n  ok: paid >= 40;\n  require[\"t\"; ok];")
+  in
+  let paid_key_3 = "this compile-time-known key is 3 bytes, not 28" in
+  (* paid_to filter key: first head, concat, sha256, slice, bound first,
+     helper concat. *)
+  assert_refusal ~label:"diag-paidto-first" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (paid_src "first[[\"ben\"]]");
+  assert_refusal ~label:"diag-paidto-cat" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (paid_src "bytes[`concat(\"be\";\"n\")]");
+  assert_refusal ~label:"diag-paidto-sha" ~code:"KARD-E2827"
+    ~contains:"this compile-time-known key is 32 bytes, not 28"
+    (paid_src "sha256[\"abc\"]");
+  assert_refusal ~label:"diag-paidto-slice" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (paid_src ("bytes[`slice(\"" ^ a64 ^ "\";0;3)]"));
+  assert_refusal ~label:"diag-paidto-bound-first" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (w32_any_source
+       ("k: first[[\"ben\"]];\n  paid: ctx`tx[`outputs;`paid_to(k)];\n  ok: paid >= 40;\n  require[\"t\"; ok];"));
+  assert_refusal ~label:"diag-paidto-helper-cat" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "h:{[x] x};";
+         "p:{[ctx]";
+         "  require[\"t\"; ctx`tx[`outputs;`paid_to(h[bytes[`concat(\"be\";\"n\")]])] >= 40];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  (* A quoted string bound to a name keeps the FAM-2 key message. *)
+  assert_refusal ~label:"diag-paidto-bound-str" ~code:"KARD-E2827"
+    ~contains:"a quoted string, not a key"
+    (w32_any_source
+       ("k: \"ben\";\n  paid: ctx`tx[`outputs;`paid_to(k)];\n  ok: paid >= 40;\n  require[\"t\"; ok];"));
+  (* A 28-byte computed key keeps filtering bytewise. *)
+  assert_check_positive_aux "paidto-concat28-ok"
+    (paid_src
+       ("bytes[`concat(\"" ^ String.make 14 'a' ^ "\";\"" ^ String.make 14 'a'
+      ^ "\")]"));
+  (* Needle lists against the signatories: bound names, helper result,
+     dispatch-arm binding, first head, concat, sha256, slice. *)
+  let needle_3 = "this compile-time-known needle is 3 bytes, not 28" in
+  assert_refusal ~label:"diag-needle-two-bound" ~code:"KARD-E2825"
+    ~contains:"a quoted string in this list"
+    (w32_any_source
+       ("a: \"ben\";\n  b: \"bob\";\n  require[\"t\"; &/ ([a; b] in ctx`tx`signatories)];\n  1b;"));
+  assert_refusal ~label:"diag-needle-helper" ~code:"KARD-E2825"
+    ~contains:"a quoted string in this list"
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "h:{[x]";
+         "  x";
+         " };";
+         "p:{[ctx]";
+         "  require[\"t\"; &/ ([h[\"ben\"]] in ctx`tx`signatories)];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  assert_refusal ~label:"diag-needle-arm-bound" ~code:"KARD-E2825"
+    ~contains:"a quoted string in this list"
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  Go: Constr 0 [];";
+         "  a: \"ben\";";
+         "  on[ctx`redeemer; Go: [require[\"t\"; &/ ([a] in ctx`tx`signatories)];]; other: reject \"x\"];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  assert_refusal ~label:"diag-needle-first" ~code:"KARD-E2825"
+    ~contains:needle_3
+    (w32_any_source
+       "require[\"t\"; &/ ([first[[\"ben\"]]] in ctx`tx`signatories)];\n  1b;");
+  assert_refusal ~label:"diag-needle-cat" ~code:"KARD-E2825"
+    ~contains:needle_3
+    (w32_any_source
+       "require[\"t\"; &/ ([bytes[`concat(\"be\";\"n\")]] in ctx`tx`signatories)];\n  1b;");
+  assert_refusal ~label:"diag-needle-sha" ~code:"KARD-E2825"
+    ~contains:"this compile-time-known needle is 32 bytes, not 28"
+    (w32_any_source
+       "require[\"t\"; &/ ([sha256[\"abc\"]] in ctx`tx`signatories)];\n  1b;");
+  assert_refusal ~label:"diag-needle-slice" ~code:"KARD-E2825"
+    ~contains:needle_3
+    (w32_any_source
+       ("require[\"t\"; &/ ([bytes[`slice(\"" ^ a64
+      ^ "\";0;3)]] in ctx`tx`signatories)];\n  1b;"));
+  assert_refusal ~label:"diag-needle-bound-cat" ~code:"KARD-E2825"
+    ~contains:"this compile-time-known needle is 4 bytes, not 28"
+    (w32_any_source
+       ("c: bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; &/ ([c] in ctx`tx`signatories)];\n  1b;"));
+  (* A list with a live element keeps comparing: a 28-byte computed
+     needle next to a dead one is not a dead check. *)
+  assert_check_positive_aux "needle-live-mixed-ok"
+    (w32_any_source
+       ("require[\"t\"; &/ ([bytes[`concat(\"" ^ String.make 14 'a'
+      ^ "\";\"" ^ String.make 14 'a' ^ "\")]; \"ben\"] in ctx`tx`signatories)];\n  1b;"));
+  (* Scalar needles against a declared-key haystack: concat, sha256,
+     bound and helper spellings refuse with the width code. *)
+  let pkh_3 = "a declared key hash is 28 bytes; this compile-time-known value is 3 bytes" in
+  assert_refusal ~label:"diag-pkhlist-cat" ~code:"KARD-E2823"
+    ~contains:pkh_3
+    (w32_rewarding_source
+       "require[\"t\"; bytes[`concat(\"be\";\"n\")] in [cred`beneficiary]];\n  1b;");
+  assert_refusal ~label:"diag-pkhlist-sha" ~code:"KARD-E2823"
+    ~contains:"a declared key hash is 28 bytes; this compile-time-known value is 32 bytes"
+    (w32_rewarding_source
+       "require[\"t\"; sha256[\"abc\"] in [cred`beneficiary]];\n  1b;");
+  assert_refusal ~label:"diag-pkhlist-bound" ~code:"KARD-E2825"
+    ~contains:"a quoted string in this list"
+    (w32_rewarding_source
+       "a: \"ben\";\n  require[\"t\"; &/ ([a] in [cred`beneficiary])];\n  1b;");
+  assert_refusal ~label:"diag-pkhlist-bound-cat" ~code:"KARD-E2823"
+    ~contains:"a declared key hash is 28 bytes; this compile-time-known value is 4 bytes"
+    (w32_rewarding_source
+       "c: bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; c in [cred`beneficiary]];\n  1b;");
+  (* Declared keys and literal key lists keep comparing bytewise: a
+     declared needle, a declared needle list, and a computed needle
+     against a 0x list all compile. *)
+  assert_check_positive_aux "pkhlist-declared-ok"
+    (w32_rewarding_source
+       "require[\"t\"; cred`beneficiary in [cred`beneficiary]];\n  1b;");
+  assert_check_positive_aux "sig-declared-list-ok"
+    (w32_rewarding_source
+       "require[\"t\"; &/ ([cred`beneficiary] in tx`signatories)];\n  1b;");
+  assert_check_positive_aux "keylist-literal-haystack-ok"
+    (w32_any_source
+       ("require[\"t\"; bytes[`concat(\"ab\";\"cd\")] in [0x" ^ String.make 56 'a'
+      ^ "]];\n  1b;"));
+  (* [len] of a declared key against a wrong bound refuses, direct and
+     bound; the width itself compiles. *)
+  assert_refusal ~label:"diag-lendirect-32" ~code:"KARD-E2823"
+    ~contains:"a declared key hash is 28 bytes; this compile-time-known length is 32"
+    (w32_rewarding_source
+       "require[\"t\"; bytes[`len(cred`beneficiary)] = 32];\n  1b;");
+  assert_refusal ~label:"diag-lendirect-3" ~code:"KARD-E2823"
+    ~contains:"a declared key hash is 28 bytes; this compile-time-known length is 3"
+    (w32_rewarding_source
+       "require[\"t\"; bytes[`len(cred`beneficiary)] = 3];\n  1b;");
+  assert_refusal ~label:"diag-lenbound-32" ~code:"KARD-E2823"
+    ~contains:"a declared key hash is 28 bytes; this compile-time-known length is 32"
+    (w32_rewarding_source
+       "n: bytes[`len(cred`beneficiary)];\n  require[\"t\"; n = 32];\n  1b;");
+  assert_check_positive_aux "lendirect-28-ok"
+    (w32_rewarding_source
+       "require[\"t\"; bytes[`len(cred`beneficiary)] = 28];\n  1b;");
+  (* -O1 refuses the same way on the paid_to, needle-list,
+     declared-haystack and len routes. *)
+  let assert_o1_contains ~label ~code ~contains src =
+    match
+      (try
+         Ok
+           (Surface.compile_auto_with
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~path:(label ^ "-O1.karda") src)
+       with Invalid_argument message -> Error message)
+    with
+    | Ok _ -> assert_failure (label ^ ": expected -O1 refusal, compiled cleanly")
+    | Error message ->
+        assert_bool
+          (label ^ ": expected code " ^ code ^ " in: " ^ message)
+          (contains_sub ~sub:code message);
+        assert_bool
+          (label ^ ": expected " ^ contains ^ " in: " ^ message)
+          (contains_sub ~sub:contains message)
+  in
+  assert_o1_contains ~label:"diag-paidto-first-o1" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (paid_src "first[[\"ben\"]]");
+  assert_o1_contains ~label:"diag-needle-two-bound-o1" ~code:"KARD-E2825"
+    ~contains:"a quoted string in this list"
+    (w32_any_source
+       ("a: \"ben\";\n  b: \"bob\";\n  require[\"t\"; &/ ([a; b] in ctx`tx`signatories)];\n  1b;"));
+  assert_o1_contains ~label:"diag-pkhlist-cat-o1" ~code:"KARD-E2823"
+    ~contains:pkh_3
+    (w32_rewarding_source
+       "require[\"t\"; bytes[`concat(\"be\";\"n\")] in [cred`beneficiary]];\n  1b;");
+  assert_o1_contains ~label:"diag-lendirect-32-o1" ~code:"KARD-E2823"
+    ~contains:"a declared key hash is 28 bytes; this compile-time-known length is 32"
+    (w32_rewarding_source
+       "require[\"t\"; bytes[`len(cred`beneficiary)] = 32];\n  1b;")
+
 let test_diag_token_name_cap _ =
   (* Token names are already capped at 32 bytes at the mint-view
      argument: a longer hex name refuses located KARD-E2827, a 64-hex
@@ -3990,6 +4188,78 @@ let test_eval_slice_end_index_verdicts _ =
   assert_accept ~label:"slice-pkh-accept-O1" pkh_arts_o1 (pkh_ctx policy28);
   assert_reject ~label:"slice-pkh-reject" pkh_arts (pkh_ctx other28);
   assert_reject ~label:"slice-pkh-reject-O1" pkh_arts_o1 (pkh_ctx other28)
+
+let test_eval_key_slot_abstract_verdicts _ =
+  (* Lane 90 r35 (review r33 B2): the programs the abstract-value gates
+     leave alone evaluate on live ledger bytes — a declared key as a
+     scalar needle, as a needle list, and as a paid_to filter key, and a
+     [len] view of a declared key at its width. Each accepts exactly its
+     own key and rejects the others, at default and -O1. *)
+  let key_a = Bytes.of_string (String.make 28 'a') in
+  let key_b = Bytes.of_string (String.make 28 'b') in
+  let pkh_datum key = constr 0 [ U.B key ] in
+  let pkh_src_spending body =
+    String.concat "\n"
+      [ "imports:`PlutusV3`BeneficiaryDatumV1;";
+        "p:{[tx;datum]";
+        "  " ^ body;
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.spendingValidator[";
+        "  BeneficiaryDatumV1.BeneficiaryDatum;";
+        "  p";
+        " ];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  let sig_ctx key =
+    spending_ctx ~datum:(Some (pkh_datum key)) ~tag_override:None
+      ~signatories:[ U.B key ] ~lower_closed:true (Finite 2000) ()
+  in
+  let sig_ctx_other key other =
+    spending_ctx ~datum:(Some (pkh_datum key)) ~tag_override:None
+      ~signatories:[ U.B other ] ~lower_closed:true (Finite 2000) ()
+  in
+  (* Scalar declared-key needle against the signatories. *)
+  let sig_src =
+    pkh_src_spending "ok: datum`beneficiary in tx`signatories;\n  require[\"t\"; ok];"
+  in
+  let sig_arts =
+    artifacts_of ~label:"abstr-sig" (compile_auto ~path:"abstr_sig.karda" sig_src)
+  in
+  let sig_arts_o1 = compile_o1 ~label:"abstr-sig" sig_src in
+  assert_accept ~label:"abstr-sig-accept" sig_arts (sig_ctx key_a);
+  assert_accept ~label:"abstr-sig-accept-O1" sig_arts_o1 (sig_ctx key_a);
+  assert_reject ~label:"abstr-sig-reject" sig_arts (sig_ctx_other key_a key_b);
+  assert_reject ~label:"abstr-sig-reject-O1" sig_arts_o1 (sig_ctx_other key_a key_b);
+  (* Declared-key needle list against the signatories. *)
+  let list_src =
+    pkh_src_spending
+      "require[\"t\"; &/ ([datum`beneficiary] in tx`signatories)];"
+  in
+  let list_arts =
+    artifacts_of ~label:"abstr-list" (compile_auto ~path:"abstr_list.karda" list_src)
+  in
+  let list_arts_o1 = compile_o1 ~label:"abstr-list" list_src in
+  assert_accept ~label:"abstr-list-accept" list_arts (sig_ctx key_a);
+  assert_accept ~label:"abstr-list-accept-O1" list_arts_o1 (sig_ctx key_a);
+  assert_reject ~label:"abstr-list-reject" list_arts (sig_ctx_other key_a key_b);
+  assert_reject ~label:"abstr-list-reject-O1" list_arts_o1
+    (sig_ctx_other key_a key_b);
+  (* [len] of a declared key at its own width accepts on live bytes. *)
+  let len_src =
+    pkh_src_spending
+      "n: bytes[`len(datum`beneficiary)] = 28;\n  require[\"t\"; n];"
+  in
+  let len_arts =
+    artifacts_of ~label:"abstr-len" (compile_auto ~path:"abstr_len.karda" len_src)
+  in
+  let len_arts_o1 = compile_o1 ~label:"abstr-len" len_src in
+  let len_ctx =
+    spending_ctx ~datum:(Some (pkh_datum key_a)) ~tag_override:None
+      ~signatories:[] ~lower_closed:true (Finite 2000) ()
+  in
+  assert_accept ~label:"abstr-len-accept" len_arts len_ctx;
+  assert_accept ~label:"abstr-len-accept-O1" len_arts_o1 len_ctx
 
 let test_eval_txid_dollar_datum_verdicts _ =
   (* Lane 90 r27 (review r25 B3): the `$` cast over a datum or
@@ -6478,10 +6748,12 @@ let () =
              "key-slot-string-lists" >:: test_diag_key_slot_string_lists;
              "declared-key-width" >:: test_diag_declared_key_width;
              "len-view-width" >:: test_diag_len_view_width;
+             "key-slot-abstract-value" >:: test_diag_key_slot_abstract_value;
              "slice-end-index-width" >:: test_diag_slice_end_index_width;
              "token-name-cap" >:: test_diag_token_name_cap;
              "w32-verdicts" >:: test_eval_w32_verdicts;
              "slice-end-index-verdicts" >:: test_eval_slice_end_index_verdicts;
+             "key-slot-abstract-verdicts" >:: test_eval_key_slot_abstract_verdicts;
              "minting-narrow-non-view" >:: test_diag_minting_narrow_non_view;
              "gov-narrow-non-view" >:: test_diag_gov_narrow_non_view;
              "gov-narrow-unknown-purpose" >:: test_diag_gov_narrow_unknown_purpose;
