@@ -243,8 +243,10 @@ warning (exit 0, artifact unchanged byte-for-byte) and is printed by
 `ABAS-W2406` at the `VALIDATOR` header, e.g.
 `always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)`.
 Scripts that declare a purpose, read the context, guard/reject
-(`REJECT`, `REQUIRE`, R2), or evaluate a partial pure expression
-(`Divide`/`Mod` over a non-literal divisor) stay silent.
+(`REJECT`, `REQUIRE`, a guarded R2), or evaluate a partial pure
+expression (`Divide`/`Mod` over a non-literal divisor) stay silent; an
+R2 (`ANY CONTEXT`) script whose body accepts unconditionally warns
+like R1.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
@@ -437,20 +439,23 @@ name the route; all refusals are located `file:line:col` diagnostics):
   and accepts what `compile` accepts — `check` never passes a program
   `compile` refuses under the same flags (closed `lode/DEBT.md`
   `DEBT-ABAS-LD-A2-RESIDUAL` row 7, lane l99 r9). Legacy is retired
-- AdaBasic older routes (lanes l99 r19-r22: older-route code deleted,
-  refusals unconditional, CLI and installed library alike):
+- AdaBasic older routes (lanes l99 r19-r22 retired the older routes;
+  r25, ADDENDUM 15: the release surface is the `adabasic` executable
+  only — the AdaBasic OCaml library is internal and unsupported):
   narrowing (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`) and `WITH`
-  record sources refuse on every route with the located
+  record sources refuse with the located
   `[ABAS-SURFACE-RETIRED]` diagnostic naming the narrowing surface and
   the forward model
-  (`examples/adabasic/identity/vesting_fc01.abas`); legs and bare
-  `PROGRAM` sources refuse with `[ABAS-CLI-LEGACY-RETIRE]` on the CLI
-  (`[ABAS-SURFACE-RETIRED]` through the installed facade, where legs
-  name the older PROGRAM surface generically and point at the forward
-  form). The lowering behind every refusal is deleted (r22: the
-  `Surface` Legacy_program arm retires; the cardano-policy lowering,
-  the FC03 count/signer lowering and the teaching `Basic_ir`
-  compile/eval fallback are gone). No env var,
+  (`examples/adabasic/identity/vesting_fc01.abas`); legs, teaching and
+  bare `PROGRAM` sources refuse with `[ABAS-CLI-LEGACY-RETIRE]` on the
+  CLI (`[ABAS-SURFACE-RETIRED]` through the installed facade, where
+  the older PROGRAM surface is named generically and pointed at the
+  forward form). Lane r19 removed the narrowing/record/legs compilers;
+  lane r22 removed the retired-route compile entries behind the retired
+  `Surface` arm (the cardano-policy lowering, the FC03 count/signer
+  lowering and the teaching `Basic_ir` compile/eval entries); the
+  teaching builders stay as internal test-support and the CLI never
+  compiles an older source through them. No env var,
   flag or test hook re-enables an older route. A parameterized
   no-`CONTEXT` `SPENDING` body no lowering route owns refuses bare
   `check`/`compile` identically: a catalog-named body the envelope

@@ -196,36 +196,55 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
-### 2026-11-24 — AdaBasic installed-library older route closed (lane l99 r22)
+### 2026-11-24 — AdaBasic docs true under ADDENDUM 15 + R2 warning (lane l99 r25)
+
+Closes the Opus review r22 REVISE: B1 is not a release blocker (the
+`cabol.adabasic` library is internal), but the docs now say so
+plainly — README, USAGE and these rows state the release surface is
+the `adabasic` executable only, the library is internal/unsupported,
+and the CLI refuses every older surface
+(`ABAS-SURFACE-RETIRED`/`ABAS-CLI-LEGACY-RETIRE`); the teaching
+builders stay for tests. R2 (`ANY CONTEXT`) scripts whose body accepts
+unconditionally warn `ABAS-W2406` like R1 (pluc-proved
+accept-everything on every well-formed ledger transaction; purposeful
+scripts silent; artifacts unchanged). N2 (generic retirement text),
+N3 (facade filename) and N5 (stale `compile_program` comments) fixed.
+
+### 2026-11-24 — AdaBasic older route retired from the CLI (lane l99 r22)
 
 Controller ruling B1 option (a), ADDENDUM 12(3): no older route ships in
-any entry point, CLI or installed library. The `Surface` Legacy_program
-arm retires every older `PROGRAM` source with located
-`ABAS-SURFACE-RETIRED` (facade locations where the facade recognizes the
-route, `Surface` head otherwise), no artifact; the lowering behind it is
-deleted (cardano-policy lowering with its `ben`/`abc123` hole, the FC03
-count/signer lowering, the teaching `Basic_ir` compile/eval lowering and
-the C01 wrappers). Facade legs retirements name the older PROGRAM
-surface generically (N2); a BOM/control character before `CONTRACT`
-routes canonical so the parser reports it located (N3). Teaching cells
-in `test/adabasic` converted to retirement pins or kept-entry pins;
-installed API baselines re-pinned. Older-only capabilities without a
-forward twin (MAP/TX_OUTPUTS/SC.OUTPUTS walks, `FOR EACH` aliases,
-byte-identical-UPLC sugar equivalence, teaching host-fold eval) are
-recorded gaps (`lode/GAPS.md`).
+the `adabasic` CLI. The `Surface` Legacy_program arm retires every
+older `PROGRAM` source with located `ABAS-SURFACE-RETIRED` (facade
+locations where the facade recognizes the route, `Surface` head
+otherwise), no artifact; lane r22 removed the retired-route compile
+entries behind it (cardano-policy lowering with its `ben`/`abc123`
+hole, the FC03 count/signer lowering, the teaching `Basic_ir`
+compile/eval entries and the C01 wrappers). Facade legs retirements
+name the older PROGRAM surface generically (N2); a BOM/control
+character before `CONTRACT` routes canonical so the parser reports it
+located (N3). Teaching cells in `test/adabasic` converted to
+retirement pins or kept-entry pins; installed API baselines re-pinned.
+Older-only capabilities without a forward twin (MAP/TX_OUTPUTS/
+SC.OUTPUTS walks, `FOR EACH` aliases, byte-identical-UPLC sugar
+equivalence, teaching host-fold eval) are recorded gaps
+(`lode/GAPS.md`). (Lane l99 r25, ADDENDUM 15: the `cabol.adabasic`
+library is internal and unsupported — only the CLI is the release
+surface — and the teaching builders stay as internal test-support.)
 
 ### 2026-11-23 — AdaBasic older-route deletion (lane l99 r19)
 
-ADDENDUM 12(7): the lowering behind every older route is deleted
+ADDENDUM 12(7): the narrowing/record/legs lowering is deleted
 (`residual_sc_narrowing.ml`, `residual_sc_record.ml`,
 `residual_sc_datum_binds.ml`, the legs compilers); the refusal shells
-and the teaching-PROGRAM fallback remain. Every older route refuses
-unconditionally, located, with no artifact — narrowing/record
-`ABAS-SURFACE-RETIRED` naming the forward model
-(`examples/adabasic/identity/vesting_fc01.abas`), legs/bare `PROGRAM`
-`ABAS-CLI-LEGACY-RETIRE` on the CLI (`ABAS-SURFACE-RETIRED` through the
-installed facade). No switch: no env var, flag or test hook re-enables
-an older route (ADDENDUM 13(5)). Fee cap and twin parity are no longer
+and the teaching readout (parser, `to_cps` fold) remain as internal
+test-support (ADDENDUM 15: only the CLI is the release surface). The
+CLI refuses every older route unconditionally, located, with no
+artifact — narrowing/record `ABAS-SURFACE-RETIRED` naming the forward
+model (`examples/adabasic/identity/vesting_fc01.abas`), legs/bare
+`PROGRAM` `ABAS-CLI-LEGACY-RETIRE` on the CLI
+(`ABAS-SURFACE-RETIRED` through the installed facade). No switch: no
+env var, flag or test hook re-enables an older route (ADDENDUM
+13(5)). Fee cap and twin parity are no longer
 gates (ADDENDUM 12(5)(6)): r17 residues (deadline -O1 +15.3%,
 redeemer-msg +35.9%/+52.2%, paid -O1 +1.74996%) move to the FAM-1 final
 optimisation run; narrow REF.ID view is a recorded gap (forward refuses

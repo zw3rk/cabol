@@ -37,7 +37,7 @@ comments now state exactly which routes give `ABAS-E2317`.
   non-negative index, so the shape is ledger-impossible, consistent with
   the decoding-strictness decision).
 
-## 2026-11-23 AdaBasic lane 99 r19 — ADDENDUM 12(5)(6) cost/parity ruling; older-route code deleted
+## 2026-11-23 AdaBasic lane 99 r19 — ADDENDUM 12(5)(6) cost/parity ruling; older routes retired (r25: teaching builders stay, ADDENDUM 15)
 
 **OPEN (recorded lane 99 r19, branch `family/adabasic-residuals-20261116`).**
 User decisions ADDENDUM 12(5)(6) (initial release, 2026-11-23): the fee
@@ -52,28 +52,32 @@ Cost is its own measure-first optimisation track. Consequences:
   (r17 report twin table; no decided-check allowance covers them), plus
   the paid -O1 +1.74996% tolerance row below. They are optimisation
   items; verdicts all match.
-- The older-route lowering is deleted this round
+- The narrowing/record/legs lowering is deleted this round
   (`src/adabasic/residual_sc_narrowing.ml`,
   `src/adabasic/residual_sc_record.ml`,
   `src/adabasic/residual_sc_datum_binds.ml`, and the legs compilers
   (`compile_legs_with`, `compile_redeemer_with`,
   `compile_datum_deadline_with`, `compile_datum_bound_with`,
-  `compile_mint_with` and wrappers). Lane l99 r22 deleted the rest
-  behind the retired `Surface` Legacy_program arm: the cardano-policy
-  lowering, the FC03 `compile_count_with` /
-  `compile_signer_count_ge_with` lowering, and the teaching
-  `Basic_ir` compile/eval lowering. Every older route refuses
-  unconditionally, located, with no
+  `compile_mint_with` and wrappers). Lane l99 r22 removed the
+  retired-route compile entries behind the retired `Surface`
+  Legacy_program arm: the cardano-policy lowering, the FC03
+  `compile_count_with` / `compile_signer_count_ge_with` lowering, and
+  the teaching `Basic_ir` compile/eval entries. Lane l99 r25
+  (ADDENDUM 15): the release surface is the `adabasic` executable
+  only — the library is internal and unsupported — and the teaching
+  builders stay as internal test-support. The CLI refuses every older
+  route unconditionally, located, with no
   artifact: narrowing/record `ABAS-SURFACE-RETIRED` naming the narrowing
   surface and the forward model
   (`examples/adabasic/identity/vesting_fc01.abas`); legs/bare
   `PROGRAM` `ABAS-CLI-LEGACY-RETIRE` on the CLI
-  (`ABAS-SURFACE-RETIRED` through the installed facade, legs naming the
-  older PROGRAM surface generically). There is no
+  (`ABAS-SURFACE-RETIRED` through the installed facade, the older
+  PROGRAM surface named generically). There is no
   switch: no env var, flag or test hook re-enables an older route
   (ADDENDUM 13(5)).
 - Recorded gaps (lane l99 r22, ADDENDUM 12(6)): older-only capabilities
-  with no forward twin, deleted with the teaching lowering. They refuse
+  with no forward twin (the retired compile entries, not the teaching
+  builders, are gone). The CLI refuses them
   with located `ABAS-SURFACE-RETIRED` (exit 1, no artifact), not rewrites:
   the MAP host-map values walk and `MAP_LOOKUP` verdicts (W14), the
   `TX_OUTPUTS` stand-in walk (W15), the `REQUIRE SUM` list walk (W7) and

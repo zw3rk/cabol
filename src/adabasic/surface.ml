@@ -365,7 +365,7 @@ let parse_require ~(line_no : int) (line : string) =
       (* Lane 89 B4 (FAM-2): normalize 56-hex → 28 bytes via
          keyhash_operand (quotes stripped); bare labels and short
          strings are located refusals. Duplicate checks run on the
-         normalized axis in compile_cardano_policy. *)
+         normalized axis. *)
       let rec normalize_all acc = function
         | [] -> Ok (List.rev acc)
         | name :: rest -> (
@@ -1885,8 +1885,9 @@ let parse_program (src : string) : (program, parse_error) result =
                 (* REQUIRE TX_OUTPUT_SUM outs >= N → residual outputs walk.
                    Must precede the generic REQUIRE / REQUIRE SUM / REQUIRE
                    MAP_SUM branches. Routes to [Basic_ir.Residual_tx_outputs],
-                   which [compile_program] compiles via the on-chain list walk
-                   over the declared stand-in's amounts (not host-fold). *)
+                   which the residual entries compile via the on-chain list
+                   walk over the declared stand-in's amounts (not
+                   host-fold). *)
                 match parse_residual_tx_output_sum line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
@@ -1896,9 +1897,9 @@ let parse_program (src : string) : (program, parse_error) result =
               else if is_residual_map_sum_require line then (
                 (* REQUIRE MAP_SUM m >= N → residual map values walk.
                    Must precede the generic REQUIRE / REQUIRE SUM branches.
-                   Routes to [Basic_ir.Residual_map_sum], which
-                   [compile_program] compiles via the on-chain list walk over
-                   the declared map's values (not host-fold). *)
+                   Routes to [Basic_ir.Residual_map_sum], which the residual
+                   entries compile via the on-chain list walk over the
+                   declared map's values (not host-fold). *)
                 match parse_residual_map_sum line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
@@ -1924,9 +1925,9 @@ let parse_program (src : string) : (program, parse_error) result =
               else if is_residual_sum_require line then (
                 (* REQUIRE SUM [1, 2, 3] >= N → residual list-walk entry.
                    Must precede the generic REQUIRE branch (also starts with
-                   "REQUIRE "). Routes to [Basic_ir.Residual_sum], which
-                   [compile_program] compiles via the residual on-chain list
-                   walk (not host-fold). *)
+                   "REQUIRE "). Routes to [Basic_ir.Residual_sum], which the
+                   residual entries compile via the on-chain list walk (not
+                   host-fold). *)
                 match parse_residual_sum line with
                 | Error m -> err line_no m
                 | Ok wrap -> (
@@ -1943,9 +1944,9 @@ let parse_program (src : string) : (program, parse_error) result =
               else if is_residual_for_opener line then (
                 (* FOR RESIDUAL i = lo TO hi >= N → residual list-walk entry.
                    Must precede the generic FOR branch (also starts with
-                   "FOR "). Routes to [Basic_ir.Residual_for], which
-                   [compile_program] compiles via the residual on-chain list
-                   walk over the range [lo..hi] (not host-fold). Single-line,
+                   "FOR "). Routes to [Basic_ir.Residual_for], which the
+                   residual entries compile via the on-chain list walk over
+                   the range [lo..hi] (not host-fold). Single-line,
                    no NEXT — distinct from the host-fold FOR … UP TO … NEXT. *)
                 match parse_residual_for line with
                 | Error m -> err line_no m
@@ -2384,8 +2385,12 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
   | Adabasic_canonical_cli.Narrowing -> (
       (* FAM-1 (lane 99 r19, r22): narrowing/record/legs sources retire
          inside [Residual_sc_surface] (unconditionally); nothing on this
-         facade compiles an older source. *)
-      match Residual_sc_surface.try_compile_with ?requested_optimization src with
+         facade compiles an older source. Lane 99 r25 (N3): pass the
+         facade filename so the retirement prints it. *)
+      match
+        Residual_sc_surface.try_compile_with ?requested_optimization
+          ~filename:"<input>" src
+      with
       | Some out -> out
       | None ->
           legacy_program_outcome ~line:1
@@ -2404,12 +2409,13 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
           ];
       }
   | Adabasic_canonical_cli.Legacy_program -> (
-      (* Lane 99 r22 (ADDENDUM 12(3), controller ruling B1 option (a)): no
-         older route ships in ANY entry point, CLI or installed library.
-         The facade retires every route it recognizes (narrowing, record,
+      (* Lane 99 r22 retired the older-route compile entries behind this
+         arm; lane 99 r25 (ADDENDUM 15): the release surface is the
+         `adabasic` CLI — the installed OCaml library is internal and
+         unsupported, and its teaching builders stay for tests. The
+         facade retires every route it recognizes (narrowing, record,
          legs, MODE scan) with its located ABAS-SURFACE-RETIRED refusal;
-         anything else — including the teaching PROGRAM surface, whose
-         cardano-policy lowering and Basic_ir fallback are deleted — retires
+         anything else — including the teaching PROGRAM surface — retires
          here at the route head. No artifact on any path. *)
       match
         Residual_sc_surface.try_compile_with ?requested_optimization
@@ -2561,6 +2567,7 @@ let c01_from_sc_fixture (fx : Cabol_kernel.Sc_fixture.t) : program =
   }
 
 (* Lane 99 r22 (B1): the C01 compile/eval wrappers went with the retired
-   teaching route: they lowered a teaching PROGRAM AST through the deleted
-   [Basic_ir.compile_program]/[evaluate_program]. The [c01_from_sc_fixture]
-   fixture builder above stays (it builds an AST; it compiles nothing). *)
+   teaching route (lane 99 r22 removed the retired-route compile entries;
+   lane 99 r25, ADDENDUM 15: the installed library builders stay as
+   internal test-support). The [c01_from_sc_fixture] fixture builder above
+   stays (it builds an AST; it compiles nothing). *)

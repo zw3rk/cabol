@@ -52,27 +52,30 @@ holds retired PROGRAM surface samples plus historical ACCEPT-only name-route
 CONTRACT archives (`shared_paid_to`, `shared_signer_count`) that are
 **check-only/historical** and excluded from `make examples-adabasic`.
 
-## Retired routes (lane l99 r19-r22: older-route code deleted)
+## Retired routes (lanes l99 r19-r22 retired the older routes; r25 states the release surface)
 
-The older routes refuse on every entry point, CLI and installed
-library alike, unconditionally (no switch, no env var, flag or test
+The release surface is the `adabasic` executable only (ADDENDUM 15).
+The AdaBasic OCaml library (`cabol.adabasic`) is internal and
+unsupported; use the `adabasic` executable. The CLI refuses every
+older surface unconditionally (no switch, no env var, flag or test
 hook re-enables them): `PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`
 narrowing and `WITH` record sources refuse with the located
 `ABAS-SURFACE-RETIRED` diagnostic naming the narrowing surface and the
-forward model; legs and bare `PROGRAM` sources refuse with
-`ABAS-CLI-LEGACY-RETIRE` on the CLI and with `ABAS-SURFACE-RETIRED`
-through the installed facade, where legs name the older PROGRAM
-surface generically and point at the forward form. The lowering behind
-every refusal is deleted (lane r19 took
-`src/adabasic/residual_sc_narrowing.ml`,
+forward model; legs, teaching and bare `PROGRAM` sources refuse with
+`ABAS-CLI-LEGACY-RETIRE` on the CLI (and with `ABAS-SURFACE-RETIRED`
+through the installed facade, where the older PROGRAM surface is
+named generically and pointed at the forward form). Lane r19 removed
+the narrowing/record/legs compilers
+(`src/adabasic/residual_sc_narrowing.ml`,
 `src/adabasic/residual_sc_record.ml`,
-`src/adabasic/residual_sc_datum_binds.ml` and the legs compilers; lane
-r22 took the cardano-policy lowering, the FC03 count/signer lowering
-and the teaching `Basic_ir` compile/eval fallback behind the retired
-`Surface` arm). The refusal shells and the teaching parser are all
-that remain: the parser still reads the old surface, but no entry
-point compiles it. Real compiler output (exit 1, no artifact either
-way):
+`src/adabasic/residual_sc_datum_binds.ml` and the legs compilers);
+lane r22 removed the retired-route compile entries behind the retired
+`Surface` arm (the cardano-policy lowering, the FC03 count/signer
+lowering and the teaching `Basic_ir` compile/eval entries). The
+teaching builders (`Basic_ir.to_cps`, the `Residual`/`Residual_sc`
+entries) stay as internal test-support; the CLI never compiles an
+older source through them. Real compiler output (exit 1, no artifact
+either way):
 
 ```text
 $ adabasic compile narrow.abas -o narrow.uplc
@@ -311,12 +314,15 @@ always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transact
 The warning fires on every R1 shape: bare `ACCEPT`, an unused
 `CONTEXT ... AS SCRIPTCONTEXT` declaration, `PARAMETER` bindings
 (curried accept), and either `TARGET` spelling (`PlutusV3`,
-`Cardano.PlutusV3`). It stays silent on everything else: `REJECT`
-(always rejects), `REQUIRE`-guarded bodies (acceptance is conditional
-at source level — even a tautology the optimizer folds away at some
-`-O` level but not at others), partial pure expressions
+`Cardano.PlutusV3`). It also fires on the R2 twin: `ANY CONTEXT`
+with an unconditionally accepting body (lane 99 r25, controller
+ruling under ADDENDUM 15 — such a script accepts every well-formed
+ledger transaction). It stays silent on everything else: `REJECT`
+(always rejects), `REQUIRE`-guarded bodies (R1 or R2; acceptance is
+conditional at source level — even a tautology the optimizer folds
+away at some `-O` level but not at others), partial pure expressions
 (`Divide`/`Mod` over a non-literal divisor — a zero parameter rejects
-at runtime), R2 (`ANY CONTEXT`), and purposeful
+at runtime), and purposeful
 validators (a `SPENDING` purpose with `ACCEPT` lowers the full
 purpose-gated route, not R1).
 

@@ -22,15 +22,14 @@ let narrowing_retired_message =
    TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: \
    examples/adabasic/identity/vesting_fc01.abas)"
 
-(* Lane 99 r22 (N2): the facade retirement message for legs PROGRAM
-   sources. A legs source does not use the narrowing surface, so naming
-   it misdiagnoses the problem. This names the older surface generically
-   and points at the forward form and model. *)
+(* Lane 99 r22 (N2), r25: the facade retirement message for older
+   PROGRAM sources. A teaching source has no legs, so naming them
+   misdiagnoses the problem; the message names the older surface
+   generically and points at the forward form and model. *)
 let legacy_program_retired_message =
-  "the older PROGRAM surface (REQUIRE ... legs then ACCEPT) is retired; \
-   rewrite on the forward surface CONTRACT ... TARGET PlutusV3 ... \
-   VALIDATOR ... SPENDING CONTEXT ... (model: \
-   examples/adabasic/identity/vesting_fc01.abas)"
+  "the older PROGRAM surface is retired; rewrite on the forward surface \
+   CONTRACT ... TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... \
+   (model: examples/adabasic/identity/vesting_fc01.abas)"
 
 (** Does a source spell the narrowing route? Keyed on lines only this route
     accepted: a WITH line, an END WITH line, or the named CONTEXT declaration
