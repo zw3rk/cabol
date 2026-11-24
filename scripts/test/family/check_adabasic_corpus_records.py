@@ -14,6 +14,10 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      fetched blob sha, and per-row cites into the original's wire shape
      (<source-basename>:<lines>, at least rows_tested of them); tally fields
      parse and add up; dflt/o1 agree; no diagnostic (gaps carry the refusal).
+     D4 (r29 ADDENDUM 16): the battery header names the ENCODER ranges --
+     the original datum/redeemer type definitions fixing tag/arity/field
+     order, with a KIND declaration -- and at least one row cite falls
+     inside each ENCODER range (rows trace to the encoder).
   E. RECORDED-GAP: no .uplc artifact under the unit dir; the ledger diagnostic
      is a located refusal (file:line:col error [ABAS-Exxxx]); adabasic-owned
      record text (.abas, LIMITATIONS.md ## adabasic, ledger disclosure/notes)
@@ -233,6 +237,61 @@ def check_row(root, row, fetch, batteries):
     # records describe measured verdicts, where accept language is evidence.
 
 
+ENCODER_LINE_RE = re.compile(
+    r"^#\s+(datum|redeemer):\s+(\S+?):(\d+)-(\d+)\s+KIND\s+(\S.*\S|\S)\s*$")
+ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*$")
+
+
+def check_battery_encoder(u, txt, orig):
+    """Rule D4 (r29 ADDENDUM 16): the battery header names the original
+    type definitions that fix the datum/redeemer wire encoding, and at
+    least one row cite falls inside each ENCODER range (rows trace to
+    the encoder, not just to behavior lines)."""
+    base = os.path.basename(orig.get("path") or "")
+    enc = {}
+    for line in txt.splitlines():
+        m = ENCODER_LINE_RE.match(line)
+        if m:
+            enc[m.group(1)] = (m.group(2), int(m.group(3)), int(m.group(4)),
+                               m.group(5))
+            continue
+        m = ENCODER_NONE_RE.match(line)
+        if m:
+            enc[m.group(1)] = None
+    for which in ("datum", "redeemer"):
+        if which not in enc:
+            fail(u, "battery-encoder", "header names no ENCODER %s range" % which)
+            continue
+        rng = enc[which]
+        if rng is None:
+            continue
+        efile, start, end, kind = rng
+        if efile != base:
+            fail(u, "battery-encoder",
+                 "ENCODER %s file %r != original %r" % (which, efile, base))
+        if start <= 0 or end < start:
+            fail(u, "battery-encoder",
+                 "ENCODER %s range %d-%d malformed" % (which, start, end))
+        if not kind.strip():
+            fail(u, "battery-encoder", "ENCODER %s names no KIND" % which)
+    # row cites: `# row N: <file>:<line>[-<line>]`
+    cites = []
+    for m in re.finditer(r"^#\s+row\s+\d+:\s+(\S+?):(\d+)(?:-(\d+))?\s*$",
+                         txt, re.M):
+        lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
+        cites.append((m.group(1), lo, hi))
+    for which in ("datum", "redeemer"):
+        rng = enc.get(which)
+        if rng is None:
+            continue
+        efile, start, end, _kind = rng
+        if not any(f == efile and lo <= end and hi >= start
+                   for f, lo, hi in cites):
+            fail(u, "battery-encoder",
+                 "no row cite falls inside ENCODER %s range %s:%d-%d"
+                 % (which, efile, start, end))
+
+
 def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
     bat = row.get("battery") or ""
     if not bat:
@@ -259,6 +318,7 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
         fail(u, "battery", "FAITHFUL/PARTIAL row carries a refusal diagnostic")
     if not (row.get("log") or "").strip():
         fail(u, "battery", "empty log pointer")
+    check_battery_encoder(u, txt, orig)
     batteries.append((u, bpath))
 
 
