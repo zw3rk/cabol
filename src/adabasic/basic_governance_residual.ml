@@ -1027,7 +1027,10 @@ let payload_and_legs supply span ~(family : family) ~script_info_var
          (lane 99 r27 B1: the old code UnIData'd the index). Unwrap the
          procedure (tag 0, fail closed), UnIData its deposit field (a
          non-integer deposit errors — fail closed, error term), and keep
-         the procedure raw for the legs. *)
+         the procedure raw for the legs. The index itself is unread and
+         unchecked at runtime (a malformed index is ignored per the
+         unread-data rule); only the procedure shape and its deposit are
+         enforced. *)
       let procedure_fields = fresh supply "proposal_procedure_fields" span in
       let deposit_data = fresh supply "proposal_deposit_data" span in
       let deposit_k = fresh supply "proposal_deposit_k" span in
