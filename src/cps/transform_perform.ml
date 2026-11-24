@@ -5858,8 +5858,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      through this loop's own recursion). *)
   let rest_ctx_pre =
     { body_ctx_pre with
-      loop_carried =
-        extend_carried ctx.loop_carried (counter_var :: kernel_accums) }
+      loop_carried = extend_carried ctx.loop_carried kernel_accums }
   in
   (* Lane 76 r7: install the loop parameters' reaching
      representations. Each accumulator binds its entry storage
@@ -7238,9 +7237,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
         lane34_binder_stack = ctx.lane34_binder_stack;
         current_loop_exits = outer_exits;
         current_loop_cycles = outer_cycles;
-        loop_carried =
-          extend_carried ctx.loop_carried
-            (key_var :: value_var :: kernel_accums);
+        loop_carried = extend_carried ctx.loop_carried kernel_accums;
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
@@ -7557,8 +7554,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
      lowering). *)
   let rest_ctx_pre =
     { body_ctx_pre with
-      loop_carried =
-        extend_carried ctx.loop_carried (counter_var :: kernel_accums) }
+      loop_carried = extend_carried ctx.loop_carried kernel_accums }
   in
   (* Lane 76 r7: install every accumulator's entry storage value
      (the TIMES counter is a fresh variable no body can utter, so
