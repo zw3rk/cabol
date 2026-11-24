@@ -12,6 +12,26 @@
    lane: w2-cu-106-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
+   RECORDED GAP (lane 88 r30; the r27 PARTIAL below is superseded): the
+   unit refuses at check time with a located diagnostic and ships no
+   artifact. The source TearDown credits per key with an if/elif chain
+   (micropayments.py:94-100): when alice and bob are the same key every
+   output credits alice, so a positive bob balance can never be met and
+   the source rejects. The retired r27 artifact's two independent
+   ValuePaidToAtLeast existence checks are both satisfiable by a single
+   output, so it accepted a same-key TearDown the source rejects (lane
+   88 r30 same-key probes, r30-batteries/cu106_samekey.r30.log, default
+   and -O1; the datum's keys and balances are chosen by whoever locks
+   the UTxO, so the transaction is ledger-reachable). Key inequality
+   has no surface form (no strict/inequality comparison, PAS-15(11)),
+   so the honest KeysDiffer guard below trips the located
+   unknown-predicate refusal. (Second, disclosed, difference in the
+   retired form: it was stricter on negative balances — the source
+   accepts balance_bob = -5 since 0 >= -5, while the typed Integer
+   decode rejects — likewise unguardable.) The current unit ships no
+   artifact, so the net relation is liveness-only; review sets the
+   posture (PAS-19).
+
    OpShin micropayments channel (examples/smart_contracts/micropayments.py)
    under the locked PasCard surface, spending purpose, route-register
    shell 2 of style-guide PAS-17 (params before purpose, no era clause;
@@ -80,13 +100,16 @@
    instantiation placeholder, not a source value), which no real key
    satisfies.
 
-   Net acceptance relation against the source: strictly stronger - every
-   transaction this artifact accepts is source-valid (TearDown with both
-   signatures and both payout floors sits inside the source's
-   either-signature plus floors relation; Micropayments accepts
-   nothing), while single-signature teardowns and every source-valid
-   payment batch are rejected here (a disclosed liveness loss on the
-   channel's fast path). A redeemer outside the two declared
+   Net acceptance relation of the retired r27 artifact against the
+   source (retired form; superseded by the RECORDED GAP paragraph
+   above): strictly stronger on distinct-key datums - every transaction
+   it accepted was source-valid (TearDown with both signatures and both
+   payout floors sat inside the source's either-signature plus floors
+   relation; Micropayments accepted nothing), while single-signature
+   teardowns and every source-valid payment batch were rejected there
+   (a disclosed liveness loss on the channel's fast path) - but it
+   wrongly accepted same-key TearDowns the source rejects, which is why
+   no artifact ships now. A redeemer outside the two declared
    constructors matches no case branch and rejects, as the source's
    final assert False (micropayments.py:174-176); the inner
    invalid-payment assert (micropayments.py:138-139) lives inside the
@@ -146,6 +169,7 @@ begin
       require(SignedBy(ctx.TxInfo, D.pubkeyhash_bob));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.pubkeyhash_alice, D.balance_alice));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.pubkeyhash_bob, D.balance_bob));
+      require(KeysDiffer(D.pubkeyhash_alice, D.pubkeyhash_bob));
       accept;
   end;
 end.
