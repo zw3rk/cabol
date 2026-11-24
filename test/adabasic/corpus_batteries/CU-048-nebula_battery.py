@@ -5,6 +5,9 @@
 #   source sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # nebula.ak; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: unknown (TradeDatum defined in nebula/types.ak, imported nebula.ak:3-6, def outside fetched bytes)
+#   redeemer: unknown (TradeAction defined in nebula/types.ak, imported nebula.ak:3-6, def outside fetched bytes)
 #   row 1: nebula.ak:48-54
 #   row 2: nebula.ak:48-54
 #   row 3: nebula.ak:53

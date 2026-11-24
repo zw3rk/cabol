@@ -5,11 +5,15 @@
 #   source sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # OrderValidator.hs; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: OrderValidator.hs:72-74 KIND OrderDatum Constr 0 [odOrder :: Order] wrapping Order Constr 0 [oCreator, oBuyCurrency, oBuyToken, oBuyAmount] (:48-54, unstableMakeIsData)
+#   (battery DAT is the flattened 4-field artifact shape; .abas:74-81 shape-only disclosure)
+#   redeemer: OrderValidator.hs:67-67 KIND data OrderAction = CancelOrder Constr 0 | FullMatch Constr 1 (declaration order, unstableMakeIsData)
 #   row 1: OrderValidator.hs:87-88
 #   row 2: OrderValidator.hs:87-88
 #   row 3: OrderValidator.hs:148-149
 #   row 4: OrderValidator.hs:148-149
-#   row 5: OrderValidator.hs:85-86
+#   row 5: OrderValidator.hs:72-74
 #   row 6: OrderValidator.hs:67
 #   row 7: OrderValidator.hs:89-91
 #   row 8: OrderValidator.hs:89-91

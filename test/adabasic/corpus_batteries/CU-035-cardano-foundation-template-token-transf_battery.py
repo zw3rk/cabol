@@ -5,6 +5,11 @@
 #   source sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # token-transfer.ak; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: none
+#   (spend takes Option<Data> and ignores it, token-transfer.ak:26-27)
+#   redeemer: none
+#   (spend takes Data and ignores it, token-transfer.ak:26-27)
 #   row 1: token-transfer.ak:70-73
 #   row 2: token-transfer.ak:70-73
 #   row 3: token-transfer.ak:70-73

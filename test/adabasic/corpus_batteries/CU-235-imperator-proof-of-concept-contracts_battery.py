@@ -5,6 +5,9 @@
 #   source sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # validator.pluto; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: unknown (single-line compiled term; p0/p1/p2 binders opaque, no datum declaration in fetched bytes)
+#   redeemer: validator.pluto:1-1 KIND p1 position (field-name-selected via 0x706b68/0x5f/0x637478 match; opaque)
 #   row 1: validator.pluto:1
 #   row 2: validator.pluto:1
 #   row 3: validator.pluto:1

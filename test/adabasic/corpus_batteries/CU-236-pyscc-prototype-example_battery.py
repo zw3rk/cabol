@@ -5,8 +5,11 @@
 #   source sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # real_sc.py; one cite per battery row, file order):
-#   row 1: real_sc.py:13-14
-#   row 2: real_sc.py:13-14
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: real_sc.py:4-6 KIND class CancelDatum CONSTR_ID 0 [pubkeyhash: bytes]
+#   redeemer: real_sc.py:9-10 KIND class CancelRedeemer CONSTR_ID 0 (nullary)
+#   row 1: real_sc.py:4-6
+#   row 2: real_sc.py:9-10
 #   row 3: real_sc.py:13-14
 #   row 4: real_sc.py:13-14
 #   row 5: real_sc.py:13-14

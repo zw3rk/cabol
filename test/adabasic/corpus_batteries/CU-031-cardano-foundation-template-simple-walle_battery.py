@@ -5,9 +5,13 @@
 #   source sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # funds.ak; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: none
+#   (spend datum is Option<Data>, ignored, funds.ak:22)
+#   redeemer: funds.ak:15-18 KIND Action = ExecuteTx Constr 0 | Withdraw Constr 1, nullary (declaration order)
 #   row 1: funds.ak:75
 #   row 2: funds.ak:75
-#   row 3: funds.ak:79-81
+#   row 3: funds.ak:15-18
 #   row 4: funds.ak:79-81
 #   row 5: funds.ak:67-70
 #   row 6: funds.ak:34-70

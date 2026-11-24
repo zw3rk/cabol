@@ -5,7 +5,11 @@
 #   source sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # validator.pluto; one cite per battery row, file order):
-#   row 1: validator.pluto:50-62
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: validator.pluto:49-50 KIND PubKeyHash (bare beneficiary key hash; entry binds pkh :50, no Constr wrapper)
+#   (battery DAT is the Constr-wrapped artifact shape; carrier deviation disclosed in ledger)
+#   redeemer: validator.pluto:50-50 KIND ignored (bound as _ :50; script returns unit)
+#   row 1: validator.pluto:49-50
 #   row 2: validator.pluto:50-62
 #   row 3: validator.pluto:55-56
 #   row 4: validator.pluto:55-56

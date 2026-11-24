@@ -5,7 +5,11 @@
 #   source sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # index.pebble; one cite per battery row, file order):
-#   row 1: index.pebble:76
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: index.pebble:37-39 KIND state Escrow { deadline: int } (POSIX milliseconds)
+#   (battery datum carries relocated buyer/seller/price; .abas:75-78 trust-model disclosure)
+#   redeemer: index.pebble:41-95 KIND spend endpoints accept/refund/settle/recover (endpoint selection arms; state carries the deadline)
+#   row 1: index.pebble:37-39
 #   row 2: index.pebble:85-89
 #   row 3: index.pebble:80-81
 #   row 4: index.pebble:76

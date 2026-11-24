@@ -5,6 +5,11 @@
 #   source sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # simple-transfer.ak; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: none
+#   (spend takes Option<Data> and ignores it, simple-transfer.ak:10)
+#   redeemer: none
+#   (spend takes Data and ignores it, simple-transfer.ak:10)
 #   row 1: simple-transfer.ak:10-12
 #   row 2: simple-transfer.ak:10-12
 #   row 3: simple-transfer.ak:11

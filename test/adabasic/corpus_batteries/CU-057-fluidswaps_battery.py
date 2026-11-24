@@ -5,6 +5,10 @@
 #   source sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # swap.ak; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: none
+#   (_datum: Option<Data>, ignored, swap.ak:20)
+#   redeemer: unknown (SwapRedeemer from the `redeemer` module, imported swap.ak:10, def outside fetched bytes)
 #   row 1: swap.ak:45-48
 #   row 2: swap.ak:114-130
 #   row 3: swap.ak:59-61

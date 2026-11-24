@@ -5,7 +5,10 @@
 #   source sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # VestingValidator.java; one cite per battery row, file order):
-#   row 1: VestingValidator.java:15
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: VestingValidator.java:5-5 KIND record VestingDatum(beneficiary, deadline) (PlutusData fields)
+#   redeemer: VestingValidator.java:12-12 KIND PlutusData (opaque; validate takes a PlutusData redeemer and ignores it)
+#   row 1: VestingValidator.java:5-5
 #   row 2: VestingValidator.java:15
 #   row 3: VestingValidator.java:15
 #   row 4: VestingValidator.java:15
