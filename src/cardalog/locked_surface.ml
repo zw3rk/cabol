@@ -2178,7 +2178,11 @@ let check_key_slots (st : check_state) : (unit, locked_error) result =
   in
   (* [None] for a valid `pkh('<56 hex>')`; otherwise the description
      for the diagnostic plus whether it is a free atom (`CLOG-E3012`
-     family) or another bad value (`CLOG-E3011`). *)
+     family) or another bad value (`CLOG-E3011`). Long literals are
+     shortened: the span already locates the full text. *)
+  let shorten value =
+    if String.length value > 40 then String.sub value 0 40 ^ "..." else value
+  in
   let literal_problem (term : term located) : (string * bool) option =
     match term.node with
     | Compound { name; arguments = [ inner ]; _ } when String.equal name.node "pkh" -> (
@@ -2193,22 +2197,20 @@ let check_key_slots (st : check_state) : (unit, locked_error) result =
                 Printf.sprintf "%d characters (not even hexadecimal)"
                   (String.length value)
             in
-            Some (Printf.sprintf "pkh('%s') (%s)" value width, false)
+            Some (Printf.sprintf "pkh('%s') (%s)" (shorten value) width, false)
         | _ ->
             Some
               ( "pkh/1 with a non-atom argument (a key literal is pkh('<56 hex>)')",
                 false ))
     | Integer_literal value ->
-        Some (Printf.sprintf "integer %s (not a 28-byte key)" (Z.to_string value), false)
+        let shown = shorten (Z.to_string value) in
+        Some (Printf.sprintf "integer %s (not a 28-byte key)" shown, false)
     | String_literal value ->
-        let shown =
-          if String.length value > 40 then String.sub value 0 40 ^ "..." else value
-        in
         Some
-          ( Printf.sprintf "string \"%s\" (%d bytes, not a pkh/1 key literal)" shown
-              (String.length value),
+          ( Printf.sprintf "string \"%s\" (%d bytes, not a pkh/1 key literal)"
+              (shorten value) (String.length value),
             false )
-    | Atom value -> Some (Printf.sprintf "free atom `%s`" value, true)
+    | Atom value -> Some (Printf.sprintf "free atom `%s`" (shorten value), true)
     | _ -> None
   in
   (* Per-clause variable places: every node the variable touches. *)
