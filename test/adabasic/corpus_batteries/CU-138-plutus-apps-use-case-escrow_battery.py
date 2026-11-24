@@ -5,6 +5,9 @@
 #   source sha256: 90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # Escrow.hs; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: unknown (PaymentPubKeyHash via Ledger import Escrow.hs:60, bound as DatumType Escrow.hs:180; ctors/tags external to fetched bytes)
+#   redeemer: Escrow.hs:175-182 KIND data Action = Redeem Constr 0 | Refund Constr 1, nullary (declaration order, unstableMakeIsData :182)
 #   row 1: Escrow.hs:213-215
 #   row 2: Escrow.hs:213-215
 #   row 3: Escrow.hs:214
@@ -18,7 +21,10 @@
 (dbafa0f): Redeem owes escrowDeadline `after` range + meetsTarget all targets
 :206-210 (upper-bound/output legs inexpressible, disclosed fail-closed); Refund
 owes (deadline-1) `before` range + contributor signed :211-213 (both expressible:
-REQUIRE ValidityStart >= Deadline + Contributor IN Signers)."""
+REQUIRE ValidityStart >= Deadline + Contributor IN Signers). Datum rows use the
+ORIGINAL bare-key shape (DatumType Escrow = PaymentPubKeyHash, :180); the
+artifact's relocated DIM cannot decode it, so source-accept rows are disclosed
+(artifact rejects) and source-reject rows match (CU-136 precedent, r29 ADDENDUM 16)."""
 import os, subprocess, sys
 import os as _os
 REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
@@ -57,11 +63,16 @@ def sctx(signers, lo, redeemer, datum, purpose=None):
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
     return C.script_context(info(signers, lo), redeemer, si)
 D = lambda tag, fields: C.Constr(tag, fields)
-DAT = D(0, (C.b(CONTRIB), C.i(DL)))
+# Original-shaped datum: the bare contributor key hash alone
+# (DatumType Escrow = PaymentPubKeyHash, Escrow.hs:180; the deadline lives in
+# EscrowParams Escrow.hs:143-151, not in the datum). CU-136 precedent: the
+# artifact's relocated DIM cannot decode it, so source-accept rows are
+# disclosed (artifact rejects) and source-reject rows match (both reject).
+DAT = D(0, (C.b(CONTRIB),))
 REDEEM, REFUND, BAD = D(0, ()), D(1, ()), D(5, ())
 cases = [
-    ("refund contrib lo=1500 (source ACCEPT)", sctx([CONTRIB], 1500, REFUND, DAT), "accept"),
-    ("refund contrib lo=1600 (source ACCEPT)", sctx([CONTRIB], 1600, REFUND, DAT), "accept"),
+    ("refund contrib lo=1500 (source ACCEPT; artifact REJECT decode)", sctx([CONTRIB], 1500, REFUND, DAT), "disclosed"),
+    ("refund contrib lo=1600 (source ACCEPT; artifact REJECT decode)", sctx([CONTRIB], 1600, REFUND, DAT), "disclosed"),
     ("refund lo=1499 (source REJECT)", sctx([CONTRIB], 1499, REFUND, DAT), "reject"),
     ("refund wrong-signer (source REJECT)", sctx([OTHER], 1500, REFUND, DAT), "reject"),
     ("refund missing datum (source REJECT)", sctx([CONTRIB], 1500, REFUND, None), "reject"),

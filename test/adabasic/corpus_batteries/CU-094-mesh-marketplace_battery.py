@@ -5,7 +5,10 @@
 #   source sha256: b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # marketplace.ak; one cite per battery row, file order):
-#   row 1: marketplace.ak:53-56
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: marketplace.ak:9-16 KIND MarketplaceDatum Constr 0 [seller: Address, price: Int, policy: ByteArray, tokenName: ByteArray] (single-constructor)
+#   redeemer: marketplace.ak:18-21 KIND MarketplaceRedeemer Buy Constr 0 | Close Constr 1 (nullary variants, declaration order)
+#   row 1: marketplace.ak:9-16
 #   row 2: marketplace.ak:53-56
 #   row 3: marketplace.ak:32-52
 #   row 4: marketplace.ak:54-55
@@ -150,6 +153,7 @@ def sch_dat(seller=K_A, owner=K_C, fee=FEE_BP):
     return C.Constr(0, (C.b(owner), C.i(fee), C.b(seller), C.i(P), C.b(POL), C.b(b"tok")))
 PAY_OK = [txout(addr_key(K_A), P + L), txout(addr_key(K_C), P * FEE_BP // 10000)]
 DIS_BUY = ("DISCLOSED", "header 'Buy stays REJECT (value legs inexpressible, disclosed gap)' / LIMITATIONS 'Buy arm fails closed'")
+DIS_SCH = ("DISCLOSED", "artifact-only accept: source REJECTs any non-4-field datum at typed decode (marketplace.ak:30); 6-field relocated datum is undecodable by the source")
 SRC_SHAPE = ("CHECK-DISCLOSURE", "source-shaped Address-seller datum; header claims 'Shape mirrors the source datum: Seller Address...'")
 ROWS = [
   # ---- source-shaped datum (marketplace.ak:9-16) ----
@@ -163,8 +167,8 @@ ROWS = [
   ("buy src-datum two script inputs", "reject", "marketplace.ak:33-39 inputs_at single", ctx(BUY, src_dat(), [K_B], lo=100, outputs=PAY_OK, own_lovelace=L,
         inputs=[txin(OWN_TX, 0, addr_script(SCRIPT_HASH), L, src_dat()), txin(bytes.fromhex("dd" * 32), 0, addr_script(SCRIPT_HASH), L, src_dat())]), None),
   # ---- unit-schema datum (owner/fee relocated, seller narrowed to PKH) ----
-  ("close sch-datum seller-signed", "accept", "marketplace.ak:53-56 (mapping seller=key addr K_A)", ctx(CLOSE, sch_dat(), [K_A], lo=100, own_lovelace=L), None),
-  ("close sch-datum signers [B,C,A]", "accept", "marketplace.ak:55 list.has", ctx(CLOSE, sch_dat(), [K_B, K_C, K_A], lo=100, own_lovelace=L), None),
+  ("close sch-datum seller-signed", "disclosed", "marketplace.ak:53-56 (mapping seller=key addr K_A)", ctx(CLOSE, sch_dat(), [K_A], lo=100, own_lovelace=L), DIS_SCH),
+  ("close sch-datum signers [B,C,A]", "disclosed", "marketplace.ak:55 list.has", ctx(CLOSE, sch_dat(), [K_B, K_C, K_A], lo=100, own_lovelace=L), DIS_SCH),
   ("buy sch-datum proceeds+fee paid", "accept", "marketplace.ak:32-52 (mapping)", ctx(BUY, sch_dat(), [K_B], lo=100, outputs=PAY_OK, own_lovelace=L), DIS_BUY),
   ("close sch-datum wrong signer K_B", "reject", "marketplace.ak:55", ctx(CLOSE, sch_dat(), [K_B], lo=100, own_lovelace=L), None),
   ("close sch-datum no signers", "reject", "marketplace.ak:55", ctx(CLOSE, sch_dat(), [], lo=100, own_lovelace=L), None),
