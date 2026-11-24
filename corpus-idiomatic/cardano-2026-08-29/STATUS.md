@@ -687,11 +687,12 @@ Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
   with a located diagnostic and ships no artifact). New tallies: 775
   rows, 716 `accepted`, 59 `recorded-gap`. All five `artifact_sha256`
   values re-pinned to the rewritten files.
-- CU-022 stays `accepted` (partial): the reveal arm gains the tick-exact
-  EndsBefore upper fence (source-shaped battery, 0 mismatches at default
-  and -O1); only the disclosed sha3/sha256 hash-family substitution
-  remains. Classifications: CU-019/024/141/142 recorded-gap, CU-022
-  partial, no faithful claim change elsewhere.
+- CU-022 stays `accepted` (partial): the reveal arm gains the EndsBefore
+  upper fence ("tick-exact" as then claimed; the b2 battery's source model
+  was wrong — corrected in lane 88 r28, whose corner probes value-prove two
+  disclosed non-ledger corners); only the disclosed sha3/sha256 hash-family
+  substitution remains. Classifications: CU-019/024/141/142 recorded-gap,
+  CU-022 partial, no faithful claim change elsewhere.
 
 ## Lane 88 r27 corpus ledger (ADDENDUM 13(3))
 

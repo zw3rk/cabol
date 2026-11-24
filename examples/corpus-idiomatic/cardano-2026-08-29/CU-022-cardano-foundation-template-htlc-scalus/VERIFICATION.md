@@ -43,8 +43,9 @@
 - command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts (DeepNesting/ExcessiveBuiltinApplications BE-UPLC-STRUCT-W warnings only)
-- value battery T/l88-pascard/r26/b2/cu022_battery.py on source-shaped data (pinned pluc, default and -O1 agree, 0 mismatches): commit arm 4/4, reveal arm time/signature rows agree, 7-tick open/closed boundary sweep agrees, sha3/sha256 cross-family rows follow the disclosed substitution
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-022.json re-verifies on the fetched pinned original (HtlcValidator.scala spend 56-65): 9/9 rows match at default and -O1 (1 accept + 8 rejects; commit arm exact, reveal fence/nosig/badhash/unbounded/purpose/tag rejections); the sha3/sha256 reveal-accept difference stays disclosed in the header/LIMITATIONS, outside the battery subset.
+- value battery T/l88-pascard/r26/b2/cu022_battery.py on source-shaped data (pinned pluc, default and -O1 agree): commit arm 4/4, reveal arm time/signature rows agree, sha3/sha256 cross-family rows follow the disclosed substitution. Its 7-tick open/closed boundary sweep used the wrong source model (it modelled the source as normalizing closure); the sweep is superseded by the r28 corner probes below.
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-022.json re-verifies on the fetched pinned original (HtlcValidator.scala spend 56-65): 9/9 rows match at default and -O1 (1 accept + 8 rejects; commit arm and reveal fence/nosig/badhash/unbounded/purpose/tag rejections on ledger-shaped bounds); the sha3/sha256 reveal-accept difference stays disclosed in the header/LIMITATIONS, outside the battery subset.
+- lane l88 r28 (PARTIAL, review r26 B1(c)): r28 corner probes corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu022_corner.r28.log use the corrected source model (both bounds read raw, Contexts.scala:138-143): 6/6 rows at default and -O1 — ledger-shaped controls agree; the closed-upper-at-timeout corner (source accept, artifact reject), the open-lower corner (source reject, artifact accept), and the degenerate timeout <= 0 + unbounded-lower corner (source accept, artifact reject) are value-proven as the disclosed divergences.
 
 ## RC N-1 provenance
 
@@ -56,4 +57,4 @@
 
 ## Lane 88 r26 provenance
 
-- 2026-11-24 (lane 88 r26, review r23 B2): partial. The reveal arm gains the tick-exact EndsBefore upper fence (source-shaped battery at default and -O1, 0 mismatches); only the disclosed sha3/sha256 hash-family substitution remains. Artifact bytes CHANGED (fence added): sha re-pinned to live bytes. Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated; state stays accepted.
+- 2026-11-24 (lane 88 r26, review r23 B2): partial. The reveal arm gains the EndsBefore upper fence ("tick-exact" as then claimed; the r26 b2 battery's source model was wrong — corrected in r28, see the lane l88 r28 bullet above); only the disclosed sha3/sha256 hash-family substitution remains. Artifact bytes CHANGED (fence added): sha re-pinned to live bytes. Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated; state stays accepted.

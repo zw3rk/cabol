@@ -17,18 +17,29 @@
     by-helper rule (PAS-16) this is the inclusive StartsAtOrAfter — unlike
     sibling CU-021, whose Aiken source pinned vodka's strict valid_after
     and therefore takes StartsAfter; the source's finite(0) default makes
-    an unbounded-lower tx fail this check, the same fail direction the
-    inclusive spelling carries. The claim arm's upper fence — the source
+    an unbounded-lower tx fail this check when timeout > 0 (with
+    timeout <= 0 the source accepts an unbounded-lower commit and the
+    artifact rejects it — degenerate-datum corner, disclosed below), the
+    same fail direction the inclusive spelling carries otherwise. The
+    claim arm's upper fence — the source
     requires the exclusive validity upper bound at or before timeout
     ("validTo is exclusive", HtlcValidator.scala:62-64) — renders as
     EndsBefore over the transaction, purpose-gated by the Spending cast
     (ADDENDUM 8(1); the locked surface ships the Ends* legs,
-    ep_check.ml:3290). Tick-exact: exclusive E <= timeout holds exactly
-    when the effective inclusive upper E-1 is strictly below timeout,
-    which is what the locked strict leg checks — open and closed uppers
-    agree with the source on every finite tick (twin-11 strict-tick
-    rows). An unbounded-upper tx fails closed on both (locked
-    infinite-upper rule; source finiteOrFail).
+    ep_check.ml:3290). Fence grain (lane 88 r28 correction of the r26
+    "tick-exact on every finite tick" sentence, which was false): the
+    source reads both bounds RAW and ignores closure (IntervalBound.finite
+    and finiteOrFail return the endpoint only, Contexts.scala:138-143),
+    while the locked surface reads effective endpoints (LD-A3). So on
+    ledger-shaped bounds (closed lower, open upper) the fences agree on
+    every tick, but on two non-ledger bound classes they differ by one
+    tick: a reveal with a CLOSED upper exactly at timeout is source-ACCEPT
+    (1000 <= 1000) and artifact-REJECT (EndsBefore is strict); a commit
+    with an OPEN lower one tick before the timeout is source-REJECT
+    (1000 <= 999 fails) and artifact-ACCEPT (effective 999+1). Both
+    corners are value-proven in corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu022_corner.r28.log
+    (default and -O1 agree). An unbounded-upper tx fails closed on both
+    (locked infinite-upper rule; source finiteOrFail).
     Deviation on the hash family: the source hashes the preimage with
     sha3_256, which is unexercised on this surface, so the evidenced
     Sha256 predicate stands in — the preimage relation is preserved in
@@ -39,11 +50,15 @@
     binding; the eight inline error strings have no channel here (no
     reject statement on this surface — a failed require aborts). Net
     acceptance relation against the source: the commit arm and the time
-    dimension of the reveal arm are preserved; the reveal arm is neither
-    weaker nor stronger on the preimage (different hash family), so
-    overall the artifact is neither weaker nor stronger than the source
-    on hash grounds alone — each accepts transactions the other rejects
-    only across the sha3/sha256 substitution. The source states no value,
+    dimension of the reveal arm are preserved on every ledger-shaped
+    bound; the reveal arm is neither weaker nor stronger on the preimage
+    (different hash family). Time/signature divergences are exactly the
+    two disclosed non-ledger corners (closed upper at timeout: artifact
+    one tick stricter; open lower: artifact one tick looser per LD-A3)
+    plus the degenerate timeout <= 0 corner — so each accepts
+    transactions the other rejects across the sha3/sha256 substitution
+    and those three disclosed corners, and nowhere else. The source
+    states no value,
     output, or mint constraint and none is added.
 
     unit-id: CU-022-cardano-foundation-template-htlc-scalus

@@ -40,9 +40,10 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: HeliosTimeLock | params: [Context] | body: [require; require; accept]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- lane l88 r2 port: superseded — `pascard check` exited 0 at port time; the lane l88 r28 bullet below records the current state (check/compile exit 1, located E008, no artifact).
 - verdict battery pairs-3.json CU-208: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts).
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-208.json verifies the beneficiary arm on the fetched pinned original (validator.hl main): 7/7 rows match at default and -O1 (2 accepts + 5 rejects; strict at-bound fence and open-bound grain agree); the dropped owner-before-lock arm stays disclosed in the header/LIMITATIONS, outside the battery subset.
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): superseded — r27 battery CU-208.json verified the beneficiary arm on Constr-0-decoded datums only (7/7 rows at default and -O1); Constr 0 is not the source wire shape (Helios reads List), so that battery did not cover source-shaped data.
+- lane l88 r28 (RECORDED GAP): r28 wire probes corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu208_wire.r28.log value-prove the retired r27 artifact wire-wrong on the pinned original's shapes (validator.hl main): it accepts a Constr-0 datum the source rejects (row A, both levels) and rejects List-datums the source accepts (rows B/C, both levels); row D agrees. The body now spells both arms' honest guards; the owner arm's StartsBefore trips the located [PASC-EP-E008] (109:11), so `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with no artifact. R28 refusal battery: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P2 R4P2K provenance
 

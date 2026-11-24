@@ -1,0 +1,11 @@
+TSV: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r28/cu021probe/q3_spot_results.partial.tsv
+compile dflt 0 warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+cu021probe	dflt	GUESS{answer=correct preimage} Constr 0 [B pre], no signer	source=accept	got=reject
+cu021probe	dflt	GUESS{answer=wrong preimage}	source=reject	got=reject
+cu021probe	dflt	bare B pre redeemer (not source-shaped)	source=reject	got=reject
+cu021probe	dflt	WITHDRAW owner lower=exp+1	source=accept	got=accept
+compile o1 0 CPS optimizations: 9 substitutions
+cu021probe	o1	GUESS{answer=correct preimage} Constr 0 [B pre], no signer	source=accept	got=reject
+cu021probe	o1	GUESS{answer=wrong preimage}	source=reject	got=reject
+cu021probe	o1	bare B pre redeemer (not source-shaped)	source=reject	got=reject
+cu021probe	o1	WITHDRAW owner lower=exp+1	source=accept	got=accept

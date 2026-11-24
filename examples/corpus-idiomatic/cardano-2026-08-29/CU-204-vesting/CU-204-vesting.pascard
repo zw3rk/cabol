@@ -35,13 +35,15 @@
     (vesting.hl:24), and stays in source order so Claim keeps wire
     position 1 (PAS-18; CU-005 precedent).
 
-    Net acceptance relation against the source: strictly weaker. The
-    Claim arm is exact on every ledger-reachable bound class (NegInf and
-    closed-finite); the synthetic open-finite class diverges one tick
-    weaker, as recorded by the sibling languages. The Cancel arm accepts
-    a creator-signed cancel at any validity start, including starts at or
-    after the deadline that the source rejects; nothing the source
-    accepts is rejected here.
+    Net acceptance relation of the retired compiling form against the
+    source: strictly weaker. The Claim arm was exact on every
+    ledger-reachable bound class (NegInf and closed-finite); the synthetic
+    open-finite class diverged one tick weaker, as recorded by the sibling
+    languages. The Cancel arm accepted a creator-signed cancel at any
+    validity start, including starts at or after the deadline that the
+    source rejects; nothing the source accepts was rejected there. The
+    current unit ships no artifact (RECORDED GAP below), so the net
+    relation is liveness-only.
 
     The .trace("VS…") wrappers (vesting.hl:21,24,28,31) are Helios debug
     annotations around the same booleans, not on-chain policy; dropped. A
