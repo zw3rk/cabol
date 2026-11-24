@@ -7,8 +7,8 @@
    the validator header (the [validator] combinator name) on stderr,
    exit 0, with the artifact byte-identical. The CONTROLLER RULING under
    ADDENDUM 15 extends this to purpose-agnostic ([anyValidator])
-   scripts whose body accepts unconditionally. Lane 90 r35 (nonblocking N1): a body that only reads the context and accepts warns too, decided by artifact semantics (the emitter drops the unused read). (A conditional
-   anyValidator body — a [require], a narrow, a context read — stays
+   scripts whose body accepts unconditionally. Lane 90 r35 (nonblocking N1): a body that only reads the context through pure projections and accepts warns too, decided by artifact semantics (the emitter drops the unused read). (A conditional
+   anyValidator body — a [require] over the context, a narrow or cast, a use of the read value — stays
    silent, as do purposeful scripts), and neither does an R1 shape that
    rejects (the gate folds the closed policy exactly, so a warning is
    present exactly where pluc accepts). *)

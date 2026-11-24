@@ -417,6 +417,20 @@ and r1_apply prog env ip defname bound params body final args =
         let callenv = List.combine params vals @ bound in
         r1_body prog callenv (defname :: ip) body final
 
+(** Lane 90 r35 (nonblocking N1): whether a bound expression is a pure
+    projection read — names and symbol-key/index/projection views over
+    them. Such a read is total on every well-formed context: it never
+    rejects, so dropping an unused one (as the emitter does) changes no
+    verdict. Narrows and casts, calls, head/byte-index reads and every
+    other computation can fail on well-formed inputs and stay
+    conditional. *)
+and bind_is_total_read : expr -> bool = function
+  | EName _ -> true
+  | EKey (sub, _, _) -> bind_is_total_read sub
+  | EIndex (sub, _, _) -> bind_is_total_read sub
+  | EProj (_, args, _) -> List.for_all bind_is_total_read args
+  | _ -> false
+
 and r1_fold_stmts prog env ip last = function
   | [] -> Some (env, last)
   | (SRequire (_, cond, _), _) :: rest -> (
@@ -426,14 +440,20 @@ and r1_fold_stmts prog env ip last = function
   | (SBind (n, v, _), _) :: rest -> (
       match r1_eval prog env ip v with
       | None ->
-          (* Lane 90 r35 (nonblocking N1): a context read whose value
-             the folder cannot see does not decide the body — the
-             emitter's dead-binding elimination drops an unused read,
-             so the fold binds unknown and continues, deciding by
-             artifact semantics. Any later use of the name folds to
-             [None], so conditional bodies stay silent. *)
-          r1_fold_stmts prog ((n, RUnknown) :: env) ip (Some RUnknown)
-            rest
+          (* Lane 90 r35 (nonblocking N1): a pure projection read whose
+             value the folder cannot see does not decide the body — the
+             read is total on well-formed contexts and the emitter drops
+             an unused read, so the fold binds unknown and continues,
+             deciding by artifact semantics. Anything that can fail on a
+             well-formed input — a narrow or cast, a call, a head or
+             byte-index read, any other computation — keeps the old
+             abort: its check may reject, so the body stays conditional.
+             Any later use of the bound name still folds to [None], so
+             conditional bodies stay silent. *)
+          if bind_is_total_read v then
+            r1_fold_stmts prog ((n, RUnknown) :: env) ip (Some RUnknown)
+              rest
+          else None
       | Some vv ->
           r1_fold_stmts prog ((n, vv) :: env) ip (Some vv) rest)
   | (SExpr (v, _), _) :: rest -> (
