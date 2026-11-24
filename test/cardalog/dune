@@ -902,7 +902,7 @@
 (test
  (name test_r1_warning)
  (modules test_r1_warning)
- (libraries cabol.cardalog cabol.backend ounit2)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
  (deps ../../test/cardalog/boundary_id/unused_ctx_after.clog
        ../../test/cardalog/boundary_id/unused_ctx_before.clog
        ../../test/cardalog/boundary_id/owner_wins.clog

@@ -325,6 +325,23 @@ let test_sc_triple_default _ =
     (program_default "shared_signer_count.clog")
     (ctx ~signatories:[ a1_key; a2_key; a3_key ] ())
 
+(* N3 (review r25): the declarative count is order-insensitive and
+   distinct — a3+a1 accepts, a1 twice rejects. *)
+let test_sc_reversed_pair_default _ =
+  assert_accept ~label:"shared_signer_count a3+a1 accepts default"
+    (program_default "shared_signer_count.clog")
+    (ctx ~signatories:[ a3_key; a1_key ] ())
+
+let test_sc_duplicate_default _ =
+  assert_check ~label:"shared_signer_count a1+a1 rejects default"
+    (program_default "shared_signer_count.clog")
+    (ctx ~signatories:[ a1_key; a1_key ] ())
+
+let test_sc_duplicate_o1 _ =
+  assert_check ~label:"shared_signer_count a1+a1 rejects O1"
+    (program_o1 "shared_signer_count.clog")
+    (ctx ~signatories:[ a1_key; a1_key ] ())
+
 (* B1: the a1+a2 quorum on a Minting transaction rejects (purpose gate),
    default and -O1. *)
 let test_sc_mint_default _ =
@@ -378,6 +395,10 @@ let suite =
          >:: test_sc_single_default;
          "shared_signer_count a1 alone rejects O1" >:: test_sc_single_o1;
          "shared_signer_count a1+a2+a3 accepts default" >:: test_sc_triple_default;
+         "shared_signer_count a3+a1 accepts default"
+         >:: test_sc_reversed_pair_default;
+         "shared_signer_count a1+a1 rejects default" >:: test_sc_duplicate_default;
+         "shared_signer_count a1+a1 rejects O1" >:: test_sc_duplicate_o1;
          "shared_signer_count minting rejects default" >:: test_sc_mint_default;
          "shared_signer_count minting rejects O1" >:: test_sc_mint_o1;
          "shared_signer_count rewarding rejects default"

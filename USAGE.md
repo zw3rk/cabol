@@ -242,13 +242,18 @@ located warning on stderr from `compile` (every `-O` level) and `check`.
 CardaLog's warning: `cardalog compile: warning: CLOG-W3105:
 test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts
 every transaction (no purpose declared)`. It fires exactly when the
-compiled artifact accepts every transaction (the entry declares no
-purpose and reads no context: `main(_).`, a named head variable,
+compiled artifact accepts every transaction — decided per entry clause
+on the artifact, not by syntax: `main(_).`, a named head variable,
 literal-only bodies, pure helpers, negation/count over context-free
-goals, a multi-clause program with an unconditional accept, any entry
-name); R2 and purposeful scripts never warn. The location is the first
-entry clause, the validator header position where a purpose would be
-declared.
+goals, a multi-clause program with an unconditional accept in either
+position (at every `-O` level), any entry name. A purpose-agnostic
+(R2) CardaLog entry whose body accepts unconditionally warns too
+(`go(script_context(_, _, _)).`, named-destructure and negation-over-
+empty variants), because it accepts every well-formed transaction
+(controller ruling 2026-11-24 under ADDENDUM 15); only R2 entries that
+read the transaction and purposeful scripts never warn. The location is
+the first entry clause, the validator header position where a purpose
+would be declared.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps

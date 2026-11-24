@@ -1353,11 +1353,221 @@ type compiled = {
   policy : Cabol_common.Check_policy.t;
   fail_closed_stub : string option;
   (* ADDENDUM 13(6) (lane 94 r23): [Some] the first entry clause span when
-     the compiled artifact accepts every transaction (R1); the callers
-     print the located [R1_warning] warning. [None] otherwise — including
-     reject-all programs and programs that inspect their context. *)
+     the compiled artifact accepts every transaction (R1); B5 (lane 94
+     r27) extends the verdict per entry clause and to purpose-agnostic
+     (R2) unconditional-accept scripts. The callers print the located
+     [R1_warning] warning. [None] otherwise — including reject-all
+     programs and programs that inspect their context. *)
   r1_warning : Syntax.span option;
 }
+
+(* B5 (lane 94 r27, review r25 B5 + controller ruling under ADDENDUM 15):
+   per-entry-clause accept-everything.
+
+   The whole-artifact classifier in [R1_warning] misses two shapes whose
+   artifacts still accept every well-formed transaction:
+   - a multi-clause entry with an unconditional clause ([go(_).] beside
+     a purpose-gated clause): the gated clause keeps the context binder
+     live, so the whole-term check fails at -O0/-O1 (and at every level
+     when the unconditional clause comes second);
+   - a purpose-agnostic (R2) clause whose head only destructures the
+     script context ([go(script_context(_, _, _)).] and named variants)
+     with a context-free body: the destructure itself mentions the
+     binder, so the whole-term check fails at every level.
+
+   Both are decided per clause, on the artifact, never on syntax: a
+   clause qualifies only when its head constrains nothing beyond
+   well-formedness ([_], a variable dead in the body, or the bare
+   [script_context] destructure over such fields — never a purpose
+   gate, datum shape, literal, or purpose-named clause). The module is
+   then recompiled with that single clause under an erased head, at the
+   same -O level and params. The erased program accepts a superset of
+   what the clause accepts, so when the erased artifact accepts
+   everything (the existing whole-term verdict), the clause — and
+   hence the entry — accepts every well-formed transaction. A probe
+   that fails to lower stays silent. Probes run only when the
+   whole-term verdict is false and only for qualifying clauses. *)
+let rec pattern_binds bound (pattern : T.pattern) : string list =
+  match pattern with
+  | T.P_ignore -> bound
+  | T.P_var { name; _ } -> name :: bound
+  | T.P_constr { fields; _ } -> List.fold_left pattern_binds bound fields
+  | T.P_int _ | T.P_string _ | T.P_atom _ | T.P_pkh _ | T.P_unresolved _ ->
+      bound
+
+let rec head_unconstrained (pattern : T.pattern) : bool =
+  match pattern with
+  | T.P_ignore | T.P_var _ -> true
+  | T.P_constr { ctor; fields; _ } ->
+      String.equal ctor "script_context"
+      && List.for_all head_unconstrained fields
+  | T.P_int _ | T.P_string _ | T.P_atom _ | T.P_pkh _ | T.P_unresolved _ ->
+      false
+
+let rec goal_vars bound (goal : T.goal) : string list =
+  match goal with
+  | T.G_call { args; _ } -> List.fold_left arg_vars bound args
+  | T.G_compare { left; right; _ } | T.G_equal { left; right; _ } ->
+      arg_vars (arg_vars bound left) right
+  | T.G_aggregate { inner; value; result; var_spans; _ } ->
+      let bound = result :: bound in
+      let bound =
+        List.fold_left
+          (fun names (span : T.var_span) -> span.current :: names)
+          bound var_spans
+      in
+      let bound =
+        match value with None -> bound | Some actual -> arg_vars bound actual
+      in
+      goal_vars bound inner
+  | T.G_not { inner; var_spans; _ } ->
+      let bound =
+        List.fold_left
+          (fun names (span : T.var_span) -> span.current :: names)
+          bound var_spans
+      in
+      goal_vars bound inner
+
+and arg_vars bound (actual : T.call_arg) : string list =
+  match actual with T.A_var name -> name :: bound | _ -> bound
+
+let lower_to_outcome ?requested_optimization ?output_file ~script_params
+    ~filename
+    ~(policy : Cabol_common.Check_policy.t)
+    ~(source_content : string option) (typed : T.program) =
+  let open Backend in
+  let* program = compile_program ~policy ~filename typed in
+  let config =
+    { (Backend_config.default ()) with
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      compiler_version = "cardalog-locked-epf1";
+      deterministic_seed = "cardalog-locked-epf1-v1";
+      emit_source_map = true;
+      residual_mode = Some Backend_artifacts.Residual;
+      script_params;
+    }
+  in
+  (* Parity with the older public route: when the caller knows the pretty
+     output path, the map names it (Source Map v3 "file"); otherwise the
+     backend keeps its "<input>.uplc" default. Mappings are unchanged. *)
+  let source_map_locs =
+    match output_file with
+    | None -> None
+    | Some output_file ->
+        let open Backend.Backend_input in
+        Some { loc_map = []; use_locs = []; use_site_names = []; output_file }
+  in
+  let input : Backend_input.t =
+    { program;
+      source_files = [ { path = filename; content = source_content } ];
+      field_strategy = Backend_input.No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = backend_purpose typed;
+      source_map_locs;
+    }
+  in
+  Ok (program, Compile.compile_from_cps ?requested_optimization config input)
+
+let erased_clause_accepts_everything ?requested_optimization ~script_params
+    ~filename
+    ~(policy : Cabol_common.Check_policy.t) (program : T.program)
+    (clause : T.clause) : bool =
+  match clause.T.head with
+  | [ head ] when head_unconstrained head -> (
+      let bound = pattern_binds [] head in
+      let used = List.fold_left goal_vars [] clause.T.body in
+      (* A purpose-named clause keeps its gate outside the head pattern:
+         erasing the head could drop the gate, so never probe those. *)
+      let named_purpose =
+        match clause.T.purpose with
+        | Some (Locked_schema.Purpose_named _) -> true
+        | _ -> false
+      in
+      if named_purpose || List.exists (fun name -> List.mem name used) bound
+      then false
+      else
+        let erased = { clause with T.head = [ T.P_ignore ] } in
+        let program' = { program with T.entry_clauses = [ erased ] } in
+        match
+          lower_to_outcome ?requested_optimization ~script_params ~filename
+            ~policy ~source_content:None program'
+        with
+        | Error _ -> false
+        | Ok (_program, outcome) -> (
+            match outcome.Backend.Compile.artifacts with
+            | None -> false
+            | Some arts -> R1_warning.accepts_everything arts)
+        | exception _ -> false)
+  | _ -> false
+
+let per_clause_accepts_everything ?requested_optimization ~script_params
+    ~filename
+    ~(policy : Cabol_common.Check_policy.t) (program : T.program) : bool =
+  List.exists
+    (erased_clause_accepts_everything ?requested_optimization ~script_params
+       ~filename ~policy program)
+    program.T.entry_clauses
+
+let compile_checked ?requested_optimization ?output_file
+    ~(quiet : bool)
+    ~(script_params : Cabol_backend.Backend_config.script_param list)
+    ~filename
+    ~(policy : Cabol_common.Check_policy.t)
+    ~(source_content : string option) (typed : T.program) =
+  let* program, outcome =
+    lower_to_outcome ?requested_optimization ?output_file ~script_params
+      ~filename ~policy ~source_content typed
+  in
+  match outcome with
+  | { Backend.Compile.artifacts = Some arts; _ } -> (
+      let fail_closed_stub =
+        match typed.T.entry_clauses with
+        | [] ->
+            let entry_name, entry_arity = typed.T.entry in
+            Some (fail_closed_stub_message ~entry_name ~entry_arity)
+        | _ :: _ -> None
+      in
+      (* ADDENDUM 13(6) (lane 94 r23): the R1 verdict is computed on the
+         real backend term (spine-strip + free-variable check + unit-apply
+         evaluation in [R1_warning]); the artifact is untouched. B5
+         (lane 94 r27): when the whole-term verdict is false, each
+         qualifying entry clause is probed under an erased head at the
+         same -O level and params; the warning is located at the first
+         entry clause (the validator header position, where a purpose
+         would be declared). *)
+      let r1_warning =
+        match typed.T.entry_clauses with
+        | first :: _ when R1_warning.accepts_everything arts ->
+            Some first.T.span
+        | first :: _ when per_clause_accepts_everything ?requested_optimization
+                            ~script_params ~filename ~policy typed ->
+            Some first.T.span
+        | _ -> None
+      in
+      (match (quiet, fail_closed_stub) with
+      | false, Some message ->
+          prerr_endline (Printf.sprintf "cardalog compile: warning: %s" message)
+      | _ -> ());
+      (match (quiet, r1_warning) with
+      | false, Some span ->
+          prerr_endline (R1_warning.format ~command:"compile" span)
+      | _ -> ());
+      Ok { program; outcome; policy; fail_closed_stub; r1_warning })
+  | { Backend.Compile.artifacts = None; diagnostics } ->
+      let message =
+        match diagnostics with
+        | diagnostic :: _ ->
+            Printf.sprintf "backend: %s" (Backend.Diagnostic.to_string diagnostic)
+        | [] -> "backend rejected the lowered program"
+      in
+      let span =
+        { Syntax.start_pos = { filename; line = 1; column = 1 };
+          end_pos = { filename; line = 1; column = 1 };
+        }
+      in
+      Error { code = "CLOG-E3104"; span; message }
 
 let compile_with ?requested_optimization ?output_file
     ?(quiet : bool = false)
@@ -1412,82 +1622,9 @@ let compile_with ?requested_optimization ?output_file
              declared)
     | _, supplied -> Ok supplied
   in
-  let* program = compile_program ~policy ~filename typed in
-  let open Backend in
-  let config =
-    { (Backend_config.default ()) with
-      language_id = "cardalog";
-      language_version = "0.0.0";
-      compiler_version = "cardalog-locked-epf1";
-      deterministic_seed = "cardalog-locked-epf1-v1";
-      emit_source_map = true;
-      residual_mode = Some Backend_artifacts.Residual;
-      script_params;
-    }
-  in
-  (* Parity with the older public route: when the caller knows the pretty
-     output path, the map names it (Source Map v3 "file"); otherwise the
-     backend keeps its "<input>.uplc" default. Mappings are unchanged. *)
-  let source_map_locs =
-    match output_file with
-    | None -> None
-    | Some output_file ->
-        let open Backend.Backend_input in
-        Some { loc_map = []; use_locs = []; use_site_names = []; output_file }
-  in
-  let input : Backend_input.t =
-    { program;
-      source_files = [ { path = filename; content = Some source } ];
-      field_strategy = Backend_input.No_fields;
-      language_id = "cardalog";
-      language_version = "0.0.0";
-      purpose = backend_purpose typed;
-      source_map_locs;
-    }
-  in
-  let outcome = Compile.compile_from_cps ?requested_optimization config input in
-  match outcome with
-  | { Compile.artifacts = Some arts; _ } -> (
-      let fail_closed_stub =
-        match typed.T.entry_clauses with
-        | [] ->
-            let entry_name, entry_arity = typed.T.entry in
-            Some (fail_closed_stub_message ~entry_name ~entry_arity)
-        | _ :: _ -> None
-      in
-      (* ADDENDUM 13(6) (lane 94 r23): the R1 verdict is computed on the
-         real backend term (spine-strip + free-variable check + unit-apply
-         evaluation in [R1_warning]); the artifact is untouched. The
-         warning is located at the first entry clause (the validator
-         header position, where a purpose would be declared). *)
-      let r1_warning =
-        match typed.T.entry_clauses with
-        | first :: _ when R1_warning.accepts_everything arts ->
-            Some first.T.span
-        | _ -> None
-      in
-      (match (quiet, fail_closed_stub) with
-      | false, Some message ->
-          prerr_endline (Printf.sprintf "cardalog compile: warning: %s" message)
-      | _ -> ());
-      (match (quiet, r1_warning) with
-      | false, Some span ->
-          prerr_endline (R1_warning.format ~command:"compile" span)
-      | _ -> ());
-      Ok { program; outcome; policy; fail_closed_stub; r1_warning })
-  | { Compile.artifacts = None; diagnostics } ->
-      let message =
-        match diagnostics with
-        | diagnostic :: _ ->
-            Printf.sprintf "backend: %s" (Diagnostic.to_string diagnostic)
-        | [] -> "backend rejected the lowered program"
-      in
-      let span =
-        { Syntax.start_pos = { filename; line = 1; column = 1 };
-          end_pos = { filename; line = 1; column = 1 };
-        }
-      in
-      Error { code = "CLOG-E3104"; span; message }
+  compile_checked ?requested_optimization ?output_file ~quiet ~script_params
+    ~filename ~policy ~source_content:(Some source) typed
+
 let compile ~filename __p1 =
   compile_with ~filename __p1
 
