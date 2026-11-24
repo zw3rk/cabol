@@ -50,7 +50,7 @@
 % mint, certificates, withdrawals, validity range, signatories,
 % redeemers, datums, tx id, votes, proposals, treasury, donation.
 :- constructor(tx_info, 0,
-    tx_info(list(tx_in_info), list(tx_out_ref), list(tx_out), integer,
+    tx_info(list(tx_in_info), list(tx_in_info), list(tx_out), integer,
             map(currency_symbol, map(token_name, integer)), list(tx_cert),
             map(staking_credential, integer), validity_range,
             list(payment_key_hash), map(script_purpose, redeemer),
