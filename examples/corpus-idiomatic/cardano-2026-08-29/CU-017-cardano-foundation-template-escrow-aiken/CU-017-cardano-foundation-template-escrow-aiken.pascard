@@ -34,6 +34,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): both flat arms accept on signatures and lovelace minimums alone, dropping the continuing-output, datum-rewrite, and asset-bundle checks; value-proven fail-open at default and -O1 (r27 battery CU-017.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-017.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-017.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateEscrowAiken;
 uses PlutusV3;
@@ -63,12 +65,14 @@ begin
       require(SignedBy(ctx.TxInfo, D.recipient));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.initiatorMinimum));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.recipientMinimum));
+      require(DepositContinuesSingleScriptOutputWithActiveEscrow(ctx.TxInfo, D.initiator));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.initiator));
       require(SignedBy(ctx.TxInfo, D.recipient));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.recipientMinimum));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.initiatorMinimum));
+      require(TradeClosesScriptUtxoAndCrossesBundles(ctx.TxInfo, D.initiator));
       accept;
   end;
 end.

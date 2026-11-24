@@ -112,8 +112,9 @@
    host-language code, A7). One program per file (PAS-01) and one
    artifact per lane; a minting-purpose rendering cannot share this
    file.
-*)
 
+    RECORDED GAP (lane 88 r27 batch B2): the Create arm accepts though the source fails Create on spend, the Donate arm is guard-free, and Withdraw/Reclaim drop the recipient-payment, donation-index, and NFT checks; value-proven fail-open at default and -O1 (r27 battery CU-012.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-012.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-012.json (refusal, CLAIM-VERIFIED).
+*)
 program CardanoFoundationTemplateCrowdfundScal;
 uses PlutusV3;
 plutus v3;
@@ -137,16 +138,20 @@ begin
     Spend.Datum as CampaignDatum;
   case ctx.Redeemer of
     constr 0:
+      require(CreateSpendHasNoAcceptingPath(ctx.TxInfo));
       accept;
     constr 1:
+      require(DonateUpdatesCampaignDatumBeforeDeadline(ctx.TxInfo, R.deadline));
       accept;
     constr 2:
       require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
       require(R.totalSum >= R.goal);
       require(SignedBy(ctx.TxInfo, R.recipient));
+      require(WithdrawPaysRecipientAndConsumesDonations(ctx.TxInfo, R.recipient));
       accept;
     constr 3:
       require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
+      require(ReclaimReturnsDonationsAfterFailedGoal(ctx.TxInfo, R.deadline));
       accept;
   end;
 end.

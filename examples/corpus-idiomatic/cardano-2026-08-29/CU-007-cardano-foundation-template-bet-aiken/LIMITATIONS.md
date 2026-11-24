@@ -65,6 +65,11 @@ Lane uncertainties for the reviewer: Aiken constructor tags assumed from declara
 Lane uncertainties for the reviewer: Lane id spelled exactly as the work order pins it (w2-cu-0007-karda); KRD-19(2)'s canonical form is wave-<unit-slug>-karda — controller should reconcile against coverage.jsonl. purpose spelled spending/minting following accepted sibling CU-005 (same dual-handler repo shape); source handler order is mint-then-spend. BetDatumV1 (constrType 0; player1/player2/oracle: PubKeyHash; expiration: POSIXTime) is referenced per campaign convention but is controller/library-owned — this lane wrote only the .karda artifact, so the module file's existence/shape is assumed from the CU-005/CU-041 precedent, not verified here. Syntax route not run: the ask forbids parsers/compilers, and the campaign baseline route rejects the locked fixture anyway (karda.md verification note) — A6 accepted-pending-route, to be re-verified at the W2 integration gate.
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (announcewinner accepts sourcerejects: unpaid/diverted settlements); located refusal, no artifact ships
+- Join arm honest guard JoinRebuildsContinuingDatumWithDoubledPot: single continuing output with doubled pot, bet-token identity, joiner sig, exact double (bet.ak:88-117) — replaces the invented nobody key (PAS-21(3) cleanup).
+- AnnounceWinner arm keeps oracle-sig/expiry and adds AnnounceWinnerPaysSingleOutputToWinnerFromJoinedState: winner in {player1,player2}, joined-state, single NoDatum payout to winner (bet.ak:130-139).
+- Battery refs: CU-007.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-007.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Minting CREATE leg (bet.ak:38-61) not rendered: single-purpose spending artifact; its one-output/inline-datum/player1-signed/no-opponent/oracle!=player1 checks are unexpressible (I-6, PAS-01; CU-005/CU-037 dual-purpose precedent)
 - Join branch fails closed via SignedBy(56-zero const nobody): zero expressible legs and a load-bearing policy, so documented fail-open barred (PAS-19(b)); rejects all, including source-valid joins — a liveness loss, disclosed

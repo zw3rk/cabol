@@ -72,6 +72,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): all three arms are guard-free: Deposit, Redeem, and Swap accept with no amount, ratio, invariant, or reserve-binding checks; value-proven fail-open at default and -O1 (r27 battery CU-010.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-010.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-010.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateConstantPro;
 uses PlutusV3;
@@ -96,10 +98,13 @@ begin
     Spend.Datum as AmmDatum;
   case ctx.Redeemer of
     constr 0:
+      require(DepositKeepsRatioAndBindsReserves(ctx.TxInfo, D.r0, D.r1));
       accept;
     constr 1:
+      require(RedeemBindsReservesToPoolOutput(ctx.TxInfo, D.lp_supply));
       accept;
     constr 2:
+      require(SwapKeepsInvariantAndBindsReserves(ctx.TxInfo, D.r0, D.r1));
       accept;
   end;
 end.

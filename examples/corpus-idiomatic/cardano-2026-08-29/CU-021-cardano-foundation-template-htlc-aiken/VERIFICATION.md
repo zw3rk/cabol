@@ -41,6 +41,7 @@
 - mechanical state: parsed-clean (re-baselined 2026-11-14 for the locked-surface rewrite — see r2 capability-7 provenance below)
 - diagnostic: name: CardanoFoundationTemplateHtlc | params: [ctx] | body: [case]
 - compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_int_datum, enrolled rewrite vs verbatim original on Guess/Withdraw redeemers across the closed/open battery, default and -O1) all agree
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-021.json verifies the Withdraw subset on the fetched pinned original (htlc.ak:25-37): 6/6 rows match at default and -O1 (1 accept + 5 rejects; strict after-expiry fence incl. boundary tick, owner gate, dead-Guess and purpose rejections). Disclosed differences, outside the battery: Guess arm dead as instantiated (placeholder secret), datum carrier required though the source ignores it (header + LIMITATIONS.md).
 
 ## R4-P2 R4P2K provenance
 

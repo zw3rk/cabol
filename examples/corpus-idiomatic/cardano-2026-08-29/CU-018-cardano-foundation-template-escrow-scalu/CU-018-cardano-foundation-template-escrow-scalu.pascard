@@ -58,6 +58,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): Deposit and Pay check the buyer signature alone and Refund adds only a lovelace floor, dropping the contract-output, funding, exact-amount, and datum-preservation checks; value-proven fail-open at default and -O1 (r27 battery CU-018.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-018.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-018.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateEscrowScalu;
 uses PlutusV3;
@@ -84,13 +86,16 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, D.buyer));
+      require(DepositKeepsSingleContractOutputWithDatum(ctx.TxInfo, D.escrowAmount));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.buyer));
+      require(PayFullyFundsAndPaysSellerExact(ctx.TxInfo, D.seller));
       accept;
     constr 2:
       require(SignedBy(ctx.TxInfo, D.seller));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, D.escrowAmount));
+      require(RefundFullyFundsAndPaysBuyerExact(ctx.TxInfo, D.buyer));
       accept;
   end;
 end.

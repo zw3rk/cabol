@@ -68,6 +68,12 @@ Lane uncertainties for the reviewer: 1. Scalus grounding: the corpus-vendored sc
 Lane uncertainties for the reviewer: purpose token spelled 'spending/minting' per the CU-008 sibling precedent for a Scalus object carrying both spend and mint handlers; the source additionally declares a second minting policy object. Withdraw-arm selection follows the CU-008/CU-011 wave convention (settlement arm with expressible signer+time legs); no sibling language has landed for CU-012 yet, so KRD-18 row-subject reconciliation is the controller's. The strict > pin for Scalus isEntirelyAfter is taken from CU-008's adjudicated reading of the same helper at the same source commit; I did not independently read Scalus Interval sources. The datum-datum goal guard is new relative to both siblings (plain comparison of two datum fields) — reviewer to confirm. dune exec karda -- check was NOT run (prohibited for this lane); artifact is accepted-pending-route per A6, controller re-verifies at the integration gate.
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (create/donate/withdraw-diverted accept source-rejects); located refusal, no artifact ships
+- Create arm honest guard CreateSpendHasNoAcceptingPath: source fails Create on spend (Crowdfunding.scala:363-364); no reject statement on the surface.
+- Donate arm honest guard DonateUpdatesCampaignDatumBeforeDeadline: deadline, amount, campaign/datum update, donation token (Crowdfunding.scala:367-425).
+- Withdraw arm keeps deadline/goal/sig and adds WithdrawPaysRecipientAndConsumesDonations; Reclaim arm keeps the fence and adds ReclaimReturnsDonationsAfterFailedGoal.
+- Battery refs: CU-012.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-012.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Create-as-spend branch accepts; source unconditionally fails it (:363-364) — no reject statement on surface (PAS-15(4)); recorded deviation, CU-006 Start precedent
 - Donate branch is fail-open bare accept: all source legs (:376-431) inexpressible — upper time fence, redeemer amount, output-index datum equality, lovelace, mint quantity, token placement, DonationDatum

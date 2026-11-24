@@ -42,8 +42,9 @@
    a second program, which no fixture allows. The source proves
    ownership by user-NFT possession, not signatures; it has no signer
    checks, deadlines, or payment amounts, and none are added.
-*)
 
+    RECORDED GAP (lane 88 r27 batch B2): both arms are guard-free: Spend accepts with no user-token, continuation, or datum checks and Burn accepts with no burn checks; value-proven fail-open at default and -O1 (r27 battery CU-016.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-016.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-016.json (refusal, CLAIM-VERIFIED).
+*)
 program CardanoFoundationTemplateEditableNft;
 uses PlutusV3;
 plutus v3;
@@ -58,8 +59,10 @@ begin
 
   case ctx.Redeemer of
     constr 0:
+      require(SpendPresentsUserTokenAndReturnsRefNft(ctx.TxInfo));
       accept;
     constr 1:
+      require(BurnBurnsBothNfts(ctx.TxInfo));
       accept;
   end;
 end.

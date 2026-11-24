@@ -66,6 +66,12 @@ Lane uncertainties for the reviewer: Constr tags 0-4 assume Aiken declaration-or
 Lane uncertainties for the reviewer: 1) I chose Timeout1 over the symmetric Timeout2 as the stated arm; both have the same expressible signer+time pair (T2's fence needs scalar +, attested in CU-039:88), so the controller may prefer T2 for cross-language reconciliation. 2) policy_id relocation into the datum follows the KRD-19(3)/CU-011 default even though no leg reads it; a reviewer could alternatively treat it as a pure gap -- both readings are disclosed in-artifact. 3) The datum module is described, not written (interlock I-6, one artifact); its resolution 'from the installed module set' is the CU-011/CU-021/CU-039/CU-144 sibling convention. 4) The net-relation enumeration assumes the boundary never constrains the redeemer, read from the adapter code in PHASE8-DESIGN-ACTIONS.html (spendingValidatorApply).
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (sig-only arms accept hash-less/grinding/unrevealed/noburn settles); located refusal, no artifact ships
+- Reveal arms keep signer and add RevealNPreimageMatchesCommitmentAndContinues: ordering sentinels, blake2b_256 match, state continues (lottery.ak:81-93); blake2b has no surface predicate.
+- Timeout arms keep fence/signer and add TimeoutNConsumesAndBurnsLotteryToken: consumed-UTxO, LOTTERY_TOKEN burn, pot routing (lottery.ak:96-119).
+- Settle arm keeps both sigs and adds SettleParityWinnerConsumesAndBurns: both revealed, parity winner, consumed, burn (lottery.ak:124-142).
+- Battery refs: CU-023.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-023.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - blake2b_256 commit-preimage checks (lottery.ak:82-84, 90-92) unmapped: only Sha256 is an evidenced redeemer hash predicate (PAS-13 lists blake2b as a DON'T) and no hash family was substituted — reveal payloads bind through no other form
 - Net effect of the hash gap: Reveal1/Reveal2 branches carry only the player signature (SignedBy), so a signed reveal whose payload does not hash to the commit is accepted — fail-open, weaker acceptance relation than source on these two legs

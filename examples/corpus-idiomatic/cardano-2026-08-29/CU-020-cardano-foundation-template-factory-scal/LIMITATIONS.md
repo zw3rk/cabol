@@ -21,6 +21,11 @@ Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/bui
 
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (any single qty-1 mint accepted: wrong name, no seed/sig); located refusal, no artifact ships
+- Mint arm keeps MintsExactlyOne (single qty-1 under own policy) and adds MintedNameIsBlake2bOfConsumedSeed: seed consumed, name == blake2b_256(serialiseData(seed)), product output with datum, creator sig (Factory.scala:96-125). blake2b has no surface predicate.
+- Destroy burns (qty -1) stay rejected by MintsExactlyOne: valid destroys are not expressible on this single-guard arm (fail-closed, disclosed).
+- Battery refs: CU-020.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-020.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Seed-consumption check (Factory.scala:96) dropped: seedUtxo is a redeemer payload with no binding form (PAS-15(3)/PAS-13) and no input-membership predicate; AuthoritySpent would need a fabricated pinned literal.
 - Token-name derivation blake2b_256(serialiseData(seedUtxo)) (Factory.scala:62-63) dropped: blake2b/serialiseData unevidenced (PAS-13) — the one-shot global-uniqueness mechanism is unrendered and the minted token name is unpinned.

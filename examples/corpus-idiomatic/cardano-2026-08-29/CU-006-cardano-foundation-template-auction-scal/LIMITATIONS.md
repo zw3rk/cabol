@@ -79,6 +79,12 @@ Lane uncertainties for the reviewer: 1. Action tag ordinals (Start=0, Bid=1, End
 Lane uncertainties for the reviewer: Module name AuctionStateV1 chosen over reusing AuctionDatumV1 (CU-005's differently-shaped Aiken module) to avoid a same-name/different-shape collision; controller reconciles naming across twins. The Option[PubKeyHash] datum field has no sanctioned constrType spelling (CU-040 Status precedent) — the module owns it; no canonical decision exists yet. Whether a policy may call library unwrapJust on datum fields is unattested in any locked source; treated as unsanctioned (moot under the 0b policy). Scalus isEntirelyAfter/Before are not pinned helpers in KRD-16; mapped from the helpers' own exclusive semantics with source-line citations. The syntax route was not run — the ask forbids compilers/parsers; locked-surface A6 accepted-pending-route applies per the style guide's verification note.
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free start/bid accept source-rejects); located refusal, no artifact ships
+- Start arm honest guard StartSpendHasNoAcceptingPath: source fails all Start spends (Auction.scala:159-160); no reject statement on the surface.
+- Bid arm honest guard BidRebuildsContinuingDatumWithHigherBid: input-index/self-guard, bidder sig, raise, continuing-output datum/asset/refund checks (Auction.scala:119-252) — no output/value/upper-bound/index spelling.
+- End arm keeps fence/seller-sig/payment and adds EndClosesWithoutContinuingOutputAndRoutesItemToWinner: one-NFT-spent aggregation, winner routing, seller payout, reclaim outputs (Auction.scala:273-365).
+- Battery refs: CU-006.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-006.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Dual-purpose source (spend+mint in one DataParameterizedValidator, Auction.scala:105-467): one purpose per single-file program, so the entire minting policy is unmapped — handleMint checks 1-8 (one-shot UTxO spent, seller signature, single token name = itemId minted exactly 1, end time in future, positive starting bid, exactly one script output carrying the NFT, exact initial inline datum; Auction.scala:383-455) and handleBurn all-negative quantities (Auction.scala:457-466)
 - Header purpose: spending chosen; the mint policy is the dropped alternative (PAS-20-style subject disclosure; controller reconciles across the unit's languages)

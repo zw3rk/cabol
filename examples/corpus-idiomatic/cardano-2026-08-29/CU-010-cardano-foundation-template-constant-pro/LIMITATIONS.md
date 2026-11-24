@@ -22,6 +22,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Qualified references (R0 OF POOL-DATUM) inside COMPUTE arithmetic are grammar-legal (GRAMMAR section 6: operand ::= identifier [qualified-reference]) but no accepted prior artifact computes on qualified operands (CU-012 used them only in conditions) — flagged for the senior review. Swap's Boolean binds as an opaque Data leaf (CU-012 opaque-leaf precedent) then data-constr-tag. Probe semantics (read-output-datum-field-int = first script-credential output at the hash, inline-datum assert) read from src/cps/transform.ml:3273-3297 at the working tree, not re-derived at base pin 2c2700dcc (git commands forbidden by the ask); every spelling used is also cited by accepted W2/W3 artifacts pinned at the same base. Textual style checks ran; parse/compile did not (lane law; A6 locked forms are expected to fail the pre-lock route).
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free arms accept invariant-violating swaps/redeems/deposits); located refusal, no artifact ships
+- Deposit arm honest guard DepositKeepsRatioAndBindsReserves: positive amounts, ratio, LP math, datum update, reserve binding (AmmValidator.scala:113-152).
+- Redeem arm honest guard RedeemBindsReservesToPoolOutput; Swap arm honest guard SwapKeepsInvariantAndBindsReserves (AmmValidator.scala:154-208).
+- Source redeemer payloads (amounts/indices) have no surface form; datum schema (r0,r1,lp_supply) is preserved.
+- Battery refs: CU-010.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-010.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Minting endpoint dropped (:66-86): one-artifact law (I-6, PAS-01); its LP-delta==minted-quantity check is inexpressible (input scan by script credential, mint/value lookups - PAS-15(6)/(12), PAS-11).
 - All three spending branches bare accept: every policy leg is arithmetic over datum/payloads (sqrt/min/div at :133-144, :164-175, :191-207) - no + - * div on this surface, only >= evidenced (PAS-15(11)).

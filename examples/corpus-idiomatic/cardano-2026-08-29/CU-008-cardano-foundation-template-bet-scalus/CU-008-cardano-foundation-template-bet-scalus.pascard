@@ -151,6 +151,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): the AnnounceWinner arm accepts oracle-signed late settlements with no payout, no winner check, and no burn, and the Timeout arm accepts player-signed late timeouts with no refund and no burn; value-proven fail-open at default and -O1 (r27 battery CU-008.prefail). The invented nobody key is removed with the fail-closed Join arm. The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-008.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-008.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateBetScalus;
 uses PlutusV3;
@@ -165,10 +167,6 @@ type
     expiration: Integer;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
-
 var
   Spend: PlutusV3.SpendingScript;
   D: BetDatum;
@@ -180,15 +178,17 @@ begin
     Spend.Datum as BetDatum;
   case ctx.Redeemer of
     constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(JoinRebuildsContinuingDatumWithDoubledPot(ctx.TxInfo, D.expiration));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.oracle));
       require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
+      require(AnnounceWinnerPaysSingleOutputToWinnerAndBurns(ctx.TxInfo, D.oracle));
       accept;
     constr 2:
       require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
       require(SignedBy(ctx.TxInfo, D.player1));
+      require(TimeoutRefundsStakesAndBurnsBetToken(ctx.TxInfo, D.player1));
       accept;
   end;
 end.

@@ -63,6 +63,13 @@ Lane uncertainties for the reviewer: Senior review is queued (reviewer token `qu
 Lane uncertainties for the reviewer: 1) goal and wallets are declared in the CrowdfundDatumV1 module record for datum-shape fidelity although no in-policy leg can read them; a reviewer may prefer a minimal record (beneficiary, deadline only) — I followed the adjudicated CU-019/CU-144 record-owns-unattested-spellings convention (CU-144:44-53, CU-039:69-74). 2) Guard order mirrors the source WITHDRAW conjunct order (time, [goal dropped in comment], signer); sibling artifacts (CU-041, CU-007) wrote the signer leg first — cosmetic. 3) `dune exec karda -- check` was NOT run (plan L-4: lanes do not run builds; the controller verifies); the style-guide verification note records that the base-commit route rejects locked forms anyway, so this artifact stands accepted-pending-route per A6 for the wave integration gate re-verification.
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Vacuous (rejects every source-shaped input incl. valid donates/withdraws); located refusal, no artifact ships
+- Donate arm honest guard DonateRebuildsScriptOutputWithLedgerSum: continuing script output with grown pot and datum-sum == balance (crowdfund.ak:100-116).
+- Withdraw arm honest guard WithdrawAfterDeadlineWithGoalMet: valid_after, lovelace >= goal, beneficiary sig (crowdfund.ak:46-50).
+- Reclaim arm honest guard ReclaimReturnsStakesAfterFailedGoal: signer-filtered stakes, full/partial reclaim (crowdfund.ak:53-94).
+- The invented beneficiary/nobody keys are removed with the vacuous arms (PAS-21(3) cleanup).
+- Battery refs: CU-011.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-011.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Per-donor ledger datum CrowdfundDatum.wallets: Pairs<VerificationKeyHash, Int> (crowdfund.ak:23-25) has no surface type (no map/list-of-pairs; PAS-15(9), PAS-04 field types) — no datum record declared and no artifact arm reads the datum.
 - WITHDRAW's assets.lovelace_of(spent) >= goal gate (crowdfund.ak:48) inexpressible — no lovelace accessor or Value operation (PAS-15(11)/(12)); goal parameter dropped outright (CU-039 waitTime precedent).

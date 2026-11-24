@@ -21,6 +21,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) WHEN CONSTR bind arity strictness unverified: a delegation datum (Constr 0, 5 fields) meeting arm 0's 1-field bind either rejects at unwrap (matching the source's decode failure) or binds field 0 and proceeds — flagged in the banner for the reviewer. 2) SPEND-DATUM composes OPTIONAL with plain USAGE DATA (no TAG): LOCK composes TAG 0 + OPTIONAL and LD-C3 calls OPTIONAL an independent clause, but the tagless form is not attested verbatim — flagged for review. 3) VALIDATE SIGNATURE uses the FC05 bare form on WS bind targets (the locked qualified form needs an OF-chain to a LINKAGE field). 4) Redeemer field 0 assumed to decode as 28 bytes into PIC X(28). 5) Parse gate NOT run (lane law: no parsers/builds; controller owns the gate).
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free revoke arms; owner-signed drains); located refusal, no artifact ships
+- Transfer arm keeps owner-sig and adds TransferReturnsTokenWithNewOwnerDatum: new-owner sig, identity token returned to script with new-owner datum (DecentralizedIdentityValidator.scala:271-307).
+- RevokeDelegate arm honest guard RevokeDelegateBurnsTokenByOwnerSig: owner-via-reference-inputs, delegation-token burn (DecentralizedIdentityValidator.scala:309-326).
+- RevokeAttribute arm honest guard RevokeAttributeBurnsTokenByOwnerSig (DecentralizedIdentityValidator.scala:328-337).
+- Battery refs: CU-014.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-014.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Minting-policy half entirely unmapped (CreateIdentity one-shot seed spend of the parameterized TxOutRef, AddDelegate, PublishAttribute, Burn): single-purpose artifact keeps the spending redeemer ABI; disclosed alternative subject per PAS-20 — a reviewer could prefer the minting half
 - blake2b_224 token-name derivation and the i/d/a prefix scheme inexpressible: only evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b); no byte-string concatenation or prefix scan (PAS-15(11))

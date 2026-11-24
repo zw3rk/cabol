@@ -63,6 +63,12 @@ Lane uncertainties for the reviewer: Constr numbering Deposit=0/Pay=1/Refund=2 i
 Lane uncertainties for the reviewer: Utils.getAdaFromInputs/getAdaFromOutputs are defined outside the pinned file (grep of the pinned repo finds only call sites, no `object Utils`/`def getAdaFrom`); semantics (sum of lovelace over the given inputs/outputs) taken from call-site usage. Posture: the artifact states the buyer-signature guard shared by the Deposit and Pay paths (KRD-17(a) default; CU-008/CU-011 W2 precedent) rather than the W1 CU-017 sibling's fail-closed 0b for the aiken escrow flavor — CU-017 had no expressible signer leg because its datum carries Addresses, while this Config carries PubKeyHash values; the choice is queued for senior review. The reviewer header token carries the ask's literal value including the parenthetical, matching CU-011's header. The karda syntax route was not run (the ask forbids parser/build runs; locked surface is verified per A6 at the integration gate).
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (sig-only deposit/pay, atleast refund accept source-rejects); located refusal, no artifact ships
+- Deposit arm keeps buyer-sig and adds DepositKeepsSingleContractOutputWithDatum: exactly-one contract/buyer outputs, balances, datum preserved (EscrowValidator.scala:69-110).
+- Pay arm keeps buyer-sig and adds PayFullyFundsAndPaysSellerExact: full funding, seller outputs, exact seller amount (EscrowValidator.scala:112-148).
+- Refund arm keeps seller-sig/floor and adds RefundFullyFundsAndPaysBuyerExact: full funding, exact buyer amount (EscrowValidator.scala:150-184).
+- Battery refs: CU-018.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-018.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Pay seller payout of exactly escrowAmount+initializationAmount dropped: needs + arithmetic (PAS-15(11)) and output-sum equality; ValuePaidToAtLeast not used for a computed balance (CU-042 precedent)
 - Deposit contract-output sum escrowAmount+initializationAmount dropped: same arithmetic gap (PAS-15(11))

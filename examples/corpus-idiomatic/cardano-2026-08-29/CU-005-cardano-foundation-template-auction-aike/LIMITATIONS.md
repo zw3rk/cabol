@@ -76,6 +76,12 @@ Lane uncertainties for the reviewer: AuctionDatumV1 does not exist in the produc
 
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free bid/withdraw accept source-rejects; end narrows seller-unsigned); located refusal, no artifact ships
+- Bid arm honest guard BidRebuildsContinuingDatumWithHigherBid: continuing-output datum rebuild with strictly higher bid, new-bidder signature, refund, value checks (auction.ak:114-173) — no output/value/upper-bound spelling on the surface.
+- Withdraw arm honest guard NoWithdrawPathExists: source WITHDRAW is unconditional fail (auction.ak:179); no reject statement on the surface.
+- End arm keeps StartsAfter/seller-sig/payment and adds EndClosesWithoutContinuingOutputAndRoutesItemToWinner: exactly-one asset output, no continuing auction UTxO, item to winner/seller (auction.ak:184-238) — no output-scan spelling.
+- Battery refs: CU-005.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-005.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Minting START branch untranslated: source is dual-purpose (mint+spend, auction.ak:43-83); the locked surface admits one purpose per single-file program and this lane is one file, so all START conditions (exactly one script output, seller signed, empty highest_bidder, bid >= 0, expiration in the future, auction asset present) are unmapped
 - BID branch is guard-free (accepts any Bid redeemer): every BID condition needs the continuing output's datum, which the surface cannot address (no output scan or FindOutput-style lookup, PAS-15(6)/(8)) — strict raise, new-bidder signature, and seller/asset/expiration preservation all unmapped; fail-open, flagged in header

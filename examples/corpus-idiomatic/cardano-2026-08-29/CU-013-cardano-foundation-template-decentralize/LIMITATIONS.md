@@ -24,6 +24,12 @@ Lane uncertainties for the reviewer: Parser not run (lane-forbidden): locked for
 
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (owner-signed drains/duplicate-delegates accepted); located refusal, no artifact ships
+- Transfer arm keeps owner-sig and adds TransferRotatesOwnerInSingleContinuingOutput: exactly-one continuing UTxO, owner rotated, delegates+value unchanged (identity.ak:62-81).
+- Add arm adds AddAppendsDelegateWithExpiryInSingleContinuingOutput: no duplicates, no self-delegation, valid_before (identity.ak:86-96).
+- Remove arm adds RemoveDropsDelegateInSingleContinuingOutput: length-delta -1 (identity.ak:100-108).
+- Battery refs: CU-013.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-013.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - delegates: List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no surface carrier (no list-of-T, PAS-15(9); no nested records) — datum record keeps owner only, so this artifact's datum ABI is one field vs the source's two
 - Exactly-one-continuing-output check (identity.ak:57-63) dropped: no output scan or own-address accessor (PAS-12, PAS-15(6)) — the state cell can be consumed without re-creation

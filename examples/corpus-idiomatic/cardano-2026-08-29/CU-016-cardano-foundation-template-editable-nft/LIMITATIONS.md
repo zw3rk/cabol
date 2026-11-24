@@ -21,6 +21,11 @@ Lane uncertainties for the reviewer: Purpose token order: minting+spending follo
 
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free arms accept token-less edits, sealed changes, burn-less burns); located refusal, no artifact ships
+- Spend arm honest guard SpendPresentsUserTokenAndReturnsRefNft: user-token presence, ref-NFT continuation, sealed/tokenId datum rules (EditableNftValidator.scala:136-160).
+- Burn arm honest guard BurnBurnsBothNfts: both NFTs burned qty -1 (EditableNftValidator.scala:162-171).
+- Battery refs: CU-016.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-016.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Minting policy wholly unmapped: paired ref+user NFT mint with exact-quantity checks and Burn-side no-positive-mint guard (EditableNftValidator.scala:58-112) - one program per file, purposes cannot be combined (PAS-01/PAS-03)
 - One-shot seed TxOutRef parameter (source :59,:67) unmapped - no validator-parameter form on this surface; datum relocation impossible without a declarable datum record

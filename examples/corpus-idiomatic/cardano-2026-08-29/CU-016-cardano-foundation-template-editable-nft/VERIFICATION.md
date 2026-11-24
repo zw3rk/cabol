@@ -21,6 +21,8 @@
 - diagnostic: name: CardanoFoundationTemplateEditableNft | params: [ctx] | body: [case]
 - compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_dispatch_case, 10 redeemers x default/-O1, locked rewrite vs verbatim original) all agree
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-016.prefail value-proves the r22 fail-open (3 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (62:15), no artifact. R27 battery CU-016.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
