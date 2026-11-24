@@ -10,6 +10,17 @@
 / date: 2026-09-28
 / lane: w4-cu-0142-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the MintToken/Guess transition legs (GameStateMachine.hs:197-219) is inexpressible on the locked
+/ surface (mint/output traversal and redeemer carriage), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-mint-token row the source ACCEPTS (source MintToken accepts minting exactly 1 guess token under the forwarding minting policy (GameStateMachine.hs:197-199, forwardingMintingPolicyHash :)
+/ (value-proven: r31 battery CU-142-plutus-apps-use-case-game-state-machine.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-142-plutus-apps-use-case-game-state-machine.prefail (gap proof vs the pre-gap form) and CU-142-plutus-apps-use-case-game-state-machine.json
+/ (refusal, CLAIM-VERIFIED).
 
 / plutus-apps use-case guessing-game state machine (module docstring
 / :19-23: a state machine keeps the current secret word, a token keeps
@@ -178,6 +189,7 @@ gameLogic:{[tx;datum]
   / recipient, secret and value, the mint and output views, hashing,
   / and value arithmetic are all outside the sanctioned surface -
   / fail closed.
+  require["MintToken/Guess transition constraints incl. exact-one mint (recorded gap: no mint/output traversal, no redeemer carrier)"; StateMachineTransitionHolds[tx;datum]];
   0b
  };
 

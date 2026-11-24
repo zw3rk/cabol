@@ -70,3 +70,12 @@ Lane uncertainties for the reviewer: Reviewer is queued; the reject-all posture 
 - accepted-pending-route (A6): locked forms; this lane ran no parser/build per the work order (controller verifies); today's check route rejects the locked surface (HARNESS.md baseline 2026-09-22).
 
 Lane uncertainties for the reviewer: Newtype-over-BuiltinByteString Data encoding is read as a bare bytestring from PlutusTx newtype-derived ToData; if the corpus pins a wrapped encoding, the datum/redeemer shape notes change — the fail-closed posture and net relation do not. Source is a Plutus V2 (ScriptContextV2) typed validator while the locked cardalog surface is plutus(v3); the V3 schema path is the campaign-fixed rendering used by the same-repo precedents (CU-135/CU-137/CU-148). V2 datum-wrapping helpers (datumInDatumFromQuery, decoratedTxOutDatum) are off-chain only. Whether a future locked hash relation would take bytes or string operands is undecided; the carrier declares no operand typing for the check itself.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The isGoodGuess digest equality over the redeemer-carried guess (Game/Alonzo.hs:123-125). Value-proven by r31
+  battery CU-141-plutus-apps-use-case-game.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-good-guess
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Redeemer carriage and the sha2_256 primitive cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard GuessHashMatchesDigest[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.karda line 118); no artifact
+  ships. Battery CU-141-plutus-apps-use-case-game.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

@@ -66,3 +66,12 @@ Lane uncertainties for the reviewer: Syntax route check NOT run: the ask forbids
 
 Lane uncertainties for the reviewer: Two judgment calls for the controller: (1) PAS-21(3) prefers datum relocation for validator parameters, but relocation was impossible here — no asset-class or byte-string datum field type is declarable (PAS-15(10), only PaymentKeyHash/Integer evidenced) — so the parameter is dropped and disclosed rather than relocated or placeholdered; the 56-zero PaymentKeyHash placeholder alternative would misrepresent an asset class as a key hash. (2) Shell 4 over shell 3: the unit datum has no declarable content and shell 4 is the accepted CU-084 precedent for a wholly inexpressible spend policy. Program name PlutusAppsUseCaseTokenAccount derived per PAS-14 (ask did not pin it). Parse gate NOT run by this lane — work order forbids running parsers; controller verifies. Reviewer stays 'queued' per PAS-21(1).
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-152-plutus-apps-use-case-token-account agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The valueSpent geq accountToken gate over whole-input value (TokenAccount.hs:129). Value-proven by r31
+  battery CU-152-plutus-apps-use-case-token-account.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-token-holder
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Input/value traversal and multi-asset comparison cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard InputsHoldAccountToken[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.karda line 123); no artifact
+  ships. Battery CU-152-plutus-apps-use-case-token-account.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

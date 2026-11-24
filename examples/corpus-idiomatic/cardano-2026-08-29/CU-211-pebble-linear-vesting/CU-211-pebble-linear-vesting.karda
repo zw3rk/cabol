@@ -10,6 +10,17 @@
 / date: 2026-09-23
 / lane: w1-cu-211-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the clamped linear entitlement, amount asserts and continuation schedule (index.pebble:55-101) is inexpressible on the locked
+/ surface (redeemer amount carriage and output/continuation traversal), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-vested-claim row the source ACCEPTS (source accepts a beneficiary-signed claim with the certain validity lower bound strictly after start (index.pebble:45-52), the entitlement preconditio)
+/ (value-proven: r31 battery CU-211-pebble-linear-vesting.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-211-pebble-linear-vesting.prefail (gap proof vs the pre-gap form) and CU-211-pebble-linear-vesting.json
+/ (refusal, CLAIM-VERIFIED).
 
 / Pebble linear vesting (HarmonicLabs pebble examples, contract
 / LinearVesting, index.pebble:32, spending purpose), translated onto
@@ -120,6 +131,7 @@ vestingLogic:{[tx;datum]
   / continuation schedule are unspellable on this surface; tx and
   / datum carry the combinator's checked types. Fail closed: a 0b
   / result rejects every spend of the vesting UTxO.
+  require["withdrawal amount within vested-minus-claimed and schedule continuation (recorded gap: no amount carrier, no output traversal)"; VestingScheduleContinues[tx;datum]];
   0b
  };
 

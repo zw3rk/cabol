@@ -82,3 +82,12 @@ Lane uncertainties for the reviewer: ReferenceNftDatumV1 follows the accepted CU
 - No traversal_bound declared: source has no signer/deadline/time-fence and tx_signer/2 is never called (unused bound is a located error, LD-D2).
 
 Lane uncertainties for the reviewer: Dual-endpoint posture resolved by cardalog precedent (CU-037/CU-084/CU-201: one export, spending half stated, mint fail-closed); the karda sibling of this unit independently reached the same story (spending half, reject-all body), so the unit tells one policy story. purpose token spelled minting+spending per cardalog precedent while the sibling wrote spending/minting — controller may reconcile token order unit-wide. Datum module name reference_nft_datum_v1 / constructor reference_nft_datum/3 follows the *_datum_v1 family convention (escrow_datum_v1, proxy_datum_v1, factory_datum_v1); the product library does not exist at base commit, so its exact spelling is the controller's to confirm. Tag-fact-without-consumer form follows CU-017 deposit_tag.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The Spend/Burn indexed input/output/value/mint legs (EditableNftValidator.scala:51-169). Value-proven by r31
+  battery CU-016-cardano-foundation-template-editable-nft.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-unsealed-edit
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Indexed input/output/value/mint traversal and redeemer dispatch cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard SpendPreservesTokenId[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.karda line 139); no artifact
+  ships. Battery CU-016-cardano-foundation-template-editable-nft.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

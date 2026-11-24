@@ -72,3 +72,12 @@ Lane uncertainties for the reviewer: SplitDatumV1 is named by sibling convention
 
 Lane uncertainties for the reviewer: Two rulings belong to the queued senior review. (1) Posture: bare accept is the only spellable posture (no reject statement PAS-15(4), no always-false guard form), but PAS-19 rung (c) is textually for no-op-ish source legs while this source leg is restrictive; sibling CU-025 took the identical posture for the same template's Aiken validator and deferred the ruling — this lane follows. (2) Payees parameter: PAS-21(3)'s default is datum relocation, declined per CU-025 (nothing consults it; no expressible check could consume a runtime payee collection; relocation would tighten the accept-anything datum); a reviewer could prefer relocation anyway. Program name completes the truncated slug 'payment-spli' to 'PaymentSplitter' plus a Scalus suffix, mirroring the CU-021/CU-022 pair. Parse gate NOT run (ask forbids parsers); route-register shell expected to parse per the style-guide parse-gate note.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-026-cardano-foundation-template-payment-spli agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The inputs fold, outputs fold and payee-classification legs (PaymentSplitterValidator.scala:56-126). Value-proven by r31
+  battery CU-026-cardano-foundation-template-payment-spli.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-equal-split
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Input/output/value traversal cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard EqualSplitPayoutHolds[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.karda line 82); no artifact
+  ships. Battery CU-026-cardano-foundation-template-payment-spli.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

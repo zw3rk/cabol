@@ -10,6 +10,17 @@
 / date: 2026-09-27
 / lane: w3-cu-0131-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the AddAda/Mint/Burn continuation-output, value and mint legs (lcValidator.hl:57-160) is inexpressible on the locked
+/ surface (output/value/mint traversal and inline-datum decode), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-owner-burn row the source ACCEPTS (source Burn accepts an owner-signed burn withdrawing adaWithdraw at the peg ratio with the merchant legs met (LCV13-LCV21, lcValidator.hl:117-153, own)
+/ (value-proven: r31 battery CU-131-littercoin.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-131-littercoin.prefail (gap proof vs the pre-gap form) and CU-131-littercoin.json
+/ (refusal, CLAIM-VERIFIED).
 
 / Littercoin validator (lley154/littercoin, src/lcValidator.hl, declared
 / "spending validator" line 1), translated onto the locked Karda surface
@@ -149,6 +160,7 @@ littercoinLogic:{[tx;datum]
   / traversal and inline-datum decode, tx.minted inspection, value and
   / asset-class construction, MPH and owner-key constants: all outside
   / the locked surface - fail closed.
+  require["continuation datum, value-locked and exact-mint legs of the transition (recorded gap: no output/value/mint traversal)"; LittercoinTransitionHolds[tx;datum]];
   0b
  };
 

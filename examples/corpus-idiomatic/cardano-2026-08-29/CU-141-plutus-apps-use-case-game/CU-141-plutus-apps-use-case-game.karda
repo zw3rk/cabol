@@ -10,6 +10,17 @@
 / date: 2026-09-28
 / lane: w4-cu-0141-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the isGoodGuess digest equality over the redeemer-carried guess (Game/Alonzo.hs:123-125) is inexpressible on the locked
+/ surface (redeemer carriage and the sha2_256 primitive), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-good-guess row the source ACCEPTS (source accepts: sha2_256 of the ClearString guess equals the HashedString datum digest, the whole policy isGoodGuess (Game/Alonzo.hs:119-125))
+/ (value-proven: r31 battery CU-141-plutus-apps-use-case-game.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-141-plutus-apps-use-case-game.prefail (gap proof vs the pre-gap form) and CU-141-plutus-apps-use-case-game.json
+/ (refusal, CLAIM-VERIFIED).
 
 / plutus-apps use-case guessing game, the Alonzo version (module
 / docstring :21-29), spending side. The file's only on-chain subject
@@ -104,6 +115,7 @@ gameLogic:{[tx;datum]
   / equals the HashedString datum. The redeemer never reaches this
   / policy and no hash primitive or byte-string comparison is
   / sanctioned (recorded gaps) - fail closed (KRD-17(b)).
+  require["sha2_256 of the redeemer guess equals the datum digest (recorded gap: no redeemer carrier, no hash primitive)"; GuessHashMatchesDigest[tx;datum]];
   0b
  };
 

@@ -10,6 +10,17 @@
 / date: 2026-09-30
 / lane: w7-cu-0181-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the deposit/choice/observation/payout/re-lock interpreter legs under contradicting time fences (StructuredProducts.hs) is inexpressible on the locked
+/ surface (upper-bound validity fences and redeemer carriage), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-investor-deposit row the source ACCEPTS (source accepts the investor's funded pre-fixing deposit leg (zcb deposit of issuePrice into the investor's own account, choosable before fixing with t)
+/ (value-proven: r31 battery CU-181-marlowe-example.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-181-marlowe-example.prefail (gap proof vs the pre-gap form) and CU-181-marlowe-example.json
+/ (refusal, CLAIM-VERIFIED).
 
 / Marlowe structured products (the Haskell embedded-DSL builder module
 / StructuredProducts.hs, two exports: reverseConvertible hs:71-117 and
@@ -223,6 +234,7 @@ structuredProductLogic:{[tx;datum]
   / fences, the datum-carried parameters, role-token presence, and the
   / interpreter's equality, choice, observation, payout and re-lock
   / machinery are all outside the sanctioned surface - fail closed.
+  require["deposit/choice input applies under the contradicting time fences (recorded gap: no upper-bound fence, no redeemer carrier)"; MarloweDepositApplies[tx;datum]];
   0b
  };
 
