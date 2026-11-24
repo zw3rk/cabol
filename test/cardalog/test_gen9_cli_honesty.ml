@@ -217,22 +217,29 @@ let test_compile_file_without_flagship_emits_uplc _ =
       assert_bool "CLI must not require --flagship"
         (not (missing_flagship (combined stdout stderr))))
 
+(* B3 (review r25): the GEN-8 overlay ships, so compiling the locked
+   source WITH --flagship fc01 must still work (exit 0, real UPLC),
+   announcing the overlay loudly rather than requiring it. *)
 let test_compile_with_flagship_fc01_still_works _ =
   with_temp_pair ~prefix:"cardalog-gen9-flagship-payee-ok-"
     locked_payee_ok_source (fun input output ->
-      let status, stdout, stderr = run_cli [ "compile"; input; "-o"; output ] in
+      let status, stdout, stderr =
+        run_cli [ "compile"; input; "--flagship"; "fc01"; "-o"; output ]
+      in
       assert_equal
         ~msg:
-          ("CLI plain compile of locked payee/ok must succeed: stdout="
-         ^ stdout ^ " stderr=" ^ stderr)
+          ("CLI --flagship fc01 must still succeed: stdout=" ^ stdout
+         ^ " stderr=" ^ stderr)
         0 status;
-      assert_bool "CLI locked compile emitted UPLC" (Sys.file_exists output);
+      assert_bool "CLI --flagship emitted UPLC" (Sys.file_exists output);
       let uplc = read output in
-      assert_bool "CLI locked UPLC is nonempty"
+      assert_bool "CLI --flagship UPLC is nonempty"
         (String.length (String.trim uplc) > 0);
-      assert_bool "CLI locked UPLC embeds decoded 56-hex"
+      assert_bool "CLI --flagship UPLC embeds decoded 56-hex"
         (includes uplc a1_hex);
-      assert_bool "CLI locked compile must not print missing-flagship"
+      assert_bool "CLI --flagship announces the GEN-8 overlay"
+        (includes stderr "GEN-8");
+      assert_bool "CLI --flagship must not print missing-flagship"
         (not (missing_flagship (combined stdout stderr))))
 
 let test_garbage_source_compile_fail_closes _ =
@@ -261,7 +268,7 @@ let () =
            >:: test_plan_without_flagship;
            "compile locked FILE -o without --flagship still emits UPLC"
            >:: test_compile_file_without_flagship_emits_uplc;
-           "plain compile of the locked source still works"
+           "compile of the locked source with --flagship fc01 still works"
            >:: test_compile_with_flagship_fc01_still_works;
            "compile of garbage source refuses retired"
            >:: test_garbage_source_compile_fail_closes;

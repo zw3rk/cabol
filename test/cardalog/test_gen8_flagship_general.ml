@@ -192,10 +192,9 @@ let run_cli args =
   in
   status, stdout, stderr
 
-(** Lane 94 r25 (ADDENDUM 12(3)(7)): the [--flagship] overlay died
-    with the flagship route. The payee/ok policy moves to the locked
-    twin (the enrolled model program); plain [cardalog compile]
-    carries no [--flagship] flag. *)
+(** B3 (review r25): [--flagship fc01|fc03|fc05] ships as an optional
+    catalog overlay (GEN-8): on the locked twin it warns (naming the
+    flag) and emits the same UPLC as the locked general path. *)
 let project_root =
   let rec loop directory =
     if Sys.file_exists (Filename.concat directory "dune-project") then
@@ -253,7 +252,32 @@ let test_cli_flagship_payee_ok_emits_uplc_and_evals _ =
       assert_bool "CLI locked UPLC is nonempty"
         (String.length (String.trim uplc) > 0);
       assert_bool "CLI locked UPLC embeds decoded 56-hex"
-        (includes uplc a1_hex))
+        (includes uplc a1_hex);
+      (* The GEN-8 overlay on the locked twin: exit 0, the warning
+         names the flag, and the UPLC is the general-path artifact. *)
+      let flagship_output = output ^ ".flagship" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove flagship_output with Sys_error _ -> ()))
+        (fun () ->
+          let flagship_status, _, flagship_stderr =
+            run_cli
+              [ "compile"; input; "--flagship"; "fc01"; "-o"; flagship_output ]
+          in
+          assert_equal ~msg:"CLI --flagship fc01 must succeed" 0
+            flagship_status;
+          assert_bool "CLI --flagship fc01 warns"
+            (includes flagship_stderr "warning:");
+          assert_bool "CLI --flagship fc01 warning names the flag"
+            (includes flagship_stderr "--flagship fc01");
+          assert_bool "CLI --flagship fc01 warning names GEN-8"
+            (includes flagship_stderr "GEN-8");
+          assert_bool "CLI --flagship fc01 emitted UPLC"
+            (Sys.file_exists flagship_output);
+          assert_equal
+            ~msg:"CLI --flagship UPLC matches the plain locked compile"
+            (String.trim uplc)
+            (String.trim (read flagship_output))))
 
 let test_cli_compile_file_without_flagship _ =
   let arts = locked_eval_arts ~label:"payee-ok-plain" locked_payee_ok_source in

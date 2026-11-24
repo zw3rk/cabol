@@ -1282,58 +1282,136 @@ let reg_L47_manifest_failure_not_unhandled _ctxt =
 (* (GEN-8). The silence was the defect: the ignore is now announced      *)
 (* loudly on stderr, naming the flag.                                    *)
 
-(** Drives [cardalog compile FILE -o OUT] on the locked twin and returns the
-    run record plus the output path. *)
-let l44_flagship_compile () =
+(* B3 (review r25): --flagship fc01|fc03|fc05 ships on the release
+   surface as an optional catalog overlay (GEN-8): on a locked source it
+   warns (naming the flag) and emits byte-identical .uplc and .map to
+   the plain compile. These cells pin that contract on the locked
+   bounded twin; an unknown value is refused with no artifact. *)
+
+(** Drives [cardalog compile FILE --flagship FLAG --source-map -o OUT]
+    on the locked twin and returns the run record plus the output path
+    (the map lands at OUT ^ ".map"). *)
+let l44_flagship_compile flagship =
   let out = Filename.temp_file "l44_locked_" ".uplc" in
-  let result = run [ "compile"; locked_bounded_twin; "-o"; out ] in
+  let result =
+    run
+      [ "compile"; locked_bounded_twin; "--flagship"; flagship;
+        "--source-map"; "-o"; out ]
+  in
   (result, out)
 
-(* L44 +: the flagship flag is gone with the retired route — the locked
-   equivalent is the plain positional compile of the locked bounded twin. *)
+let l44_plain_compile () =
+  let out = Filename.temp_file "l44_plain_" ".uplc" in
+  let result = run [ "compile"; locked_bounded_twin; "--source-map"; "-o"; out ] in
+  (result, out)
+
+let l44_read path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let l44_remove out =
+  (try Sys.remove out with Sys_error _ -> ());
+  (try Sys.remove (out ^ ".map") with Sys_error _ -> ())
+
+let l44_flagship_values = [ "fc01"; "fc03"; "fc05" ]
+
+(* L44 +: every flagship value compiles the locked twin (exit 0, real
+   UPLC) — the overlay is live release surface, not a retired route. *)
 let test_l44_flagship_compile_still_succeeds _ctxt =
-  let result, out = l44_flagship_compile () in
-  Fun.protect
-    (fun () ->
-      assert_equal ~msg:"L44: locked compile exits 0"
-        ~printer:string_of_int 0 result.status;
-      assert_bool "L44: locked compile emits non-empty UPLC"
-        (Sys.file_exists out
-        && (let ic = open_in out in
-            let n = in_channel_length ic in
-            close_in ic;
-            n > 0)))
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+  List.iter
+    (fun flagship ->
+      let result, out = l44_flagship_compile flagship in
+      Fun.protect
+        (fun () ->
+          assert_equal
+            ~msg:("L44: --flagship " ^ flagship ^ " exits 0")
+            ~printer:string_of_int 0 result.status;
+          assert_bool
+            ("L44: --flagship " ^ flagship ^ " emits non-empty UPLC")
+            (Sys.file_exists out && String.length (l44_read out) > 0))
+        ~finally:(fun () -> l44_remove out))
+    l44_flagship_values
 
-(* L44 -: the ignored --flagship warning belonged to the retired flagship
-   overlay. On the locked route there is no --flagship to ignore — the
-   port pins that the equivalent compile carries no flagship warning. *)
+(* L44 -: the overlay is announced loudly on stderr, naming the exact
+   flag and the GEN-8 general-route ownership. *)
 let test_l44_flagship_compile_warns_when_ignored _ctxt =
-  let result, out = l44_flagship_compile () in
-  Fun.protect
-    (fun () ->
-      assert_bool "L44: no flagship warning on the locked route"
-        (not (contains result.stderr "--flagship"));
-      assert_equal ~msg:"L44: locked compile exits 0"
-        ~printer:string_of_int 0 result.status)
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+  List.iter
+    (fun flagship ->
+      let result, out = l44_flagship_compile flagship in
+      Fun.protect
+        (fun () ->
+          assert_bool
+            ("L44: --flagship " ^ flagship ^ " announces a warning")
+            (contains result.stderr "warning:");
+          assert_bool
+            ("L44: the warning names --flagship " ^ flagship)
+            (contains result.stderr ("--flagship " ^ flagship));
+          assert_bool "L44: the warning names the GEN-8 overlay"
+            (contains result.stderr "GEN-8");
+          assert_equal
+            ~msg:("L44: --flagship " ^ flagship ^ " still exits 0")
+            ~printer:string_of_int 0 result.status)
+        ~finally:(fun () -> l44_remove out))
+    l44_flagship_values
 
-(* L44 R: no --flagship overlay exists on the locked route, so there is
-   nothing to ignore loudly — the port pins the same two observables:
-   exit 0 and real UPLC. *)
-let reg_L44_flagship_ignore_is_loud _ctxt =
-  let result, out = l44_flagship_compile () in
+(* L44 =: the overlay selects no lowerer: .uplc and .uplc.map are
+   byte-identical to the plain compile, for every flagship value. *)
+let test_l44_flagship_matches_plain_artifacts _ctxt =
+  let plain_result, plain_out = l44_plain_compile () in
   Fun.protect
     (fun () ->
-      assert_equal ~msg:"reg_L44: locked compile exits 0" ~printer:string_of_int
-        0 result.status;
-      assert_bool "reg_L44: locked compile emits non-empty UPLC"
-        (Sys.file_exists out
-        && (let ic = open_in out in
-            let n = in_channel_length ic in
-            close_in ic;
-            n > 0)))
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+      assert_equal ~msg:"L44: plain locked compile exits 0"
+        ~printer:string_of_int 0 plain_result.status;
+      List.iter
+        (fun flagship ->
+          let result, out = l44_flagship_compile flagship in
+          Fun.protect
+            (fun () ->
+              assert_equal
+                ~msg:("L44: --flagship " ^ flagship ^ " exits 0")
+                ~printer:string_of_int 0 result.status;
+              assert_equal
+                ~msg:("L44: --flagship " ^ flagship ^ " .uplc is byte-identical")
+                (l44_read plain_out) (l44_read out);
+              assert_equal
+                ~msg:("L44: --flagship " ^ flagship ^ " .map is byte-identical")
+                (l44_read (plain_out ^ ".map")) (l44_read (out ^ ".map")))
+            ~finally:(fun () -> l44_remove out))
+        l44_flagship_values)
+    ~finally:(fun () -> l44_remove plain_out)
+
+(* L44 R (reg_L44_flagship_ignore_is_loud): the validated flag must
+   never vanish silently into the general route — the warning names
+   the flag AND the compile still lowers (exit 0). *)
+let reg_L44_flagship_ignore_is_loud _ctxt =
+  let result, out = l44_flagship_compile "fc01" in
+  Fun.protect
+    (fun () ->
+      assert_bool "reg_L44: warning names --flagship fc01"
+        (contains result.stderr "--flagship fc01");
+      assert_bool "reg_L44: warning states the general-route ownership (GEN-8)"
+        (contains result.stderr "GEN-8");
+      assert_equal ~msg:"reg_L44: compile still succeeds" ~printer:string_of_int
+        0 result.status)
+    ~finally:(fun () -> l44_remove out)
+
+(* L44 x: an unknown flagship value is refused with no artifact. *)
+let test_l44_flagship_unknown_value_refused _ctxt =
+  let out = Filename.temp_file "l44_unknown_" ".uplc" in
+  (try Sys.remove out with Sys_error _ -> ());
+  let result =
+    run [ "compile"; locked_bounded_twin; "--flagship"; "fc99"; "-o"; out ]
+  in
+  Fun.protect
+    (fun () ->
+      assert_bool "L44: unknown --flagship value exits nonzero"
+        (result.status <> 0);
+      assert_bool "L44: the refusal names the value"
+        (contains result.stderr "fc99");
+      assert_bool "L44: no artifact is emitted"
+        (not (Sys.file_exists out) && not (Sys.file_exists (out ^ ".map"))))
+    ~finally:(fun () -> l44_remove out)
 
 (* ------------------------------------------------------------------ *)
 (* L49 — check --family-diagnostic is order-insensitive and documented.  *)
@@ -1769,13 +1847,17 @@ let suite =
       >:: test_l47_manifest_failure_is_diagnostic;
     "L47 reg: manifest failure is never an unhandled exception"
       >:: reg_L47_manifest_failure_not_unhandled;
-    (* L44 — the ignored --flagship warns loudly *)
-    "L44 flagship compile still succeeds via the general route"
+    (* L44 — the --flagship overlay warns loudly (GEN-8) on the locked route *)
+    "L44 flagship fc01|fc03|fc05 compile succeeds on the locked twin"
       >:: test_l44_flagship_compile_still_succeeds;
-    "L44 ignored --flagship warns on stderr"
+    "L44 flagship overlay warns, naming the flag and GEN-8"
       >:: test_l44_flagship_compile_warns_when_ignored;
-    "L44 reg: the ignored flag is named loudly"
+    "L44 flagship .uplc and .map are byte-identical to plain compile"
+      >:: test_l44_flagship_matches_plain_artifacts;
+    "L44 reg: the validated flag is named loudly"
       >:: reg_L44_flagship_ignore_is_loud;
+    "L44 unknown --flagship value is refused with no artifact"
+      >:: test_l44_flagship_unknown_value_refused;
     (* L49 — check --family-diagnostic order-insensitive + documented *)
     "L49 check --family-diagnostic documented order"
       >:: test_l49_check_family_diagnostic_first_position;
