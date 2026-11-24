@@ -127,6 +127,32 @@ authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must
 | `canonical_threshold_v2.pascard` | FC03 multisig threshold (same pairwise shape) |
 | `../family/contracts/*/pascard/` | Family ports: FC00 accept-all, FC01 vesting (claim/port/refund), FC03 threshold, FC05 cancel, FC07 gift |
 
+## Release evidence — one accept/reject pair per Plutus V3 purpose (ADDENDUM 12(4), lane 88 r25)
+
+Every purpose PasCard claims has a tracked program below, compiled with
+the public CLI (no debug env vars) at default and `-O1`, applied with
+the pinned `pluc` to an authentic `ScriptContext` fixture built by the
+repo's existing `Cabol_kernel.Sc_fixture` builders (rendered to pluc's
+`(con data ...)` argument). Accept asserts `(con unit ())`; reject
+asserts evaluation failure (fail closed). PasCard supports all six V3
+purposes — no purpose refuses. Durable proof:
+`make test-pascard-purpose-evidence`
+(`test/pascard/test_purpose_evidence.ml`, 8 cells, also in
+`make test-pascard`).
+
+| purpose | program | accept fixture | reject fixture + reason | default | -O1 |
+|---|---|---|---|---|---|
+| Spending | `shared_signer.pascard` | ben signer present | stranger signer (wrong signer) | ACCEPT 5890947/29263 | ACCEPT 31891748/128155 |
+| Minting | `purpose_minting.pascard` | one-shot mint of own policy | empty mint (missing mint); spending ctx (wrong purpose) | ACCEPT 7419049/30335 | ACCEPT 26549034/104262 |
+| Rewarding | `purpose_rewarding.pascard` | matching `RewardCredIs` credential | other credential (wrong credential); spending ctx (wrong purpose) | ACCEPT 3958523/17252 | ACCEPT 15791588/61904 |
+| Certifying | `purpose_certifying.pascard` | Certifying `ScriptInfo` | spending ctx (wrong purpose) | ACCEPT 3182679/15992 | ACCEPT 21624113/84954 |
+| Voting | `purpose_voting.pascard` | Voting `ScriptInfo` | spending ctx (wrong purpose) | ACCEPT 3017935/15060 | ACCEPT 19993317/78091 |
+| Proposing | `purpose_proposing.pascard` | Proposing `ScriptInfo` | spending ctx (wrong purpose) | ACCEPT 4662273/23282 | ACCEPT 30719885/121604 |
+| R1 (no purpose) | `always_accept.pascard` | spending ctx; minting ctx (accepts any argument) | n/a: accepts all (PASC-W001 warns once per compile) | ACCEPT 64100/500 | ACCEPT 64100/500 |
+
+(Costs are `cpu/mem` per `--costs-stdout`; fees are not a release gate
+per ADDENDUM 12(5).)
+
 `canonical_claim_v2.pascard`, `canonical_recovery_vault.pascard` and
 `shared_paid_to.pascard` are locked-surface programs and compile (they
 are the STOP pairs, with verdict agreement on the 33-context battery);
