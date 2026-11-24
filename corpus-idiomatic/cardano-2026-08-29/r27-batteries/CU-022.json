@@ -68,5 +68,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "unit header + LIMITATIONS.md pascard section: sha3_256->Sha256 substitution (reveal-accept path differs by hash family, excluded from battery); matched subset = commit arm exact + reveal time fence + hash/nosig/purpose rejections",
- "reason": "stated subset (commit arm, reveal time fence, rejection behavior) matches at default and -O1; sha3/sha256 accept-path difference disclosed, not in battery"
+ "reason": "stated subset (commit arm, reveal time fence, rejection behavior) matches at default and -O1; sha3/sha256 accept-path difference disclosed, not in battery",
+ "superseded_by": "r31-batteries/CU-022.json (lane 88 r31 review-r30 B3b audit: same 9 original-shaped rows folded in, plus 6 strict-shape rows stating the decided boundary as source-accept/artifact-reject)"
 }

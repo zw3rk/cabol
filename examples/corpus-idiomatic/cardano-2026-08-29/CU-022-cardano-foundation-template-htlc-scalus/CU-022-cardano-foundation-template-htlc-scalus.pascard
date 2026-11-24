@@ -58,21 +58,25 @@
     plus the degenerate timeout <= 0 corner, plus the decided
     strict-shape boundary below — so each accepts transactions the
     other rejects across the sha3/sha256 substitution, those three
-    disclosed corners, and the strict-shape boundary, and the record
-    claims no further divergence. The source states no value,
+    disclosed corners, and the strict-shape boundary rows (stated as
+    source-accept/artifact-reject), and the record claims no further
+    divergence. The source states no value,
     output, or mint constraint and none is added.
 
-    Strict-shape boundary (decided behaviour, lane 88 r30): the datum
-    decode is exact-arity Constr-0 4-field and the redeemer Case has
-    exactly the Timeout/Reveal arms — an off-shape datum (5-field
-    Constr) and an off-shape redeemer (Constr 5) reject here at default
-    and -O1 (r30 probes,
-    r30-batteries/cu022_strictshape.r30.log). Constr 5 rejects on the
-    source too (derived Action decode; r27 battery row
-    reject-bad-redeemer-tag). Whether the source's derived Config
-    reader accepts trailing-field datums is a Scalus-derivation
-    internal the lane does not re-run; the old "nowhere else" wording
-    is withdrawn and replaced by this boundary.
+    Strict-shape boundary (decided behaviour, lane 88 r30; stated as
+    source-accept/artifact-reject per review r30 B3b, lane 88 r31): the
+    datum decode is exact-arity Constr-0 4-field and the redeemer Case
+    has exactly the Timeout/Reveal arms. The source's derived readers
+    are looser: the Config reader ignores the datum tag and trailing
+    fields and Timeout ignores redeemer args (FromDataMacros.scala at
+    scalus v0.18.2:54-62, 91-100, 166-171, 186-197), so off-tag datums,
+    trailing-field datums, payload-carrying Timeouts and trailing-field
+    Reveals are accepted by the source and rejected here (r31 battery
+    rows reject-datum-tag1-timeout, reject-datum-5field-timeout,
+    reject-redeemer-timeout-payload, reject-redeemer-reveal-extra;
+    review cu022_shape.tsv, default and -O1 agree). Constr 5 and the
+    no-field Reveal reject on both sides (derived Action decode;
+    r31 rows reject-redeemer-tag5, reject-redeemer-reveal-nofield).
 
     unit-id: CU-022-cardano-foundation-template-htlc-scalus
     corpus-row: CC-0022
@@ -85,7 +89,12 @@
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
     lane: w1-cu-022-pascard
-    reviewer: queued *)
+    reviewer: queued
+    lane l88 r31 (2026-11-25): audit rebuilt the battery from the
+    original's encoding (review r30 B3b) — the 9 original-shaped rows
+    carry over and 6 strict-shape rows pin the decided boundary as
+    source-accept/artifact-reject (r31-batteries/CU-022.json, 15 rows,
+    pinned pluc, default and -O1). *)
 
 program CardanoFoundationTemplateHtlcScalus;
 uses PlutusV3;
