@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-023-cardano-foundation-template-lottery-aike.prefail.log
 unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "lottery/onchain/aiken/validators/lottery.ak", "note": "spend Timeout1/Settle; pre-gap form battery", "blob_sha": "4d5e08f480d8a2e3da86a3766db4b368578aed45", "sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a"}
+oracle: {"blob_sha": "4d5e08f480d8a2e3da86a3766db4b368578aed45", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Timeout1/Settle; pre-gap form battery", "path": "lottery/onchain/aiken/validators/lottery.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_234_32573

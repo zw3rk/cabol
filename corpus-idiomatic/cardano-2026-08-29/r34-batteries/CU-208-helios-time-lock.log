@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-208-helios-time-lock.log
 unit: CU-208-helios-time-lock  corpus-row: CC-0208
-oracle: {"repo": "wowica/helios-time-lock", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "path": "validator.hl", "note": "spend beneficiary arm; owner arm dropped fail-closed", "blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636", "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893"}
+oracle: {"blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "note": "spend beneficiary arm; owner arm dropped fail-closed", "path": "validator.hl", "repo": "wowica/helios-time-lock", "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893"}
 claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_234_25278

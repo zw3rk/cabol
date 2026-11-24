@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail.log
 unit: CU-165-plinth-plutarch-comparison-sundaeswap-nf  corpus-row: CC-0165
-oracle: {"repo": "https://github.com/seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Settings/Contracts/Settings.hs", "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); PRE-GAP form battery", "blob_sha": "d4e74e2f8e41bae2b4956cc9b1a9e6d13800f127", "sha256": "b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34"}
+oracle: {"blob_sha": "d4e74e2f8e41bae2b4956cc9b1a9e6d13800f127", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); PRE-GAP form battery", "path": "src/Settings/Contracts/Settings.hs", "repo": "https://github.com/seungheonoh/plinth-plutarch-comparison", "sha256": "b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_127_17109

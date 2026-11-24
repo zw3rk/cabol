@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-020-cardano-foundation-template-factory-scal.prefail.log
 unit: CU-020-cardano-foundation-template-factory-scal  corpus-row: CC-0020
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "factory/fullstack/scalus/Factory.scala", "note": "spending endpoint validateSpend (Factory.scala:172-191); conjunct 1 creator signs stated, conjuncts 2-3 (input token, burn) need input-value/mint views; PRE-GAP form battery", "blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d", "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"}
+oracle: {"blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending endpoint validateSpend (Factory.scala:172-191); conjunct 1 creator signs stated, conjuncts 2-3 (input token, burn) need input-value/mint views; PRE-GAP form battery", "path": "factory/fullstack/scalus/Factory.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_95_9984

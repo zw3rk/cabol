@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-046-sundaeswap-yield-farming-v2-freezer.prefail.log
 unit: CU-046-sundaeswap-yield-farming-v2-freezer  corpus-row: CC-0046
-oracle: {"repo": "https://github.com/SundaeSwap-finance/sundae-yield-v2", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "path": "contracts/freezer/validators/freezer.ak", "note": "spend can_unlock (lines 21-33): unlocks iff the datum-carried owner multisig tree is satisfied; Signature leaf is list.has over extra_signatories (multisig.ak:28); redeemer _r Void never read (line 24); PRE-GAP battery", "blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5", "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"}
+oracle: {"blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "note": "spend can_unlock (lines 21-33): unlocks iff the datum-carried owner multisig tree is satisfied; Signature leaf is list.has over extra_signatories (multisig.ak:28); redeemer _r Void never read (line 24); PRE-GAP battery", "path": "contracts/freezer/validators/freezer.ak", "repo": "https://github.com/SundaeSwap-finance/sundae-yield-v2", "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394

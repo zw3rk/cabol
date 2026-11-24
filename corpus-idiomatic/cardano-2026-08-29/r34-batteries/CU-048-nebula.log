@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-048-nebula.log
 unit: CU-048-nebula  corpus-row: CC-0048
-oracle: {"repo": "spacebudz/nebula", "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1", "path": "contract/src/nebula/validators/nebula.ak", "note": "spend Cancel owner-signs (nebula.ak:48-54, utils.ak:45-46); battery covers the Cancel arm only; Sell/Buy payment legs unrendered (KRD-15)", "blob_sha": "31881ce5a2cff4b95cc73ce5016289b4c8a10838", "sha256": "090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae"}
+oracle: {"blob_sha": "31881ce5a2cff4b95cc73ce5016289b4c8a10838", "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1", "note": "spend Cancel owner-signs (nebula.ak:48-54, utils.ak:45-46); battery covers the Cancel arm only; Sell/Buy payment legs unrendered (KRD-15)", "path": "contract/src/nebula/validators/nebula.ak", "repo": "spacebudz/nebula", "sha256": "090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae"}
 claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092

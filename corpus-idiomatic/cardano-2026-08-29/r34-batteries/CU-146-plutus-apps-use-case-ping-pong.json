@@ -6,7 +6,7 @@
  "oracle": {
   "blob_sha": "70db6d0c78c82a21f3dce561d80e891a4d20145a",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
-  "note": "converted form refuses instead of shipping the guard-free path",
+  "note": "converted form refuses instead of shipping the guard-free path (PingPong.hs:89-93 state-machine transition)",
   "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs",
   "repo": "IntersectMBO/plutus-apps",
   "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f"

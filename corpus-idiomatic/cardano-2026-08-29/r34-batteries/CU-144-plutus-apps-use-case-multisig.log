@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-144-plutus-apps-use-case-multisig.log
 unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
-oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "note": "spend admitted iff >= minNumSignatures of the configured signatories signed (MultiSig.hs:62-65); datum ()/redeemer () ignored by both (SOURCE.md karda)", "blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
+oracle: {"blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend admitted iff >= minNumSignatures of the configured signatories signed (MultiSig.hs:62-65); datum ()/redeemer () ignored by both (SOURCE.md karda)", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
 claim: FAITHFUL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9937

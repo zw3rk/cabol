@@ -6,7 +6,7 @@
  "oracle": {
   "blob_sha": "cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "commit-reveal lottery over Empty/Revealed states (:86-294); hash proofs, continuation-output traversal and time fences are outside the locked surface, so no transaction is admittable; converted form refuses instead of shipping the gap",
+  "note": "commit-reveal lottery over Empty/Revealed states (LotteryValidator.scala:86-294); hash proofs, continuation-output traversal and time fences are outside the locked surface, so no transaction is admittable; converted form refuses instead of shipping the gap",
   "path": "lottery/fullstack/scalus/LotteryValidator.scala",
   "repo": "cardano-foundation/cardano-templates",
   "sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3"

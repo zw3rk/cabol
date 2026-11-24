@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-021-cardano-foundation-template-htlc-aiken.log
 unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/onchain/aiken/validators/htlc.ak", "note": "spend WITHDRAW (strict post-expiry fence + owner sig, htlc.ak:30-32); GUESS preimage leg (:26-29) inexpressible, fails closed", "blob_sha": "afd432fa42b9b01d26f6078507d25f4a024ee38a", "sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca"}
+oracle: {"blob_sha": "afd432fa42b9b01d26f6078507d25f4a024ee38a", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend WITHDRAW (strict post-expiry fence + owner sig, htlc.ak:30-32); GUESS preimage leg (:26-29) inexpressible, fails closed", "path": "htlc/onchain/aiken/validators/htlc.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca"}
 claim: FAITHFUL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_222_23967

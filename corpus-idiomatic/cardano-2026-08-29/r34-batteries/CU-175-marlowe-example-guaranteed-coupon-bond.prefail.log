@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-175-marlowe-example-guaranteed-coupon-bond.prefail.log
 unit: CU-175-marlowe-example-guaranteed-coupon-bond  corpus-row: CC-0175
-oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml", "note": "spend Marlowe deposits/closes; all arms fail closed; PRE-GAP form battery", "blob_sha": "84b5df6a13de29f2a04283171acb2a46eee9409b", "sha256": "4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7"}
+oracle: {"blob_sha": "84b5df6a13de29f2a04283171acb2a46eee9409b", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "spend Marlowe deposits/closes; all arms fail closed; PRE-GAP form battery", "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225

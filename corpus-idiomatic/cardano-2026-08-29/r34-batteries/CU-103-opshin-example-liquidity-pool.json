@@ -6,7 +6,7 @@
  "oracle": {
   "blob_sha": "efa48c39e1b27d506e35807bed3897faab03d4d5",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
-  "note": "AMM over PoolState with four redeemer arms (348-595); mint-view, input/output/value traversal and upper-bound fences are outside the locked surface, so no spend is admittable; converted form refuses instead of shipping the gap",
+  "note": "AMM over PoolState with four redeemer arms (liquidity_pool.py:348-595); mint-view, input/output/value traversal and upper-bound fences are outside the locked surface, so no spend is admittable; converted form refuses instead of shipping the gap",
   "path": "examples/smart_contracts/liquidity_pool.py",
   "repo": "OpShin/opshin",
   "sha256": "5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9"

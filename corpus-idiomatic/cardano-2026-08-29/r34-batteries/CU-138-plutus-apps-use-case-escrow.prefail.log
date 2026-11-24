@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-138-plutus-apps-use-case-escrow.prefail.log
 unit: CU-138-plutus-apps-use-case-escrow  corpus-row: CC-0138
-oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs", "note": "spend Redeem/Refund; both paths fail closed; PRE-GAP form battery", "blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e", "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"}
+oracle: {"blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend Redeem/Refund; both paths fail closed; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8346

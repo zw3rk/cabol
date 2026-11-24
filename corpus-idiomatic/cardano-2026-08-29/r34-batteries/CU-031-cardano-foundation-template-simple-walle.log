@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-031-cardano-foundation-template-simple-walle.log
 unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "note": "spend Withdraw (unconditional owner-only sweep, funds.ak:75) covers every owner-signed flow; ExecuteTx intent machinery (funds.ak:34-71) inexpressible, Withdraw admits the same flows", "blob_sha": "1d9fa58ef29fd8fce3f27e51bc67ac9cdb7c207e", "sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019"}
+oracle: {"blob_sha": "1d9fa58ef29fd8fce3f27e51bc67ac9cdb7c207e", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Withdraw (unconditional owner-only sweep, funds.ak:75) covers every owner-signed flow; ExecuteTx intent machinery (funds.ak:34-71) inexpressible, Withdraw admits the same flows", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019"}
 claim: FAITHFUL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092

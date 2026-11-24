@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-006-cardano-foundation-template-auction-scal.prefail.log
 unit: CU-006-cardano-foundation-template-auction-scal  corpus-row: CC-0006
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/fullstack/scalus/Auction.scala", "note": "Bid/End dispatch (Auction.scala:120,145); Bid needs before-close fence, bidder sig, higher bid, continuing-output state checks; End needs after-close fence + winner/seller payouts; PRE-GAP form battery", "blob_sha": "b079f78ab25e857ee71e0b60283f20a576c376c5", "sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc"}
+oracle: {"blob_sha": "b079f78ab25e857ee71e0b60283f20a576c376c5", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Bid/End dispatch (Auction.scala:120,145); Bid needs before-close fence, bidder sig, higher bid, continuing-output state checks; End needs after-close fence + winner/seller payouts; PRE-GAP form battery", "path": "auction/fullstack/scalus/Auction.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_106_12060

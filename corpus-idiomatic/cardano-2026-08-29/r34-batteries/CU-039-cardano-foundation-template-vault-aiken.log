@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-039-cardano-foundation-template-vault-aiken.log
 unit: CU-039-cardano-foundation-template-vault-aiken  corpus-row: CC-0039
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vault/onchain/aiken/validators/vault.ak", "note": "spend WITHDRAW/FINALIZE/CANCEL (vault.ak:30-104); FINALIZE needs the owner signature (vault.ak:74-76) and validity start strictly past lockTime+waitTime (vault.ak:77-80, STRICT per sidan vodka) with no output checks; FINALIZE redeemer is Constr 1 (CU-039 cabol :27-28)", "blob_sha": "f6196f0754dd960649ca0aa02e22da7ac3192cd3", "sha256": "7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba"}
+oracle: {"blob_sha": "f6196f0754dd960649ca0aa02e22da7ac3192cd3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend WITHDRAW/FINALIZE/CANCEL (vault.ak:30-104); FINALIZE needs the owner signature (vault.ak:74-76) and validity start strictly past lockTime+waitTime (vault.ak:77-80, STRICT per sidan vodka) with no output checks; FINALIZE redeemer is Constr 1 (CU-039 cabol :27-28)", "path": "vault/onchain/aiken/validators/vault.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba"}
 claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_220_25286

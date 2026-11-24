@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-157-anastasia-yield-farming.prefail.log
 unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
-oracle: {"repo": "Anastasia-Labs/yieldfarming", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "path": "src/YieldFarming.hs", "note": "Terminate/HarvestRewards/AddRewards dispatch; Terminate needs owner sig only (:129-134); Harvest/AddRewards need output/value legs (:136-175); PRE-GAP form battery", "blob_sha": "ca087937519933ed4296a67b3ad57e9405d4a41a", "sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08"}
+oracle: {"blob_sha": "ca087937519933ed4296a67b3ad57e9405d4a41a", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "note": "Terminate/HarvestRewards/AddRewards dispatch; Terminate needs owner sig only (:129-134); Harvest/AddRewards need output/value legs (:136-175); PRE-GAP form battery", "path": "src/YieldFarming.hs", "repo": "Anastasia-Labs/yieldfarming", "sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_10065

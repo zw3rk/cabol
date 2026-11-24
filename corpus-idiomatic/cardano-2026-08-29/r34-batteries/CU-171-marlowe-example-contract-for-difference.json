@@ -6,7 +6,7 @@
  "oracle": {
   "blob_sha": "eb4ea8948d9c3c725c3a75ea350443e451df67a5",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
-  "note": "converted form refuses instead of shipping the guard-free path",
+  "note": "converted form refuses instead of shipping the guard-free path (contract-for-differences.yaml:41-64)",
   "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml",
   "repo": "marlowe-lang/marlowe-cardano",
   "sha256": "d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b"

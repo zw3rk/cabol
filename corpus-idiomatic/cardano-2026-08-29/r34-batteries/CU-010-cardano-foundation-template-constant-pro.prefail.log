@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-010-cardano-foundation-template-constant-pro.prefail.log
 unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; PRE-GAP form battery", "blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
+oracle: {"blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; PRE-GAP form battery", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225

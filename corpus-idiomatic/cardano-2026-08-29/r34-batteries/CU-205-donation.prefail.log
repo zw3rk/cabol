@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-205-donation.prefail.log
 unit: CU-205-donation  corpus-row: CC-0205
-oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "donation/contracts/donation.hl", "note": "spend Spend/Refund share only the admin-signature conjunct (donation.hl:63,72); exact merchant/donor/refund payment legs (:64-65,73) dropped, guard applies redeemer-blind; PRE-GAP form battery", "blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445", "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"}
+oracle: {"blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "spend Spend/Refund share only the admin-signature conjunct (donation.hl:63,72); exact merchant/donor/refund payment legs (:64-65,73) dropped, guard applies redeemer-blind; PRE-GAP form battery", "path": "donation/contracts/donation.hl", "repo": "lley154/helios-examples", "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_119_18945

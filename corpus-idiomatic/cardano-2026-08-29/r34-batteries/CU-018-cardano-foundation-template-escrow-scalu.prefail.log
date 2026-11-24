@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-018-cardano-foundation-template-escrow-scalu.prefail.log
 unit: CU-018-cardano-foundation-template-escrow-scalu  corpus-row: CC-0018
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/fullstack/scalus/EscrowValidator.scala", "note": "Deposit/Pay/Refund Action dispatch (:28-31,:59-66); Deposit+Pay need buyer sig (:76-79,:137-140), Refund seller sig (:175-178); balance/output/inline-datum legs unmapped; PRE-GAP form battery", "blob_sha": "36f669c97c4c5874f12a1bd4f38af21a3b7b0ff1", "sha256": "0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a"}
+oracle: {"blob_sha": "36f669c97c4c5874f12a1bd4f38af21a3b7b0ff1", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Deposit/Pay/Refund Action dispatch (:28-31,:59-66); Deposit+Pay need buyer sig (:76-79,:137-140), Refund seller sig (:175-178); balance/output/inline-datum legs unmapped; PRE-GAP form battery", "path": "escrow/fullstack/scalus/EscrowValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_104_12582

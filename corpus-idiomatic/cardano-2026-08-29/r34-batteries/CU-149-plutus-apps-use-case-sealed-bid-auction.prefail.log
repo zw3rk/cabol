@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.log
 unit: CU-149-plutus-apps-use-case-sealed-bid-auction  corpus-row: CC-0149
-oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "note": "spend PlaceBid/RevealBid/Payout; all arms fail closed; PRE-GAP form battery", "blob_sha": "791630e36633383320469b1539c2115a23938b39", "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"}
+oracle: {"blob_sha": "791630e36633383320469b1539c2115a23938b39", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend PlaceBid/RevealBid/Payout; all arms fail closed; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"}
 claim: RECORDED-GAP
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_106_12060

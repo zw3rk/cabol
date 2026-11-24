@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-157-anastasia-yield-farming.log
 unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
-oracle: {"repo": "Anastasia-Labs/yieldfarming", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "path": "src/YieldFarming.hs", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-157-anastasia-yield-farming.prefail.karda", "blob_sha": "ca087937519933ed4296a67b3ad57e9405d4a41a", "sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08"}
+oracle: {"blob_sha": "ca087937519933ed4296a67b3ad57e9405d4a41a", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-157-anastasia-yield-farming.prefail.karda", "path": "src/YieldFarming.hs", "repo": "Anastasia-Labs/yieldfarming", "sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08"}
 claim: RECORDED-GAP
 compile default exit=1
   diag: KARD-E2905 line 169, column 5-line 169, column 34: unknown function `YieldFarmAddRewardsGrowsValue`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
