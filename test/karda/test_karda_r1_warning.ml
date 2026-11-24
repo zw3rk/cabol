@@ -7,7 +7,7 @@
    the validator header (the [validator] combinator name) on stderr,
    exit 0, with the artifact byte-identical. The CONTROLLER RULING under
    ADDENDUM 15 extends this to purpose-agnostic ([anyValidator])
-   scripts whose body accepts unconditionally (a conditional
+   scripts whose body accepts unconditionally. Lane 90 r35 (nonblocking N1): a body that only reads the context and accepts warns too, decided by artifact semantics (the emitter drops the unused read). (A conditional
    anyValidator body — a [require], a narrow, a context read — stays
    silent, as do purposeful scripts), and neither does an R1 shape that
    rejects (the gate folds the closed policy exactly, so a warning is
@@ -109,6 +109,18 @@ let r2_timelock =
   ^ "  require[\"too early\";ctx[`tx;`validity;`from]>=1790000000];\n" ^ "  1b\n"
   ^ " };\ncompiledValidator:PlutusV3.anyValidator[timeLock];\n"
   ^ "PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+
+let r2_read =
+  "imports:`PlutusV3;\np:{[ctx]\n  x: ctx`redeemer;\n  1b\n };\n\
+   compiledValidator:PlutusV3.anyValidator[p];\n\
+   PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+
+let r2_read_used =
+  "imports:`PlutusV3;\np:{[ctx]\n  x: ctx`redeemer;\n\
+   require[\"m\"; x = 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa];\n\
+   1b\n };\n\
+   compiledValidator:PlutusV3.anyValidator[p];\n\
+   PlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
 
 let purposeful =
   "imports:`PlutusV3`VestingDatumV1;\nclaimLogic:{[tx;datum]\n  1b\n };\n\
@@ -269,6 +281,22 @@ let test_r2_unconditional_warns _ =
 let test_r2_conditional_silent _ =
   ignore (assert_silent ~label:"r2-timelock" r2_timelock)
 
+let test_r2_read_accept_warns _ =
+  (* Lane 90 r35 (nonblocking N1): the body only reads the context and
+     accepts, so it warns at the [anyValidator] header (line 6) — and
+     pluc accepts every well-formed context, the artifact deciding it. *)
+  let outcome = assert_warns ~label:"r2-read" ~line:6 r2_read in
+  let arts = artifacts_of ~label:"r2-read" outcome in
+  let uplc = arts.Cabol_backend.Backend_artifacts.uplc_text in
+  assert_pluc_accept ~label:"r2-read-spending" uplc
+    (data_arg (Lazy.force spending_ctx));
+  assert_pluc_accept ~label:"r2-read-minting" uplc
+    (data_arg (Lazy.force minting_ctx))
+
+let test_r2_read_conditional_silent _ =
+  (* The read value reaches a [require]: conditional, so silent. *)
+  ignore (assert_silent ~label:"r2-read-used" r2_read_used)
+
 let test_purposeful_silent _ =
   ignore (assert_silent ~label:"purposeful" purposeful)
 
@@ -302,6 +330,8 @@ let suite =
          "reject-battery" >:: test_reject_battery;
          "r2-unconditional-warns" >:: test_r2_unconditional_warns;
          "r2-conditional-silent" >:: test_r2_conditional_silent;
+         "r2-read-accept-warns" >:: test_r2_read_accept_warns;
+         "r2-read-conditional-silent" >:: test_r2_read_conditional_silent;
          "purposeful-silent" >:: test_purposeful_silent;
          "levels-warn" >:: test_levels_warn;
          "pluc-contexts" >:: test_pluc_contexts;

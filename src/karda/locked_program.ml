@@ -133,6 +133,15 @@ type r1_value =
       * (stmt * S.span) list
       * (expr * S.span) option
   | RType
+  | RUnknown
+      (** Lane 90 r35 (nonblocking N1): a context-dependent value the
+          closed folder cannot see. Every operation on it folds to
+          [None] — the value only flows through bindings. The fold
+          stays silent unless the final is a literal [RBool true] with
+          every require holding, exactly the unconditional-accept
+          shape, decided by artifact semantics (the emitter drops an
+          unused read, so a read-then-accept body accepts every
+          well-formed context, like the bare accept). *)
 
 let r1_find_lambda (prog : program) (name : string) : lambda option =
   List.find_opt (fun (l : lambda) -> String.equal l.lname name) prog.plambdas
@@ -416,7 +425,15 @@ and r1_fold_stmts prog env ip last = function
       | _ -> None)
   | (SBind (n, v, _), _) :: rest -> (
       match r1_eval prog env ip v with
-      | None -> None
+      | None ->
+          (* Lane 90 r35 (nonblocking N1): a context read whose value
+             the folder cannot see does not decide the body — the
+             emitter's dead-binding elimination drops an unused read,
+             so the fold binds unknown and continues, deciding by
+             artifact semantics. Any later use of the name folds to
+             [None], so conditional bodies stay silent. *)
+          r1_fold_stmts prog ((n, RUnknown) :: env) ip (Some RUnknown)
+            rest
       | Some vv ->
           r1_fold_stmts prog ((n, vv) :: env) ip (Some vv) rest)
   | (SExpr (v, _), _) :: rest -> (
@@ -443,12 +460,14 @@ let r1_unconditional_accept (prog : program) (policy : lambda) : bool =
     | _ -> false
 
 (** CONTROLLER RULING under ADDENDUM 15 (2026-11-24): a purpose-agnostic
-    [anyValidator] policy takes exactly [ctx], but the context reads
-    stay silent in the closed folder (no closed spelling), so a body
-    that never reads the context still folds to [RBool true] exactly
-    when it accepts every transaction. Conditional bodies (a [require]
-    over the context, a narrow, a context read) fold to [None] and stay
-    silent; purposeful validators never reach this gate. *)
+    [anyValidator] policy takes exactly [ctx]. Lane 90 r35 (nonblocking
+    N1): a context read binds [RUnknown] and the fold continues — the
+    emitter's dead-binding elimination drops an unused read, so a body
+    that only reads the context and accepts folds to [RBool true]
+    exactly when its artifact accepts every well-formed context.
+    Conditional bodies (a [require] over the context, a narrow, a use
+    of the read value) fold to [None] and stay silent; purposeful
+    validators never reach this gate. *)
 let r2_unconditional_accept (prog : program) (policy : lambda) : bool =
   if List.length policy.lparams <> 1 then false
   else
