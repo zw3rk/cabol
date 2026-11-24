@@ -441,20 +441,22 @@ let lower_checked ~guard_id ?maximum (program : S.program)
                 extract_from_lowered ~guard_id
                   ~guard_source:"tx.signatories length" ?maximum plan))
 
-let lower_source ~guard_id ?maximum source =
-  match S.parse source with
-  | Error parse ->
-      error "KARD-E2000" parse.span parse.message
-  | Ok program ->
-      (match T.fc03_schema ~guard_id ~source:"tx.signatories length" ?maximum () with
-       | Error schema_error ->
-           error schema_error.code
-             (match program with first :: _ -> first.span | [] -> point)
-             schema_error.message
-       | Ok schema ->
-           (match T.check_program ~schema program with
-            | Error error -> Error error
-            | Ok checked -> lower_checked ~guard_id ?maximum program checked))
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC03
+    canonical surface is deleted — [lower_source] never produces an
+    extraction. Every source refuses with the located
+    KARD-SURFACE-RETIRED diagnostic naming the locked forward surface;
+    [compile_source] and [compile_artifact] funnel through here, so no
+    older-surface artifact ships through any entry. *)
+let lower_source ~guard_id:_ ?maximum:_ _source =
+  error "KARD-SURFACE-RETIRED" point
+    "this source uses the retired FC03 canonical surface (a canonical \
+     array of authorized signer keys for the flagship residual route). \
+     Karda's one forward surface is the locked module form: an imports: \
+     header, a policy lambda over checked values, the purpose \
+     combinator for the script's purpose, and a \
+     PlutusV3.exportValidator entry. Rewrite the policy on the locked \
+     surface, keeping the accept/reject verdicts; a payment key hash \
+     spells 0x followed by 56 hex characters (FAM-2)."
 
 let default_config () =
   let c = Cabol_backend.Backend_config.default () in

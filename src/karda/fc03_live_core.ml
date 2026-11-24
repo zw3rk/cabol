@@ -156,27 +156,25 @@ let lower_checked ~path ~guard_id ?maximum ~source (syntax : S.program)
             | Error _ as error -> error
             | Ok () -> Ok plan))
 
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC03
+    canonical surface is deleted — [lower_source] never produces a
+    plan. Every source refuses with the located KARD-SURFACE-RETIRED
+    diagnostic naming the locked forward surface; [compile_source] and
+    [compile_artifact] funnel through here, so no older-surface
+    artifact ships through any entry. *)
+let retired_fc03_source ~path:_ ~guard_id:_ ?maximum:_ _source =
+  make_error "KARD-SURFACE-RETIRED" point
+    "this source uses the retired FC03 canonical surface (a canonical \
+     array of authorized signer keys for the flagship live route). \
+     Karda's one forward surface is the locked module form: an imports: \
+     header, a policy lambda over checked values, the purpose \
+     combinator for the script's purpose, and a \
+     PlutusV3.exportValidator entry. Rewrite the policy on the locked \
+     surface, keeping the accept/reject verdicts; a payment key hash \
+     spells 0x followed by 56 hex characters (FAM-2)."
+
 let lower_source ~path ~guard_id ?maximum source =
-  match S.parse source with
-  | Error parse -> make_error "KARD-E2000" parse.span parse.message
-  | Ok syntax ->
-      let source_span = program_span syntax in
-      (match
-         (match maximum with
-          | None -> Ok ()
-          | Some requested -> validate_maximum ~span:source_span requested)
-       with
-       | Error _ as error -> error
-       | Ok () ->
-           (match T.fc03_schema ~guard_id ~source:"tx.signatories length"
-                    ?maximum () with
-            | Error schema -> make_error schema.code source_span schema.message
-            | Ok schema ->
-                (match T.check_program ~schema syntax with
-                 | Error error -> make_error error.code error.span error.message
-                 | Ok source_checked ->
-                     lower_checked ~path ~guard_id ?maximum ~source syntax
-                       source_checked)))
+  retired_fc03_source ~path ~guard_id ?maximum source
 
 let array_plan plan = plan.array_plan
 let checked_program plan = plan.source_checked

@@ -21,17 +21,6 @@ let point =
 let error span message = Error { T.code = "KARD-E2400"; span; message }
 let scalar element = T.Scalar element
 
-let first_span = function
-  | [] -> point
-  | first :: rest ->
-      let statement_span (statement : S.statement S.located) = statement.S.span in
-      let initial = statement_span first in
-      List.fold_left
-        (fun (accumulated : S.span) (statement : S.statement S.located) ->
-          { S.start_pos = accumulated.start_pos;
-            end_pos = (statement_span statement).end_pos })
-        initial rest
-
 let named name source typ checked =
   checked.T.source = source
   && checked.typ = typ
@@ -371,37 +360,25 @@ let validate_plan plan =
             | Ok (), Ok () -> Ok ()
             | Error error, _ | _, Error error -> Error error))
 
-let lower_source ~output_guard_id ~signer_guard_id ~output_source ~signer_source
-    ?output_maximum ?signer_maximum source =
-  match S.parse source with
-  | Error parse -> error parse.span parse.message
-  | Ok program ->
-      let source_span = first_span program in
-      (match T.fc05_schema ~output_guard_id ~signer_guard_id ~output_source
-               ~signer_source ?output_maximum ?signer_maximum () with
-       | Error schema -> error source_span schema.message
-       | Ok schema ->
-           (match T.check_program ~schema program with
-            | Error checked_error ->
-                error checked_error.span checked_error.message
-            | Ok checked ->
-                let source_checked = checked in
-                let checked =
-                  match
-                    Semantic_specialization.normalize_checked
-                      Semantic_specialization.Fc05 checked
-                  with
-                  | Some normalized -> normalized
-                  | None -> checked
-                in
-                (match validate_checked_plan checked with
-                 | Error checked_error -> Error checked_error
-                 | Ok () ->
-                     (match lower checked with
-                      | Error lower_error -> Error lower_error
-                      | Ok plan ->
-                          Ok { source_checked; checked; plan; source_span; output_maximum;
-                               signer_maximum; source }))))
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC05
+    canonical surface is deleted — [lower_source] never produces a
+    checked plan. Every source refuses with the located
+    KARD-SURFACE-RETIRED diagnostic naming the locked forward surface
+    ([Fc05_residual.lower_source] funnels through here), so no
+    older-surface artifact ships through any entry. *)
+let lower_source ~output_guard_id:_ ~signer_guard_id:_ ~output_source:_
+    ~signer_source:_ ?output_maximum:_ ?signer_maximum:_ _source =
+  Error
+    { T.code = "KARD-SURFACE-RETIRED"; span = point;
+      message =
+        "this source uses the retired FC05 canonical surface (a \
+         canonical claim/cancel program for the flagship route). \
+         Karda's one forward surface is the locked module form: an \
+         imports: header, a policy lambda over checked values, the \
+         purpose combinator for the script's purpose, and a \
+         PlutusV3.exportValidator entry. Rewrite the policy on the \
+         locked surface, keeping the accept/reject verdicts; a payment \
+         key hash spells 0x followed by 56 hex characters (FAM-2)." }
 
 let checked value = value.source_checked
 let plan value = value.plan

@@ -66,38 +66,22 @@ let cps_program (value : artifact) = value.cps_program
 let input (value : artifact) = value.input
 let outcome (value : artifact) = value.outcome
 
-let first_span = function
-  | [] -> point
-  | first :: rest ->
-      let statement_span statement =
-        match statement.S.node with
-        | S.Purpose _ | S.Params _ | S.Binding _ | S.Require _
-        | S.Require_always_accept _ -> statement.S.span
-      in
-      let first_span = statement_span first in
-      List.fold_left
-        (fun _ statement ->
-          { S.start_pos = first_span.start_pos;
-            end_pos = (statement_span statement).end_pos })
-        first_span rest
 
-let lower_source ~guard_id ~source_guard ~maximum source =
-  match S.parse source with
-  | Error parse -> error "KARD-E2000" parse.span parse.message
-  | Ok program ->
-      let source_span = first_span program in
-      (match T.fc01_scalar_schema ~guard_id ~source:source_guard ~maximum () with
-       | Error schema -> error schema.code source_span schema.message
-       | Ok schema ->
-           (match T.check_program ~schema program with
-            | Error checked_error ->
-                error checked_error.code checked_error.span checked_error.message
-            | Ok checked ->
-                (match Fc01.lower checked with
-                 | Error lower_error ->
-                     error lower_error.code lower_error.span lower_error.message
-                 | Ok plan ->
-                     Ok { checked; plan; source_span; maximum; source })))
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC01
+    canonical surface is deleted — [lower_source] never produces a
+    checked plan. Every source refuses with the located
+    KARD-SURFACE-RETIRED diagnostic naming the locked forward surface,
+    so no older-surface artifact ships through any entry. *)
+let lower_source ~guard_id:_ ~source_guard:_ ~maximum:_ _source =
+  error "KARD-SURFACE-RETIRED" point
+    "this source uses the retired FC01 canonical surface (a canonical \
+     vesting claim for the flagship residual route). Karda's one \
+     forward surface is the locked module form: an imports: header, a \
+     policy lambda over checked values, the purpose combinator for the \
+     script's purpose, and a PlutusV3.exportValidator entry. Rewrite \
+     the policy on the locked surface, keeping the accept/reject \
+     verdicts; a payment key hash spells 0x followed by 56 hex \
+     characters (FAM-2)."
 
 let validate_host_integer (checked : checked_plan) code message value =
   if Z.fits_int value then Ok (Z.to_int value)

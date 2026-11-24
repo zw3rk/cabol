@@ -219,44 +219,25 @@ let lower_checked ~path ~guard_id ?maximum ~specialization ~source:source
                                 specialization; source_checked; checked;
                                 array_plan; source_span })))))
 
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC01
+    canonical surface is deleted — [lower_source] never produces a
+    plan. Every source refuses with the located KARD-SURFACE-RETIRED
+    diagnostic naming the locked forward surface, so no older-surface
+    artifact ships through any entry. *)
+let retired_fc01_source ~path:_ ~guard_id:_ ?maximum:_ ~specialization:_
+    _source =
+  make_error "KARD-SURFACE-RETIRED" point
+    "this source uses the retired FC01 canonical surface (a canonical \
+     vesting claim for the flagship live route). Karda's one forward \
+     surface is the locked module form: an imports: header, a policy \
+     lambda over checked values, the purpose combinator for the \
+     script's purpose, and a PlutusV3.exportValidator entry. Rewrite \
+     the policy on the locked surface, keeping the accept/reject \
+     verdicts; a payment key hash spells 0x followed by 56 hex \
+     characters (FAM-2)."
+
 let lower_source ~path ~guard_id ?maximum ~specialization source =
-  match S.parse source with
-  | Error parse -> make_error "KARD-E2000" parse.span parse.message
-  | Ok syntax ->
-      let source_span = program_span syntax in
-      (* Direct-API precedence matches HEAD: maximum, then specialization
-         minimum/deadline, then schema/check. Invalid specialization must win
-         over a later check error on a parse-valid but check-invalid source. *)
-      (match
-         (match maximum with
-          | None -> Ok ()
-          | Some requested ->
-              Result.map (fun _ -> ())
-                (validate_maximum ~span:source_span requested))
-       with
-       | Error _ as error -> error
-       | Ok () ->
-           (match validate_nonnegative_int ~span:source_span
-                    ~code:"KARD-E2421" ~label:"specialization minimum"
-                    specialization.minimum with
-            | Error _ as error -> error
-            | Ok _ ->
-                (match validate_int ~span:source_span
-                         ~label:"specialization deadline"
-                         specialization.deadline with
-                 | Error _ as error -> error
-                 | Ok _ ->
-                     (match T.fc01_scalar_schema ~guard_id
-                              ~source:"tx.outputs length" ?maximum () with
-                      | Error schema ->
-                          make_error schema.code source_span schema.message
-                      | Ok schema ->
-                          (match T.check_program ~schema syntax with
-                           | Error error ->
-                               make_error error.code error.span error.message
-                           | Ok checked ->
-                               lower_checked ~path ~guard_id ?maximum
-                                 ~specialization ~source syntax checked)))))
+  retired_fc01_source ~path ~guard_id ?maximum ~specialization source
 
 let array_plan plan = plan.array_plan
 let checked_program plan = plan.source_checked

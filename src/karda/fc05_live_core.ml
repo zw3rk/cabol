@@ -308,44 +308,27 @@ let lower_checked ~path ~output_guard_id ~signer_guard_id ?output_maximum
                        | Error value -> Error value))))
    | Error value, _, _ | _, Error value, _ | _, _, Error value -> Error value)
 
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC05
+    canonical surface is deleted — [lower_source] never produces a
+    plan. Every source refuses with the located KARD-SURFACE-RETIRED
+    diagnostic naming the locked forward surface, so no older-surface
+    artifact ships through any entry. *)
+let retired_fc05_source ~path:_ ~output_guard_id:_ ~signer_guard_id:_
+    ?output_maximum:_ ?signer_maximum:_ ~specialization:_ _source =
+  error "KARD-SURFACE-RETIRED" point
+    "this source uses the retired FC05 canonical surface (a canonical \
+     claim/cancel program for the flagship live route). Karda's one \
+     forward surface is the locked module form: an imports: header, a \
+     policy lambda over checked values, the purpose combinator for the \
+     script's purpose, and a PlutusV3.exportValidator entry. Rewrite \
+     the policy on the locked surface, keeping the accept/reject \
+     verdicts; a payment key hash spells 0x followed by 56 hex \
+     characters (FAM-2)."
+
 let lower_source ~path ~output_guard_id ~signer_guard_id ?output_maximum
     ?signer_maximum ~specialization source =
-  match S.parse source with
-  | Error parse -> error "KARD-E2000" parse.span parse.message
-  | Ok syntax ->
-      let span =
-        match syntax with
-        | [] -> point
-        | first :: rest ->
-            List.fold_left
-              (fun (acc : S.span) (statement : S.statement S.located) ->
-                { S.start_pos = acc.start_pos; end_pos = statement.S.span.end_pos })
-              first.S.span rest
-      in
-      (match
-         (match output_maximum with
-          | None -> Ok ()
-          | Some value -> validate_bound ~span ~label:"output guard maximum" value),
-         (match signer_maximum with
-          | None -> Ok ()
-          | Some value -> validate_bound ~span ~label:"signer guard maximum" value),
-         validate_specialization ~span specialization with
-       | Ok (), Ok (), Ok () ->
-           (match T.fc05_schema ~output_guard_id ~signer_guard_id
-                    ~output_source ~signer_source ?output_maximum ?signer_maximum
-                    () with
-            | Error schema ->
-                error schema.code span schema.message
-            | Ok schema ->
-                (match T.check_program ~schema syntax with
-                 | Error checked_error ->
-                     error checked_error.code checked_error.span
-                       checked_error.message
-                 | Ok checked ->
-                     lower_checked ~path ~output_guard_id ~signer_guard_id
-                       ?output_maximum ?signer_maximum ~specialization ~source
-                       syntax checked))
-       | Error value, _, _ | _, Error value, _ | _, _, Error value -> Error value)
+  retired_fc05_source ~path ~output_guard_id ~signer_guard_id
+    ?output_maximum ?signer_maximum ~specialization source
 
 let array_plan value = value.array_plan
 let checked_program value = value.source_checked
