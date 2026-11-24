@@ -88,3 +88,10 @@ Lane uncertainties for the reviewer: PaymentChannelV1 is not a file I read or wr
 
 Lane uncertainties for the reviewer: The TearDown OR-signature rendering chose CU-017's both-signatures fail-closed over the CU-208/CU-008 one-arm form; both are sanctioned, and I picked the symmetric one because both parties are real datum fields (no sentinel asymmetry as in CU-008 Timeout); the liveness loss is disclosed. ValuePaidToAtLeast reads the source's lovelace-only output summing as a lovelace floor (CU-097 Integer precedent), the same reading sibling W2 artifacts use. The parse gate was NOT run: the ask forbids parser/compiler execution; route-parse conformance is by construction from the accepted CU-008 shell-2 shape, and the controller verifies.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(pubkeyhash_alice), SignedBy(pubkeyhash_bob); 2-arm constr dispatch. Verdict battery pairs-4.json CU-106 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
+
+
+## r31 battery appendix (lane 90 r31, recorded gap)
+
+- Value battery r31-batteries/CU-106-opshin-example-micropayments.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the party-signed TearDown the source accepts).
+- Converted form refuses: r31 battery r31-batteries/CU-106-opshin-example-micropayments.json (expect_compiles false, refusal KARD-E2905 unknown function `ChannelTearDownPayouts`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Missing surface: output/credential/value traversal (per-party payout floors).

@@ -10,6 +10,16 @@
 / date: 2026-09-29
 / lane: w5-cu-0027-karda
 / reviewer: queued
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form ACCEPTED owner-signed post-deadline spends the source Timeout REJECTS (no pot payout)
+/ (value-proven: r31 battery CU-027-cardano-foundation-template-price-bet-ai.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: output/value traversal (pot payout to the owner) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-027-cardano-foundation-template-price-bet-ai.prefail (gap proof vs the pre-gap form) and
+/ CU-027-cardano-foundation-template-price-bet-ai.json (refusal, CLAIM-VERIFIED).
 
 / Oracle-resolved price bet (Cardano Foundation Aiken template, validator
 / bet -- the thin spend entry in validators/bet.ak delegating to
@@ -105,6 +115,8 @@ imports:`PlutusV3`PriceBetDatumV1;
 betTimeoutLogic:{[tx;datum]
   require["timeout only after the deadline";tx[`validity;`from]>datum`deadline];
   require["timeout requires the owner";(datum`owner) in tx`signatories];
+  require["timeout pays the owner at least the pot (recorded gap: no output traversal)";
+    BetTimeoutPaysOwnerPot[tx;datum]];
   1b
  };
 

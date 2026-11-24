@@ -10,6 +10,16 @@
 / date: 2026-09-30
 / lane: w6-cu-183-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the timeout close the scenario drives to success
+/ (value-proven: r31 battery CU-183-marlowe-example-zero-coupon-bond-variant.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: the Marlowe input/timeout interpreter (When reduction, Close refunds) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-183-marlowe-example-zero-coupon-bond-variant.prefail (gap proof vs the pre-gap form) and
+/ CU-183-marlowe-example-zero-coupon-bond-variant.json (refusal, CLAIM-VERIFIED).
 
 / Marlowe example zero-coupon bond variant (marlowe-cli inline role-based
 / test scenario, testName "Zero-Coupon Bond with Delayed Timeout",
@@ -220,6 +230,8 @@ zeroCouponBondLogic:{[tx;datum]
   / upper-bound view, role-token presence, and the interpreter's
   / equality, payout and re-lock machinery are all outside the
   / sanctioned surface - fail closed.
+  require["timeout close refunds accounts (recorded gap: input/timeout interpreter)";
+    MarloweTimeoutClose[tx;datum]];
   0b
  };
 

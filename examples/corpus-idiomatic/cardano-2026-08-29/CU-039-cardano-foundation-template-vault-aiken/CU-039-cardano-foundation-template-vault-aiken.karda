@@ -11,6 +11,19 @@
 / lane: w1-cu-039-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ PARTIAL (lane 90 r31): this artifact states the FINALIZE arm only.
+/ The source's WITHDRAW and CANCEL arms have no locked-surface rendering: no
+/ redeemer reaches the policy (KRD-15(4)), and their lovelace-conservation and
+/ per-continuing-output InlineDatum legs need ledger traversal views outside the
+/ locked contract (KRD-15(5),(6)). Net acceptance is strictly stronger than the
+/ source: every acceptance here (owner-signed, tx strictly past lockTime+waitTime)
+/ is a source FINALIZE acceptance under matching datum contents (vault.ak:74-80,
+/ no output checks), while source WITHDRAW schedulings and CANCEL aborts reject
+/ here. Value evidence: r31 battery CU-039-cardano-foundation-template-vault-aiken (FINALIZE subset, CLAIM-VERIFIED at
+/ default and -O1: 1 accept + 2 rejects). The WITHDRAW/CANCEL arms and the
+/ parameter-relocation deviation are recorded in LIMITATIONS.md, not dropped
+/ silently.
+
 / Time-locked vault with a two-step withdrawal (Cardano Foundation
 / Aiken template, validator vault/spend, vault.ak:30-104). The
 / validator is parameterised by owner: VerificationKeyHash and

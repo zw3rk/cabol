@@ -65,3 +65,10 @@ Lane uncertainties for the reviewer: The karda syntax route was NOT run: the ask
 
 Lane uncertainties for the reviewer: Two judgment calls the senior review should scrutinize. (1) Datum-carried timeout fields vs the pascard sibling of this same unit, which declared none (its surface has no time predicate, so it dropped the fences as unenforceable); cardalog's locked fixture shape expresses datum-carried deadline fences, so I spelled them and disclosed the cross-language divergence for controller reconciliation (CLG-18). (2) The close tag Constr 2 is a lane-chosen encoding of the driver's pinned empty input list — the CU-169/CU-170 'no close tag is invented' premise ('no op exercises it') is false for this row; dropping the shape would drop the row's namesake behavior. Tags 0-2 are equally lane-chosen encodings of pinned input-list shapes. Fence-edge disclosure carried: deposit fences are spelled over the interval start, so a window strictly containing the timeout passes the spelled fence where the protocol raises the ambiguity error (CU-182/CU-169 one-tick class).
 
+
+
+## r31 battery appendix (lane 90 r31, recorded gap)
+
+- Value battery r31-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the timeout close the scenario drives to success).
+- Converted form refuses: r31 battery r31-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.json (expect_compiles false, refusal KARD-E2905 unknown function `MarloweTimeoutClose`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Missing surface: the Marlowe input/timeout interpreter (When reduction, Close refunds).

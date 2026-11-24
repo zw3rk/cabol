@@ -83,3 +83,14 @@ Lane uncertainties for the reviewer: Scalar q addition ((datum`waitTime)+datum`l
 
 Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard while PAS-21(2) retires CC-row lane ids for wave-<unit-slug>-pascard; I followed the ask, matching same-wave sibling CU-037 (w1-cc-0037-pascard) — controller to reconcile. 2) reviewer token written verbatim 'queued (a senior review is pending; you never self-accept)', matching CU-037's identical header value. 3) Parse gate NOT run — lane law forbids parsers/builds; shell 2 is route-register, expected to parse per the style-guide parse-gate note; controller verifies. 4) owner-as-const vs owner-in-datum is a disclosed posture choice (PAS-21(3) carve-out); a reviewer could prefer CU-032/CU-148-style datum relocation. 5) waitTime >= 0 assumed (cool-down); a negative waitTime would flip limitation 4's direction.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), StartsAfter(lock_time); 3-arm constr dispatch. Verdict battery pairs-3.json CU-039 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
+
+## r31 battery appendix (lane 90 r31, PARTIAL)
+
+- Value battery r31-batteries/CU-039-cardano-foundation-template-vault-aiken.json proves the FINALIZE-path subset at
+  default and -O1 (CLAIM-VERIFIED: owner-signed FINALIZE-shaped spend accepted;
+  too-early and unsigned spends rejected, matching the source).
+- Unmodeled: WITHDRAW (vault.ak:45-69) and CANCEL (vault.ak:85-97) arms, whose
+  conservation and continuing-output datum legs are inexpressible (KRD-15(5),(6));
+  redeemer dispatch itself is unavailable (KRD-15(4)). The artifact rejects every
+  WITHDRAW/CANCEL-shaped spend the source would accept: strictly stronger, never
+  fail-open.

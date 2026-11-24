@@ -10,6 +10,16 @@
 / date: 2026-09-29
 / lane: w5-cu-0143-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the unconstrained FinishVoting the source accepts
+/ (value-proven: r31 battery CU-143-plutus-apps-use-case-governance.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: datum-map traversal (vote tally) plus redeemer dispatch has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-143-plutus-apps-use-case-governance.prefail (gap proof vs the pre-gap form) and
+/ CU-143-plutus-apps-use-case-governance.json (refusal, CLAIM-VERIFIED).
 
 / plutus-apps use-case governance (module docstring :19, haddock :69-71:
 / the contract starts by producing tokens that represent voting rights;
@@ -230,6 +240,8 @@ governanceLogic:{[tx;datum]
   / validity view, the token payment and mint views, the datum map
   / tally, and the Params configuration are all outside the
   / sanctioned surface - fail closed.
+  require["finish voting applies the new law (recorded gap: no datum-map tally)";
+    GovernanceFinishVotingLaw[tx;datum]];
   0b
  };
 
