@@ -235,6 +235,19 @@ argument, under every flag. The five R1 forms:
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
+An R1 script keeps compiling (exit 0, artifact unchanged) and prints a
+located warning on stderr from `compile` (every `-O` level) and `check`.
+CardaLog's warning: `cardalog compile: warning: CLOG-W3105:
+test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts
+every transaction (no purpose declared)`. It fires exactly when the
+compiled artifact accepts every transaction (the entry declares no
+purpose and reads no context: `main(_).`, a named head variable,
+literal-only bodies, pure helpers, negation/count over context-free
+goals, a multi-clause program with an unconditional accept, any entry
+name); R2 and purposeful scripts never warn. The location is the first
+entry clause, the validator header position where a purpose would be
+declared.
+
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
 the envelope checks and additionally requires the `ScriptInfo` to be a

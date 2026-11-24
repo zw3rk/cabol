@@ -224,6 +224,28 @@ The default bounded-auth compile route writes Source Map v3 sidecars when
 `--source-map` is requested. Map `sources` name the **actual input file path**
 (the file you passed on the command line), not an internal template alias.
 
+### R1 always-accept warning (ADDENDUM 13(6))
+
+A locked module whose artifact accepts every transaction (no purpose
+declared, no context read — e.g. `go(_Ctx).`) keeps compiling with exit
+0 and an unchanged artifact, and prints one located warning on stderr
+from `compile` (every `-O` level, `--flagship`, and the public
+`--source` route share the locked lowering) and from `check`:
+
+```text
+cardalog compile: warning: CLOG-W3105: test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts every transaction (no purpose declared)
+cardalog check: warning: CLOG-W3105: test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts every transaction (no purpose declared)
+```
+
+The warning above is the real output on
+`test/cardalog/boundary_id/unused_ctx_after.clog` (and
+`unused_ctx_before.clog`), the only two tracked R1 sources; pinned pluc
+accepts unit, a spending context, and a minting context on their
+artifact. Reject-all programs (`main(_) :- 3 <= 2.` → `(lam ctx
+(error))`), R2 variable-head programs that read the context, and
+purposeful scripts compile silently. Cells:
+`test/cardalog/test_r1_warning.ml`.
+
 ### Compile all examples
 
 ```bash
