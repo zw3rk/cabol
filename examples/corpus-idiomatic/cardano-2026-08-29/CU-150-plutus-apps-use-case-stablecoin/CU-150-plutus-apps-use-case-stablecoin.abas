@@ -11,6 +11,13 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0150-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 133 (`DIM MintedCoins AS Integer = Ctx.Mint`);
+' the forwarding-policy mint projection named there is unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Stablecoin backed by a cryptocurrency (plutus-apps use case; module
 ' doc Stablecoin.hs:15-39: a bank holds a reserve of a base currency
@@ -39,9 +46,10 @@
 ' MintingPolicyHash (:149); the datum travels inside the runner's
 ' State wrapper, the hash field and the wrapper have no locked-surface
 ' type, in-file type declarations are pre-lock only (ABA-20), and no
-' schema module for BankState resolves at this base -- so the artifact
-' has no USES and no DIM, and since every leg below fails closed,
-' nothing reads the datum as a typed record either; the
+' schema module for BankState resolves at this base -- so the file
+' has no USES and no DIM, and since every leg below is an unshipped
+' REJECT record (record only), nothing reads the datum as a typed
+' record either; the
 ' reserves/stablecoins/reservecoins bookkeeping that selects the
 ' source's arithmetic is unobservable (CU-142 and CU-145 same-repo
 ' precedent). Redeemer payload binding (the action's amount, the
@@ -106,13 +114,12 @@
 ' client and compile plumbing with no on-chain counterpart on this
 ' surface.
 '
-' Net acceptance relation: this validator accepts nothing. The source
-' accepts a MintStablecoin or MintReserveCoin step when the oracle
-' message verifies against the oracle key, the transaction validates
-' inside the interval from the observation time, and the resulting
-' state passes the non-negativity and reserve-band checks of
-' checkValidState. The artifact is strictly stronger than the source:
-' fail-closed rather than manufacture an accept.
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts a MintStablecoin or
+' MintReserveCoin step when the oracle message verifies against the
+' oracle key, the transaction validates inside the interval from the
+' observation time, and the resulting state passes the non-negativity
+' and reserve-band checks of checkValidState.
 
 CONTRACT FamilyStablecoin
 TARGET PlutusV3
@@ -130,7 +137,8 @@ VALIDATOR Machine
             ' The source's single record constructor (:263-268); the
             ' MintStablecoin and MintReserveCoin arms of SCAction sit
             ' inside its inpSCAction field and are indistinguishable
-            ' here (see the provenance notes). Both legs fail closed.
+            ' here (see the provenance notes); the unconditional REJECT
+            ' below stands for both legs (intended record).
             REJECT "stablecoin or reservecoin step cannot be verified"
         CASE ELSE
             ' Any other redeemer shape fails the source's Input

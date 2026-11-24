@@ -6,19 +6,21 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Redeemer payload (declared claim inside Release, VestingState.hs:42,70) unexposed on locked surface (ABA-20) — release arm fails closed (rung b, ABA-22).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-164-plinth-plutarch-comparison-vesting-spend.abas` with [ABAS-E2279] at line 94 (the `DIM ReleaseInputs AS Integer = Ctx.Inputs` projection; the sanctioned datum DIM above it is kept); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the release amount math plus the value/fee/output legs per the line-1 header guard, which the DIM line itself names.
+- Redeemer payload (declared claim inside Release, VestingState.hs:42,70) unexposed on locked surface (ABA-20) — release arm is an unshipped REJECT record (rung b, ABA-22 record; nothing ships).
 - Linear vesting arithmetic vested(t)=total*(t-start)/duration clamped [0,total] (Vesting.hs:143-153) inexpressible (no integer arithmetic) — recorded, not rendered.
 - released = totalAmount - contractAmount entitlement (Vesting.hs:213-220) needs own-input lookup (pfindOwnInput) and value/lovelace extraction — unexposed; recorded, not rendered.
 - Beneficiary signer gate (Vesting.hs:199, pmustBeSignedBy) expressible (ABA-15) but recorded-not-rendered: without the declared amount it bounds nothing (CU-211/CU-017 precedent); net relation unchanged either way.
 - Ada-flow equation beneAdaOut == declaredAmount + beneAdaIn - fee (Vesting.hs:243-246) needs input/output value scans and fee access — unexposed; recorded, not rendered.
 - checkContractOutput continuation guard (Vesting.hs:223-238): outputs-at-address collection, exactly-one count, full-vs-partial branch, inline-datum equality — all unexposed; recorded, not rendered.
-- Validity-range deviation: source defaults a non-finite lower bound to time 0 (pgetEarliestTime, Vesting.hs:123-129); locked Ctx.ValidityStart rejects infinite/malformed bounds (LD-A3) — moot under fail-closed, recorded as deviation.
+- Validity-range deviation: source defaults a non-finite lower bound to time 0 (pgetEarliestTime, Vesting.hs:123-129); locked Ctx.ValidityStart exposes no infinite/malformed-bound spelling (LD-A3) — moot under the unshipped record, recorded as deviation.
 - Datum schema: USES VestingDatumV1 is a campaign stand-in (no schema products resolve at base 2c2700dc); 4-field PVestingDatum mapped to Beneficiary/StartTimestamp/Duration/Amount, PascalCased per house style.
 - Source's punsafeCoerce uses and phoistAcyclic/pfix recursion plumbing are implementation details, not policy — not translated.
-- Net acceptance relation: artifact accepts nothing; source accepts a non-empty subset of beneficiary-signed spends — artifact strictly stronger on every (datum, redeemer, tx) triple.
-- Parse check not run (lanes prohibited from parsers/builds); checklist A5/A6 verification and senior review deferred to controller.
+- Net acceptance relation (intended record, unshipped): source accepts a non-empty subset of beneficiary-signed spends on every (datum, redeemer, tx) triple.
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 94; no artifact is produced. The earlier "parse check not run / A5/A6 deferred" expectation is superseded.
 
-Lane uncertainties for the reviewer: The artifact accepts nothing; net acceptance relation (strictly stronger than source on every triple) is stated in the artifact comments per ABA-22. Rendering vs record-not-render of the expressible signer leg followed the reviewed W1 precedents CU-211/CU-017 (both render nothing when every arm fails closed); adding REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers before the SELECT CASE would leave the net relation unchanged if the controller prefers it. Parse check NOT run (lanes prohibited from running parsers/builds); only fixture/LD-A3/LD-A4-sanctioned forms are used, so expect accepted-pending-route pending the controller's parse run and the queued senior review. Reviewer token left queued; never self-accepted.
+Lane uncertainties for the reviewer: The intended net acceptance relation is stated in the artifact comments per ABA-22 (nothing ships; see the lane-99-r27 note in the file). Rendering vs record-not-render of the expressible signer leg followed the reviewed W1 precedents CU-211/CU-017 (both render nothing when every arm fails closed); adding REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers before the SELECT CASE would leave the net relation unchanged if the controller prefers it. Parse check NOT run (lanes prohibited from running parsers/builds); only fixture/LD-A3/LD-A4-sanctioned forms are used, so expect accepted-pending-route pending the controller's parse run and the queued senior review. Reviewer token left queued; never self-accepted.
 
 ## cabol
 

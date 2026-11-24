@@ -11,6 +11,13 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0157-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 106 (`DIM FarmInputs AS Integer = Ctx.Inputs`);
+' the input-projection legs named there are unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Anastasia-Labs yield farming state cell (spending validator
 ' pvalidateYieldFarmW, src/YieldFarming.hs:183-189, parameterized by
@@ -43,8 +50,8 @@
 ' (:133) and Harvest decodes all three fields (:146), so for those
 ' branches the DIM below is the source's decode boundary: a missing
 ' or malformed datum rejects before any policy. AddRewards never
-' receives the datum (:156-157, :180-181); the eager DIM is an
-' acceptance-neutral tightening there because the arm fails closed
+' receives the datum (:156-157, :180-181); the eager DIM changes
+' nothing there because the arm below is an unconditional REJECT
 ' regardless. Every policy leg is inexpressible. There is no
 ' transaction-input or -output access, no indexing by the redeemer's
 ' indices, and no iteration to run ptryOwnInput (ABA-08, ABA-13); no
@@ -63,16 +70,12 @@
 ' because every leg that consumes them is inexpressible regardless,
 ' and no constant-literal spelling exists (ABA-16, FAM-2).
 '
-' Posture: each arm fails closed (ABA-22 rung b) -- accepting would
-' authorize an unverified farm transition (a close, a harvest, or an
-' unbacked reward top-up).
+' Posture (record only; nothing ships -- see the lane-99-r27 note
+' above): each arm is an unshipped REJECT record (ABA-22 rung b).
 '
-' Net relation: this validator accepts nothing. The source accepts a
-' spending execution exactly when the selected branch's owner
-' signature, continuation-output shape, batcher authorization, and
-' value invariants above all hold. Fail-closed rather than
-' manufacture an accept; this validator must not be deployed in the
-' source's place.
+' Net relation: the source accepts a spending execution exactly when the
+' selected branch's owner signature, continuation-output shape, batcher
+' authorization, and value invariants above all hold.
 '
 ' Schema note: USES YieldFarmingDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products
@@ -97,8 +100,8 @@ VALIDATOR YieldFarm
     SPENDING CONTEXT Ctx
     ' Decode the farm datum once; Terminate and Harvest decode it in
     ' the source (:133, :146) and a missing or malformed datum
-    ' rejects here -- for AddRewards (:180-181) this is a fail-closed
-    ' tightening, not a source boundary.
+    ' rejects here -- for AddRewards (:180-181) this is recorded as a
+    ' tightening, not a source boundary (intended record).
     DIM FarmState AS YieldFarmingDatum = Ctx.Datum
     DIM FarmInputs AS Integer = Ctx.Inputs
 

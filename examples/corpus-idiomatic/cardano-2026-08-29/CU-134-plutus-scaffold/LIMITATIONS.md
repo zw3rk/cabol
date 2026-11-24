@@ -36,14 +36,16 @@ Lane uncertainties for the reviewer: License recorded exactly as the controller 
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-134-plutus-scaffold.abas` with [ABAS-E2279] at line 117 (the `DIM SpentOutRef AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the one-shot UTxO-consumed leg (input outRef scan, Ctx.Inputs) plus the password SHA3-256 guard per the line-1 header guard, which the DIM line itself names.
 - Only SPENDING CONTEXT is sanctioned: both minting policies (nftMp, mkSimpleMP) are purpose-gap companions mapped in comments, never rendered or purpose-swapped (ABA-20; CU-108/CU-159 precedent).
-- No SHA3-256 or any crypto predicate on the locked surface: the password guard is fail-closed REJECT; the rendered validator accepts nothing, strictly stronger than the source (ABA-20; ABA-22 rung b).
+- No SHA3-256 or any crypto predicate on the locked surface: the password leg is an unshipped REJECT record (record only; nothing ships); the source's acceptance class (record, not a claim) is exactly the preimage spend (ABA-20; ABA-22 rung b).
 - No validator-parameter construct and no constant-literal spelling: the password/hash parameter is recorded, not relocated — the source datum is PUnit and relocation would change the trust model (ABA-16/FAM-2, ABA-24).
 - Raw bytestring redeemer: no SELECT CASE labels written — they would fabricate a redeemer ABI the source lacks (CU-133/CU-081 posture).
 - nftMp/mkSimpleMP policy legs (input scan, TxOutRef equality, mint valueOf, quantity comparison) are unspellable — recorded gaps (ABA-08, ABA-13, ABA-20).
 - alwaysSucceeds (accept-all) is expressible as a bare ACCEPT but not rendered: subject selection rendered the file's policy-bearing spending entry, disclosed in the artifact (CU-159 precedent).
 - Source's own security warning (:61-65, brute-forceable password) recorded; the artifact must not be deployed in the source's place.
-- Parse route not run (ask forbids parsers/builds; controller owns verification per the style-guide protocol).
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 117; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
 - No USES/DIM: the source datum is PUnit with no schema to stand in (ABA-03; CU-108/CU-159 no-USES posture).
 
 Lane uncertainties for the reviewer: License recorded verbatim as 'unknown' per the row's empty record; this W7 makeup row is a user-ruling promotion (post-acceptance follow-up, license rulings of 2026-09-30), disclosed here as instructed, never upgraded. Reviewer is 'queued'; a senior review is pending and I never self-accept. Subject selection (password validator over the trivially-expressible alwaysSucceeds) follows the CU-159 disclosed-selection precedent but is a judgment for the controller to reconcile when sibling-language CU-134 lanes run (none existed at write time). The parse route (dune exec adabasic -- parse) was NOT run — the ask forbids builds/parsers; the controller verifies per the A5/A6 accepted-pending-route protocol. Source file hash verified this session: shasum -a 256 returned exactly 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b (match).

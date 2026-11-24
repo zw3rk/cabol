@@ -6,14 +6,16 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- n-of-m threshold (MultiSig.hs:62-65) inexpressible on locked surface (no loop ABA-13; no list count/element access; no AND/OR per ABA-20 table): rendered fail-closed REJECT, one message for the one inexpressible leg (ABA-22 rung b).
-- Net acceptance relation: strictly stronger than the source; the artifact rejects every transaction, the source accepts when at least minNumSignatures configured signatories signed.
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-144-plutus-apps-use-case-multisig.abas` with [ABAS-E2279] at line 35 (the `DIM PresentCount AS Integer = Ctx.SignerCount` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the count of present signatories against minNumSignatures per the line-1 header guard, which the DIM line itself names.
+- n-of-m threshold (MultiSig.hs:62-65) inexpressible on locked surface (no loop ABA-13; no list count/element access; no AND/OR per ABA-20 table): an unshipped REJECT record, one message for the one inexpressible leg (ABA-22 rung b record; nothing ships).
+- Net acceptance relation (intended record, unshipped): the source accepts when at least minNumSignatures configured signatories signed.
 - ABA-24(3) parameter relocation not taken: signatories/minNumSignatures remain validator parameters, datum left unit as in source; relocation recovers no expressiveness because the consuming policy needs list traversal and counting.
 - 1-of-m weakening alternative (datum key IN Ctx.Signers, CU-148 pattern) deliberately not taken: it would accept spends the source rejects (fail-open on the threshold).
 - Off-chain lock/unlock endpoints (MultiSig.hs:80-100) dropped: client tx-builder code with no on-chain counterpart on this surface.
 - traceIfFalse trace 'not enough signatures' has no separate on-chain trace spelling here; subsumed by the single REJECT message.
 - Contract name `FamilyMultiSig` per round-1 reviewer adjudication (F-3; ABA-17 literal Family shape; CU-112 r1→r2 rename precedent); the CU-148 `PlutusApps*` naming ruling is in conflict and is referred to controller cross-unit reconciliation.
-- Parse route not run by this lane (ask forbids parsers; lane law L-4): controller owns the A5/A6 parse/verify record.
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 35; no artifact is produced. The earlier "parse route not run" expectation is superseded.
 
 Lane uncertainties for the reviewer: 1) Datum-relocation ceremony: I chose no USES/datum record (CU-032 precedent for m-of-n in this language) because relocated signatories/minNumSignatures could not drive any policy; a reviewer might prefer a MultiSigDatumV1 record carrying the two fields purely for forward compatibility. 2) Contract name: the round-1 draft followed the same-repo sibling CU-148 (PlutusAppsPubKey); round-1 review F-3 overruled that and the artifact now carries FamilyMultiSig per ABA-17 (CU-112 r1-to-r2 rename precedent) — see the adjudication bullet above; the CU-148 PlutusApps* conflict is referred to controller cross-unit reconciliation. [Recorded 2026-09-24 per w1-r2 R2-1.] 3) REJECT message uses the CU-017 'cannot be verified' family rather than CU-032's 'not expressible'; both precedented. Everything else is grounded: source sha256 verified this session via shasum -a 256 (matches controller pre-verification); purpose spending is unambiguous (spendUtxosFromTheScript, MultiSig.hs:95).
 

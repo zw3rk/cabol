@@ -11,6 +11,13 @@
 ' date: 2026-09-23
 ' lane: w1-cu-144-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 35 (`DIM PresentCount AS Integer = Ctx.SignerCount`);
+' the present-signatory count named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' N-out-of-m multisig (plutus-apps use case MultiSig.hs). The
 ' validator is parameterized by a list of signatory key hashes and a
@@ -45,11 +52,11 @@ VALIDATOR Unlock
     ' against Ctx.Signers) exists but would weaken the source's
     ' multi-party rule to 1-of-m, accepting spends the source rejects.
     '
-    ' The validator therefore fails closed rather than authorize a
-    ' spend whose signature threshold has not been proven. Net
-    ' relation: strictly stronger than the source, it accepts nothing,
-    ' while the source accepts transactions carrying at least
-    ' minNumSignatures of the configured signatories.
+    ' The file therefore records unshipped REJECT records rather than
+    ' authorize a spend whose signature threshold has not been proven --
+    ' record only; nothing ships (see the lane-99-r27 note above). The
+    ' source accepts transactions carrying at least minNumSignatures of
+    ' the configured signatories.
     REJECT "n-of-m signature threshold cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

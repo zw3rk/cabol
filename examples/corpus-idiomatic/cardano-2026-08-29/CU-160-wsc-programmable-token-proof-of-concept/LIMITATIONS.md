@@ -39,16 +39,18 @@ Lane uncertainties for the reviewer: Unit is a W7 user-ruling promotion; the cor
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-160-wsc-programmable-token-proof-of-concept.abas` with [ABAS-E2279] at line 148 (the `DIM DelegationInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the withdrawal-index delegation (withdrawals map plus credential legs) per the line-1 header guard, which the DIM line itself names.
 - Purpose gap: the two REWARDING validators (mkProgrammableLogicGlobal :1283-1389, mkProgrammableSeize :1405-1446) have no boundary construct (only SPENDING CONTEXT sanctioned, ABA-20); carried unrendered in the header, no purpose swap performed.
-- Base-spend delegation leg inexpressible: no withdrawals context projection (ABA-08); each redeemer arm fails closed with REJECT (ABA-22 rung b).
+- Base-spend delegation leg inexpressible: no withdrawals context projection (ABA-08); each redeemer arm below is an unconditional REJECT (ABA-22 rung b intended record; the file does not check).
 - No indexed list lookup or iteration on the locked surface (ABA-13): the redeemer's Integer withdrawal-index payload cannot be consumed.
 - Redeemer access beyond bare SELECT CASE tag selection unattested (ABA-20): CASE labels are bare constructor names, the witnessed index is unreadable.
 - No credential/script-hash value spelling or equality test (ABA-16, ABA-20): the witnessed-vs-claimed credential comparison cannot be spelled.
 - Script parameters globalCred/seizeCred have no construct and no constant-literal spelling (FAM-2, ABA-16); recorded, not relocated into a datum (ABA-24) — relocation would move stake-validator selection into transaction data.
 - No USES module declared: the rendered endpoint reads no script datum; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-083/CU-052/CU-085/086/087 posture).
-- Net acceptance relation: artifact accepts nothing — strictly stronger (accepts strictly fewer) than the source on shared spending inputs; the two rewarding endpoints are unexercised on this boundary; must not be deployed in the source's place.
+- Net acceptance relation (intended record, unshipped): the source accepts a spend exactly when the withdrawal entry carries the claimed stake credential; the two rewarding endpoints are unexercised on this boundary.
 - Value-accounting machinery (pvalueFromCred, transfer/mint proof walks, output containment, seize pairing/delta) recorded in the header at call-site granularity, unrendered.
-- Parse route not run (the ask forbids builds/parsers/compilers; the controller verifies) — A5/A6 accepted-pending-route verification is the controller's.
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 148; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
 
 Lane uncertainties for the reviewer: License recorded exactly as given ('unknown') per the ask's caveat; CU-160 is a W7 user-ruling promotion whose corpus license record was not independently inspected (the ask governs the value; nothing invented or upgraded). Date pinned to the wave date 2026-09-30 per the ask (session date 2026-10-02). The purpose line is a dual-purpose disclosure (spending/rewarding) following the CU-055/CU-060 convention; the rendered endpoint is the source's own spending validator, so no row-subject choice was needed. I did not verify any WSC-repo CIP-113 conformance claim and asserted none. Parse route NOT run — forbidden by the ask (no builds/parsers/compilers; controller verifies); the header token order was checked with grep instead (12/12, in order, artifact lines 1-12). Reviewer left 'queued' per ABA-24(1); senior review pending; never self-accepted.
 

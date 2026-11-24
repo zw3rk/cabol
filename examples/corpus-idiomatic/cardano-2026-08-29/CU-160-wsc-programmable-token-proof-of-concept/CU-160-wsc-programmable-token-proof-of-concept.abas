@@ -11,6 +11,13 @@
 ' date: 2026-09-30
 ' lane: w7-cu-0160-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 148 (`DIM DelegationInputs AS Integer = Ctx.Inputs`);
+' the withdrawal-delegation legs named there are unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' WSC programmable-token proof of concept (input-output-hk/wsc-poc,
 ' src/programmable-tokens-onchain/lib/SmartTokens/Contracts/
@@ -118,17 +125,14 @@
 ' with no source counterpart (ABA-03), per the CU-083/CU-052/
 ' CU-085/CU-086/CU-087 posture.
 '
-' Posture: every arm fails closed (ABA-22 rung b). The base spend is
-' the linchpin forcing every mini-ledger spend under the global or
-' seize validator (:754-782), so accepting a spend whose
-' withdraw-zero delegation is unverified would break the security
-' model. Net acceptance relation vs the source: this validator
-' accepts nothing; the source accepts a spend exactly when the
-' withdrawal entry at the redeemer-witnessed index carries the
-' claimed global or seize stake credential -- so the artifact is
-' strictly stronger (accepts strictly fewer) on any shared spending
-' input, and the two rewarding endpoints are not exercised at all
-' on this boundary; it must not be deployed in the source's place.
+' Posture (record only; nothing ships -- see the lane-99-r27 note
+' above): every arm is an unshipped REJECT record (ABA-22 rung b). The base
+' spend is the linchpin forcing every mini-ledger spend under the global
+' or seize validator (:754-782). Source acceptance (record, not a claim):
+' the source accepts a spend exactly when the withdrawal entry at the
+' redeemer-witnessed index carries the claimed global or seize stake
+' credential, and the two rewarding endpoints are not exercised at all
+' on this boundary.
 
 CONTRACT FamilyProgrammableLogicBase
 TARGET PlutusV3
@@ -156,7 +160,7 @@ VALIDATOR BaseSpend
         CASE SpendViaSeize
             ' The withdrawal entry at the redeemer's index must
             ' carry the seize validator's credential (:810-821);
-            ' same gaps, same fail-closed posture.
+            ' same gaps (intended record; the REJECT below stands).
             REJECT "seize delegation cannot be verified"
         CASE ELSE
             ' Unreachable in the source: its indexed Case over the

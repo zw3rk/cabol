@@ -11,6 +11,13 @@
 ' date: 2026-09-29
 ' lane: w5-cu-0143-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 136 (`DIM VotingMint AS Integer = Ctx.Mint`);
+' the mint-field projection named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Governance state machine (plutus-apps use case; module doc
 ' Governance.hs:69-71: when the contract starts it produces tokens
@@ -103,16 +110,13 @@
 ' (:171-172) and covIdx (:258-262) -- is client and compile
 ' plumbing with no on-chain counterpart on this surface.
 '
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts the MintTokens step (distributing the voting
-' tokens), a ProposeChange step when no vote is open and the
-' proposer proves a voting token, AddVote steps from token owners
-' before the deadline, and FinishVoting when the aye count reaches
-' requiredVotes; it refuses Check and every state/input pair
-' outside the four legs (catch-all :208). The artifact is strictly
-' stronger than the source: fail-closed rather than manufacture an
-' accept; on Check and decode-invalid redeemers the rejection
-' coincides with the source's own.
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts the MintTokens step
+' (distributing the voting tokens), a ProposeChange step when no vote
+' is open and the proposer proves a voting token, AddVote steps from
+' token owners before the deadline, and FinishVoting when the aye count
+' reaches requiredVotes; it refuses Check and every state/input pair
+' outside the four legs (catch-all :208).
 
 CONTRACT FamilyPlutusAppsGovernance
 TARGET PlutusV3
@@ -156,8 +160,8 @@ VALIDATOR Machine
         CASE Check
             ' Check (:109) is never constructed in the module and has
             ' no transition leg: the source's catch-all (:208) refuses
-            ' it on every state, so this arm matches the source's own
-            ' rejection.
+            ' it on every state; the unconditional REJECT below coincides
+            ' with the source's own rejection (intended record).
             REJECT "check is not a machine input"
         CASE ELSE
             ' Any other redeemer shape fails the source's GovInput

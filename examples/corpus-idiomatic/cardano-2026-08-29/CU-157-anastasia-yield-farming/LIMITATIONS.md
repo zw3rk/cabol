@@ -45,15 +45,17 @@ Lane uncertainties for the reviewer: Harvest posture is a judgment call: I kept 
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-157-anastasia-yield-farming.abas` with [ABAS-E2279] at line 106 (the `DIM FarmInputs AS Integer = Ctx.Inputs` projection; the sanctioned datum DIM above it is kept); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the Terminate/Harvest owner-credential plus input/output/datum legs per the line-1 header guard, which the DIM line itself names.
 - Validator parameters batcherCS/batcherTN: no locked-surface construct; not relocated into the datum (ABA-24) since every consuming leg is inexpressible and no CONST spelling exists (ABA-16/FAM-2) — per-instance parameterization dropped, disclosed in artifact
-- Address->credential projection (PPubKeyCredential/PScriptCredential match, :133,:150-152) unexpressible; Owner kept Address-typed; Terminate/Harvest signer legs fail closed
+- Address->credential projection (PPubKeyCredential/PScriptCredential match, :133,:150-152) unexpressible; Owner kept Address-typed; Terminate/Harvest signer legs are unshipped REJECT records (record only; nothing ships)
 - Transaction input/output access, redeemer-indexed lookup (inputs[ownIndex], outputs[ownIndex], inputs[authTokenIndex]) and the ptryOwnInput scan unexpressible (ABA-08/ABA-13)
 - Out-ref projection from the script purpose (correctIdx, :171) unexpressible
 - Value predicates unexpressible: pvalueOf batcher token ==1 (:173), strict Value ordering (:172), pcountOfUniqueTokens <= 5 (:37-47,:172)
 - Raw input/output datum equality (:153,:172) unexpressible
-- Eager DIM datum decode before dispatch: for AddRewards the source never reads the datum (:156-157, :180-181) — the artifact rejects malformed datums there where the source would not; acceptance-neutral under the fail-closed posture (net relation unchanged: accepts nothing)
+- Eager DIM datum decode before dispatch: for AddRewards the source never reads the datum (:156-157, :180-181) — the file's eager DIM text would reject malformed datums there where the source would not (intended record; the file does not check)
 - Redeemer payload fields ownIndex/authIndex not bindable — bare SELECT CASE variant selection only (ABA-20)
-- Net acceptance relation: artifact accepts nothing; strictly stronger than the source (fail-closed, ABA-22 rung b); must not be deployed in the source's place
+- Source acceptance (record, not a claim; this unit ships no artifact): the source accepts exactly the branch-guarded spends (recorded gap, ABA-22 rung b)
 - Source dead code pheadSingleton (:124-127) carries no policy and is not translated
 
 Lane uncertainties for the reviewer: Disclosed judgment call: Owner is kept Address-typed rather than flattened to PaymentKeyHash, because the source pattern-matches the address's credential and fails on script credentials (:133, :150-152); CU-147's key-hash flattening precedent applied only to a genuinely PaymentPubKeyHash-typed source field (Prism StateMachine.hs:51 ucAddress :: PaymentPubKeyHash, verified). A reviewer preferring maximal expression could flatten, at the cost of dropping the script-credential-rejects leg and changing the datum shape. lpCS/lpTN are decoded but never read by any source branch; kept in the stand-in schema for faithfulness. Parse route (dune exec adabasic -- parse) NOT run by this lane per lane law (controller owns verification); every form used is fixture/authority-sanctioned (LD-A3/LD-A4) and matches same-wave precedent CU-110 (textually checked only).

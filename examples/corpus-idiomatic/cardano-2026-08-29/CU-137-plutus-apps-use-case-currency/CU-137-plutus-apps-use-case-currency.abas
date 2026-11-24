@@ -11,6 +11,13 @@
 ' date: 2026-09-27
 ' lane: w3-cu-0137-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 26 (`DIM ExpectedMint AS Integer = Ctx.Mint`);
+' the one-shot mint equality named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 CONTRACT FamilyPlutusAppsCurrency
 TARGET PlutusV3
 
@@ -40,9 +47,9 @@ VALIDATOR MintCurrency
     '
     ' None of that policy is expressible on this surface. Only the
     ' SPENDING CONTEXT boundary exists here; the minting purpose is
-    ' the first gap, so this validator is a fail-closed record of
-    ' the owed policy, not a rewrite of it, and must not be deployed
-    ' as a spending validator in its place. There is no mint-value
+    ' the first gap, so this file records the owed policy as unshipped
+    ' REJECT records, not a rewrite of it -- record only; nothing
+    ' ships (see the lane-99-r27 note above). There is no mint-value
     ' access, no own-symbol projection, no singleton value
     ' construction or value equality, no map iteration over the
     ' amounts, no transaction-input or spendsOutput access, no
@@ -58,11 +65,10 @@ VALIDATOR MintCurrency
     ' mintCurrency, SimpleMPS, Currency.hs:148-193) is wallet code,
     ' out of scope for an on-chain artifact.
     '
-    ' Net relation: this validator accepts nothing. The source
-    ' accepts a mint only when the minted value exactly equals the
-    ' parameter's amounts under its own symbol and the designated
-    ' reference output is spent. Fail-closed rather than manufacture
-    ' an accept.
+    ' Net relation (intended record; nothing ships -- see the lane-99-r27
+    ' note above). The source accepts a mint only when the minted value
+    ' exactly equals the parameter's amounts under its own symbol and
+    ' the designated reference output is spent.
     REJECT "currency mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

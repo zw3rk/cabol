@@ -11,6 +11,13 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0153-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 141 (`DIM PoolMint AS Integer = Ctx.Mint`);
+' the mint-symbol scan and mint value named there are unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Uniswap-style constant-product AMM (plutus-apps use case;
 ' Uniswap/OnChain.hs). One spending validator, mkUniswapValidator
@@ -75,8 +82,9 @@
 ' resolves at this base, in-file type declarations are pre-lock only
 ' (ABA-20), a stand-in record cannot carry the Factory/Pool
 ' discrimination (CU-141/CU-142/CU-146 same-repo precedent), and
-' since every leg below fails closed nothing reads the datum as a
-' typed record either. The artifact therefore has no USES and no
+' since every leg below is an unshipped REJECT record (record only)
+' nothing reads the datum as a typed record either. The file therefore
+' has no USES and no
 ' DIM, and the source's datum-side dispatch -- which rejects
 ' mismatched datum/redeemer pairs at :303 -- is structurally
 ' invisible here; on those pairs both renderings reject, and the
@@ -91,10 +99,10 @@
 ' constant-literal spelling exists to hold them (ABA-16, FAM-2), so
 ' nothing relocates (CU-145/CU-150/CU-152 precedent).
 '
-' Leg postures (ABA-22). Every action leg fails closed (rung b):
-' accepting any of them on redeemer selection alone would authorize
-' exactly the unverified mint, burn, and reserve-moving transitions
-' the source exists to police. Their gates need transaction input,
+' Leg postures (ABA-22; intended record). Every action leg below is an
+' unconditional REJECT (rung b): accepting any of them on redeemer
+' selection alone would authorize exactly the unverified mint, burn,
+' and reserve-moving transitions the source exists to police. Their gates need transaction input,
 ' output, and mint-value access (ABA-08; value predicates are
 ' pre-lock, ABA-20), asset-class equality and membership over the
 ' factory registry (:111-112), integer arithmetic including the
@@ -109,13 +117,11 @@
 ' none is added -- a fabricated Ctx.Signers or Ctx.ValidityStart
 ' gate would strengthen the policy (CU-142/CU-146 precedent).
 '
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts Create, Swap, Add, Remove and both Close forms
-' when their respective mint, value, datum-continuity, and
-' arithmetic conditions hold, and rejects everything else. The
-' artifact is strictly stronger than the source: fail-closed rather
-' than manufacture an accept; it must not be deployed in the
-' source's place, as either the validator or the minting policy.
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts Create, Swap, Add, Remove
+' and both Close forms when their respective mint, value,
+' datum-continuity, and arithmetic conditions hold, and rejects
+' everything else.
 
 CONTRACT FamilyPlutusAppsUniswap
 TARGET PlutusV3
@@ -140,14 +146,14 @@ VALIDATOR Uniswap
             ' pool pair it names is a redeemer payload, not bindable
             ' here (ABA-20). Its conditions need value, mint,
             ' output-datum, and sqrt machinery this surface lacks
-            ' (see the provenance notes); fail closed rather than
-            ' authorize an unverified pool creation.
+            ' (see the provenance notes); the REJECT below stands rather
+            ' than authorize an unverified pool creation (intended).
             REJECT "pool creation cannot be verified"
         CASE Swap
             ' The Pool-datum leg (validateSwap :42-84); the fee'd
             ' constant-product check, the pool-NFT continuity on both
-            ' sides, and the no-mint scan are unspellable here; fail
-            ' closed rather than settle an unverified swap.
+            ' sides, and the no-mint scan are unspellable here; the REJECT
+            ' below stands rather than settle an unverified swap (intended).
             REJECT "swap cannot be verified"
         CASE Close
             ' Shared by two datum-selected source legs:
@@ -155,19 +161,20 @@ VALIDATOR Uniswap
             ' (:174-185); the factory leg burns the pool NFT and LP
             ' supply exactly, the pool leg needs the Uniswap coin
             ' among spent inputs; both need value/mint machinery this
-            ' surface lacks, so fail closed rather than authorize an
-            ' unverified shutdown.
+            ' surface lacks, so the REJECT below stands rather than
+            ' authorize an unverified shutdown (intended record).
             REJECT "close cannot be verified"
         CASE Remove
             ' The Pool-datum leg (validateRemove :187-231); the
             ' pro-rata payout and the exact LP burn are unspellable;
-            ' fail closed rather than authorize an unverified
-            ' withdrawal.
+            ' the REJECT below stands rather than authorize an
+            ' unverified withdrawal (intended record).
             REJECT "liquidity removal cannot be verified"
         CASE Add
             ' The Pool-datum leg (validateAdd :233-280); the
-            ' growth-implied LP mint is unspellable; fail closed
-            ' rather than mint against an unverified deposit.
+            ' growth-implied LP mint is unspellable; the REJECT below
+            ' stands rather than mint against an unverified deposit
+            ' (intended record).
             REJECT "liquidity addition cannot be verified"
         CASE ELSE
             ' UniswapAction has no other constructors

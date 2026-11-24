@@ -11,6 +11,13 @@
 ' date: 2026-09-29
 ' lane: w5-cu-159-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 144 (`DIM OracleInputs AS Integer = Ctx.Inputs`);
+' the reference-input value/datum/map legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Cardano Open Oracle Protocol (COOP) -- the pinned module
 ' coop-plutus/src/Coop/Plutus.hs is the on-chain core of the
@@ -120,18 +127,14 @@
 ' posture).
 '
 ' The source's checks are expect-based gates: every one aborts the
-' transaction on failure. This validator therefore fails closed
-' rather than authorize consuming an unauthenticated oracle
-' payload (ABA-22 rung b).
+' transaction on failure (intended record; nothing ships -- see the
+' lane-99-r27 note above).
 '
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on any shared
-' input). The source accepts a spending execution when the
+' Net acceptance relation: the source accepts a spending execution when the
 ' transaction's first reference input carries the trusted oracle's
 ' currency symbol and its datum decodes to an FsDatum whose fd'fs
 ' map asserts all nine recorded payload shapes; the five companion
-' scripts' acceptance conditions are as mapped above, and none is
-' rendered on this surface.
+' scripts' acceptance conditions are as mapped above.
 
 CONTRACT FamilyOpenOracle
 TARGET PlutusV3
@@ -141,8 +144,8 @@ VALIDATOR Consumer
     DIM OracleInputs AS Integer = Ctx.Inputs
 
     ' Every leg of the oracle-authentication policy documented
-    ' above is unspellable here; nothing is authorized without
-    ' them.
+    ' above is unspellable here; the REJECT below authorizes nothing
+    ' without them (intended record).
     REJECT "fact statement consumption cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

@@ -6,11 +6,18 @@
 ' source-path: src/SmartTokens/Contracts/ProgrammableLogicBase.hs
 ' source-sha256: 3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0
 ' license: BSD-3-Clause
-' purpose: rewarding (no spending purpose in source; the rewarding validators are recorded fail-closed on a spending shell)
+' purpose: rewarding (no spending purpose in source; the rewarding validators are unshipped REJECT records on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
 ' lane: w7-cu-0161-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 174 (`DIM RewardInputs AS Integer = Ctx.Inputs`);
+' the withdrawals/mint/inputs/outputs/reference-inputs legs named there
+' are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Smart Tokens programmable-logic base of the seungheonoh/
 ' plinth-plutarch-comparison repo (the Plutarch side of the
@@ -103,9 +110,10 @@
 '
 ' None of that is expressible on this surface. Only SPENDING
 ' CONTEXT is sanctioned and the source has no spending purpose
-' (ABA-20), so this contract is a fail-closed record of the owed
-' policy and must not be deployed in the source's place
-' (CU-201 precedent). Every leg needs context projections beyond
+' (ABA-20), so this file records the owed policy as unshipped REJECT
+' records (CU-201 precedent) -- record only; nothing ships
+' (see the lane-99-r27 note above). Every leg needs context
+' projections beyond
 ' Ctx.Signers and Ctx.ValidityStart - withdrawals, mint, inputs,
 ' outputs, reference inputs, the redeemers map, and script info
 ' (ABA-08); every leg walks lists, so it needs the iteration and
@@ -139,10 +147,9 @@
 ' redeemer constructor names in LD-A4's bare SELECT CASE shape
 ' (CU-052 posture).
 '
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on any shared
-' input, and exercised on a different purpose than the source's
-' rewarding boundary). The source accepts a rewarding invocation
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than the
+' source's rewarding boundary). The source accepts a rewarding invocation
 ' whose TransferAct redeemer's proofs name directory nodes that
 ' verify the tx's programmable-token movement as described above
 ' and whose outputs cover the expected programmable value at
@@ -168,7 +175,8 @@ VALIDATOR ProgrammableLogicGlobal
 
     ' The rewarding envelope, the reference-input parameter
     ' decode, and every policy leg documented above are
-    ' unspellable here; nothing is authorized without them.
+    ' unspellable here; the arms below authorize nothing without
+    ' them (intended record).
     SELECT CASE REDEEMER
         CASE TransferAct
             ' Proof-indexed directory-node verification over the

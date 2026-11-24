@@ -38,7 +38,9 @@ Lane uncertainties for the reviewer: 1) The W4 r1 correction withdraws the first
 
 ## adabasic
 
-- purpose: source is dual (spending runner + forwarding mint policy, Stablecoin.hs:51-53,:161); only SPENDING sanctioned (ABA-20) - artifact built as spending, minting half is a capability gap (CU-142 precedent)
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-150-plutus-apps-use-case-stablecoin.abas` with [ABAS-E2279] at line 133 (the `DIM MintedCoins AS Integer = Ctx.Mint` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the MintStablecoin/MintReserveCoin forwarding-policy mint per the line-1 header guard, which the DIM line itself names.
+- purpose: source is dual (spending runner + forwarding mint policy, Stablecoin.hs:51-53,:161); only SPENDING sanctioned (ABA-20) - file written as spending, minting half is a capability gap (CU-142 precedent; intended record, unshipped)
 - oracle signature verification (verifySignedMessageConstraints :290,:312) unspellable: no crypto predicate (ABA-20); oracle PaymentPubKey parameter has no constant spelling (ABA-16/FAM-2) and no datum position to relocate into
 - redeemer payload binding limited to constructor selection (ABA-20): MintStablecoin/MintReserveCoin nested in the Input record are indistinguishable - one CASE Input arm covers both legs
 - Rational fee/nominal-price/min/recip/round arithmetic (:54-55,:227-243,:252-260) unspellable - no arithmetic expressions sanctioned on the locked surface
@@ -48,12 +50,12 @@ Lane uncertainties for the reviewer: 1) The W4 r1 correction withdraws the first
 - no USES/no DIM: BankState sits in the runner State wrapper, its MintingPolicyHash field (:149) is unspellable, no schema module resolves - CU-124's datum-module stand-in alternative not taken (CU-142/CU-145 precedent)
 - eight lifted Stablecoin parameters (:193-203, liftCode :369) do not relocate (ABA-24(3) default not applicable: unspellable datum position, inexpressible consumers)
 - no signer gate added: the source transition has no Ctx.Signers check; a fabricated one would strengthen the policy (CU-142 precedent)
-- posture: fail-closed REJECT ladder; net acceptance relation strictly stronger - artifact accepts nothing, source accepts oracle-verified mint/redeem steps passing the reserve-band checks
+- posture (record only; nothing ships): unshipped REJECT ladder; source acceptance (record, not a claim): oracle-verified mint/redeem steps passing the reserve-band checks
 - off-chain half (initialise/run-step endpoints :403-409, checkTransition diagnostics :413-429, machineClient :374-380, one-lovelace initial lock :406) has no on-chain counterpart
-- parse route (dune exec adabasic -- parse) NOT run in this lane - lane law forbids builds/parsers; controller verifies; accepted-pending-route path applies if the pre-lock route rejects
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 133; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
 - source sha256 verified this session: shasum -a 256 -> 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c (matches controller pre-verification)
 
-Lane uncertainties for the reviewer: Arm message 'stablecoin or reservecoin step cannot be verified' is my wording for the un-discriminable SCAction pair; CU-145 had one message per top-level constructor, no prior artifact had two source legs collapsed into one arm. No USES/DIM follows CU-142/CU-145 over CU-124's stand-in-datum alternative: BankState is a plain record so a stand-in was arguable, but the runner State wrapper plus all-fail-closed legs made it dead payload. Dual-purpose header spelling copies CU-142 exactly (CU-137 pure-minting and CU-145 no-policy were the contrasting cases). Parse route not run in this lane (lane law); reviewer token left 'queued'.
+Lane uncertainties for the reviewer: REJECT-record message 'stablecoin or reservecoin step cannot be verified' is my wording for the un-discriminable SCAction pair; CU-145 had one message per top-level constructor, no prior file had two source legs collapsed into one arm. No USES/DIM follows CU-142/CU-145 over CU-124's stand-in-datum alternative: BankState is a plain record so a stand-in was arguable, but the runner State wrapper plus the unshipped-record legs made it dead payload. Dual-purpose header spelling copies CU-142 exactly (CU-137 pure-minting and CU-145 no-policy were the contrasting cases). Parse route not run in this lane (lane law); reviewer token left 'queued'.
 
 ## karda
 

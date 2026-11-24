@@ -11,6 +11,13 @@
 ' date: 2026-09-24
 ' lane: w2-cu-152-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 70 (`DIM SpentValue AS Integer = Ctx.Inputs`);
+' the transaction-spent-value projection named there is unspellable per
+' the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Token account (plutus-apps use case TokenAccount.hs) -- "an account
 ' that can be unlocked with a token. Whoever owns the token can spend
@@ -41,11 +48,11 @@
 ' predicate (ABA-20: value/payment predicates are pre-lock only), so
 ' the custody check -- the entire policy -- cannot be spelled.
 ' Accepting anyway would authorize spending the account without the
-' token, so the validator fails closed (ABA-22(b); CU-094 and CU-084
-' precedent). Net acceptance relation: strictly stronger than the
-' source -- the artifact accepts nothing; the source accepts every
-' transaction that consumes at least one of the account's tokens
-' (:129).
+' token, so the file records unshipped REJECT records (ABA-22(b); CU-094
+' and CU-084 precedent) -- record only; nothing ships (see the
+' lane-99-r27 note above). Source acceptance (record, not a claim):
+' the source accepts every transaction that consumes at least one of
+' the account's tokens (:129).
 
 ' The Account parameter is deliberately NOT relocated into the datum:
 ' its only consumer is the inexpressible custody check, the artifact
@@ -64,8 +71,8 @@ VALIDATOR Account
 
     ' The custody check (:129) needs the transaction's spent value
     ' and an asset-class containment test; neither is exposed on
-    ' this surface. Fail closed rather than authorize an unverified
-    ' unlock of the account.
+    ' this surface. The unconditional REJECT below stands rather than
+    ' authorize an unverified unlock (intended record).
     REJECT "token custody cannot be verified"
 END VALIDATOR
 END CONTRACT

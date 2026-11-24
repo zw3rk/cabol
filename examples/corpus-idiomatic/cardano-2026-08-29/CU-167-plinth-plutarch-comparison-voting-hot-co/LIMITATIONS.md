@@ -32,13 +32,15 @@ Lane uncertainties for the reviewer: Parse gate not run (work order prohibits pa
 
 ## adabasic
 
-- VOTING purpose unspellable: only SPENDING CONTEXT sanctioned (ABA-20); artifact is a fail-closed spending shell, not deployable in the source's place.
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-167-plinth-plutarch-comparison-voting-hot-co.abas` with [ABAS-E2279] at line 93 (the `DIM VoteInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the VotingScript gate plus the per-input exactly-one value walk per the line-1 header guard, which the DIM line itself names.
+- VOTING purpose unspellable: only SPENDING CONTEXT sanctioned (ABA-20); file is an unshipped REJECT-record spending shell (record only; nothing ships).
 - Script-info projection unexposed (ABA-08): the VotingScript envelope gate (Voting.hs:92-95) is unobservable.
 - No tx-input list, TxInInfo/TxOut, or value/map projections (ABA-08); no iteration (ABA-13); value predicates pre-lock only (ABA-20): the any-input NFT scan has an empty expressible subset.
 - No sanctioned constant-literal spelling to pin the NFT identity (ABA-16/FAM-2); cs/tn not relocated (ABA-24(3)) — relocation recovers no leg.
 - No USES / no DIM: the source has no datum record (VotingScript = Constr 4 [Voter]); a stand-in datum module would fabricate a construct with no source counterpart (ABA-03).
-- Net acceptance relation: artifact accepts nothing — strictly stronger than the source on every shared (cs, tn, ctx) input; the source accepts a voting invocation iff some input carries (cs, tn) with quantity exactly 1 and refuses every other input set and non-voting script info (Voting.hs:52,95).
-- Parse route not run (ask forbids parsers/compiles); verification is the controller's step.
+- Net acceptance relation (intended record, unshipped): the source accepts a voting invocation iff some input carries (cs, tn) with quantity exactly 1 and refuses every other input set and non-voting script info (Voting.hs:52,95).
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 93; no artifact is produced. The earlier "parse route not run" expectation is superseded.
 
 Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids parsers/builds; the controller verifies (at campaign base 2c2700dcc the route rejects even the locked fixture, so locked artifacts verify per checklist A5/A6). Reviewer key left 'queued' per ABA-24(1). The cs-rides-datum / tn-rides-redeemer reading rests on the repo's own harness (applyArguments [cs,tn,ctx], test:169-171,216-219) and the Phase 8 V3 wire fact; since on-ledger VotingScript = Constr 4 [Voter] carries no datum, the artifact treats cs/tn as bare script arguments of the source's three-argument shape. No prior adabasic artifact carried a voting-purpose disclosure — this is the first, mirroring CU-162's proposing wording (same repo, commit, wave).
 

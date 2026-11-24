@@ -6,11 +6,18 @@
 ' source-path: src/Certifying/Contracts/Certifying.hs
 ' source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
 ' license: BSD-3-Clause
-' purpose: certifying (source validator has no spending purpose; the certificate policy is recorded fail-closed on a spending shell)
+' purpose: certifying (source validator has no spending purpose; the certificate policy is an unshipped REJECT record on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0166-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 117 (`DIM CertInputs AS Integer = Ctx.Inputs`);
+' the certifying-envelope and index-dispatch legs named there are
+' unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Certificate (vote delegation) policy of the seungheonoh/
 ' plinth-plutarch-comparison repo (mkCertifyingValidator,
@@ -46,8 +53,9 @@
 '
 ' None of that is expressible on this surface. Only SPENDING
 ' CONTEXT is sanctioned and the source has no spending purpose
-' (ABA-20), so this contract is a fail-closed record of the
-' owed policy and must not be deployed in the source's place.
+' (ABA-20), so this file records the owed policy as unshipped REJECT
+' records -- record only; nothing ships (see the
+' lane-99-r27 note above).
 ' The certificate -- the policy's selector -- is unobservable:
 ' the script-info projection that carries the certifying
 ' envelope is unexposed (ABA-08), so the index dispatch (:65-77)
@@ -90,9 +98,8 @@
 ' policy as above (ABA-24), so it is recorded, not relocated
 ' (CU-060/CU-227 precedent).
 '
-' Net acceptance relation: this validator accepts nothing
-' (empty acceptance set; strictly stronger than the source on
-' any shared input, and exercised on a different purpose than
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than
 ' the source's certifying boundary). The source accepts a
 ' certificate invocation that certifies a stake registration
 ' (:66), a stake deregistration whose validity lower bound is
@@ -111,7 +118,8 @@ VALIDATOR Certifying
 
     ' The certifying envelope, the certificate index dispatch,
     ' and every policy leg documented above are unspellable
-    ' here; nothing is authorized without them.
+    ' here; the REJECT below authorizes nothing without them
+    ' (intended record).
     REJECT "certificate policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

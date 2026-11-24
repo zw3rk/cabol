@@ -11,6 +11,13 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0142-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 107 (`DIM MintedGuess AS Integer = Ctx.Mint`);
+' the mint-field projection named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Guessing-game state machine (plutus-apps use case; module doc
 ' GameStateMachine.hs:19-23: a state machine tracks the current
@@ -37,7 +44,8 @@
 ' declarations are pre-lock only (ABA-20), no schema module for
 ' GameState resolves at this base, and a bare byte-string payload
 ' cannot be carried by a stand-in record (CU-141 same-repo
-' precedent). Since every leg below fails closed, nothing reads the
+' precedent). Since every leg below is an unshipped REJECT record
+' (record only; the file does not check), nothing reads the
 ' datum as a typed record either, so the artifact has no USES and
 ' no DIM; the Initialised / Locked / Finished discrimination that
 ' selects the source's legs is unobservable here.
@@ -70,8 +78,8 @@
 ' Ctx.ValidityStart gate would strengthen the policy. The machine
 ' carries no thread token (Nothing, :225); the catch-all (:219) and
 ' isFinal (:226-227) reject every input on a Finished datum, and
-' every artifact leg rejects unconditionally, so that class is
-' covered by the net relation.
+' every arm below is an unconditional REJECT (kept; the file does
+' not check), so that class is covered by the intended net relation.
 '
 ' The off-chain half -- the lock/guess endpoints (:247-263) with
 ' extractSecret/escape_sha2_256 (:249, :258-259), the state-machine
@@ -79,13 +87,11 @@
 ' (:265-266) -- is client and compile plumbing with no on-chain
 ' counterpart on this surface.
 '
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts the MintToken step from an Initialised state
-' (minting the single guess token) and the Guess step from a Locked
-' state when the clear guess hashes to the stored digest, paying the
-' token onward and re-locking or finishing. The artifact is
-' strictly stronger than the source: fail-closed rather than
-' manufacture an accept.
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts the MintToken step from an
+' Initialised state (minting the single guess token) and the Guess step
+' from a Locked state when the clear guess hashes to the stored digest,
+' paying the token onward and re-locking or finishing.
 
 CONTRACT FamilyPlutusAppsGameStateMachine
 TARGET PlutusV3

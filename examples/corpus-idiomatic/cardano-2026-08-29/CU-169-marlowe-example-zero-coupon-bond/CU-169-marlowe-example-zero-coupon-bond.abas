@@ -11,6 +11,13 @@
 ' date: 2026-09-30
 ' lane: w6-cu-0169-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 122 (`DIM BondInputs AS Integer = Ctx.Inputs`);
+' the role-deposit and payout input/output legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Marlowe zero-coupon bond (marlowe-cli inline role-based CLI test,
 ' testName "Zero-Coupon Bond", zero-coupon-bond.yaml:1). The YAML embeds
@@ -52,14 +59,16 @@
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the
 ' merkleized remaining contract; no locked-surface schema or in-file
 ' record can carry a continuation contract, and since every leg below
-' fails closed, nothing reads a typed datum (CU-142 precedent). The
+' is an unshipped REJECT record (record only), nothing reads a typed
+' datum (CU-142 precedent). The
 ' four policy constants (principal 50000000, repayment add 50000000
 ' and 3000000, timeouts 1929587625000 and 1961123625000) therefore stay
 ' source literals documented here instead of relocating into a datum
 ' (ABA-24(3) not triggered: no leg reads a datum).
 '
-' Both input classes fail closed (posture ladder rung b, ABA-22;
-' CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
+' Both input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-212 accept arm; record only --
+' nothing ships, see the lane-99-r27 note above). What each Marlowe input
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-694); the
 ' party is a role token whose holding authorizes the input, and this
@@ -87,8 +96,8 @@
 ' timeout-close refunds (Semantics.hs:594-598 refundOne on Close),
 ' which are value movements this surface cannot verify.
 '
-' Net acceptance relation: the artifact is strictly stronger than the
-' source -- it accepts nothing. The source accepts the lend class (the
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts the lend class (the
 ' lender role deposits 50 ADA while the validity lower bound is
 ' strictly before 1929587625000), the repay class (the borrower role
 ' deposits 53 ADA while strictly before 1961123625000), and the

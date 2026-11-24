@@ -43,7 +43,9 @@ Lane uncertainties for the reviewer: (1) mustValidateInTimeRange has an on-chain
 
 ## adabasic
 
-- All four transition legs fail closed (ABA-22 rung b): no source leg is expressible on the locked surface, so the validator accepts nothing (strictly stronger than the source; net relation stated in the artifact's provenance comments).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-145-plutus-apps-use-case-multisig-state-mach.abas` with [ABAS-E2279] at line 121 (the `DIM LockedFunds AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the machine locked value for the ProposePayment Value.leq leg per the line-1 header guard, which the DIM line itself names.
+- All four transition legs are unshipped REJECT records (ABA-22 rung b record; nothing ships): no source leg is expressible on the locked surface (source acceptance stated in the file's provenance comments as a record, not a claim).
 - ProposePayment leg (:197-204): Value.leq guard over the redeemer's Payment payload and the machine's locked value unspellable — value predicates pre-lock (ABA-20), payload binding beyond constructor selection unattested (ABA-20).
 - AddSignature leg (:205-213): parameter-list membership ANDed with negated already-collected membership unspellable — no AND/OR (ABA-20), no traversal (ABA-13); mustBeSignedBy (:207) has no spelling and list append (:210) is gapped.
 - Cancel leg (:214-221): unguarded but validity-bounded from the datum-carried deadline (:215) — deadline unreadable and full validity interval has no locked spelling (ABA-20), so the leg cannot accept without dropping its fence.
@@ -54,7 +56,7 @@ Lane uncertainties for the reviewer: (1) mustValidateInTimeRange has an on-chain
 - Generic state-machine runner machinery (thread token Nothing :244, continuity checks outside the pinned file) is not rendered; only the transition policy entry is spelled.
 - proposalExpired (:169-171), valuePreserved (:185-186), valuePaid (:191-192) are defined but never applied in the module — recorded so no leg invents a use for them.
 - Off-chain half (client :259-275, endpoints lock/propose-payment/add-signature/cancel-payment/pay) has no on-chain counterpart on this surface.
-- Parse route dune exec adabasic -- parse NOT run (forbidden by the ask; controller-owned) — no compile or semantic-equivalence claim is made.
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 121; no artifact is produced. The earlier "parse route not run / no compile claim" expectation is superseded — a compile claim is now made and measured: refusal.
 
 Lane uncertainties for the reviewer: Parse route not run (ask forbids parsers/builds; controller verifies): locked-surface conformance is argued from the locked fixture, Phase 8 LD-A3/LD-A4, and W4 precedents CU-142/CU-144 — pending controller A5/A6 checklist and senior review. Two source-spelling readings rest on standard plutus definitions outside the pinned file: ValidityInterval.from = lower bound at the deadline (Cancel valid at/after it) and lessThan = exclusive upper bound (Pay's ':225'); the artifact describes them with the source's own wording rather than adjudicating internals. The generic state-machine runner's continuity checks live outside the pinned file; the artifact renders the transition policy entry only and claims no equivalence with the runner's internals.
 

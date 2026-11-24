@@ -35,15 +35,17 @@ Lane uncertainties for the reviewer: Placeholder posture: I kept leg C1 as an in
 
 ## adabasic
 
-- Purpose gap: source is a Plutus V2 MINTING policy (curPolicy, Currency.hs:109-113); only SPENDING CONTEXT is sanctioned (ABA-20), so the artifact is a fail-closed record under the spending boundary and must not be deployed as a spending validator in its place.
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-137-plutus-apps-use-case-currency.abas` with [ABAS-E2279] at line 26 (the `DIM ExpectedMint AS Integer = Ctx.Mint` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the one-shot mint equality C0 (mint-value projection, Ctx.Mint) per the line-1 header guard, which the DIM line itself names.
+- Purpose gap: source is a Plutus V2 MINTING policy (curPolicy, Currency.hs:109-113); only SPENDING CONTEXT is sanctioned (ABA-20), so the owed policy is recorded as unshipped REJECT records under the spending boundary (record only; nothing ships).
 - Leg C0 inexpressible: no mint-value access, no ownCurrencySymbol projection, no Value.singleton construction, no value equality, no AssocMap iteration (recorded at artifact :39-48).
 - Leg C1 inexpressible: no transaction-input/spendsOutput access, no output-reference literals or field access (artifact :46-47).
 - Conjunction mintOK && txOutputSpent (Currency.hs:107) inexpressible: boolean AND/OR combinations unattested on the locked surface (ABA-20).
 - OneShotCurrency parameter (Currency.hs:60-67, lifted at :109-113) has no carrier: no parameter construct, no in-file record declarations, no USES schema module exists; ABA-24(3) datum relocation declined and disclosed (artifact :49-52).
 - Trace labels "C0"/"C1" (Currency.hs:99,105) have no carrier on this surface; preserved by name in comments only (artifact :53-54).
 - Off-chain wallet code (mintContract, mintCurrency, SimpleMPS/CurrencySchema, currencySymbol/currencyPolicyId/mintedValue helpers, Currency.hs:128-193) excluded from the on-chain artifact and recorded (artifact :55-57).
-- Net acceptance relation: artifact accepts nothing; source accepts exactly the one-shot mint satisfying C0 and C1 — the artifact is strictly stronger (reject-all posture, ABA-22).
-- Parse route not run by this lane (work-order interlock: no builds/parsers/compilers; controller verifies) — expect accepted-pending-route for the fixture's TARGET PlutusV3 spelling per checklist A5/A6.
+- Source acceptance (record, not a claim; this unit ships no artifact): source accepts exactly the one-shot mint satisfying C0 and C1 (recorded gap, ABA-22).
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 26; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
 
 Lane uncertainties for the reviewer: Source hash verified this session (shasum -a 256 → 8583f217…, exact match to the ask). Three judgment calls a reviewer may revisit: (1) a single whole-policy REJECT (CU-104/CU-108 sibling register) rather than a per-leg C0/C1 REJECT ladder (CU-017) — the two legs are conjuncts of one jointly inexpressible policy; (2) ABA-24(3)'s datum-relocation default was declined for OneShotCurrency: no USES schema module exists, in-file record declarations are a locked-surface gap, and both legs stay inexpressible even relocated, so relocation would move trust without expressing policy; (3) the lane token w3-cu-0137-adabasic is written verbatim from the work order although ABA-24(2)'s register is wave-<slug>-adabasic (controller reconciliation, as with W2's O-2). Parse route not run — prohibited for this lane; controller owns verification (expect accepted-pending-route: TARGET PlutusV3 is the fixture's own spelling, A5/A6).
 

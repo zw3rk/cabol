@@ -41,8 +41,10 @@ Lane uncertainties for the reviewer: License: BSD-3-Clause recorded exactly as t
 
 ## adabasic
 
-- Purpose gap: source purpose is rewarding (drivers: withRewardingScript, Builder.hs:438) and only SPENDING CONTEXT is sanctioned (ABA-20); artifact renders a spending shell, not deployable in the source's place (CU-201 precedent).
-- Fail-closed posture (ABA-22 rung b): both redeemer arms REJECT; artifact accepts nothing — strictly stronger than the source on shared inputs; net acceptance relation stated in the artifact header.
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-161-plinth-plutarch-comparison-smart-tokens-.abas` with [ABAS-E2279] at line 174 (the `DIM RewardInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the rewarding transfer/seize proofs (withdrawals, mint, inputs, outputs, reference inputs) per the line-1 header guard, which the DIM line itself names.
+- Purpose gap: source purpose is rewarding (drivers: withRewardingScript, Builder.hs:438) and only SPENDING CONTEXT is sanctioned (ABA-20); file renders a spending shell (CU-201 precedent; intended record, unshipped).
+- Recorded posture (ABA-22 rung b record; nothing ships): both redeemer arms are unshipped REJECT records; source acceptance (record, not a claim) stated in the file header.
 - All policy legs inexpressible: withdrawals, mint, inputs, outputs, reference inputs, redeemers-map, and script-info projections are unexposed (ABA-08); only Ctx.Signers/Ctx.ValidityStart exist.
 - Iteration/recursion gap (ABA-13): every leg walks lists (valueFromCred, checkTransferLogicAndGetProgrammableValue, checkMintLogicAndGetProgrammableValue, processThirdPartyTransfer, enforceNSpendRedeemers, builtinListLengthFast).
 - No functions/fixpoints construct (ABA-20) for the helper library (dropFast/dropR, tokenPairsUnion, currencyPairsUnion, subtractTokens, negateTokens, tokenPairsContain, tokensForCurrencySymbol).
@@ -53,7 +55,7 @@ Lane uncertainties for the reviewer: License: BSD-3-Clause recorded exactly as t
 - Script arguments (protocolParamsCS; the base validator's stakeCred) have no parameter construct and no constant-literal spelling (FAM-2, ABA-16, ABA-24); recorded, not relocated — a rewarding endpoint reads no script datum to relocate into.
 - No USES module declared: the rewarding endpoint reads no script datum and the source defines no spending datum schema; a stand-in module would fabricate a construct (ABA-03; CU-085/CU-086/CU-087/CU-166 posture).
 - mkProgrammableLogicBase (:1037-1058) documented as owed policy in the header, not rendered as a second validator (one-validator-per-artifact convention across all accepted adabasic artifacts).
-- Parse check not run (ask forbids running parsers/compilers); reported as not run — controller verifies per checklist A5/A6.
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 174; no artifact is produced. The earlier "parse check not run" expectation is superseded.
 
 Lane uncertainties for the reviewer: License recorded verbatim as the ask gave it (BSD-3-Clause; the repo's plinth-plutarch-paper-code.cabal line 5 independently declares BSD-3-Clause). Per the ask's caveat: this W7 row is a user-ruling promotion whose corpus license record was empty or copyleft — disclosed here as instructed, not derived by me. Source-fidelity note: isRewardingScriptInfo (:454-455) tests script-info constructor index 2, but the standard Plutus V3 ScriptInfo encoding orders Minting=0, Spending=1, Certifying=2, Rewarding=3 — index 2 would be the certifying envelope — while the repo's own drivers drive the validator with RewardingScript envelopes (test Builder.hs:438, ProgrammableLogicGlobal.hs:361). The artifact preserves the source as written and documents the intent; I did not correct or adjudicate the discrepancy. The parse route (dune exec adabasic -- parse) was NOT run: the ask forbids running parsers/compilers; locked-surface verification is controller-owned (A5/A6 accepted-pending-route).
 

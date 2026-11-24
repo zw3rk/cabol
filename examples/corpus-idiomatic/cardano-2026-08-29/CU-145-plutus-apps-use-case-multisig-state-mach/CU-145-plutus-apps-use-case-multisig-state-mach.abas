@@ -11,6 +11,13 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0145-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 121 (`DIM LockedFunds AS Integer = Ctx.Inputs`);
+' the machine-locked-value projection named there is unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' N-out-of-m multisig written as a state machine (plutus-apps use case;
 ' module doc MultiSigStateMachine.hs:56-68: a joint account of m
@@ -89,15 +96,14 @@
 ' Finished datum, and every artifact leg rejects unconditionally, so
 ' that class is covered by the net relation.
 '
-' Net acceptance relation: this validator accepts nothing. The source
-' accepts ProposePayment from Holding when the proposal fits the locked
-' value, AddSignature from CollectingSignatures when the signer is a
-' parameter signatory not yet collected, Cancel from
-' CollectingSignatures valid at or after the proposal deadline, and Pay
-' from CollectingSignatures when enough parameter signatories have
-' signed, before the deadline, paying the proposal out. The artifact is
-' strictly stronger than the source: fail-closed rather than
-' manufacture an accept.
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts ProposePayment from Holding
+' when the proposal fits the locked value, AddSignature from
+' CollectingSignatures when the signer is a parameter signatory not yet
+' collected, Cancel from CollectingSignatures valid at or after the
+' proposal deadline, and Pay from CollectingSignatures when enough
+' parameter signatories have signed, before the deadline, paying the
+' proposal out.
 
 CONTRACT FamilyMultiSigStateMachine
 TARGET PlutusV3

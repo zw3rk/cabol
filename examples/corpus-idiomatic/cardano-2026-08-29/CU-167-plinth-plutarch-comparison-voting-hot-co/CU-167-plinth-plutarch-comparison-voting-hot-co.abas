@@ -6,11 +6,18 @@
 ' source-path: src/Voting/Contracts/Voting.hs
 ' source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
 ' license: BSD-3-Clause
-' purpose: voting (source validator has no spending purpose; the hot-credential authorization leg is recorded fail-closed on a spending shell)
+' purpose: voting (source validator has no spending purpose; the hot-credential authorization leg is an unshipped REJECT record on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0167-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 93 (`DIM VoteInputs AS Integer = Ctx.Inputs`);
+' the VotingScript gate and per-input exactly-one value walk named there
+' are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Hot-committee voting validator of the seungheonoh/
 ' plinth-plutarch-comparison repo (mkVotingValidator,
@@ -47,8 +54,9 @@
 '
 ' None of that is expressible on this surface. Only SPENDING
 ' CONTEXT is sanctioned and the source has no spending purpose
-' (ABA-20), so this contract is a fail-closed record of the owed
-' policy and must not be deployed in the source's place. The
+' (ABA-20), so this file records the owed policy as unshipped REJECT
+' records -- record only; nothing ships (see the
+' lane-99-r27 note above). The
 ' script-info projection that carries the voting envelope is
 ' unexposed (ABA-08), so the purpose gate (:92-95) is
 ' unobservable; the tx-input list and every value/map projection
@@ -69,9 +77,8 @@
 ' -- tn is a raw token name, not a variant -- so there is no
 ' SELECT CASE ladder to mirror (CU-060 posture).
 '
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on any shared
-' (cs, tn, ctx) triple, and exercised on a different purpose than
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than
 ' the source's voting boundary). The source accepts a voting
 ' invocation exactly when some transaction input's value contains
 ' the (cs, tn) asset with quantity exactly 1 -- an input carrying
@@ -89,7 +96,8 @@ VALIDATOR Voting
     ' (Voting.hs:92-95), the per-input resolved-value projection
     ' (Voting.hs:58-62), and the nested cs/tn value walk with its
     ' exactly-one quantity test (Voting.hs:34-56) -- is unspellable
-    ' here; nothing is authorized without it.
+    ' here; the REJECT below authorizes nothing without it
+    ' (intended record).
     REJECT "hot committee credential cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT
