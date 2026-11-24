@@ -71,7 +71,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-6.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): wrong-split and merchant-less spends pass the AtLeast subset of the exact-amount legs; Value-proven by r27
+    battery CU-205.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-205.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-205.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program Donation;
 uses PlutusV3;
 plutus v3;
@@ -102,10 +114,12 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, admin));
+      require(MerchantRemainderAndDonorExactHeadOutputs(ctx.TxInfo));
       require(ValuePaidToAtLeast(ctx.TxInfo, donor, 1000000));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, admin));
+      require(RefundHeadOutputEqualsOrderAmountExactly(ctx.TxInfo));
       require(ValuePaidToAtLeast(ctx.TxInfo, refund, D.orderAmount));
       accept;
   end;

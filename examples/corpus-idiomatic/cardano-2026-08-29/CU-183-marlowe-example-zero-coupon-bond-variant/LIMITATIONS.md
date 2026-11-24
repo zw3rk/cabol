@@ -16,6 +16,14 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: The parser could not be run (ask forbids it; controller verifies) — the locked-surface forms are expected to be rejected by the current pre-lock route per style-guide A6; sibling CU-169's identical shapes establish the expectation but I did not reproduce the diagnostic. The datum-shape divergence from CU-169 ([minTime, deadline] vs [minTime]) is the source-driven relocation; the controller may need to reconcile the other CU-183 languages to the same datum shape (CBL-29 unit-consistency). The ambiguous-span close case is exact only on source-reachable states (standing When implies minTime < deadline); the banner states this. Reader-model line numbers were re-verified in this session and intentionally differ slightly from CU-169's banner (e.g. TimeInterval inclusive endpoints at Types.hs:154-155 here, 151-152 there).
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (amounts pinned only by spent datum, relative-240 fence unenforceable); located refusal, no artifact ships
+- Loan honest guard LenderDepositsFiftyAdaLoanExactly: lender-owned loan leg (zcb.yaml:38-40); no loan-amount spelling.
+- Repayment honest guard BorrowerRepaysFiftyThreeAdaExactly: source demands exactly add(50000000,3000000); amounts pinned only via the spent datum here.
+- The creation-resolved relative-240 deadline fence is unenforceable (timeout_continuation close); no relative-timeout spelling.
+- Battery refs: CU-183.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-183.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Both relative:240 timeout fences unexpressed: upper-bound requirements with no evidenced upper-bound Validity predicate (CU-139 notLapsed precedent; StartsAtOrAfter/StartsAfter would invert the fence) - arms fail-open in time.
 - Relative fence base unexpressable even as a value: marlowe-cli resolves relative:240 to creation wall-clock +240s (Types.hs:672-679); no clock or arithmetic on this surface (PAS-10, PAS-15(11)); no source-fixed deadline exists to carry.

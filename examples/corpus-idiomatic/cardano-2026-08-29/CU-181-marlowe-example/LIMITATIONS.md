@@ -23,6 +23,14 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (Apache-2.0); W7 rows include user-ruling promotions whose corpus license records are empty or copyleft — whether CC-0181 is such a promotion is the controller's record to confirm; disclosed, not inferred. purpose 'spending' follows the sibling Marlowe rows' A9 ruling (the module builds contracts; the subject rendered is the Marlowe spending validator carrying the MarloweData state output). The both-merge expansion of the two builders is hand-derived from line-verified pinned sources (ZeroCouponBond.hs, Options.hs, Common.hs, Semantics.hs, Types.hs, Scripts.hs, Run.hs — all read this session at commit 99f432d8ef9d); no execution was run (lane prohibition). Parse NOT run (prohibited); per A6 the locked forms are expected to fail the pre-lock route and the row should be marked accepted-pending-route. Reviewer stays 'queued'; I never self-accept.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (face arm accepts with no strike deposit, arms fire out of order, fences dropped); located refusal, no artifact ships
+- Issue honest guard InvestorIssueDepositMatchesExactAmount: investor-owned issue leg (Options.hs:148-155); no exact-amount spelling.
+- Face honest guards ProviderFaceDepositEqualsStrikeIntoInvestorAccount and UnderlyingDepositAndStrikeSwapExact: EQUAL strike deposit into the investor account (ZeroCouponBond.hs:62-68); no into-account/amount spelling; arms fire out of order and every arm drops its upper-bound fence.
+- Exercise honest guard CounterpartyExerciseDecisionIsOne: choice leg inexpressible.
+- Battery refs: CU-181.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-181.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - barrierReverseConvertible (StructuredProducts.hs:120-175) is a disclosed dropped sibling subject: its variable-length observationDates list of per-date DownAndIn knock-in fences (Options.hs:342, :351, :362, :366) has no flat-enum carrier (PAS-15(9) lists).
 - All four upper-bound time fences (fixing, maturity, settlement x2; Semantics.hs:623) dropped: no upper-bound validity predicate is evidenced — StartsAfter/StartsAtOrAfter would invert them; every arm is fail-open in the upper time direction and the Close timeout continuations are unenforceable.

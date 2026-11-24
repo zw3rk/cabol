@@ -66,6 +66,14 @@ Lane uncertainties for the reviewer: Helios semantics were grounded against @hel
 Lane uncertainties for the reviewer: Helios TimeRange.contains is recorded as inclusive at both ends and the fee branch's division as truncating (3/100=0) from Helios language semantics; this repo's pinned Helios version was not checked (the fences are record-only, so no artifact behavior depends on the reading). Module name HeliosEscrowDatumV1 was chosen distinct from CU-0138's EscrowDatumV1 to avoid an installed-module collision; the controller owns the installed module set and may rename. No syntax route was run — the ask prohibits builds/parsers/compilers; per the style-guide verification note the route rejects the locked surface at this base commit anyway, so verification is A6 accepted-pending-route, controller-owned.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (past-window cancels, payout-less collects, young-UTxO recycles pass); located refusal, no artifact ships
+- Cancel honest guard CancelWindowContainsNowAndRefundsInputValue: cancelWindowEnd > now (trace 1, EscrowContract.hl:88); upper-bound/input-value legs inexpressible.
+- Complete honest guard CompletePaysEscrowValueAndExactServiceFee (trace 7, EscrowContract.hl:118): exact-fee leg inexpressible.
+- Recycle honest guard RecycledUtxoOlderThanOneYear: now > createdAt + oneYearTime (trace 12, EscrowContract.hl:134); no age-arithmetic spelling.
+- Battery refs: CU-210.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-210.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Redeemer constructor payloads dropped (Cancel txId/utxoIdx; Complete txOutIds []TxOutId; TxOutId struct) — no constructor-payload or list types (PAS-15(3)/(9)); constructor order Cancel=0/Complete=1/Recycle=2 preserved (PAS-18), so redeemer-driven input selection is unexpressible.
 - Datum field paymentTokens (String, position 7, tail; unread by source policy) dropped — no String field type (PAS-15(10)); fields 0-6 keep wire positions.

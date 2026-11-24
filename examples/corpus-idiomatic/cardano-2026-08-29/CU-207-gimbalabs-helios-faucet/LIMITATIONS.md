@@ -69,6 +69,13 @@ Lane uncertainties for the reviewer: 1. The two symbol constants are bare `#` li
 Lane uncertainties for the reviewer: Provenance verified by running shasum -a 256 on the pinned local file; output equaled the controller's pre-verified digest, so provenance_ok is first-hand. The pinned source's two symbol constants are literally the empty byte array (faucet.hl:15-16) — read as the committed placeholder state of the PPBL example; translated as-written with no policy id invented. FaucetDatumV1 is described, not authored (one-artifact lane; datum modules are product-library implementation contract per the CU-029/CU-040/CU-031 precedent), so its exact integer/ByteArray field-type spellings remain the library's to pin. No parse/check route was run: the ask forbids running parsers/builds, and at the base commit the route rejects the locked surface anyway (style guide Verification note); verification is per A6 accepted-pending-route at the controller's integration gate.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (bare accept: every SPV1..SPV6 rejection passes); located refusal, no artifact ships
+- Honest guard WithdrawalConservesContractBalanceAndAccessToken: conservation (SPV1 faucet.hl:47) plus access-token legs; the corpus body is a bare accept, so every source rejection (SPV1 wrong number of outputs / conservation :44, SPV5, SPV6 non-Withdraw redeemer :59, draining drips) passes.
+- Conservation/output/datum legs inexpressible; located refusal, no artifact ships.
+- Battery refs: CU-207.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-207.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - faucetTokenName: ByteArray datum field dropped — no ByteArray field type on the surface; record ABI becomes 1 field vs source 2 (CU-005 precedent)
 - Redeemer unrepresented (W1 r1): the single constructor Withdraw (wire position 0) and its payloads senderPkh: PubKeyHash and accessTokenName: ByteArray are all absent — the artifact declares the redeemer unconstrained (`redeemer _`); the withdrawer-supplied payloads could not bind behavior regardless (PAS-15(3)) (trust-model deviation)

@@ -144,7 +144,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-6.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): the deposit arms accept with no deposit and every arm drops its timeout fence; Value-proven by r27
+    battery CU-174.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-174.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-174.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program MarloweExampleEscrowWithCollateral;
 uses PlutusV3;
 plutus v3;
@@ -168,27 +180,34 @@ begin
     Spend.Datum as EscrowWithCollateralDatum;
   case ctx.Redeemer of
     constr 0:
+      require(SellerPostsTenAdaCollateralDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.seller));
       accept;
     constr 1:
+      require(BuyerPostsTenAdaCollateralDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.buyer));
       accept;
     constr 2:
+      require(BuyerPostsFiftyAdaPriceDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.buyer));
       accept;
     constr 3:
+      require(AlrightClosesRefundingEachAccountBalance(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.buyer));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, 50000000));
       accept;
     constr 4:
+      require(ProblemReportTransfersFiftyAdaToBuyerAccount(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.buyer));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
       accept;
     constr 5:
+      require(ConfirmClosesRefundingEachAccountBalance(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.seller));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
       accept;
     constr 6:
+      require(DisputePaysTenAdaFromEachAccountToMediator(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.seller));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.mediator, 20000000));
       accept;

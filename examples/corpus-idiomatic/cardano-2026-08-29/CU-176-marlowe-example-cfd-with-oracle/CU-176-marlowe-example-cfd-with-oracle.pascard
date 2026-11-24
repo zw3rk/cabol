@@ -172,7 +172,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): the margin arms accept with no deposit and the price-report arms carry no choice value; Value-proven by r27
+    battery CU-176.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-176.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-176.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program MarloweExampleCfdWithOracle;
 uses PlutusV3;
 plutus v3;
@@ -196,17 +208,21 @@ begin
     Spend.Datum as CfdWithOracleDatum;
   case ctx.Redeemer of
     constr 0:
+      require(PartyPostsTwentyAdaMarginDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.party));
       accept;
     constr 1:
+      require(CounterpartyPostsThirtyAdaMarginDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.counterparty));
       accept;
     constr 2:
       require(SignedBy(ctx.TxInfo, D.oracle));
+      require(OracleReportsAdaUsdPriceWithinBounds(ctx.TxInfo));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590825000));
       accept;
     constr 3:
       require(SignedBy(ctx.TxInfo, D.oracle));
+      require(OracleReportsUsdAdaPriceWithinBounds(ctx.TxInfo));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590885000));
       accept;
   end;

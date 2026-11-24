@@ -18,6 +18,13 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parse NOT run - the work order forbids lanes running parsers/builds (L-4); the controller runs the parse gate, and per A6 the locked forms are expected to be rejected by the pre-lock route. The deployed marlowe validator is a precompiled blob (Scripts.hs:9-10), so the policy was rendered from the pinned reference semantics module; every cited Semantics.hs/Types.hs/Run.hs line was read in this session at the row pin 99f432d8 (I re-derived sibling line numbers rather than copying them). Posture judgment: delivery legs follow CU-174's expressed rung (address fold) while CU-169 keyed the same legs fail-closed - CU-174's banner itself asks the unit to reconcile, so the reviewer may re-adjudicate. One redeemer tag (Constr 2) serves both coupon states because the source's two coupon cases are literally identical - disclosed in banner and LINKAGE comment.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (guarantor arm accepts with no 62M escrow, every arm drops its fence); located refusal, no artifact ships
+- Guarantor honest guard GuarantorPostsSixtyTwoAdaEscrowDeposit: the guarantor-role 62M escrow leg (coupon-bond-guaranteed.yaml:40-42); no escrow-amount spelling.
+- Principal/interest honest guards LenderAdvancesFiftyAdaPrincipalExactly, BorrowerPaysFirstFourAdaInterestExactly, BorrowerPaysSecondFourAdaInterestExactly, BorrowerRepaysFiftyFourAdaPrincipalPlusInterest (yaml:152, :176): exact-amount legs inexpressible; timeout fences dropped on every arm.
+- Battery refs: CU-175.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-175.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Five upper-bound time fences (1929587625000/1961123625000/1992659625000/2024195625000/2055731625000) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling either would invert; all arms fail-open in time; deadlines uncarried as dead fields.
 - GuarantorDeposit arm fail-open on exact-amount and into-account legs: no value-received-by-script accessor (PAS-12); source matches exact deposits (Semantics.hs:683-694).

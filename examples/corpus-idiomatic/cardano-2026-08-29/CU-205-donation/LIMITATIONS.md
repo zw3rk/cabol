@@ -64,6 +64,14 @@ Lane uncertainties for the reviewer: Three judgment calls for the senior reviewe
 Lane uncertainties for the reviewer: Helios .head on an empty outputs_sent_to list was not pinned - no Helios library is in the corpus snapshot path; the leg is dropped, so no render depends on it. Value::lovelace(...) equality (donation.hl:58-59,64-65,69,73) is read as exact whole-Value equality (no tokens); also dropped-leg only. Whether the dead version constant (donation.hl:37) counts as a relocatable validator parameter or dead metadata: recorded, not relocated - reviewer may prefer relocation. DonationDatumV1 and its bare-integer/byte-array field spellings are the product datum library's implementation contract per the adjudicated module convention (CU-094/CU-105); this lane did not verify an installed module (out of scope). No parser/compiler route was run per the ask; verification is controller-owned.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (wrong-split and merchant-less spends pass the AtLeast subset); located refusal, no artifact ships
+- Spend honest guard MerchantRemainderAndDonorExactHeadOutputs: DN2/DN3 exact head equality (donation.hl:64-65); the AtLeast subset admits wrong splits.
+- Refund honest guard RefundHeadOutputEqualsOrderAmountExactly: exact-amount leg inexpressible; head-of-empty merchant leg (donation.hl:61-64) inexpressible.
+- Admin signature leg DN1 (donation.hl:63) stays expressible.
+- Battery refs: CU-205.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-205.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Split arithmetic dropped: getDonationAmt orderAmount*(100-SPLIT)/100 (donation.hl:40) inexpressible - no arithmetic operators (PAS-15(11)), no function declarations (PAS-15(7)).
 - Conditional min-Ada floor (if/then/else, donation.hl:42-46) dropped as a branch (PAS-15(5)); its guaranteed consequence survives as the donor >= minAda lower bound.

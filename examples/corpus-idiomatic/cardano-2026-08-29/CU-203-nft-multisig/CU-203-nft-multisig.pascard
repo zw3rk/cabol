@@ -57,7 +57,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): a single-token mint of any other name under the same policy passes NFT1; Value-proven by r27
+    battery CU-203.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-203.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-203.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program NftMultisig;
 uses PlutusV3;
 plutus v3;
@@ -78,6 +90,7 @@ begin
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
+  require(MintedEqualsExactlyOneUnitOfPolicyNameAsset(ctx.TxInfo));
   require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
   require(SignedBy(ctx.TxInfo, buyer));
   require(SignedBy(ctx.TxInfo, seller));

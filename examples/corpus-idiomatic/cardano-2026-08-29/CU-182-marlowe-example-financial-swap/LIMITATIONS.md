@@ -18,6 +18,13 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172) and 115 (CC-0182) both select this identical source path+sha; the catalogue knowingly joins them (row 115 notes the secondary open-swap variant). The pending sibling cell CU-172 renders the same contract; this artifact is an independent authoring under the same disclosed encodings, disclosed in the banner for controller reconciliation. (2) Lane contract restricted me to one artifact file, so SOURCE.md/LIMITATIONS.md were not written; the plan's A2/A10 content (gaps, net acceptance relation) is carried in full in the banner for controller integration. (3) Header uses the template's literal `reviewer: queued`; sibling cells carry an annotated variant. (4) Seven lines exceed col 72 (two pinned header keys, two banner comments, three long reason literals) — the same classes as the pending sibling. (5) Parse/compile gates NOT run (lane law L-4): controller verification pending.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (first arm accepts with no 30M deposit, both arms drop fences); located refusal, no artifact ships
+- Deposit honest guard AdaProviderDepositsThirtyAdaExactly: Ada-provider-owned 30M leg (swap.yaml:39-41); no deposit-amount spelling.
+- Settlement honest guard SwapPaysThirtyAdaAndTwentyFiveAdaExactly (30M/25M payouts): exact-amount legs inexpressible; both arms drop their timeout fences (1929587625000 / 1961123625000 timeout_continuation close).
+- Battery refs: CU-182.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-182.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Two upper-bound time fences (1929587625000 :88-89, 1961123625000 :86-87) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling one would invert the fence (Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable
 - State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612)

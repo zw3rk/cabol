@@ -18,6 +18,14 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: No parser/build/parse was run - the ask forbids it; the controller verifies, and locked-surface forms are expected to diagnose pending-route anyway (style guide A6). Deliberate, banner-flagged divergence: siblings CU-169/CU-171 left the payout delivery legs keyed fail-closed claiming no probe reads a non-own output; I verified sum-output-value-at-address exists in the CALL table (transform.ml:3623 dispatch, 1544-1562 guard) and took the CBL-28(a) expressed route (CU-170/CU-132 precedent), recording the datum-pin/split/>= residues as gaps. The unit's two delivery stories need review reconciliation. All Semantics.hs/Types.hs/Run.hs/transform.ml cites were read at the pin this session. As shipped (VALUE SPACES placeholders) every arm rejects except the stage-1 timeout close, which is decision-exact.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (deposit arms accept with no deposit, every arm drops its timeout fence); located refusal, no artifact ships
+- Deposit honest guard SellerPostsTenAdaCollateralDeposit: the seller-role 10M collateral leg (escrow-with-collateral.yaml:42-44); no deposit-amount spelling.
+- Price/collateral honest guards BuyerPostsFiftyAdaPriceDeposit and BuyerPostsTenAdaCollateralDeposit; dispute/mediation honest guards DisputePaysTenAdaFromEachAccountToMediator, ConfirmClosesRefundingEachAccountBalance / AlrightClosesRefundingEachAccountBalance, ProblemReportTransfersFiftyAdaToBuyerAccount (yaml legs): exact-amount and into-account legs inexpressible.
+- Timeout fences dropped on every arm (past-timeout continuation close takes over, Semantics.hs:620-630; yaml:73-81, :111-118); no timeout-continuation spelling.
+- Battery refs: CU-174.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-174.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Five per-state timeout fences (yaml:140-148) are upper-bound requirements; only lower-bound validity views are evidenced, so every arm is fail-open in time.
 - No state threading or continuation-datum form: arms fire in any order, repeatedly, and without prior deposits; deposit amounts are fail-open (no value-received-by-script accessor).

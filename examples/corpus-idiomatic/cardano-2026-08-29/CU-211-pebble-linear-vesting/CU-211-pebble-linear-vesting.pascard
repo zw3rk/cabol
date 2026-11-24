@@ -75,7 +75,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): as compiled it rejects every source-shaped input (fail-closed nobody key), and the amount/schedule/continuation legs are inexpressible; Value-proven by r27
+    battery CU-211.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-211.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-211.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program PebbleLinearVesting;
 uses PlutusV3;
 plutus v3;
@@ -105,6 +117,6 @@ begin
     Spend.Datum as VestingDatum;
   require(SignedBy(ctx.TxInfo, D.beneficiary));
   require(StartsAfter(ctx.TxInfo.Validity, D.start));
-  require(SignedBy(ctx.TxInfo, nobody));
+  require(ClaimAmountWithinVestedEntitlement(ctx.TxInfo));
   accept;
 end.
