@@ -182,81 +182,61 @@ let () =
        print_endline "installed compile_located retired ok"
    | _ -> fail "compile_located must report the retired canonical refusal");
 
-  (* Public Narrowing.compile / Script_argument.compile promise Invalid_argument,
-     not Typed.Refuse, on owned refusals. Messages must carry the exact
-     {!Typed.string_of_error} code+span prefix. *)
-  let starts_with text prefix =
-    let n = String.length prefix in
-    String.length text >= n && String.sub text 0 n = prefix
+  (* FAM-1 rule 4 (lane 90 r26 slice 2b): the Narrowing.compile and
+     Script_argument.compile halves are deleted with their routes, so
+     their Invalid_argument expectations go with them. The split
+     recognizers stay and are covered by the Surface retirement cells
+     above. *)
+  (* ADDENDUM 12(3)(7) (lane 90 r30 B3): every installed entry that
+     ingests older-surface source text refuses KARD-SURFACE-RETIRED
+     and yields no artifact. The live lower_source entries and the
+     residual lower_source/compile_source entries all funnel through
+     the retired choke points (r26 deleted the narrowing,
+     constr-case, script-argument and vector compile halves; r30
+     closes live and residual source ingestion the same way). *)
+  let expect_retired_result label f =
+    (match f () with
+    | Ok _ -> fail ("retired route unexpectedly compiled: " ^ label)
+    | Error error ->
+        if not (includes error.Typed.code "KARD-SURFACE-RETIRED") then
+          fail
+            (label ^ ": expected KARD-SURFACE-RETIRED, got: "
+             ^ error.Typed.code)
+        else print_endline ("installed " ^ label ^ " retired ok"))
   in
-  let narrowing_bad =
-    "plutus: v3\n\
-     ctx: ScriptContext\n\
-     s: Spending $ ctx`script\n\
-     signed: \"ben\" in signatories\n\
-     require[\"x\"] signed"
+  let fc03_source =
+    "authorized: [\"alice\"; \"bob\"; \"carol\"]\n\
+     signed: authorized in tx`signatories\n\
+     votes: int' signed\n\
+     count: +/ votes\n\
+     enough: count >= 2\n\
+     require[\"at least two authorized signers\"] enough"
   in
-  (match Narrowing.split narrowing_bad with
-   | Error error ->
-       fail ("narrowing split refused early: " ^ Typed.string_of_error error)
-   | Ok None -> fail "narrowing split missed header"
-   | Ok (Some split) -> (
-       try
-         ignore (Narrowing.compile ~path:"installed-narrowing-bad.karda" split);
-         fail "Narrowing.compile unexpectedly succeeded"
-       with
-       | Invalid_argument message ->
-           let expected_prefix =
-             "KARD-E2612 line 4, column 18-line 4, column 29:"
-           in
-           if not (starts_with message expected_prefix) then
-             fail
-               ("Narrowing.compile Invalid_argument expected prefix "
-                ^ expected_prefix ^ " but got: " ^ message)
-           else print_endline "installed Narrowing.compile Invalid_argument ok"
-       | Typed.Refuse error ->
-           fail
-             ("Narrowing.compile raised Typed.Refuse ("
-              ^ Typed.string_of_error error
-              ^ "); public contract requires Invalid_argument")));
-
-  let script_argument_bad =
-    "plutus: v3\n\
-     purpose: spending\n\
-     datum: _\n\
-     redeemer: _\n\
-     \n\
-     signed: \"ben\" in signatories\n\
-     require[\"x\"] signed"
-  in
-  (match Script_argument.split script_argument_bad with
-   | Error error ->
-       fail
-         ("script_argument split refused early: " ^ Typed.string_of_error error)
-   | Ok None -> fail "script_argument split missed header"
-   | Ok (Some split) -> (
-       try
-         ignore
-           (Script_argument.compile ~path:"installed-script-arg-bad.karda" split);
-         fail "Script_argument.compile unexpectedly succeeded"
-       with
-       | Invalid_argument message ->
-           let expected_prefix =
-             "KARD-E2001 line 6, column 18-line 6, column 29:"
-           in
-           if not (starts_with message expected_prefix) then
-             fail
-               ("Script_argument.compile Invalid_argument expected prefix "
-                ^ expected_prefix ^ " but got: " ^ message)
-           else
-             print_endline
-               "installed Script_argument.compile Invalid_argument ok"
-       | Typed.Refuse error ->
-           fail
-             ("Script_argument.compile raised Typed.Refuse ("
-              ^ Typed.string_of_error error
-              ^ "); public contract requires Invalid_argument")));
-
+  expect_retired_result "Fc01_live.lower_source" (fun () ->
+      Fc01_live.lower_source ~path:"installed-fc01-live.karda"
+        ~guard_id:"installed-fc01" ~maximum:(Z.of_int 8)
+        ~specialization:spec_a fc01_source);
+  expect_retired_result "Fc03_live.lower_source" (fun () ->
+      Fc03_live.lower_source ~path:"installed-fc03-live.karda"
+        ~guard_id:"installed-fc03" ~maximum:(Z.of_int 8) fc03_source);
+  expect_retired_result "Fc05_live.lower_source" (fun () ->
+      Fc05_live.lower_source ~path:"installed-fc05-live.karda"
+        ~output_guard_id:"installed-out" ~signer_guard_id:"installed-sign"
+        ~specialization:fc05_a fc05_source);
+  expect_retired_result "Fc01_residual.lower_source" (fun () ->
+      Fc01_residual.lower_source ~guard_id:"installed-fc01r"
+        ~source_guard:"installed-src" ~maximum:(Z.of_int 8) fc01_source);
+  expect_retired_result "Fc03_residual.lower_source" (fun () ->
+      Fc03_residual.lower_source ~guard_id:"installed-fc03r"
+        ~maximum:(Z.of_int 8) fc03_source);
+  expect_retired_result "Fc03_residual.compile_source" (fun () ->
+      Fc03_residual.compile_source ~path:"installed-fc03r.karda"
+        ~guard_id:"installed-fc03r" ~signers:[ "alice"; "bob" ] fc03_source);
+  expect_retired_result "Fc05_residual.lower_source" (fun () ->
+      Fc05_residual.lower_source ~output_guard_id:"installed-out"
+        ~signer_guard_id:"installed-sign" ~output_source:"installed-osrc"
+        ~signer_source:"installed-ssrc" ~output_maximum:(Z.of_int 8)
+        ~signer_maximum:(Z.of_int 8) fc05_source);
   print_endline "installed source-truth client ok";
 
   (* HEAD-safe public FC03 APIs remain available from the installed package. *)
@@ -388,8 +368,13 @@ let test_installed_source_truth_client _ =
             "installed FC05 specialization-a retired canonical ok";
             "installed FC05 specialization-b retired canonical ok";
             "installed compile_located retired ok";
-            "installed Narrowing.compile Invalid_argument ok";
-            "installed Script_argument.compile Invalid_argument ok";
+            "installed Fc01_live.lower_source retired ok";
+            "installed Fc03_live.lower_source retired ok";
+            "installed Fc05_live.lower_source retired ok";
+            "installed Fc01_residual.lower_source retired ok";
+            "installed Fc03_residual.lower_source retired ok";
+            "installed Fc03_residual.compile_source retired ok";
+            "installed Fc05_residual.lower_source retired ok";
             "installed FC03 public APIs present";
             "installed source-truth client ok" ])
 
