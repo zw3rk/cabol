@@ -50,5 +50,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "Stated subset: post-deadline full-release owner-claim path, exact vs source Vesting.hs:130-150 (remainingExpected 0 after both tranche dates, owner-signed). Fail-closed timing narrowing per CU-022 precedent: the early/partial-release path (continuing-value conservation remainingActual >= remainingExpected) is dropped, so source-admitted early full-cover spends are rejected (row reject-owner-early-narrowing). Validator params (tranches, owner) relocated to the spent datum (no value invented); tranche amounts uncompared (no arithmetic/Value form). See unit header + LIMITATIONS.md pascard section (lane l88 r27).",
- "reason": "post-deadline owner-claim path exact; early-release path dropped (fail-closed narrowing disclosed)"
+ "reason": "post-deadline owner-claim path exact; early-release path dropped (fail-closed narrowing disclosed)",
+ "superseded_by": "r31-batteries/CU-154.json (lane 88 r31 review-r30 B1: rebuilt with the source parameters as PAS-26 typed script parameters and every row in the original wire shape; this r27 battery covered the relocated-datum artifact shape only and missed the value-covered partial row)"
 }
