@@ -365,15 +365,29 @@ let test_exact_installed_profile _ =
       let result = run_compile ~source output in
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
       assert_equal ~msg:"positive stdout" "" result.stdout;
-      (* Lane 90 r33 (review r30 B4.5): the enrolled FC00 source is the
-         R1 always-accept, so the public profile carries its KARD-W001
-         (exit 0, artifacts unchanged and coherent). *)
-      assert_bool ("positive stderr carries KARD-W001: " ^ result.stderr)
-        (contains ~needle:"KARD-W001" result.stderr);
+      (* Lane 90 r33 (review r30 B4.5): the public profile carries the
+         Karda compile warnings too (KARD-W001 on warning-carrying
+         routes); the enrolled FC00 route is the purposeful narrowed
+         port, so its stderr stays empty while its artifacts stay
+         coherent. *)
+      assert_equal ~msg:"positive stderr" "" result.stderr;
+      assert_coherent_outputs ~source output)
+
+let test_r1_warns_on_public_profile _ =
+  (* Lane 90 r33 (review r30 B4.5): compile --source carries the Karda
+     compile warnings too — the R1 always-accept exits 0 with KARD-W001
+     on stderr and coherent artifacts. *)
+  with_temp_dir "r1warn" (fun root ->
+      let source =
+        Filename.concat project_root "examples/karda/always_accept.karda"
+      in
+      let output = outputs root in
+      let result = run_compile ~source output in
+      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
+      assert_equal ~msg:"r1 stdout" "" result.stdout;
       assert_bool
-        ("positive stderr names the warning sentence: " ^ result.stderr)
-        (contains ~needle:"this script accepts every transaction (no purpose declared)"
-           result.stderr);
+        ("r1 stderr carries KARD-W001: " ^ result.stderr)
+        (contains ~needle:"KARD-W001" result.stderr);
       assert_coherent_outputs ~source output)
 
 let test_all_enrolled_routes_are_silent_successes _ =
@@ -387,13 +401,7 @@ let test_all_enrolled_routes_are_silent_successes _ =
           let message = cell ^ ": " ^ result.stderr in
           assert_equal ~printer:string_of_int ~msg:message 0 result.status;
           assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
-          (if String.equal cell "FC00/always-accept" then
-             (* Lane 90 r33 (review r30 B4.5): the R1 route warns on
-                every CLI path including compile --source. *)
-             assert_bool message
-               (contains ~needle:"KARD-W001" result.stderr)
-           else
-             assert_equal ~msg:(cell ^ " stderr") "" result.stderr);
+          assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
           assert_coherent_outputs ~source:route_source output)
         enrolled_sources)
 
@@ -1725,6 +1733,7 @@ let suite =
   "karda-public-compile-profile"
   >::: [
          "exact installed five-output profile" >:: test_exact_installed_profile;
+         "r1 warns on the public profile" >:: test_r1_warns_on_public_profile;
          "all ten enrolled routes are silent successes"
          >:: test_all_enrolled_routes_are_silent_successes;
          "enrolled FC07 installed route publishes one typed artifact"
