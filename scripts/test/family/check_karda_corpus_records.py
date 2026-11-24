@@ -251,9 +251,11 @@ def battery_paths(root, row, u):
         return (None, None, "empty battery pointer")
     if bat.startswith("/") or ".." in bat.split("/"):
         return (None, None, "battery pointer not repo-relative: %r" % bat)
-    if BATT_REL not in bat.replace("\\", "/"):
-        return (None, None, "battery %r not under %s" % (bat, BATT_REL))
-    logp = os.path.join(root, bat)
+    camp = os.path.dirname(LEDGER_REL)
+    if not bat.replace("\\", "/").startswith(
+            os.path.basename(BATT_REL) + "/"):
+        return (None, None, "battery %r not under %s/" % (bat, BATT_REL))
+    logp = os.path.join(root, camp, bat)
     if bat.endswith(".log"):
         jsonp = logp[:-4] + ".json"
     else:
