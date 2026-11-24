@@ -60,10 +60,11 @@
   -O1 on `tx_output(_, A)` shapes. Listed in the shared
   `DEBT-FAM1-FINAL-OPTIMISATION-RUN` optimisation track. Scope note:
   the r19 report's "alpha-equivalent" claim holds for the tracked
-  corpus (only CU-214 moves, same status, token-alpha-equivalent —
-  re-verified this round), not for those 16 probe programs (64
-  cells), whose bytes differ by the extra check; no doc copied the
-  broader claim, so no doc correction was needed.
+  corpus (only CU-214 moves, same status, token-alpha-equivalent per
+  the reviewer's Q4 evidence; consistent with this round's r21-vs-r22
+  sweep: 0 moves on all 542 cells), not for those 16 probe programs
+  (64 cells), whose bytes differ by the extra check; no doc copied
+  the broader claim, so no doc correction was needed.
 - **RECORDED (review r20 N5, pre-existing on both trees):** a valid
   program is refused by the backend "Unused binding" warning
   (`CLOG-E3104`), same on main. Reproducer (reviewer probe
