@@ -295,7 +295,7 @@ test-locked-surface-write-acl: ## Check exact first-package ownership and worktr
 audit-locked-surface-worktrees: ## Check this campaign's recorded worktrees exist
 	@python3 scripts/test/family/check_locked_surface_write_acl.py --preflight
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples test-karda-purpose-evidence examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples test-karda-purpose-evidence test-karda-corpus-records generate-karda-corpus-records examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
 
 test-family-source-sidecar: ## Check private source-output and frozen-policy byte boundaries
 	@OUNIT_RUNNER=sequential timeout 120 dune exec -j1 test/family/test_qualification_source_output.exe -- -runner sequential
@@ -328,6 +328,7 @@ test-family-contract-coverage-audit: ## Audit the compact C32 family census
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --audit
 
 test-family-contract-coverage-self-test: ## Run C32 semantic and structural self-tests
+	@timeout 300 python3 scripts/test/family/check_karda_corpus_records.py --check
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --self-test
 	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
 	@timeout 120 python3 scripts/test/family/test_qualification_join.py
@@ -676,6 +677,12 @@ examples-karda: ## Compile every examples/karda/*.karda via karda CLI
 	@echo OK
 
 test-karda-examples: examples-karda ## Gate: examples/karda compile (depends on examples-karda)
+
+test-karda-corpus-records: ## Check every Karda corpus unit record mechanically (coverage gate)
+	@timeout 300 python3 scripts/test/family/check_karda_corpus_records.py --check
+
+generate-karda-corpus-records: ## Regenerate Karda corpus tallies + RELEASE-NOTES table from the ledger
+	@timeout 300 python3 scripts/test/family/check_karda_corpus_records.py --regen
 
 test-karda-purpose-evidence: ## Plutus V3 purpose accept/reject release evidence (ADDENDUM 12(4))
 	@echo "Running Karda purpose evidence (test_karda_purpose_evidence)..."
