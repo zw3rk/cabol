@@ -49,5 +49,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "single membership predicate rendered exactly; placeholder key is instantiation correspondence, not policy change (source ignores datum so relocation would change policy); every path guarded, no leg dropped"
+ "reason": "single membership predicate rendered exactly; placeholder key is instantiation correspondence, not policy change (source ignores datum so relocation would change policy); every path guarded, no leg dropped",
+ "superseded_by": "r31-batteries/CU-232.json (lane 88 r31 review-r30 N4: same 6 args; accept-row why labels state the source rejection honestly; oracle note cites the on-disk original)"
 }

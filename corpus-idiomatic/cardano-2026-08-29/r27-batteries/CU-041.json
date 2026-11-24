@@ -1,6 +1,6 @@
 {
  "unit": "CU-041-cardano-foundation-template-vesting-aike",
- "corpus_row": "CC-041",
+ "corpus_row": "CC-0041",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

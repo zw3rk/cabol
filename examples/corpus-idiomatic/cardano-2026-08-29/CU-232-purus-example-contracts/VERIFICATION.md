@@ -18,10 +18,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PurusExampleContracts | params: [Context] | body: [require; accept]
+- diagnostic: name: PurusExampleContracts | params: [ctx] | body: [require-cardano; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-232-purus-example-contracts: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (FAITHFUL, ADDENDUM 13(3)): r27 battery CU-232.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects) on the pinned original (mlabs-haskell/purus:tests/purus/passing/CoreFn/Validator/Validator.purs). R27 CLAIM-VERIFIED FAITHFUL.
+- lane l88 r27 (FAITHFUL, ADDENDUM 13(3)): r27 battery CU-232.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects) on the pinned original (mlabs-haskell/purus:tests/purus/passing/CoreFn/Validator/Validator.purs). R27 CLAIM-VERIFIED FAITHFUL. Folded into the r31 rebuild below (same 6 args).
+- lane l88 r31 (FAITHFUL, ADDENDUM 16, review r30 N4 + r29 N6): r31 battery r31-batteries/CU-232.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects). Accept-row why labels state the source rejection honestly (zero-signed rows; dual-signing value-proven impossible); oracle note cites the on-disk original (sha256 == SOURCE.md); header states the original is unsatisfiable on the ledger (N6 demand). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## adabasic
 

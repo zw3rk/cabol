@@ -18,7 +18,7 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: PysccPrototypeExample | params: [Context] | body: [require-cardano; accept]
+- diagnostic: name: PysccPrototypeExample | params: [ctx] | body: [require-cardano; accept]
 
 - controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
   stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
@@ -26,6 +26,7 @@
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-236-pyscc-prototype-example: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
 - lane l88 r27 (FAITHFUL, ADDENDUM 13(3)): r27 battery CU-236.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects) on the pinned original (OpShin/pyscc:examples/real_sc.py). R27 CLAIM-VERIFIED FAITHFUL.
+- lane l88 r31 (FAITHFUL, ADDENDUM 16, review r30 B1 audit): the 6 battery rows are original-shaped (CancelDatum = Constr 0 [pubkeyhash], CancelRedeemer = Constr 0 []); no rebuild. B3e fix: the redeemer is unread on both sides (pyscc does not decode arguments) — no widening. See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## adabasic
 

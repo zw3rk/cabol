@@ -1,6 +1,6 @@
 {
  "unit": "CU-033-cardano-foundation-template-storage-aike",
- "corpus_row": "CC-033",
+ "corpus_row": "CC-0033",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.pascard",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

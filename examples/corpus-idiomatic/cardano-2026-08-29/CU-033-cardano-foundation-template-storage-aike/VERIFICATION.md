@@ -39,10 +39,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateStorage | params: [Context] | body: [require; accept]
+- diagnostic: name: CardanoFoundationTemplateStorage | params: [ctx] | body: [require-cardano; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-033-cardano-foundation-template-storage-aike: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
 - lane l88 r27 (FAITHFUL, vacuous source, ADDENDUM 13(3)): r27 battery CU-033.json on the pinned original (storage.ak:11-12 — spend arm is an unconditional hard fail): 3/3 rows match at default and -O1 (0 accepts can exist; 3 rejects). The unit enforces the guard exactly via the documented fail-closed zero-key device; no artifact change. R27 CLAIM-VERIFIED FAITHFUL.
+- lane l88 r31 (FAITHFUL, ADDENDUM 16, review r30 B1 audit): the 3 battery rows are original-shaped (spend always fails, storage.ak:11-12; _datum discarded by the source); no rebuild. Date-note: header date 2026-09-24 vs SOURCE translation date 2026-09-26 record different events; both kept.
 
 ## R4-P2 R4P2P provenance
 
