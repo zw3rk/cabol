@@ -51,7 +51,7 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - lic
 
 ## adabasic
 
-- Whole evolve policy inexpressible -> fail-closed ladder (ABA-22 rung b): CASE Evolve rejects; artifact accepts nothing, strictly stronger than the source
+- Whole evolve policy inexpressible -> fail-closed ladder (ABA-22 rung b): CASE Evolve rejects; artifact rejects every spend, strictly stronger than the source
 - No tx input/output/value/datums-dict access (ABA-08): ordered_inputs, tail_list compensations, output address/value/datum checks (pool.ak:62-71, :113, :137, :167, :181) untranslatable
 - No iteration (ABA-13): list.map over request_indices and the zip walk (pool.ak:62-69, :111; utils.ak:80-91) untranslatable
 - Validity-range upper bound unspelled (ABA-20): the deadline gate reads validity END (:57-58, :169); no deadline REQUIRE written -- comparing against Ctx.ValidityStart would swap the bound
@@ -67,7 +67,7 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - lic
 - CASE ELSE "invalid redeemer" is the artifact-side spelling of the source's typed decode failure (:29); the else(_) { fail } arm (:34-36) is subsumed by the fail-closed ladder
 - Parse route not executed by this lane (ask forbade compiler runs); conformance verified statically against fixture/authority forms only
 
-Lane uncertainties for the reviewer: License: header records Apache-2.0 exactly as the ask directed for this W7 user-ruling (promotion) row. Observed corroboration: pinned aiken.toml declares license = "Apache-2.0"; the pinned tree has no root LICENSE file (only plutus-tx/LICENSE.md, not read). Reviewer token stays "queued" per ABA-24(1); senior review pending, never self-accepted. Parse route NOT run -- the ask forbade parser/compiler execution; verification is controller-owned, so the artifact is an accepted-pending-route candidate (A5/A6) until the controller runs `dune exec adabasic -- parse`. Header date 2026-09-30 used as the ask directed (session date is 2026-10-02). One stray non-ASCII fragment slipped into a comment during drafting and was fixed immediately; the final file verified ASCII-clean. Net relation: the artifact accepts nothing -- strictly stronger than the source.
+Lane uncertainties for the reviewer: License: header records Apache-2.0 exactly as the ask directed for this W7 user-ruling (promotion) row. Observed corroboration: pinned aiken.toml declares license = "Apache-2.0"; the pinned tree has no root LICENSE file (only plutus-tx/LICENSE.md, not read). Reviewer token stays "queued" per ABA-24(1); senior review pending, never self-accepted. Parse route NOT run -- the ask forbade parser/compiler execution; verification is controller-owned, so the artifact is an accepted-pending-route candidate (A5/A6) until the controller runs `dune exec adabasic -- parse`. Header date 2026-09-30 used as the ask directed (session date is 2026-10-02). One stray non-ASCII fragment slipped into a comment during drafting and was fixed immediately; the final file verified ASCII-clean. Net relation: the artifact rejects every spend -- strictly stronger than the source.
 
 ## karda
 

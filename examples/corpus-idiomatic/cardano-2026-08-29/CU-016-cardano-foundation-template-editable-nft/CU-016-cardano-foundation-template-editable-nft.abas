@@ -65,7 +65,7 @@
 ' continuation leg is inexpressible -- so the DIM carries the source's
 ' datum-required leg alone.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts correctly formed edit transactions (owner
 ' presents the user NFT and returns the reference NFT with a
 ' tokenId-preserving, seal-respecting datum) and pair burns, so the

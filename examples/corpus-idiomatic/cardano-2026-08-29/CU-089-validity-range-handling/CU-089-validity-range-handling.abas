@@ -64,7 +64,7 @@
 '   fires the source's InvalidRange-class failure for bad lower
 '   bounds at the corresponding statement.
 '
-' Net acceptance relation: the artifact accepts no spends at all -
+' Net acceptance relation: the artifact rejects every spend -
 ' it is strictly stronger (accepts strictly fewer transactions)
 ' than any validator embedding the source helper, with one forced
 ' tightening beyond that: NegativeInfinity-lower ranges, valid in

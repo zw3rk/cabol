@@ -66,7 +66,7 @@
 '   hand the treasury role to whoever writes the datum), and Time +
 '   Duration arithmetic is unspelled. Nothing is enforceable.
 '
-' Net acceptance relation: the artifact accepts no spends at all -
+' Net acceptance relation: the artifact rejects every spend -
 ' strictly stronger (accepts strictly fewer transactions) than the
 ' source validator. The typed decode and the kept REQUIRE fences
 ' reject where the corresponding source legs reject; the REJECT

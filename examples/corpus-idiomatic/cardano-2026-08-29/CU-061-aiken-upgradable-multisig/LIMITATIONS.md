@@ -13,7 +13,7 @@ deviation — never a silent simplification.
 - The script's own policy id (own_policy) has no spelling on this surface (CU-084 precedent).
 - USES MultisigDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at this base — disclosed in artifact schema note.
 - Required typed decode mirrors `expect Some(d) = datum_option` but is a moot tightening under reject-all — disclosed in artifact.
-- Net acceptance relation (ABA-22): strictly stronger than the source — the artifact accepts nothing; the source accepts qualifying init/end mints and sign/update/remove spends.
+- Net acceptance relation (ABA-22): strictly stronger than the source — the artifact rejects every spend; the source accepts qualifying init/end mints and sign/update/remove spends.
 - Parse route (dune exec adabasic -- parse) NOT run per the ask's no-parser rule; artifact is accepted-pending-route subject to controller verification.
 - Header uses the ask's exact token set (unit-id..reviewer, lowercase) rather than ABA-02's key spellings, per the ask's explicit override; reviewer left `queued` per ABA-24(1).
 

@@ -51,8 +51,8 @@
 ' (vesting.hl:9-12); CASE ELSE is the sanctioned totality spelling
 ' (LD-A4) and is unreachable for the source's own redeemer type.
 '
-' Net acceptance relation: per (datum, redeemer, tx) triple the
-' artifact accepts exactly what the source accepts on every
+' Net acceptance relation: fail-closed (no artifact ships). The projection
+' as written tracks the source on every
 ' ledger-built (closed) lower bound -- Cancel iff the
 ' validity-range start is strictly before the deadline and the
 ' creator signed; Claim iff it is strictly after the deadline and

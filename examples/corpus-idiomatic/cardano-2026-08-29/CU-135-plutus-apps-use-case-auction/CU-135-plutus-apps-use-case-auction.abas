@@ -65,7 +65,7 @@
 ' promise loop and the runStep drivers) are off-chain contract code
 ' with no on-chain counterpart on this surface.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts correctly formed higher-bid transitions
 ' inside the deadline and payouts at or after it, so the artifact is
 ' strictly stronger than the source.

@@ -47,8 +47,8 @@
 ' deadline leg are the only expressible legs, and none of them
 ' comes close to its arm's policy, so every arm fails closed
 ' (ABA-22 rung b) rather than authorize an unverified vault
-' transition. Net acceptance relation: the artifact accepts no
-' spends at all; the source accepts its four action shapes, so
+' transition. Net acceptance relation: the artifact rejects
+' every spend; the source accepts its four action shapes, so
 ' the artifact is strictly stronger than the source. The source's
 ' missing-datum fail getOrFail(NoDatumExists) (:72) is carried by
 ' the DIM decode, and non-spend purposes reject at the SPENDING

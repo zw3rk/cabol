@@ -61,7 +61,7 @@
 ' client code with no on-chain counterpart on this surface.
 '
 ' Net acceptance relation (intended record; nothing ships -- see the
-' lane-99-r27 note above). The source accepts exactly the spends whose
+' lane-99-r27 note above). The source's accepted set is exactly the spends whose
 ' redeemer hashes (sha2_256) to the datum digest.
 
 CONTRACT FamilyPlutusAppsGame

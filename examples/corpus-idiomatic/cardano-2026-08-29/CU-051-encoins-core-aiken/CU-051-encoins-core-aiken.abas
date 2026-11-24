@@ -40,7 +40,7 @@
 ' minted or burnt quantity has abs == 1 (lines 154-161). (2) The Ledger
 ' spending validator ledgerValidatorCheck (lines 172-184), parameterized
 ' by EncoinsLedgerValidatorParams { policyId: PolicyId } (lines 168-170),
-' ignores its Void datum and redeemer and, in the source, accepts exactly when the
+' ignores its Void datum and redeemer and, in the source, the accepted set is exactly the transactions where
 ' transaction's redeemers include one for the Mint purpose under that
 ' policy id (has_key, lines 178-182). The helper
 ' encoins_core_aiken/value_extra.isNonnegativeValue (line 14) sits

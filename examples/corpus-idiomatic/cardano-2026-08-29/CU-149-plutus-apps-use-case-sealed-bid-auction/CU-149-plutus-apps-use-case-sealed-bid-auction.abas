@@ -85,7 +85,7 @@
 ' does not change that exposure, since the seal is unenforceable
 ' on-chain here.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts well formed PlaceBid steps before apEndTime,
 ' RevealBid steps inside the reveal windows and Payout steps at or
 ' after apPayoutTime, so the artifact is strictly stronger than the

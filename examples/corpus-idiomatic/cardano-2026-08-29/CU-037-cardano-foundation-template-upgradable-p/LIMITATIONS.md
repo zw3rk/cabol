@@ -7,12 +7,12 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Mint purpose (INIT/MINT arms, proxy.ak:38-148) cannot be written: locked surface sanctions SPENDING CONTEXT only (ABA-20); recorded as purpose gap, disclosed in the header as spending/minting — never swapped.
-- Net acceptance relation (ABA-22): the artifact is stronger — it accepts nothing (every spending leg REJECTs); the source accepts owner-signed state-UTxO pointer rotations (UPDATE) and delegated non-state spends (SPEND).
+- Net acceptance relation (ABA-22): the artifact is stronger — it rejects every spend (every spending leg REJECTs); the source accepts owner-signed state-UTxO pointer rotations (UPDATE) and delegated non-state spends (SPEND).
 - UPDATE leg fails closed: state-token presence in input/output, output-datum new-owner read (the source imposes no pointer-equality leg — UPDATE rotates the pointer; proxy.ak:217-226 binds script_pointer unused in both decodes), owner opt-in disjunction (OR unattested), and the seed-parameter sha3_256 token-name derivation have no locked construct (ABA-20).
 - SPEND leg fails closed: the non-state-UTxO token check, the reference-input datum read, and the withdrawal-from-pointed-script delegation have no locked construct (ABA-20).
 - Seed validator parameter utxo_ref was NOT relocated into the datum (ABA-24(3)): relocation would let the datum holder redefine the state-token identity (trust-model change); recorded as a gap; no CONST spelling invented (ABA-16/FAM-2 open decision).
 - The one expressible conjunct, the old owner's signature (IN Ctx.Signers, ABA-15), is deliberately not a live REQUIRE: enforcing a subset while accepting would be fail-open; the leg fails closed instead; disclosed in the artifact comments.
-- The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact accepts nothing.
+- The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact rejects every spend.
 - State-token name derivation (sha3_256(concat(tx id, decimal output index))) is inexpressible — no hashing, byte concat, or int-to-string construct exists on the locked surface; recorded gap.
 - Parse route (dune exec adabasic -- parse) NOT run — the ask forbids running parsers/compilers; conformance verified by reading the fixture/authority/style guide plus grep checks (header token order 12/12; foreign and invented-syntax scans over comment and live-code lines, clean).
 
@@ -90,7 +90,7 @@ plus the 13 hand-verified loose-spelling INs, all adjudications in the
 lane report):
 
 - adabasic #4: - SPEND leg fails closed: the non-state-UTxO token check, the reference-input datum read, and the withdrawal-from-pointed-script delegation have no locked construct (ABA-20).
-- adabasic #7: - The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact accepts nothing.
+- adabasic #7: - The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact rejects every spend.
 - cardalog #8: - SPEND leg fail-closed (CLG-17(b)): every guard inexpressible (non-state test proxy.ak:186-187; reference-input pointer decode proxy.ak:242-263; withdrawals membership proxy.ak:265-273) - spend_tag(0) kept, no clause selects it; source conditionally accepts; net relation per CLG-17 stated in the artifact header: neither weaker nor stronger overall (wider on UPDATE, narrower on SPEND and both mint legs).
 - pascard #13: - Withdrawal-based delegation — the contract's core mechanism — is wholly unmapped: the locked surface has no withdrawals or reference-input context member (capability gap beyond PAS-15(8)); recorded, never silenced.
 

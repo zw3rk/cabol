@@ -67,13 +67,12 @@
 '   driver's own mustValidateInTimeRange (Interval.from (deadline
 '   params)) (:173) agrees with the >= reading.
 '
-' Net acceptance relation: strictly stronger than the source. Every
-' spend the artifact accepts -- redeemer Refund, the datum payee
-' signed, validity lower bound at or after the datum deadline -- the
-' source also accepts (the lower-bound fence is exactly the source's
-' whole-range fence on finite classes), and the artifact rejects
-' every Redeem the source could accept, plus datum shapes narrowed
-' out at the DIM (schema note below).
+' Net acceptance relation: strictly stronger than the source (no artifact
+' ships). The recorded Refund shape -- redeemer Refund, the datum payee
+' signed, validity lower bound at or after the datum deadline -- is the
+' shape the source also accepts (the lower-bound fence is exactly the source's
+' whole-range fence on finite classes); every Redeem the source could accept
+' is refused, plus datum shapes narrowed out at the DIM (schema note below).
 '
 ' Schema note: USES EscrowParamsV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products

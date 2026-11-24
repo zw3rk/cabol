@@ -97,8 +97,8 @@
 ' State unconditionally (:85, :107), and a missing or malformed datum
 ' rejects at the DIM (LD-A3) as a failed decode does in the source.
 '
-' Net acceptance relation vs the source: the artifact accepts no
-' spends, while the source accepts correctly formed lock-to-withdraw
+' Net acceptance relation vs the source: the artifact rejects
+' every spend, while the source accepts correctly formed lock-to-withdraw
 ' transitions and Unlocking claims for PKH, NFT and Receipt owners, so
 ' the artifact is strictly stronger than the source.
 '

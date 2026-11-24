@@ -57,7 +57,7 @@
 ' newOwnerPkh; redeemer binding beyond LD-A4 constructor selection is
 ' unattested (ABA-20), so that leg is inexpressible here.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts correctly formed owner- and new-owner-
 ' signed identity transfers and owner-signed delegation/attribute
 ' revocations with the required reference inputs and exact burns, so

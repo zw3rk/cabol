@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 - Root equality (:35): equality operator unattested in code across accepted adabasic artifacts (CU-085 record); moot here — neither side is computable.
 - Parameters root/element/proof: caller-supplied, no parameter construct; recorded, not relocated to a datum — relocation would be a trust-model change (ABA-24(3); CU-063/CU-085 posture); no constant-literal spelling exists (FAM-2/ABA-16).
 - No USES schema declared: the library is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03).
-- Posture record (ABA-22 rung b): the row's only on-chain behavior (membership verification) is written as a disclosed REJECT. The source's verifyMembership accepts exactly when the proof walk recomputes the root (zero-length proof included; record, not a claim). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- Posture record (ABA-22 rung b): the row's only on-chain behavior (membership verification) is written as a disclosed REJECT. The source's verifyMembership accepted set is exactly the cases where the proof walk recomputes the root (zero-length proof included; record, not a claim). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Whole policy inexpressible: the row's only on-chain behavior (membership verification) renders as one disclosed REJECT — 'merkle tree membership cannot be verified on this surface' (ABA-22/CU-017 wording pattern).
 - Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 91; no artifact ships (see RECORDED GAP above).
 

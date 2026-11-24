@@ -88,9 +88,9 @@
 ' DIM, and the source's datum-side dispatch -- which rejects
 ' mismatched datum/redeemer pairs at :303 -- is structurally
 ' invisible here; on those pairs both renderings reject, and the
-' one class the artifact accepts beyond the source's decode (a
-' datum that is not a UniswapDatum) is empty because every leg
-' rejects anyway.
+' one class beyond the source's decode (a
+' datum that is not a UniswapDatum) stays refused because every leg
+' rejects anyway; no artifact ships.
 '
 ' The parameters -- the factory's usCoin, the pool-state coin c, and
 ' the minting policy's token name tn -- relocate by default into the

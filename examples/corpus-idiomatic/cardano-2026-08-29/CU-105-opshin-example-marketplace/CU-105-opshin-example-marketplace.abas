@@ -50,10 +50,9 @@
 ' Net acceptance relation: neither weaker nor stronger overall. The
 ' Buy leg is strictly stronger (the artifact rejects all buys; the
 ' source accepts correctly paid ones, :32-38, :70-71). The Unlist leg
-' is strictly weaker (the artifact accepts whenever the datum decodes
-' and the owner signs; the source additionally enforces the
-' single-contract-UTxO guard, :41-47 and :68, and redeemer integrity,
-' :61). CASE ELSE mirrors the source's assert False "Wrong redeemer"
+' cannot ship: the single-contract-UTxO guard (:41-47 and :68)
+' and redeemer integrity (:61) the source enforces are inexpressible,
+' so the Unlist projection stays refused; no artifact ships. CASE ELSE mirrors the source's assert False "Wrong redeemer"
 ' (:74-75) for redeemers outside the two-variant union.
 
 CONTRACT FamilyOpshinMarketplace

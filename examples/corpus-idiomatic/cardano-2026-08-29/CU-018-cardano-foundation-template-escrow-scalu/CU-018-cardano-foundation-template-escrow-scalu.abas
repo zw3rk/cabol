@@ -46,8 +46,8 @@
 ' amount, pay lets the buyer skip the seller, refund lets the
 ' seller keep the escrow amount — so as written every arm ends in
 ' REJECT (ABA-22 rung b) rather than authorize an unverified escrow
-' transition. Net acceptance relation as written: the artifact accepts
-' no spends at all; the source accepts its three action shapes under
+' transition. Net acceptance relation as written: the artifact rejects
+' every spend; the source accepts its three action shapes under
 ' their stated preconditions, so the artifact is strictly
 ' stronger than the source. As written the source's missing-datum
 ' getOrFail("Datum not found") and typed decode (:51-52) are

@@ -38,7 +38,7 @@ Lane uncertainties for the reviewer: The Context.Redeemer.Sha256(X) predicate se
 - Byte-string equality unsanctioned (fixture/authority sanction only IN and PosixTime comparisons) - digest == sha2_256(guess) inexpressible even with hashing
 - Redeemer payload inaccessible: only SELECT CASE constructor selection is sanctioned and ClearString has no constructors
 - Datum (HashedString bare digest, not a record) has no typed DIM/USES carrier; in-file type declarations are pre-lock only
-- Source acceptance (record, not a claim; this unit ships no artifact): source accepts exactly spends whose redeemer hashes to the datum digest (recorded gap)
+- Source acceptance (record, not a claim; this unit ships no artifact): the source's accepted set is exactly spends whose redeemer hashes to the datum digest (recorded gap)
 - Off-chain lock/guess endpoints, findSecretWordValue/secretWordValue, and the selectList loop are not rendered (no on-chain counterpart on this surface)
 - GameParam (payeePkh, startTime) not relocated: unused by source validation, so no policy content lost; its address-parameterization role has no surface construct
 - No USES datum-module stand-in written (CU-137 precedent) - datum decode is a gap, not a schema deviation

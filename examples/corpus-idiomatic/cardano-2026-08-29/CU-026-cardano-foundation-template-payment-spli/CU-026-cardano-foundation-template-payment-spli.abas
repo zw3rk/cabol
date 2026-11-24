@@ -54,8 +54,8 @@
 ' recorded fail-closed tightening - moot under reject-all; the
 ' redeemer stays unreferenced.
 '
-' Net acceptance relation: the artifact accepts strictly fewer
-' spends than the source - it accepts none; the source accepts
+' Net acceptance relation: the artifact rejects every spend
+' (strictly fewer than the source accepts); the source accepts
 ' well-formed equal splits funded by a payee. The SPENDING
 ' purpose constraint mirrors the source's spend entry
 ' (PaymentSplitterValidator.scala:39-45).

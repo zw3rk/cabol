@@ -67,7 +67,7 @@
 ' none sanctioned. Neither kept leg bounds a payout: a seller-signed
 ' end could redirect the NFT and the escrowed bid arbitrarily, so
 ' SETTLE also fails closed (ABA-22 rung b). Net acceptance relation:
-' the artifact accepts no spends at all, while the source accepts
+' the artifact rejects every spend, while the source accepts
 ' correctly formed Bid and End transactions, so the artifact is
 ' strictly stronger than the source.
 '

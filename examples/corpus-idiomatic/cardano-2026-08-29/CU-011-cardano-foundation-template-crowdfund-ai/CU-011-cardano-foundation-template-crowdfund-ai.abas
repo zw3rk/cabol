@@ -30,9 +30,8 @@
 ' inspection, no address lookup, no continuation inline-datum
 ' decode, no ledger-map iteration, and no lovelace or value
 ' comparison, so no arm's decisive gate is expressible. The whole
-' policy fails closed: one REJECT per arm, and the artifact accepts
-' nothing the source accepts and nothing it forbids (strictly
-' stronger than the source). The two expressible WITHDRAW legs
+' policy fails closed: one REJECT per arm, and the artifact rejects every spend, whether the source
+' accepts or forbids it (strictly stronger than the source). The two expressible WITHDRAW legs
 ' (strict post-deadline, beneficiary signature) are described in the
 ' case comments but cannot substitute for the goal gate, which is
 ' the arm's ownership-transfer condition.

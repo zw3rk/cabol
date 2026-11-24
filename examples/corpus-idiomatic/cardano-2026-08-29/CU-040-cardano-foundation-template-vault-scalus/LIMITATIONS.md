@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - All four arms fail closed (REJECT): every arm's core legs (continuing-output inspection, output-datum decode, lovelace conservation, enum Status comparisons) are inexpressible under ABA-20, and partial acceptance would authorize unverified vault transitions.
-- Net acceptance relation: the artifact accepts no spends — strictly stronger than the source, which accepts its four action shapes.
+- Net acceptance relation: the artifact rejects every spend — strictly stronger than the source, which accepts its four action shapes.
 - Expressible legs (Owner/RecoveryKey IN Ctx.Signers; Finalize deadline Ctx.ValidityStart > FinalizationDeadline) are documented in owe-comments, not spelled — a spelled REQUIRE could not lead to ACCEPT and would not change the net relation (CU-022 Reveal-arm precedent).
 - InitiateWithdrawal's requestTime requires the validity-range upper bound (:136); only the lower-bound validity start is exposed, and substituting it would reintroduce the backdating attack the source rules out (:132-135).
 - requestTime + waitTime arithmetic (:137) has no spelling on the locked surface.

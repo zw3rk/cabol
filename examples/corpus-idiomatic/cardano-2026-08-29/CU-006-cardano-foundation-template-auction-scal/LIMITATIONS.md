@@ -21,7 +21,7 @@ deviation — never a silent simplification.
 - Seller payout legs (:318-340), including the scriptHash tag-datum requirement, inexpressible.
 - One-shot TxOutRef validator parameter not rendered: spend() binds it unused (:109-114); it is consumed only by the inexpressible mint arm (:392-396) — no datum relocation needed.
 - Script-credential requirement on the auction input (:119-130) carried only implicitly by the SPENDING purpose constraint.
-- Net acceptance relation: the artifact accepts no spends at all — strictly stronger than the source (artifact comments state this in place).
+- Net acceptance relation: the artifact rejects every spend — strictly stronger than the source (artifact comments state this in place).
 - USES DatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); named for the source case class Datum, deliberately distinct from sibling CU-005's AuctionDatumV1 (aiken shape, auction.ak:21-30).
 - CASE label renamed End→Settle: END collides with case-insensitive structural keywords (CU-005 precedent); semantic content unchanged.
 - CASE Start REJECT message lowercased from the source's fail string ('start action is only valid for minting', :159-160) — textual, not semantic.
