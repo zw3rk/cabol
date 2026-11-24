@@ -48,5 +48,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "single signer gate rendered exactly; fold-count >= 1 is membership, same predicate as SignedBy; datum carrier record vs bare key-hash (corresponding encodings); no source leg dropped"
+ "reason": "single signer gate rendered exactly; fold-count >= 1 is membership, same predicate as SignedBy; datum carrier record vs bare key-hash (corresponding encodings); no source leg dropped",
+ "superseded_by": "r30-batteries/CU-235.json (lane 88 r30 RECORDED-GAP refusal battery; this r27 FAITHFUL battery covered the artifact datum shape only)"
 }

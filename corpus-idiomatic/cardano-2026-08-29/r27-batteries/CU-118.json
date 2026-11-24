@@ -55,5 +55,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "PARTIAL subset: UpdateSubscription arm + dispatch only; UnlockPayment/PauseResumeSubscription arms fail-closed (nothing accepted there); datum ABI narrowed (payment_token/is_paused dropped, pause_start_time shifted); see unit header + LIMITATIONS.md pascard section",
- "reason": "UpdateSubscription arm exact; fail-closed narrowings disclosed; no fail-open arm"
+ "reason": "UpdateSubscription arm exact; fail-closed narrowings disclosed; no fail-open arm",
+ "superseded_by": "r30-batteries/CU-118.json (lane 88 r30 RECORDED-GAP refusal battery; this r27 PARTIAL battery covered the artifact datum shape only)"
 }

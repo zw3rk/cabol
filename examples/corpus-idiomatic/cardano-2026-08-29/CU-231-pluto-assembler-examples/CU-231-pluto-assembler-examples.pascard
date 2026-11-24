@@ -12,6 +12,23 @@
    lane: w6-cu-231-pascard
    reviewer: queued
 
+   RECORDED GAP (lane 88 r30; the r27 FAITHFUL below is superseded):
+   the unit refuses at check time with a located diagnostic and ships
+   no artifact. The source locks the bare key-hash Data as the datum
+   (Offchain.hs:47 toBuiltinData pkh) and its on-chain body compares
+   that Data against the signatory entries (validator.pluto:50-62).
+   The surface's datum cast decodes a Constr-0 record only and has no
+   bare key-hash spelling — a scalar `as PaymentKeyHash` bind refuses
+   with [PASC-EP-E005] (lane 88 r30 probe) — so the retired r27
+   artifact decoded a one-field Constr-0 record the source never
+   produces: it rejected every source-shaped transaction (bare `B`
+   datum) and accepted Constr-0 datums the source rejects (lane 88
+   r30 wire probes, r30-batteries/cu231_235_bare.r30.log, default and
+   -O1). The honest DatumIsBareKeyHash guard below names the missing
+   wire-shape capability and trips the located unknown-predicate
+   refusal. The current unit ships no artifact, so the net relation is
+   liveness-only; review sets the posture (PAS-19).
+
    Pluto assembler sample validator (the gift-style beneficiary
    signature gate) under the locked PasCard surface, shell 3 of
    style-guide PAS-17 (FC07-exact era+purpose preamble, single-line
@@ -71,11 +88,13 @@
    Haskell.hs:24, and the UnListData/atProduct plumbing; artifact:
    the typed boundary cast).
 
-   Net acceptance relation vs the source (PAS-19): neither weaker
-   nor stronger - each accepts a spend iff the transaction is signed
-   by the datum-carried beneficiary key, with an ignored redeemer and
-   no other constraint; given the corresponding datum encoding the
-   accept sets are identical.
+   Net acceptance relation of the retired r27 artifact against the
+   source (retired form; superseded by the RECORDED GAP paragraph
+   above): on its Constr-0 record encoding it matched the signatory
+   gate, but that encoding is not the source wire shape — the retired
+   form rejected every source-shaped (bare key-hash) datum and accepted
+   Constr-0 datums the source rejects, so the "neither weaker nor
+   stronger" claim below is withdrawn and no artifact ships now.
     lane l88 (2026-11-13): ported from the retired route-register shape
     (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
@@ -103,6 +122,7 @@ begin
   D :=
     SpendScript.Datum as BeneficiaryDatum;
 
+  require(DatumIsBareKeyHash(D.beneficiary));
   require(SignedBy(ctx.TxInfo, D.beneficiary));
   accept
 end.

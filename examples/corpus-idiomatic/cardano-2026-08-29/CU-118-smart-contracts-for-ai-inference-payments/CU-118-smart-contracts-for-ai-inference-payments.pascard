@@ -12,6 +12,23 @@
    lane: w7-cu-0118-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
+   RECORDED GAP (lane 88 r30; the r27 PARTIAL below is superseded):
+   the unit refuses at check time with a located diagnostic and ships
+   no artifact. The source SubscriptionDatum has 8 fields
+   (contract.py:44-52): two key hashes, two FinitePOSIXTime
+   `Constr 1 [I t]` times, an Integer interval, an Integer amount, a
+   Token `Constr 0 [B policy, B name]`, and a Bool. The surface
+   decodes exact-arity Constr-0 records of PaymentKeyHash/Integer
+   fields only — no Time-wrapper, Token, or Bool field form — so the
+   retired 6-field record rejected every source-shaped 8-field datum
+   at the binding and accepted 6-field datums the source never
+   produces (lane 88 r30 wire probes,
+   r30-batteries/cu118_sourcedatum.r30.log, default and -O1). The
+   honest DatumHasEightFields guard below names the missing wire-shape
+   capability and trips the located unknown-predicate refusal. The
+   current unit ships no artifact, so the net relation is
+   liveness-only; review sets the posture (PAS-19).
+
    UnboundedMarket Smart-Contracts-for-AI subscription validator
    (onchain/contract.py) under the locked PasCard surface, spending
    purpose, shell 2 of style-guide PAS-17 (params before purpose, no era
@@ -37,26 +54,22 @@
    the pause/resume fork (contract.py:133-166, an if/else this surface
    cannot spell, PAS-15(5)) carry no operands into the policy.
 
-   Datum ABI: the six declarable fields keep the source names and order;
-   next_payment_date and pause_start_time keep the source POSIX-time
-   integers in Integer fields (no PosixTime type, PAS-15(10); the CU-112
-   precedent, no unit conversion). Two fields have no carrier and are
-   dropped, recorded not silenced: payment_token: Token (source position
-   6; no PolicyId/AssetName form, PAS-15(10)/(12), the CU-062 no-carrier
-   wording) and is_paused: Bool (source position 7; no Bool field type,
-   evidenced field types are PaymentKeyHash and Integer only,
-   PAS-15(10)). A source datum missing or malformed in the six declared
-   fields rejects at the binding (the resolve_datum_unsafe reading of
-   CU-112), and dropping the two middle fields shifts the positional
-   reading of the trailing pause_start_time (source position 8, artifact
-   position 6) - recorded consequence, not a silence.
+   Datum ABI (retired form; superseded by the RECORDED GAP paragraph
+   above): the retired 6-field record kept six source names in order,
+   but two claims below were false and are withdrawn. First, the
+   source times are FinitePOSIXTime `Constr 1 [I t]`, not Integers —
+   the "keeps the source POSIX-time integers" sentence was wrong.
+   Second, the surface decode is exact-arity: an 8-field source datum
+   rejects at the binding, so dropping the Token and Bool fields did
+   not "shift the positional reading" of pause_start_time — the
+   "shifted positional reading" sentence was wrong. The retired form
+   accepted only 6-field datums the source never produces.
 
-   UpdateSubscription (contract.py:68-73) is fully expressible and
-   faithful: the source policy is exactly the subscription-owner
-   signature - the owner may increase the payment, cancel, add funds or
-   otherwise restructure or consume the subscription UTxO at will, and
-   the source adds no other check - rendered
-   SignedBy(Datum.owner_pubkeyhash).
+   UpdateSubscription (contract.py:68-73) on the retired 6-field
+   encoding (retired form; superseded): the owner-signature check
+   rendered SignedBy(Datum.owner_pubkeyhash), but the arm was
+   unreachable on source-shaped datums — the "fully expressible and
+   faithful" claim is withdrawn; no artifact ships now.
 
    UnlockPayment (contract.py:75-116) and PauseResumeSubscription
    (contract.py:118-175) each keep exactly one expressible leg - the
@@ -97,13 +110,12 @@
    call sites, and the source docstrings and the single-script-input
    remark (contract.py:127-128) are commentary, not policy.
 
-   Net acceptance relation against the source, on the artifact's
-   redeemer ABI: strictly stronger. UpdateSubscription accepts exactly
-   the source relation (owner signature, nothing else); the two
-   fail-closed branches accept nothing, and source-rejected transactions
-   are rejected here too, so no class is loosened. The disclosed cost is
-   the model owner's installment-withdrawal and pause/resume liveness on
-   this artifact.
+   Net acceptance relation of the retired r27 artifact against the
+   source (retired form; superseded by the RECORDED GAP paragraph
+   above): "strictly stronger" is withdrawn — the retired form
+   rejected every source-shaped transaction (8-field datum binding
+   failure) and accepted 6-field datums the source never produces. No
+   artifact ships now; the net relation is liveness-only.
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
@@ -143,6 +155,7 @@ begin
       require(SignedBy(ctx.TxInfo, nobody));
       accept;
     constr 1:
+      require(DatumHasEightFields(D.owner_pubkeyhash));
       require(SignedBy(ctx.TxInfo, D.owner_pubkeyhash));
       accept;
     constr 2:

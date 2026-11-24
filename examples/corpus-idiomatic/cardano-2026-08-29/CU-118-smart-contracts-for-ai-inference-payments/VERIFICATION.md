@@ -26,7 +26,8 @@
   values verified against units.jsonl (coverage controller_fix).
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-118: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-118.json verifies 7/7 rows at default and -O1 (2 accepts + 5 rejects). Disclosure: PARTIAL subset: UpdateSubscription arm + dispatch only; UnlockPayment/PauseResumeSubscription arms fail-closed (nothing accepted there); datum ABI narrowed (payment_token/is_paused dropped, pause_start_time shifted); see unit header + LIMITATIONS.md pascard section
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): superseded — r27 battery CU-118.json verified 7/7 rows at default and -O1 on the ARTIFACT's 6-field datum shape, not the source's 8-field wire shape with Time/Token/Bool fields; the PARTIAL classification is withdrawn.
+- lane l88 r30 (RECORDED GAP): r30 refusal battery corpus-idiomatic/cardano-2026-08-29/r30-batteries/CU-118.json — `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown predicate 'DatumHasEightFields' and no artifact is written (CLAIM-VERIFIED RECORDED-GAP). Retired-form gap proof: r30 wire probes corpus-idiomatic/cardano-2026-08-29/r30-batteries/cu118_sourcedatum.r30.log (source-shaped 8-field UpdateSubscription rejects on the retired form at both levels), run against the original fetched at the pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md).
 
 ## adabasic
 

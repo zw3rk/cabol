@@ -1,0 +1,15 @@
+lane 88 r30 CU-118 source-datum gap proof (B2): retired r29 artifact vs source
+retired artifact: HEAD 6-field record form (UpdateSubscription arm SignedBy owner)
+source: unboundedmarket/Smart-Contracts-for-AI@85fd9d2bf263 (contract.py:44-52 8-field SubscriptionDatum, :68-73 UpdateSubscription)
+oracle sha256: b11f066a (r30/fetch/ORIGINALS.md, fetched == SOURCE.md)
+datums: 8-field Constr 0 [B own, B mo, Constr 1 [I t], I, I, Constr 0 [B, B], Constr 0 [], Constr 1 [I t]] (SOURCE SHAPE)
+  vs 6-field Constr 0 [B own, B mo, I, I, I, I] (ARTIFACT SHAPE); redeemer UpdateSubscription Constr 1 []
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+probe script: T/l88-pascard/r30/work/cu118_sourcedatum_r30.py (adapts review r29 cu118_sourcedatum.py)
+
+row | source | retired-default | retired-O1 | verdict
+8-field datum, owner signs, UpdateSubscription | accept | reject | reject | GAP (wrong-reject)
+6-field datum, owner signs | reject | accept | accept | GAP (wrong-accept)
+8-field datum, stranger signs | reject | reject | reject | AGREE
+
+RESULT: GAP-PROVEN (retired form rejects the source-shaped UpdateSubscription and accepts datums the source rejects, both levels)

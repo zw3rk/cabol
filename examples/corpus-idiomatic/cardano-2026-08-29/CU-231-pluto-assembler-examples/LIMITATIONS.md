@@ -19,9 +19,10 @@ Lane uncertainties for the reviewer: Parse not run (lane interlock): locked-surf
 
 ## pascard
 
+- RECORDED GAP (lane 88 r30, supersedes the r27 FAITHFUL below): the source locks the bare key-hash Data (toBuiltinData, Offchain.hs:47); the surface's datum cast decodes Constr 0 only and a scalar `as PaymentKeyHash` bind refuses ([PASC-EP-E005], r30 probe), so the retired one-field-record artifact rejected every source-shaped transaction and accepted Constr-0 datums the source rejects (r30 wire probes, r30-batteries/cu231_235_bare.r30.log). The honest DatumIsBareKeyHash guard trips the located [PASC-EP-E008] refusal; no artifact ships. Net relation liveness-only. Battery refs: r30 refusal battery CU-231.json (CLAIM-VERIFIED RECORDED-GAP) with the retired r27 battery superseded.
 - No trace form on this surface (PAS-07): the source's five trace labels (Head :14, Tail :15, hasElem: empty :31, hasElem: eq :33, beneficiary's sig missing :58) are dropped; a failed require aborts silently.
 - No reject statement (PAS-15(4)): the source's Error () fail path (:60) renders as the failed-require abort — same fail-closed direction, not a silence.
-- Datum ABI deviation: source locks bare PubKeyHash Data (toBuiltinData, Offchain.hs:47); artifact uses the campaign stand-in one-field record encoding — not a wire-identical datum.
+- Datum ABI deviation (retired form; superseded by the RECORDED GAP bullet above): the source locks bare PubKeyHash Data (toBuiltinData, Offchain.hs:47) while the retired artifact decoded the campaign stand-in one-field record encoding — the "corresponding encodings" note was wrong about the consequence (it rejected every source-shaped transaction), and no artifact ships now.
 - Signatory position: source reads V1-TxInfo field 7 (:55, its era's layout per GUIDE.md:910); the V3 target layout carries signatories at field 8 (Phase 8 FC01 profile) — the era-correct decode lives inside SignedBy.
 - Dead source let-bindings (compose :3, traceIfTrue :7, cons :12, nil :13, fst :39, snd :40) are library machinery never referenced by the validator body (grep-verified) — untranslated.
 - Off-chain driver (give/grab endpoints, tx build/submit/await, Offchain.hs:42-72) and the Haskell twin wrapper are client-side machinery — untranslated (no I/O, PAS-15(14)).
