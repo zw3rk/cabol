@@ -18,6 +18,17 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1. Numeric WHEN spell: EVALUATE REDEEMER WHEN 0 / WHEN 1 composes documented EVALUATE/WHEN (CBL-14; FC06:45 string form) with a USAGE INTEGER subject (LOCK:37 TX-INDEX usage) — unexercised by LOCK, FC00-FC07 and every sibling corpus artifact (those use EVALUATE MATCHING for Constr-union redeemers; an int is not a Constr). The lane may not run the parser (ask forbids it), so the reviewer should confirm the WHEN literal slot accepts numeric literals. 2. REJECT literals ("SALE PAYMENT CHECK NOT EXPRESSIBLE", "INVALID REDEEMER", "SPENDING DATUM IS REQUIRED") are lane-chosen; source texts are assert "Invalid redeemer", a message-less signature assert, and the own_datum_unsafe raise. 3. Whole-artifact parse conformance not verified in-lane (forbidden); controller verifies.
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the exact-value conjunct (equals_data, nft_marketplace_validator.py:20) loosens to a floor and the lot-continuation conjunct (inline datum data-equal to the spent out-ref, :17-18,22-24) is dropped -- an overpaid Buy and an unlinkable Buy the source rejects are accepted; the unit refuses instead of shipping the divergent corpus form.
+- exact-equality payment inexpressible -- no exact-equality payment predicate evidenced (PAS-12).
+- lot-continuation conjunct inexpressible -- no output enumeration (PAS-15(6)), no output-datum inspection with inline-vs-hash discrimination, no TxOutRef data equality (PAS-15(8) family).
+- price is a multi-asset Value in the source, Integer lovelace reading here -- native-token prices reject at the datum binding (disclosed narrowing, CU-097/CU-105 precedent).
+- redeemer ABI deviation: source redeemer is a data Integer (0/1); the corpus enum binds Constr 0/1 -- a source-ABI Integer redeemer does not decode into the declared enum.
+- Address retyped PaymentKeyHash (CU-105/CU-094 precedent); purpose assert held structurally.
+- Honest guard: require(BuyPaymentExactAndLinked(ctx.TxInfo, D.address, D.price)) in the Buy arm spells the source's has_valid_payment check (:14-26); no key is fabricated.
+- faithful Cancel arm (SignedBy cancel_key, :43-45) kept byte-identical -- the refusal trips only on the Buy arm gate.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - Exact-value payment conjunct (equals_data(output.value, price), :20) loosens to the ValuePaidToAtLeast floor — no exact-equality payment predicate is evidenced (PAS-12); fail-open on this conjunct (over/extra-token payment now satisfies Buy).
 - Lot-continuation conjunct dropped fail-open: paying output must carry an inline datum (SomeOutputDatum, :22-24) data-equal to the spent input's own TxOutRef (:17-18,:23-24) — needs output enumeration (PAS-15(6)) and output-datum inspection with inline-vs-hash discrimination plus TxOutRef data equality (PAS-15(8) family); this conjunct is what consumes a lot exactly once.

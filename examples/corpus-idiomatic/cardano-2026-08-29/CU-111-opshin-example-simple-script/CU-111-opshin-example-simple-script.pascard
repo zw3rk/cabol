@@ -60,11 +60,24 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-111-opshin-example-simple-script
     (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus form statically instantiates the
+    source's script-tree parameter as a RequireSignature leaf over the
+    56-zero placeholder key, fail-closed -- it rejects every transaction
+    the source accepts under any real tree instantiation (RequireSignature
+    with a real key signed, RequireAfter with time passed;
+    simple_script.py:54-108,113-116) -- and the tree parameter itself has no
+    surface form, so the unit refuses instead of shipping the vacuous
+    instance: the body is byte-identical and the honest declaration
+    `script: SimpleScript` names the source's script parameter on the shared
+    params line; the unknown type trips the located [PASC-EP-E005]
+    diagnostic (80:45). `pascard parse` stays exit 0; `pascard check` and
+    `pascard compile` (default and -O1) exit 1 and no artifact is written.
+    Batteries: CU-111.prefail (fail-closed proof) and CU-111 (refusal).
 *)
 program OpshinExampleSimpleScript;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; script: SimpleScript;
 
 const
   vkeyhash: PaymentKeyHash =

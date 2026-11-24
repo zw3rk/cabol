@@ -17,6 +17,15 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parse/compile not run (lane interlock; controller verifies). Spelling precedents verified in-repo: qualified-OF integer IF (CU-012:299, CU-210:227), ANY ASSET census (CU-201:115-117), typed TxOutRef children (LOCK:33-37). Posture judgment: followed same-wave CU-020's CBL-28(a) treatment of the identical three gap classes (its banner cites the same project_input_ref finding) instead of a CBL-28(b) fail-closed tail; a senior reviewer may prefer fail-closed since accepting without the three legs authorizes unverified minting - the weaker net relation is disclosed either way. The idx<256 guard runs before the census; the source evaluates it during derivation - both orders reject, only the diagnostic differs. Other-language files in the unit dir are sibling lanes' artifacts; untouched.
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open singleton guard: the corpus body keeps only MintsExactlyOne and drops the minted-name == derive(initial_spend) pin plus the spent-ref check (nft_minting_policy.py:17-29) -- a wrong-named or unanchored +1 mint the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
+- initial_spend: TxOutRef redeemer operand (:17) has no surface form (PAS-13 predicate-only redeemer; no TxOutRef nominal type PAS-15(10)); the redeemer IS the source's spent-ref value, so the honest gate consumes it with no placeholder invented.
+- derive_nft_name ref.id ++ bytes([ref.idx]) with idx < 256 (:5-7) inexpressible -- no function declarations (PAS-15(7)), no byte concatenation or arithmetic (PAS-15(11)).
+- minted-name == derived-name equality (:24-26) dropped -- no computed-byte-string comparison form.
+- no datum exists on a minting endpoint to relocate the redeemer parameter to (PAS-21(3)); nothing fabricated.
+- Honest guard: require(MintedNameMatchesSpentRef(ctx.TxInfo, ctx.Redeemer)) after MintsExactlyOne spells the source's name-derivation-plus-spent check (:17-29).
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - Redeemer operand initial_spend: TxOutRef (nft_minting_policy.py:17) has no surface form (PAS-13 predicate-only redeemer; PAS-15(10) no TxOutRef nominal type); unconsumed - acceptance identical for every redeemer value.
 - No datum exists on a minting endpoint to relocate the redeemer parameter to (PAS-21(3)); nothing fabricated.

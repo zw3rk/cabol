@@ -22,6 +22,17 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Lane law: no parser/build run (controller verifies). Static checks executed this ask: shasum -a 256 on the source matched the pin exactly; header tokens exact and ordered; zero tabs; divisions in order; IF/END-IF 19/19, EVALUATE 1/1; 18 REJECT literals all distinct; all 24 CALL names present in the dispatch table read at src/cps/transform.ml:3610-3643; the two >72-col lines (sha256 pin, reviewer token) byte-match accepted precedents (CU-104:6, CU-088:12). Spellings verified against compiler sources + grammar but not present verbatim in an accepted artifact, so a reviewer may want a parse confirmation: qualified LINKAGE operands inside CALL USING/COMPUTE/MOVE (lift_operand_to_data handles OpQualified, transform_expr.ml:1781-1821; parser.mly generic operand rule), and MOVE 0 TO. Runtime arithmetic-width behavior beyond the 18-digit ceiling is unverified by construction.
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open bare accepts: the corpus body accepts on all three arms with no checks -- every source-rejected pool operation passes (own-output, datum-equality, math and mint-tally legs, pool_validator.py:98-128); the unit refuses instead of shipping the divergent corpus form.
+- find_own_output pool-NFT scan (:51-56) and quantity_of_asset reads (:18-27,76-80) inexpressible -- no output enumeration or Value algebra (PAS-15(6)/(12)).
+- continuing-datum reconstruction and field-equality tally (:82-106) inexpressible -- no output-datum read, no record equality (PAS-15(8)).
+- per-arm math (minted-tally equalities :108-117, check_swap fee pricing :39-49,119-128) inexpressible -- fractions and arithmetic (PAS-15(11)).
+- no-output-script / reference-script legs (:99-100) inexpressible -- no reference-script inspection.
+- redeemer ABI deviation: source redeemer is a data Integer (0/1/2); the corpus enum binds Constr 0/1/2 -- a source-ABI Integer redeemer does not decode into the declared enum.
+- Honest guard: require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer)) in all three arms spells the source's continuing-output plus datum-preservation core (:71,82-96); the redeemer stands in as a shape placeholder and no key is fabricated (PAS-21(3)).
+- check reports the first arm gate (127:15); all three arms trip the same way.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - Own-input pool-NFT quantity == 1 (:98) dropped: no own-input Value access or quantity lookup (PAS-15(12),(11)) - fail-open
 - find_own_output output scan (:51-56,:73) dropped: loops/functions/partial lookups (PAS-15(6)/(7)/(8)) - fail-open

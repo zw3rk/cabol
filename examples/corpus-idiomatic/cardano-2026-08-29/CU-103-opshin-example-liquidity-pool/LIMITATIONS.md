@@ -24,6 +24,18 @@ Lane uncertainties for the reviewer: (1) LP-POLICY/LP-NAME are level-06 LINKAGE 
 
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. vacuous fail-closed: the corpus form rejects every pool operation the source accepts (SignedBy of the 56-zero key in all four arms) while every policy leg of all four branches is below the surface; the unit refuses instead of shipping the divergent corpus form.
+- license gate check_valid_license_present (:333-345) inexpressible -- no input-by-index, byte-slice, big-endian decode, or upper-bound validity predicate (PAS-10).
+- x-y-k liquidity math with LP mint/burn quantities (check_change_liquidity, :348-437) inexpressible -- fractions and arithmetic (PAS-15(11)).
+- fee-charged constant-product swap pricing (check_swap, :440-511) inexpressible -- fractions plus multi-asset Value algebra (PAS-15(11)/(12)).
+- mint checks and Value algebra helpers inexpressible (PAS-11/12 bars invented accessors; MintsExactlyOne/AuthoritySpent deliberately not reused -- they would fabricate conditions the source never states).
+- upgrade tally, continuing-datum reconstruction and Option dispatch (:527-592) inexpressible (PAS-15(3)/(8)); PoolState datum not declared (nested Token/Fraction/Option/TxOutRef fields non-declarable).
+- redeemer wire shift (source CONSTR_IDs 1-4, surface binds 0-3) -- every mismatched landing already fail-closed; source PoolUpgrade(4) matches no branch.
+- Honest guard: one honest gate per arm spelling that arm's inexpressible core leg -- require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer)) for SwapAsset (check_swap :440-511), require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer)) for Add/RemoveLiquidity (check_change_liquidity :348-437), require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer)) for PoolUpgrade (check_upgrade :527-592); the redeemer stands in as a shape placeholder and no key is fabricated (PAS-21(3)).
+- check reports the first arm gate (174:15); all four arms trip the same way.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - License gate dropped: expiry derives from license token-name bytes 16:32 decoded big-endian out of an index-addressed input with a strict-before validity demand (liquidity_pool.py:326-345) - no input-by-index, byte-slice, big-endian, or upper-bound validity form on this surface (PAS-10, PAS-15(6)/(10)/(11)); affects the three license-gated branches, not the upgrade branch
 - x-y-k add/remove liquidity math with LP mint/burn quantities inexpressible: needs fractions and arithmetic (check_change_liquidity, :348-437; PAS-15(11) - only >= evidenced)

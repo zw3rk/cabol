@@ -63,6 +63,17 @@ Lane uncertainties for the reviewer: vodka 0.1.0-beta helper internals (get_all_
 Lane uncertainties for the reviewer: vodka_* helpers are outside the corpus snapshot; semantics read from call sites (same disclosure as sibling CU-094). Exact get_all_value_from/from_asset_list multiset semantics assumed from call-site shape only. The unit's CABOL sibling records posture 'strictly stronger' (that surface has redeemer dispatch; Swap fails closed, CBL-28); karda's locked surface has no redeemer dispatch (KRD-15(4)), so its initiator-signature guard applies to every spend and the net relation is 'neither weaker nor stronger' -- a per-language capability difference, flagged for controller reconciliation (KRD-18). Syntax route NOT run: the ask forbids builds/parsers/compilers, and the style guide's verification note records the base-commit route rejects the locked surface anyway -- A6 accepted-pending-route applies (verified checks this session: source sha256, header token order, ASCII/tab purity).
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Swap arm: the corpus Swap reads to_receive as a lovelace-only Integer floor and drops the one-script-input and token-unlocked conditions (swap.ak:41-54) -- a token-unpaid double-satisfaction Swap the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
+- exactly-one-script-input condition (:41-46) inexpressible -- no input enumeration or counting (PAS-15(6)).
+- token-unlocked condition get_all_value_from(inputs_from_script) >= to_provide (:51-53) inexpressible -- no own-input value lookup (PAS-15(8) FindOutput family); to_provide stays declared but unconsumed.
+- MValue (Pairs<PolicyId, Pairs<AssetName, Int>>) reduced to Integer lovelace-only fields -- no list/pair/map types (PAS-15(9)) or Value ops (PAS-15(12)); multi-asset quantities unexpressible.
+- initiator Address retyped PaymentKeyHash (CU-029/CU-094 precedent).
+- Aiken mocktail/vodka test blocks (:68-184) off-surface, nothing translated.
+- Honest guard: require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide, D.to_receive)) in the Swap arm spells the source's single-input plus token-unlocked check (:41-54); no key is fabricated.
+- faithful Cancel arm (SignedBy initiator, :56-59) kept byte-identical -- the refusal trips only on the Swap arm gate.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - MValue (Pairs<PolicyId, Pairs<AssetName, Int>>) reduced to Integer lovelace-only fields: no list/pair/map field types (PAS-15(9)) or Value ops (PAS-15(12)); multi-asset quantities unexpressible.
 - Swap leg is_only_one_input_from_script (swap.ak:41-46) dropped: input enumeration and counting have no surface form — the double-satisfaction guard is unenforceable.

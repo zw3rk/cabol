@@ -56,6 +56,16 @@ Lane uncertainties for the reviewer: Datum module named marketplace_datum_v1 / c
 Lane uncertainties for the reviewer: vodka_* helper bodies (address_pub_key, key_signed, inputs_at, get_all_value_to, value_geq, from_lovelace, lovelace_of) are outside the corpus snapshot; semantics inferred from names and call sites — W2-selection.md:76 flags this as gap-recorded at work-order time. Aiken fee rounding (price*bp/10000 integer division) is moot since the fee leg is dropped. No CU-094 sibling artifacts exist in any other language yet (find over examples/corpus-idiomatic returned none), so cross-language reconciliation of the seller narrowing and parameter relocation is pending (KRD-18). Syntax check not run — the ask forbids parsers/builds; per the style guide's Verification note the base-commit route rejects the locked surface, so the artifact stands accepted-pending-route (A6) for the controller's wave gate.
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the corpus Buy drops the one-script-input condition, the proceeds step-up over the spent input's Lovelace, and the owner fee leg (marketplace.ak:35-50) -- a fee-less double-spend Buy the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
+- exactly-one-script-input condition (inputs_at == [_], :35-39) inexpressible -- no input enumeration or counting (PAS-15(6)).
+- proceeds step-up over the spent script input's Lovelace (:41-45) inexpressible -- no own-input value access (PAS-15(8) FindOutput family).
+- owner fee leg (value to owner >= price * fee_bp / 10000, :46-50) inexpressible -- needs integer * and / (PAS-15(11)) plus the owner parameter, which has no script-parameter form (CU-029 precedent); no fee literal fabricated.
+- datum policy/tokenName ByteArray fields dropped -- the source validator never reads them (no behavioral impact); seller/owner Address retyped PaymentKeyHash (Close already restricted to pubkey sellers via address_pub_key).
+- Honest guard: require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price)) in the Buy arm spells the source's full Buy proceeds-plus-fee check (:35-50); no key is fabricated.
+- faithful Close arm (SignedBy seller for key_signed, :53-56) kept byte-identical -- the refusal trips only on the Buy arm gate.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - Buy proceeds floor weakened to Datum.price: no own-input value access on this surface (find_input own-input lookup, PAS-15(8) FindOutput family; Lovelace extraction); source demands price + spent-input Lovelace.
 - Buy exactly-one-script-input condition (inputs_at(tx.inputs, own_address) == [_], marketplace.ak:35-39) dropped: no input enumeration or counting (PAS-15(6)).

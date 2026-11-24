@@ -18,6 +18,15 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: No parse/build was run (lane law: controller verifies; the ask forbids running compilers). Conformance is argued from reviewed precedents: byte-locked LOCK, Phase 8 FC01 fixture, style guide incl. v1.1, CU-084 (r2-accepted), CU-095/CU-201 (same wave). The PERFORM VARYING map line reaches col 74, byte-shape identical to the accepted CU-084:98; if the route enforces col 72, both need the same fix. A nested PERFORM VARYING over a loop-bound MAP-OF-declared WORKING-STORAGE item might make the minted-name enumeration expressible (src/cps/transform_perform.ml requires a MAP-OF-declared name); no reviewed artifact uses that form, so I did not build the spine on it — flagged for the reviewer. CU-084's 'serializers emit no empty token maps' claim is reused for the presence gate's corner behavior.
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open bare accept: the corpus body accepts every source-rejected unbacked LP mint (the per-name spends_pool_nft loop, lp_minting_policy.py:30-31) -- the corpus LIMITATIONS' recorded PAS-19(c) posture is superseded by the r27 fail-open bar; the unit refuses instead of shipping the divergent corpus form.
+- minted-name iteration, mint-field lookup tx.mint[own_symbol], per-input value-membership scan, and quantity == 1 have no surface form (PAS-15(6)/(11)/(12)); invented mint accessors barred (PAS-11).
+- evidenced guards deliberately not reused: MintsExactlyOne would fabricate a one-shot quantity condition the source never states; AuthoritySpent would pin a reference the source never pins.
+- pool_nft_cs parameter has no surface form (no datum channel under minting, no PolicyId const); unconsumed, nothing fabricated.
+- purpose leg held structurally by the declared minting purpose (the 'Invalid purpose' assert has no reject channel).
+- Honest guard: require(EachMintedLpSpendsPoolNft(ctx.TxInfo)) spells the source's per-name pool-NFT backing check (:11-17,30-31); no key is fabricated (PAS-21(3)).
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - Mint-backing core inexpressible: minted-name iteration (PAS-15(6)), mint-field lookup tx.mint[own_symbol] (PAS-15(12); PAS-11 forbids invented mint accessors/OwnPolicyId), per-input value-membership scan with early return (PAS-15(7)/(8)/(6)), and quantity == 1 (PAS-15(11)) have no surface form; the body is a bare accept.
 - Documented fail-open (PAS-19(c), CU-084 precedent): net acceptance relation vs the source is weaker - every source-accepted minting tx passes and non-minting never reaches the program (structural match of the isinstance/assert-False leg), but source-rejected unbacked LP mints also pass.

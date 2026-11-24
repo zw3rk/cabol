@@ -43,6 +43,8 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-097: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-097.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: lovelace-only floor and double-swap accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (107:15), no artifact. R27 battery CU-097.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## R1 K4 provenance
 
 - 2026-10-07 (lane K4, residual-closure R1): no artifact change — correct posture. The Cancel guard's datum key `initiator` is outside the installed SwapDatumV1 declared set (the mined CU-056 12-field shape; the mesh shape is recorded only as an alternate with no field list pinned); no declared field can carry the signer-key slot, so the row is recorded-gap: KRD-06's located refusal stands, LIMITATIONS.md karda section sharpened with the blocking form and the unblocking controller decision.

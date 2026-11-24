@@ -42,6 +42,7 @@
 - diagnostic: name: OpshinExampleMicropayments | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-106: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-106.json on the pinned original (micropayments.py:85-107): 6/6 subset rows match at default and -O1 (2 accepts + 4 rejects; both-signed TearDown path exact). Disclosed differences, outside the battery: unilateral single-signer teardown and whole Micropayments leg fail-closed (header + LIMITATIONS.md).
 
 ## R1 C1 provenance
 

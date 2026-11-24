@@ -58,6 +58,20 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-104-opshin-example-lp-minting-policy
     (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus body is a bare accept, fail-open --
+    every source-rejected unbacked LP mint passes (lp_minting_policy.py:30-31
+    loop over minted names demanding spends_pool_nft; documented fail-open
+    in the corpus LIMITATIONS is superseded by the r27 fail-open bar), so
+    the unit refuses instead of shipping the guardless accept: the body keeps
+    the purpose cast and appends the honest gate
+    require(EachMintedLpSpendsPoolNft(ctx.TxInfo)) spelling the source's
+    per-name pool-NFT backing check; no key is fabricated (PAS-21(3)) and no
+    evidenced guard is reused (MintsExactlyOne/AuthoritySpent would fabricate
+    conditions the source never states). `pascard parse` stays exit 0;
+    `pascard check` and `pascard compile` (default and -O1) refuse with the
+    located [PASC-EP-E008] unknown-predicate diagnostic (88:11) and no
+    artifact is written. Batteries: CU-104.prefail (fail-open proof) and
+    CU-104 (refusal).
 *)
 program OpshinExampleLpMintingPolicy;
 uses PlutusV3;
@@ -71,5 +85,6 @@ begin
   MintScript :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
 
+  require(EachMintedLpSpendsPoolNft(ctx.TxInfo));
   accept
 end.

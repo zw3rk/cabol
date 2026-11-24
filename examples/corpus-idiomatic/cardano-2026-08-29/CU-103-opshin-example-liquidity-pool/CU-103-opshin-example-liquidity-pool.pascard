@@ -134,6 +134,24 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed
+    (SignedBy of the 56-zero key in all four arms rejects every pool
+    operation the source accepts) while every policy leg of all four
+    branches is below the surface (license gate, x-y-k math, fee pricing,
+    upgrade tally), so the unit refuses instead of shipping the vacuous
+    case: all four arms keep their corpus legs byte-identical and append an
+    honest gate per arm spelling that arm's inexpressible core leg --
+    require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer)) for SwapAsset
+    (check_swap, liquidity_pool.py:440-511),
+    require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer)) for
+    Add/RemoveLiquidity (check_change_liquidity, :348-437), and
+    require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer)) for PoolUpgrade
+    (check_upgrade, :527-592); the redeemer stands in as a shape placeholder
+    and no key is fabricated (PAS-21(3)). `pascard parse` stays exit 0;
+    `pascard check` and `pascard compile` (default and -O1) refuse with the
+    located [PASC-EP-E008] unknown-predicate diagnostic (174:15, first of
+    the four arm gates) and no artifact is written. Batteries:
+    CU-103.prefail (fail-closed proof) and CU-103 (refusal).
 *)
 program OpshinExampleLiquidityPool;
 uses PlutusV3;
@@ -153,15 +171,19 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, nobody));
+      require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, nobody));
+      require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 2:
       require(SignedBy(ctx.TxInfo, nobody));
+      require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 3:
       require(SignedBy(ctx.TxInfo, nobody));
+      require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer));
       accept;
   end;
 end.

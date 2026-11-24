@@ -56,6 +56,15 @@ Lane uncertainties for the reviewer: Provenance verified this session: `shasum -
 Lane uncertainties for the reviewer: ListingDatumV1 is described in the header and imported by name, resolved 'from the installed module set like the fixture's VestingDatumV1' per the adjudicated convention; whether the product datum library carries that module, and the exact spellings its record owns for the bare-integer (price) and address-union (vendor) fields, are decided at module-authoring time outside this lane. opshin's check_integrity residue beyond a nominal tag/arity/field-type decode is approximated, not proven equivalent. Soundness of the redeemer-blind render rests on the source arms sharing no contradicting fence and the Unlist path admitting every owner-signed single-UTxO spend — argued from the read source, not machine-checked (no semantic-equivalence claims made). W2 siblings cited (CU-006/CU-011/CU-018) are in-flight and unreviewed; conventions were cross-checked against accepted W1 artifacts (CU-021/CU-111/CU-112/CU-001) and the style guide.
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the corpus Buy drops the check_single_utxo_spent guard (marketplace.py:41-47,68), applied unconditionally before dispatch -- a double-satisfaction Buy the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
+- exactly-one-contract-UTxO condition inexpressible -- no input enumeration, counting, or own-address resolution (PAS-15(6)); identical gap recorded in CU-094.
+- check_paid maps to the pinned ValuePaidToAtLeast predicate on the lovelace bucket; vendor Address narrowed to PaymentKeyHash (CU-094 precedent).
+- check_integrity absorbed into the typed record/enum bindings; assert message strings dropped (no reject channel).
+- Honest guard: require(SingleContractUtxoSpent(ctx.TxInfo)) in the Buy arm spells the source's exactly-one-contract-UTxO check (:41-47); no key is fabricated.
+- both Unlist-arm and Buy-arm kept requires are conjuncts of the source's own branch conditions -- nothing the source accepts is rejected on the kept legs; the Unlist arm (SignedBy owner, :50-53) is untouched.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - check_single_utxo_spent — exactly one spent input at the script's own address, applied unconditionally before dispatch (marketplace.py:41-47,68) — is inexpressible: input enumeration, counting, and own-address resolution (resolve_spent_utxo :65) have no form on this surface (PAS-15(6)); identical gap recorded in CU-094.
 - Net acceptance relation (PAS-19): strictly weaker than the source — the shared single-contract-UTxO guard is dropped on both branches (fail-open there); each kept require is a conjunct of the source's own branch condition, so nothing the source accepts is rejected.
