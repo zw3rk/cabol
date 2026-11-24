@@ -237,11 +237,20 @@ let check_value_budgets ~label ~source ~expected =
     [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0) ]
 
 (** A malformed source next to an accept cell must be a located
-    parse refusal (with [needle] in the diagnostic). *)
-let expect_parse_refusal ~label ~source ~needle =
+    parse refusal (with [needle] in the diagnostic). Parser codes
+    travel in [diagnostic_code] (the CLI's [print_error] renders
+    [error: [CODE] ...]), not in [format_error] text — unlike
+    transform diagnostics, which embed "[CBL-86]" in the message —
+    so a code-pinned cell asserts both the code and the text. *)
+let expect_parse_refusal ?code ~label ~source ~needle =
   match Parse.parse_string ~filename:(label ^ ".cabol") source with
   | Ok _ -> assert_failure (label ^ ": malformed source parsed")
   | Error err ->
+      (match code with
+      | None -> ()
+      | Some c ->
+          assert_equal ~msg:(label ^ ": diagnostic code") (Some c)
+            err.Parse.diagnostic_code);
       let msg = Parse.format_error err in
       let h = String.length msg and n = String.length needle in
       let rec go i =
@@ -932,37 +941,37 @@ let recursive_rounded _ =
 (* Malformed twins: ROUNDED with no preceding receiver is a located
    refusal, never a second field. *)
 let rounded_bare_is_refused _ =
-  expect_parse_refusal
+  expect_parse_refusal ~code:"CBL-86"
     ~label:"rounded-bare-is-refused"
     ~source:
       (prog ws_n
          "       MAIN.\n\
          \           COMPUTE ROUNDED = 5 / 2.\n\
          \           GOBACK RETURNING WS-N.")
-    ~needle:"[CBL-86]"
+    ~needle:"reserved word"
 
 let rounded_double_is_refused _ =
-  expect_parse_refusal
+  expect_parse_refusal ~code:"CBL-86"
     ~label:"rounded-double-is-refused"
     ~source:
       (prog ws_n
          "       MAIN.\n\
          \           COMPUTE WS-N ROUNDED ROUNDED = 5 / 2.\n\
          \           GOBACK RETURNING WS-N.")
-    ~needle:"[CBL-86]"
+    ~needle:"Duplicate ROUNDED phrase"
 
 let rounded_dest_is_refused _ =
-  expect_parse_refusal
+  expect_parse_refusal ~code:"CBL-86"
     ~label:"rounded-dest-is-refused"
     ~source:
       (prog ws_n
          "       MAIN.\n\
          \           ADD 1 TO ROUNDED.\n\
          \           GOBACK RETURNING WS-N.")
-    ~needle:"[CBL-86]"
+    ~needle:"reserved word"
 
 let rounded_field_decl_is_refused _ =
-  expect_parse_refusal
+  expect_parse_refusal ~code:"CBL-86"
     ~label:"rounded-field-decl-is-refused"
     ~source:
       (prog
@@ -971,7 +980,7 @@ let rounded_field_decl_is_refused _ =
          "       MAIN.\n\
          \           COMPUTE WS-N = 1.\n\
          \           GOBACK RETURNING WS-N.")
-    ~needle:"[CBL-86]"
+    ~needle:"reserved word"
 
 (** Paragraph pasted sizes via [CABOL_DEBUG_PERFORM_SIZES=1] in a
     forked child (mirrors reg_CBL86). *)
