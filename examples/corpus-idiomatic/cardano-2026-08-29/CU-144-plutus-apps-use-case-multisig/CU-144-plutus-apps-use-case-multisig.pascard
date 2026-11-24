@@ -53,6 +53,18 @@
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-144-plutus-apps-use-case-multisig
     (pinned pluc, default and -O1).
 *)
+(**
+   RECORDED GAP (lane 88 r27 batch E2): the artifact is vacuous: the PAS-21(3) 56-zero instantiation placeholder admits no signature, so it rejects every source-shaped spend while the source accepts any spend with present >= minNumSignatures param-set signatures (MultiSig.hs:62-69). The honest guard ThresholdSignaturesPresent spells that count, but counting distinct signatory signatures over the parameter key set has no surface form (no loop/count; CountUnique takes a const set identifier only, and no signatory key hash may be invented, PAS-21(3)).
+   Value-proven vacuity on source-shaped scenarios at default and -O1
+   (r27 battery CU-144.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-144.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-144.json (refusal, CLAIM-VERIFIED).
+*)
 program PlutusAppsUseCaseMultiSig;
 uses PlutusV3;
 plutus v3;
@@ -69,6 +81,6 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
-  require(SignedBy(ctx.TxInfo, signatory));
+  require(ThresholdSignaturesPresent(ctx.TxInfo, signatory));
   accept
 end.

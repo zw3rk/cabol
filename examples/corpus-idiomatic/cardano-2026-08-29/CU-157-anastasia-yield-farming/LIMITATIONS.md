@@ -29,6 +29,11 @@ Lane uncertainties for the reviewer: Parser conformance NOT run: the ask forbids
 
 
 ## pascard
+- Lane l88 r27 (batch E2, verified centrally):
+- RECORDED GAP: Fail-open Harvest arm (sig-only admits redirected harvests) plus vacuous AddRewards arm; continuation + auth-token/value gates inexpressible; located refusal, no artifact ships
+- Honest guards: HarvestContinuesAddressAndDatum (correctOutput: output keeps input address and datum, :146-155) and AddRewardsGrowsValueWithAuthToken (ownIndex/authIndex/value-growth/token-count gates, :158-175); the kept Terminate/Harvest SignedBy legs are the expressible conjuncts.
+- Datum coarsened to {owner} (lpCS/lpTN dropped; owner Address coarsened to PaymentKeyHash); redeemer tags Terminate 0 / HarvestRewards 1 / AddRewards 2 (:86-92) kept.
+- Battery refs: CU-157.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-157.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Validator parameters batcherCS/batcherTN (PAsData PCurrencySymbol/PTokenName, :183-189) have no surface form (no parameterized validators; CU-152 finding); dropped, neither fabricated as hex literals nor misrepresented as PaymentKeyHash (PAS-21(3)).
 - Redeemer payloads ownIndex/authIndex dropped — no constructor-payload form (PAS-13/PAS-15(3)); redeemer-carried index selection is inexpressible.

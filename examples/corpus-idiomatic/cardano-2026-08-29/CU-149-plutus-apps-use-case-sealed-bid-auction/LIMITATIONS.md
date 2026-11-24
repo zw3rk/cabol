@@ -73,6 +73,11 @@ Lane uncertainties for the reviewer: 1) Redemer encoding: the logical AuctionInp
 Lane uncertainties for the reviewer: (1) The AuctionStateV1 field choice — single `sealedBids` mirroring the initial Ongoing [] payload (:127-128) — is a disposition call following the CU-135/CU-123 sibling pattern; no artifact attests a fieldless constrType, so an empty record was avoided as unattested form; a reviewer may prefer a different minimal carrier. (2) The reveal-vs-payout fences overlap only at the single closed range [apPayoutTime, apPayoutTime]; the artifact states this and the fail-closed posture does not depend on the edge (no state check is verifiable even there). (3) Syntax route NOT run — the ask prohibits running parsers/compilers; verification is the controller's, per A6 accepted-pending-route (the style guide's verification note records the route rejects locked forms at this base commit). (4) The unit directory also holds sibling-lane .pascard/.abas artifacts; I wrote only the .karda.
 
 ## pascard
+- Lane l88 r27 (batch E2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free PlaceBid arm admits duplicate/late bids); sealed-bid hash + state + value gates inexpressible; located refusal, no artifact ships
+- Honest guards per arm: PlaceBidRegistersFreshSealedBid (fresh-bidder guard + lessThan (endTime-1) fence, :178-187), RevealBidMatchesCommitmentAndLocksValue (sealBid hash match + value lock, :190-200), PayoutReleasesAssetToOwnerAndCloses (asset + close, :202-240); the kept time/pay legs are the expressible conjuncts.
+- Datum flattened (state discriminant, sealed-bid list with hash commitments, bid-value accounting dropped); redeemer PlaceBid/RevealBid/Payout as Constr 0/1/2.
+- Battery refs: CU-149.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-149.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - AuctionState sum (Ongoing [SealedBid] / AwaitingPayout / Finished, SealedBidAuction.hs:117-121) flattened to one record - no variant datums on this surface (PAS-15(3)); state discrimination unrepresentable.
 - [SealedBid] hash+bidder state list (:93-97) unrepresentable - no list field types (PAS-15(9)).

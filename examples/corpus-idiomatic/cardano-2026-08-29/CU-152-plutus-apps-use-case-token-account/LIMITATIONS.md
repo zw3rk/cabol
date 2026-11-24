@@ -55,6 +55,11 @@ Lane uncertainties for the reviewer: Two judgment calls flagged for the senior r
 Lane uncertainties for the reviewer: Syntax route check NOT run: the ask forbids parsers/compilers, and the style guide's verification note records that the campaign-base route rejects the locked fixture; artifact stands as accepted-pending-route (A6), re-verified at the wave integration gate. AccountDatumV1's module body follows the CU-148/CU-149 described-in-header convention (no datum-module files exist in-tree); the exact module text, whose AssetClass field type is unspellable on this surface, is deferred to the controller's module resolution. Pinned-source citations for the gate use plutus-ledger-api V1 definitions (V1/Contexts.hs:267-269, V1/Value.hs:410-411, 485-500) which the V2 Contexts the source imports re-exports; I verified the V2 re-export line exists (V2/Contexts.hs:38) but read the semantics in V1. Value.geq's vacuous-true empty-value edge is unreachable here (right operand is a nonzero singleton).
 
 ## pascard
+- Lane l88 r27 (batch E2, verified centrally):
+- RECORDED GAP: Fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable, valueSpent gate inexpressible; located refusal, no artifact ships
+- Honest guard SpendCoversParamAccountToken: valueSpent >= accountToken (TokenAccount.hs:127-129, accountToken = assetClassValue currency 1, :123-125); the currency/token pair is a validator parameter with no surface form, so no honest SpendsAssetAtLeast const can carry it.
+- Datum/redeemer () as in source; no other legs exist in the source.
+- Battery refs: CU-152.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-152.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Entire policy leg inexpressible: valueSpent >= assetClassValue token 1 has no surface form (no input-value/token predicate; PAS-15(12) Value ops; PAS-15(11) only evidenced comparison is FC03 CountUnique >=) — bare accept fails OPEN, artifact strictly weaker than source (net relation stated in header per PAS-19).
 - Account asset-class validator parameter dropped: no parameterized-validator form in either evidence register; not fabricated as a hex literal (PAS-21(3) DON'T).

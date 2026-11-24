@@ -19,6 +19,11 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Provenance: shasum -a 256 on the pinned Plutus.hs matched 48299956…4aa344 this ask. FsMpRedeemer tag order (Burn=0/Mint=1) and FsDatum field order come from sibling Types.hs at the same commit (only Plutus.hs is hash-pinned; declaration-order evidence, disclosed in banner). Extended tags (NegInf 0/Finite 1/PosInf 2) grounded at corpus-mirror IntersectMBO/plutus c3077e3665ff Interval.hs:460, not the COOP pin itself. No parser/build run — forbidden by this ask (controller verifies); per A6 the locked typed-usage lines are expected to be rejected by today's pre-lock route (accepted-pending-route, banner note). LIMITATIONS.md not written by this lane (single-artifact constraint); the banner carries the full CBL-26 disclosure for the controller to lift — W5 sibling CU-060 landed identically.
 
 ## pascard
+- Lane l88 r27 (batch E2, verified centrally):
+- RECORDED GAP: Fail-open (bare accept admits unsigned/early/auth-less spends the source FsMp/CertV gates reject); Fs basket authorization inexpressible; located refusal, no artifact ships
+- Honest guard FsVSpendAuthorisedByFsMp: the Fs basket (submitter signature, time validation, mint currency, auth-input validation, Coop/Plutus.hs:60-138; CertV gates :396-530; FsV delegates to FsMp, :64); no joint sig/time/mint/auth-input form exists.
+- Whole-body single guard; the file carries no datum (source spending entries take no datum).
+- Battery refs: CU-159.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-159.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - fsV's burn check (pmustBurnOwnSingletonValue, Aux.hs:419-457) unrenderable: no Value/mint access (PAS-15(12), PAS-11) - bare accept, PAS-19(c); posture for whole-policy-inexpressible entries is review-set per PAS-19
 - No input iteration (PAS-15(6)), input-datum or reference-input access, output scans (PAS-12), blake2b hashing (PAS-13), map lookups (PAS-15(8)), list/constr introspection, or interval containment - every entry of the source rests on these

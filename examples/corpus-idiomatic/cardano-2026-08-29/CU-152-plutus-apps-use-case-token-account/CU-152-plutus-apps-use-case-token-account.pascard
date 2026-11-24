@@ -26,33 +26,17 @@
     balance :207-214, and the newAccount Currency mint :217-228) are
     tx-builder effects (PAS-15(14)) outside the on-chain subject; the
     newAccount mint is not swapped into a minting policy — the purpose stays
-    spending. The expressible subset is the spending program shell alone;
-    its bare accept fails OPEN where the source rejects any spending
-    transaction that does not consume at least one unit of the account
-    token — a recorded deviation, not a silence; the artifact's acceptance
-    relation is strictly weaker than the source's (PAS-19). Unconstrained
-    datum and redeemer lose nothing at the validator level: the source
-    ignores both. FC04's mint forms are not reused (no minting leg in this
-    validator); the source has no signers, deadlines, or outputs; none is
-    added.
-
-    unit-id: CU-152-plutus-apps-use-case-token-account
-    corpus-row: CC-0152
-    source-repo: IntersectMBO/plutus-apps
-    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
-    source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
-    source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
-    license: Apache-2.0
-    purpose: spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-24
-    lane: w2-cu-152-pascard
-    reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-152-plutus-apps-use-case-token-account
-    (pinned pluc, default and -O1).
+    spending. The expressible subset is the spending (**
+   RECORDED GAP (lane 88 r27 batch E2): the whole policy is a bare accept: it admits token-less and wrong-token spends that the source validate rejects (valueSpent >= accountToken, TokenAccount.hs:127-129, with accountToken = assetClassValue currency 1, :123-125). The honest guard SpendCoversParamAccountToken spells that gate, but the currency/token pair is a validator parameter with no surface form and no nameable value, so no honest SpendsAssetAtLeast const can carry it.
+   Value-proven fail-open (whole policy) on source-shaped scenarios at default and -O1
+   (r27 battery CU-152.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-152.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-152.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusAppsUseCaseTokenAccount;
 uses PlutusV3;
@@ -66,5 +50,6 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(SpendCoversParamAccountToken(ctx.TxInfo));
   accept
 end.

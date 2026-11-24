@@ -42,6 +42,7 @@
 - diagnostic: name: PlutusAppsUseCaseVesting | params: [Context] | body: [require; require; require; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-154-plutus-apps-use-case-vesting: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-154.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects). Disclosure: Stated subset: post-deadline full-release owner-claim path, exact vs source Vesting.hs:130-150 (remainingExpected 0 after both tranche dates, owner-signed). Fail-closed timing narrowing per CU-022 precedent: the early/partial-release path (continuing-value conservation remainingActual >= remainingExpected) is dropped, so source-admitted early full-cover spends are rejected (row reject-owner-early-narrowing). Validator params (tranches, owner) relocated to the spent datum (no value invented); tranche amounts uncompared (no arithmetic/Value form). See unit header + LIMITATIONS.md pascard section (lane l88 r27).
 
 ## R1 K4 provenance
 

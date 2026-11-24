@@ -90,6 +90,18 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
+(**
+   RECORDED GAP (lane 88 r27 batch E2): all three arms are bare accepts: they admit wrong-state turns ((Pinged, Ping), (Ponged, Pong), turns from Stopped) and malformed-datum spends that the source transition rejects with Nothing and the typed datum decode rejects (PingPong.hs:88-94; only TxConstraints mempty per valid leg, so no per-leg policy exists beyond the unrepresentable current-state gate and the continuing-output/value checks). The honest guards spell the state gate plus continued-value/datum checks, which have no surface form (no state enum, no output scan, no Value ops).
+   Value-proven fail-open on every arm on source-shaped scenarios at default and -O1
+   (r27 battery CU-146.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-146.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-146.json (refusal, CLAIM-VERIFIED).
+*)
 program PlutusAppsUseCasePingPong;
 uses PlutusV3;
 plutus v3;
@@ -103,10 +115,13 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(PingFollowsPongedWithContinuedValue(ctx.TxInfo));
       accept;
     constr 1:
+      require(PongFollowsPingedWithContinuedValue(ctx.TxInfo));
       accept;
     constr 2:
+      require(StopClosesMachineFromDecodedState(ctx.TxInfo));
       accept;
   end;
 end.

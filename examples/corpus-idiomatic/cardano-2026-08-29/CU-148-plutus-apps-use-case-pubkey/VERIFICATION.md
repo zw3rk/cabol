@@ -42,6 +42,7 @@
 - diagnostic: name: PlutusAppsUseCasePubKey | params: [Context] | body: [require-cardano; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-148-plutus-apps-use-case-pubkey: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-148.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects). Disclosure: Stated subset: owner-signature kernel on well-formed-datum spends, exact vs source PubKey.hs:38-39 (txSignedBy the owner). Validator parameter pk relocated to the spent datum (no key invented); fail-closed datum narrowing: source datum is (), the artifact requires the typed record decode (malformed-datum twins rejected by both). No signer/time/mint legs exist in the source; none added. See unit header + LIMITATIONS.md pascard section (lane l88 r27).
 
 ## R4-P2 CU-148-plutus-apps-use-case-pubkey provenance (lane R4P2L, 2026-10-13)
 

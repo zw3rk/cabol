@@ -54,6 +54,18 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
+(**
+   RECORDED GAP (lane 88 r27 batch E2): both arms are fail-open: the sig-only checks admit revoked-state spends ((Revoked, PresentCredential) and (Revoked, RevokeCredential)) that the source transition rejects with Nothing (Prism/StateMachine.hs:77), and the Revoke arm admits burn-less revokes the source rejects (mustMintValue (inv ucToken), :71-75). The honest guards spell the Active-state gate plus the credential-token burn and continuing-state checks, which have no surface form (dropped IDState discriminant, ucToken Value, mint field).
+   Value-proven fail-open on both arms on source-shaped scenarios at default and -O1
+   (r27 battery CU-147.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-147.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-147.json (refusal, CLAIM-VERIFIED).
+*)
 program PlutusAppsUseCasePrism;
 uses PlutusV3;
 plutus v3;
@@ -76,9 +88,11 @@ begin
     Spend.Datum as UserCredential;
   case ctx.Redeemer of
     constr 0:
+      require(PresentKeepsActiveCredentialState(ctx.TxInfo, D.address));
       require(SignedBy(ctx.TxInfo, D.address));
       accept;
     constr 1:
+      require(RevokeBurnsCredentialToken(ctx.TxInfo, D.authority));
       require(SignedBy(ctx.TxInfo, D.authority));
       accept;
   end;
