@@ -2064,6 +2064,33 @@ diagnostics.
   default/`-O1`/`check`), all tracked sources default/`-O1` vs r31 HEAD
   (moves=0, trips=0), route sweep 775 (karda HOLD 155, REGRESS 0), OUnit
   cells per field class, family checks.
+  **Closed by lane 90 r33 (review r30 REVISE, this round): the r30
+  review class.** B1: the own txid is decided by origin, not by type
+  name — `norm_is_outref_data` recurses into any cast spelling and
+  `$` over the spending outref takes the direct cast, so user-module
+  casts gate exactly like `PlutusV3.TxOutRef` (short/`<>`/`in`/concat
+  refuse `KARD-E2823`, 64-hex decodes on every route; OUnit
+  `txid-user-cast-own`; probe matrix 41 files x default/`-O1`/`check`
+  uniform; pluc accepts exactly 32 decoded bytes). B2: authentic
+  purpose evidence — the voting/certifying/proposing/rewarding tracked
+  programs read real Plutus V3 constructors (CommitteeVoter credential
+  key signs; RegStaking credential is 0xbb; ScriptCredential is 0xcc;
+  ProposalProcedure deposit field 0 >= 500) over real-width TxInfo;
+  purpose-evidence gate green (Ran 8) and always-accept mutants fail on
+  the reject twin. B3: quoted strings in key slots refuse —
+  list-left needles (`KARD-E2825`) and `paid_to` keys (`KARD-E2827`);
+  `shared_paid_to` and FC05 `claim` rewritten to the 0x ben key
+  (pluc-proven accept/reject); `legacy/` sources keep refusing.
+  B4/docs: the Karda OCaml library is internal and unsupported (use the
+  `karda` executable; ADDENDUM 15), and `compile --source` prints
+  `KARD-W001` like every CLI path. R2 ruling: unconditional
+  `anyValidator` bodies warn. N3: fully-known needle lists decode
+  element-wise. Field-layout audit: all six narrows match real Plutus
+  V3 (deposit at Procedure field 0, never ScriptInfo field 0); Karda
+  exposes no TxInfo governance views. Evidence: B1 probe matrix,
+  authentic purpose table + mutation proof, key-slot matrix, tracked
+  sources default/`-O1` vs r32 HEAD with every move listed, route
+  sweep 775.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

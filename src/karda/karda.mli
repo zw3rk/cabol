@@ -18,14 +18,12 @@
     public source route rejects it at the first significant tabular token with
     the stable located diagnostic [KARD-E1008] owned by {!Migration}.
 
-    {2 Installed API}
+    {2 No installed API}
 
-    External callers see the smoke helpers, the {!Surface} compile route
-    (guarded — no unguarded vector parser export), {!Syntax} / {!Typed} for
-    tooling, {!Migration} for the retirement boundary, {!Compatibility} for
-    immutable checked-program metadata, and {!Karda_tooling} for plan /
-    audit-normalize.  Host algebra ([Array_core], internal FC builders, …)
-    remains in the library for tests but is not part of this [.mli]. *)
+    The Karda OCaml library is internal and unsupported; use the [karda]
+    executable.  The modules below exist for the executable and its
+    tests; no stability, compatibility, or support promise attaches to
+    any of them. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string

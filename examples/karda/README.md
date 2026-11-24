@@ -68,10 +68,10 @@ exactly:
 | Datum | `Module.Type` references, arity-exact | the `Constr` tag list must match the declared module constructor exactly |
 | Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |
 | Purpose narrowing | `Spending $ CELL` / `Minting $ CELL` / `Rewarding $ CELL` / `Certifying $ CELL` / `Voting $ CELL` / `Proposing $ CELL` | keeps only that purpose (tag + txOutRef/datum for Spending; tag + currencySymbol for Minting; tag + raw subject for Rewarding/Certifying/Voting/Proposing); a foreign-purpose ScriptInfo rejects at runtime; narrowing a non-view cell is a located `KARD-E2903` |
-| Inputs walk | `tx[`inputs;`txid]` / `tx[`inputs;`index]` | the per-row spent txid bytes / output index lists in ledger walk order; a txid comparison (ADDENDUM 12 (8), user decisions 2026-11-23; `src/karda/locked_check.ml:171-198` rule, `430` lattice, `465` normaliser, `527` classifier, `598` judge, `580` slot rule, arms `1105`/`1268`, lane 90 r30 — ONE semantic analysis over the normalised form: every comparison or membership where either side's abstract value, or any haystack element's, includes `Txid`: the spent inputs' txids and the script's own TxOutRef txid read positionally, via `cast[PlutusV3.TxOutRef; ...]`, via `PlutusV3.TxOutRef $ ...`, via `first[constrFields[...]]`, or behind a bound outref, a helper parameter or result, or `first[[o]]`, `[first[l]]`, `concat(o;"")`; on every route: direct `=`/`<>` in either order, the `in` needle and every haystack element, element-wise `=` in either order, bound names, helper arguments and results at any nesting depth, dispatch arms including nested dispatch and helpers called from arms): EACH side is judged by ONE function whose default arm refuses — a 64-hex literal decodes to 32 bytes (directly, bound, as a `first` head, or as an `in` element), a pure `Txid`/`LedgerRead`/`Unknown` side passes (e.g. the own `r`id`, a redeemer field, an input txid, a `first` over a ledger-headed list), and anything else refuses located `KARD-E2823`, including computed bytes with ledger leaves (a concat with ledger bytes, a slice with a ledger bound, a sha256 of ledger bytes) and computed forms of the own txid (`concat(o;"") = x` refuses). There is no txid-typed declared constant or script parameter spelling in Karda today (real output: a short literal keeps `KARD-E2823 line 5, column 27-line 5, column 28: quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters`; a 28-byte 0x key gives `KARD-E2823 line 3, column 28-line 3, column 29: a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id: a txid comparison takes a 64-hex literal (32 bytes) or a value read from the ledger (Karda has no txid-typed constant or script-parameter spelling); computed bytes (concat, slice, sha256, arithmetic-dependent widths) are not allowed`; a zero-width-slice mix gives `KARD-E2823 line 6, column 36-line 6, column 37: a compile-time-known value is not a transaction id: a txid comparison takes ...` (same tail); `first` of a short-literal list keeps the width message `got 6 characters`); combine per-row `=` legs with `&`, count matches with `+/ int[...]` |
+| Inputs walk | `tx[`inputs;`txid]` / `tx[`inputs;`index]` | the per-row spent txid bytes / output index lists in ledger walk order; a txid comparison (ADDENDUM 12 (8), user decisions 2026-11-23; `src/karda/locked_check.ml` rule, lattice, normaliser, classifier, judge, slot rule, lane 90 r30 — ONE semantic analysis over the normalised form: every comparison or membership where either side's abstract value, or any haystack element's, includes `Txid`: the spent inputs' txids and the script's own TxOutRef txid read positionally, via `cast[M.T; ...]` over the outref in any module spelling, via `M.T $ ...` over the outref in any module spelling (lane 90 r33 review r30 B1: the txid is decided by origin, not by type name), via `first[constrFields[...]]`, or behind a bound outref, a helper parameter or result, or `first[[o]]`, `[first[l]]`, `concat(o;"")`; on every route: direct `=`/`<>` in either order, the `in` needle and every haystack element, element-wise `=` in either order, bound names, helper arguments and results at any nesting depth, dispatch arms including nested dispatch and helpers called from arms): EACH side is judged by ONE function whose default arm refuses — a 64-hex literal decodes to 32 bytes (directly, bound, as a `first` head, as an `in` element, or as a needle-list element, lane 90 r33 review r30 N3), a pure `Txid`/`LedgerRead`/`Unknown` side passes (e.g. the own `r`id`, a redeemer field, an input txid, a `first` over a ledger-headed list), and anything else refuses located `KARD-E2823`, including computed bytes with ledger leaves (a concat with ledger bytes, a slice with a ledger bound, a sha256 of ledger bytes) and computed forms of the own txid (`concat(o;"") = x` refuses). There is no txid-typed declared constant or script parameter spelling in Karda today (real output: a short literal keeps `KARD-E2823 line 5, column 27-line 5, column 28: quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters`; a 28-byte 0x key gives `KARD-E2823 line 3, column 28-line 3, column 29: a payment-key literal (0x followed by 56 hex characters, 28 bytes) is not a transaction id: a txid comparison takes a 64-hex literal (32 bytes) or a value read from the ledger (Karda has no txid-typed constant or script-parameter spelling); computed bytes (concat, slice, sha256, arithmetic-dependent widths) are not allowed`; a zero-width-slice mix gives `KARD-E2823 line 6, column 36-line 6, column 37: a compile-time-known value is not a transaction id: a txid comparison takes ...` (same tail); `first` of a short-literal list keeps the width message `got 6 characters`); combine per-row `=` legs with `&`, count matches with `+/ int[...]` |
 | Mint walk | `tx[`mint;`policy]` / `tx[`mint;`quantity]` | the per-row minted policy ids / quantities in ledger walk order; `LIST where MASK` keeps the masked rows (an element-wise Boolean vector); reduce with `+/` |
-| Fixed-width fields | mint-policy rows (28), signatory elements (28), declared `PlutusV3.PubKeyHash` reads (28), `bytes[`len]` of the own txid (32) / declared keys (28) | a comparison or membership against compile-time-known bytes (or a length bound) of another width refuses located `KARD-E2823` (`a mint policy id is 28 bytes; this compile-time-known value is 3 bytes, so the check can never match`); right-width, ledger-vs-ledger and unknown-width pairs compile; FAM-2 key slots keep their codes; `paid_to` keys and single-needle lists stay as the teaching pattern; token names stay capped at 32 bytes (`KARD-E2827`); no datum-hash byte view exists (inline datums only) |
-| Datum casts | `M.T $ VIEW` | runs the module's (tag, arity) schema as decode steps over the view (nominal fields project by schema order); a wrong tag, wrong arity, or malformed shape rejects fail-closed at runtime; an undeclared module is a located `KARD-E2810`, an undeclared type a located `KARD-E2830` (KRD-14); a `$` cast over a datum or redeemer subject first unwraps the `Just` wrapper, exactly as on BASE (`PlutusV3.TxOutRef $ s`datum` with datum `Just(TxOutRef(T,7))` casts and reads `idx` 7) — only the spending outref (`PlutusV3.TxOutRef $ sp`txOutRef`) casts the ledger cell directly (`src/karda/locked_check.ml:2205`) |
+| Fixed-width fields | mint-policy rows (28), signatory elements (28), declared `PlutusV3.PubKeyHash` reads (28), `bytes[`len]` of the own txid (32) / declared keys (28) | a comparison or membership against compile-time-known bytes (or a length bound) of another width refuses located `KARD-E2823` (`a mint policy id is 28 bytes; this compile-time-known value is 3 bytes, so the check can never match`); right-width, ledger-vs-ledger and unknown-width pairs compile; FAM-2 key slots keep their codes (`KARD-E2825` scalar/list needles, `KARD-E2827` `paid_to` keys); token names stay capped at 32 bytes (`KARD-E2827`); no datum-hash byte view exists (inline datums only) |
+| Datum casts | `M.T $ VIEW` and `cast[M.T; VIEW]` | runs the module's (tag, arity) schema as decode steps over the view (nominal fields project by schema order); a wrong tag, wrong arity, or malformed shape rejects fail-closed at runtime; an undeclared module is a located `KARD-E2810`, an undeclared type a located `KARD-E2830` (KRD-14); a `$` cast over a datum or redeemer subject first unwraps the `Just` wrapper, exactly as on BASE (`PlutusV3.TxOutRef $ s`datum` with datum `Just(TxOutRef(T,7))` casts and reads `idx` 7) — a cast over the spending outref casts the ledger cell directly whatever the target spelling (`cast[M.T; sp`txOutRef]` and `M.T $ sp`txOutRef` alike, lane 90 r33 review r30 B1: the runtime cast checks only tag and arity) |
 | Positional fields | `field[cell; n]` | positional Constr projection for per-arm subset reads (any tag, arity > n; out-of-range and non-Constr cells fault like the older route's per-field reads); the cell must be raw data — never a key list, nominal record, or unnarrowed script info (a located `KARD-E2905`); the index is a static literal 0-255 (a located `KARD-E2905` otherwise); results flow into `=`/`>=`/`in`/`sha256`/`count`/`first`/`+/` |
 | Guards | `require["message";cond]` | two arguments; the condition must be Boolean |
 | Constr dispatch | `Name: Constr TAG [f: TYPE; ...]` decls + `on[SCRUT; Name: [stmts]; ...; other: reject "m"]` | `TYPE` is `ByteString`, `Integer`, or `Boolean`; the scrutinee is tested per arm for tag then exact arity; a matching arm binds its fields (Data, coerced at typed use) and falls through; no arm matches errors the reject message; each variant owns exactly one arm; an undeclared arm is a located `KARD-E2905` (KRD-06) |
@@ -88,6 +88,13 @@ located `KARD-E2801` naming the operator instead of the generic
 KARD-E2801 line 2, column 15-line 2, column 16: `|` (reverse) is not supported in Karda
 ```
 
+## The Karda OCaml library is internal and unsupported; use the `karda` executable
+
+The Karda OCaml library (`src/karda/`) is internal and unsupported: no
+stability, compatibility, or support promise attaches to any of its
+modules. The product surface is the `karda` executable (locked module
+form, `karda compile` / `karda check` / `compile --source`).
+
 ## Key hashes (FAM-2)
 
 On the locked surface a payment key hash is a `0x` literal: `0x` followed
@@ -95,13 +102,15 @@ by exactly 56 hex characters (28 bytes), as in
 `0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3`.
 The literal checks as `PubKeyHash`. A quoted string is bytes, never a
 key — even a 56-hex string, and even through a binding: a string in a
-key slot (membership against the signatories or a declared `PubKeyHash`
-list, equality with a declared `PubKeyHash` field) is a located
-`KARD-E2825` / `KARD-E2823` refusal naming the `0x` spelling. A bare
-backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
-`KARD-E2801` at the literal.
+key slot (a scalar needle against the signatories or a declared
+`PubKeyHash` list, every element of a list-left needle against a key
+list, equality with a declared `PubKeyHash` field, or a `paid_to`
+filter key — lane 90 r33 review r30 B3) is a located `KARD-E2825`
+(needles) / `KARD-E2827` (`paid_to`) / `KARD-E2823` (widths) refusal
+naming the `0x` spelling. A bare backtick symbol is not a value
+(`KARD-E2801`); a short `0x` literal is `KARD-E2801` at the literal.
 
-## Always-accept warning (ADDENDUM 13(6))
+## Always-accept warning (ADDENDUM 13(6) + CONTROLLER RULING under ADDENDUM 15)
 
 An R1 script — no purpose declared, nullary policy, reads no context —
 compiles to `(lam ctx (con unit ()))` and accepts any argument, under
@@ -109,15 +118,21 @@ every flag. Every such compile and check carries the located warning
 `KARD-W001` at the `validator` header:
 `this script accepts every transaction (no purpose declared)`. The
 warning goes to stderr as a warning (exit 0, artifact unchanged
-byte-for-byte) and is printed by `compile`, `check` and every `-O`
-level. Only an unconditionally-accepting nullary policy warns: the gate
-(`src/karda/locked_program.ml`, `r1_unconditional_accept`) folds the
-closed policy body exactly — constants, comparisons, byte views
-(`len`/`concat`/`slice`/`at`/`int`), `sha256`, membership, reductions,
-`count`/`first`, bindings and helper calls (short-circuit `&`/`|` like
-the emitter) — so the warning is present exactly where pluc accepts.
+byte-for-byte) and is printed by `compile`, `check`, every `-O` level,
+and `compile --source` (the public profile carries every compile
+warning too). The CONTROLLER RULING under ADDENDUM 15 extends this to a
+purpose-agnostic `PlutusV3.anyValidator` script whose body accepts
+unconditionally (same code, same sentence, at the `anyValidator`
+header). Only an unconditionally-accepting policy warns: the gate
+(`src/karda/locked_program.ml`, `r1_unconditional_accept` /
+`r2_unconditional_accept`) folds the closed policy body exactly —
+constants, comparisons, byte views (`len`/`concat`/`slice`/`at`/`int`),
+`sha256`, membership, reductions, `count`/`first`, bindings and helper
+calls (short-circuit `&`/`|` like the emitter; context reads stay
+silent) — so the warning is present exactly where pluc accepts.
 An R1 shape that rejects (`{[] 0b}`, a false comparison, an
-out-of-bounds `at`, a failing `require`), R2 (`anyValidator`), and
+out-of-bounds `at`, a failing `require`), a conditional
+`anyValidator` body (a `require`, a narrow, a context read), and
 purposeful scripts stay silent.
 
 **DO** — real compiler output (exit 0, default and `-O1` artifacts
@@ -134,10 +149,12 @@ compiledValidator:PlutusV3.validator[alwaysAccept];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];
 ```
 
-**DON'T** — expect the warning on `PlutusV3.anyValidator[p]`
-(even with a trivially-true policy — R2 decodes the `ScriptInfo`),
-on a purposeful `spendingValidator`, or on `{[] 0b}` (always rejects):
-none warns.
+**DON'T** — expect the warning on a conditional `anyValidator`
+body (a `require`, a narrow, a context read — R2 decodes the
+`ScriptInfo`), on a purposeful `spendingValidator`, or on `{[] 0b}`
+(always rejects): none warns. **DO** expect it on
+`PlutusV3.anyValidator[p]` with a trivially-true policy (`p:{[ctx] 1b}`):
+the CONTROLLER RULING warns purpose-agnostic acceptance too.
 
 ## Active examples
 
@@ -150,7 +167,7 @@ none warns.
 | `shared_signer_count.karda` | locked | 2-of-3 authorized signers |
 | `purpose_mint.karda` | locked | mint cap (mintingValidator) |
 | `purpose_certify.karda` | locked | certificate owner (certifyingValidator) |
-| `purpose_reward.karda` | locked | stake key holder signs (rewardingValidator) |
+| `purpose_reward.karda` | locked | script credential is 0xcc (rewardingValidator) |
 | `purpose_vote.karda` | locked | committee voter signs (votingValidator) |
 | `purpose_propose.karda` | locked | proposal deposit (proposingValidator) |
 | `always_accept.karda` | locked | R1 always-accept (`validator`, KARD-W001) |
@@ -177,17 +194,21 @@ a pluc ACCEPT and a pluc REJECT on the release build, at default and
 `-O1` (durable test `test/karda/test_karda_purpose_evidence.ml`,
 make target `test-karda-purpose-evidence`). Each program is compiled
 with the CLI with no `CABOL_DEBUG_*` variable set; each fixture is a
-real ScriptContext encoding (the 16-field teaching TxInfo with the
-purpose's real ScriptInfo shape, built on the EP-KARDA M1 matrix
-builders). ACCEPT is exit 0 printing `(program 1.1.0 (con unit ()))`;
-REJECT is exit 6 printing `Evaluation error: Encountered error term`.
+real Plutus V3 encoding — the spending/minting rows build on the
+EP-KARDA M1 matrix builders, while the voting, certifying, proposing
+and rewarding rows use the real ScriptInfo constructors
+(CommitteeVoter over a PubKeyCredential, RegStaking, ScriptCredential,
+ProposalProcedure) over a real-width 16-field TxInfo (32-byte tx ids,
+28-byte key hashes). ACCEPT is exit 0 printing
+`(program 1.1.0 (con unit ()))`; REJECT is exit 6 printing
+`Evaluation error: Encountered error term`.
 
 | Purpose | Program | Accept fixture | Reject fixture + reason | Default | -O1 |
 |---------|---------|----------------|-------------------------|---------|-----|
 | Spending | `shared_signer.karda` | spending ctx, ben signed | spending ctx, ben absent — wrong signer | ACCEPT / REJECT | ACCEPT / REJECT |
 | Minting | `purpose_mint.karda` | minting ctx, own policy mints 1 nft | minting ctx, own policy mints 2 — cap exceeded | ACCEPT / REJECT | ACCEPT / REJECT |
 | Certifying | `purpose_certify.karda` | certifying ctx, owner is 0xbb key | certifying ctx, owner is 0xaa key — wrong credential | ACCEPT / REJECT | ACCEPT / REJECT |
-| Rewarding | `purpose_reward.karda` | rewarding ctx, stake key holder signed | rewarding ctx, other party signed — holder absent | ACCEPT / REJECT | ACCEPT / REJECT |
+| Rewarding | `purpose_reward.karda` | rewarding ctx, ScriptCredential is 0xcc | rewarding ctx, ScriptCredential is 0xdd — wrong script | ACCEPT / REJECT | ACCEPT / REJECT |
 | Voting | `purpose_vote.karda` | voting ctx, committee voter signed | voting ctx, voter absent — did not sign | ACCEPT / REJECT | ACCEPT / REJECT |
 | Proposing | `purpose_propose.karda` | proposing ctx, deposit 1000 | proposing ctx, deposit 100 — too small | ACCEPT / REJECT | ACCEPT / REJECT |
 | R1 (KARD-W001) | `always_accept.karda` | `(con unit ())` and a real spending ctx — accepts any argument | N/A (accept-everything) | ACCEPT × 2 | ACCEPT × 2 |

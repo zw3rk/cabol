@@ -243,14 +243,19 @@ ADDENDUM 13(6): every R1 script keeps compiling, with a located compile
 warning naming the code and the sentence `this script accepts every
 transaction (no purpose declared)`. The warning goes to stderr as a
 warning (exit 0, artifact unchanged byte-for-byte) and is printed by
-`compile`, `check` and every `-O` level. Karda reports `KARD-W001` at
-the `validator` header, e.g.
+`compile`, `check`, every `-O` level, and `compile --source` (the
+public profile carries every compile warning too). Karda reports
+`KARD-W001` at the `validator` header, e.g.
 `always_accept.karda:3:28: warning: [KARD-W001] this script accepts every transaction (no purpose declared)`.
 Only an unconditionally-accepting nullary policy warns (the gate folds
 the closed policy body exactly, so the warning is present exactly where
 pluc accepts). An R1 shape that rejects (`0b`, a false comparison, an
-out-of-bounds byte view, a failing `require`), R2 (`anyValidator`), and
-purposeful scripts stay silent.
+out-of-bounds byte view, a failing `require`), a conditional R2 body,
+and purposeful scripts stay silent. CONTROLLER RULING under ADDENDUM 15
+(Karda): a purpose-agnostic `PlutusV3.anyValidator` script whose body
+accepts unconditionally also gets `KARD-W001` (same code, same sentence,
+at the `anyValidator` header); a conditional `anyValidator` body (a
+`require`, a narrow, a context read) and purposeful scripts do not.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
@@ -578,8 +583,10 @@ older route's `PASC-E2502`).
   and the locked rewrite direction; no artifact is written). The
   locked module form is Karda's one forward surface. The txid slot
   (the spent inputs' txids and the script's own TxOutRef txid — read
-  positionally, via `cast[PlutusV3.TxOutRef; ...]`, via
-  `PlutusV3.TxOutRef $ ...`, or via `first[constrFields[...]]`) is a
+  positionally, via `cast[M.T; ...]` over the outref in any module
+  spelling, via `M.T $ ...` over the outref in any module spelling
+  (lane 90 r33: decided by origin, not by type name), or via
+  `first[constrFields[...]]`) is a
   strict allow-list by abstract value (ADDENDUM 12 (8), user decisions
   2026-11-23; ONE semantic analysis lane 90 r30 — closed over every
   route: direct `=`/`<>` in either order, the `in` needle and every
@@ -597,7 +604,8 @@ older route's `PASC-E2502`).
   comparison when either side's abstract value, or any haystack
   element's, includes `Txid`, and then EACH side is judged by ONE
   function whose default arm refuses: a 64-hex literal decodes to 32
-  bytes (directly, bound, as a `first` head, or as an `in` element), a
+  bytes (directly, bound, as a `first` head, as an `in` element, or as
+  a needle-list element, lane 90 r33 N3), a
   pure `Txid`/`LedgerRead`/`Unknown` side passes, and anything else
   refuses located `KARD-E2823`. There is no txid-typed declared
   constant or script parameter spelling in Karda today. Anything
@@ -615,8 +623,9 @@ older route's `PASC-E2502`).
   gives the same tail after `a compile-time-known value is not a
   transaction id`). A `$` cast over a datum or redeemer subject keeps
   the `Just` unwrap, exactly as on BASE (`PlutusV3.TxOutRef $ s`datum`
-  with datum `Just(TxOutRef(T,7))` accepts); only the spending outref
-  (`PlutusV3.TxOutRef $ sp`txOutRef`) casts the ledger cell directly.
+  with datum `Just(TxOutRef(T,7))` accepts); a cast over the spending
+  outref (`cast[M.T; sp`txOutRef]`, `M.T $ sp`txOutRef`, lane 90 r33)
+  casts the ledger cell directly whatever the target spelling.
   The NON-txid fixed-width ledger fields (ADDENDUM 12 (1), lane 90 r32 —
   ONE analysis over the same normalised form, ONE code): a comparison or
   membership between such a field and compile-time-known bytes of a
