@@ -11,6 +11,20 @@
 / lane: w7-cu-0236-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ PARTIAL (lane 90 r31): this artifact states the source's signatory
+/ membership check exactly (real_sc.py:13-14: admit iff some transaction
+/ signatory equals datum pubkeyhash), proved on the stated subset of
+/ well-formed empty-CancelRedeemer contexts by r31 battery CU-236.json
+/ (CLAIM-VERIFIED, default and -O1). The source's empty CancelRedeemer
+/ carries no policy payload and is boundary ABI work, but a spend
+/ presenting a redeemer the source's decode rejects can pass here while
+/ the source refuses (header net-acceptance note); that redeemer-shape
+/ dimension is unmodeled and disclosed, never a match claim. No other
+/ source check exists (no validity, value, output, or mint constraint),
+/ and none is added. Battery refs: r31 battery CU-236.json.
+/ Add this block to the unit header and the LIMITATIONS appendix below
+/ to the unit LIMITATIONS.md before claiming coverage.
+
 / Signature-gated spending validator from OpShin/pyscc, the Python
 / Smart Contracts for Cardano prototype compiler ("a PoC and not
 / ready for use", README.md:8), sha256 verified this session,

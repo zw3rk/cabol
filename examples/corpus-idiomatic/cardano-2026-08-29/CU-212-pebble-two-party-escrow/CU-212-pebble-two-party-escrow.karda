@@ -11,6 +11,8 @@
 / lane: w2-cu-212-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ PARTIAL (lane 90 r31): settle arm (index.pebble:87-88, buyer and seller sign): exact on the tested subset. Refund/recover arms unrendered: seller-only and buyer-only spends the source serves reject fail-closed here. Never accepts a source-reject. Battery r31-batteries/CU-212.json proves the subset at default and -O1 (pinned pluc).
+
 / Pebble two-party escrow (HarmonicLabs pebble examples, contract
 / TwoPartyEscrow, index.pebble:31, spending purpose), translated onto
 / the locked Karda surface. A buyer locks price lovelace for a named

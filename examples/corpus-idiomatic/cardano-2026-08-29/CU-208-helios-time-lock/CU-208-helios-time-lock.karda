@@ -11,6 +11,13 @@
 / lane: w1-cu-208-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ PARTIAL (lane 90 r31 batch-06): this artifact states the beneficiary
+/ after-lock arm only (validator.hl:20,24); the owner before-lock arm
+/ (validator.hl:27) is dropped fail-closed (no branching/negation on the
+/ locked surface). Subset proven by r31 battery CU-208.json (2 accept +
+/ 2 reject source-shaped rows, CLAIM-VERIFIED default/-O1); the dropped
+/ arm and unmodeled paths are disclosed in LIMITATIONS.md (r31 battery record).
+
 / Helios time lock (wowica/helios-time-lock, validator.hl, spending
 / purpose), translated onto the locked Karda surface. The datum
 / carries a time fence lockUntil (a Helios Time, i.e. POSIX

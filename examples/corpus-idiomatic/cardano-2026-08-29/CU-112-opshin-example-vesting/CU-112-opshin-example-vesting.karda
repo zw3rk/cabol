@@ -11,6 +11,8 @@
 / lane: pilot-cu-112-karda
 / reviewer: queued
 
+/ PARTIAL (lane 90 r31): value battery CU-112-opshin-example-vesting (r31-batteries/CU-112-opshin-example-vesting.log, CLAIM-VERIFIED default and -O1) proves the closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+
 / Time-locked vesting (OpShin example smart contract), translated onto
 / the locked Karda surface. One script UTxO holds one vesting: the
 / datum carries the beneficiary payment-key hash and the vesting

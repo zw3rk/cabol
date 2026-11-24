@@ -11,6 +11,8 @@
 / lane: pilot-cu-041-karda
 / reviewer: queued
 
+/ PARTIAL (lane 90 r31): beneficiary-claim arm (vesting.ak and{beneficiary-signed, after-lock}): exact on the tested subset. owner-clawback arm (vesting.ak or-branch) unrendered: dyadic or has no locked form (KRD-15); owner-signed spends reject fail-closed; never accepts a source-reject. Battery r31-batteries/CU-041.json proves the subset at default and -O1 (pinned pluc).
+
 / Time-locked vesting (Cardano Foundation Aiken template, validator
 / vesting/spend), translated onto the locked Karda surface. One script
 / address hosts many independent schedules: the datum carries the

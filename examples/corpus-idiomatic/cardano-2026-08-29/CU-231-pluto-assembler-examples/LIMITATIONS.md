@@ -61,3 +61,9 @@ Lane uncertainties for the reviewer: 1) ABI reading: the pluto file's own commen
 - One artifact file written per lane law (L-7): LIMITATIONS.md/SOURCE.md/VERIFICATION.md companions are controller-owned integration.
 
 Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on the pinned driver's toBuiltinData round trip plus the CU-141 newtype-over-BuiltinByteString precedent; the pin's own PubKeyHash ToData derivation (plutus ae5f8b3, stack.yaml:176-185) is not locally checked out, so the instance line is unverifiable here - if it were Constr-wrapped, the one-field wrap would be wire-exact and the net relation tightens to neither-weaker-nor-stronger on the real ABI (disclosed in header for review). Cardalog route run by lane 91 r7 (exit 0, 651 flat bytes); the accepted-pending-route posture is closed. Datum modules are not resolvable products at the base commit (A6). The tree sweeps cite live counts (125 .clog files at final sweep) while concurrent sibling lanes were still landing; all four CU-231 siblings (pascard/adabasic/cabol/karda) were read post-landing and agree on ABI, subject, and net-relation shape - disclosed in a sibling note for controller reconciliation.
+
+## r31 appendix (lane 90 r31, CU-231-pluto-assembler-examples)
+
+- Proven subset (battery r31-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED at default and -O1 with the pinned pluc): the datum-key-in-signatories decision over the module datum encoding.
+- Unmodeled paths (fail closed or disclosed above, never proven): the bare key-hash datum encoding (module form is the only sanctioned datum shape, KRD-14) and the off-chain clients/tests.
+- Net acceptance relation: see the unit header; this battery proves only the stated subset.
