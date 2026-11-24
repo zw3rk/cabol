@@ -1,59 +1,44 @@
-(**
+(** Two-player commit-reveal-punish lottery (Cardano Foundation template,
+   Scalus) under the locked PasCard surface, spending purpose, route
+   register shell (program/params Context/type declarations, FC05 case
+   dispatch and FC06 Sha256 redeemer predicate). RECORDED GAP — the unit
+   refuses at check time with a located diagnostic and ships no artifact.
+
+   The source datum State is Constr 0 [s1, s2, deadline, lotteryState]
+   (LotteryValidator.scala), where lotteryState is a nested constructor
+   variant (Empty | PlayerOneRevealed(len,pkh) |
+   PlayerTwoRevealed(len,pkh), :23-26). The locked datum record keeps the
+   source State field order for the expressible fields, but the fourth
+   field has no spelling: record fields must hold values the legs can
+   read (PaymentKeyHash/Bytes/Integer/subrange), and a nested
+   constructor variant is none of those — the honest four-field
+   declaration below refuses at check time (PASC-EP-E008 at the program,
+   or PASC-EP-E005 on the field typename). The r22 three-field rewrite
+   compiled but, the locked cast being arity- and tag-strict, rejected
+   every source-shaped four-field State datum — including every
+   source-accepting RevealPlayerOne transaction. Rather than ship that
+   reject-all, this unit records the gap.
+
+   The state-blind branches, the dropped continuation/output/inline-datum/
+   transition/upper-fence/parity guards, and the mirrored-leg fail-closeds
+   of the r22 rendering are documented in LIMITATIONS.md as the expressed
+   subset that a future variant-datum surface would restore; they are not
+   re-argued here because no artifact ships. `pascard parse` still exits
+   0; `pascard check` and `pascard compile` (default and -O1) exit 1
+   with no artifact.
+
    unit-id: CU-024-cardano-foundation-template-lottery-scal
    corpus-row: CC-0024
    source-repo: cardano-foundation/cardano-templates
    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
    source-path: lottery/fullstack/scalus/LotteryValidator.scala
-   source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+   source-sha256: 11e898905bd2c7233ab4eba78c5475d499e5ed0c0aaedaa575ed8d4201775bd3
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-24
    lane: w2-cu-024-pascard
    reviewer: queued
-
-   Two-player commit-reveal-punish lottery (Cardano Foundation template,
-   Scalus) under the locked PasCard surface, spending purpose, route
-   register shell (program/params Context/type declarations, FC05 case
-   dispatch and FC06 Sha256 redeemer predicate; the shell of same-wave
-   siblings CU-023/CU-006). The datum record keeps the source State field
-   order for the expressible fields: playerOneSecret/playerTwoSecret are
-   the sha2_256 commit digests, typed PaymentKeyHash (FC06 hashlock
-   precedent) against the source's arbitrary-length ByteStrings, and
-   revealDeadline is Integer (no PosixTime on this surface); the
-   lotteryState discriminator (Empty | PlayerOneRevealed(len,pkh) |
-   PlayerTwoRevealed(len,pkh)) has no spelling here - constructor-payload
-   variants are a capability gap - so every branch is state-blind. The
-   redeemer enum keeps the source constructor order RevealPlayerOne=0,
-   RevealPlayerTwo=1, Lose=2, Timeout=3; the preimage payloads ride on
-   the Redeemer.Sha256 predicate (FC06 idiom) and the source's sha2_256
-   IS SHA-256, so each branch's preimage relation is preserved in hash
-   family, not substituted; Lose's winnerOutputIdx payload is
-   unaddressable. Each Lose/Timeout branch renders the expressible guards
-   of its PlayerOneRevealed leg (the first revealed state in source
-   order, the leg the source's own comments narrate): Timeout keeps the
-   revealer preimage check plus StartsAfter on the datum deadline - the
-   source isEntirelyAfter reduces to effective-lower-bound strictly
-   after, the pinned mapping also used by sibling CU-006 - while the
-   paysAtLeast payout pin to the revealer is inexpressible (the player
-   identities live inside the state variants, not the datum, and the pot
-   is the own input's lovelace, unreadable here). Lose keeps the
-   conceder's preimage check; the winner-credential and at-least-the-pot
-   payout checks (index-addressed output, own-input lovelace) are
-   inexpressible. RevealPlayerOne/RevealPlayerTwo keep only the preimage
-   check: the exactly-one-continuation-output check, the inline-datum
-   requirement, the state-transition validation, the unchanged
-   secrets/deadline checks, the preimage-length match, and the new-state
-   signer check are all inexpressible (no output inspection, no equality,
-   no byte-string length on this surface); the winning reveal's
-   isEntirelyBefore fence reads the validity UPPER bound, for which no
-   predicate exists, and the mod-2 parity that decides the winner has no
-   arithmetic - those branches accept strictly more than the source. The
-   mirrored PlayerTwoRevealed legs of Lose/Timeout reject here where the
-   source accepts (fail-closed), and the source's state gates (too-early
-   Lose/Timeout in Empty, double reveal) cannot be spelled (fail-open).
-   Net acceptance relation against the source: neither weaker nor
-   stronger - each accepts transactions the other rejects.
 *)
 
 program CardanoFoundationTemplateLotteryScal;
@@ -65,6 +50,7 @@ type
     player_one_secret: Bytes;
     player_two_secret: Bytes;
     reveal_deadline: Integer;
+    lottery_state: Data;
   end;
 var
   Spend: PlutusV3.SpendingScript;

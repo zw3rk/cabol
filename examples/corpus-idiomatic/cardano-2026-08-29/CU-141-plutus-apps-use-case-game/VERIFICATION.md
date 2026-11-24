@@ -18,7 +18,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseGame | params: [Context] | body: [require; accept]
+- diagnostic: name: PlutusAppsUseCaseGame | params: [ctx] | body: [require-cardano; accept]
+- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 1
+- diagnostic: CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
+- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 48:6 diagnostic)
 
 ## adabasic
 
@@ -48,3 +52,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## Lane 88 r26 provenance
+
+- 2026-11-24 (lane 88 r26, review r23 B2): recorded gap. The r22 rewrite's reject-all (bare-bytes datum rejected at the tag-strict record cast, every source-shaped accept rejected including the correct-guess spend) is closed by refusal: a bare-bytes datum has no binding form on the locked surface. Artifact bytes CHANGED (the rewrite refuses; no artifact ships — the r22 accepted-row bytes are history). Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated to recorded-gap with the live 48:6 refusal.

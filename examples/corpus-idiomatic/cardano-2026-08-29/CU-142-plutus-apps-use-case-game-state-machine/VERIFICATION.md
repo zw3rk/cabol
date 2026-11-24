@@ -17,8 +17,12 @@
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
-- mechanical state: parsed-clean (re-gated post w4-r1-revise 2026-09-28)
-- diagnostic: name: PlutusAppsUseCaseGameStateMachine | params: [Context] | body: [case]
+- mechanical state: parsed-clean
+- diagnostic: name: PlutusAppsUseCaseGameStateMachine | params: [ctx] | body: [case]
+- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 1
+- diagnostic: CU-142-plutus-apps-use-case-game-state-machine.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
+- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
 
 ## adabasic
 
@@ -52,3 +56,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-142-plutus-apps-use-case-game-state-machine.clog: purpose `minting+spending` -> `minting/spending`); coverage.jsonl artifact_sha256 updated for the touched artifact; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## Lane 88 r26 provenance
+
+- 2026-11-24 (lane 88 r26, review r23 B2): recorded gap. The r22 defect pair — reject-all on ledger shapes (variant datum rejected at the tag/arity gate) plus the fail-open bare-accept MintToken arm — is closed by refusal: the GameState variant has no record spelling. Artifact bytes CHANGED (the rewrite refuses; no artifact ships — the r22 accepted-row bytes are history). Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated to recorded-gap with the live 44:1 refusal.

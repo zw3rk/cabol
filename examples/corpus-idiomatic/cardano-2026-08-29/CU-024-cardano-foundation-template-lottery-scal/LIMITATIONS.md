@@ -74,20 +74,30 @@ Lane uncertainties for the reviewer: Posture judgment call: fail-closed (CU-040-
 
 ## pascard
 
-- lotteryState discriminator (Empty | PlayerOneRevealed(len,pkh) | PlayerTwoRevealed(len,pkh), LotteryValidator.scala:23-26) omitted from the datum record - constructor-payload variant types are a capability gap (PAS-15(3)); every branch is state-blind.
-- State gates unenforceable (fail-open): too-early Lose/Timeout rejection in Empty (source:174-175) and double-reveal failures (source:188-189,243-244) cannot be spelled - those branches accept in any state given their guards.
-- RevealPlayerOne/RevealPlayerTwo keep only the sha2_256 preimage check (source:88-89,132-133); exactly-one-continuation-output (source:91-96), inline-datum (source:100-103), state-transition validation (source:106-114,150-158), unchanged secrets/deadline (source:117-128,161-172), and preimage-length match (source:108,152) are inexpressible (no output inspection, equality, or byte-string length on this surface) - fail-open.
-- Empty-leg new-state signer check (source:109-112,153-156) dropped - player identities live inside the state variants, not the datum, so no SignedBy can name them.
-- Winning-reveal fence isEntirelyBefore(revealDeadline) (source:196-199,252-255) dropped - it reads the validity upper bound and no Ends*/upper-bound predicate exists on this surface - fail-open.
-- Winner determination (len1+len2) mod 2 == 0 (source:200-201,256-257) dropped - no arithmetic operators (PAS-15(11)); the game outcome is unenforceable - fail-open.
-- Lose renders the PlayerOneRevealed leg's conceder preimage check (source:203-207); winner-output credential check (source:210-215) and >=own-input-lovelace payout (source:216-219) inexpressible (no output-index addressing, no own-input value accessor) - fail-open on that leg.
-- Lose mirrored PlayerTwoRevealed leg (source:259-274, tests playerOneSecret) is fail-closed: the rendered guard tests player_two_secret, so source-accepting mirrored Lose txs reject.
-- Timeout keeps the revealer preimage check (source:221-225) and StartsAfter on the datum deadline (source:227-230; isEntirelyAfter mapped strict per PAS-16 + CU-006 precedent); paysAtLeast payout pin to the revealer (source:234-237,299-305) inexpressible (recipient unnameable, pot unreadable) - fail-open on that leg.
-- Timeout mirrored PlayerTwoRevealed leg (source:276-293, tests playerTwoSecret) is fail-closed: the rendered guard tests player_one_secret, so source-accepting mirrored Timeout txs reject.
-- Secrets typed PaymentKeyHash (28 bytes) against source arbitrary-length ByteStrings (source:11-12; >=32-byte preimage recommendation source:62-65) - FC06 hashlock/CU-022 image precedent; field-type register gap (PAS-04).
-- revealDeadline typed Integer against source PosixTime (PAS-15(10) gap); POSIX-time convention kept, no unit conversion.
-- Redeemer preimage payloads ride on Context.Redeemer.Sha256 (FC06 idiom; no constructor-payload binding, PAS-13); Lose's winnerOutputIdx payload and index-addressed output selection (source:210,265) have no surface form.
-- Structural absorptions: redeemer/datum decode failures (source:79-80) map to the typed Datum binding + case dispatch; own-input lookup (source:76-77) and the source's inline error strings have no channel (no reject statement, PAS-15(4)); findOwnInputOrFail is absorbed by the spending entry.
-- Net acceptance relation (PAS-19): neither weaker nor stronger than the source - reveal branches accept strictly more (state-blindness + dropped guards); Lose/Timeout accept more on their PlayerOneRevealed legs but reject the source-accepting mirrored PlayerTwoRevealed legs.
+RECORDED GAP (lane 88 r26, review r23 B2): the unit ships no artifact. The
+r22 rewrite declared a three-field record, but the source datum State is
+Constr 0 [s1, s2, deadline, lotteryState] (LotteryValidator.scala) — a
+real four-field State datum is rejected by the locked arity-strict cast,
+so the rewrite rejected every source-shaped RevealPlayerOne transaction
+(review r23 B2, value-proven on source-shaped data at default and -O1).
+The four-field shape cannot be spelled: the fourth field is the nested
+constructor variant lotteryState (Empty | PlayerOneRevealed(len,pkh) |
+PlayerTwoRevealed(len,pkh), :23-26), and record fields must hold values
+the legs can read (PaymentKeyHash/Bytes/Integer/subrange) — the honest
+four-field declaration below refuses at check time (measured:
+`CU-024…pascard:44:1: error: [PASC-EP-E008] the datum record holds values
+the legs cannot read`; `pascard check`, `pascard compile` default and
+`-O1` all exit 1, no artifact). The r22 reject-all is gone by refusal:
 
-Lane uncertainties for the reviewer: Leg choice: with the state discriminator inexpressible, Lose/Timeout render the PlayerOneRevealed legs (first revealed state in source order, the legs the source's comments narrate); a reviewer could prefer the common-core-only rendering (Timeout: fence only; Lose: bare accept per CU-006 Start/Bid precedent) or the maximal fail-closed both-secrets conjunction (unsatisfiable - dead branch); the choice is disclosed in the header. Context.Redeemer.Sha256 on a two-payload redeemer (Lose carries preimage+winnerOutputIdx) is unexercised evidence - FC06 is single-payload. The StartsAfter mapping is grounded on the corpus Scalus checkout ea3f939bdc3b, which postdates the template's 0.18.2 pin (build.sbt:6) - same version caveat as CU-022. Parse gate NOT run (ask forbids parsers/compilers; controller verifies); shell 1 is the parse-expected route-register form. reviewer left 'queued'; I never self-accept.
+- lotteryState discriminator inexpressible — constructor-payload variant types are a capability gap (PAS-15(3)); no Data/variant field spelling reaches a readable leg.
+- State gates unenforceable: too-early Lose/Timeout rejection in Empty (source:174-175) and double-reveal failures (source:188-189,243-244) cannot be spelled.
+- RevealPlayerOne/RevealPlayerTwo guards beyond the sha2_256 preimage check (source:88-89,132-133) inexpressible: exactly-one-continuation-output (source:91-96), inline-datum (source:100-103), state-transition validation (source:106-114,150-158), unchanged secrets/deadline (source:117-128,161-172), preimage-length match (source:108,152) — no output inspection, equality, or byte-string length on this surface.
+- Empty-leg new-state signer check (source:109-112,153-156) dropped — player identities live inside the state variants, so no SignedBy can name them.
+- Winning-reveal fence isEntirelyBefore(revealDeadline) (source:196-199,252-255) reads the validity upper bound; the exposed Ends* legs (ADDENDUM 8(1)) cannot help while the datum gate itself is unspellable.
+- Winner determination (len1+len2) mod 2 == 0 (source:200-201,256-257) dropped — no arithmetic operators (PAS-15(11)).
+- Lose winner-output credential check (source:210-215) and >=own-input-lovelace payout (source:216-219) inexpressible (no output-index addressing, no own-input value accessor); Timeout paysAtLeast payout pin (source:234-237,299-305) likewise inexpressible.
+- Secrets would type Bytes against source arbitrary-length ByteStrings (source:11-12); revealDeadline Integer against source PosixTime; POSIX-time convention kept, no unit conversion.
+- Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 reject-all (every source-shaped accept rejected) is gone by refusal. The branch bodies are kept in the refusing source as the documented expressible subset a future variant-datum surface would complete.
+- `pascard parse` still exits 0 (`name: CardanoFoundationTemplateLotteryScal`, `params: [ctx]`, `body: [case]`); the refusal is at check/compile time, located at the program.
+
+Lane uncertainties for the reviewer: The StartsAfter mapping is grounded on the corpus Scalus checkout ea3f939bdc3b, which postdates the template's 0.18.2 pin (build.sbt:6) — same version caveat as CU-022. Route measured this session (parse/check/compile exits above). reviewer left 'queued'; I never self-accept.

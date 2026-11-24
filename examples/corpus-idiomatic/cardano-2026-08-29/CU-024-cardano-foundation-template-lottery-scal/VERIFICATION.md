@@ -39,7 +39,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateLotteryScal | params: [Context] | body: [case]
+- diagnostic: name: CardanoFoundationTemplateLotteryScal | params: [ctx] | body: [case]
+- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 1
+- diagnostic: CU-024-cardano-foundation-template-lottery-scal.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
+- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
 
 ## R1 K3 provenance
 
@@ -60,3 +64,7 @@
 ## R4 register numbering provenance
 
 - 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Lane 88 r26 provenance
+
+- 2026-11-24 (lane 88 r26, review r23 B2): recorded gap. The r22 rewrite's reject-all (real four-field State datum rejected at the arity-strict cast, every source-shaped accept rejected) is closed by refusal: the nested-variant fourth field is unspellable (record fields must hold leg-readable values). Artifact bytes CHANGED (the rewrite refuses; no artifact ships — the r22 accepted-row bytes are history). Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated to recorded-gap with the live 44:1 refusal.

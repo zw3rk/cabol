@@ -441,7 +441,7 @@ carrying an era clause down the FC07-shaped path, so a hybrid is unparseable.
    `type AuctionAction = (Bid, Withdraw, Settle);` / `begin`.
 2. **Params-before-purpose, no era clause** — `program N;` / `params Context` /
    `purpose spending` / optional `const` or `type` declarations / `begin … end.`
-   DO (CU-019 `.pascard:37-44` with the typed `const owner`; CU-029
+   DO (CU-019 `.pascard:52-60` with the typed `const owner`; CU-029
    `.pascard:39-45`, CU-041 `.pascard:42-50`, CU-112 `.pascard:45-52` with the
    datum record).
 3. **Era+purpose-first (FC07-exact) with single-line record, typed params,
@@ -528,7 +528,7 @@ unit told two policy stories (pilot-t17 §4b, thread (b)).
    configuration to output-datum configuration"; CU-032 `SimpleWalletDatum`,
    CU-148 `PubKeyDatum`). Where datum relocation would change the policy, the
    disclosed-placeholder alternative is the typed 56-zero const: DO (CU-019
-   `.pascard:40`) `const owner: PaymentKeyHash =
+   `.pascard:57`) `const owner: PaymentKeyHash =
    "00000000000000000000000000000000000000000000000000000000";` with the
    header stating it is an instantiation placeholder, not a source value.
    DON'T: invent a key hash, or leave the parameter an undeclared free
@@ -1721,4 +1721,4 @@ PAS-04's evidenced `PaymentKeyHash` spelling names the source-ecosystem field ty
 
 **DO** — round-5 minting-case signer legs: CU-053 compiles. Round 6: all three arms keep their expressed legs but are closed via the nobody signature — the origin/node state-output legs (origin-node datum/value structure, covering-node order, validated node outputs/inputs, merged datum, burn-exactly-one) are inexpressible in case arms (PAS-30 DON'T; PAS-15(6)/(12)) — so every mint REJECTs including source-valid ones.
 
-**DON'T** — still refused with the reason named: CU-201 (placeholder TxId, PAS-11), CU-170/172/174/175/182/205 (value predicates in case arms, PAS-22 DON'T), and datum-digest arms (e.g. CU-022/024/141/142). The round-4 entries for flat signer-plus-validity pairs (CU-041/042/050/154/164/208/211) and signer legs under a minting purpose (CU-053) are admitted since round 5 — field spelling is not a new leg, and PAS-11 amended keeps minting SignedBy sanctioned. (Round-1 P6 had listed CU-021 as stay-refused for an undeclared preimage; it declares `secret` 56-zero and is shape-identical to CU-057, so the faithful (3)+(4) composition compiles it — recorded as an anticipated finding, and its vectors sit in the DO rows above.)
+**DON'T** — still refused with the reason named: CU-201 (placeholder TxId, PAS-11), CU-170/172/174/175/182/205 (value predicates in case arms, PAS-22 DON'T), and unspellable datum shapes (e.g. CU-024/141/142 — CU-022's digest arm compiles, lane 88 r26; its state rows are partial, not refused). The round-4 entries for flat signer-plus-validity pairs (CU-041/042/050/154/164/208/211) and signer legs under a minting purpose (CU-053) are admitted since round 5 — field spelling is not a new leg, and PAS-11 amended keeps minting SignedBy sanctioned. (Round-1 P6 had listed CU-021 as stay-refused for an undeclared preimage; it declares `secret` 56-zero and is shape-identical to CU-057, so the faithful (3)+(4) composition compiles it — recorded as an anticipated finding, and its vectors sit in the DO rows above.)

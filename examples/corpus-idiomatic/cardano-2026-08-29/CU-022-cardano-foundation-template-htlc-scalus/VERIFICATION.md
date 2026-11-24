@@ -39,7 +39,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateHtlcScalus | params: [Context] | body: [case]
+- diagnostic: name: CardanoFoundationTemplateHtlcScalus | params: [ctx] | body: [case]
+- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 0
+- `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts (DeepNesting/ExcessiveBuiltinApplications BE-UPLC-STRUCT-W warnings only)
+- value battery T/l88-pascard/r26/b2/cu022_battery.py on source-shaped data (pinned pluc, default and -O1 agree, 0 mismatches): commit arm 4/4, reveal arm time/signature rows agree, 7-tick open/closed boundary sweep agrees, sha3/sha256 cross-family rows follow the disclosed substitution
 
 ## RC N-1 provenance
 
@@ -48,3 +52,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-022-cardano-foundation-template-htlc-scalus.abas: lane `w1-cu-0022-adabasic` -> `w1-cu-022-adabasic`; CU-022-cardano-foundation-template-htlc-scalus.cabol: lane `w1-cu-0022-cabol` -> `w1-cu-022-cabol`; CU-022-cardano-foundation-template-htlc-scalus.clog: lane `w1-cu-0022-cardalog` -> `w1-cu-022-cardalog`; CU-022-cardano-foundation-template-htlc-scalus.karda: lane `w1-cu-0022-karda` -> `w1-cu-022-karda`; CU-022-cardano-foundation-template-htlc-scalus.pascard: lane `w1-cu-0022-pascard` -> `w1-cu-022-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## Lane 88 r26 provenance
+
+- 2026-11-24 (lane 88 r26, review r23 B2): partial. The reveal arm gains the tick-exact EndsBefore upper fence (source-shaped battery at default and -O1, 0 mismatches); only the disclosed sha3/sha256 hash-family substitution remains. Artifact bytes CHANGED (fence added): sha re-pinned to live bytes. Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated; state stays accepted.

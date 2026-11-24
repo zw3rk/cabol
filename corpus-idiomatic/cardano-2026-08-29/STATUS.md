@@ -677,3 +677,18 @@ Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
   (`sweep-final.jsonl`). Gap census at close: 8,472 bullets
   (`census-final.json`); it rose from 7,882 at stage 0 because the lanes
   appended census and posture records to the unit notes.
+
+## Lane 88 r26 (2026-11-24) — review r23 B2 corpus truth
+
+- **Ledger moves:** 4 pascard rows `accepted` → `recorded-gap` (CU-019 mint
+  guard, CU-024 four-field State, CU-141 bare-bytes datum, CU-142 variant
+  datum: each r22 rewrite either accepted what the source rejects or
+  rejected every source-shaped input; each unit now refuses at check time
+  with a located diagnostic and ships no artifact). New tallies: 775
+  rows, 716 `accepted`, 59 `recorded-gap`. All five `artifact_sha256`
+  values re-pinned to the rewritten files.
+- CU-022 stays `accepted` (partial): the reveal arm gains the tick-exact
+  EndsBefore upper fence (source-shaped battery, 0 mismatches at default
+  and -O1); only the disclosed sha3/sha256 hash-family substitution
+  remains. Classifications: CU-019/024/141/142 recorded-gap, CU-022
+  partial, no faithful claim change elsewhere.

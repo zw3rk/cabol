@@ -18,17 +18,30 @@ Lane uncertainties for the reviewer: Two LINKAGE compositions are authority-grou
 
 ## pascard
 
-- GameParam (payee_pkh, start_time) dropped, not relocated: source-documented as validation-unused, script-address parameterization only (Alonzo.hs:115-118); datum relocation (PAS-21(3)) rejected because it would add fields absent from the source's single-field HashedString datum ABI; no key-hash or time literal invented.
-- Datum wire shape: source HashedString is a newtype over BuiltinByteString (a bare on-chain bytestring); this surface spells datums only as records, so the digest is wrapped as the one-field record GameDatum — a shape coarsening at equal policy.
-- Datum field typed PaymentKeyHash (28-byte key-hash shape) against the source's 32-byte sha2_256 digest — the only evidenced byte-bearing field type (FC06 hashlock precedent; CU-024 same choice); the equality relation is unchanged.
-- Redeemer payload: source ClearString is a bare bytestring; rendered as the unconstrained redeemer consumed only via Context.Redeemer.Sha256 — the surface has no bytestring redeemer payload binding (PAS-13).
-- Off-chain endpoints lock/guess (LockArgs/GuessArgs, yieldUnbalancedTx balancing/submission, fundsAtAddressGeq wait, hashString/clearString helpers, Alonzo.hs:135-186), datum-decode helpers findSecretWordValue/secretWordValue (:188-197), the contract loop (:199-202) are wallet/PAB host effects — not translated (no procedures-as-effects, PAS-15(14); no host-language code, A7).
-- covIdx coverage helper (Alonzo.hs:129-131) is tooling plumbing, not policy — not translated.
-- Source targets Plutus V2 script contexts (ScriptContextV2, the 'Alonzo version'); the artifact makes no era claim — shell 1 carries no era clause on this surface.
-- Net acceptance relation against the source: neither weaker nor stronger — the single source leg is the whole artifact policy, same hash family, same operand positions.
-- Parse gate (dune exec pascard -- parse) NOT run: the ask forbids running parsers/builds; reported as not run, controller verifies.
+RECORDED GAP (lane 88 r26, review r23 B2): the unit ships no artifact. The
+source datum HashedString is a newtype over BuiltinByteString
+(Alonzo.hs:82-83), i.e. a bare on-chain bytestring with no constructor
+tag. The r22 rewrite wrapped the digest as the one-field record GameDatum,
+but the locked cast is tag-strict, so the real bare-bytes datum was
+rejected — the rewrite rejected every source-shaped input, including the
+source-accepting correct-guess spend (review r23 B2, value-proven on
+source-shaped data at default and -O1). A bare-bytes datum has no binding
+form on this surface (the locked surface knows PaymentKeyHash and
+PosixTime besides records), so the honest cast below refuses at check
+time (measured: `CU-141…pascard:48:6: error: [PASC-EP-E005] unknown type
+'Bytes': the locked surface knows PaymentKeyHash and PosixTime`;
+`pascard check`, `pascard compile` default and `-O1` all exit 1, no
+artifact). The r22 reject-all is gone by refusal:
 
-Lane uncertainties for the reviewer: The Context.Redeemer.Sha256(X) predicate semantics (sha256 of the redeemer payload equals X) are grounded in the FC06/CU-021/CU-022/CU-024 artifacts I read, not in a pascard checker spec; the operand direction matches FC06's datum-hashlock usage 1:1. GameParam: I dropped it rather than the PAS-21(3) default datum relocation, because the source's own comment (Alonzo.hs:115-118) says it is not used in validation and relocation would add fields absent from the source's single-field HashedString datum ABI; CU-149's apAsset drop is the precedent. Flagged for the queued senior review. Parse gate not run (forbidden by the ask); controller verifies.
+- Datum wire shape inexpressible: bare bytestring digest has no datum-binding spelling; the record wrap is removed, not kept as a coarsening.
+- The single source leg (isGoodGuess actual == sha2_256 guess', Alonzo.hs:125) is kept in the refusing source as the documented policy core: the digest would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
+- GameParam (payee_pkh, start_time) dropped, not relocated: source-documented as validation-unused, script-address parameterization only (Alonzo.hs:115-118); no key-hash or time literal invented.
+- Off-chain endpoints lock/guess, datum-decode helpers, the contract loop are wallet/PAB host effects — not translated (PAS-15(14), A7); covIdx is tooling plumbing.
+- Source targets Plutus V2 script contexts (ScriptContextV2, the 'Alonzo version'); the unit makes no era claim.
+- Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 reject-all is gone by refusal.
+- `pascard parse` still exits 0 (`name: PlutusAppsUseCaseGame`, `params: [ctx]`); the refusal is at check/compile time, located at the var declaration.
+
+Lane uncertainties for the reviewer: GameParam dropped rather than PAS-21(3) datum-relocated, because the source's own comment (Alonzo.hs:115-118) says it is not used in validation; CU-149's apAsset drop is the precedent. Route measured this session (parse/check/compile exits above). Flagged for the queued senior review.
 
 ## adabasic
 

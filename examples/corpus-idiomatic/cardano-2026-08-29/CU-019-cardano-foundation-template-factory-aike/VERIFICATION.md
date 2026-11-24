@@ -39,7 +39,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateFactory | params: [Context] | body: [require; require; accept]
+- diagnostic: name: CardanoFoundationTemplateFactory | params: [ctx] | body: [require-cardano; require-cardano; accept]
+- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 1
+- diagnostic: CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
+- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 64:41 diagnostic)
 
 ## R4-P2 R4P2A provenance
 
@@ -70,3 +74,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-019-cardano-foundation-template-factory-aike.abas: lane `pilot-cu-0019-adabasic` -> `pilot-cu-019-adabasic`; CU-019-cardano-foundation-template-factory-aike.cabol: lane `pilot-cu-0019-cabol` -> `pilot-cu-019-cabol`; CU-019-cardano-foundation-template-factory-aike.clog: lane `pilot-cu-0019-cardalog` -> `pilot-cu-019-cardalog`; CU-019-cardano-foundation-template-factory-aike.karda: lane `pilot-cu-0019-karda` -> `pilot-cu-019-karda`; CU-019-cardano-foundation-template-factory-aike.pascard: lane `pilot-cu-0019-pascard` -> `pilot-cu-019-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## Lane 88 r26 provenance
+
+- 2026-11-24 (lane 88 r26, review r23 B2): recorded gap. The r22 rewrite's fail-open (owner-signed no-mint and quantity-2 accepts, both source-rejected) is closed by refusal: the mint guard is inexpressible on the locked surface (redeemer-carried policy vs key-gated policy slot; MintsExactlyOne needs an unusable Minting cast). Artifact bytes CHANGED (the rewrite refuses; no artifact ships — the r22 accepted-row bytes are history). Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated to recorded-gap with the live 64:41 refusal.
