@@ -196,6 +196,24 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-24 — AdaBasic installed-library older route closed (lane l99 r22)
+
+Controller ruling B1 option (a), ADDENDUM 12(3): no older route ships in
+any entry point, CLI or installed library. The `Surface` Legacy_program
+arm retires every older `PROGRAM` source with located
+`ABAS-SURFACE-RETIRED` (facade locations where the facade recognizes the
+route, `Surface` head otherwise), no artifact; the lowering behind it is
+deleted (cardano-policy lowering with its `ben`/`abc123` hole, the FC03
+count/signer lowering, the teaching `Basic_ir` compile/eval lowering and
+the C01 wrappers). Facade legs retirements name the older PROGRAM
+surface generically (N2); a BOM/control character before `CONTRACT`
+routes canonical so the parser reports it located (N3). Teaching cells
+in `test/adabasic` converted to retirement pins or kept-entry pins;
+installed API baselines re-pinned. Older-only capabilities without a
+forward twin (MAP/TX_OUTPUTS/SC.OUTPUTS walks, `FOR EACH` aliases,
+byte-identical-UPLC sugar equivalence, teaching host-fold eval) are
+recorded gaps (`lode/GAPS.md`).
+
 ### 2026-11-23 — AdaBasic older-route deletion (lane l99 r19)
 
 ADDENDUM 12(7): the lowering behind every older route is deleted

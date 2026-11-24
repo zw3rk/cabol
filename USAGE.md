@@ -437,14 +437,20 @@ name the route; all refusals are located `file:line:col` diagnostics):
   and accepts what `compile` accepts — `check` never passes a program
   `compile` refuses under the same flags (closed `lode/DEBT.md`
   `DEBT-ABAS-LD-A2-RESIDUAL` row 7, lane l99 r9). Legacy is retired
-- AdaBasic older routes (lane l99 r19: older-route code deleted;
-  refusals unconditional): narrowing (`PLUTUS V3` /
-  `CONTEXT ... AS SCRIPTCONTEXT`) and `WITH` record sources refuse on
-  every route with the located `[ABAS-SURFACE-RETIRED]` diagnostic
-  naming the forward model
+- AdaBasic older routes (lanes l99 r19-r22: older-route code deleted,
+  refusals unconditional, CLI and installed library alike):
+  narrowing (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`) and `WITH`
+  record sources refuse on every route with the located
+  `[ABAS-SURFACE-RETIRED]` diagnostic naming the narrowing surface and
+  the forward model
   (`examples/adabasic/identity/vesting_fc01.abas`); legs and bare
   `PROGRAM` sources refuse with `[ABAS-CLI-LEGACY-RETIRE]` on the CLI
-  (`[ABAS-SURFACE-RETIRED]` through the installed facade). No env var,
+  (`[ABAS-SURFACE-RETIRED]` through the installed facade, where legs
+  name the older PROGRAM surface generically and point at the forward
+  form). The lowering behind every refusal is deleted (r22: the
+  `Surface` Legacy_program arm retires; the cardano-policy lowering,
+  the FC03 count/signer lowering and the teaching `Basic_ir`
+  compile/eval fallback are gone). No env var,
   flag or test hook re-enables an older route. A parameterized
   no-`CONTEXT` `SPENDING` body no lowering route owns refuses bare
   `check`/`compile` identically: a catalog-named body the envelope

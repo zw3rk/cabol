@@ -58,15 +58,31 @@ Cost is its own measure-first optimisation track. Consequences:
   `src/adabasic/residual_sc_datum_binds.ml`, and the legs compilers
   (`compile_legs_with`, `compile_redeemer_with`,
   `compile_datum_deadline_with`, `compile_datum_bound_with`,
-  `compile_mint_with` and wrappers; `compile_count_with` stays as the
-  forward signer-counter lowering). Every older route refuses
+  `compile_mint_with` and wrappers). Lane l99 r22 deleted the rest
+  behind the retired `Surface` Legacy_program arm: the cardano-policy
+  lowering, the FC03 `compile_count_with` /
+  `compile_signer_count_ge_with` lowering, and the teaching
+  `Basic_ir` compile/eval lowering. Every older route refuses
   unconditionally, located, with no
-  artifact: narrowing/record `ABAS-SURFACE-RETIRED` naming the forward
-  model (`examples/adabasic/identity/vesting_fc01.abas`); legs/bare
+  artifact: narrowing/record `ABAS-SURFACE-RETIRED` naming the narrowing
+  surface and the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`); legs/bare
   `PROGRAM` `ABAS-CLI-LEGACY-RETIRE` on the CLI
-  (`ABAS-SURFACE-RETIRED` through the installed facade). There is no
+  (`ABAS-SURFACE-RETIRED` through the installed facade, legs naming the
+  older PROGRAM surface generically). There is no
   switch: no env var, flag or test hook re-enables an older route
   (ADDENDUM 13(5)).
+- Recorded gaps (lane l99 r22, ADDENDUM 12(6)): older-only capabilities
+  with no forward twin, deleted with the teaching lowering. They refuse
+  with located `ABAS-SURFACE-RETIRED` (exit 1, no artifact), not rewrites:
+  the MAP host-map values walk and `MAP_LOOKUP` verdicts (W14), the
+  `TX_OUTPUTS` stand-in walk (W15), the `REQUIRE SUM` list walk (W7) and
+  `FOR RESIDUAL` range walk (W10) with their byte-identical-UPLC sugar
+  equivalences (`FOR EACH` aliases, W6-023 `SELECT CASE`, W6-021
+  SC.OUTPUTS dual-parse), the SC.OUTPUTS walks over real ScriptContext
+  fixtures (A1, DEF-006), the teaching host-fold verdicts
+  (`FOR`/`EVALUATE`/`IF`, C01 fixtures), and the C01 observational eval
+  and teaching source maps.
 - Recorded gap (ADDENDUM 12(6)): narrow REF.ID view. The old narrowing
   route compiled a raw-bytes `REF.ID IN CTX.TX.SIGNATORIES` comparison
   (old accept/reject fees 26931/82599 lovelace, r17 report). The forward
