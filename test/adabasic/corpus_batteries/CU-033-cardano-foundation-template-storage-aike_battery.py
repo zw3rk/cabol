@@ -5,11 +5,15 @@
 #   source sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # storage.ak; one cite per battery row, file order):
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: unknown (RegistryDatum imported from storage/types, not in the fetched storage.ak)
+#   redeemer: storage.ak:11-11 KIND any Data (spend takes _redeemer: Data, ignored; arm hard-fails)
 #   row 1: storage.ak:11-12
 #   row 2: storage.ak:11-12
 #   row 3: storage.ak:15-17
 #!/usr/bin/env python3
-"""Battery CU-033-cardano-foundation-template-storage-aike (FAITHFUL: source accepts nothing).
+"""Battery CU-033-cardano-foundation-template-storage-aike (PARTIAL: source accepts nothing;
+datum encoding unverified -- RegistryDatum lives in the unpinned storage/types import).
 Oracle: pinned original storage/onchain/aiken/validators/storage.ak @ cbc86fc5 (fetched
 704 bytes). The spend arm is a hard-coded fail ("Storage UTxOs are immutable", storage.ak:12)
 and the else(_) arm fails every non-spend purpose (:15-17); the artifact's single REJECT

@@ -5,8 +5,11 @@
 #   source sha256: d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # contract.py; one cite per battery row, file order):
-#   row 1: contract.py:92-93
-#   row 2: contract.py:92-93
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: contract.py:5-22 KIND Constr 0 [source: PubKeyHash, beneficiary: PubKeyHash, fee_address: bytes, fee: int, deadline: POSIXTime, limit: int]
+#   redeemer: contract.py:40-47 KIND Constr 0 ClaimRedeemer / Constr 1 RefundRedeemer (CONSTR_ID)
+#   row 1: contract.py:5-22
+#   row 2: contract.py:46-47
 #   row 3: contract.py:93
 #   row 4: contract.py:70-78
 #   row 5: contract.py:61-63

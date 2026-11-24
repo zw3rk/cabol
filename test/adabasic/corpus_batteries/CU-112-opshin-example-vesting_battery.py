@@ -5,15 +5,19 @@
 #   source sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # vesting.py; one cite per battery row, file order):
-#   row 1: vesting.py:36-37
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: vesting.py:5-8 KIND Constr 0 [beneficiary: bytes, deadline: POSIXTime]
+#   redeemer: vesting.py:31-32 KIND any (validator takes ScriptContext only; redeemer unchecked)
+#   row 1: vesting.py:5-8
 #   row 2: vesting.py:37
-#   row 3: vesting.py:31-38
+#   row 3: vesting.py:31-32
 #   row 4: vesting.py:36
 #   row 5: vesting.py:37
 #   row 6: vesting.py:36
 #   row 7: vesting.py:33
 #   row 8: vesting.py:35
 #   row 9: vesting.py:35
+#   row 10: vesting.py:5-8
 #!/usr/bin/env python3
 """Battery CU-112 vesting spending over VestingParams beneficiary/deadline (opshin vesting.py) (adabasic). Oracle: pinned opshin vesting.py (see SOURCE.md)."""
 import os, subprocess, sys
@@ -49,6 +53,7 @@ for lvl, flag in (("dflt", []), ("o1", ["-O", "1"])):
 TXID = bytes.fromhex("aa" * 32)
 BEN = b"b" * 28
 OTHER = b"x" * 28
+B29 = b"c" * 29
 D = 1000
 def ctx(signers, lo, redeemer=None, datum=None, purpose=None):
     if redeemer is None: redeemer = C.i(0)
@@ -68,6 +73,10 @@ cases = [
     ("claim minting-purpose (source REJECT else-fail)", ctx([BEN], 1500, purpose=MINT), "reject"),
     ("claim malformed datum tag (source REJECT decode)", ctx([BEN], 1500, datum=BADDATUM), "reject"),
     ("claim missing datum (source REJECT decode)", ctx([BEN], 1500, datum=None, purpose=C.spending_script_info(TXID, 0, None)), "reject"),
+    # Original-shaped non-28-byte beneficiary (VestingParams.beneficiary is
+    # plain bytes, vesting.py:7): the source rejects (never in signatories)
+    # and the translation rejects (PaymentKeyHash decode / IN-signers fail).
+    ("claim 29-byte beneficiary (source REJECT not-in-signers)", ctx([BEN], 1500, datum=C.Constr(0, (C.b(B29), C.i(D)))), "reject"),
 ]
 
 fails = 0

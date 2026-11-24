@@ -240,6 +240,7 @@ def check_row(root, row, fetch, batteries):
 ENCODER_LINE_RE = re.compile(
     r"^#\s+(datum|redeemer):\s+(\S+?):(\d+)-(\d+)\s+KIND\s+(\S.*\S|\S)\s*$")
 ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*$")
+ENCODER_UNKNOWN_RE = re.compile(r"^#\s+(datum|redeemer):\s+unknown\s+\((.+)\)\s*$")
 
 
 def check_battery_encoder(u, txt, orig):
@@ -257,6 +258,16 @@ def check_battery_encoder(u, txt, orig):
             continue
         m = ENCODER_NONE_RE.match(line)
         if m:
+            enc[m.group(1)] = None
+            continue
+        # unknown: the encoder lives outside the fetched original
+        # (unpinned import); the unit is PARTIAL with the gap disclosed,
+        # and the human round verifies the claim once.
+        m = ENCODER_UNKNOWN_RE.match(line)
+        if m:
+            if not m.group(2).strip():
+                fail(u, "battery-encoder", "ENCODER %s unknown without reason"
+                     % m.group(1))
             enc[m.group(1)] = None
     for which in ("datum", "redeemer"):
         if which not in enc:
