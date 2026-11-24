@@ -24,8 +24,11 @@ let source_path =
         "examples/family/contracts/FC07-gift-simple/cardalog/port.clog"
 
 (** Pre-rewrite FC07 port (m8 narrowing). The shipped port.clog is a locked
-    module since the FAM-1 rewrite; this older-route program keeps working
-    until parity and pins the canonical parser/checker/lowerer path. *)
+    module since the FAM-1 rewrite. Lane 94 r25 (ADDENDUM 12(3)(7)): the
+    narrowing route is retired — [legacy_port_source] now refuses with
+    CLOG-SURFACE-RETIRED at the CLI; only the [Surface.compile]
+    library entry below still lowers it as an internal test helper
+    (ADDENDUM 15). *)
 let legacy_port_source =
   "% FC07 gift \xe2\x80\x94 m8 narrowing: one-field gift_datum, then member of signers.\n"
   ^ ":- plutus(v3).\n" ^ ":- context(Ctx).\n" ^ "\n"
@@ -88,10 +91,17 @@ let test_exact_source_uses_canonical_parser_checker_and_lowerer _ =
             ^ Tooling.format_compile_failure failure))
 
 let test_canonical_grammar_failure_is_terminal _ =
-  (* The legacy residual scanner is case-insensitive. The canonical grammar
-     is lower_snake_case. This mutant proves that the scanner cannot dominate
-     a canonical grammar refusal on the public route. *)
-  let mutant = replace_once ~needle:"script(" ~replacement:"Script(" source in
+  (* Lane 94 r25 (ADDENDUM 12(3)(7)): the narrowing route is retired, so
+     the case-mutant moves to the locked port: an uppercase predicate in
+     a locked module refuses with the located locked parse diagnostic on
+     the public route — terminal (no artifact). The locked lowerer maps
+     its errors to Phase_surface on this entry (as on every compile
+     entry); the code and exact span are unchanged in strength. *)
+  let port_source = read source_path in
+  let mutant =
+    replace_once ~needle:"tx_signer(TxInfo, Beneficiary)"
+      ~replacement:"Tx_signer(TxInfo, Beneficiary)" port_source
+  in
   let input = Filename.temp_file "cardalog-fc07-case-" ".clog" in
   let output = Filename.temp_file "cardalog-fc07-case-" ".uplc" in
   Sys.remove output;
@@ -104,15 +114,15 @@ let test_canonical_grammar_failure_is_terminal _ =
       match Tooling.compile_public_structured ~input_file:input ~output_file:output with
       | Ok _ ->
           assert_failure
-            "scanner-tolerated uppercase predicate bypassed canonical grammar"
+            "uppercase predicate bypassed locked grammar on public route"
       | Error failure ->
-          assert_equal ~msg:"terminal route phase" Tooling.Phase_parse
+          assert_equal ~msg:"terminal route phase" Tooling.Phase_surface
             failure.phase;
           assert_equal ~msg:"terminal route code" "CLOG-LC2-E-PARSE"
             failure.code;
-          assert_equal ~msg:"uppercase predicate span line" 5
+          assert_equal ~msg:"uppercase predicate span line" 19
             failure.span.start_pos.line;
-          assert_equal ~msg:"uppercase predicate span column" 1
+          assert_equal ~msg:"uppercase predicate span column" 5
             failure.span.start_pos.column;
           assert_bool "terminal failure publishes no UPLC"
             (not (Sys.file_exists output)))

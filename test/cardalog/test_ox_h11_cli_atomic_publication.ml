@@ -19,8 +19,11 @@ let project_root =
 let cardalog_exe =
   Filename.concat project_root "_build/default/src/cardalog/cardalog_main.exe"
 
+(* Lane 94 r25 (ADDENDUM 12(3)(7)): the bounded-auth fixture is retired
+   at the CLI. The atomic-publication boundary is route-agnostic, so both
+   cells move to a locked source at the same strength. *)
 let source =
-  Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog"
+  Filename.concat project_root "examples/cardalog/shared_signer.clog"
 
 type command_result = { stdout : string; stderr : string; status : int }
 

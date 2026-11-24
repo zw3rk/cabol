@@ -31,6 +31,11 @@ let port_path env_var rel =
     again, so every shipped-behaviour cell (frozen vectors,
     anti-specialization, noninterference) runs on the shipped file via
     Surface and pins main's verdicts.
+    Lane 94 r25 (ADDENDUM 12(3)(7)): the older route is retired — the
+    shipped dispatch.clog is a locked module again, so shipped-behaviour
+    cells now route it through Locked_lower (as `cardalog compile` does);
+    the inline legacy program above stays as Surface-level regression
+    material via an internal library helper (ADDENDUM 15).
     CARDALOG_FC05_PORT still overrides the source for ad-hoc runs. *)
 let legacy_fc05_dispatch =
   "% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
