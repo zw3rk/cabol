@@ -10,6 +10,14 @@
 / date: 2026-09-24
 / lane: w2-cu-123-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): redeemer dispatch, parameter-relative fences and output/value legs inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the NewBid the source accepts (value-proven: r31 battery CU-123-plinth-template-auction.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer, upper-bound or output views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r31 battery CU-123-plinth-template-auction.prefail (gap proof vs
+/ the pre-gap form) and CU-123-plinth-template-auction.json (refusal, CLAIM-VERIFIED).
 
 / Plinth template first-price auction, spending side (the file declares
 / one spending validator, auctionTypedValidator, and no minting policy),
@@ -121,6 +129,8 @@ auctionLogic:{[tx;datum]
   / or back to the seller. Redeemer dispatch, the redeemer-carried
   / bid, parameter reads, the upper-bound fence, and output/value
   / traversal are all outside the sanctioned surface - fail closed.
+  require["a new bid refunds the previous bidder and preserves the settlement outputs (recorded gap: no output traversal)";
+    AuctionSettlementOutputsPreserved[tx;datum]];
   0b
  };
 

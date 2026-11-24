@@ -10,6 +10,14 @@
 / date: 2026-09-27
 / lane: w3-cu-0147-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): redeemer dispatch, the burn check and state/continuation legs are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the holder-signed PresentCredential the source accepts (value-proven: r31 battery CU-147-plutus-apps-use-case-prism.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer dispatch or continuation views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r31 battery CU-147-plutus-apps-use-case-prism.prefail (gap proof vs
+/ the pre-gap form) and CU-147-plutus-apps-use-case-prism.json (refusal, CLAIM-VERIFIED).
 
 / Prism credential state machine (plutus-apps use case Prism,
 / StateMachine.hs), translated onto the locked Karda surface. The
@@ -125,6 +133,8 @@ prismLogic:{[tx;datum]
   / (Revoked, anything) - refused. The redeemer dispatch, the
   / state datum, the burn check, and the continuation output are
   / all outside the sanctioned surface - fail closed.
+  require["the credential holder signed the present action (recorded gap: no redeemer dispatch)";
+    HolderSignedPresentCredential[tx;datum]];
   0b
  };
 

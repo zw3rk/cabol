@@ -10,6 +10,14 @@
 / date: 2026-09-29
 / lane: w5-cu-0063-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): Groth16/proof/validity legs inexpressible on the locked surface (redeemer-carried proof and validity, no crypto primitives), so the pre-gap form rejected every source-shaped input including the proof-carrying zkLogin spend the source accepts (value-proven: r31 battery CU-063-zklogin-aiken.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer reach, no crypto, no upper-bound validity view), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r31 battery CU-063-zklogin-aiken.prefail (gap proof vs
+/ the pre-gap form) and CU-063-zklogin-aiken.json (refusal, CLAIM-VERIFIED).
 
 / zkLogin (eryxcoop/zklogin-aiken backend, validators/zk_login.ak),
 / translated onto the locked Karda surface (locked FC01 fixture
@@ -142,6 +150,8 @@ imports:`PlutusV3`ZkLoginDatumV1;
 / primitive, or an unattested validity view -- all outside the
 / policy's reach -- so the body admits nothing (KRD-17(b)).
 zkLoginLogic:{[tx;datum]
+  require["groth16 proof verifies over the pinned verification key, proof list and public inputs (recorded gap: no crypto)";
+    ZkGroth16ProofVerifies[tx;datum]];
   0b
  };
 

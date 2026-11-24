@@ -10,6 +10,14 @@
 / date: 2026-09-30
 / lane: w7-cu-0081-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): reference-input, count, value and mint legs are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the balance-preserving transfer the source accepts (value-proven: r31 battery CU-081-cardano-ctf-aiken-challenges.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no reference-input, value or mint views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r31 battery CU-081-cardano-ctf-aiken-challenges.prefail (gap proof vs
+/ the pre-gap form) and CU-081-cardano-ctf-aiken-challenges.json (refusal, CLAIM-VERIFIED).
 
 / Cardano CTF bank_10_transfer bank validator (Invariant-0/cardano-ctf
 / bank.ak, Plutus V3 era), translated onto the locked Karda surface
@@ -153,6 +161,8 @@ imports:`PlutusV3`BankDatumV1;
 /   types. Fail closed: a 0b result rejects every spend of the bank
 /   UTxO (KRD-17(b)).
 bankLogic:{[tx;datum]
+  require["account inputs are at most two, an account output exists, and balances do not go negative (recorded gap: no reference-input/value views)";
+    BankAccountsBalancePreserved[tx;datum]];
   0b
  };
 
