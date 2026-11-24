@@ -1,0 +1,10 @@
+battery: conv-00/CU-147-plutus-apps-use-case-prism.json
+unit: CU-147-plutus-apps-use-case-prism  corpus-row: CC-0147
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "note": "spending credential-state machine (transition :62-77); redeemer dispatch, burn check, state/continuation legs inexpressible, policy fails closed (0b); datum carries relocated holder+authority; converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 137, column 5-line 137, column 34: unknown function `HolderSignedPresentCredential`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

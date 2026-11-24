@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-150-plutus-apps-use-case-stablecoin.prefail.json
+unit: CU-150-plutus-apps-use-case-stablecoin  corpus-row: CC-0150
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs", "note": "spend state-machine step (309-314): applyInput (288-306) first decodes the oracle message via verifySignedMessageConstraints scOracle (290), then MintStablecoin raises bsStablecoins/reserves with mustMintCurrency (293-298) and MintReserveCoin likewise (299-304), both gated by mustValidateInTimeRange from obsTime (305); PRE-GAP battery (accept row is scenario-level: the oracle-signed transition the source accepts cannot be byte-exhibited without the oracle key, so the row documents the divergence at scenario level while reject rows are byte-exact)"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_103_10065
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-oracle-signed-mint-stable  expect=accept
+  why: source accepts (scenario-level): MintStablecoin with a valid oracle-signed ConversionRate, exact forwarding-policy mint and a recomputed BankState output datum (288-306, step 309-314); the teaching context carries the datum and time shape but only an oracle-unsigned placeholder message, which the artifact never reads; artifact rejects every ctx (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+row reject-transition-no-oracle-sig  expect=reject
+  why: source rejects: oracle message check fails verifySignedMessageConstraints scOracle (290); artifact rejects: 0b
+  default=reject o1=reject OK
+row reject-unsigned-step  expect=reject
+  why: source rejects: step transition without participation fails the machine guards (279-314); artifact rejects: 0b
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-oracle-signed-mint-stable mismatch (default=reject o1=reject)

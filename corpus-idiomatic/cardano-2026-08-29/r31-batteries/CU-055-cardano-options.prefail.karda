@@ -1,0 +1,154 @@
+/ unit-id: CU-055-cardano-options
+/ corpus-row: CC-0055
+/ source-repo: fallen-icarus/cardano-options
+/ source-commit: b69127fd6db0bc48d49aa1f7ab278fc4095b68a8
+/ source-path: aiken/validators/cardano-options.ak
+/ source-sha256: 0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab
+/ license: Apache-2.0
+/ purpose: spending/minting/rewarding/certifying (only the spending endpoint renders)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0055-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Cardano Options (fallen-icarus/cardano-options, aiken/validators/
+/ cardano-options.ak; line refs below are to that file unless another
+/ module is named), translated onto the locked Karda surface. One file
+/ hosts four validators. options_script (:33-226) is the SPENDING
+/ payment credential for every options address: proposal UTxOs for sale
+/ and active purchased contracts both sit at addresses keyed by this
+/ script, each writer is distinguished by the address's staking
+/ credential, and all owner actions are delegated to that credential.
+/ Its OptionsRedeemer (lib cardano-options/data/redeemers.ak:4-20,
+/ outside the pinned path) has five variants: CloseOrUpdateProposal
+/ (:36-81), PurchaseContract{desired_terms_index} (:83-109),
+/ ExecuteContract (:111-144), CloseExpiredContract (:146-186), and
+/ UpdatePaymentAddress{new_address, deposit_increase} (:188-223). This
+/ artifact states the spending half; the other three validators have
+/ no locked statement (below).
+
+/ The other three validators are carried as contract, not as code
+/ (KRD-15(2): the frozen extension list is exactly module, imports:,
+/ constrType, cast, spendingValidator, exportValidator, and
+/ registering a spendingValidator under any of them would swap the
+/ purposes the source declares). address_observer_script (:238-293):
+/ RegisterAddressObserverScript accepts only a Publish certificate
+/ registration (:241-247; CERTIFYING), and ObserveAddressUpdate
+/ (:249-291) requires a WithdrawFrom execution (REWARDING) and
+/ delegates to address_update_validation.valid_address_update.
+/ active_beacon_script (:316-521) is MINTING only:
+/ PurchaseExecuteOrCloseExpired{proposal_beacon_id} (:319-498) is the
+/ composed purchase/execute/close-expired policy delegated to
+/ purchase_execute_or_close_expired_validation, and BurnActiveBeacons
+/ (:500-518) requires every minted quantity under this policy to be
+/ negative. proposal_beacon_script (:541-654):
+/ CreateCloseOrUpdateProposals (:544-623) runs under Mint or
+/ WithdrawFrom (:608-612) and delegates to
+/ proposal_validation.proposal_beacons_destination_check;
+/ BurnProposalBeacons (:625-643) is burn-only; RegisterProposalScript
+/ (:645-651) is Publish-only.
+
+/ Mapping for the stated spending entry: the spendingValidator
+/ combinator owns the Spend purpose every arm demands (the
+/ expect ScriptContext ... tx.Spend(...) matches at :46-49, :90, :126,
+/ :154-157, :194-197) and the required-Just decode of the datum
+/ parameter, whose source type is the two-variant sum OptionsDatum --
+/ ProposalDatum | ActiveDatum (lib cardano-options/data/datums.ak:12-76,
+/ outside the pinned path). A missing or malformed datum rejects at
+/ that decode, as the source's typed parameter does. No redeemer
+/ reaches the policy (KRD-15(4)), so the five-arm dispatch is
+/ unstatable, and no datum field is read.
+
+/ No leg of any spending arm is enforceable soundly on this surface.
+/ The writer-approval legs (:64-66, :172-174, :210-213) call
+/ utils.staking_credential_approves (lib cardano-options/utils.ak:60-77,
+/ outside the pinned path): no staking credential approves trivially,
+/ a staking pubkey must appear among the extra signatories, a staking
+/ script must hold a withdrawal. The approving credential is read from
+/ the spent input's own address via tx.find_input (:52, :160, :200),
+/ not from any datum field, so there is no signatories membership to
+/ write; the pubkey and script legs need the extra-signatory list and
+/ the withdrawals dict, neither a sanctioned TxInfo view (KRD-15(5),
+/ KRD-15(6)). The beacon-script legs (:69-79, :104-108, :139-143,
+/ :177-183) need the transaction's redeemers map keyed by constructed
+/ ScriptPurposes -- utils.script_executed_with_redeemer
+/ (utils.ak:126-141) accepts a Mint or WithdrawFrom entry carrying
+/ exactly the required redeemer data -- and the beacon-presence gates
+/ on the spent value (:69, :177) need per-input token inspection; both
+/ are attested only on the pre-lock route (KRD-15(5), KRD-15(6)). The
+/ address-update leg (:218-221) needs the withdrawals dict
+/ (utils.observer_script_executed, utils.ak:145-150). Per-arm datum
+/ discrimination -- error @"UTxO is not a Proposal UTxO" (:56-59,
+/ :93-97) and the ActiveDatum mirrors (:129-133, :163-167, :204-207) --
+/ is in-policy constructor dispatch over the sum the combinator
+/ decodes as one type (KRD-15(4)).
+
+/ Posture (KRD-17(b)) fail-closed: the policy never admits. Net
+/ acceptance relation against the source: strictly stronger -- this
+/ artifact rejects every spend; it accepts nothing the source accepts
+/ and nothing it rejects. Accepting unconditionally would authorise
+/ unverified closes, purchases, executions, and address updates, the
+/ exact state transitions the source exists to gate.
+
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the VestingDatumV1 pattern:
+/ OptionsDatumV1 names the source's own two-variant sum OptionsDatum
+/ (datums.ak:12-76). A sum of constructors has no single-tag
+/ constrType field spelling; the module owns both structures and the
+/ policy reads no datum field (the CU-040 Status precedent; the gap is
+/ recorded). The source's validator parameters -- proxy_hash,
+/ options_script_hash, address_observer_script_hash, active_beacon_id
+/ -- all belong to the three unrendered validators (options_script
+/ itself is parameterless, :33); with no entry and no datum field
+/ stated for them there is no KRD-19(3) relocation target and no
+/ identity-literal spelling exists (KRD-12), so they stay
+/ documentation-only. Delegated-module disclosure: the deep validation
+/ bodies live in aiken/lib/cardano-options/ at the source commit,
+/ outside the pinned source path; this unit renders only the pinned
+/ file's logic and describes the helpers (utils.ak, datums.ak,
+/ redeemers.ak) at call-site granularity with their own line numbers.
+/ The CU-050 disposition is followed: one fail-closed spending entry
+/ for the file's primary policy, no statement for the three
+/ non-spending validators.
+
+imports:`PlutusV3`OptionsDatumV1;
+
+/ Pure business logic receives checked TxInfo and OptionsDatum values.
+optionsLogic:{[tx;datum]
+  / Source obligations per redeemer arm (cardano-options.ak), none
+  /   enforceable soundly on this surface:
+  / CloseOrUpdateProposal (:36-81) - the spent input's staking
+  /   credential approves (:64-66); and, when the spent value carries
+  /   any token under the proposal beacon policy (:69-70), the
+  /   redeemers map holds the proposal beacon script executed with
+  /   CreateCloseOrUpdateProposals (:71-78).
+  / PurchaseContract (:83-109) - the redeemers map pairs
+  /   Mint(active_beacon_policy_id) with
+  /   PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id)
+  /   (:104-108).
+  / ExecuteContract (:111-144) - the same redeemers-map entry
+  /   (:139-143).
+  / CloseExpiredContract (:146-186) - writer approval (:172-174) plus
+  /   the same redeemers-map entry, gated on the spent value carrying
+  /   active beacons (:177-183).
+  / UpdatePaymentAddress (:188-223) - writer approval (:210-213) plus
+  /   the address-update observer script present in the withdrawals
+  /   dict (:218-221).
+  / Every arm also errors on the wrong datum variant (:56-59, :93-97,
+  /   :129-133, :163-167, :204-207).
+  / Redeemer dispatch, spent-input address reads, value token
+  / inspection, redeemers-map and withdrawals projections are all
+  / outside the sanctioned surface, so no transaction can be admitted
+  / soundly. Fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  OptionsDatumV1.OptionsDatum;
+  optionsLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

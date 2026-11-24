@@ -1,0 +1,40 @@
+{
+ "unit": "CU-044-minswap-dex-v2",
+ "corpus_row": "CC-0044",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.karda",
+ "oracle": {
+  "repo": "https://github.com/minswap/minswap-dex-v2",
+  "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6",
+  "path": "validators/pool_validator.ak",
+  "note": "spending validate_pool over Batching/UpdatePoolParameters/WithdrawFeeSharing (pool_validator.ak:22-138) + withdrawing validate_pool_batching (no locked combinator, no entry); every leg needs withdrawals/mint/input/output traversal, unsanctioned; PARTIAL subset: rejection only (fail-closed 0b, strictly stronger, liveness loss); PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-batch-no-withdrawal",
+   "expect": "reject",
+   "why": "source Batching arm rejects: withdrawals dict has no entry for the pool batching stake credential (pool_validator.ak:34-38); artifact 0b rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (I 1000), (I 100), (I 100), (I 10), (I 10), (Constr 1 []), (Constr 1 []), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])])])]))"
+  },
+  {
+   "name": "reject-update-no-oracle",
+   "expect": "reject",
+   "why": "source UpdatePoolParameters rejects: no reference input carries the GlobalSetting oracle paid by the authen policy (pool_validator.ak:52-56); artifact rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (I 1000), (I 100), (I 100), (I 10), (I 10), (Constr 1 []), (Constr 1 []), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])])])]))"
+  },
+  {
+   "name": "reject-fee-sharing-value",
+   "expect": "reject",
+   "why": "source WithdrawFeeSharing rejects: pool output value differs from input + earned sharing (pool_validation.ak:396-421); artifact rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (I 1000), (I 100), (I 100), (I 10), (I 10), (Constr 1 []), (Constr 1 []), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])])])]))"
+  },
+  {
+   "name": "accept-batching",
+   "expect": "accept",
+   "why": "source accepts a Batching spend whose withdrawals dict carries the pool batching stake credential entry (pool_validator.ak:34-38) with the fee-sharing value preserved in the pool output (pool_validation.ak:396-421); the arg carries that entry; artifact rejects: 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map [((Constr 0 [(Constr 1 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])]), (I 10))]), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (Constr 0 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee), (B #4d5350)]), (I 1000), (I 100), (I 100), (I 10), (I 10), (Constr 1 []), (Constr 1 []), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as reject-all conversion evidence"
+}

@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-035-cardano-foundation-template-token-transf.prefail.json
+unit: CU-035-cardano-foundation-template-token-transf  corpus-row: CC-0035
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "note": "spend: target policy present needs the anti-batching sweep (no foreign policy/asset routed elsewhere, :42-68), the assetName membership (:41, :66) and the receiver signature (:67); target policy absent returns True unconditionally (:70-73); PRE-GAP battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_101_10845
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-escape-hatch-signed  expect=accept
+  why: source accepts: spent value carries no target-policy asset so the liberal escape hatch returns True (:70-73); receiver-signed; artifact accepts via the receiver-signature gate
+  default=accept o1=accept OK
+row probe-foreign-drain-signed  expect=reject
+  why: PROBE fail-open: spent value carries the target asset and a foreign output routes 50eeee of policy ff*28 to a foreign address, which the source's anti-batching sweep rejects (:42-68); artifact ACCEPTS on the receiver signature alone, proving the gap
+  default=accept o1=accept MISMATCH
+row reject-unsigned-clean  expect=reject
+  why: source rejects: receiver signature missing (:67); artifact rejects: signature gate fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-foreign-drain-signed mismatch (default=accept o1=accept)

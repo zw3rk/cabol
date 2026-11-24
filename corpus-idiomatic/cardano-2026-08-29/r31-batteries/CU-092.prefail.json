@@ -1,0 +1,28 @@
+{
+ "unit": "CU-092-mesh-gift-card",
+ "corpus_row": "CC-0092",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.karda",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak",
+  "note": "spend burns gift card, mint=(token_name,-1) under policy_id (oneshot.ak:12-17); mint view inexpressible; fail-closed 0b; PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-burn-card",
+   "expect": "accept",
+   "why": "source accepts: spend whose mint deconstructs to exactly one (token_name, -1) under policy_id (oneshot.ak:12-17); artifact rejects: fail-closed 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #746f6b656e), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])])])]))"
+  },
+  {
+   "name": "reject-no-burn",
+   "expect": "reject",
+   "why": "source rejects: mint does not burn the card (oneshot.ak:12-17 amount == -1 fails); artifact rejects: 0b rejects every spend",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #746f6b656e), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-028-cardano-foundation-template-price-bet-sc.prefail.json
+unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-0028
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "note": "Join/Win/Timeout dispatch; Timeout legs are exactly owner signs (:149) + start past deadline (:152); Join needs doubled pot (:73-79), Win needs oracle auth (:110-145); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_108_26301
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-owner-signed-garbage-redeemer  expect=reject
+  why: PROBE fail-open: owner AA signs with validity start 9000 past deadline 5000 so artifact ACCEPTS; source rejects: redeemer Constr 9 matches no Action arm (Join/Win/Timeout, PricebetValidator.scala), no arm is entered; artifact Timeout guard is exact only under the Timeout redeemer (header net relation)
+  default=accept o1=accept MISMATCH
+row reject-early-unsigned  expect=reject
+  why: source rejects: garbage redeemer matches no arm; artifact rejects: validity start 1000 not past deadline 5000
+  default=reject o1=reject OK
+row reject-post-deadline-unsigned  expect=reject
+  why: source rejects: garbage redeemer matches no arm; artifact rejects: owner absent from signatories (:149)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-owner-signed-garbage-redeemer mismatch (default=accept o1=accept)

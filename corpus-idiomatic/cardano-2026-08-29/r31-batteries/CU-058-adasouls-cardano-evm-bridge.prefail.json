@@ -1,0 +1,34 @@
+{
+ "unit": "CU-058-adasouls-cardano-evm-bridge",
+ "corpus_row": "CC-0058",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.karda",
+ "oracle": {
+  "repo": "https://github.com/AdaSouls/cardano-evm-bridge",
+  "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98",
+  "path": "validators/bridge.ak",
+  "note": "spend bridge: provided_owner_hash == datum owner (bridge.ak:20) AND owner-signed via must_be_signed_by (bridge.ak:17, :28-30); else branch fails (bridge.ak:23-25); PRE-GAP battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-echo-and-signed",
+   "expect": "accept",
+   "why": "source accepts: redeemer echo matches (provided_owner_hash == owner, bridge.ak:20) and the owner signed (bridge.ak:17); artifact accepts via the signer leg",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))"
+  },
+  {
+   "name": "probe-wrong-redeemer-signed",
+   "expect": "reject",
+   "why": "PROBE fail-open: owner-signed but the redeemer echo carries a stranger hash, which the source rejects (bridge.ak:20); artifact ACCEPTS on the signature alone, proving the gap",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))"
+  },
+  {
+   "name": "reject-unsigned-echo",
+   "expect": "reject",
+   "why": "source rejects: owner did not sign (bridge.ak:17); artifact rejects: signer leg fails",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)"
+}

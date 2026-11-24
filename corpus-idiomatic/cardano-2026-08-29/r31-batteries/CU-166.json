@@ -1,0 +1,16 @@
+{
+ "unit": "CU-166-plinth-plutarch-comparison-certifying-vo",
+ "corpus_row": "CC-0166",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.karda",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Certifying/Contracts/Certifying.hs",
+  "note": "sole certifying endpoint (Certifying.hs); no locked certifying combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)"
+ },
+ "expect_compiles": false,
+ "claim": "RECORDED-GAP",
+ "reason": "standing located refusal at check/compile; no artifact ships",
+ "refusal_re": "KARD-E2832.*applies a purpose combinator",
+ "rows": []
+}

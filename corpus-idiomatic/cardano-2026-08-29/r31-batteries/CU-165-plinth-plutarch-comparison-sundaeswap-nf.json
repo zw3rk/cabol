@@ -1,0 +1,16 @@
+{
+ "unit": "CU-165-plinth-plutarch-comparison-sundaeswap-nf",
+ "corpus_row": "CC-0165",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.karda",
+ "oracle": {
+  "repo": "https://github.com/seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Settings/Contracts/Settings.hs",
+  "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .SettingsAdminUpdateHolds.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

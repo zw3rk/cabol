@@ -1,0 +1,16 @@
+{
+ "unit": "CU-175-marlowe-example-guaranteed-coupon-bond",
+ "corpus_row": "CC-0175",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml",
+  "note": "spend Marlowe deposits/closes; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-175-marlowe-example-guaranteed-coupon-bond.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .CouponTimeoutClosesBond.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

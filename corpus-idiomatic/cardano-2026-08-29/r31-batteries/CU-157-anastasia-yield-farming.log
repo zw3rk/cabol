@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-157-anastasia-yield-farming.json
+unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
+oracle: {"repo": "Anastasia-Labs/yieldfarming", "commit": "ec10ce6bbf1c0386b786555319aa51fb042e4c", "path": "src/YieldFarming.hs", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-157-anastasia-yield-farming.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 169, column 5-line 169, column 34: unknown function `YieldFarmAddRewardsGrowsValue`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

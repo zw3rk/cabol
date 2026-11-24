@@ -1,0 +1,40 @@
+{
+ "unit": "CU-123-plinth-template-auction",
+ "corpus_row": "CC-0123",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.karda",
+ "oracle": {
+  "repo": "IntersectMBO/plinth-template",
+  "commit": "af68a89b968f597875804bda855ba57553f447",
+  "path": "template/src/AuctionValidator.hs",
+  "note": "fail closed: both fences parameter-relative, redeemer dispatch and output/value legs inexpressible (header :61-88); body admits nothing, strictly stronger (header :90-99); PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-late-bid",
+   "expect": "reject",
+   "why": "NewBid with validity opening at 99999999, past endTime: the within-to endTime fence rejects (source :136-137); artifact rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 99999999)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #22222222222222222222222222222222222222222222222222222222), (I 100), (I 1000), (B #abababababababababababababababababababababababababababab), (B #6e6674)])])])]))"
+  },
+  {
+   "name": "reject-bid-without-refund",
+   "expect": "reject",
+   "why": "NewBid over a standing bid while teaching outputs pay nobody the previous bidder: the refund leg rejects (source :138-149); artifact rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #22222222222222222222222222222222222222222222222222222222), (I 100), (I 1000), (B #abababababababababababababababababababababababababababab), (B #6e6674)])])])]))"
+  },
+  {
+   "name": "reject-payout-without-seller-payment",
+   "expect": "reject",
+   "why": "Payout with no standing bid while teaching outputs pay 5 lovelace to bb, not the seller: the seller-payment leg rejects (source :188-199); artifact rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 1 [])])])]))"
+  },
+  {
+   "name": "accept-new-bid",
+   "expect": "accept",
+   "why": "source accepts a NewBid topping the standing bid (100 by 22..22) while validity stays within to endTime 1000 (source :132-137) and refunds the previous bidder exactly (source :138-149); the arg carries the within-fence validity plus the refund output; artifact rejects: fail-closed 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 100))]))]), (Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 900)]), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #22222222222222222222222222222222222222222222222222222222), (I 100), (I 1000), (B #abababababababababababababababababababababababababababab), (B #6e6674)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as reject-all conversion evidence"
+}

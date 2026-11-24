@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.json
+unit: CU-183-marlowe-example-zero-coupon-bond-variant  corpus-row: CC-0183
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml", "note": "spend Marlowe ZCB delayed-timeout variant (yaml:1-202); the scenario drives the timeout close: an empty-input close before the fence fails (yaml:164-170 ShouldFail) and succeeds once the clock passes it (yaml:179-186); a timed-out When applies its continuation once the interval starts at/after the timeout (Semantics.hs:627); Close with empty accounts refunds nothing (Semantics.hs:527-539); state/contract payloads use the standard Marlowe V1 Data encoding (module-owned per schema); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-timeout-close  expect=accept
+  why: source timeout-close accepts: validity interval starts (2M) at/after the resolved fence (1M, yaml:179-186 success case; Semantics.hs:627) with empty accounts, so Close refunds nothing (Semantics.hs:527-539 vacuous); empty-input redeemer is the scenario's own successful input (yaml:179-186); artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+row reject-early-close  expect=reject
+  why: source rejects: empty-input close before the fence fails (yaml:164-170 ShouldFail; the When is still choosable and no case matches, ApplyNoMatchError); artifact rejects (0b)
+  default=reject o1=reject OK
+row reject-close-unfunded-refund  expect=reject
+  why: source rejects: Close with a non-empty account (50M ada) and no refund outputs violates refundOne (Semantics.hs:527-539); artifact rejects (0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-timeout-close mismatch (default=reject o1=reject)

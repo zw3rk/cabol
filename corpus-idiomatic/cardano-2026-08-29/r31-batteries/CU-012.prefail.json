@@ -1,0 +1,34 @@
+{
+ "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
+ "corpus_row": "CC-0012",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-012.prefail.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "crowdfund/fullstack/scalus/Crowdfunding.scala",
+  "note": "spend Withdraw; pre-gap form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "probe-settle-teaching-outputs",
+   "expect": "reject",
+   "why": "PROBE fail-open: artifact guards (after-deadline 2000>1000, goal 10>=5, recipient signs) pass so artifact ACCEPTS; source Withdraw REJECTS: teaching outputs pay 5 lovelace to bb with no recipient payout, no donation-token burn and no continuing campaign datum (Crowdfunding.scala :461-505, :652-672)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 10), (I 5), (B #11111111111111111111111111111111111111111111111111111111), (I 1000), (I 0), (B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff)])])])]))"
+  },
+  {
+   "name": "reject-withdraw-early",
+   "expect": "reject",
+   "why": "source rejects: validity range not entirely after the deadline (Crowdfunding.scala :443-446 isEntirelyAfter); artifact rejects: from > deadline fails",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 10), (I 5), (B #11111111111111111111111111111111111111111111111111111111), (I 1000), (I 0), (B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff)])])])]))"
+  },
+  {
+   "name": "reject-withdraw-unsigned",
+   "expect": "reject",
+   "why": "source rejects: recipient does not sign (Crowdfunding.scala :455-458); artifact rejects: recipient membership fails",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #33333333333333333333333333333333333333333333333333333333)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 10), (I 5), (B #11111111111111111111111111111111111111111111111111111111), (I 1000), (I 0), (B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

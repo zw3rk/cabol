@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-02/CU-029.json
+unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "note": "spend authorised exactly when the receiver payment-key hash is among extra_signatories (unit header :18-20); no datum, no time-lock, redeemer ignored (header :21-22)"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-receiver-signs  expect=accept
+  why: source accepts: receiver key is among signatories (spend rule, header :18-20); artifact receiver-membership passes
+  default=accept o1=accept OK
+row reject-stranger-signs  expect=reject
+  why: source rejects: only a stranger key signs, receiver absent; artifact membership fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: no signatory at all; artifact membership fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

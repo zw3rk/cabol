@@ -1,0 +1,16 @@
+{
+ "unit": "CU-113-opshin-example-wrapped-token",
+ "corpus_row": "CC-0113",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.karda",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/wrapped_token.py",
+  "note": "mint+spend wrap/unwrap; artifact reads TxInfo view inputs/out_ref outside the sanctioned view list, check refuses located"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2827.*out_ref",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships"
+}

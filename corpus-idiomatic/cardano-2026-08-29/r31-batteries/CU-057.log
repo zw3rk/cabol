@@ -1,0 +1,10 @@
+battery: /tmp/r31-batch-06/corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-057.json
+unit: CU-057-fluidswaps  corpus-row: CC-0057
+oracle: {"repo": "https://github.com/FluidTokens/ft-cardano-fluidswaps-sc", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "path": "validators/swap.ak", "note": "spend swap.ak; artifact reads datum key deadline the declared SwapDatum does not declare (KRD-06), locked check refuses located"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2826 line 117, column 55-line 117, column 64: unknown datum key `deadline`: the declared datum type SwapDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

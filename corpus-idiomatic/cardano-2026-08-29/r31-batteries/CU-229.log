@@ -1,0 +1,10 @@
+battery: /tmp/r31-batch-06/corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-229.json
+unit: CU-229-scalus-merkle-patricia-forestry  corpus-row: CC-0229
+oracle: {"repo": "scalus3/scalus", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala", "note": "merkle-patricia forestry; locked module form applies a purpose combinator with no sanctioned entry for its purpose (KRD-03), check refuses located"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

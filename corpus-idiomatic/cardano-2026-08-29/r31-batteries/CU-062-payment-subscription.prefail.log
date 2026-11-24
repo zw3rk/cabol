@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-062-payment-subscription.prefail.json
+unit: CU-062-payment-subscription  corpus-row: CC-0062
+oracle: {"repo": "Anastasia-Labs/payment-subscription", "commit": "b3bbba982d206f1c58cdddd39ef6e3554e47", "path": "validators/payment-multi-validator.ak", "note": "Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw dispatch (validation.ak:223-686); Penalty spent datum always refused; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_116_12639
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-unsubscribe-projection  expect=accept
+  why: source Unsubscribe accepts (projection): past original_subscription_end the arm burns the payment token (validation.ak:555-567); validity start 9000 past end 2000, subscriber signs; redeemer Unsubscribe encoding assumed by arm order; mint/credential legs assumed per source tests; artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-penalty-spent  expect=reject
+  why: source rejects: a Penalty spent datum is refused in every arm (validation.ak:310,602); artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-unsubscribe-projection mismatch (default=reject o1=reject)

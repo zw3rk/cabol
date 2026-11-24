@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-128-muesliswap-pool-contracts.json
+unit: CU-128-muesliswap-pool-contracts  corpus-row: CC-0128
+oracle: {"repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts", "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed", "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs", "note": "spend DirectSwap/ApplyPool; both legs fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-128-muesliswap-pool-contracts.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 250, column 5-line 250, column 30: unknown function `SwapSatisfiesFeeInvariant`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

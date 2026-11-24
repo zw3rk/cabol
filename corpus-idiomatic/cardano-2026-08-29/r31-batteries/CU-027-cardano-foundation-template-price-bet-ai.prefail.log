@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-027-cardano-foundation-template-price-bet-ai.prefail.json
+unit: CU-027-cardano-foundation-template-price-bet-ai  corpus-row: CC-0027
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/onchain/aiken/validators/bet.ak", "note": "spend Join/Win/Timeout (bet.ak via lib/price_bet.ak validate_bet); Timeout needs validity start past the deadline plus owner signature plus the pot payout to the owner (price_bet.ak:144-158); datum in source declaration order (cabol :30-38); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_111_28023
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-timeout-nopayout  expect=reject
+  why: PROBE fail-open: owner-signed spend strictly past the deadline passes the artifact's two Timeout guards so the artifact ACCEPTS; source Timeout rejects: teaching outputs pay 5 lovelace to bb, not the pot to the owner (price_bet.ak:155-158; Timeout strictly weaker, pascard LIMITATIONS)
+  default=accept o1=accept MISMATCH
+row reject-timeout-early  expect=reject
+  why: source rejects: validity fence (lower 100 <= deadline 500, price_bet.ak:144-148); artifact rejects (from > deadline-read fails)
+  default=reject o1=reject OK
+row reject-timeout-unsigned  expect=reject
+  why: source rejects: owner does not sign a Timeout reclaim (price_bet.ak:150, Timeout pays the owner); artifact rejects (owner not in signatories)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-timeout-nopayout mismatch (default=accept o1=accept)

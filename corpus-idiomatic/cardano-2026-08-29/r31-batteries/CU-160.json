@@ -1,0 +1,16 @@
+{
+ "unit": "CU-160-wsc-programmable-token-proof-of-concept",
+ "corpus_row": "CC-0160",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.karda",
+ "oracle": {
+  "repo": "input-output-hk/wsc-poc",
+  "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28",
+  "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs",
+  "note": "standing check refusal; no artifact ships"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "in-repo form refused by karda check with a located diagnostic; no overlay change"
+}

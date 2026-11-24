@@ -1,0 +1,16 @@
+{
+ "unit": "CU-227-scalus-starter-hello-cardano",
+ "corpus_row": "CC-0227",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.karda",
+ "oracle": {
+  "repo": "scalus3/scalus-starter",
+  "commit": "8b2a87ea971a12155c55b64e420",
+  "path": "src/main/scala/starter/MintingPolicy.scala",
+  "note": "mint view does not spell the expected token-name string (standing refusal, no overlay change)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2801.*expected the token name string in the mint view",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal; no artifact ships at check/compile default/-O1"
+}

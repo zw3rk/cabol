@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-022-cardano-foundation-template-htlc-scalus.json
+unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "note": "spend Reveal(preimage)/Timeout; Timeout leg: timeout <= validFrom inclusive (comment pins 10 <= 10 correct) + committer signature (HtlcValidator.scala); Reveal leg (preimage + sha3_256 + upper bound) inexpressible; PARTIAL subset: Timeout-redeemer spends with closed finite lower bounds"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_219_26997
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-timeout-committer  expect=accept
+  why: source Timeout arm accepts: validFrom 1000 >= timeout 1000 (inclusive, source comment pins equality) and committer signs; artifact guards pass
+  default=accept o1=accept OK
+row reject-timeout-unsigned  expect=reject
+  why: source rejects: receiver-only spend authorizes neither arm (Timeout needs committer sig; Reveal needs preimage); artifact rejects: committer absent
+  default=reject o1=reject OK
+row reject-before-timeout  expect=reject
+  why: source rejects: Timeout fence fails (validFrom 500 < timeout 1000) and no preimage is revealed; artifact rejects: from >= timeout fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

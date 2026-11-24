@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-059-charli3-pull-oracle-contracts.json
+unit: CU-059-charli3-pull-oracle-contracts  corpus-row: CC-0059
+oracle: {"repo": "https://github.com/Charli3-Official/charli3-pull-oracle-contracts", "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335", "path": "validators/oracle.ak", "note": "spend oracle_manager (validators/oracle.ak:209-541) over (redeemer, datum) arms (:250-535); all legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-059-charli3-pull-oracle-contracts.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 239, column 5-line 239, column 41: unknown function `NodeMultisigAuthorizesSettingsUpdate`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

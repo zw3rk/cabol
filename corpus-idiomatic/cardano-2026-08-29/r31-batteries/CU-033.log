@@ -1,0 +1,10 @@
+battery: /tmp/r31-batch-06/corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-033.json
+unit: CU-033-cardano-foundation-template-storage-aike  corpus-row: CC-0033
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "storage/onchain/aiken/validators/storage.ak", "note": "spend storage.ak + mint beacon policy; RegistryDatumV1 is name-resolvable but shape-unrecorded (KRD-14), locked check refuses located"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2830 line 58, column 19-line 58, column 32: type RegistryDatum is not declared by the imported module RegistryDatumV1 (RegistryDatumV1): the module's constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

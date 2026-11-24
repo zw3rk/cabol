@@ -1,0 +1,25 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-204.prefail.json
+unit: CU-204-vesting  corpus-row: CC-0204
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff69f0ac81c840cbca12521e55621b7a109eb21", "path": "vesting/contracts/vesting.hl", "note": "spending Claim/Cancel over VestingDatum (vesting.hl); redeemer dispatch inexpressible, Cancel path dropped; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_213_23973
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-claim  expect=accept
+  why: source accepts: Claim redeemer with now > deadline and beneficiary signature (vesting.hl:26-32 VS3/VS4); artifact accepts: from 1000>deadline 500 and beneficiary signs
+  default=accept o1=accept OK
+row probe-wrong-redeemer  expect=reject
+  why: source rejects: non-Claim-labeled spend after the deadline (vesting.hl:16 dispatch); artifact ACCEPTS: redeemer-blind, guards pass (header net-acceptance note)
+  default=accept o1=accept MISMATCH
+row probe-cancel-early  expect=accept
+  why: source accepts: Cancel redeemer with now < deadline and creator signature (vesting.hl:19-25 VS1/VS2); artifact rejects: from 100<deadline 500 fails (Cancel path dropped fail-closed, KRD-17)
+  default=reject o1=reject MISMATCH
+row reject-claim-unsigned  expect=reject
+  why: source rejects: Claim without beneficiary signature (vesting.hl:31 VS4); artifact rejects: beneficiary not in signatories
+  default=reject o1=reject OK
+rows_tested=4 accepts_matched=1 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-wrong-redeemer mismatch (default=accept o1=accept)
+  - row probe-cancel-early mismatch (default=reject o1=reject)

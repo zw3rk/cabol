@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-012.prefail.json
+unit: CU-012-cardano-foundation-template-crowdfund-sc  corpus-row: CC-0012
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "crowdfund/fullstack/scalus/Crowdfunding.scala", "note": "spend Withdraw; pre-gap form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_111_30039
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-settle-teaching-outputs  expect=reject
+  why: PROBE fail-open: artifact guards (after-deadline 2000>1000, goal 10>=5, recipient signs) pass so artifact ACCEPTS; source Withdraw REJECTS: teaching outputs pay 5 lovelace to bb with no recipient payout, no donation-token burn and no continuing campaign datum (Crowdfunding.scala :461-505, :652-672)
+  default=accept o1=accept MISMATCH
+row reject-withdraw-early  expect=reject
+  why: source rejects: validity range not entirely after the deadline (Crowdfunding.scala :443-446 isEntirelyAfter); artifact rejects: from > deadline fails
+  default=reject o1=reject OK
+row reject-withdraw-unsigned  expect=reject
+  why: source rejects: recipient does not sign (Crowdfunding.scala :455-458); artifact rejects: recipient membership fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-settle-teaching-outputs mismatch (default=accept o1=accept)

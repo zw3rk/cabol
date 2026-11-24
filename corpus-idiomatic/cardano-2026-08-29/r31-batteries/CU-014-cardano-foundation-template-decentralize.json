@@ -1,0 +1,16 @@
+{
+ "unit": "CU-014-cardano-foundation-template-decentralize",
+ "corpus_row": "CC-0014",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
+  "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute (DecentralizedIdentityValidator.scala spend :257-344); owner-signature, reference-input and burn legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-014-cardano-foundation-template-decentralize.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .TransferOwnershipRotatesIdentity.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-148-plutus-apps-use-case-pubkey.json
+unit: CU-148-plutus-apps-use-case-pubkey  corpus-row: CC-0148
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs", "note": "whole on-chain validator is txSignedBy over the instance payment-key hash (PubKey.hs mkValidator); datum ()/redeemer () at the boundary; PARTIAL subset: the signature decision (per-key deployment relocation disclosed)"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-owner  expect=accept
+  why: source accepts: owner payment-key hash signs; artifact guard passes
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source rejects: txSignedBy fails for a non-owner signer; artifact rejects
+  default=reject o1=reject OK
+row reject-nosig  expect=reject
+  why: source rejects: empty signatory set; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,24 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail.json
+unit: CU-165-plinth-plutarch-comparison-sundaeswap-nf  corpus-row: CC-0165
+oracle: {"repo": "https://github.com/seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Settings/Contracts/Settings.hs", "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_127_17109
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-mint-present  expect=reject
+  why: source rejects: settings spend carries mint where the no-mint leg requires none (Settings/Contracts/Settings.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-no-settings-output  expect=reject
+  why: source rejects: unchanged-field/continuation legs fail; no output carries the settings datum (Settings/Contracts/Settings.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: no settingsAdmin/metadataAdmin/treasuryAdmin or authorized-scooper signature (Settings/Contracts/Settings.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row accept-settings-admin  expect=accept
+  why: source SettingsAdminUpdate accepts an admin-multisig-signed spend that continues the settings UTxO with value unchanged outside lovelace and no mint (Settings/Contracts/Settings.hs:294-323, admin multisig :218, carry-forward :219-225); teaching ctx models signatory presence plus the no-mint leg, the continuation-output/unchanged-field/multisig-tree legs are beyond teaching shape (disclosed); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-settings-admin mismatch (default=reject o1=reject)

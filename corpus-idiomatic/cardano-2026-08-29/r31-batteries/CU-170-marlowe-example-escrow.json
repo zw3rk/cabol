@@ -1,0 +1,16 @@
+{
+ "unit": "CU-170-marlowe-example-escrow",
+ "corpus_row": "CC-0170",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9db7fa54de15943b49f0",
+  "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml",
+  "note": "fail closed: role-token authorization, exact deposit matching and timeout reduction need input/value/time views with no locked form (header :36-64); body admits nothing; converted form refuses instead of shipping the reject-all policy"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .EscrowDepositMatchesExactly.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

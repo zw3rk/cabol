@@ -1,0 +1,24 @@
+battery: conv-00/CU-172-marlowe-example-atomic-swap.prefail.json
+unit: CU-172-marlowe-example-atomic-swap  corpus-row: CC-0172
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml", "note": "spending atomic-swap contract (yaml:37-89) under pinned Marlowe semantics; input dispatch, contradicting time fences, role-token authorization inexpressible, policy fails closed (0b); datum mirrors MarloweData tag 0 (Semantics.hs:1039), field types module-owned; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-deposit-after-timeout  expect=reject
+  why: source refuses: deposit case choosable only while the tx interval certainly ends before the timeout (Semantics.hs:623; outer timeout 1929587625000, yaml:88); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row reject-close-before-timeout  expect=reject
+  why: source refuses: timeout continuation applies only once the interval certainly starts at/after the timeout (Semantics.hs:627); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row reject-invalid-input  expect=reject
+  why: source refuses: only a When accepts inputs and only exact-match cases apply (ApplyNoMatchError, Semantics.hs:737-738); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row accept-deposit  expect=accept
+  why: source accepts the opening 30000000-lovelace deposit before outer timeout 1929587625000 (yaml:37-47; Semantics.hs:623); the arg carries the exact deposit input inside a pre-timeout validity range; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-deposit mismatch (default=reject o1=reject)

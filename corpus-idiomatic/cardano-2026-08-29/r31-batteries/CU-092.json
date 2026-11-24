@@ -1,0 +1,16 @@
+{
+ "unit": "CU-092-mesh-gift-card",
+ "corpus_row": "CC-0092",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.karda",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak",
+  "note": "converted form refuses instead of shipping the guard-free path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .BurnsExactlyOneGiftCard.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

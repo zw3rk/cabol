@@ -1,0 +1,34 @@
+{
+ "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
+ "corpus_row": "CC-0183",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml",
+  "note": "spend Marlowe ZCB delayed-timeout variant (yaml:1-202); the scenario drives the timeout close: an empty-input close before the fence fails (yaml:164-170 ShouldFail) and succeeds once the clock passes it (yaml:179-186); a timed-out When applies its continuation once the interval starts at/after the timeout (Semantics.hs:627); Close with empty accounts refunds nothing (Semantics.hs:527-539); state/contract payloads use the standard Marlowe V1 Data encoding (module-owned per schema); PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-timeout-close",
+   "expect": "accept",
+   "why": "source timeout-close accepts: validity interval starts (2M) at/after the resolved fence (1M, yaml:179-186 success case; Semantics.hs:627) with empty accounts, so Close refunds nothing (Semantics.hs:527-539 vacuous); empty-input redeemer is the scenario's own successful input (yaml:179-186); artifact fails closed (0b) so it rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 [(Map []), (List []), (Map []), (I 900000)]), (Constr 3 [(List [(Constr 0 [(Constr 0 [(Constr 0 [(Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)]), (I 53000000)]), (Constr 0 [])])]), (I 1000000), (Constr 0 [])])])])])]))"
+  },
+  {
+   "name": "reject-early-close",
+   "expect": "reject",
+   "why": "source rejects: empty-input close before the fence fails (yaml:164-170 ShouldFail; the When is still choosable and no case matches, ApplyNoMatchError); artifact rejects (0b)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 900000)]), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 [(Map []), (List []), (Map []), (I 900000)]), (Constr 3 [(List [(Constr 0 [(Constr 0 [(Constr 0 [(Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)]), (I 53000000)]), (Constr 0 [])])]), (I 1000000), (Constr 0 [])])])])])]))"
+  },
+  {
+   "name": "reject-close-unfunded-refund",
+   "expect": "reject",
+   "why": "source rejects: Close with a non-empty account (50M ada) and no refund outputs violates refundOne (Semantics.hs:527-539); artifact rejects (0b)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 [(Map [((Constr 0 [(Constr 1 [(B #4c656e646572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (I 50000000))]), (List []), (Map []), (I 900000)]), (Constr 3 [(List [(Constr 0 [(Constr 0 [(Constr 0 [(Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)]), (I 53000000)]), (Constr 0 [])])]), (I 1000000), (Constr 0 [])])])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence"
+}

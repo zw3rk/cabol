@@ -1,0 +1,16 @@
+{
+ "unit": "CU-143-plutus-apps-use-case-governance",
+ "corpus_row": "CC-0143",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.karda",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs",
+  "note": "spend MintTokens/ProposeChange/AddVote/FinishVoting (Governance.hs:185-208); FinishVoting from a vote-open state carries no constraints (Governance.hs:204-206 mempty); GovInput order MintTokens|ProposeChange|AddVote|FinishVoting|Check (Governance.hs:104-111) so FinishVoting is Constr 3; Check has no arm (:109); converted form refuses instead of shipping the reject-all governance"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `GovernanceFinishVotingLaw."
+}

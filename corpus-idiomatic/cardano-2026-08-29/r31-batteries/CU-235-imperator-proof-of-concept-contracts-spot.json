@@ -1,0 +1,22 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0235",
+ "expect_compiles": true,
+ "oracle": {
+  "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2",
+  "note": "whole policy is one beneficiary-signature gate: valid_sigs counts signatories data-equal to pkh, rejects when < 1 (validator.imp:6-16, header :22-27)",
+  "path": "examples/validator/validator.pluto",
+  "repo": "OpShin/imperator"
+ },
+ "reason": "r31 independent spot probe: one new source-rejecting row derived from the original source (validator.imp main gate valid_sigs<1 (compiled validator.pluto); header :22-34), byte-distinct from every child battery row",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #abaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)])])])]))",
+   "expect": "reject",
+   "name": "spot-reject-nearmiss-pkh",
+   "why": "source rejects: signatory ab+aa..aa is not data-equal to pkh aa..aa so valid_sigs = 0 < 1 (validator.imp:6-16, header :22-27); not among child rows (child tested bb..bb stranger, empty sigs)"
+  }
+ ],
+ "unit": "CU-235-imperator-proof-of-concept-contracts"
+}

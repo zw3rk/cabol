@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-234-hebi-example-contracts.json
+unit: CU-234-hebi-example-contracts  corpus-row: CC-0234
+oracle: {"repo": "OpShin/hebi", "commit": "c598196f2d20b5a053d1c1d0e74299cac839", "path": "examples/smart_contracts/marketplace.py", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-234-hebi-example-contracts.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 120, column 5-line 120, column 30: unknown function `MarketplaceSalePaysVendor`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

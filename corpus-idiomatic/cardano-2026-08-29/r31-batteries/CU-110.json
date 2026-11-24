@@ -1,0 +1,16 @@
+{
+ "unit": "CU-110-opshin-example-pool-validator",
+ "corpus_row": "CC-0110",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/CU-110-opshin-example-pool-validator.karda",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/pool_validator.py",
+  "note": "converted form refuses instead of shipping the guard-free path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .PoolOutputCarriesOneNft.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

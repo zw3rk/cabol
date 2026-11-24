@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-118-smart-contracts-for-ai-inference-payments.json
+unit: CU-118-smart-contracts-for-ai-inference-payments  corpus-row: CC-0118
+oracle: {"repo": "https://github.com/unboundedmarket/Smart-Contracts-for-AI", "commit": "85fd9d2bf2632fcfc701291a37e3a7c84bf", "path": "onchain/contract.py", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-118-smart-contracts-for-ai-inference-payments.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 254, column 5-line 254, column 45: unknown function `SubscriptionUnlockPaysMaturedInstallment`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

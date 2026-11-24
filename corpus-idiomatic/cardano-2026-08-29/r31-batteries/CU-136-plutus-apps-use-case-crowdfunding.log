@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-136-plutus-apps-use-case-crowdfunding.json
+unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-0136
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "note": "converted form refuses instead of shipping the redeemer-blind Refund guards (Collect-labeled fail-open, Crowdfunding.hs:147-160)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 177, column 5-line 177, column 38: unknown function `CollectArmOwnerAndWindowAuthorize`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

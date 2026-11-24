@@ -1,0 +1,24 @@
+battery: conv-00/CU-159-cardano-open-oracle-protocol.prefail.json
+unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
+oracle: {"repo": "mlabs-haskell/cardano-open-oracle-protocol", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "path": "coop-plutus/src/Coop/Plutus.hs", "note": "fail closed: @FsV burn sinkhole needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_119_11193
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-spend-without-burn  expect=reject
+  why: spent input burned by nothing (teaching mint is empty): pmustBurnOwnSingletonValue demands quantity equal the negated mint (source :42, Aux.hs:447); artifact rejects
+  default=reject o1=reject OK
+row reject-wrong-submitter  expect=reject
+  why: submitter key signs nothing (signer is a stranger): fsMpBurn submitter gate rejects (source :82); artifact rejects
+  default=reject o1=reject OK
+row reject-premature-gc  expect=reject
+  why: validity opens at 2000 before gcAfter 5000: fsMpBurn time gate rejects (source :85); artifact rejects
+  default=reject o1=reject OK
+row accept-burn  expect=accept
+  why: source accepts the sinkhole spend once validity opens after gcAfter 5000 (source :85), the submitter signs (source :82), and the singleton burn quantity equals the negated mint (source :42; Aux.hs:447); the arg carries all three legs; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-burn mismatch (default=reject o1=reject)

@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-02/CU-235.json
+unit: CU-235-imperator-proof-of-concept-contracts  corpus-row: CC-0235
+oracle: {"repo": "OpShin/imperator", "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2", "path": "examples/validator/validator.pluto", "note": "whole policy is one beneficiary-signature gate: valid_sigs counts signatories data-equal to pkh, rejects when < 1 (validator.imp:6-16, header :22-27)"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary-signs  expect=accept
+  why: source accepts: beneficiary key occurs among signatories so valid_sigs >= 1 (validator.imp:6-16); artifact membership passes
+  default=accept o1=accept OK
+row reject-other-signs  expect=reject
+  why: source rejects: no signatory data-equals pkh so valid_sigs = 0; artifact membership fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: empty signatory list; artifact membership fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

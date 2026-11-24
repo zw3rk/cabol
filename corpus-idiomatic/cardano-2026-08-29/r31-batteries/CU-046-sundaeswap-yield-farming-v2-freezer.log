@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-046-sundaeswap-yield-farming-v2-freezer.json
+unit: CU-046-sundaeswap-yield-farming-v2-freezer  corpus-row: CC-0046
+oracle: {"repo": "https://github.com/SundaeSwap-finance/sundae-yield-v2", "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4", "path": "contracts/freezer/validators/freezer.ak", "note": "can_unlock over the datum-carried MultisigScript tree (21-33) with recursive dispatch, upper-bound Before/After leaves and a withdrawals Script leaf, none expressible on the locked surface; converted form refuses instead of shipping the gap"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 231, column 5-line 231, column 26: unknown function `MultisigTreeSatisfied`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

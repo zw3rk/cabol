@@ -1,0 +1,16 @@
+{
+ "unit": "CU-081-cardano-ctf-aiken-challenges",
+ "corpus_row": "CC-0081",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.karda",
+ "oracle": {
+  "repo": "https://github.com/Invariant-0/cardano-ctf",
+  "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d",
+  "path": "bank_10_transfer/validators/bank.ak",
+  "note": "spend bank policy over account-input count (bank.ak:71-161); reference-input/count/value/mint legs inexpressible, policy fails closed (0b); no signer/deadline checks in source; converted form refuses instead of shipping the reject-all policy"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .BankAccountsBalancePreserved.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

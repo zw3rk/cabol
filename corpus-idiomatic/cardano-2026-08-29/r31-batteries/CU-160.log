@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-160.json
+unit: CU-160-wsc-programmable-token-proof-of-concept  corpus-row: CC-0160
+oracle: {"repo": "input-output-hk/wsc-poc", "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28", "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs", "note": "standing check refusal; no artifact ships"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

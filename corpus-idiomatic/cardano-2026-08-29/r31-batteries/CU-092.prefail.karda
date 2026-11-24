@@ -1,0 +1,128 @@
+/ unit-id: CU-092-mesh-gift-card
+/ corpus-row: CC-0092
+/ source-repo: MeshJS/mesh
+/ source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+/ source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+/ source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
+/ license: Apache-2.0
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0092-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Mesh gift card (MeshJS mesh-contract, giftcard aiken-workspace-v2
+/ validators oneshot.ak), translated onto the locked Karda surface.
+/ One script family hosts two endpoints. redeem (oneshot.ak:10-23)
+/ is the spending endpoint: it ignores its datum, redeemer, and
+/ spent input (oneshot.ak:11), and admits the spend only when the
+/ transaction's mint field, restricted to the parameter policy_id,
+/ deconstructs to exactly one Pair(asset_name, amount) with
+/ amount == -1 and asset_name == token_name (oneshot.ak:12-17) --
+/ the card is spent only by burning it. gift_card (oneshot.ak:30-50)
+/ is the minting endpoint over the Mint/Burn redeemer (Action,
+/ oneshot.ak:25-28), taking its mint checks under its policy_id
+/ (oneshot.ak:31-36): Mint requires the fixed parameter utxo_ref to
+/ occur among the transaction inputs (expect Some(_input) =
+/ list.find(inputs, fn(input) { input.output_reference == utxo_ref
+/ }), oneshot.ak:39-40) and mints exactly one token of the
+/ parameter name (amount == 1 && asset_name == token_name,
+/ oneshot.ak:41); Burn requires the same single-pair destructure
+/ with amount == -1 (oneshot.ak:43). The burn is the shared
+/ condition: the source's success_redeem test (oneshot.ak:121-134)
+/ admits a redeem spend only in the same transaction as the
+/ gift_card Burn arm. Both endpoints end in the default-reject
+/ else(_) { fail } (oneshot.ak:20-22,47-49).
+
+/ Mapping: this artifact states the spending half; the minting half
+/ has no locked statement (below). No leg of the spending body is
+/ enforceable on this surface: the single-pair destructure under
+/ policy_id reads the transaction mint field, and the amount == -1
+/ and asset_name == token_name conjuncts stand on it -- mint
+/ inspection is attested only on the pre-lock route (KRD-15(6)),
+/ no Value-to-token-map traversal is sanctioned (KRD-15(5)), and
+/ the name equality would also need a byte-array spelling, which
+/ the locked surface does not freeze (KRD-12). No weaker surrogate
+/ is written in any leg's place (the CU-016/CU-201 posture):
+/ dropping the burn condition would admit spends of the card UTxO
+/ that keep the token alive, the exact state transition the source
+/ exists to gate.
+/
+/ Posture (KRD-17(b)) fail-closed: the policy never admits. Net
+/ acceptance relation against the source: strictly stronger -- this
+/ artifact rejects every spend; it accepts nothing the source
+/ accepts and nothing it rejects. The datum axis runs the same way
+/ and is subsumed: the source's _d: Option<Data> is ignored, so a
+/ spend carrying a Some-of-anything datum or no inline datum at all
+/ passes the source and rejects here -- the combinator's
+/ required-Just decode of RedeemDatum is strictly stronger than the
+/ source's datum tolerance.
+
+/ The minting endpoint has no locked statement: the frozen extension
+/ list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (KRD-15(2)), and registering a
+/ spendingValidator would swap the purpose the source declares, so
+/ no minting entry is stated or exported (the recorded
+/ CU-084/CU-201/CU-050 disposition). Its obligations are kept as
+/ contract, not as code. Under Mint (oneshot.ak:38-42) the fixed
+/ parameter utxo_ref must be consumed -- input traversal with
+/ per-input output-reference access and an OutputReference
+/ parameter literal, all unsanctioned (KRD-15(5), KRD-12,
+/ KRD-19(3)) -- and the mint field must carry exactly one pair
+/ under the endpoint's policy with amount == 1 and
+/ asset_name == token_name (mint view, KRD-15(6); byte-array name,
+/ KRD-12). Under Burn (oneshot.ak:43) the same destructure with
+/ amount == -1; the burning transaction also spends the card UTxO
+/ through redeem, the endpoint this artifact fails closed. The
+/ Mint/Burn redeemer itself never reaches a locked policy
+/ (KRD-15(4),(6)).
+
+/ Parameter relocation (KRD-19(3)): redeem's ByteArray parameters
+/ token_name and policy_id travel as constrType fields of the
+/ decoded spending datum in source order -- the standard
+/ instance/trust-model change: parameter selection moves to
+/ output-datum configuration, so the source's parameter-fixed
+/ redeem script address does not survive (the CU-094 sibling
+/ precedent). gift_card's parameters token_name and utxo_ref are
+/ unstated with the minting endpoint. No in-policy leg reads
+/ token_name or policy_id; they are declared for datum-shape
+/ fidelity.
+/
+/ RedeemDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ RedeemDatum as constrType tag 0 with fields token_name and
+/ policy_id in source order, both of byte-array types. Only
+/ PubKeyHash and POSIXTime field spellings are attested on the
+/ locked contract: the module record owns the byte-array spellings,
+/ and the gaps are recorded in the lane limitations (the
+/ adjudicated CU-011/CU-019/CU-144 module convention).
+/
+/ The source's mocktail property tests (oneshot.ak:52-164) are
+/ host-side Aiken test code with no locked-surface counterpart
+/ (the CU-041 sibling disposition).
+
+imports:`PlutusV3`RedeemDatumV1;
+
+/ Pure business logic receives checked TxInfo and RedeemDatum values.
+redeemLogic:{[tx;datum]
+  / Source obligations (oneshot.ak:12-17): under the parameter
+  /   policy_id the transaction mint field deconstructs to exactly
+  /   one Pair(asset_name, amount) with amount == -1 and
+  /   asset_name == token_name -- the card is spent only by burning
+  /   it. The mint view (KRD-15(6)), value-to-token traversal
+  /   (KRD-15(5)), and the byte-array name spelling (KRD-12) are
+  /   all outside the sanctioned surface, so no transaction can be
+  /   admitted soundly. Fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. Its required-Just datum decode is strictly
+/ stronger than the source's ignored _d: Option<Data>.
+compiledValidator:PlutusV3.spendingValidator[
+  RedeemDatumV1.RedeemDatum;
+  redeemLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

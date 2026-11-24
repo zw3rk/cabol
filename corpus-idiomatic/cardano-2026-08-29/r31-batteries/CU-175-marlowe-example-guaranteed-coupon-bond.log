@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-175-marlowe-example-guaranteed-coupon-bond.json
+unit: CU-175-marlowe-example-guaranteed-coupon-bond  corpus-row: CC-0175
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml", "note": "spend Marlowe deposits/closes; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-175-marlowe-example-guaranteed-coupon-bond.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 260, column 5-line 260, column 28: unknown function `CouponTimeoutClosesBond`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-164-plinth-plutarch-comparison-vesting-spend.json
+unit: CU-164-plinth-plutarch-comparison-vesting-spend  corpus-row: CC-0164
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023", "path": "src/Vesting/Contracts/Vesting.hs", "note": "linear-vesting release (143-153, 211-238) with input/output ADA scans and continuation-output equality, none expressible on the locked surface; converted form refuses instead of shipping the gap"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 128, column 5-line 128, column 29: unknown function `VestingScheduleSatisfied`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

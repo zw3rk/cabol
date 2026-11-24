@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-127-muesliswap-order-book-contracts.json
+unit: CU-127-muesliswap-order-book-contracts  corpus-row: CC-0127
+oracle: {"repo": "https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts", "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9", "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs", "note": "spend CancelOrder/FullMatch (OrderValidator.hs:86-91); CancelOrder arm is exactly creator-signature (88-89); FullMatch needs output/value traversal (getsValue/inputValueFromScript/twoPartials), unstated; PARTIAL subset: the CancelOrder arm (artifact strictly stronger, match path liveness loss)"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_104_11709
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-cancel  expect=accept
+  why: source CancelOrder arm accepts: datum creator signs; artifact guard passes
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source rejects: CancelOrder needs creator sig (absent); FullMatch needs outputs paying the creator the ordered value (teaching outputs pay bb); artifact rejects
+  default=reject o1=reject OK
+row reject-nosig  expect=reject
+  why: source rejects: no signature for CancelOrder and no creator-paid outputs for FullMatch; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-233-julc-java-examples-spot.json
+unit: CU-233-julc-java-examples  corpus-row: CC-0233
+oracle: {"commit": "4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6", "note": "spend VestingValidator.validate (VestingValidator.java:12-15); the single gate is signedBy(txInfo, datum.beneficiary) (:13-15, ContextsLib.java:107-117 byte-string signatory membership); isPastDeadline (:7-9) is dead code never called from the entrypoint; no deadline leg exists so none is stated", "path": "julc-playground/src/main/resources/examples/VestingValidator.java", "repo": "bloxbean/julc"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_132_10274
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row spot-reject-nearmiss-beneficiary  expect=reject
+  why: source rejects: signatory 11..10 differs from datum beneficiary 11..11 in one byte; signedBy is byte-string-equality membership (VestingValidator.java:13-15; ContextsLib.java:107-117); not among child rows (child tested cc..cc stranger, empty sigs)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

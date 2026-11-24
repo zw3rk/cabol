@@ -1,0 +1,17 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-111-opshin-example-simple-script.json
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff9f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "note": "spending validator(script, context); RequireSignature leaf exact (script.vkeyhash in signatories); other five Script constructors recorded gaps, reject at the combinator datum-type check"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-required-signature-member  expect=accept
+  why: source accepts: RequireSignature leaf holds, vkeyhash among signatories (validate_script base case); artifact membership guard passes
+  default=accept o1=accept OK
+row reject-required-signature-nonmember  expect=reject
+  why: source rejects: vkeyhash not among signatories (assert fails); artifact rejects: membership fails
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=1 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

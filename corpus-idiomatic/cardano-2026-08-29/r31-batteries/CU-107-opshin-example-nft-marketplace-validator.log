@@ -1,0 +1,23 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-107-opshin-example-nft-marketplace-validator.json
+unit: CU-107-opshin-example-nft-marketplace-validator  corpus-row: CC-0107
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_marketplace_validator.py", "note": "Cancel admits a spend iff the cancel key signs (nft_marketplace_validator.py:43-45); Buy needs seller paid exact price with spent-outref inline datum (:41-42,:14-26); else aborts (:46-47); PARTIAL subset = Cancel-redeemer spends"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_98_10839
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-cancel-signed  expect=accept
+  why: source Cancel accepts: integer redeemer 1 selects Cancel (nft_marketplace_validator.py:9) and the cancel key signs (:43-45); artifact cancel-key guard passes
+  default=accept o1=accept OK
+row reject-cancel-unsigned  expect=reject
+  why: source Cancel rejects: redeemer 1 but cancel key does not sign (:44-45); artifact guard fails
+  default=reject o1=reject OK
+row reject-buy-unpaid  expect=reject
+  why: source Buy rejects: redeemer 0 selects Buy (:8) but no output pays the seller the price (:42, has_valid_payment :14-26); teaching outputs pay 5 lovelace to bb; artifact guard fails (cancel key absent)
+  default=reject o1=reject OK
+row reject-invalid-redeemer  expect=reject
+  why: source rejects: redeemer 99 matches no constructor, trailing else aborts (:46-47); artifact guard fails (cancel key absent)
+  default=reject o1=reject OK
+rows_tested=4 accepts_matched=1 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED

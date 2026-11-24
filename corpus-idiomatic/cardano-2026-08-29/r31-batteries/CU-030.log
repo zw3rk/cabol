@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-030.json
+unit: CU-030-cardano-foundation-template-simple-trans  corpus-row: CC-0030
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala", "note": "converted form refuses instead of shipping the guard-free path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 94, column 5-line 94, column 37: unknown function `ContinuingOutputConservesBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

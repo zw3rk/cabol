@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-205-donation.prefail.json
+unit: CU-205-donation  corpus-row: CC-0205
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "donation/contracts/donation.hl", "note": "spend Spend/Refund share only the admin-signature conjunct (donation.hl:63,72); exact merchant/donor/refund payment legs (:64-65,73) dropped, guard applies redeemer-blind; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_119_18945
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-spend-unpaid-admin-signed  expect=reject
+  why: PROBE fail-open: artifact ACCEPTS (datum admin signs); source Spend REJECTS (no exact merchant/donor payments, donation.hl:64-65) and Refund REJECTS (no exact refund payment, donation.hl:73): teaching outputs pay 5 lovelace to bb
+  default=accept o1=accept MISMATCH
+row reject-spend-unpaid-unsigned  expect=reject
+  why: source Spend rejects (DN1 admin signature, donation.hl:63) and Refund rejects (DN4, donation.hl:72); artifact rejects: admin not in signatories
+  default=reject o1=reject OK
+row reject-spend-unpaid-wrong-signer  expect=reject
+  why: source rejects: signer is not the datum admin (Spend DN1 / Refund DN4, donation.hl:63,72); artifact rejects: admin not in signatories
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-spend-unpaid-admin-signed mismatch (default=accept o1=accept)

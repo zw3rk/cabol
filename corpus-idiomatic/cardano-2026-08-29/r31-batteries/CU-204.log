@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-204.json
+unit: CU-204-vesting  corpus-row: CC-0204
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff69f0ac81c840cbca12521e55621b7a109eb21", "path": "vesting/contracts/vesting.hl", "note": "converted form refuses instead of shipping the guard-free path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 90, column 5-line 90, column 33: unknown function `RedeemerDispatchSelectsClaim`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

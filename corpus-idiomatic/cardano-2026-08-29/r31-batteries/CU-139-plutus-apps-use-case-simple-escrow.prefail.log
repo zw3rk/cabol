@@ -1,0 +1,24 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-139-plutus-apps-use-case-simple-escrow.prefail.json
+unit: CU-139-plutus-apps-use-case-simple-escrow  corpus-row: CC-0139
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs", "note": "spend validate (109-126): Redeem needs notLapsed (deadline after the range end, 112-114) plus valuePaidTo payee >= expecting (116); Refund needs payee sig (121) plus (deadline-1) before the range start, i.e. range start at-or-after deadline (123); PRE-GAP battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_219_25290
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-refund-signed-late  expect=accept
+  why: source accepts under Refund: payee-signed (121) with the range starting at the deadline, satisfying lapsed (123); artifact accepts via the signer leg and the >= fence
+  default=accept o1=accept OK
+row probe-redeem-label-unpaid-late  expect=reject
+  why: PROBE fail-open: the same payee-signed late spend under a Redeem redeemer with teaching outputs that do NOT pay the payee is rejected by the source's Redeem arm (notLapsed fails and paid fails, 112-118); the redeemer-blind artifact ACCEPTS, proving the gap
+  default=accept o1=accept MISMATCH
+row reject-refund-too-early  expect=reject
+  why: source rejects: range starts before the deadline so lapsed fails (123, msg refund-too-early); artifact rejects: from >= deadline fails
+  default=reject o1=reject OK
+row reject-refund-unsigned  expect=reject
+  why: source rejects: payee did not sign (121, msg escrow-not-signed); artifact rejects: signer leg fails
+  default=reject o1=reject OK
+rows_tested=4 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-redeem-label-unpaid-late mismatch (default=accept o1=accept)

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-061-aiken-upgradable-multisig.json
+unit: CU-061-aiken-upgradable-multisig  corpus-row: CC-0061
+oracle: {"repo": "Anastasia-Labs/aiken-upgradable-multisig", "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458", "path": "validators/multisig.ak", "note": "spend SIGN/UPDATE/REMOVE state machine (multisig.ak:11-41); arms share only the signed_within_threshold conjunct (utils.ak:76-81), token/continuation-output/spending-limit legs dropped (validation.ak:87-100); spending half strictly weaker (karda LIMITATIONS); converted form refuses instead of shipping the continuity-free threshold path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 130, column 5-line 130, column 27: unknown function `MultisigSignContinuity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

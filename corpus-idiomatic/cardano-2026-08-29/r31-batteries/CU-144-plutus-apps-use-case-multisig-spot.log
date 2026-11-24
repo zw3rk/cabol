@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-144-plutus-apps-use-case-multisig-spot.json
+unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
+oracle: {"commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend admitted iff >= minNumSignatures of the configured signatories signed (MultiSig.hs:62-65); datum ()/redeemer () ignored by both (SOURCE.md karda)", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9937
+compile o1 exit=0
+  diag: CPS optimizations: 9 substitutions
+row spot-reject-one-short-of-three  expect=reject
+  why: source rejects: only AA,BB of [AA,BB,CC] sign with threshold 3, count 2<3 (MultiSig.hs:62-65); not among child rows (child tested 2of3-accept, 1of1-accept, extra-nonsigner-accept, 1-of-2 reject, outsider-only reject, empty reject)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

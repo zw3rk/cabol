@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-006-cardano-foundation-template-auction-scal.prefail.json
+unit: CU-006-cardano-foundation-template-auction-scal  corpus-row: CC-0006
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/fullstack/scalus/Auction.scala", "note": "Bid/End dispatch (Auction.scala:120,145); Bid needs before-close fence, bidder sig, higher bid, continuing-output state checks; End needs after-close fence + winner/seller payouts; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_106_12060
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-bid-full  expect=accept
+  why: source Bid accepts: validity entirely before end 5000 (Auction.scala:175-178), bidder CC signs and is not seller AA, bid 2000000 above standing 1000000, continuation at auction address carries reflected datum (bidder CC, 2000000) with NFT and 2000000 lovelace, previous bidder BB refunded 1000000; redeemer Bid assumed Constr 0 [bidder, amount] by arm order; artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-late-bid  expect=reject
+  why: source rejects: Bid validity lower 9000 past end 5000 (Auction.scala:175-178); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-unsigned-bid  expect=reject
+  why: source rejects: no bidder signature on a Bid-class spend; artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-bid-full mismatch (default=reject o1=reject)

@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-233-julc-java-examples.json
+unit: CU-233-julc-java-examples  corpus-row: CC-0233
+oracle: {"repo": "bloxbean/julc", "commit": "4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6", "path": "julc-playground/src/main/resources/examples/VestingValidator.java", "note": "spend VestingValidator.validate (VestingValidator.java:12-15); the single gate is signedBy(txInfo, datum.beneficiary) (:13-15, ContextsLib.java:107-117 byte-string signatory membership); isPastDeadline (:7-9) is dead code never called from the entrypoint; no deadline leg exists so none is stated"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_132_10274
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary  expect=accept
+  why: source accepts: beneficiary signed (VestingValidator.java:13-15); entrypoint states no deadline leg (java:7-9 dead); artifact requires exactly this
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source rejects: beneficiary did not sign (VestingValidator.java:13-15 signedBy); artifact rejects (beneficiary not in signatories)
+  default=reject o1=reject OK
+row reject-empty-sigs  expect=reject
+  why: source rejects: no signatories, beneficiary unsigned; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED
