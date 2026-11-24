@@ -714,3 +714,15 @@ per-unit battery logs: corpus-idiomatic/cardano-2026-08-29/r27-batteries/.
   [PASC-EP-E008] unknown-predicate diagnostic (parse stays exit 0) and
   ships no artifact. Standing FAITHFUL (1): CU-033 vacuous source.
   Coverage rows re-pinned (`artifact_sha256`) and stamped `r27_class`.
+
+## Lane 88 r28 (2026-11-24) — Opus review r26 REVISE, corpus truth
+
+Tallies computed from `corpus-idiomatic/cardano-2026-08-29/coverage.jsonl` by
+`T/l88-pascard/r28/tally_and_pins.py tally` (never by hand): 775 rows, 691 `accepted`, 84 `recorded-gap`.
+Per language: adabasic {'accepted': 155}; cabol {'accepted': 155}; cardalog {'accepted': 116, 'recorded-gap': 39}; karda {'accepted': 118, 'recorded-gap': 37}; pascard {'accepted': 147, 'recorded-gap': 8}.
+PasCard fidelity split from `corpus-idiomatic/cardano-2026-08-29/pascard-r27-ledger.jsonl`: FAITHFUL 6, PARTIAL 13, RECORDED GAP 136 (of 155 units).
+`artifact_sha256` check (`tally_and_pins.py check-pins --lang pascard`): all 155 PasCard pins match their files (the r26-review CU-019/141/142 complaints are already fixed by the r27 re-pin; verified live). 96 other-language rows mismatch — other lanes' ownership, not touched here.
+
+- **Ledger moves:** CU-208 converted accepted/PARTIAL -> recorded-gap (Helios multi-field struct Datum is a bare List; the surface decodes Constr 0 only; retired artifact wrong-accepted Constr-0 datums and wrong-rejected every List datum, value-proven in corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu208_wire.r28.log, default and -O1; located [PASC-EP-E008] refusal, no artifact). CU-204/CU-207 coverage rows flipped accepted -> recorded-gap to match their r27 refusal behavior (located E008, no artifact; retired-form record corrections). CU-022 stays accepted/PARTIAL with corrected fence grain (two disclosed non-ledger corners, review r26 B1(c); corner probes corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu022_corner.r28.log). CU-021 stays accepted/PARTIAL (doc-only Guess-leg fix; digest probe corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu021_digest_probe.r28.log). Live PasCard split: FAITHFUL 6, PARTIAL 12, RECORDED GAP 137 (r27 ledger 6/13/136 frozen; CU-208 reclassified this round).
+- **Compiler (no artifact change):** N2 — degenerate R2 `params ctx` + `accept` with no cast carries PASC-W001 (controller ruling; artifact byte-identical, exit 0; OUnit cells in test_ep_r1_warning.ml). N3 — `compile --source ... --family-diagnostic` prints warnings (stderr) on the success path.
+- **Smaller:** certifying purpose-evidence TxCert fixture is ledger-shaped `Constr 0 [Credential, Maybe Lovelace]` (+ UnRegStaking Just-2000000 accept row); 8-signers-at-bound-8 accept row; Makefile help names the locked pipeline (locked source→Ep_compile→backend); README/USAGE state the OCaml library is internal and unsupported.
