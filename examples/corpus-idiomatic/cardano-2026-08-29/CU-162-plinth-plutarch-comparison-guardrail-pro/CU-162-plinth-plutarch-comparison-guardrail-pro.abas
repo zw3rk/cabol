@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): proposing envelope + sorted merge-join + ParamValue predicates unobservable (ConstitutionSorted.hs:197-265); the surface refuses the projection below.
 ' unit-id: CU-162-plinth-plutarch-comparison-guardrail-pro
 ' corpus-row: CC-0162
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -87,6 +88,7 @@ TARGET PlutusV3
 
 VALIDATOR Guardrail
     SPENDING CONTEXT Ctx
+    DIM ProposalInputs AS Integer = Ctx.Inputs
 
     ' The guardrail policy -- the proposing envelope, the action
     ' dispatch, the sorted merge-join over the configuration, and

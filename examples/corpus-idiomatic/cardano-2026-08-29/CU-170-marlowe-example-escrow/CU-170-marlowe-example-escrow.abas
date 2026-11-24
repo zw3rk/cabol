@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): stage/state + 50000000-ada flows need Marlowe-state datum + value legs (escrow.yaml:41-128); the surface refuses the projection below.
 ' unit-id: CU-170-marlowe-example-escrow
 ' corpus-row: CC-0170
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -105,6 +106,7 @@ TYPE INotify AS CONSTR 2 ()
 
 VALIDATOR Escrow
     SPENDING CONTEXT Ctx
+    DIM EscrowInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE IDeposit

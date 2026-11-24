@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): settings/treasury multisig + continuation-output/datum/value envelope unspellable (Settings.hs:198-288); the surface refuses the projection below.
 ' unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
 ' corpus-row: CC-0165
 ' source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
@@ -152,6 +153,7 @@ TYPE TreasuryAdminUpdate AS CONSTR 1 ()
 
 VALIDATOR Settings
     SPENDING CONTEXT Ctx
+    DIM SettingsInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE SettingsAdminUpdate

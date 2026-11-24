@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): margins/prices/settlement need state/value/output legs; fences S1/P1/P2 (contract-for-differences.yaml:41-87); the surface refuses the projection below.
 ' unit-id: CU-171-marlowe-example-contract-for-difference
 ' corpus-row: CC-0171
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -149,6 +150,7 @@ TYPE INotify AS CONSTR 4 ()
 
 VALIDATOR ContractForDifference
     SPENDING CONTEXT Ctx
+    DIM CfdInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE IDeposit

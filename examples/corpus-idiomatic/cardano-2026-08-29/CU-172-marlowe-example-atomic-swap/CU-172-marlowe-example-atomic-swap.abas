@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): 30/25 ADA deposits + both swap payouts need role/value legs; fences T1/T2 (swap-of-ada-for-ada.yaml:37-89); the surface refuses the projection below.
 ' unit-id: CU-172-marlowe-example-atomic-swap
 ' corpus-row: CC-0172
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -120,6 +121,7 @@ TYPE OtherDeposit AS CONSTR 1 ()
 
 VALIDATOR AtomicSwap
     SPENDING CONTEXT Ctx
+    DIM SwapInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE AdaDeposit

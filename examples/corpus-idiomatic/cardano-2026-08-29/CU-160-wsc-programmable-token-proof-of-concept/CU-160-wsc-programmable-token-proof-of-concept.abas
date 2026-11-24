@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): withdrawal-index delegation needs withdrawals map + credential legs (ProgrammableLogicBase.hs:802-821); the surface refuses the projection below.
 ' unit-id: CU-160-wsc-programmable-token-proof-of-concept
 ' corpus-row: CC-0160
 ' source-repo: input-output-hk/wsc-poc
@@ -140,6 +141,7 @@ TYPE SpendViaSeize AS CONSTR 1 ()
 
 VALIDATOR BaseSpend
     SPENDING CONTEXT Ctx
+    DIM DelegationInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE SpendViaGlobal

@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): release needs beneficiary-amount math + value/fee/output legs (Vesting.hs:199-246); the surface refuses the projection below.
 ' unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
 ' corpus-row: CC-0164
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -81,6 +82,7 @@ VALIDATOR Vesting
     ' (Vesting.hs:250-251), enforced by the purpose line and
     ' this DIM.
     DIM VestingState AS VestingDatum = Ctx.Datum
+    DIM ReleaseInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Release

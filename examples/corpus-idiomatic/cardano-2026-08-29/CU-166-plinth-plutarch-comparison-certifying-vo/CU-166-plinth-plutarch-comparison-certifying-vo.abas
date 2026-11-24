@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): certifying envelope + index dispatch unobservable (Certifying.hs); the surface refuses the projection below.
 ' unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
 ' corpus-row: CC-0166
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -106,6 +107,7 @@ TARGET PlutusV3
 
 VALIDATOR Certifying
     SPENDING CONTEXT Ctx
+    DIM CertInputs AS Integer = Ctx.Inputs
 
     ' The certifying envelope, the certificate index dispatch,
     ' and every policy leg documented above are unspellable

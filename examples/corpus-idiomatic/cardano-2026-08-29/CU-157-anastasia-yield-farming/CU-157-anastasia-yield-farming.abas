@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): Terminate/Harvest need owner-credential + input/output/datum legs (YieldFarming.hs:129-154); the surface refuses the projection below.
 ' unit-id: CU-157-anastasia-yield-farming
 ' corpus-row: CC-0157
 ' source-repo: Anastasia-Labs/yieldfarming
@@ -99,6 +100,7 @@ VALIDATOR YieldFarm
     ' rejects here -- for AddRewards (:180-181) this is a fail-closed
     ' tightening, not a source boundary.
     DIM FarmState AS YieldFarmingDatum = Ctx.Datum
+    DIM FarmInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Terminate

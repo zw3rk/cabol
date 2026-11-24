@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): rewarding transfer/seize proofs need withdrawals/mint/inputs/outputs/reference-inputs (ProgrammableLogicBase.hs; shell is spending, CU-201 precedent); the surface refuses the projection below.
 ' unit-id: CU-161-plinth-plutarch-comparison-smart-tokens-
 ' corpus-row: CC-0161
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -163,6 +164,7 @@ TYPE SeizeAct AS CONSTR 1 ()
 
 VALIDATOR ProgrammableLogicGlobal
     SPENDING CONTEXT Ctx
+    DIM RewardInputs AS Integer = Ctx.Inputs
 
     ' The rewarding envelope, the reference-input parameter
     ' decode, and every policy leg documented above are

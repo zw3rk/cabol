@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): 50/53 ADA role deposits before T1/T2 need role-auth + exact-match + payouts (zero-coupon-bond.yaml; Semantics.hs:684-694); the surface refuses the projection below.
 ' unit-id: CU-169-marlowe-example-zero-coupon-bond
 ' corpus-row: CC-0169
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -109,6 +110,7 @@ TYPE Repay AS CONSTR 1 ()
 
 VALIDATOR ZeroCouponBond
     SPENDING CONTEXT Ctx
+    DIM BondInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Lend
