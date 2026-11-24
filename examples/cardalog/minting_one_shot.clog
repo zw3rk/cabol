@@ -1,0 +1,15 @@
+% minting_one_shot.clog — lane 94 r26 per-purpose evidence (minting).
+%
+% Policy: the minting policy accepts iff its own entry of the
+% transaction mint holds exactly one token name with quantity one.
+% The head gates the minting purpose; the one-shot leg is the real
+% condition, not the tag.
+:- module(minting_one_shot, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(mint/1).
+
+mint(script_context(Tx, _, minting_script(Policy))) :-
+    tx_info_mint(Tx, Mint),
+    mints_exactly_one(Policy, Mint).

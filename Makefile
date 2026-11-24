@@ -682,6 +682,10 @@ test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4) + examples compile
 	@OUNIT_RUNNER=sequential dune build -j 1 @test/cardalog/runtest --force
 	@$(MAKE) --no-print-directory examples-cardalog
 
+test-cardalog-purpose-evidence: ## Lane 94 r26 ADDENDUM 12(4) per-purpose evidence on authentic V3 encodings
+	@echo "Running CardaLog per-purpose evidence (release CLI + pinned pluc)..."
+	@DUNE_CACHE=disabled OUNIT_RUNNER=sequential dune exec -j 1 test/cardalog/test_purpose_evidence.exe --force
+
 .PHONY: cardalog
 cardalog: ## Build the cardalog CLI (public_name cardalog; also via make install)
 	@dune build src/cardalog/cardalog_main.exe

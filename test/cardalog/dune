@@ -833,6 +833,18 @@
  (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
+; Lane 94 r26 (ADDENDUM 12(4)): per-purpose evidence on authentic V3
+; encodings — release-CLI compiles at default and -O1, pinned-pluc
+; accept/reject cells, mutants, and the R1 warning row.
+(test
+ (name test_purpose_evidence)
+ (modules test_purpose_evidence)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       (glob_files ../../examples/cardalog/*.clog))
+ (package cabol)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; EP-F1 M1: the standard library — embedded texts, schema parsing,
 ; resolution, and the shipped declarations.
 (test

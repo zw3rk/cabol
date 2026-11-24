@@ -1,0 +1,21 @@
+% voting_role.clog — lane 94 r26 per-purpose evidence (voting).
+%
+% Policy: this voting validator accepts iff the carried Voter is a
+% DRep (Voter tag 1; committee is 0, stake pool is 2). The head gates
+% the voting purpose; the voter role is the real condition, not the
+% tag.
+:- module(voting_role, [counted/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(counted/1).
+
+counted(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        Info
+    )
+) :-
+    voting_voter(Info, Voter),
+    voter_constr_tag(Voter, 1).
