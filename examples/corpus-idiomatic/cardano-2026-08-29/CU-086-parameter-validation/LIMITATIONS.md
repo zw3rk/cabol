@@ -6,7 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Reject-all posture: artifact accepts nothing; net acceptance relation vs source wrappers is strictly stronger (source accepts when the hash expects pass and the delegated validator returns true).
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 29 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is dependent instance bytes + redeemer params from tx per the header.
+- Recorded gap: the unit ships no artifact and has no reachable body (check refuses at line 29), so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source wrappers accept when the hash expects pass and the delegated validator returns true).
 - blake2b_224 parameter-hash check inexpressible: no hash builtin spelling on the locked surface (crypto predicates pre-lock, ABA-20) — dropped, not approximated.
 - Byte-array literals #"004c011e581c"/#"0001", bytearray.concat and builtin.integer_to_bytearray have no locked spelling (no sanctioned constant-literal form; FAM-2 open, ABA-16) — apply_* constants untranslated.
 - Functions and higher-order callbacks (parameter_serialiser, validator_function) inexpressible — the delegated validator logic the wrappers call is unrepresentable.

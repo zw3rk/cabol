@@ -36,6 +36,8 @@ Lane uncertainties for the reviewer: Two judgment calls for the controller/revie
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 66 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
+- Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability LockedMinusUnlocked (locked-minus-unlocked token census for the wrapping invariant); the gap is the wrapping-invariant census over inputs, outputs, and mint per the in-body comment.
 - Minting purpose arm inexpressible: only SPENDING CONTEXT sanctioned (ABA-20/LD-A3); no MINTING boundary written.
 - Runtime purpose dispatch (Minting/Spending/else assert, wrapped_token.py:73-84) inexpressible: no purpose value or dispatch form on locked surface.
 - own_policy_id/own_address (payment-credential -> policy id; Address(ScriptCredential(pid), NoStakingCredential)) inexpressible: no credential/address projection or construction.
@@ -45,7 +47,7 @@ Lane uncertainties for the reviewer: Two judgment calls for the controller/revie
 - Mint read mint[own_pid]["w"+token_name] (wrapped_token.py:92) inexpressible: no mint-value access, no bytestring concatenation.
 - Invariant (all_locked - all_unlocked) * wrapping_factor == all_minted (wrapped_token.py:96-98) inexpressible: no integer arithmetic or quantity equality predicate.
 - Three compile-time parameters not relocated into a datum (ABA-24(3)): no in-file type declaration, no schema module; binding them would not make the policy expressible.
-- Whole-policy gap -> reject-all posture (ABA-22): artifact accepts nothing, a strict subset of the source's accepted set (fail-closed/stronger); not deployable as the source's spending-validator substitute.
+- Recorded gap (ABA-22): whole policy inexpressible; the unit ships no artifact, so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it. Nothing here is deployable as the source's spending-validator substitute.
 - Source debug print() trace statements dropped: no on-chain policy effect.
 - Parse route not run: forbidden by this lane's ask (no parsers/compilers); verification is controller-owned.
 

@@ -48,9 +48,16 @@ VALIDATOR ValidateMint
     ' carries no datum schema, and the pattern is datum-agnostic.
     '
     ' The source's spend-side checks are expect-based: they fail the
-    ' transaction when the spend/mint coupling does not hold. This
-    ' validator therefore fails closed rather than accept a spend whose
-    ' mint-coupling proof is owed.
+    ' transaction when the spend/mint coupling does not hold (recorded
+    ' source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 20. Needs
+    ' source guard per line-1 comment: the spend/mint coupling via
+    ' tx.mint and redeemer-pair lookup remains unproven here, so no spend
+    ' is authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
     REJECT "spend-mint coupling cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

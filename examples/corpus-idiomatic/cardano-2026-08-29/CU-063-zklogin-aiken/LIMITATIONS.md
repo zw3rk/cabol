@@ -36,7 +36,9 @@ Lane uncertainties for the reviewer: Parse gate NOT run by this lane (the ask fo
 
 ## adabasic
 
-- Whole policy is fail-closed reject-all: no expressible subset exists for any leg (byte split, hash-membership signer check, full-range equality, Groth16) on the locked surface.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 96 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is key split, extra-signatory proof, epoch fence + Groth16 verify per the header.
+- Recorded gap: no expressible subset exists for any leg (byte split, hash-membership signer check, full-range equality, Groth16) on the locked surface; the unit ships no artifact (refuses at line 96), so no fail-closed reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it.
 - zk_login_id recorded-not-relocated (no USES/DIM vehicle): policy-true but the artifact carries no typed boundary record of the parameter.
 - No VERIFICATION.md/LIMITATIONS.md written: the ask restricts this lane to one artifact file; unit-level files remain controller-side, and the parse check is left to the controller gate.
 

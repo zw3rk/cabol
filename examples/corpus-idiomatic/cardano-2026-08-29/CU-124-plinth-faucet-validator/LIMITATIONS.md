@@ -42,7 +42,9 @@ Lane uncertainties for the reviewer: Parser conclusions come from reading src/pa
 
 ## adabasic
 
-- Whole policy fails closed (ABA-22 rung b): net acceptance relation — artifact accepts nothing, source accepts well-formed five-leg withdrawals, so the artifact is strictly stronger on every (datum, redeemer, transaction) triple.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 90 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is spent-value currency-symbol scan (Ctx.Inputs) per the header.
+- Recorded gap (ABA-22 rung b): whole policy inexpressible; the unit ships no artifact (refuses at line 90), so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts well-formed five-leg withdrawals.
 - Spent-value currency-symbol scan (symbols/valueSpent, :122-126) unenforceable: no value access, no list iteration (ABA-13, ABA-08).
 - Access-token return payment to redeemer's sender (valuePaidTo/valueOf >= 1, :128-132) unenforceable: no value/payment predicates (ABA-20).
 - Faucet-token payout >= withdrawalAmount (:134-135) unenforceable: same value-predicate gap; withdrawalAmount is decoded but unreadable in policy.

@@ -50,8 +50,15 @@ VALIDATOR Wrapper
     '
     ' The source's own parameter check is expect-based: it fails the
     ' transaction when a resolved parameter does not hash to the
-    ' recorded value. This validator therefore fails closed rather
-    ' than accept a spend whose parameter binding is unproven.
+    ' recorded value (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 29. Needs
+    ' source guard per line-1 comment: dependent instance bytes and
+    ' redeemer params from tx remain unproven here, so no spend is
+    ' authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
     REJECT "parameter binding cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

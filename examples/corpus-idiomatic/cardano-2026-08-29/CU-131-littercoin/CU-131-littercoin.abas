@@ -27,7 +27,7 @@
 ' switch (:64) is the bare SELECT CASE REDEEMER with the source's
 ' three variant names (LD-A4).
 
-' Fail-closed legs (ABA-22(b)): AddAda (:65-88, LCV1-LCV5), Mint
+' Unexpressible legs (ABA-22(b) record): AddAda (:65-88, LCV1-LCV5), Mint
 ' (:89-116, LCV6-LCV12), and Burn (:117-160, LCV13-LCV23) each need
 ' outputs_locked_by/value_locked_by (:62,79,106,152), tx.minted
 ' (:81,107,148), inline output-datum discrimination (:67-84), Value
@@ -53,11 +53,11 @@
 ' binding beyond LD-A4's bare REDEEMER selection is unattested, so
 ' the Burn arm selects on the variant name only.
 
-' Net acceptance relation: strictly stronger overall — the artifact
-' rejects all three redeemer paths the source conditionally accepts;
-' the shared behavior is only the Spending-purpose binding and the
-' typed-datum rejection. Redeemers outside the three variants cannot
-' occur in the source ABI; CASE ELSE is defensive totality (LD-A4).
+' Net acceptance relation (recorded source policy, not shipped): the source
+' conditionally accepts its three redeemer paths; the shared behavior is only
+' the Spending-purpose binding and the typed-datum rejection (nothing ships).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check/compile
+' (default, -O 1) with [ABAS-E2279] at line 79; source guard per line-1: continuation-output leg unproven; REJECTs unreached.
 
 CONTRACT FamilyLittercoin
 TARGET PlutusV3

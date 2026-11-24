@@ -69,18 +69,18 @@
 '
 ' The source's checks are expect-based gates: a spend whose oracle
 ' reference input is missing or malformed, whose own input cannot be
-' resolved, whose value lacks the proposal token, or whose mint is
-' not the single-token burn aborts. This validator therefore fails
-' closed rather than authorize consuming a proposal UTxO with its
-' token left alive (ABA-22 rung b).
-'
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on every input).
+' resolved, whose value lacks the proposal token, or whose mint is not
+' the single-token burn aborts (recorded source policy, not shipped).
 ' The source accepts the spend when a reference input carries exactly
 ' one oracle-NFT token under the parameter policy with an inline
-' OracleDatum, the spent input's value carries a token under the
-' datum's proposal_token policy, and the mint field is, per the call
-' site (spend.ak:23), solely that token at -1.
+' OracleDatum, the spent input's value carrying a token under the
+' datum's proposal_token policy and the mint solely that token at -1
+' (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 90. Needs
+' source guard per line-1 comment: oracle reference lookup, own-input
+' value, and single-token burn remain unproven here, so no spend is
+' authorized. The REJECT below is unreached; check refuses first.
 
 CONTRACT FamilyAmbassadorProposal
 TARGET PlutusV3

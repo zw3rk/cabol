@@ -46,15 +46,15 @@
 '   passed" (:106-107) fails the malformed-tree class; below, every
 '   tree fails.
 '
-' Fail-closed posture (ABA-22(b), CU-086/CU-089 pattern): the entire
-' policy is the tree evaluation, so accepting any spend would
-' authorize an unverified state transition. The artifact rejects all
-' spends.
-'
-' Net acceptance relation: the artifact accepts no transactions at
-' all - strictly stronger (accepts strictly fewer) than the source
-' validator, which accepts whenever the parameterized tree validates
-' (:113-116).
+' Recorded gap (ABA-22(b) rung): nothing ships — check refuses first (see
+' the gap note below), so no fail-closed posture is deployed by this file.
+' The source validator accepts whenever the parameterized tree validates
+' (:113-116) (recorded source policy, not shipped behavior). Spelling an
+' accept for any spend here would authorize an unverified state transition.
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2218] at line 73. Needs
+' source guard per the in-body RECORDED GAP comment (lines 69-72):
+' the Script-tree evaluation stays unproven; REQUIRE (ValidateTreeResult) refused.
 
 CONTRACT FamilyOpshinSimpleScript
 TARGET PlutusV3
@@ -64,8 +64,8 @@ VALIDATOR SimpleScript
 
     ' The build-time Script parameter (simple_script.py:111-112) is
     ' the contract's whole policy; no construct on this surface can
-    ' carry or evaluate it (see header). Fail closed rather than
-    ' authorize an unverified tree.
+    ' carry or evaluate it (see header). No accept is spelled here;
+    ' the REQUIRE below is refused at check (line 73), so it is unreached.
     ' RECORDED GAP (lane 99 r24): the source evaluates the parameter
     ' Script tree recursively over signatories and validity range
     ' (validate_script, simple_script.py:54-108; applied :113-116). No

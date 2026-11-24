@@ -32,8 +32,10 @@ Lane uncertainties for the reviewer: Program name OpshinExampleLpMintingPolicy d
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 19 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.mint enumeration + input scan per the header.
 - Purpose deviation: source is a MINTING policy; only SPENDING CONTEXT is sanctioned (ABA-20 row 1 / LD-A3), so the artifact is declared at the spending boundary and must not be deployed as a substitute (CU-201 pattern).
-- Whole-policy inexpressible: reject-all posture (ABA-22) — the artifact accepts nothing; net acceptance relation is strictly stronger (fail-closed) against a source that conditionally accepts NFT-backed LP mints and burns.
+- Recorded gap (ABA-22): whole policy inexpressible; the unit ships no artifact (refuses at line 19), so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source conditionally accepts NFT-backed LP mints and burns.
 - Redeemer binding gap: the pool-NFT policy-id redeemer (raw Anything -> PolicyId) cannot be bound; only LD-A4 variant SELECT CASE REDEEMER is sanctioned and no policy-id literal spelling exists (FAM-2 open decision).
 - Mint-access gap: no context projection for tx.mint / own-symbol token-name enumeration (inventing Ctx fields is forbidden by ABA-08).
 - Iteration gap: loops over minted names and tx.inputs are inexpressible (ABA-13).

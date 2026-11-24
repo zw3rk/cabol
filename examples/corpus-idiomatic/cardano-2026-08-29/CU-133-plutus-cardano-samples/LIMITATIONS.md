@@ -31,9 +31,11 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 72 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is solution check x*x == y over the datum target integer per the header.
 - Redeemer Integer value (x) unreadable: bare SELECT CASE constructor selection is the only sanctioned redeemer access (ABA-20); the source redeemer has no constructors, so no SELECT CASE written (CU-081 posture) — CASE labels would fabricate a redeemer ABI the source does not have.
 - Policy x*x == y inexpressible: integer multiplication and integer equality have no fixture or authority instance on the locked surface (ABA-20); corpus-wide grep found no arithmetic operator in policy code (CU-128 records integer arithmetic as unsanctioned).
-- Fail-closed posture (ABA-22 rung b): net relation — artifact accepts nothing; source accepts a spend iff datum decodes, redeemer decodes to Integer x, and x*x == y (:60-62); artifact strictly stronger (accepts strictly fewer), must not be deployed in the source's place.
+- Recorded gap (ABA-22 rung b): the unit ships no artifact (refuses at line 72); the REJECT is unreached, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts a spend iff datum decodes, redeemer decodes to Integer x, and x*x == y (:60-62). Nothing here may be deployed in the source's place.
 - Deadline leg not translated because the source itself has it commented out (mDeadline :51, deadlineReached :63-66) — absent from the pinned policy, not a lane deviation.
 - Off-chain code untranslated (campaign scope): BountyParams/SolutionParams, bounty/solution endpoints, endpoints loop, emulator trace (:100-181, :188-204; target 4, 10_000_000 lovelace, solution 2).
 - USES MathBountyDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); DIM decode leg kept mirroring wrapValidator (:84-85); Target field has no expressible consumer after the policy gap.

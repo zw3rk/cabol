@@ -46,7 +46,7 @@
 ' Expressibility. None of this is expressible on this surface. The
 ' minting purpose is the first gap: only SPENDING CONTEXT is sanctioned
 ' (ABA-20), so the boundary below is a spending stand-in and this
-' artifact is a fail-closed record of the owed policy, not a rewrite of
+' file is an unreached record of the owed policy, not a rewrite of
 ' it; it must not be deployed as either kind of script in the source's
 ' place (CU-108 posture). The gate needs the mint value, the own policy
 ' id, a per-token-name quantity and a map-shape equality; the only
@@ -66,14 +66,14 @@
 ' leg can stand alone without authorizing unverified mints or burns
 ' under the policy id (ABA-22 rung b).
 '
-' Posture: fail-closed. This validator accepts nothing.
-'
-' Net relation: this validator accepts nothing. The source accepts a
-' mint or burn exactly when the mint under its own symbol is the single
-' entry (MYIELD, n), the owner has signed, and -- mints only (n >= 0) --
-' the validity range lies entirely before 2022-08-27T15:00:00Z. This
-' artifact is strictly stronger (it accepts strictly fewer transactions
-' than the source) and must not be deployed in the source's place.
+' Posture note (ABA-22 rung b): nothing ships — check refuses at line 89,
+' so no fail-closed posture is deployed by this file (recorded intent).
+' The source accepts a mint or burn exactly when the mint under its own
+' symbol is the single entry (MYIELD, n), the owner has signed, and --
+' mints only (n >= 0) -- the validity range lies entirely before
+' 2022-08-27T15:00:00Z (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check/compile
+' (default, -O 1) with [ABAS-E2279] at line 89; source guard per line-1 comment: mint gate unproven; REJECT unreached.
 '
 ' Schema note: the source defines no datum schema -- a minting policy
 ' over MintingParams -> BuiltinData -> BuiltinData (:84) with the
@@ -92,8 +92,8 @@ VALIDATOR Mint
     ' before-deadline mint window -- is inexpressible here (see the
     ' provenance notes above): the minting purpose, mint-value access,
     ' the owner key-hash literal and the validity-range upper bound are
-    ' all gapped (ABA-08, ABA-16, ABA-20). Fail closed rather than
-    ' authorize an unverified mint or burn under the policy id (ABA-22).
+    ' all gapped (ABA-08, ABA-16, ABA-20). No accept is spelled here;
+    ' the REJECT below is unreached (check refuses at line 89).
     REJECT "myield mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

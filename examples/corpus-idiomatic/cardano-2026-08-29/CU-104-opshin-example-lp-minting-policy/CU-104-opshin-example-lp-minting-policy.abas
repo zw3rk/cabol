@@ -36,7 +36,7 @@ VALIDATOR MintLp
     '
     ' None of that policy is expressible on this surface. Only the
     ' SPENDING CONTEXT boundary exists here; the minting purpose is
-    ' the first gap, so this validator is a fail-closed record of the
+    ' the first gap, so this validator is an unreached record of the
     ' owed policy, not a rewrite of it, and must not be deployed as a
     ' spending validator in its place. There is no mint-value or
     ' transaction-input access, no policy-id projection from the
@@ -49,10 +49,17 @@ VALIDATOR MintLp
     ' DIM; the redeemer is not relocated into a datum because using it
     ' would still need the missing mint, input, and value machinery.
     '
-    ' Net relation: this validator accepts nothing. The source accepts
-    ' a mint only if every token name under its own symbol is backed by
-    ' an input holding exactly one pool NFT of that name. Fail-closed
-    ' rather than manufacture an accept.
+    ' The source accepts a mint only if every token name under its own
+    ' symbol is backed by an input holding exactly one pool NFT of that
+    ' name (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 19. Needs
+    ' source guard per line-1 comment: tx.mint enumeration and input scan
+    ' remain unproven here, so no mint is authorized. The REJECT below
+    ' is unreached; check refuses first. Earlier drafts described a
+    ' compiled artifact that no longer ships; those descriptions are
+    ' withdrawn.
     REJECT "lp mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

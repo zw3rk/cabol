@@ -46,8 +46,10 @@ Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 34 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is element transitions over tx.inputs/outputs + mint per the header.
 - Minting-policy half unrenderable: only SPENDING CONTEXT sanctioned (ABA-20); the source's authentication boundary (init/deinit/insert/remove/fold mint branches) has no endpoint here — spend side rendered, mint side disclosed, no swap.
-- Whole policy inexpressible on this surface -> fail-closed single REJECT (ABA-22(b)); net acceptance relation: artifact accepts no spends, strictly stronger than any correctly wired spend script embedding the module's helpers.
+- Recorded gap (ABA-22(b)): whole policy inexpressible on this surface; the single REJECT sits below the check refusal (unreached; line 34) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it.
 - No iteration/fold (ABA-13): validate_singular_authentic_input (:1552) and validate_dual_authentic_inputs (:1627) ledger-order scans unspellable.
 - No functions/parameters/higher-order callbacks/generic types (ABA-20): root_validator, additional_validations and info continuations, and Element<a,b>/ElementEval readers unrepresentable.
 - No context projections beyond Ctx.Signers/Ctx.ValidityStart (ABA-08): inputs, outputs, mint value, addresses, credentials, output references, contextual datums unspellable.

@@ -97,25 +97,25 @@
 ' (ABA-16, ABA-24) and there is no datum record to relocate it
 ' into (ABA-24).
 '
-' Posture: fail-closed (ABA-22 rung b) -- each leg that cannot be
-' expressed rejects rather than accept an unverified supply or fee
-' transition. The ladder below keeps the source's redeemer
-' discrimination for the one leg this boundary could host: under
-' Spending the source acts only on WithdrawUAdaStakingPosition;
-' Spending with any other redeemer (Nothing or
-' ContractInteractionRedeemer) is one of the invalid combinations
-' the source asserts False on.
-'
-' Net relation: this validator accepts nothing. The source accepts
-' (i) a mint exactly when its own staking credential withdraws in
-' the same transaction, (ii) a position spend exactly when that
-' withdrawal coupling holds and the datum-named NFT is present in
-' the indexed spent input, and (iii) a reward invocation exactly
-' when the uADA mint equals the lovelace delta at the script and
-' the owed fee (if 1 ADA or more) reaches the treasury. This
-' validator is strictly stronger -- it accepts strictly fewer
-' transactions than the source -- and must not be deployed in the
-' source's place.
+' Recorded gap (ABA-22 rung b): nothing ships — check refuses first (see
+' the gap note), so no fail-closed posture is deployed by this file.
+' The ladder below keeps the source's redeemer discrimination for the one
+' leg this boundary could host: under Spending the source acts only on
+' WithdrawUAdaStakingPosition; spending with any other redeemer (Nothing
+' or ContractInteractionRedeemer) is one of the invalid combinations the
+' source asserts False on (recorded source policy, not shipped behavior).
+' The source accepts (i) a mint exactly when its own staking credential
+' withdraws in the same transaction, (ii) a position spend exactly when that
+' withdrawal coupling holds and the datum-named NFT is present in the indexed
+' spent input, and (iii) a reward invocation exactly when the uADA mint equals
+' the lovelace delta at the script and the owed fee (if 1 ADA or more) reaches
+' the treasury (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2218] at line 135. Needs
+' source guard per the in-body RECORDED GAP comment (lines 131-134):
+' the own-staking-credential withdrawal coupling stays unproven, so no
+' supply or fee transition is authorized. REQUIRE (OwnWithdrawalCount)
+' below names it and is refused; prior accepts-nothing claims withdrawn.
 CONTRACT FamilyTeddySwapUAda
 TARGET PlutusV3
 

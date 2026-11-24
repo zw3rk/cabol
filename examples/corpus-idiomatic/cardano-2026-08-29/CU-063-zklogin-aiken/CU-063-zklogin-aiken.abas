@@ -74,19 +74,19 @@
 ' source counterpart (ABA-03; the CU-085/CU-086/CU-087 posture).
 '
 ' The source's checks are expect- and boolean-gated: they fail the
-' transaction when any leg fails. This validator therefore fails
-' closed (ABA-22) rather than authorize a spend whose zk
-' authentication is unproven.
-'
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts a spend exactly when the redeemer's proofs list is
-' non-empty and its head proof passes Groth16 verification over
-' [eph_pk_high, eph_pk_low, zk_login_id, max_epoch] against the
-' embedded key, blake2b_224(ephemeral_public_key) is among the
-' transaction's extra signatories, and the validity range equals
-' the interval before max_epoch. It is strictly stronger - accepts
-' strictly fewer transactions - than any validator embedding the
-' source helpers, and must not be deployed in the source's place.
+' transaction when any leg fails (recorded source policy, not shipped).
+' The source accepts a spend exactly when the proofs list is non-empty
+' and its head proof passes Groth16 verification over the split key,
+' zk_login_id, and max_epoch with the signatory and epoch legs holding
+' (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 96. Needs
+' source guard per line-1 comment: key split, extra-signatory proof,
+' epoch fence, and Groth16 verification remain unproven here, so no
+' spend is authorized. The REJECT below is unreached; check refuses
+' first. Earlier drafts described a compiled artifact that no longer
+' ships; those descriptions are withdrawn. Nothing here is accepted,
+' rejected, or fail-closed, and nothing here authorizes deployment in the source's place.
 
 CONTRACT FamilyZkLogin
 TARGET PlutusV3

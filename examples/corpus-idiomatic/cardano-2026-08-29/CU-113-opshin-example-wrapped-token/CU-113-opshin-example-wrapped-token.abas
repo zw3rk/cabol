@@ -53,12 +53,12 @@ VALIDATOR WrappedToken
     ' exists for this contract, and binding them would still leave
     ' the whole invariant unspellable.
     '
-    ' Net relation: this validator accepts nothing. The source
-    ' accepts a purpose execution exactly when the wrapping
+    ' The source accepts a purpose execution exactly when the wrapping
     ' invariant holds, including the burn direction where the mint
-    ' amount is negative. Fail-closed rather than manufacture an
-    ' accept; this validator must not be deployed as a spending
-    ' validator in the source's place.
+    ' amount is negative (recorded source policy, not shipped behavior).
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2218] at line 66. Needs
+    ' source guard per the in-body RECORDED GAP comment (lines 62-65): wrapping invariant unproven; REQUIRE (LockedMinusUnlocked) refused.
     ' RECORDED GAP (lane 99 r24): the source enforces
     ' (all_locked - all_unlocked) * wrapping_factor == all_minted over
     ' inputs, outputs and mint (wrapped_token.py:86-98). No input,

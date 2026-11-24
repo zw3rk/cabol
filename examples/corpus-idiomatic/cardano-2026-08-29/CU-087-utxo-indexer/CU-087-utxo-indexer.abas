@@ -75,13 +75,16 @@ VALIDATOR OneToOne
     ' unspellable (ABA-12, ABA-20).
     '
     ' Both helpers' checks are expect/fail-based: they abort the spend
-    ' when the one-to-one binding does not hold. This validator
-    ' therefore fails closed rather than accept a multi-UTxO state
-    ' transition whose indexing proof is owed (ABA-22(b)).
+    ' when the one-to-one binding does not hold (recorded source policy,
+    ' not shipped behavior).
     '
-    ' Net acceptance relation: the artifact accepts no spends at all -
-    ' it is strictly stronger (accepts strictly fewer transactions)
-    ' than any validator embedding either source helper.
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 32. Needs
+    ' source guard per line-1 comment: the indexed tx.inputs/outputs
+    ' one-to-one walk remains unproven here, so no spend is authorized.
+    ' The REJECT below is unreached; check refuses first. Earlier drafts
+    ' described a compiled artifact that no longer ships; those
+    ' descriptions are withdrawn.
     REJECT "multi-UTxO indexing cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

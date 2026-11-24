@@ -63,19 +63,19 @@
 ' (types.ak:22,25) have no expressible use and are not fabricated
 ' into checks.
 
-' The source's checks are expect-based: they fail the transaction
-' when any accounting invariant does not hold. Accepting anyway
-' would authorize unverified movement of all bank funds, so this
-' validator fails closed (ABA-22 rung b; CU-152/CU-083 precedent).
-'
-' Net relation: this validator accepts nothing. The source accepts
-' a spend exactly when the transaction presents the config reference
-' input, exactly one bank input and output, a legal account-input
-' count with the token, mint and balance conservation invariants
-' above, and a non-negative resulting account balance. This
-' validator is strictly stronger -- it accepts strictly fewer
-' transactions than the source -- and must not be deployed in the
-' source's place.
+' The source's checks are expect-based: they fail the transaction when
+' any accounting invariant does not hold (recorded source policy, not
+' shipped behavior).
+' The source accepts a spend exactly when the transaction presents the
+' config reference input, exactly one bank input and output, a legal
+' account-input count with the token, mint and balance conservation
+' invariants above, and a non-negative resulting account balance
+' (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 85. Needs
+' source guard per line-1 comment: config reference, bank/account input
+' counts, and balance conservation remain unproven here, so no spend is
+' authorized. The REJECT below is unreached; check refuses first.
 
 CONTRACT FamilyCardanoCtfBank
 TARGET PlutusV3
@@ -85,9 +85,9 @@ VALIDATOR Bank
     DIM BankInputs AS Integer = Ctx.Inputs
 
     ' The whole bank accounting policy (deposits, withdrawals,
-    ' transfers, account opening) is below the expressive subset:
-    ' fail closed rather than accept an unverified movement of
-    ' bank funds.
+    ' transfers, account opening) is below the expressive subset. The
+    ' REJECT below is unreached (check refuses at line 85); the unit
+    ' ships nothing, so no fail-closed posture is deployed by it.
     REJECT "bank fund accounting cannot be verified"
 END VALIDATOR
 END CONTRACT

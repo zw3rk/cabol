@@ -55,19 +55,19 @@
 ' would fabricate a construct with no source counterpart (ABA-03;
 ' CU-086 posture).
 '
-' The source's delegation checks are expect-based: they fail the
-' transaction when the consumer/staker coupling does not hold. This
-' validator therefore fails closed (ABA-22 rung b) rather than
-' accept a spend whose delegated validation is unproven.
-'
-' Net relation: this validator accepts nothing. The source accepts
-' an execution exactly when the withdrawal redeemer at the given
-' index carries the Withdraw purpose of the staking validator and
-' the coerced input_arg equals the caller's input (plus the recorded
-' result equality on the staking side). It is strictly stronger --
-' accepts strictly fewer transactions -- than any validator
-' embedding the source helpers, and must not be deployed in the
-' source's place.
+' The source's delegation checks are expect-based: they fail the transaction
+' when the consumer/staker coupling does not hold (recorded source policy).
+' The source accepts an execution exactly when the withdrawal redeemer at the
+' given index carries the Withdraw purpose of the staking validator and the
+' coerced input_arg equals the caller's input (plus the recorded result
+' equality on the staking side) (recorded source policy, not shipped).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 77. Needs
+' source guard per line-1 comment: the Withdraw-purpose redeemer lookup
+' and input-identity binding remain unproven here, so no spend is authorized.
+' The REJECT below is unreached; check refuses first. Earlier drafts
+' described a compiled artifact that no longer ships; those descriptions
+' are withdrawn.
 
 CONTRACT FamilyMerkelizedValidator
 TARGET PlutusV3

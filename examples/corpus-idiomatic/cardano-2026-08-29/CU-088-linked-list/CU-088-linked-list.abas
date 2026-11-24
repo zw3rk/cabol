@@ -96,15 +96,18 @@ VALIDATOR ElementSpend
     ' sanctioned (ABA-20).
     '
     ' The source's checks are expect-based aborts on both halves of
-    ' the boundary. This validator therefore fails closed rather
-    ' than accept a list transition whose structural proof is owed
-    ' to the unrenderable mint policy (ABA-22(b)).
+    ' the boundary (recorded source policy, not shipped behavior).
     '
-    ' Net acceptance relation: the artifact accepts no spends at
-    ' all - it is strictly stronger (accepts strictly fewer
-    ' transactions) than any correctly wired spend script embedding
-    ' the module's helpers, which do accept well-formed structural
-    ' spends and continuations.
+    ' The module's helpers accept well-formed structural spends and
+    ' continuations (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 34. Needs
+    ' source guard per line-1 comment: element transitions over
+    ' tx.inputs/outputs plus mint remain unproven here, so no spend is
+    ' authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
     REJECT "linked-list structural transition cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

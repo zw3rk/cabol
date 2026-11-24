@@ -23,7 +23,7 @@
 ' the source's own datum equality compares key hash and amount only
 ' (:54-60). The redeemer is NewBid Bid | Payout (:74-82).
 '
-' NEWBID fails closed (posture ladder rung b, ABA-22): all four of
+' NEWBID is recorded under rung b (ABA-22; nothing ships): all four of
 ' its conditions are inexpressible. sufficientBid (:132-135) needs
 ' the new bid's amount from the redeemer payload (bare constructor
 ' selection is the only sanctioned redeemer access, ABA-20) and the
@@ -36,7 +36,7 @@
 ' value and datum-of-output access (no loop, ABA-13; no context
 ' output fields, ABA-08; no value predicates, ABA-20).
 '
-' PAYOUT keeps its one expressible leg, then also fails closed.
+' PAYOUT keeps its one expressible leg on paper; its REJECT below is unreached (nothing ships, check refuses first).
 ' validPayoutTime (:185-186) is from endTime contains the validity
 ' range: the whole range at or after the end time, the inclusive
 ' contains family (ABA-21), so REQUIRE Ctx.ValidityStart >= EndTime
@@ -49,10 +49,10 @@
 ' escrowed bid and the asset unchallenged, so the arm rejects
 ' (the CU-006 settle posture).
 '
-' Net acceptance relation: the artifact accepts no spends at all,
-' while the source accepts well-formed bids before the end time and
-' payouts at/after it, so the artifact is strictly stronger on every
-' (datum, redeemer, transaction) triple (ABA-22).
+' The source accepts well-formed bids before the end time and payouts
+' at/after it (recorded source policy, not shipped behavior; prior
+' accepts-nothing/strictly-stronger claims are withdrawn). RECORDED GAP
+' (lane 99 r27): ships no artifact; refuses at check/compile (default, -O 1) with [ABAS-E2218] at line 100; source guard per in-body comment (96-99); REQUIRE (SellerOutputCount) refused.
 '
 ' Parameter relocation (ABA-24(3)): apEndTime relocates into the
 ' datum as EndTime (parameter selection moves to output-datum
@@ -114,8 +114,8 @@ VALIDATOR Auction
             ' policy — the arm ends in an unconditional REJECT
             ' either way — and its EndTime field is not in the
             ' mined AuctionDatumV1 module, so it is kept as
-            ' documentation only. Policy unchanged: this arm
-            ' accepts nothing with or without it.
+            ' documentation only. The REQUIRE below is unreached (check
+            ' refuses first); this arm deploys nothing with or without it.
             ' REQUIRE Ctx.ValidityStart >= AuctionState.EndTime
             ' Seller-payment and asset-return legs (:188-214) are
             ' unenforceable and bound no payout, so still fail

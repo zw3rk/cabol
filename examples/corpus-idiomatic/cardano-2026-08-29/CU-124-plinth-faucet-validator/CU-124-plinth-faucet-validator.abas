@@ -44,14 +44,14 @@
 ' output or datum equality, and no iteration for the symbols scan
 ' (ABA-13); the redeemer's fields cannot be read either (bare
 ' SELECT CASE selection is the only sanctioned redeemer access,
-' ABA-20). Every leg therefore fails closed (ABA-22 rung b):
-' accepting would authorize an unverified distribution of the
-' faucet's tokens.
-'
-' Net acceptance relation: the artifact accepts nothing at all,
-' while the source accepts well-formed withdrawals whose five legs
-' hold, so the artifact is strictly stronger on every (datum,
-' redeemer, transaction) triple.
+' ABA-20) (recorded gap). Every inexpressible leg keeps its REJECT below
+' (unreached — check refuses at line 90; nothing ships, so no ABA-22 rung b
+' posture is deployed). The source accepts well-formed withdrawals whose
+' five legs hold (recorded source policy, not shipped behavior; prior
+' shipped-behavior claims are withdrawn).
+' RECORDED GAP (lane 99 r27):
+' ships no artifact; refuses at check/compile (default, -O 1) with [ABAS-E2279]
+' at line 90; source guard per line-1 comment: spent-value scan unproven; REJECTs unreached.
 '
 ' Parameter relocation (ABA-24(3)): both lifted currency symbols
 ' are consumed only by inexpressible legs and relocate nowhere;

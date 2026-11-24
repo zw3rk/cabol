@@ -32,7 +32,9 @@ Lane uncertainties for the reviewer: 1) The cocktail dependency (value_policy_in
 
 ## adabasic
 
-- Whole policy fail-closed (ABA-22 rung b): oracle reference-input lookup (spend.ak:16-18, utils.ak:13-32), own-input resolution (:19), own-input value match (:21-22), mint burn gate (:23) all inexpressible; artifact accepts nothing, strictly stronger than the source on every input.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 90 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is oracle reference lookup, own-input value + single-token burn per the header.
+- Recorded gap (ABA-22 rung b): oracle reference-input lookup (spend.ak:16-18, utils.ak:13-32), own-input resolution (:19), own-input value match (:21-22), mint burn gate (:23) all inexpressible; the unit ships no artifact (refuses at line 90), so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it.
 - No iteration on the locked surface (ABA-13): the reference-input list scan (utils.ak:17-23) is a gap.
 - Value/token predicates unattested (ABA-20): value_policy_info, quantity_of==1, policy_only_minted_token unmapped.
 - No USES/DIM: source binds _datum unused (spend.ak:9); a stand-in ProposalDatumV1 decode would add a reject condition the source lacks (CU-085/CU-087/CU-060 posture).

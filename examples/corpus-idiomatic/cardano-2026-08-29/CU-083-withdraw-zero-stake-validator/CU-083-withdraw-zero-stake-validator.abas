@@ -78,20 +78,20 @@ VALIDATOR ValidateWithdraw
     ' the trick has no purpose boundary here (ABA-20 non-spending
     ' purposes).
     '
-    ' The source's checks are expect-based: they fail the
-    ' transaction when the withdraw coupling does not hold. This
-    ' validator therefore fails closed (ABA-22 rung b) rather than
-    ' accept a spend whose withdraw-zero witness is owed.
-    '
-    ' Net relation: this validator accepts nothing. The source
-    ' accepts a spend exactly when the redeemer at the given index
-    ' carries the Withdraw purpose of the given staking script --
-    ' plus, in the amount variant, a withdrawal of that script at
-    ' the given index whose amount feeds the caller's callback; the
-    ' minimal variant checks only that withdrawal's presence. This
-    ' validator is strictly stronger -- accepts strictly fewer
-    ' transactions -- than any validator embedding these helpers,
-    ' and must not be deployed in the source's place.
+    ' The source's checks are expect-based: they fail the transaction when
+    ' the withdraw coupling does not hold (recorded source policy, not
+    ' shipped behavior).
+    ' The source accepts a spend exactly when the redeemer at the given index
+    ' carries the Withdraw purpose of the given staking script -- plus, in the
+    ' amount variant, a withdrawal of that script at the given index whose
+    ' amount feeds the caller's callback; the minimal variant checks only that
+    ' withdrawal's presence (recorded source policy, not shipped behavior).
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 40. Needs
+    ' source guard per line-1 comment: tx.withdrawals and redeemer-pair lookup
+    ' remain unproven here, so no spend is authorized. The REJECT below is
+    ' unreached; check refuses first. Earlier drafts described a compiled
+    ' artifact that no longer ships; those descriptions are withdrawn.
     REJECT "withdraw-zero coupling cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

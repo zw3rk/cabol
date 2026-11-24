@@ -64,10 +64,10 @@
 ' off-chain test scaffolding, not on-chain policy, and are not
 ' translated.
 '
-' Net acceptance relation: strictly stronger than the source. The
-' artifact accepts nothing; the source accepts redeem spends that
-' burn exactly one card (oneshot.ak:13-17) and gift_card
-' mints/burns satisfying the arms above (oneshot.ak:33-44).
+' The source accepts redeem spends that burn exactly one card
+' (oneshot.ak:13-17) and gift_card mints/burns satisfying the arms
+' above (oneshot.ak:33-44) (recorded source policy, not shipped
+' behavior; prior strictly-stronger/accepts-nothing claims withdrawn).
 
 CONTRACT FamilyMeshGiftCard
 TARGET PlutusV3
@@ -84,10 +84,15 @@ VALIDATOR Redeem
     ' The whole policy is one mint-coupled burn proof: the mint value
     ' under the parameter policy_id must reduce to exactly one token
     ' (oneshot.ak:13-16) whose amount is -1 and whose name equals
-    ' token_name (oneshot.ak:17). Mint inspection, the exact-one
-    ' projection, and the name/amount comparisons are all
-    ' inexpressible here, and accepting would release the script UTxO
-    ' without the burn proof, so the entry fails closed (ABA-22).
+    ' token_name (oneshot.ak:17) (recorded source policy, not shipped).
+    ' Mint inspection, the exact-one projection, and the name/amount
+    ' comparisons are all inexpressible here (recorded gap).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 77. Needs
+    ' source guard per line-1 comment: tx.mint inspection with amount
+    ' == -1 remains unproven here, so no spend is authorized. The REJECT
+    ' below is unreached; check refuses first.
     REJECT "gift card burn cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT
