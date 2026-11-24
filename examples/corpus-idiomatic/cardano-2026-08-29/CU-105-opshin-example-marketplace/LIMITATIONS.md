@@ -117,3 +117,6 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+## Lane 90 r31 RECORDED-GAP conversion appendix
+
+- Lane 90 r31 (corpus ledger): RECORDED-GAP. Fail-open Buy/Unlist path (guard-free on the Buy payment leg and the single-contract-UTxO leg (marketplace.py:32-47); the pre-gap form ACCEPTED an owner-signed teaching spend paying no vendor and spending no contract UTxO, which the source REJECTS; pre-gap form ACCEPTED a source-shaped spend the source REJECTS, value-proven r31-batteries/CU-105.prefail.log CLAIM-NOT-VERIFIED default/-O1); the guard has no locked-surface form, so the converted form states the honest vendor paid at least datum price guard with the inexpressible VendorPaidAtLeastPrice operand and refuses with located KARD-E2905 instead of shipping (no artifact at check/compile default/-O1; r31-batteries/CU-105.log CLAIM-VERIFIED).

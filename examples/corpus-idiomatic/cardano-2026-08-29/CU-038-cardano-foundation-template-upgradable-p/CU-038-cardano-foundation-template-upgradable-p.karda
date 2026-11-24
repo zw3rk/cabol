@@ -10,6 +10,17 @@
 / date: 2026-09-22
 / lane: w1-cu-038-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the Upgrade below is
+/ guard-free on the source checks (the Upgrade continuation, value-preservation, inline-datum, and logic-invocation legs (UpgradeableProxyValidator.scala:59-92); the pre-gap form ACCEPTED an owner-signed teaching spend with no continuation output and no logic-script withdrawal, which the source REJECTS (MissingContinuation :61-65, LogicNotInvoked :79-80), value-proven:
+/ r31 battery CU-038.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-038.prefail (gap proof vs the pre-gap form) and CU-038.json
+/ (refusal, CLAIM-VERIFIED).
 
 / Upgradable proxy (Cardano Foundation Scalus template, spending
 / validator), translated onto the locked Karda surface. The proxy
@@ -95,6 +106,9 @@ imports:`PlutusV3`ProxyDatumV1;
 proxyLogic:{[tx;datum]
   / Upgrade conjunct: tx.isSignedBy -- the current owner signs.
   require["Transaction must be signed by the proxy owner";(datum`script_owner) in tx`signatories];
+  require["Upgrade continuation preserves value and owner (recorded gap: no output traversal)";
+    UpgradeContinuationPreservesValue[tx;datum]];
+
   1b
  };
 

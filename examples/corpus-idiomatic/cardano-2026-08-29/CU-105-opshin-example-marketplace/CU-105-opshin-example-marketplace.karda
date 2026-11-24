@@ -10,6 +10,17 @@
 / date: 2026-09-24
 / lane: w2-cu-105-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the Buy/Unlist below is
+/ guard-free on the source checks (the Buy payment leg and the single-contract-UTxO leg (marketplace.py:32-47); the pre-gap form ACCEPTED an owner-signed teaching spend paying no vendor and spending no contract UTxO, which the source REJECTS, value-proven:
+/ r31 battery CU-105.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-105.prefail (gap proof vs the pre-gap form) and CU-105.json
+/ (refusal, CLAIM-VERIFIED).
 
 / Marketplace listing (OpShin example smart contract,
 / marketplace.py), translated onto the locked Karda surface. One
@@ -96,6 +107,9 @@ marketplaceLogic:{[tx;datum]
   / (recorded gap).
   / Unlist conjunct: check_owner_signed -- the listing owner signs.
   require["Owner did not sign transaction";(datum`owner) in tx`signatories];
+  require["vendor paid at least datum price (recorded gap: no output traversal)";
+    VendorPaidAtLeastPrice[tx;datum]];
+
   1b
  };
 
