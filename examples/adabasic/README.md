@@ -10,6 +10,42 @@ policy the validator does not enforce.
 | `always_accept.abas` | Purpose-free `ACCEPT` (R1: accepts in any role) |
 | `shared_signer.abas` | `REQUIRE SIGNER_PRESENT` then `ACCEPT` |
 | `shared_valid_from.abas` | `REQUIRE VALIDITY_STARTS_AT_OR_AFTER` then `ACCEPT` |
+| `spending_signer.abas` | `SPENDING` + `REQUIRE TRANSACTION_SIGNED_BY` (literal key) then `ACCEPT` |
+| `mint_once.abas` | `MINTING` + `REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()` then `ACCEPT` |
+| `rewarding_credential.abas` | `REWARDING CONTEXT` + `WITH PAYLOAD` + `REQUIRE REWARD_CREDENTIAL_EQ` then `ACCEPT` |
+| `certifying_credential.abas` | `CERTIFYING CONTEXT` + `WITH PAYLOAD` + `REQUIRE CERT_CREDENTIAL_IS` then `ACCEPT` |
+| `voting_credential.abas` | `VOTING CONTEXT` + `WITH PAYLOAD` + `REQUIRE VOTER_CREDENTIAL_IS` then `ACCEPT` |
+| `proposing_deposit.abas` | `PROPOSING CONTEXT` + `WITH PAYLOAD` + `REQUIRE PROPOSAL_DEPOSIT_AT_LEAST` then `ACCEPT` |
+
+## Release evidence (ADDENDUM 12(4), lane l99 r23)
+
+For every Plutus V3 purpose AdaBasic claims, one tracked program above with
+a pluc `ACCEPT` and a pluc `REJECT` on the release build, at default and
+`-O1`. The durable gate is `make test-adabasic-purpose-evidence`
+(`test/adabasic/test_adabasic_purpose_evidence.ml`, also run by the full
+`make test-adabasic`): it compiles each program with the CLI (no debug env
+vars set), applies the approved
+`/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc` to a real
+`ScriptContext` fixture for that purpose (accept case, built with the
+repo's `Sc_fixture` Spending/Minting encodings plus the purpose
+`ScriptInfo`, as the GEN-7/XA/XR suites do) and to one that must be
+rejected for the stated reason, and asserts accept =
+`(program 1.1.0 (con unit ()))` (pluc exit 0) and reject = evaluation
+failure (pluc exit 6, `Evaluation error: Encountered error term`).
+
+| Purpose | Program | Accept fixture | Reject fixture + reason | Default | -O1 |
+|---------|---------|----------------|-------------------------|---------|-----|
+| Spending | `spending_signer.abas` | Spending ctx, required key in signatories | Other key in signatories — wrong signer | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Minting | `mint_once.abas` | Minting ctx, one token minted | Empty mint — missing mint | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Rewarding | `rewarding_credential.abas` | Rewarding ctx, payload `PayTo` = reward credential | Payload `PayTo` differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Certifying | `certifying_credential.abas` | Certifying ctx, RegStaking cert credential = payload `Who` | Cert credential differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Voting | `voting_credential.abas` | Voting ctx, committee voter credential = payload `Who` | Voter credential differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Proposing | `proposing_deposit.abas` | Proposing ctx, deposit 100 >= bound 5 | Deposit 4 < bound 5 — deposit below bound | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| R1 (no purpose) | `always_accept.abas` | Any ctx (Spending and Minting both accept) | None (accepts every transaction; `ABAS-W2406`) | accept ✓ | accept ✓ |
+
+"Accept ✓" means pluc printed `(program 1.1.0 (con unit ()))` at exit 0;
+"reject ✓" means pluc failed with `Evaluation error: Encountered error
+term` at exit 6. This table feeds `RELEASE-NOTES.md`.
 
 `identity/` holds family FC ports (`adabasic contract compile`). `legacy/`
 holds retired PROGRAM surface samples plus historical ACCEPT-only name-route
