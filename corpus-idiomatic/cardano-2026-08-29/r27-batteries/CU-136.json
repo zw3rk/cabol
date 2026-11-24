@@ -50,5 +50,6 @@
  "claim": "PARTIAL",
  "reason": "collect/refund branches exact incl boundary tick; datum-relocation narrowing disclosed",
  "disclosure": "PARTIAL subset: both branches exact on the artifact datum ABI; disclosed difference only the datum-ABI relocation (campaign deadline/collectionDeadline/owner move from validator parameters into the spent datum, source-shaped datums fail the 4-field decode fail-closed); see unit header + LIMITATIONS.md pascard section",
- "expect_compiles": true
+ "expect_compiles": true,
+ "superseded_by": "r31-batteries/CU-136.json (lane 88 r31 review-r30 B1: the 4-field-record retired artifact rejected every bare-key-hash source-shaped datum; RECORDED-GAP refusal battery with the honest DatumIsBareKeyHash guard)"
 }
