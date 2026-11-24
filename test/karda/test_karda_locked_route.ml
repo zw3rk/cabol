@@ -2919,6 +2919,78 @@ let test_diag_txid_cast_own _ =
     ~expect:short
     (r25_cast_source r25_cast_dollar "r`id = \"abc123\"")
 
+(* Lane 90 r33 (review r30 B1): the own txid by origin, not by type
+   name. Field 0 of ANY cast over the spending outref is the txid —
+   the runtime cast checks only tag and arity — so a user-module cast
+   ([StakeDatumV1.StakeDatum], tag 0 arity 2, like the outref) gates
+   exactly like the [PlutusV3.TxOutRef] spelling: short, `<>`, `in`
+   and concat forms refuse located KARD-E2823, a 64-hex literal
+   decodes, and ledger-vs-ledger compares. Both the [cast[...]] and
+   the [$] spellings take the direct (no-unwrap) cast over the outref,
+   so both spellings share every cell below (probe-side pluc: both
+   64-hex forms accept exactly 0x11*32 and reject 64 ASCII "1"s, short
+   ids, and every other battery cell). *)
+let r33_user_cast_fn = "cast[StakeDatumV1.StakeDatum; sp`txOutRef]"
+
+let r33_user_cast_dollar = "StakeDatumV1.StakeDatum $ sp`txOutRef"
+
+let r33_user_cast_source cast needle =
+  String.concat "\n"
+    ([ "imports:`PlutusV3`StakeDatumV1;";
+       "p:{[ctx]";
+       "  sp: Spending $ ctx`scriptInfo;";
+       "  r: " ^ cast ^ ";" ]
+    @ [ "  n: " ^ needle ^ ";";
+        "  require[\"t\"; n];" ]
+    @ [ " };";
+        "compiledValidator:PlutusV3.anyValidator[p];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_txid_user_cast_own _ =
+  let short = "got 6 characters" in
+  List.iter
+    (fun (tag, cast) ->
+      assert_txid_refusal_at ~label:("diag-txid-user-" ^ tag ^ "-short")
+        ~line:5 ~expect:short
+        (r33_user_cast_source cast "r`owner = \"abc123\"");
+      assert_txid_refusal_at ~label:("diag-txid-user-" ^ tag ^ "-left")
+        ~line:5 ~expect:short
+        (r33_user_cast_source cast "\"abc123\" = r`owner");
+      assert_txid_refusal_at ~label:("diag-txid-user-" ^ tag ^ "-ne")
+        ~line:5 ~expect:short
+        (r33_user_cast_source cast "r`owner <> \"abc123\"");
+      assert_txid_refusal_at ~label:("diag-txid-user-" ^ tag ^ "-in")
+        ~line:5 ~expect:short
+        (r33_user_cast_source cast "\"abc123\" in [r`owner]");
+      assert_txid_refusal_at ~label:("diag-txid-user-" ^ tag ^ "-cat")
+        ~line:5 ~expect:short
+        (r33_user_cast_source cast
+           "bytes[`concat(r`owner;\"\")] = \"abc123\"");
+      assert_check_positive_aux
+        ("txid-user-" ^ tag ^ "-64")
+        (r33_user_cast_source cast ("r`owner = \"" ^ r25_hex64 ^ "\""));
+      assert_check_positive_aux
+        ("txid-user-" ^ tag ^ "-vs-in")
+        (String.concat "\n"
+           [ "imports:`PlutusV3`StakeDatumV1;";
+             "p:{[ctx]";
+             "  sp: Spending $ ctx`scriptInfo;";
+             "  r: " ^ cast ^ ";";
+             "  n: ctx`tx[`inputs;`txid] = r`owner;";
+             "  require[\"t\"; (+/ int[n]) >= 1];";
+             "  1b";
+             " };";
+             "compiledValidator:PlutusV3.anyValidator[p];";
+             "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]))
+    [ ("castfn", r33_user_cast_fn); ("dollar", r33_user_cast_dollar) ];
+  (* -O1 refuses the same way on both user-cast spellings. *)
+  assert_txid_o1_refusal ~label:"diag-txid-user-castfn-short-o1" ~line:5
+    ~expect:short
+    (r33_user_cast_source r33_user_cast_fn "r`owner = \"abc123\"");
+  assert_txid_o1_refusal ~label:"diag-txid-user-dollar-short-o1" ~line:5
+    ~expect:short
+    (r33_user_cast_source r33_user_cast_dollar "r`owner = \"abc123\"")
+
 let r27_disp_source go_lines =
   String.concat "\n"
     ([ "imports:`PlutusV3;";
@@ -6139,6 +6211,7 @@ let () =
              "txid-first" >:: test_diag_txid_first;
              "txid-haystack-own" >:: test_diag_txid_haystack_own;
              "txid-cast-own" >:: test_diag_txid_cast_own;
+             "txid-user-cast-own" >:: test_diag_txid_user_cast_own;
              "txid-strict-r27" >:: test_diag_txid_strict_r27;
              "txid-r30-semantic" >:: test_diag_txid_r30_semantic;
              "mint-policy-width" >:: test_diag_mint_policy_width;

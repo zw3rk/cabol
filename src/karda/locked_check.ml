@@ -325,24 +325,30 @@ let is_spending_outref ~env ~(prefix : checked_stmt list ref)
     bytes), [cast[PlutusV3.TxOutRef; sp`txOutRef]] then [r`id], or
     [PlutusV3.TxOutRef $ sp`txOutRef] then [r`id] (lane 90 r25 N1: the
     [$] form lowers to the same cast), or [first[constrFields[outref]]]
-    (field 0 of the outref Constr is the txid). The [TxOutRef] nominal
-    declares [`id`idx] ([src/karda/lib/PlutusV3.karda]), so field 0 of
-    a [PlutusV3.TxOutRef] cast over the spending outref is the txid; a
-    user module's same-named type is a different spelling and never
-    matches. *)
+    (field 0 of the outref Constr is the txid). Lane 90 r33 (review r30
+    B1): the cast spelling is irrelevant — the runtime cast checks only
+    the Constr tag and arity, both of which the spending outref
+    satisfies (tag 0, two fields), so field 0 of ANY cast (or nominal
+    view) whose subject normalises to the spending outref is the txid,
+    whatever the target type's name ([StakeDatumV1.StakeDatum],
+    [PlutusV3.TxOutRef] alike). The decision is by origin (the subject
+    chain), never by the spelling. *)
 let norm_is_spending_cell (cell : lexpr) : bool =
   match cell with
   | LCast c -> String.equal c.cspelling "PlutusV3.SpendingScript"
   | _ -> false
 
 (** The normalised script's-own-output-reference data: the Spending
-    view's outref field, or a [PlutusV3.TxOutRef] checked cell over it
-    (the lane 90 r27 direct-cast form, or the [$]/[cast] desugar). *)
+    view's outref field, or a checked cast cell over it (the lane 90 r27
+    direct-cast form, or the [$]/[cast] desugar). Lane 90 r33 (review
+    r30 B1): any cast spelling counts — the match recurses into the
+    cast subject, so a user-module cast over outref data is outref
+    data; a cast over user data (a datum or redeemer cell, N8) is
+    not. *)
 let rec norm_is_outref_data (n : lexpr) : bool =
   match n with
   | LNominalField (cell, 0) -> norm_is_spending_cell cell
-  | LCast c when String.equal c.cspelling "PlutusV3.TxOutRef" ->
-      norm_is_outref_data c.csubject
+  | LCast c -> norm_is_outref_data c.csubject
   | _ -> false
 
 (** ADDENDUM 10 gate shared by both txid comparison shapes: a quoted
@@ -2529,16 +2535,18 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     cell is %s" mname tname (ty_name other)));
           let nominal = nominal_of_ref mname tname mspan tspan in
           (* Lane 90 r27 (review r25 B3): the direct (no-unwrap)
-             ledger cast applies only when the subject is a ledger-built
-             non-Maybe position — the spending outref
-             ([is_spending_outref]). Every other subject, including a
-             datum or redeemer cell under a PlutusV3 ledger-typed target
+             cast applies when the subject is the ledger-built non-Maybe
+             spending outref ([is_spending_outref]), whatever the target
+             type's spelling (lane 90 r33, review r30 B1: a user-module
+             cast over the outref binds the outref Constr exactly as
+             [cast[M.T; sp`txOutRef]] does — the runtime cast checks only
+             tag and arity). Every other subject, including a datum or
+             redeemer cell under a PlutusV3 ledger-typed target
              ([PlutusV3.TxOutRef $ s`datum]), takes the datum cast with
              the Just unwrap, exactly as on BASE: the Maybe wrap is a
              datum-pipeline shape, and unwrapping a ledger-typed datum
              is the BASE behaviour. *)
-          if is_plutus_ledger_spelling nominal.nspelling
-             && is_spending_outref ~env ~prefix slx then
+          if is_spending_outref ~env ~prefix slx then
             let (cast_lx, cast_ty) =
               cast_cells ~scope ~stack ~env nominal slx
             in
