@@ -364,10 +364,18 @@ let test_library_fingerprint_pinned _ =
      text: lane 94 r7's "Every output counts" comment fix on
      sum_output_asset (comment-only: the 4 changed lines all start with
      `%`; no clause added, removed, or altered) and lane 91's
-     redeemer_field_bytes/3 addition (item3 G9b). The digest covers the
-     library text; verified against md5("cardano_plutus_v3" ^ \000 ^ text)
-     replicated in Python: HEAD's text gives b858420c..., main's text
-     gives a4251e1e..., the merged text gives the digest below. *)
+     redeemer_field_bytes/3 addition (item3 G9b). Re-pinned lane 94 r26
+     for the governance readers (certifying_cert/2,
+     certificate_constr_tag/2, voting_voter/2, voter_constr_tag/2,
+     proposing_proposal/2, proposal_field_integer/3, proposal_deposit/2)
+     plus the reference_inputs pos1 correction (list(tx_out_ref) to
+     list(tx_in_info)): value evidence is the 271-source sweep (542
+     cells, 0 moves vs r25 HEAD) and the 14/14 purpose-evidence suite
+     on authentic V3 encodings. The digest covers the library text;
+     verified against md5("cardano_plutus_v3" ^ \000 ^ text) replicated
+     in Python: HEAD's text gives b858420c..., main's text gives
+     a4251e1e..., the r13 merged text gives b0e74559..., the r26 text
+     gives the digest below. *)
   let source = tx_source "tx_signer(TxInfo, _Who)" in
   let summary =
     match LS.check_program ~filename:"epf1-m4.clog" source with
@@ -375,14 +383,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "b0e745598b820c29fb45e2b63c707843"
+  assert_equal ~msg:"library fingerprint" "9be5d1fb03d64d55a35b309f1e9020f3"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"b0e745598b820c29fb45e2b63c707843\"")
+            (Str.regexp_string "\"library_fingerprint\":\"9be5d1fb03d64d55a35b309f1e9020f3\"")
             manifest 0);
        true
      with Not_found -> false)
