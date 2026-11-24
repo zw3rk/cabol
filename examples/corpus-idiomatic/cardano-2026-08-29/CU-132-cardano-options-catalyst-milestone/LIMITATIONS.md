@@ -163,8 +163,8 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   lane.
 
 
-## r31 battery appendix (lane 90 r31, recorded gap)
+## r34 battery appendix (lane 90 r31, recorded gap)
 
-- Value battery r31-batteries/CU-132-cardano-options-catalyst-milestone.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the seller-signed Retrieve the source accepts).
-- Converted form refuses: r31 battery r31-batteries/CU-132-cardano-options-catalyst-milestone.json (expect_compiles false, refusal KARD-E2905 unknown function `OptionRetrieveChecks`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Value battery r34-batteries/CU-132-cardano-options-catalyst-milestone.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the seller-signed Retrieve the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-132-cardano-options-catalyst-milestone.log (expect_compiles false, refusal KARD-E2905 unknown function `OptionRetrieveChecks`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
 - Missing surface: mint/output/reference-input/upper-bound traversal (NFT burn, seller payout, fee config).

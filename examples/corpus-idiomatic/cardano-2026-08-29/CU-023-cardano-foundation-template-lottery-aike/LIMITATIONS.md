@@ -86,7 +86,7 @@ Lane uncertainties for the reviewer: Datum decode binding is the main open risk:
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(player1), SignedBy(player2), StartsAfter(end_reveal); 5-arm constr dispatch. Verdict battery pairs-3.json CU-023 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 22 contexts.
 
-## r31 battery record (lane 90 r31 batch-06)
+## r34 battery record (lane 90 r31 batch-06)
 
-- Value battery CU-023.prefail (3 rows, source-shaped ScriptContext data) value-proves the recorded gap above: the pre-gap form ACCEPTED a player2-signed spend starting strictly after end_reveal the source REJECTS. r31-batteries/CU-023.prefail.log ends CLAIM-NOT-VERIFIED (default and -O1).
-- Converted form: CU-023-cardano-foundation-template-lottery-aike.karda keeps the full translated body, adds the RECORDED GAP header block and one honest guard (Timeout1BurnsLotteryToken) whose operand is inexpressible; `karda check`/`compile` refuse located KARD-E2905, no artifact ships. r31-batteries/CU-023.json + CU-023.log (CLAIM-VERIFIED).
+- Value battery CU-023.prefail (3 rows, source-shaped ScriptContext data) value-proves the recorded gap above: the pre-gap form ACCEPTED a player2-signed spend starting strictly after end_reveal the source REJECTS. r34-batteries/CU-023-cardano-foundation-template-lottery-aike.prefail.log ends CLAIM-NOT-VERIFIED (default and -O1).
+- Converted form: CU-023-cardano-foundation-template-lottery-aike.karda keeps the full translated body, adds the RECORDED GAP header block and one honest guard (Timeout1BurnsLotteryToken) whose operand is inexpressible; `karda check`/`compile` refuse located KARD-E2905, no artifact ships. r34-batteries/CU-023-cardano-foundation-template-lottery-aike.log + CU-023-cardano-foundation-template-lottery-aike.log (CLAIM-VERIFIED).

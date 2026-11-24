@@ -87,8 +87,8 @@ Lane uncertainties for the reviewer: Parse gate NOT run by the authoring/revise 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(initiator), SignedBy(recipient); 2-arm constr dispatch. Verdict battery pairs-4.json CU-017 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
 
 
-## r31 battery appendix (lane 90 r31, recorded gap)
+## r34 battery appendix (lane 90 r31, recorded gap)
 
-- Value battery r31-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the initiator-signed CancelTrade the source accepts).
-- Converted form refuses: r31 battery r31-batteries/CU-017-cardano-foundation-template-escrow-aiken.json (expect_compiles false, refusal KARD-E2905 unknown function `EscrowCancelRepaysBothSides`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Value battery r34-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the initiator-signed CancelTrade the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-017-cardano-foundation-template-escrow-aiken.log (expect_compiles false, refusal KARD-E2905 unknown function `EscrowCancelRepaysBothSides`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
 - Missing surface: output traversal (both-side repay) plus redeemer dispatch.

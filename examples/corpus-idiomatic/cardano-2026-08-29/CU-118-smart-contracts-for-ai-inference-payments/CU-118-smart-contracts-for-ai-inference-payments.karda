@@ -17,7 +17,7 @@
 / than input minus one installment; UpdateSubscription restructure;
 / PauseResume state advance), so the pre-gap form REJECTED
 / source-shaped UpdateSubscription spends the source ACCEPTS
-/ (value-proven: r31 battery CU-118.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-118.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no output or value traversal; no redeemer dispatch), so the unit
 / refuses instead of shipping: the honest guard below spells the
@@ -25,7 +25,7 @@
 / `karda check` and `karda compile` (default and -O1) refuse with the
 / located KARD-E2905 unknown-function diagnostic and no artifact is
 / written.
-/ Battery refs: r31 battery CU-118-smart-contracts-for-ai-inference-payments.prefail (gap proof vs the pre-gap form) and CU-118-smart-contracts-for-ai-inference-payments.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-118-smart-contracts-for-ai-inference-payments.prefail (gap proof vs the pre-gap form) and CU-118-smart-contracts-for-ai-inference-payments.json (refusal, CLAIM-VERIFIED).
 
 
 / License caveat (W7 law): GPL-3.0 is recorded exactly as the user

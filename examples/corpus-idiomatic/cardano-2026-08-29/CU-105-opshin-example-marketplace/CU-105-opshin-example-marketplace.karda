@@ -13,13 +13,13 @@
 /
 / RECORDED GAP (lane 90 r31): the Buy/Unlist below is
 / guard-free on the source checks (the Buy payment leg and the single-contract-UTxO leg (marketplace.py:32-47); the pre-gap form ACCEPTED an owner-signed teaching spend paying no vendor and spending no contract UTxO, which the source REJECTS, value-proven:
-/ r31 battery CU-105.prefail, CLAIM-NOT-VERIFIED, default and
+/ r34 battery CU-105.prefail, CLAIM-NOT-VERIFIED, default and
 / -O1). The guard cannot be restored on the locked surface, so the unit
 / refuses instead of shipping: the honest guard below spells the source
 / check, but the operand is inexpressible, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-105.prefail (gap proof vs the pre-gap form) and CU-105.json
+/ r34 battery CU-105.prefail (gap proof vs the pre-gap form) and CU-105-opshin-example-marketplace.json
 / (refusal, CLAIM-VERIFIED).
 
 / Marketplace listing (OpShin example smart contract,

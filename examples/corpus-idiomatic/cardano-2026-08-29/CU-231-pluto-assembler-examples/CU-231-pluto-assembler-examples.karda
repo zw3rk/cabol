@@ -11,7 +11,7 @@
 / lane: w6-cu-231-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): value battery CU-231-pluto-assembler-examples (r31-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED default and -O1) proves the signature-decision subset (CU-148 pattern); datum travels as a tag-0 single-field record where the source takes a bare key hash (recorded encoding deviation, fails closed on bare datums at the decode). Unmodeled: the bare key-hash datum encoding (module form is the only sanctioned datum shape, KRD-14) and the off-chain clients/tests. Never accepts a source-reject within the proven subset; see LIMITATIONS.
+/ PARTIAL (lane 90 r31): value battery CU-231-pluto-assembler-examples (r34-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED default and -O1) proves the signature-decision subset (CU-148 pattern); datum travels as a tag-0 single-field record where the source takes a bare key hash (recorded encoding deviation, fails closed on bare datums at the decode). Unmodeled: the bare key-hash datum encoding (module form is the only sanctioned datum shape, KRD-14) and the off-chain clients/tests. Never accepts a source-reject within the proven subset; see LIMITATIONS.
 
 / Pluto assembler sample validator (the repo's sample "gift" contract,
 / README.md:277-279, sha256

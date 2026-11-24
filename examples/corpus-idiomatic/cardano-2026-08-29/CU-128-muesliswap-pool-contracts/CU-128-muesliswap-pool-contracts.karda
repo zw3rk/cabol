@@ -16,14 +16,14 @@
 / pool checks (the fee inequality with positive reserves, NFT
 / continuity, no mint, the batcher-signature and license legs), so
 / the pre-gap form REJECTED source-shaped swap spends the source ACCEPTS
-/ (value-proven: r31 battery CU-128-muesliswap-pool-contracts.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-128-muesliswap-pool-contracts.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no fee-arithmetic, reserve, NFT-continuity, batcher-dispatch or mint traversal), so the unit refuses instead of
 / shipping: the honest guard below spells the source DirectSwap/ApplyPool check, but
 / the operand is inexpressible, so `karda check` and `karda compile`
 / (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-128-muesliswap-pool-contracts.prefail (gap proof vs the pre-gap form) and CU-128-muesliswap-pool-contracts.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-128-muesliswap-pool-contracts.prefail (gap proof vs the pre-gap form) and CU-128-muesliswap-pool-contracts.json (refusal, CLAIM-VERIFIED).
 
 
 

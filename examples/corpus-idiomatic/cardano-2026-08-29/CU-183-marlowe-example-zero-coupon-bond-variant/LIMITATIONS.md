@@ -67,8 +67,8 @@ Lane uncertainties for the reviewer: Two judgment calls the senior review should
 
 
 
-## r31 battery appendix (lane 90 r31, recorded gap)
+## r34 battery appendix (lane 90 r31, recorded gap)
 
-- Value battery r31-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the timeout close the scenario drives to success).
-- Converted form refuses: r31 battery r31-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.json (expect_compiles false, refusal KARD-E2905 unknown function `MarloweTimeoutClose`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Value battery r34-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the timeout close the scenario drives to success).
+- Converted form refuses: r34 battery r34-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.log (expect_compiles false, refusal KARD-E2905 unknown function `MarloweTimeoutClose`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
 - Missing surface: the Marlowe input/timeout interpreter (When reduction, Close refunds).

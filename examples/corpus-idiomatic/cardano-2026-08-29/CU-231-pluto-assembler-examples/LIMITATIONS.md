@@ -64,6 +64,6 @@ Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on 
 
 ## r31 appendix (lane 90 r31, CU-231-pluto-assembler-examples)
 
-- Proven subset (battery r31-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED at default and -O1 with the pinned pluc): the datum-key-in-signatories decision over the module datum encoding.
+- Proven subset (battery r34-batteries/CU-231-pluto-assembler-examples.log, CLAIM-VERIFIED at default and -O1 with the pinned pluc): the datum-key-in-signatories decision over the module datum encoding.
 - Unmodeled paths (fail closed or disclosed above, never proven): the bare key-hash datum encoding (module form is the only sanctioned datum shape, KRD-14) and the off-chain clients/tests.
 - Net acceptance relation: see the unit header; this battery proves only the stated subset.

@@ -13,13 +13,13 @@
 / RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the deposit/settlement legs of the financial-swap contract (swap-of-ada-for-ada.yaml) is inexpressible on the locked
 / surface (output datum/value traversal and upper-bound fences), so the pre-gap form fails closed on every source-shaped input --
 / it REJECTS the source-accept-shaped accept-ada-deposit row the source ACCEPTS (source accepts the Ada-provider's 30000000-ada deposit before timeout 1961123625000 (marlowe-cli swap-of-ada-for-ada.yaml))
-/ (value-proven: r31 battery CU-182-marlowe-example-financial-swap.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ (value-proven: r34 battery CU-182-marlowe-example-financial-swap.prefail, CLAIM-NOT-VERIFIED, default and -O1,
 / pinned pluc). The guard cannot be restored on the locked surface, so the unit
 / refuses instead of shipping: the honest guard below spells the source
 / check, but the operand is inexpressible, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-182-marlowe-example-financial-swap.prefail (gap proof vs the pre-gap form) and CU-182-marlowe-example-financial-swap.json
+/ r34 battery CU-182-marlowe-example-financial-swap.prefail (gap proof vs the pre-gap form) and CU-182-marlowe-example-financial-swap.json
 / (refusal, CLAIM-VERIFIED).
 
 / Marlowe financial swap (marlowe-cli inline role-based test scenario,

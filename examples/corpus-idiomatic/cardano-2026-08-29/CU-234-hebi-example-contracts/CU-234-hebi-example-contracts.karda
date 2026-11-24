@@ -18,7 +18,7 @@
 / UTXO precondition needs input traversal the surface lacks
 / (check_single_utxo_spent, marketplace.py:39-48), so the pre-gap
 / form ACCEPTED source-shaped two-input Unlist spends the source
-/ REJECTS (value-proven: r31 battery CU-234.prefail,
+/ REJECTS (value-proven: r34 battery CU-234.prefail,
 / CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored
 / on the locked surface (no output/value or input traversal), so the
 / unit refuses instead of shipping: the honest guard below spells
@@ -26,7 +26,7 @@
 / `karda check` and `karda compile` (default and -O1) refuse with the
 / located KARD-E2905 unknown-function diagnostic and no artifact is
 / written.
-/ Battery refs: r31 battery CU-234-hebi-example-contracts.prefail (gap proof vs the pre-gap form) and CU-234-hebi-example-contracts.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-234-hebi-example-contracts.prefail (gap proof vs the pre-gap form) and CU-234-hebi-example-contracts.json (refusal, CLAIM-VERIFIED).
 
 
 / Marketplace listing (the hebi example smart contracts collection,

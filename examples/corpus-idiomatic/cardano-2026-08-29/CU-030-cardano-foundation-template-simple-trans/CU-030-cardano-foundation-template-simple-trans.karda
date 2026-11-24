@@ -1,13 +1,13 @@
 / RECORDED GAP (lane 90 r31): the paths below are
 / guard-free on the source check the honest guard spells, so
 / the pre-gap form REJECTED owner-signed Deposits and recipient-signed Withdrawals the source ACCEPTS (SimpleTransferValidator.scala)
-/ (value-proven: r31 battery CU-030.prefail, CLAIM-NOT-VERIFIED, default and
+/ (value-proven: r34 battery CU-030.prefail, CLAIM-NOT-VERIFIED, default and
 / -O1). The guard cannot be restored on the locked surface, so the unit
 / refuses instead of shipping: the honest guard below spells the source
 / check, but the operand is inexpressible, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-030.prefail (gap proof vs the pre-gap form) and CU-030.json
+/ r34 battery CU-030.prefail (gap proof vs the pre-gap form) and CU-030-cardano-foundation-template-simple-trans.json
 / (refusal, CLAIM-VERIFIED).
 
 / unit-id: CU-030-cardano-foundation-template-simple-trans

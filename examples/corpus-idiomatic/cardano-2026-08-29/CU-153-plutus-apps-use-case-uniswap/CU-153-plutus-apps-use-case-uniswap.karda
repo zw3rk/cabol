@@ -13,13 +13,13 @@
 / RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the Create/Swap/Close/Remove/Add output and reserve legs (OnChain.hs, Pool.hs) is inexpressible on the locked
 / surface (output/value traversal), so the pre-gap form fails closed on every source-shaped input --
 / it REJECTS the source-accept-shaped accept-create-pool row the source ACCEPTS (source Create accepts a continuing pool output with outA>0 and outB>0 (OnChain.hs:115-116) under the fee invariant (Pool.hs:64-90))
-/ (value-proven: r31 battery CU-153-plutus-apps-use-case-uniswap.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ (value-proven: r34 battery CU-153-plutus-apps-use-case-uniswap.prefail, CLAIM-NOT-VERIFIED, default and -O1,
 / pinned pluc). The guard cannot be restored on the locked surface, so the unit
 / refuses instead of shipping: the honest guard below spells the source
 / check, but the operand is inexpressible, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-153-plutus-apps-use-case-uniswap.prefail (gap proof vs the pre-gap form) and CU-153-plutus-apps-use-case-uniswap.json
+/ r34 battery CU-153-plutus-apps-use-case-uniswap.prefail (gap proof vs the pre-gap form) and CU-153-plutus-apps-use-case-uniswap.json
 / (refusal, CLAIM-VERIFIED).
 
 / plutus-apps use-case Uniswap (Plutus/Contracts/Uniswap/OnChain.hs;

@@ -79,4 +79,4 @@ Lane uncertainties for the reviewer: Redeemer ABI (accept=0/refund=1/settle=2, r
 
 # LIMITATIONS appendix for CU-212-pebble-two-party-escrow (CC-0212)
 
-- Lane 90 r31 (corpus ledger): PARTIAL. Settle-arm subset (buyer+seller signs): the artifact accepts exactly well-formed-datum both-signed spends. The battery r31-batteries/CU-212.log value-proves the subset (both-signed accepted, stranger/unsigned rejected at default and -O1, pinned pluc). Single-party source-valid spends stay unshipped until the refund/recover arms have locked-surface form; recorded in the unit header.
+- Lane 90 r31 (corpus ledger): PARTIAL. Settle-arm subset (buyer+seller signs): the artifact accepts exactly well-formed-datum both-signed spends. The battery r34-batteries/CU-212-pebble-two-party-escrow.log value-proves the subset (both-signed accepted, stranger/unsigned rejected at default and -O1, pinned pluc). Single-party source-valid spends stay unshipped until the refund/recover arms have locked-surface form; recorded in the unit header.

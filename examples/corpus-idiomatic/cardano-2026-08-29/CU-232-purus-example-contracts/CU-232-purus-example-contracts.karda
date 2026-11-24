@@ -13,13 +13,13 @@
 /
 / RECORDED GAP (lane 90 r31): the signature below is
 / guard-free on the source checks (the source stand-in key check (Validator.purs:43); the pre-gap form ACCEPTED a datum-key-signed teaching spend the source REJECTS (the 4-byte woop stand-in is not a well-formed key, so no datum names it and woop never survives the checked signatory view), value-proven:
-/ r31 battery CU-232.prefail, CLAIM-NOT-VERIFIED, default and
+/ r34 battery CU-232.prefail, CLAIM-NOT-VERIFIED, default and
 / -O1). The guard cannot be restored on the locked surface, so the unit
 / refuses instead of shipping: the honest guard below spells the source
 / check, but the operand is inexpressible, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-232.prefail (gap proof vs the pre-gap form) and CU-232.json
+/ r34 battery CU-232.prefail (gap proof vs the pre-gap form) and CU-232-purus-example-contracts.json
 / (refusal, CLAIM-VERIFIED).
 
 / Purus example contracts (mlabs-haskell/purus at f4d50126) translated

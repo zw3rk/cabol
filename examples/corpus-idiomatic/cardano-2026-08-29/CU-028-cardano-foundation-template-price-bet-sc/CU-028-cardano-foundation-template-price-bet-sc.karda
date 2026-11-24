@@ -17,7 +17,7 @@
 / owner/deadline/exchangeRate, oracle UTxO authentication, timestamp,
 / and rate verification), so the pre-gap form ACCEPTED source-shaped
 / owner-signed post-deadline spends the source REJECTS under the Join
-/ or Win redeemer (value-proven: r31 battery CU-028.prefail,
+/ or Win redeemer (value-proven: r34 battery CU-028.prefail,
 / CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored
 / on the locked surface (no output, value, or reference-input
 / traversal), so the unit refuses instead of shipping: the honest
@@ -25,7 +25,7 @@
 / inexpressible, so `karda check` and `karda compile` (default and
 / -O1) refuse with the located KARD-E2905 unknown-function
 / diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-028-cardano-foundation-template-price-bet-sc.prefail (gap proof vs the pre-gap form) and CU-028-cardano-foundation-template-price-bet-sc.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-028-cardano-foundation-template-price-bet-sc.prefail (gap proof vs the pre-gap form) and CU-028-cardano-foundation-template-price-bet-sc.json (refusal, CLAIM-VERIFIED).
 
 
 / Oracle-resolved price bet (Cardano Foundation Scalus template, the
@@ -109,9 +109,10 @@
 / and Option reads are all outside the sanctioned views
 / (KRD-15(5)/(6)).
 
-/ Net acceptance relation against the source: neither weaker nor
-/ stronger. The policy accepts exactly the owner-signed spends
-/ whose effective validity start is strictly past the datum
+/ Net acceptance relation of the pre-gap form against the source (the
+/ shipped unit refuses instead of shipping either side): neither weaker
+/ nor stronger. The pre-gap policy accepted exactly the owner-signed
+/ spends whose effective validity start is strictly past the datum
 / deadline, under any redeemer. Exact on the Timeout path -- the
 / source's own Timeout legs are precisely these two guards
 / (:149, :152); the non-finite-bound class rejects on both sides
@@ -124,7 +125,7 @@
 / validity start is strictly past the deadline (the source's Join
 / carries no deadline leg and requires only the joining player's
 / signature, :90). Weaker: an owner-signed spend strictly past the
-/ deadline is accepted under the Join or Win redeemer with none of
+/ deadline was accepted under the Join or Win redeemer with none of
 / that path's checks -- no doubled continuation output (:65-79),
 / no unchanged-field tests (:93-99), no oracle authentication,
 / timestamp, or rate verification (:110-145).

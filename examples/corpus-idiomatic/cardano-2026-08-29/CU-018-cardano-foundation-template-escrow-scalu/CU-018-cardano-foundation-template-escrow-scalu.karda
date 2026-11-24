@@ -16,14 +16,14 @@
 / output-collection, and inline-datum checks (exactly one contract and
 / buyer output, exact lovelace sums, datum preservation), so the pre-gap
 / form ACCEPTED source-shaped buyer-signed spends the source REJECTS
-/ (value-proven: r31 battery CU-018.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-018.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no output, value-sum, or inline-datum traversal), so the unit refuses
 / instead of shipping: the honest guard below spells the source
 / payment check, but the operand is inexpressible, so `karda check`
 / and `karda compile` (default and -O1) refuse with the located
 / KARD-E2905 unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-018-cardano-foundation-template-escrow-scalu.prefail (gap proof vs the pre-gap form) and CU-018-cardano-foundation-template-escrow-scalu.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-018-cardano-foundation-template-escrow-scalu.prefail (gap proof vs the pre-gap form) and CU-018-cardano-foundation-template-escrow-scalu.json (refusal, CLAIM-VERIFIED).
 
 
 / Two-party ada escrow (Cardano Foundation Scalus template, object

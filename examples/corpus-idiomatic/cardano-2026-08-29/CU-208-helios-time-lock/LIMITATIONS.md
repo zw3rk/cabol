@@ -105,9 +105,9 @@ parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
 
-## r31 battery record (lane 90 r31 batch-06)
+## r34 battery record (lane 90 r31 batch-06)
 
-- Value battery CU-208.json (4 rows, source-shaped ScriptContext data, 2 source-accept + 2 source-reject rows) ends
+- Value battery CU-208-helios-time-lock.json (4 rows, source-shaped ScriptContext data, 2 source-accept + 2 source-reject rows) ends
   CLAIM-VERIFIED at compile default and -O1: every row matches at both levels.
 - Net relation vs the source: strictly stronger - the artifact accepts exactly the source's beneficiary after-lock arm and rejects the owner before-lock arm the source accepts.
-- Prover log: r31-batteries/CU-208.log.
+- Prover log: r34-batteries/CU-208-helios-time-lock.log

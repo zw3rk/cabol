@@ -16,14 +16,14 @@
 / checks (validity from apPayoutTime, the owner paid the highest bid,
 / the winner paid the asset, the sealed-bid list machinery), so
 / the pre-gap form REJECTED source-shaped Payout spends the source ACCEPTS
-/ (value-proven: r31 battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no redeemer dispatch, bid/hash/address views, upper-bound fence, or output/value traversal), so the unit refuses instead of
 / shipping: the honest guard below spells the source Payout check, but
 / the operand is inexpressible, so `karda check` and `karda compile`
 / (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail (gap proof vs the pre-gap form) and CU-149-plutus-apps-use-case-sealed-bid-auction.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail (gap proof vs the pre-gap form) and CU-149-plutus-apps-use-case-sealed-bid-auction.json (refusal, CLAIM-VERIFIED).
 
 
 

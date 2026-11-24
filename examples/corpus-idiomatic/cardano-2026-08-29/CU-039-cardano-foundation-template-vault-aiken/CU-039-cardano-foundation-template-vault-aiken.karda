@@ -19,7 +19,7 @@
 / source: every acceptance here (owner-signed, tx strictly past lockTime+waitTime)
 / is a source FINALIZE acceptance under matching datum contents (vault.ak:74-80,
 / no output checks), while source WITHDRAW schedulings and CANCEL aborts reject
-/ here. Value evidence: r31 battery CU-039-cardano-foundation-template-vault-aiken (FINALIZE subset, CLAIM-VERIFIED at
+/ here. Value evidence: r34 battery CU-039-cardano-foundation-template-vault-aiken (FINALIZE subset, CLAIM-VERIFIED at
 / default and -O1: 1 accept + 2 rejects). The WITHDRAW/CANCEL arms and the
 / parameter-relocation deviation are recorded in LIMITATIONS.md, not dropped
 / silently.

@@ -16,14 +16,14 @@
 / interpreter checks (validity past the timeout, the timeout
 / continuation payouts, role-token authorization), so
 / the pre-gap form REJECTED source-shaped timeout closes the source ACCEPTS
-/ (value-proven: r31 battery CU-175-marlowe-example-guaranteed-coupon-bond.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-175-marlowe-example-guaranteed-coupon-bond.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no Marlowe input/timeout interpreter, role-token value/mint or payout traversal), so the unit refuses instead of
 / shipping: the honest guard below spells the source timeout-close check, but
 / the operand is inexpressible, so `karda check` and `karda compile`
 / (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-175-marlowe-example-guaranteed-coupon-bond.prefail (gap proof vs the pre-gap form) and CU-175-marlowe-example-guaranteed-coupon-bond.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-175-marlowe-example-guaranteed-coupon-bond.prefail (gap proof vs the pre-gap form) and CU-175-marlowe-example-guaranteed-coupon-bond.json (refusal, CLAIM-VERIFIED).
 
 
 

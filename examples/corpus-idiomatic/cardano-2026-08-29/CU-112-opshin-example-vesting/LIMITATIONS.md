@@ -61,8 +61,8 @@ Lane uncertainties for the reviewer: 1) Register (adjudicated by senior review p
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.beneficiary) + StartsAtOrAfter(datum.deadline). Verdict battery pairs-2.json CU-112-opshin-example-vesting agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
 
-## karda-r31 battery (CU-112-opshin-example-vesting)
+## karda-r34 battery (CU-112-opshin-example-vesting)
 
 - Proven subset: closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject.
-- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r31-batteries/CU-112-opshin-example-vesting.log).
+- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-112-opshin-example-vesting.log).
 - Unmodeled: open lower bound at exactly deadline-1 is one tick permissive (effective-bound view spells t+1 where the source falls back differently); infinite lower bounds reject on access where the source falls back to time 0.

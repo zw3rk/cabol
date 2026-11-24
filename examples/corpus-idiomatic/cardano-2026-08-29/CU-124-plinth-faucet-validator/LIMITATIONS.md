@@ -90,9 +90,9 @@ Lane uncertainties for the reviewer: FaucetDatumV1 module resolution follows the
 
 Lane uncertainties for the reviewer: Posture choice: CU-164 (clause + clauseless carrier) vs CU-113 (no clause at all) - both reject-all. I took CU-164, the closest structural sibling (Plinth spending validator, gapped value legs), because CU-124's purpose and datum-presence gate ARE faithfully expressible, preserving more source structure than a clauseless file; net acceptance relation (CLG-17): stronger than the source - every context rejected. faucet_datum_v1 follows the sibling <datum>_v1 convention but is not a resolvable product at the base commit (accepted-pending-route, A6). Per the work order this lane ran no builds, parsers, or compilers - the controller verifies; the A6 route check was not run by this lane. Static self-checks run: header token order, foreign-syntax scan (none), paren balance 18/18.
 
-## karda r31 battery (CU-124)
+## karda r34 battery (CU-124)
 
 - RECORDED GAP (lane 90 r31): REJECTED access-token-held withdrawals the source ACCEPTS (FaucetValidator.hs:118-175); converted to a located
   KARD-E2905 refusal (`FaucetPaysWithdrawalAmount`), no artifact ships. Gap proof:
-  r31-batteries/CU-124.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r31-batteries/CU-124.log (CLAIM-VERIFIED).
+  r34-batteries/CU-124-plinth-faucet-validator.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-124-plinth-faucet-validator.log (CLAIM-VERIFIED).

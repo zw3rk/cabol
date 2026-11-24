@@ -16,14 +16,14 @@
 / the source's votes-map double lookup and single-owner-output legs
 / (index.pebble:14-15,22-23), so the pre-gap form REJECTED
 / source-shaped expired claims the source ACCEPTS (value-proven:
-/ r31 battery CU-214.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ r34 battery CU-214.prefail, CLAIM-NOT-VERIFIED, default and -O1).
 / The guard cannot be restored on the locked surface (no votes-map
 / or output traversal), so the unit refuses instead of shipping: the
 / honest guard below spells the source approval check, but the
 / operand is inexpressible, so `karda check` and `karda compile`
 / (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-214-reward-governance-votes.prefail (gap proof vs the pre-gap form) and CU-214-reward-governance-votes.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-214-reward-governance-votes.prefail (gap proof vs the pre-gap form) and CU-214-reward-governance-votes.json (refusal, CLAIM-VERIFIED).
 
 
 / Reward governance votes (Pebble contract RewardVotes,

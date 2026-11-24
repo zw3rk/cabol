@@ -78,8 +78,8 @@ Lane uncertainties for the reviewer: License recorded exactly as supplied: unkno
 
 Lane uncertainties for the reviewer: License is recorded EXACTLY "unknown" per the work order: this row's corpus license record is empty and CU-127 is a W7 user-ruling promotion, disclosed here as instructed — not invented or upgraded (contrast same-repo CU-128, GPL-3.0). CU-128's .clog (same repo, pool validator) is a same-wave unaccepted artifact; I used it only as a stylistic census reference — all forms and postures are grounded in accepted prior-wave artifacts (locked fixture, FC05, CU-017/CU-097/CU-116) and the Phase 8 authority. The checker route was NOT run: the work order forbids builds/parsers/compilers, so accepted-pending-route status (A6) rests on the style guide's recorded HARNESS.md 2026-09-22 baseline, for the controller to verify. Provenance check run: shasum -a 256 on the local source file returned 96677cc0...c68748, matching the controller-pinned value (run twice, first and last step).
 
-## karda-r31 battery (CU-127-muesliswap-order-book-contracts)
+## karda-r34 battery (CU-127-muesliswap-order-book-contracts)
 
 - Proven subset: CancelOrder-arm subset: creator-signed spends accept (exactly the source CancelOrder-valid set); non-creator-signed spends reject.
-- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r31-batteries/CU-127-muesliswap-order-book-contracts.log).
+- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-127-muesliswap-order-book-contracts.log).
 - Unmodeled: FullMatch arm unmodeled: output traversal, address-to-key-hash resolution, value construction, lovelace projection, own-input scan (KRD-15(5),(6)); creator-paid matches without creator signature are source-accepts this artifact rejects (liveness loss on the match path).

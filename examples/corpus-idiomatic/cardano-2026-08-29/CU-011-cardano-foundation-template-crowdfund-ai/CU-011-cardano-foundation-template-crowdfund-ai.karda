@@ -15,14 +15,14 @@
 / guard-free on the source's pot>=goal leg (assets.lovelace_of of the spent
 / output >= goal, crowdfund.ak WITHDRAW leg crowdfund.ak:48; the locked
 / surface has no value traversal), so the pre-gap form ACCEPTED source-shaped
-/ drains the source REJECTS (value-proven: r31 battery CU-011.prefail,
+/ drains the source REJECTS (value-proven: r34 battery CU-011.prefail,
 / CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored on the
 / locked surface, so the unit refuses instead of shipping: the honest guard
 / below spells the source check, but the operand is inexpressible, so
 / `karda check` and `karda compile` (default and -O1) refuse with the located
 / KARD-E2905 unknown-function diagnostic and no artifact is written. Battery
-/ refs: r31 battery CU-011.prefail (gap proof vs the pre-gap form) and
-/ CU-011.json (refusal, CLAIM-VERIFIED).
+/ refs: r34 battery CU-011.prefail (gap proof vs the pre-gap form) and
+/ CU-011-cardano-foundation-template-crowdfund-ai.json (refusal, CLAIM-VERIFIED).
 
 / All-or-nothing crowdfund (Cardano Foundation Aiken template, validator
 / crowdfund/spend, crowdfund.ak:27-128), translated onto the locked

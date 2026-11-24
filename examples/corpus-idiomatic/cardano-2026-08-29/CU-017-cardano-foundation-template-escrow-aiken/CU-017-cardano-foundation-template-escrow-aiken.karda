@@ -12,13 +12,13 @@
 / reviewer: queued
 /
 / RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the initiator-signed CancelTrade the source accepts
-/ (value-proven: r31 battery CU-017-cardano-foundation-template-escrow-aiken.prefail, CLAIM-NOT-VERIFIED, default and
+/ (value-proven: r34 battery CU-017-cardano-foundation-template-escrow-aiken.prefail, CLAIM-NOT-VERIFIED, default and
 / -O1). The guard cannot be restored on the locked surface: output traversal (both-side repay) plus redeemer dispatch has no
 / sanctioned spelling, so the unit refuses instead of shipping: the honest
 / guard below spells the source check, but the operand is inexpressible, so
 / `karda check` and `karda compile` (default and -O1) refuse with the located
 / KARD-E2905 unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-017-cardano-foundation-template-escrow-aiken.prefail (gap proof vs the pre-gap form) and
+/ Battery refs: r34 battery CU-017-cardano-foundation-template-escrow-aiken.prefail (gap proof vs the pre-gap form) and
 / CU-017-cardano-foundation-template-escrow-aiken.json (refusal, CLAIM-VERIFIED).
 
 / Two-party asset swap escrow (Cardano Foundation Aiken template,

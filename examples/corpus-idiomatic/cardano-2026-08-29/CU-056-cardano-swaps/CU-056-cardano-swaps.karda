@@ -17,14 +17,14 @@
 / carrying both beacons with prev_input set, the staking-approval
 / subject, and the taken-asset price leg), so
 / the pre-gap form REJECTED source-shaped TakeAsset spends the source ACCEPTS
-/ (value-proven: r31 battery CU-056-cardano-swaps.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-056-cardano-swaps.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no staking-approval, mint/withdrawal, output/value or price-arithmetic traversal), so the unit refuses instead of
 / shipping: the honest guard below spells the source TakeAsset1 check, but
 / the operand is inexpressible, so `karda check` and `karda compile`
 / (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-056-cardano-swaps.prefail (gap proof vs the pre-gap form) and CU-056-cardano-swaps.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-056-cardano-swaps.prefail (gap proof vs the pre-gap form) and CU-056-cardano-swaps.json (refusal, CLAIM-VERIFIED).
 
 
 

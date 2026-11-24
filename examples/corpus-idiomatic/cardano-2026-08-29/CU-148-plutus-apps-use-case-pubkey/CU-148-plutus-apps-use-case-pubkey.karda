@@ -11,7 +11,7 @@
 / lane: pilot-cu-148-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): value battery CU-148-plutus-apps-use-case-pubkey (r31-batteries/CU-148-plutus-apps-use-case-pubkey.log, CLAIM-VERIFIED default and -O1) proves the signature-decision subset: owner-signed spends accept; stranger-signed and unsigned spends reject (exactly the source txSignedBy decision). Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+/ PARTIAL (lane 90 r31): value battery CU-148-plutus-apps-use-case-pubkey (r34-batteries/CU-148-plutus-apps-use-case-pubkey.log, CLAIM-VERIFIED default and -O1) proves the signature-decision subset: owner-signed spends accept; stranger-signed and unsigned spends reject (exactly the source txSignedBy decision). Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
 
 / Pay-to-pubkey output implemented as a Plutus contract (plutus-apps use
 / case PubKey), translated onto the locked Karda surface. The source's

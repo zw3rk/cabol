@@ -152,9 +152,9 @@ parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
 
-## karda r31 battery (CU-008)
+## karda r34 battery (CU-008)
 
 - RECORDED GAP (lane 90 r31): ACCEPTED oracle-signed post-expiry settlements the source REJECTS on payout/burn checks (BettingValidator.scala:176-184,194-199); converted to a located
   KARD-E2905 refusal (`PayoutPaysWinnerBetAmount`), no artifact ships. Gap proof:
-  r31-batteries/CU-008.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r31-batteries/CU-008.log (CLAIM-VERIFIED).
+  r34-batteries/CU-008-cardano-foundation-template-bet-scalus.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-008-cardano-foundation-template-bet-scalus.log (CLAIM-VERIFIED).

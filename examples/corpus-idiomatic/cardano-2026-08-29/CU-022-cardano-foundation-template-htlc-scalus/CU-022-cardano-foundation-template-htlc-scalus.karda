@@ -11,7 +11,7 @@
 / lane: w1-cu-022-karda
 / reviewer: queued
 
-/ PARTIAL (lane 90 r31): value battery CU-022-cardano-foundation-template-htlc-scalus (r31-batteries/CU-022-cardano-foundation-template-htlc-scalus.log, CLAIM-VERIFIED default and -O1) proves the Timeout-redeemer closed-bound subset: committer-signed spends at/after the timeout accept; receiver-only and pre-timeout spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+/ PARTIAL (lane 90 r31): value battery CU-022-cardano-foundation-template-htlc-scalus (r34-batteries/CU-022-cardano-foundation-template-htlc-scalus.log, CLAIM-VERIFIED default and -O1) proves the Timeout-redeemer closed-bound subset: committer-signed spends at/after the timeout accept; receiver-only and pre-timeout spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
 
 / Hash Time-Locked Contract (Cardano Foundation Scalus template, validator
 / HtlcValidator, spending purpose only), translated onto the locked Karda

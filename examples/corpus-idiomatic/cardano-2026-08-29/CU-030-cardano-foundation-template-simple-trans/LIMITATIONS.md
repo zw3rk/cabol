@@ -81,9 +81,9 @@ Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/com
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), SignedBy(recipient); 2-arm constr dispatch. Verdict battery pairs-3.json CU-030 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
-## karda r31 battery (CU-030)
+## karda r34 battery (CU-030)
 
 - RECORDED GAP (lane 90 r31): REJECTED owner-signed Deposits and recipient-signed Withdrawals the source ACCEPTS (SimpleTransferValidator.scala); converted to a located
   KARD-E2905 refusal (`ContinuingOutputConservesBalance`), no artifact ships. Gap proof:
-  r31-batteries/CU-030.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r31-batteries/CU-030.log (CLAIM-VERIFIED).
+  r34-batteries/CU-030-cardano-foundation-template-simple-trans.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-030-cardano-foundation-template-simple-trans.log (CLAIM-VERIFIED).

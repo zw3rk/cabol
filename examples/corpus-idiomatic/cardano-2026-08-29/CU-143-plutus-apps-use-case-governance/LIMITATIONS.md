@@ -86,8 +86,8 @@ Lane uncertainties for the reviewer: Syntax route NOT run (ask forbids parsers/b
 Lane uncertainties for the reviewer: 1) nothing in code position is a corpus first — grounded as the CU-088/CU-027-recorded option vocabulary (CU-027's accepted header: 'spellable ... as the option nothing in the head') but no accepted .clog spells it; flagged in the artifact header for the reviewer. 2) governance_state_v1 is lane-declared (A6); no resolvable schema product at base. 3) Source is a V2 typed validator rendered on the locked plutus(v3) head path, per same-repo precedent CU-135/137/142/145. 4) My forwarding-MPS record cites the pinned V2 body (MonetaryPolicies.hs:41-46 — script-input presence check; the transition is NOT re-run), which is more precise than CU-142's doc-phrase reading of Typed.hs:128; both pinned records are cited. 5) FinishVoting carries no deadline fence on-chain in the source (mempty, :206); the artifact adds none. Parse/build NOT run (ask forbids); controller verifies.
 
 
-## r31 battery appendix (lane 90 r31, recorded gap)
+## r34 battery appendix (lane 90 r31, recorded gap)
 
-- Value battery r31-batteries/CU-143-plutus-apps-use-case-governance.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the unconstrained FinishVoting the source accepts).
-- Converted form refuses: r31 battery r31-batteries/CU-143-plutus-apps-use-case-governance.json (expect_compiles false, refusal KARD-E2905 unknown function `GovernanceFinishVotingLaw`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Value battery r34-batteries/CU-143-plutus-apps-use-case-governance.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the unconstrained FinishVoting the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-143-plutus-apps-use-case-governance.log (expect_compiles false, refusal KARD-E2905 unknown function `GovernanceFinishVotingLaw`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
 - Missing surface: datum-map traversal (vote tally) plus redeemer dispatch.

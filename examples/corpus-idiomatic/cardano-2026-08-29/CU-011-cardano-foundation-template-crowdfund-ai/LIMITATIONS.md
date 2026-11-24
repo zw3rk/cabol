@@ -57,7 +57,7 @@ Lane uncertainties for the reviewer: Senior review is queued (reviewer token `qu
 - Parameter relocation (KRD-19(3)): beneficiary/goal/deadline moved into the spending datum — per-campaign script-hash fixation lost; parameter selection moves to output-datum configuration (instance/trust-model change, disclosed in header).
 - constrType field spellings for bare-integer goal and list-of-pairs wallets are unattested on the locked contract; the module record owns them per the CU-019/CU-144 convention; goal and wallets are unread by the policy.
 - find_input spent-output recovery (crowdfund.ak:42) is owned by the spendingValidator boundary, not spelled in-policy.
-- Net acceptance relation: neither weaker nor stronger — the artifact accepts source-rejected beneficiary-signed after-deadline drains below goal under any redeemer, and rejects source-accepted datum-less rescues and anonymous before-deadline DONATEs.
+- Net acceptance relation of the pre-gap form: neither weaker nor stronger — the pre-gap form accepted source-rejected beneficiary-signed after-deadline drains below goal under any redeemer, and rejected source-accepted datum-less rescues and anonymous before-deadline DONATEs (value-proven by the r34 prefail battery; the shipped unit refuses instead of shipping either side).
 - Syntax route check not run: lanes do not run builds (plan L-4); locked forms reject on the base-commit route per the style-guide verification note, so verification is accepted-pending-route per A6 at the wave integration gate.
 
 Lane uncertainties for the reviewer: 1) goal and wallets are declared in the CrowdfundDatumV1 module record for datum-shape fidelity although no in-policy leg can read them; a reviewer may prefer a minimal record (beneficiary, deadline only) — I followed the adjudicated CU-019/CU-144 record-owns-unattested-spellings convention (CU-144:44-53, CU-039:69-74). 2) Guard order mirrors the source WITHDRAW conjunct order (time, [goal dropped in comment], signer); sibling artifacts (CU-041, CU-007) wrote the signer leg first — cosmetic. 3) `dune exec karda -- check` was NOT run (plan L-4: lanes do not run builds; the controller verifies); the style-guide verification note records that the base-commit route rejects locked forms anyway, so this artifact stands accepted-pending-route per A6 for the wave integration gate re-verification.
@@ -89,5 +89,5 @@ Lane uncertainties for the reviewer: 1) const deadline: Integer = 0 generalizes 
   traversal), so the artifact now refuses: the honest guard
   PotMeetsGoal[tx;datum] spells the source check with an inexpressible
   operand and `karda check` / `karda compile` refuse with the located
-  KARD-E2905 diagnostic (no artifact ships). Battery CU-011.json re-verifies
+  KARD-E2905 diagnostic (no artifact ships). Battery CU-011-cardano-foundation-template-crowdfund-ai.json re-verifies
   the refusal (CLAIM-VERIFIED).

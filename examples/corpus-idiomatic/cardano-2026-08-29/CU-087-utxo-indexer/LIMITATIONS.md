@@ -57,7 +57,7 @@ Lane uncertainties for the reviewer: Lane id written verbatim as the ask pins it
 
 ## karda
 
-- No-export posture: no entry registered (source declares no validator/datum; a spendingValidator registration would fabricate an entry and a required-Just datum, KRD-15(3), CU-084/CU-086 same-repo disposition), so the artifact accepts nothing and rejects nothing — against the source module neither weaker nor stronger as a policy (relation stated in the artifact)
+- No-export posture: no entry registered (source declares no validator/datum; a spendingValidator registration would fabricate an entry and a required-Just datum, KRD-15(3), CU-084/CU-086 same-repo disposition), so no artifact ships and nothing is authorized or denied — against the source module neither weaker nor stronger as a policy (relation stated in the artifact)
 - The fold walk (list_extra.foldl4, four accumulators + CPS return, source:26-32,101-107) is inexpressible — no loops, folds, or early return on the locked surface (control flow is guard-clause require, KRD-07); kept as contract comments, not code
 - Transaction inputs/outputs and payment-credential equality against Script(spending_script_hash) (source:25,34,113-116) — no sanctioned TxInfo view exposes inputs, output addresses, or credentials (KRD-15(5)-(6)); kept as contract
 - Positional list.at + expect Some lookups (source:39,113-114) are unattested on the locked surface; kept as contract

@@ -13,13 +13,13 @@
 / RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the inputs fold, outputs fold and payee-classification legs (PaymentSplitterValidator.scala:56-126) is inexpressible on the locked
 / surface (input/output/value traversal), so the pre-gap form fails closed on every source-shaped input --
 / it REJECTS the source-accept-shaped accept-equal-split row the source ACCEPTS (source accepts a compliant equal-split payout: every payee paid, equal shares, unallocated remainder below one lovelace per payee (PaymentSplitterVali)
-/ (value-proven: r31 battery CU-026-cardano-foundation-template-payment-spli.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ (value-proven: r34 battery CU-026-cardano-foundation-template-payment-spli.prefail, CLAIM-NOT-VERIFIED, default and -O1,
 / pinned pluc). The guard cannot be restored on the locked surface, so the unit
 / refuses instead of shipping: the honest guard below spells the source
 / check, but the operand is inexpressible, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-026-cardano-foundation-template-payment-spli.prefail (gap proof vs the pre-gap form) and CU-026-cardano-foundation-template-payment-spli.json
+/ r34 battery CU-026-cardano-foundation-template-payment-spli.prefail (gap proof vs the pre-gap form) and CU-026-cardano-foundation-template-payment-spli.json
 / (refusal, CLAIM-VERIFIED).
 
 / Payment splitter (Cardano Foundation Scalus template, validator

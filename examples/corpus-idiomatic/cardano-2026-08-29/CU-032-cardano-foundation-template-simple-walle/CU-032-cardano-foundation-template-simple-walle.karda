@@ -11,7 +11,7 @@
 / lane: pilot-cu-032-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): value battery CU-032-cardano-foundation-template-simple-walle (r31-batteries/CU-032-cardano-foundation-template-simple-walle.log, CLAIM-VERIFIED default and -O1) proves the single-owner authorization subset: owner-signed spends accept; stranger-signed and unsigned spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+/ PARTIAL (lane 90 r31): value battery CU-032-cardano-foundation-template-simple-walle (r34-batteries/CU-032-cardano-foundation-template-simple-walle.log, CLAIM-VERIFIED default and -O1) proves the single-owner authorization subset: owner-signed spends accept; stranger-signed and unsigned spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
 
 / Cardano Foundation "simple wallet" template (Scalus route), translated
 / onto the locked Karda surface (fixture-shaped: slash comments, imports:,

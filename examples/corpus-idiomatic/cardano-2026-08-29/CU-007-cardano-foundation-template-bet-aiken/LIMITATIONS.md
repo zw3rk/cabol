@@ -97,5 +97,5 @@ Lane uncertainties for the reviewer: Two judgment calls flagged for the senior r
   so the artifact now refuses: the honest guard
   AnnounceWinnerPaysWinnerNoDatum[tx;datum] spells the source check with an
   inexpressible operand and `karda check` / `karda compile` refuse with the
-  located KARD-E2905 diagnostic; no artifact ships. Battery CU-007.json
+  located KARD-E2905 diagnostic; no artifact ships. Battery CU-007-cardano-foundation-template-bet-aiken.json
   re-verifies the refusal (CLAIM-VERIFIED).

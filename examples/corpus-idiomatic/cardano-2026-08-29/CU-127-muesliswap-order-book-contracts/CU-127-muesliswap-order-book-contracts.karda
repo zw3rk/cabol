@@ -11,7 +11,7 @@
 / lane: w7-cu-0127-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): value battery CU-127-muesliswap-order-book-contracts (r31-batteries/CU-127-muesliswap-order-book-contracts.log, CLAIM-VERIFIED default and -O1) proves the CancelOrder-arm subset: creator-signed spends accept (exactly the source CancelOrder-valid set); non-creator-signed spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
+/ PARTIAL (lane 90 r31): value battery CU-127-muesliswap-order-book-contracts (r34-batteries/CU-127-muesliswap-order-book-contracts.log, CLAIM-VERIFIED default and -O1) proves the CancelOrder-arm subset: creator-signed spends accept (exactly the source CancelOrder-valid set); non-creator-signed spends reject. Unmodeled paths disclosed in the r31 appendix; see LIMITATIONS.
 
 / MuesliSwap order-book order validator (order-validator/src/
 / Cardano/MuesliSwapOrderValidator/OrderValidator.hs), translated

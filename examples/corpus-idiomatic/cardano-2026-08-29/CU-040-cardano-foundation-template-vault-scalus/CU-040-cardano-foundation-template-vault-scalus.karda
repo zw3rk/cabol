@@ -17,7 +17,7 @@
 / InitiateWithdrawal request-time upper bound, FinalizeWithdrawal
 / owner payouts, Cancel recovery continuation), so the pre-gap form
 / REJECTED source-shaped Deposit spends the source ACCEPTS
-/ (value-proven: r31 battery CU-040.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-040.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no output, value, or credential traversal; no upper-bound view),
 / so the unit refuses instead of shipping: the honest guard below
@@ -25,7 +25,7 @@
 / so `karda check` and `karda compile` (default and -O1) refuse with
 / the located KARD-E2905 unknown-function diagnostic and no artifact
 / is written.
-/ Battery refs: r31 battery CU-040-cardano-foundation-template-vault-scalus.prefail (gap proof vs the pre-gap form) and CU-040-cardano-foundation-template-vault-scalus.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-040-cardano-foundation-template-vault-scalus.prefail (gap proof vs the pre-gap form) and CU-040-cardano-foundation-template-vault-scalus.json (refusal, CLAIM-VERIFIED).
 
 
 / Vault with delayed withdrawal and recovery key (Cardano Foundation

@@ -17,7 +17,7 @@
 / (Extend datum advance, MerchantWithdraw installment accounting,
 / Unsubscribe penalty/burn, SubscriberWithdraw burns), so the pre-gap
 / form REJECTED source-shaped Unsubscribe spends the source ACCEPTS
-/ (value-proven: r31 battery CU-062.prefail, CLAIM-NOT-VERIFIED,
+/ (value-proven: r34 battery CU-062.prefail, CLAIM-NOT-VERIFIED,
 / default and -O1). The guard cannot be restored on the locked surface
 / (no input, reference-input, output, value, mint, or credential
 / traversal; no list folds), so the unit refuses instead of shipping:
@@ -25,7 +25,7 @@
 / operand is inexpressible, so `karda check` and `karda compile`
 / (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-062-payment-subscription.prefail (gap proof vs the pre-gap form) and CU-062-payment-subscription.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-062-payment-subscription.prefail (gap proof vs the pre-gap form) and CU-062-payment-subscription.json (refusal, CLAIM-VERIFIED).
 
 
 / License caveat (W7 law): the corpus license record for this repository is

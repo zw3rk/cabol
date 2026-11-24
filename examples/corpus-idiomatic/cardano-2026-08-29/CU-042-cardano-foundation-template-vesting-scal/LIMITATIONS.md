@@ -89,9 +89,9 @@ Lane uncertainties for the reviewer: W1-selection.md:64 labels CU-042 'Scalus tw
 Lane uncertainties for the reviewer: 1) StartsAfter strictness rests on the normal state (contractAmount <= initialAmount => released >= 0, so the source cap rejects at t <= start); in the surplus corner (contractAmount > initialAmount) the source can accept t <= start, which this artifact rejects — net relation 'neither weaker nor stronger' is stated in the header for senior review (PAS-19). 2) Assumed Scalus getValidityStartTime (:68) normalizes the effective lower bound per the family convention (closed t, open t+1); not re-derived from Scalus library sources — only the validator file is pinned in the corpus. 3) The ask pinned exactly twelve header tokens, so no extra token (e.g. CU-112's plutus-era) was added; shell 2 was chosen by vesting-sibling precedent since the ask did not pin a shell. 4) Parse gate not run — the ask forbids running parsers; route-register parse is expected (PAS-17) and controller-owned.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(beneficiary), StartsAfter(startTimestamp), SignedBy(nobody). Verdict battery pairs-3.json CU-042 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
-## karda r31 battery (CU-042)
+## karda r34 battery (CU-042)
 
 - RECORDED GAP (lane 90 r31): REJECTED beneficiary withdrawals the source ACCEPTS (VestingValidator.scala:47-121); converted to a located
   KARD-E2905 refusal (`RequestedWithinAvailableVesting`), no artifact ships. Gap proof:
-  r31-batteries/CU-042.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r31-batteries/CU-042.log (CLAIM-VERIFIED).
+  r34-batteries/CU-042-cardano-foundation-template-vesting-scal.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-042-cardano-foundation-template-vesting-scal.log (CLAIM-VERIFIED).

@@ -59,10 +59,10 @@ Lane uncertainties for the reviewer: License recorded exactly as dictated (`unkn
 
 Lane uncertainties for the reviewer: License recorded exactly as given — unknown; CU-236 is one of the user-ruling W7 promotions with an empty corpus license record, disclosed here per the ask. Purpose spending is inferred from the three-argument datum/redeemer/context validator signature (the Plutus-model spending shape; pyscc prelude.py:150-162 ScriptPurpose union, :185 signatories) — the source has no explicit purpose assert; if the controller's row data records another purpose, only the head constructor changes. cancel_datum_v1 / cancel_datum/1 follow the sibling <datum>_v1 stand-in convention (CU-112); schema-module names are stand-ins until resolvable products exist (A6). bytes→payment_key_hash typing follows accepted precedent (field only compared against signatories). Not run: the cardalog check route (prohibited for this lane; controller verifies) — artifact is authored to the locked surface, accepted-pending-route per A6.
 
-## karda r31 battery (CU-236)
+## karda r34 battery (CU-236)
 
 - PARTIAL (lane 90 r31): signatory membership exact on well-formed
-  empty-CancelRedeemer contexts (r31-batteries/CU-236.log, CLAIM-VERIFIED
+  empty-CancelRedeemer contexts (r34-batteries/CU-236-pyscc-prototype-example.log, CLAIM-VERIFIED
   default/-O1, 3 rows: 1 accept + 2 rejects). Unmodeled: the redeemer-shape
   dimension (a source-decode-rejected redeemer can pass here); every
   source-reject on the stated subset is rejected, never accepted.

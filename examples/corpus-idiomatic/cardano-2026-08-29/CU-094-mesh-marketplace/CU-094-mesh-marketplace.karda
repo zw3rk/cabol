@@ -11,12 +11,12 @@
 / lane: w2-cu-094-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the redeemer-blind Close guard below admits seller-signed spends the source admits only as a Close: a seller-signed spend paying neither seller proceeds nor the owner fee is source-REJECTED under the Buy arm (marketplace.ak:32-52) yet artifact-ACCEPTED (value-proven: r31 battery CU-094.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the redeemer-blind Close guard below admits seller-signed spends the source admits only as a Close: a seller-signed spend paying neither seller proceeds nor the owner fee is source-REJECTED under the Buy arm (marketplace.ak:32-52) yet artifact-ACCEPTED (value-proven: r34 battery CU-094.prefail, CLAIM-NOT-VERIFIED, default and -O1).
 / The guard cannot be restored on the locked surface (the Buy proceeds and fee checks (marketplace.ak:41-50) need input, output, and value traversal), so the unit refuses instead of shipping: the honest guard below spells the source
 / check with an inexpressible operand, so `karda check` and
 / `karda compile` (default and -O1) refuse with the located KARD-E2905
 / unknown-function diagnostic and no artifact is written. Battery refs:
-/ r31 battery CU-094-mesh-marketplace.prefail (gap proof vs the pre-gap form) and CU-094-mesh-marketplace.json
+/ r34 battery CU-094-mesh-marketplace.prefail (gap proof vs the pre-gap form) and CU-094-mesh-marketplace.json
 / (refusal, CLAIM-VERIFIED).
 
 

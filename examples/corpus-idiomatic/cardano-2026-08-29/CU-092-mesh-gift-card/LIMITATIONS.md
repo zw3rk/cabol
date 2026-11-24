@@ -72,9 +72,9 @@ Lane uncertainties for the reviewer: gift_card's policy_id: PolicyId (oneshot.ak
 
 Lane uncertainties for the reviewer: Entry choice: the unit's title contract is arguably the gift_card mint validator, but accepted family precedent (CU-005/CU-084/CU-050) exports the spending endpoint when a spend validator exists, since only spending_script is a locked head form; CU-201's _ScriptInfo all-purposes widening was rejected here because it would accept minting contexts with no one-shot guard. The locked relation inventory is grounded in the fixture, the Phase 8 authority, and accepted siblings' recorded sweeps — cardano_plutus_v3 is not yet a resolvable product at the base commit, so absence of a mint/inputs relation is evidence-based, not compiler-verified. No check or compile was run from this lane per the ask (the controller verifies); route status is accepted-pending-route (A6). Controller reconciles the subject choice across the unit's sibling languages (CLG-18).
 
-## karda r31 battery (CU-092)
+## karda r34 battery (CU-092)
 
 - RECORDED GAP (lane 90 r31): REJECTED gift-card burns the source ACCEPTS (oneshot.ak:12-17); converted to a located
   KARD-E2905 refusal (`BurnsExactlyOneGiftCard`), no artifact ships. Gap proof:
-  r31-batteries/CU-092.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r31-batteries/CU-092.log (CLAIM-VERIFIED).
+  r34-batteries/CU-092-mesh-gift-card.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-092-mesh-gift-card.log (CLAIM-VERIFIED).

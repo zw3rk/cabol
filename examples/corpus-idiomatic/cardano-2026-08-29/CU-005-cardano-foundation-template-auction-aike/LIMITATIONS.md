@@ -98,7 +98,7 @@ Lane uncertainties for the reviewer: Header `purpose: spending` chosen because u
 
 - Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The END traversal
   guards (line 66) and the reduced-guard-set acceptance (line 73) are
-  fail-open, value-proven by r31 battery CU-005.prefail (artifact ACCEPTS a
+  fail-open, value-proven by r34 battery CU-005.prefail (artifact ACCEPTS a
   source-shaped expired+signed settlement whose teaching outputs satisfy none
   of the source's settlement payments; source REJECTS; default and -O1,
   pinned pluc). The guard cannot be restored on the locked surface (no output
@@ -106,4 +106,4 @@ Lane uncertainties for the reviewer: Header `purpose: spending` chosen because u
   SettlementPaysSellerAtLeastBid[tx;datum] spells the source check with an
   inexpressible operand and `karda check` / `karda compile` refuse with the
   located KARD-E2905 diagnostic (line 50), no artifact ships. Battery
-  CU-005.json re-verifies the refusal (CLAIM-VERIFIED).
+  CU-005-cardano-foundation-template-auction-aike.json re-verifies the refusal (CLAIM-VERIFIED).

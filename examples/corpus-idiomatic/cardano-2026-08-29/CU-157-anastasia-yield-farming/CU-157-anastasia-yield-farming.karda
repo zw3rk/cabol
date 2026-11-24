@@ -17,7 +17,7 @@
 / and owner signature; AddRewards datum preservation, strict value
 / growth, 5-asset cap, batcher token), so the pre-gap form REJECTED
 / source-shaped Terminate spends the source ACCEPTS (value-proven:
-/ r31 battery CU-157.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ r34 battery CU-157.prefail, CLAIM-NOT-VERIFIED, default and -O1).
 / The guard cannot be restored on the locked surface (no input/output
 / traversal, raw-datum equality, Value ordering/counting, token
 / lookup), so the unit refuses instead of shipping: the honest guard
@@ -25,7 +25,7 @@
 / inexpressible, so `karda check` and `karda compile` (default and
 / -O1) refuse with the located KARD-E2905 unknown-function
 / diagnostic and no artifact is written.
-/ Battery refs: r31 battery CU-157-anastasia-yield-farming.prefail (gap proof vs the pre-gap form) and CU-157-anastasia-yield-farming.json (refusal, CLAIM-VERIFIED).
+/ Battery refs: r34 battery CU-157-anastasia-yield-farming.prefail (gap proof vs the pre-gap form) and CU-157-anastasia-yield-farming.json (refusal, CLAIM-VERIFIED).
 
 
 / Anastasia-Labs yield farming validator (Plutarch,

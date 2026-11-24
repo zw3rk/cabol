@@ -11,7 +11,7 @@
 / lane: w3-cu-0048-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ PARTIAL (lane 90 r31): Cancel arm (nebula.ak:48-54, owner signs): exact on the tested subset. Sell/Buy payment arms unrendered (output/reference-input/value traversals have no locked form, KRD-15); owner-unsigned Sells/Buys reject fail-closed. Never accepts a source-reject: every artifact-accepted spend is source-admissible via Cancel. Battery r31-batteries/CU-048.json proves the subset at default and -O1 (pinned pluc).
+/ PARTIAL (lane 90 r31): Cancel arm (nebula.ak:48-54, owner signs): exact on the tested subset. Sell/Buy payment arms unrendered (output/reference-input/value traversals have no locked form, KRD-15); owner-unsigned Sells/Buys reject fail-closed. Never accepts a source-reject: every artifact-accepted spend is source-admissible via Cancel. Battery r34-batteries/CU-048-nebula.log proves the subset at default and -O1 (pinned pluc).
 
 / Nebula NFT marketplace escrow (spacebudz/nebula, validator spend,
 / nebula.ak:10-57), translated onto the locked Karda surface. The

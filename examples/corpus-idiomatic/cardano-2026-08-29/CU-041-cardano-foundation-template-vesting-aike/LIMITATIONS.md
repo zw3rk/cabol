@@ -156,4 +156,4 @@ Lane uncertainties for the reviewer: Strictness of valid_after is the one judgme
 ## lane-90-r31 (ADDENDUM 13(3) corpus ledger)
 
 - PARTIAL: beneficiary-claim arm (vesting.ak and{beneficiary-signed, after-lock}): exact on the tested subset. owner-clawback arm (vesting.ak or-branch) unrendered: dyadic or has no locked form (KRD-15); owner-signed spends reject fail-closed; never accepts a source-reject.
-- Battery r31-batteries/CU-041.json + r31-batteries/CU-041.log (CLAIM-VERIFIED, default and -O1, pinned pluc).
+- Battery r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log + r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log (CLAIM-VERIFIED, default and -O1, pinned pluc).

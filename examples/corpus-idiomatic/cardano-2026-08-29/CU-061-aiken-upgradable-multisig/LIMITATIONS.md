@@ -104,8 +104,8 @@ Lane uncertainties for the reviewer: Judgment call retained for round 2 — leg 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 3-arm constr dispatch. Verdict battery pairs-3.json CU-061 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 
 
-## r31 battery appendix (lane 90 r31, recorded gap)
+## r34 battery appendix (lane 90 r31, recorded gap)
 
-- Value battery r31-batteries/CU-061-aiken-upgradable-multisig.prefail.json run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form ACCEPTED threshold-only spends the source SIGN REJECTS (no token/data continuity)).
-- Converted form refuses: r31 battery r31-batteries/CU-061-aiken-upgradable-multisig.json (expect_compiles false, refusal KARD-E2905 unknown function `MultisigSignContinuity`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Value battery r34-batteries/CU-061-aiken-upgradable-multisig.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form ACCEPTED threshold-only spends the source SIGN REJECTS (no token/data continuity)).
+- Converted form refuses: r34 battery r34-batteries/CU-061-aiken-upgradable-multisig.log (expect_compiles false, refusal KARD-E2905 unknown function `MultisigSignContinuity`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
 - Missing surface: output/value traversal (continuation output identity, token quantities, spending limit).

@@ -148,4 +148,4 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 
 # LIMITATIONS appendix for CU-048-nebula (CC-0048)
 
-- Lane 90 r31 (corpus ledger): PARTIAL. Cancel-arm subset (owner signs): the artifact accepts exactly owner-signed spends, a strict subset of source acceptances. The battery r31-batteries/CU-048.log value-proves the subset (owner-signed Cancel accepted, stranger/unsigned rejected at default and -O1, pinned pluc). Dropped Sell/Buy legs recorded, not silenced, in the unit header.
+- Lane 90 r31 (corpus ledger): PARTIAL. Cancel-arm subset (owner signs): the artifact accepts exactly owner-signed spends, a strict subset of source acceptances. The battery r34-batteries/CU-048-nebula.log value-proves the subset (owner-signed Cancel accepted, stranger/unsigned rejected at default and -O1, pinned pluc). Dropped Sell/Buy legs recorded, not silenced, in the unit header.

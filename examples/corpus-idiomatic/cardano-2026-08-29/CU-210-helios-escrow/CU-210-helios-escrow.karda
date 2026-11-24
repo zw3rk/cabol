@@ -18,7 +18,7 @@
 / shipping: the honest guard below spells the source check, but the
 / operand is inexpressible, so `karda check` and `karda compile` (default
 / and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
-/ and no artifact is written. Battery refs: r31 battery CU-210-helios-escrow.prefail
+/ and no artifact is written. Battery refs: r34 battery CU-210-helios-escrow.prefail
 / (gap proof vs the pre-gap form) and CU-210-helios-escrow.json (refusal,
 / CLAIM-VERIFIED).
 

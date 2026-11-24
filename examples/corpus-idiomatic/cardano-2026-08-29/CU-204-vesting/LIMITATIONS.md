@@ -64,9 +64,9 @@ Lane uncertainties for the reviewer: Parse gate not run (forbidden to lanes): sh
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(creator), StartsAfter(deadline), SignedBy(beneficiary); 2-arm constr dispatch. Verdict battery pairs-3.json CU-204 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
 
-## karda r31 battery (CU-204)
+## karda r34 battery (CU-204)
 
 - RECORDED GAP (lane 90 r31): ACCEPTED redeemer-mislabeled post-deadline spends the source REJECTS (vesting.hl:16) and REJECTED Cancel clawbacks the source ACCEPTS (vesting.hl:19-25); converted to a located
   KARD-E2905 refusal (`RedeemerDispatchSelectsClaim`), no artifact ships. Gap proof:
-  r31-batteries/CU-204.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
-  r31-batteries/CU-204.log (CLAIM-VERIFIED).
+  r34-batteries/CU-204-vesting.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-204-vesting.log (CLAIM-VERIFIED).
