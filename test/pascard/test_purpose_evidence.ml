@@ -372,6 +372,12 @@ let cert_reg_staking =
 let cert_reg_staking_just =
   U.Constr (Z.zero, [ script_credential cert_script; just 2000000 ])
 
+(* RegStaking with ANOTHER credential (kind matches, credential does
+   not): CertKindIs alone would accept this, so the row below is the
+   load-bearing reject for the CertCredIs leg (r30 N1). *)
+let cert_reg_staking_wrong_cred =
+  U.Constr (Z.zero, [ script_credential wrong_script; nothing ])
+
 let cert_unreg_staking =
   U.Constr (Z.of_int 1, [ script_credential cert_script; nothing ])
 
@@ -381,14 +387,19 @@ let certifying_ctx cert =
     (U.Constr (Z.of_int 3, [ U.I Z.zero; cert ]))
 
 (* Rewarding: ScriptInfo = Constr 2 [ScriptCredential]; TxInfo.wdrl =
-   Map [(ScriptCredential, I lovelace)]. *)
-let rewarding_ctx cred amount =
+   Map [(ScriptCredential, I lovelace)]. The split form carries a
+   DIFFERENT credential in ScriptInfo than in wdrl: WithdrawsAtLeast
+   alone would accept the target's withdrawal below, so that row is the
+   load-bearing reject for the RewardCredIs leg (r30 N1). *)
+let rewarding_ctx_split si_cred wdrl_cred amount =
   purpose_ctx
     [
       ( P3.TxInfo.wdrl,
-        U.Map [ (script_credential cred, U.I (Z.of_int amount)) ] );
+        U.Map [ (script_credential wdrl_cred, U.I (Z.of_int amount)) ] );
     ]
-    (U.Constr (Z.of_int 2, [ script_credential cred ]))
+    (U.Constr (Z.of_int 2, [ script_credential si_cred ]))
+
+let rewarding_ctx cred amount = rewarding_ctx_split cred cred amount
 
 (* Voter: CommitteeVoter = Constr 0 [Credential], DRepVoter = Constr 1
    [Credential]; GovernanceActionId = Constr 0 [TxId, Integer];
@@ -409,14 +420,22 @@ let voting_ctx voter =
 let return_addr = pubkey_credential (String.make 28 'g')
 let info_action = U.Constr (Z.of_int 6, [])
 
-let proposal_proc deposit =
-  U.Constr (Z.zero, [ U.I (Z.of_int deposit); return_addr; info_action ])
+(* ParameterChange = Constr 0 [] (gov_boundary.ml action_kinds): a real
+   non-Info governance action with a qualifying deposit —
+   ProposalDepositAtLeast alone would accept it, so the row below is the
+   load-bearing reject for the ProposalActionIs leg (r30 N1). *)
+let param_change_action = U.Constr (Z.zero, [])
 
-let proposing_ctx deposit =
-  let proc = proposal_proc deposit in
+let proposal_proc_action deposit action =
+  U.Constr (Z.zero, [ U.I (Z.of_int deposit); return_addr; action ])
+
+let proposing_ctx_action deposit action =
+  let proc = proposal_proc_action deposit action in
   purpose_ctx
     [ (P3.TxInfo.proposal_procedures, U.DataList [ proc ]) ]
     (U.Constr (Z.of_int 5, [ U.I Z.zero; proc ]))
+
+let proposing_ctx deposit = proposing_ctx_action deposit info_action
 
 (* ------------------------------------------------------------------ *)
 (* Rows: one cell per (purpose, level).                                *)
@@ -489,6 +508,13 @@ let cell_rewarding _ =
         (label ^ ": 1999999 withdrawal rejects (below the 2000000 minimum)")
         Reject
         (evaluate label uplc (arg_of_data (rewarding_ctx reward_script 1999999)));
+      assert_verdict
+        (label
+           ^ ": wrong ScriptInfo credential rejects even with the target in wdrl")
+        Reject
+        (evaluate label uplc
+           (arg_of_data
+              (rewarding_ctx_split wrong_script reward_script 2000000)));
       assert_verdict (label ^ ": spending context rejects (wrong purpose)")
         Reject
         (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
@@ -513,6 +539,11 @@ let cell_certifying _ =
         Accept
         (evaluate label uplc
            (arg_of_data (certifying_ctx cert_reg_staking_just)));
+      assert_verdict
+        (label ^ ": RegStaking with another credential rejects (kind matches)")
+        Reject
+        (evaluate label uplc
+           (arg_of_data (certifying_ctx cert_reg_staking_wrong_cred)));
       assert_verdict
         (label ^ ": UnRegStaking cert rejects (wrong kind, credential matches)")
         Reject
@@ -566,6 +597,11 @@ let cell_proposing _ =
       assert_verdict (label ^ ": 999 deposit rejects (below the 1000 minimum)")
         Reject
         (evaluate label uplc (arg_of_data (proposing_ctx 999)));
+      assert_verdict
+        (label ^ ": ParameterChange with 1000 deposit rejects (wrong action)")
+        Reject
+        (evaluate label uplc
+           (arg_of_data (proposing_ctx_action 1000 param_change_action)));
       assert_verdict (label ^ ": spending context rejects (wrong purpose)")
         Reject
         (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
@@ -735,12 +771,13 @@ let suite =
           reject"
          >:: cell_rewarding;
          "certifying: GovCert accept (RegStaking, Just deposit) + \
-          wrong-kind/wrong-purpose reject"
+          wrong-credential/wrong-kind/wrong-purpose reject"
          >:: cell_certifying;
          "voting: GovVote accept + wrong-credential/wrong-kind/wrong-purpose \
           reject"
          >:: cell_voting;
-         "proposing: GovPropose accept + below-minimum/wrong-purpose reject"
+         "proposing: GovPropose accept + wrong-action/below-minimum/wrong-purpose \
+          reject"
          >:: cell_proposing;
          "r1: AlwaysAccept warns once and accepts any argument" >:: cell_r1;
          "costs: accept-probe costs table (PASCARD_PURPOSE_COSTS-gated)"
@@ -758,13 +795,18 @@ let suite =
              [
                rewarding_ctx wrong_script 2000000;
                rewarding_ctx reward_script 1999999;
+               rewarding_ctx_split wrong_script reward_script 2000000;
                spending_ctx [ ben ];
              ];
          "mutants-certifying"
          >:: cell_mutants "certifying" ~cast:"CertifyingScript"
                ~must_accept:(certifying_ctx cert_reg_staking)
                ~must_reject:
-                 [ certifying_ctx cert_unreg_staking; spending_ctx [ ben ] ];
+                 [
+                   certifying_ctx cert_reg_staking_wrong_cred;
+                   certifying_ctx cert_unreg_staking;
+                   spending_ctx [ ben ];
+                 ];
          "mutants-voting" >:: cell_mutants "voting" ~cast:"VotingScript"
            ~must_accept:(voting_ctx (committee_voter vote_script))
            ~must_reject:
@@ -775,7 +817,12 @@ let suite =
              ];
          "mutants-proposing" >:: cell_mutants "proposing" ~cast:"ProposingScript"
            ~must_accept:(proposing_ctx 1000)
-           ~must_reject:[ proposing_ctx 999; spending_ctx [ ben ] ];
+           ~must_reject:
+             [
+               proposing_ctx 999;
+               proposing_ctx_action 1000 param_change_action;
+               spending_ctx [ ben ];
+             ];
          (* The R1 program IS the always-accept: there is no must-reject
             fixture, so the accept-mutant is equivalent by construction
             and only the reject direction is mutant-proven. *)
