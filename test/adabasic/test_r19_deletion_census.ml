@@ -148,16 +148,21 @@ let reg_R19_deletion_census _ =
       "compile_redeemer "; "compile_datum_deadline_with";
       "compile_datum_deadline "; "compile_datum_bound_with";
       "compile_datum_bound "; "compile_mint_with"; "compile_mint ";
+      "compile_count_with"; "compile_count ";
+      "compile_signer_count_ge_with"; "compile_signer_count_ge ";
       "route_narrowing_source"; "route_record_source"; "retirement_enabled";
       "Datum_binds" ];
-  (* ... while the classifier, the forward-shared counter and the single
-     [ci_equal] home remain ... *)
+  (* ... while the classifier, the single [ci_equal] home and the shared
+     backend counter (used by the other languages, not AdaBasic) remain.
+     Lane 99 r22 (B1): the FC03 unique-count lowering is deleted with the
+     retired Surface Legacy_program arm — its only src caller was the
+     deleted [Surface.compile_cardano_policy_with]. *)
   List.iter
     (fun name ->
       assert_bool
-        (Printf.sprintf "%s: %s stays (classifier / forward use)" legs name)
+        (Printf.sprintf "%s: %s stays (classifier use)" legs name)
         (contains legs ("let " ^ name)))
-    [ "parse_legs_lines"; "compile_count_with"; "compile_signer_count_ge_with" ];
+    [ "parse_legs_lines" ];
   (* ... and the detectors moved verbatim into the facade. *)
   List.iter
     (fun name ->
