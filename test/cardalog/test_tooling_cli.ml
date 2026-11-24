@@ -647,6 +647,44 @@ let test_bounded_native_compile _ =
       assert_bool "locked twin emits map" (Sys.file_exists map);
       assert_bool "map names the locked twin" (contains (read_file map) locked_bounded_twin))
 
+(* Lane 94 r26 (DEBT-L94-R25-O1-SPELL): the attached -O0/-O1/-O2/-O3
+   spellings compile exactly like their split -O LEVEL twins (CABOL Arg
+   parity); -O4 stays an unknown flag and bare -O keeps exit 2. *)
+let test_attached_o_spelling _ =
+  skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  let read path = try Some (read_file path) with _ -> None in
+  let compile extra =
+    let output = Filename.temp_file "cardalog_o_spell_" ".uplc" in
+    Fun.protect
+      ~finally:(fun () -> (try Sys.remove output with _ -> ()))
+      (fun () ->
+        let result = run ([ "compile"; locked_signer_twin ] @ extra @ [ "-o"; output ]) in
+        (result, read output))
+  in
+  let attached, split =
+    [ "-O0"; "-O1"; "-O2"; "-O3" ], [ [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ] ]
+  in
+  List.iter2
+    (fun spell twin ->
+      let attached_result, attached_artifact = compile [ spell ] in
+      let split_result, split_artifact = compile twin in
+      assert_equal ~msg:(spell ^ " exits 0") ~printer:string_of_int 0 attached_result.status;
+      assert_bool (spell ^ " stamps ok on stdout") (contains attached_result.stdout "ok");
+      assert_equal ~msg:(String.concat " " twin ^ " exits 0") ~printer:string_of_int 0 split_result.status;
+      (match (attached_artifact, split_artifact) with
+      | Some left, Some right ->
+        assert_equal ~msg:(spell ^ " is byte-identical to " ^ String.concat " " twin) left right
+      | _ -> assert_failure (spell ^ " wrote no artifact")))
+    attached split;
+  let bad_digit = run [ "compile"; locked_signer_twin; "-O4"; "-o"; Filename.temp_file "cardalog_o4_" ".uplc" ] in
+  assert_bool "-O4 fails" (bad_digit.status <> 0);
+  assert_equal ~msg:"-O4 emits no stdout" "" bad_digit.stdout;
+  assert_bool "-O4 is an unknown flag" (contains bad_digit.stderr "unknown flag");
+  let bare_out = Filename.temp_file "cardalog_ob_" ".uplc" in
+  let bare = run [ "compile"; locked_signer_twin; "-o"; bare_out; "-O" ] in
+  assert_equal ~msg:"bare -O exits 2" ~printer:string_of_int 2 bare.status;
+  assert_bool "bare -O needs an argument" (contains bare.stderr "needs an argument")
+
 (* NOTE (r25 retirement): the native-vs-direct equivalence harness lived
    on the retired bounded route; the same CLI surface is now pinned by
    retired-refusal cells (see test_bounded_native_cli_direct_equivalence),
@@ -1688,6 +1726,7 @@ let suite =
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
     "bounded native arguments" >:: test_bounded_native_arguments;
     "bounded native compile" >:: test_bounded_native_compile;
+    "attached -O spelling" >:: test_attached_o_spelling;
     "bounded native CLI direct equivalence" >:: test_bounded_native_cli_direct_equivalence;
     "bounded native CLI strict arguments" >:: test_bounded_native_strict_arguments;
     "bounded native CLI no writes" >:: test_bounded_native_cli_no_writes;
