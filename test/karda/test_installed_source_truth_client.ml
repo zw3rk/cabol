@@ -237,6 +237,50 @@ let () =
         ~signer_guard_id:"installed-sign" ~output_source:"installed-osrc"
         ~signer_source:"installed-ssrc" ~output_maximum:(Z.of_int 8)
         ~signer_maximum:(Z.of_int 8) fc05_source);
+  (* ADDENDUM 12(3)(7) (lane 90 r30 B3): the installed locked route
+     accepts no non-56-hex key and no non-64-hex txid. A short key in
+     the signatories slot and a short txid against the input walk both
+     refuse (located refusal, never an artifact, never
+     Invalid_argument). *)
+  let expect_locked_refusal label path code source =
+    let outcome = Surface.compile_located ~path source in
+    let texts =
+      List.map Cabol_backend.Diagnostic.to_string
+        outcome.Compile.diagnostics
+    in
+    (match outcome.Compile.artifacts with
+    | Some _ -> fail ("locked route unexpectedly accepted: " ^ label)
+    | None ->
+        if List.exists (fun text -> includes text code) texts then
+          print_endline ("installed " ^ label ^ " refused ok")
+        else
+          fail
+            (label ^ ": expected " ^ code ^ ", got: "
+             ^ String.concat "; " texts))
+  in
+  let locked_badkey_source =
+    "imports:`PlutusV3;\n\
+     p:{[ctx]\n\
+       require[\"t\"; \"ben\" in ctx`tx`signatories];\n\
+       1b\n\
+      };\n\
+     compiledValidator:PlutusV3.anyValidator[p];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];"
+  in
+  let locked_shorttxid_source =
+    "imports:`PlutusV3;\n\
+     p:{[ctx]\n\
+       n: ctx`tx[`inputs;`txid] = \"abc123\";\n\
+       require[\"t\"; (+/ int[n]) >= 1];\n\
+       1b\n\
+      };\n\
+     compiledValidator:PlutusV3.anyValidator[p];\n\
+     PlutusV3.exportValidator[`compiledValidator;compiledValidator];"
+  in
+  expect_locked_refusal "locked non-56-hex key" "installed-locked-badkey.karda"
+    "KARD-E2825" locked_badkey_source;
+  expect_locked_refusal "locked non-64-hex txid"
+    "installed-locked-shorttxid.karda" "KARD-E2823" locked_shorttxid_source;
   print_endline "installed source-truth client ok";
 
   (* HEAD-safe public FC03 APIs remain available from the installed package. *)
@@ -375,6 +419,8 @@ let test_installed_source_truth_client _ =
             "installed Fc03_residual.lower_source retired ok";
             "installed Fc03_residual.compile_source retired ok";
             "installed Fc05_residual.lower_source retired ok";
+            "installed locked non-56-hex key refused ok";
+            "installed locked non-64-hex txid refused ok";
             "installed FC03 public APIs present";
             "installed source-truth client ok" ])
 
