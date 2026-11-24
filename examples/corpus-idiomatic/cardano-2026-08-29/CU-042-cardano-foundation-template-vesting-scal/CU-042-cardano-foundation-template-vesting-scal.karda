@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED beneficiary withdrawals the source ACCEPTS (VestingValidator.scala:47-121)
+/ (value-proven: r31 battery CU-042.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-042.prefail (gap proof vs the pre-gap form) and CU-042.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-042-cardano-foundation-template-vesting-scal
 / corpus-row: CC-0042
 / source-repo: cardano-foundation/cardano-templates
@@ -89,6 +101,11 @@ vestingLogic:{[tx;datum]
   / (NotExactlyOneContractOutput, ContinuingAddressMismatch,
   / ContinuingValueMismatch, InvalidDatum). No admissible input can
   / be verified without the redeemer amount, so admit nothing.
+  / RECORDED GAP honest guard: the source check "requested amount within linearly available vesting (recorded gap: no redeemer-amount read)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["requested amount within linearly available vesting (recorded gap: no redeemer-amount read)";
+    RequestedWithinAvailableVesting[tx;datum]];
   0b
  };
 

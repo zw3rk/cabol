@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED valid Ping/Pong/Stop transitions the source ACCEPTS (PingPong.hs)
+/ (value-proven: r31 battery CU-146.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-146.prefail (gap proof vs the pre-gap form) and CU-146.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-146-plutus-apps-use-case-ping-pong
 / corpus-row: CC-0146
 / source-repo: IntersectMBO/plutus-apps
@@ -135,6 +147,11 @@ pingPongLogic:{[tx;datum]
   / dispatch, the three-way datum tag discrimination, and the machine
   / value preservation and final-emptying views are all outside the
   / sanctioned surface - fail closed.
+  / RECORDED GAP honest guard: the source check "Ping/Pong turns preserve the machine value (recorded gap: no value traversal or joint dispatch)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["Ping/Pong turns preserve the machine value (recorded gap: no value traversal or joint dispatch)";
+    PingPongTurnPreservesValue[tx;datum]];
   0b
  };
 

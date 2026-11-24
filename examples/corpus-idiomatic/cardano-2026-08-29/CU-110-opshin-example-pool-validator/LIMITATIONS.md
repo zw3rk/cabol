@@ -129,3 +129,10 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## karda r31 battery (CU-110)
+
+- RECORDED GAP (lane 90 r31): REJECTED valid Swaps/Deposits/Withdrawals the source ACCEPTS (pool_validator.py); converted to a located
+  KARD-E2905 refusal (`PoolOutputCarriesOneNft`), no artifact ships. Gap proof:
+  r31-batteries/CU-110.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r31-batteries/CU-110.log (CLAIM-VERIFIED).

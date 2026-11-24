@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED proposal-token burns the source ACCEPTS (spend.ak:23)
+/ (value-proven: r31 battery CU-064.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-064.prefail (gap proof vs the pre-gap form) and CU-064.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-064-cardano-ambassador-tool-validators
 / corpus-row: CC-0064
 / source-repo: cardano-foundation/cardano-ambassador-tool
@@ -116,6 +128,11 @@ imports:`PlutusV3`ProposalDatumV1;
 / input's value, or the mint field -- all outside the policy's
 / reach -- so the body admits nothing (KRD-17(b)).
 proposalLogic:{[tx;datum]
+  / RECORDED GAP honest guard: the source check "mint consists solely of the proposal token at -1 (recorded gap: no mint view)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["mint consists solely of the proposal token at -1 (recorded gap: no mint view)";
+    OnlyProposalTokenBurned[tx;datum]];
   0b
  };
 

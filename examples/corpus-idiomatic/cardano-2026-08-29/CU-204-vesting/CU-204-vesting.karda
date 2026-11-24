@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form ACCEPTED redeemer-mislabeled post-deadline spends the source REJECTS (vesting.hl:16) and REJECTED Cancel clawbacks the source ACCEPTS (vesting.hl:19-25)
+/ (value-proven: r31 battery CU-204.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-204.prefail (gap proof vs the pre-gap form) and CU-204.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-204-vesting
 / corpus-row: CC-0204
 / source-repo: lley154/helios-examples
@@ -71,6 +83,11 @@ vestingLogic:{[tx;datum]
   require["VS3: ";tx[`validity;`from]>datum`deadline];
   / Claim conjunct 2 (trace VS4): the beneficiary signs.
   require["VS4: ";(datum`beneficiary) in tx`signatories];
+  / RECORDED GAP honest guard: the source check "redeemer dispatch admits this spend as a Claim (recorded gap: no redeemer read)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["redeemer dispatch admits this spend as a Claim (recorded gap: no redeemer read)";
+    RedeemerDispatchSelectsClaim[tx;datum]];
   1b
  };
 

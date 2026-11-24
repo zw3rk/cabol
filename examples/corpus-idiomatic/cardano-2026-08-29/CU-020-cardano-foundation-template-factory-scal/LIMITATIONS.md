@@ -126,3 +126,10 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## karda r31 battery (CU-020)
+
+- RECORDED GAP (lane 90 r31): ACCEPTED creator-signed spends the source REJECTS when the product token is absent or unburned (Factory.scala:182-190); converted to a located
+  KARD-E2905 refusal (`SpentInputHoldsFactoryToken`), no artifact ships. Gap proof:
+  r31-batteries/CU-020.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r31-batteries/CU-020.log (CLAIM-VERIFIED).

@@ -70,3 +70,10 @@ Lane uncertainties for the reviewer: 1. PingPongStateV1 owns an all-nullary thre
 - Off-chain half untranslated by convention (CU-148): schema 66-71, PingPongError 73-86, Eq instance 57-60, client 113-117, endpoints 119-152, run drivers 122-152, combined 154-163, simplePingPongAuto 165-174 (2-lovelace initial value, 168), simplePingPong 176-181, makeLift 184/186; the 1-lovelace initialise value (120) is off-chain configuration the validator never reads
 
 Lane uncertainties for the reviewer: 1) Stop-from-Stopped: the (_, Stop) arm (PingPong.hs:90-91) matches Stopped as oldData, so I spelled a third Stop clause — table-faithful, but no Stopped-state UTXO ever exists in normal operation (neither the on-chain final branch nor the off-chain builder writes one, OnChain.hs:129-131 / StateMachine.hs:552), so a reviewer could call it dead; the deliberate contrast with the CU-142/CU-145 Finished convention is disclosed in the header. 2) The sibling pascard artifact renders all three legs bare-accept (its surface cannot compare the datum enum); this artifact's stronger posture (Stop legs fully expressible, Ping/Pong fail-closed) is a per-language surface difference for controller reconciliation. 3) Carrier names carry the NEW state (ponged_/pinged_state_relocked); input-based names are an equally defensible cosmetic choice.
+
+## karda r31 battery (CU-146)
+
+- RECORDED GAP (lane 90 r31): REJECTED valid Ping/Pong/Stop transitions the source ACCEPTS (PingPong.hs); converted to a located
+  KARD-E2905 refusal (`PingPongTurnPreservesValue`), no artifact ships. Gap proof:
+  r31-batteries/CU-146.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r31-batteries/CU-146.log (CLAIM-VERIFIED).

@@ -119,3 +119,10 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## karda r31 battery (CU-064)
+
+- RECORDED GAP (lane 90 r31): REJECTED proposal-token burns the source ACCEPTS (spend.ak:23); converted to a located
+  KARD-E2905 refusal (`OnlyProposalTokenBurned`), no artifact ships. Gap proof:
+  r31-batteries/CU-064.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r31-batteries/CU-064.log (CLAIM-VERIFIED).

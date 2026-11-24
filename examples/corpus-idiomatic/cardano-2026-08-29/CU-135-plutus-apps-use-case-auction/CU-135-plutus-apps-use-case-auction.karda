@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED valid Bids and Payouts the source ACCEPTS (Auction.hs)
+/ (value-proven: r31 battery CU-135.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-135.prefail (gap proof vs the pre-gap form) and CU-135.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-135-plutus-apps-use-case-auction
 / corpus-row: CC-0135
 / source-repo: IntersectMBO/plutus-apps
@@ -133,6 +145,11 @@ auctionLogic:{[tx;datum]
   / dispatch, the redeemer-carried bid, the parameter record, the
   / upper-bound fence, and output and value traversal are all
   / outside the sanctioned surface - fail closed.
+  / RECORDED GAP honest guard: the source check "payout pays the owner the highest bid (recorded gap: no output traversal)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["payout pays the owner the highest bid (recorded gap: no output traversal)";
+    PayoutPaysHighestBid[tx;datum]];
   0b
  };
 
