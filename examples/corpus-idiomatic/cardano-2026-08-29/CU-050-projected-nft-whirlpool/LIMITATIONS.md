@@ -27,6 +27,33 @@ Lane uncertainties for the reviewer: Route conformance NOT verified: the ask for
 
 
 ## pascard
+- Lane l88 r27 CORRECTION (overturns the C4 partial above, verified centrally): the C4 battery used the unit's remapped datum, not source-shaped data. B4's source-shaped battery proves both mandatory gap clauses at default and -O1: fail-open on the remapped ABI (Locked-reading rows) and fail-closed on true source wire data (source-accepted PKH-Unlocking rejected via datum cast).
+- Lane l88 r27 (batch B4, verified centrally):
+- RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The r2
+  form kept only the Unlocking+PKH conjuncts (owner signature plus claim
+  fence) with the status discrimination dropped, which is fail-OPEN on
+  the Locked reading: a Locked-state spend with a signature and a
+  satisfied fence but no Unlocking outputs, no conservation evidence and
+  no finite-upper expectation is accepted by the artifact and rejected by
+  the source (value-proven on source-shaped data at default and -O1, r27
+  battery CU-050.prefail.json rows reject-locked-noshapes and
+  reject-locked-openupper). The Unlocking+PKH conjuncts match the source
+  (prefail rows accept-unlocking-pkh / reject-early / reject-nosig); the
+  NFT/Receipt owner modes are unrepresentable and their evidence is
+  neither demanded nor replaced.
+- Honest guard: require(LockedOutputsValid(ctx.TxInfo, D.for_how_long,
+  ctx.Redeemer)) after the datum cast spells the source Locked
+  output-shape and conservation check (find_outputs_offset plus
+  check_partial/full_withdraw_outputs, hololocker.ak:163-187,252-358).
+  LockedOutputsValid has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (line 152 col 11; the output operands
+  are unwritable — no output scan exists — so the datum fence value and
+  the redeemer stand in as shape placeholders; the refusal is the unknown
+  predicate itself, independent of the operands).
+- All other dropped legs stay dropped as recorded (Owner NFT/Receipt
+  arms, mint validator, minimum_lock_time and ada constants —
+  PAS-15(3)/(5)/(6)/(7)/(8)/(10)/(12), PAS-11, PAS-13); no key or quantity
+  literal is fabricated (PAS-21(3)).
 
 - Mint validator (hololocker.ak:203-247) unmapped: a minting purpose would be a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending.
 - Owner NFT arm dropped (:119-132): redeemer-indexed input scan plus quantity_of == 1 has no input/value access (PAS-15(6)/(8)/(12)).

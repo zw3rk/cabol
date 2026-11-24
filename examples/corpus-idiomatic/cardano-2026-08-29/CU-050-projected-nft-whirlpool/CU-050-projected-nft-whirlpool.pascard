@@ -101,6 +101,33 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-050-projected-nft-whirlpool
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27, battery group B4): the unit ships no
+    artifact. The r2 form above kept only the Unlocking+PKH conjuncts
+    (owner signature plus claim fence) with the status discrimination
+    dropped, which is fail-OPEN on the Locked reading: a Locked-state
+    spend carrying a signature and a satisfied fence but no Unlocking
+    outputs, no conservation evidence and no finite-upper expectation is
+    accepted by the artifact and rejected by the source (value-proven at
+    default and -O1: r27 battery CU-050.prefail.json rows
+    reject-locked-noshapes and reject-locked-openupper on the remapped
+    datum ABI, and row accept-source-shaped-unlocking proves the
+    fail-closed on true source wire data). The NFT/Receipt owner modes
+    are likewise
+    unrepresentable (their evidence is neither demanded nor replaced).
+    The guard cannot be restored on the locked surface (the Locked
+    output-shape and ADA/native-asset conservation checks --
+    find_outputs_offset, check_partial/full_withdraw_outputs -- have no
+    input/output/value form, and no upper-bound Validity predicate is
+    evidenced), so the unit refuses instead of shipping the fail-open:
+    the honest guard below spells the source Locked output-shape and
+    conservation check (hololocker.ak:163-187,252-358), but that check
+    has no surface predicate, so `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located unknown-predicate
+    diagnostic and no artifact is written (the output operands are
+    unwritable -- no output scan exists -- so the datum fence value and
+    the redeemer stand in as shape placeholders; the refusal is the
+    unknown predicate itself, independent of the operands). The
+    Unlocking+PKH conjuncts stay as written behind the refusal.
 *)
 program ProjectedNftWhirlpool;
 uses PlutusV3;
@@ -124,6 +151,7 @@ begin
   D :=
     SpendScript.Datum as State;
 
+  require(LockedOutputsValid(ctx.TxInfo, D.for_how_long, ctx.Redeemer));
   require(SignedBy(ctx.TxInfo, D.owner));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, D.for_how_long));
   accept
