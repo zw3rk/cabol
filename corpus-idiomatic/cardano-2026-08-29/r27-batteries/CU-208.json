@@ -55,5 +55,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "unit header + LIMITATIONS.md pascard section: owner-before-lock arm dropped fail-closed (source accepts owner-signed before-lock spends, unit rejects); matched subset = beneficiary arm exact incl. strict tick fence and open/closed bound grain",
- "reason": "beneficiary arm exact at default and -O1 (strict at-bound fence, open-bound grain agree); owner arm fail-closed narrowing disclosed, excluded from battery"
+ "reason": "beneficiary arm exact at default and -O1 (strict at-bound fence, open-bound grain agree); owner arm fail-closed narrowing disclosed, excluded from battery",
+ "superseded_by": "r28-batteries/CU-208.json (lane 88 r28 RECORDED-GAP refusal battery; this r27 PARTIAL battery documents only the retired Constr-0 form)"
 }

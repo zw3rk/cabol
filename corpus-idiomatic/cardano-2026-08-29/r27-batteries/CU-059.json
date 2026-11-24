@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.pascard",
  "oracle": {
   "repo": "Charli3-Official/charli3-pull-oracle-contracts",
-  "commit": "b5e1ecdef6e3aa2e324d59898884bcab7d6e0335",
+  "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335",
   "path": "validators/oracle.ak",
   "note": "pinned commit unfetchable from GitHub (404); logic per HEAD main 2026-11-24 (six oracle_manager arms oracle.ak:252-541) + LIMITATIONS.md pascard quotes"
  },

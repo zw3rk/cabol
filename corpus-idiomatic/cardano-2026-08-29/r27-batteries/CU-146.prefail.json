@@ -48,5 +48,5 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
 }

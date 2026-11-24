@@ -4,9 +4,10 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.pascard",
  "oracle": {
   "repo": "mlabs-haskell/purus",
-  "commit": "f4d50126ecccb92f4d9390c0a18dc5294c4692",
+  "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692",
   "path": "tests/purus/passing/CoreFn/Validator/Validator.purs",
-  "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w6-r1 senior review (source read in full 54 lines, sha-verified at review time): whole policy is validateIfSignedBy membership leg (purs:42-48), pkh = encodeUtf8 woop (purs:50-53), datum/redeemer ignored (purs:43)"
+  "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w6-r1 senior review (source read in full 54 lines, sha-verified at review time): whole policy is validateIfSignedBy membership leg (purs:42-48), pkh = encodeUtf8 woop (purs:50-53), datum/redeemer ignored (purs:43)",
+  "fetched_blob_sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"
  },
  "expect_compiles": true,
  "rows": [

@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard",
  "oracle": {
   "repo": "SundaeSwap-finance/sundae-contracts",
-  "commit": "be33466b7dbe0f8e6c0e0f46ff23737897897f45835",
+  "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835",
   "path": "validators/pool.ak",
   "note": "fetch at pinned commit returns 404 this round; oracle derived from the SOURCE.md pin plus LIMITATIONS.md pascard-section line quotes (scooper leg pool.ak:243-255, market-open fence :261, manage leg :305-333)"
  },

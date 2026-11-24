@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.pascard",
  "oracle": {
   "repo": "teddy-swap/uada-contracts",
-  "commit": "b961f5e9b2516d8aff3956af0db610c6e33a5a8",
+  "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8",
   "path": "uada/onchain/uada.py",
   "note": "spend WithdrawUAdaStakingPosition(withdrawal invoked :155 + unique NFT in named input :159-162)/else assert False (:214-215); minting arm withdrawal-only (:138-145)"
  },

@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.pascard",
  "oracle": {
   "repo": "ernius/plutus-cardano-samples",
-  "commit": "3b5476e45725578612889114e1b36d9a6cf56535",
+  "commit": "3b5476e45725578622889114e1b36d9a6cf56535",
   "path": "src/MathBounty.hs",
   "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus header quotes (validateSolution x*x==y MathBounty.hs:60-62; emulator target 4 solution 2 :188-204)"
  },

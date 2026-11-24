@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.pascard",
  "oracle": {
   "repo": "pyth-network/pyth-crosschain",
-  "commit": "465e8dcb5592c57b6ac9cb68358d6d6b50a43",
+  "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43",
   "path": "lazer/contracts/cardano/validators/pyth_price.ak",
   "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD main 2026-11-24 (publish trivially accepts RegisterCredential; withdraw verifies wormhole sigs over reference state + active script, incl. test vectors validate_single_price/validate_multiple_prices) + LIMITATIONS.md pascard quotes"
  },

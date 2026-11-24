@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard",
  "oracle": {
   "repo": "gimbalabs/ppbl-2024-helios-examples",
-  "commit": "59037411336a80e8e48555a0861733aa5ff55dddd",
+  "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd",
   "path": "contracts/faucet.hl",
   "note": "pinned-commit raw fetch 404s; master-branch file sha256 aff230e8 matches SOURCE.md, used as oracle text; SPV1..SPV6 faucet.hl:40-59"
  },

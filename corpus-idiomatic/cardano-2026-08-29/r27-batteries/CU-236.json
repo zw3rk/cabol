@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.pascard",
  "oracle": {
   "repo": "OpShin/pyscc",
-  "commit": "252a1e091b03785ac0d8240fabcdf6bee802024",
+  "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246",
   "path": "examples/real_sc.py",
   "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 117a7bbd. validator(datum, redeemer, context) = any(datum.pubkeyhash == s.value ...) (real_sc.py:13-14); CancelDatum CONSTR_ID 0 one bytes field; False return is on-chain failure"
  },

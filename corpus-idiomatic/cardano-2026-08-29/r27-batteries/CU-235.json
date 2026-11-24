@@ -4,7 +4,7 @@
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.pascard",
  "oracle": {
   "repo": "OpShin/imperator",
-  "commit": "d9e7464b39f5cd9d1f57b680ad29d1f57b31a8c2",
+  "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2",
   "path": "examples/validator/validator.pluto",
   "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w7-r2 senior review (source read+sha-verified at review time): gift signature gate, datum-carried key, fold-count >= 1 is membership, sibling validator.imp main(pkh, _, ctx)"
  },
