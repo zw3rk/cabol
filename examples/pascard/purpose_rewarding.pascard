@@ -11,5 +11,6 @@ begin
   Rwd :=
     ctx.ScriptInfo as PlutusV3.RewardingScript;
   require(RewardCredIs(ctx.ScriptInfo, target));
+  require(WithdrawsAtLeast(ctx.TxInfo, target, 2000000));
   accept
 end.

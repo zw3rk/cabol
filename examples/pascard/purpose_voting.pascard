@@ -3,10 +3,14 @@ program GovVote;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('7676767676767676767676767676767676767676767676767676767676');
 var
   Si: PlutusV3.VotingScript;
 begin
   Si :=
     ctx.ScriptInfo as PlutusV3.VotingScript;
+  require(VoterKindIs(ctx.TxInfo, 0));
+  require(VoterCredIs(ctx.TxInfo, target));
   accept
 end.
