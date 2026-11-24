@@ -678,6 +678,179 @@ let test_sanctioned_pluc _ =
         (ctx ~min:1 ~mint:(U.Map [])))
     [ ("default", uplc_default); ("o1", uplc_o1) ]
 
+(* ------------------------------------------------------------------ *)
+(* Lane 99 r29 B2: a --params-supplied SHA2_256_EQ digest takes the    *)
+(* exactly-32 gate at sidecar bind time (located BE-PARAM-TYPE,       *)
+(* default and -O1, with no artifact). Direct references, LET aliases *)
+(* and helper-indirected uses are gated; the preimage slot is not. A  *)
+(* right-width digest compiles and its applied instance keeps the     *)
+(* hashlock verdicts, in-process and through the approved pluc.       *)
+
+(* CONTRACT-surface hashlock with declared parameters (the r27 B2
+   reproducer spelling). *)
+let hp_source funs params decls require =
+  String.concat "\n"
+    ([ "CONTRACT HP";
+       "TARGET PlutusV3";
+       "TYPE VADatum AS RECORD";
+       "  Beneficiary AS PaymentKeyHash";
+       "  Secret AS ByteString";
+       "END TYPE" ]
+    @ funs
+    @ [ "VALIDATOR Claim"; "  SPENDING CONTEXT Ctx" ]
+    @ List.map (fun p -> "  " ^ p) params
+    @ [ "  WITH DATUM AS VADatum" ]
+    @ List.map (fun d -> "    " ^ d) decls
+    @ [ "    REQUIRE " ^ require;
+        "    ACCEPT";
+        "  END WITH";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "" ])
+
+let hp_params = [ "PARAMETER Digest AS ByteString" ]
+let hp_require_direct = "SHA2_256_EQ(Secret, Digest)"
+
+(* Sidecar Data CBOR hex: short digest, long digest, sha256("hello"). *)
+let hex_digest_3 = "43010203"
+let hex_digest_33 = "5821" ^ String.make 66 '7'
+let hex_digest_hello =
+  "58202cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+
+let sidecar_json entries =
+  "{ \"params\": ["
+  ^ String.concat ", "
+      (List.map
+         (fun (name, hex) ->
+           Printf.sprintf "{ \"name\": \"%s\", \"data\": \"%s\" }" name hex)
+         entries)
+  ^ "] }"
+
+let compile_params ~filename ~o1 source entries =
+  let path = write_temp_file ~suffix:".json" (sidecar_json entries) in
+  let level = if o1 then Some Cabol_common.Optimization_level.O1 else None in
+  Cli.compile_source_with ?requested_optimization:level
+    ~script_params_path:path ~filename source
+
+let assert_params_refuses ~label ~filename ~code source entries =
+  List.iter
+    (fun o1 ->
+      let level = if o1 then "o1" else "default" in
+      let outcome = compile_params ~filename ~o1 source entries in
+      assert_equal ~msg:(label ^ " " ^ level ^ ": code")
+        ~printer:(fun x -> x) code
+        (match first_code outcome with
+        | Some found -> found
+        | None -> "COMPILED");
+      assert_bool
+        (label ^ " " ^ level ^ ": expected no artifact")
+        (outcome.Compile.artifacts = None))
+    [ false; true ]
+
+let test_params_digest_width_refused _ =
+  let source = hp_source [] hp_params [] hp_require_direct in
+  assert_params_refuses ~label:"digest-3" ~filename:"w-digest-3.abas"
+    ~code:"BE-PARAM-TYPE" source [ ("Digest", hex_digest_3) ];
+  assert_params_refuses ~label:"digest-33" ~filename:"w-digest-33.abas"
+    ~code:"BE-PARAM-TYPE" source [ ("Digest", hex_digest_33) ];
+  (* The refusal names the digest slot. *)
+  (match
+     (compile_params ~filename:"w-digest-3.abas" ~o1:false source
+        [ ("Digest", hex_digest_3) ])
+       .Compile.diagnostics
+   with
+  | diagnostic :: _ ->
+      assert_bool
+        "digest-message: refusal names the SHA2_256_EQ digest slot"
+        (contains ~needle:"SHA2_256_EQ digest"
+           diagnostic.Diagnostic.message)
+  | [] -> assert_failure "digest-message: expected a refusal")
+
+let test_params_digest_alias_refused _ =
+  (* A LET-aliased digest parameter is still a digest-slot use. *)
+  assert_params_refuses ~label:"digest-alias"
+    ~filename:"w-digest-alias.abas" ~code:"BE-PARAM-TYPE"
+    (hp_source [] hp_params [ "LET D = Digest" ] "SHA2_256_EQ(Secret, D)")
+    [ ("Digest", hex_digest_3) ]
+
+let test_params_digest_helper_refused _ =
+  (* A digest parameter passed through a helper is still a digest-slot
+     use (the CLI scans the helper-inlined body). *)
+  assert_params_refuses ~label:"digest-helper"
+    ~filename:"w-digest-helper.abas" ~code:"BE-PARAM-TYPE"
+    (hp_source
+       [ "FUNCTION CheckH(S AS ByteString, X AS ByteString) AS Boolean";
+         "  RETURN SHA2_256_EQ(S, X)";
+         "END FUNCTION" ]
+       hp_params [] "CheckH(Secret, Digest)")
+    [ ("Digest", hex_digest_3) ]
+
+let test_params_preimage_ungated _ =
+  (* A short preimage is meaningful (it just hashes): only the digest
+     slot is gated, so a 3-byte preimage with a 32-byte digest
+     compiles. *)
+  let source =
+    hp_source []
+      [ "PARAMETER Note AS ByteString"; "PARAMETER Digest AS ByteString" ]
+      []
+      "SHA2_256_EQ(Note, Digest)"
+  in
+  List.iter
+    (fun o1 ->
+      let level = if o1 then "o1" else "default" in
+      let outcome =
+        compile_params ~filename:"w-note-ungated.abas" ~o1 source
+          [ ("Note", hex_digest_3); ("Digest", hex_digest_hello) ]
+      in
+      assert_bool
+        (level ^ ": short preimage with 32-byte digest compiles")
+        (not (Diagnostic.has_error outcome.Compile.diagnostics)))
+    [ false; true ]
+
+let h_beneficiary = String.make 28 'H'
+let h_datum secret = d_constr 0 [ d_b h_beneficiary; d_b secret ]
+let h_ctx secret = v_base_context |> v_with_datum (h_datum secret)
+
+let test_params_digest_right_width _ =
+  (* A 32-byte digest sidecar compiles and the applied instance keeps
+     the hashlock verdicts: "hello" accepts, anything else rejects. *)
+  let source = hp_source [] hp_params [] hp_require_direct in
+  let entries = [ ("Digest", hex_digest_hello) ] in
+  List.iter
+    (fun (level, o1) ->
+      let outcome =
+        compile_params ~filename:"w-digest-32.abas" ~o1 source entries
+      in
+      let arts =
+        match outcome.Compile.artifacts with
+        | Some arts
+          when not (Diagnostic.has_error outcome.Compile.diagnostics) ->
+            arts
+        | _ ->
+            assert_failure
+              (level ^ ": 32-byte digest sidecar must compile; diags=["
+             ^ String.concat "; "
+                 (List.map Diagnostic.to_string
+                    outcome.Compile.diagnostics)
+             ^ "]")
+      in
+      assert_bool
+        (level ^ ": hello accepts")
+        (Eval.is_unit_success
+           (Eval.evaluate_validator_with_data arts (h_ctx "hello")));
+      assert_bool
+        (level ^ ": bye rejects")
+        (not
+           (Eval.is_unit_success
+              (Eval.evaluate_validator_with_data arts (h_ctx "bye"))));
+      assert_pluc_accept
+        ~label:("pluc hello " ^ level)
+        arts.Arts.uplc_text (h_ctx "hello");
+      assert_pluc_reject
+        ~label:("pluc bye " ^ level)
+        arts.Arts.uplc_text (h_ctx "bye"))
+    [ ("default", false); ("o1", true) ]
+
 let suite =
   "r26-width-slots"
   >::: [ "policy-widths" >:: test_policy_widths;
@@ -698,6 +871,11 @@ let suite =
          "digest-and-credential-unchanged" >:: test_digest_and_credential_unchanged;
          "no-length-view" >:: test_no_length_view;
          "txid-kept" >:: test_txid_kept;
+         "params-digest-width-refused" >:: test_params_digest_width_refused;
+         "params-digest-alias-refused" >:: test_params_digest_alias_refused;
+         "params-digest-helper-refused" >:: test_params_digest_helper_refused;
+         "params-preimage-ungated" >:: test_params_preimage_ungated;
+         "params-digest-right-width" >:: test_params_digest_right_width;
          "sanctioned-values" >:: test_sanctioned_values;
          "sanctioned-pluc" >:: test_sanctioned_pluc ]
 

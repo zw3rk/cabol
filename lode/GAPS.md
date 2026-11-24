@@ -22,7 +22,9 @@ is newly refused.
 - Closed by nominal types / strict literals (probed, no gate needed):
   payment/stake key slots (`ABAS-E2315`/`E2316`), txids (`ABAS-E2317`,
   r18), Credential operands (no literal spelling, `ABAS-E2273`), the
-  `SHA2_256_EQ` digest (strict 64-hex literal, `ABAS-E2251`), the FC06
+  `SHA2_256_EQ` digest (strict 64-hex literal, `ABAS-E2251`; a digest-slot
+  `PARAMETER` takes the exactly-32 gate on its `--params` sidecar value,
+  `BE-PARAM-TYPE`, r29 B2), the FC06
   hashlock digest (exactly-32 parameter gate).
 - Recorded vacuous: datum hashes, pool ids, script hashes and stake-key
   bytes have no forward-surface byte read (governance identities come

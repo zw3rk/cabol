@@ -273,13 +273,20 @@ let read_sidecar_text path =
    byte string of exactly 28 bytes and TxId one of exactly 32 bytes (the
    decode itself has no length check). Other
    types are refused by the lowering, so they stay unchecked here. *)
-let param_expectations (bindings : Core.binding list) =
+let param_expectations ?(digest_params = []) (bindings : Core.binding list) =
   List.map
     (fun (b : Core.binding) ->
+      let is_digest =
+        List.exists
+          (String.equal b.Core.declared_name)
+          digest_params
+      in
       let shape =
         match b.typ with
         | Core.PaymentKeyHash -> Cabol_backend.Apply_params.Bytes_data (Some 28)
         | Core.TxId -> Cabol_backend.Apply_params.Bytes_data (Some 32)
+        | Core.ByteString when is_digest ->
+            Cabol_backend.Apply_params.Bytes_data (Some 32)
         | Core.ByteString -> Cabol_backend.Apply_params.Bytes_data None
         | Core.Integer | Core.PosixTime | Core.Lovelace ->
             Cabol_backend.Apply_params.Integer_data
@@ -289,11 +296,127 @@ let param_expectations (bindings : Core.binding list) =
         match b.typ with
         | Core.PaymentKeyHash -> "is declared PaymentKeyHash (28 bytes)"
         | Core.TxId -> "is declared TxId (32 bytes)"
+        | Core.ByteString when is_digest ->
+            "is a SHA2_256_EQ digest (32 bytes)"
         | t -> "is declared " ^ Core.typ_name t
       in
       { Cabol_backend.Apply_params.pe_name = b.declared_name;
         pe_shape = shape; pe_label = label })
     bindings
+
+(* Lane 99 r29 B2 (ADDENDUM 12(1), prefer-the-gate): the declared
+   ByteString PARAMETERs that reach a SHA2_256_EQ digest slot. Literal
+   digests are gated at check (ABAS-E2251); a --params sidecar value is
+   only known at bind time, so the CLI scans the helper-inlined
+   validator body (the same inline the lowering uses) and the sidecar
+   binder refuses a non-32-byte value for a digest-slot parameter with a
+   located BE-PARAM-TYPE — never a compiled dead check. Direct
+   references and LET/COMPUTE/CONST aliases resolve; a name bound more
+   than once is not an alias (reassignment must not widen the gate, and
+   must not narrow an unrelated use); every other digest shape keeps its
+   existing checking. *)
+let sha2_digest_parameters ~functions (validator : Core.validator) :
+    string list =
+  let inlined = Basic_core_residual.inline_validator functions validator in
+  let children (expression : Core.expr) =
+    let acc = ref [] in
+    ignore
+      (Basic_core_residual.map_expr
+         (fun child ->
+           acc := child :: !acc;
+           child)
+         expression);
+    List.rev !acc
+  in
+  let rec walk_expr witnesses (expression : Core.expr) =
+    let witnesses =
+      match expression.Core.node with
+      | Core.Sha2_256_equals { digest; _ } -> digest :: witnesses
+      | _ -> witnesses
+    in
+    List.fold_left walk_expr witnesses (children expression)
+  and walk_statements witnesses aliases
+      (statements : Core.statement list) =
+    List.fold_left (walk_statement) (witnesses, aliases) statements
+  and walk_statement (witnesses, aliases) (statement : Core.statement) =
+    let on_expr witnesses expression =
+      (walk_expr witnesses expression, aliases)
+    in
+    match statement.Core.node with
+    | Core.Declare _ | Core.Accept | Core.Reject _ -> (witnesses, aliases)
+    | Core.Assign (binding, value) | Core.Bind (binding, value) ->
+        let witnesses = walk_expr witnesses value in
+        let aliases = (binding.Core.declared_name, value) :: aliases in
+        (witnesses, aliases)
+    | Core.If (test, then_body, else_body) ->
+        let witnesses = walk_expr witnesses test in
+        let witnesses, aliases = walk_statements witnesses aliases then_body in
+        walk_statements witnesses aliases else_body
+    | Core.Select (scrutinee, cases, default_body) ->
+        let witnesses = walk_expr witnesses scrutinee in
+        let witnesses, aliases =
+          List.fold_left
+            (fun (witnesses, aliases) (case : Core.case) ->
+              let witnesses = walk_expr witnesses case.Core.pattern in
+              walk_statements witnesses aliases case.Core.body)
+            (witnesses, aliases) cases
+        in
+        let witnesses, aliases =
+          match default_body with
+          | None -> (witnesses, aliases)
+          | Some body -> walk_statements witnesses aliases body
+        in
+        (witnesses, aliases)
+    | Core.For_each (_, iterable, body) ->
+        let witnesses = walk_expr witnesses iterable in
+        walk_statements witnesses aliases body
+    | Core.Reduce_transaction_outputs reduction ->
+        let witnesses = walk_expr witnesses reduction.predicate in
+        let witnesses = walk_expr witnesses reduction.contribution in
+        (witnesses, aliases)
+    | Core.Require condition -> on_expr witnesses condition
+    | Core.With_as (path, _, body) ->
+        let witnesses = walk_expr witnesses path in
+        walk_statements witnesses aliases body
+    | Core.Match_as (path, arms, default_body) ->
+        let witnesses = walk_expr witnesses path in
+        let witnesses, aliases =
+          List.fold_left
+            (fun (witnesses, aliases) (arm : Core.match_arm) ->
+              walk_statements witnesses aliases arm.Core.body)
+            (witnesses, aliases) arms
+        in
+        walk_statements witnesses aliases default_body
+  in
+  let witnesses, aliases = walk_statements [] [] inlined.Core.body in
+  (* A usable alias is bound exactly once in the whole body. *)
+  let counts =
+    List.fold_left
+      (fun counts (name, _) ->
+        let n = try List.assoc name counts with Not_found -> 0 in
+        (name, n + 1) :: List.remove_assoc name counts)
+      [] aliases
+  in
+  let usable name =
+    try List.assoc name counts = 1 with Not_found -> false
+  in
+  let rec resolve depth (expression : Core.expr) =
+    if depth <= 0 then None
+    else
+      match expression.Core.node with
+      | Core.Name binding
+        when binding.Core.kind = Core.Parameter
+             && binding.Core.typ = Core.ByteString ->
+          Some binding.Core.declared_name
+      | Core.Name binding when usable binding.Core.declared_name -> (
+          match List.assoc_opt binding.Core.declared_name aliases with
+          | Some target -> resolve (depth - 1) target
+          | None -> None)
+      | Core.Parenthesized inner -> resolve depth inner
+      | _ -> None
+  in
+  List.filter_map (resolve 32) witnesses
+  |> List.sort_uniq String.compare
 
 (* [None] path with declared parameters → the declared-unvalued AUDIT list
    (SUB-PARAM-1: the curried audit form is emitted, with the backend's
@@ -301,7 +424,7 @@ let param_expectations (bindings : Core.binding list) =
    read + parse_and_bind against the declared names; sidecar diagnostics
    surface verbatim (BE-PARAM-SIDECAR/NAME/DATA/ARITY), located in the
    sidecar file. *)
-let resolve_script_params ?(types = []) ~path ~declared () =
+let resolve_script_params ?(types = []) ?(digest_params = []) ~path ~declared () =
   match path with
   | None ->
       if declared = [] then Ok []
@@ -323,7 +446,7 @@ let resolve_script_params ?(types = []) ~path ~declared () =
               match
                 Cabol_backend.Apply_params.check_types
                   ~sidecar:(path, text)
-                  ~expect:(param_expectations types) params
+                  ~expect:(param_expectations ~digest_params types) params
               with
               | [] -> Ok params
               | diagnostics ->
@@ -1681,6 +1804,9 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
             validator.parameters
         in
         (match resolve_script_params ~types:validator.parameters
+                 ~digest_params:
+                   (sha2_digest_parameters ~functions:contract.functions
+                      validator)
                  ~path:script_params_path ~declared () with
          | Error outcome -> outcome
          | Ok script_params -> (

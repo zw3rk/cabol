@@ -317,7 +317,9 @@ name of at most 32 bytes — the empty name is legal) and ledger-vs-ledger
 comparisons. Every other fixed-width field needs no gate: key slots are
 nominal `PaymentKeyHash` (`ABAS-E2315`/`E2316`), txids keep `ABAS-E2317`,
 credentials carry no literal spelling (`ABAS-E2273`), the `SHA2_256_EQ`
-digest is a strict 64-hex literal (`ABAS-E2251`), and datum hashes, pool
+digest is a strict 64-hex literal (`ABAS-E2251`, and a digest-slot
+`PARAMETER` takes the exactly-32 gate on its `--params` sidecar value,
+`BE-PARAM-TYPE`), and datum hashes, pool
 ids, script hashes and stake-key bytes have no forward-surface read
 (there is no length view either, so a `LEN(...)` spelling is the located
 `ABAS-E2226` unknown-function refusal).
