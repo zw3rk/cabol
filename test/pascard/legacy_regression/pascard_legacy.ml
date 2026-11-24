@@ -93,7 +93,7 @@ let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
           else
             let prog = Parse_checked.program_of_detailed detailed in
             match
-              Cabol_pascard.Pascard.compile_program_with_source_located ?config
+              Host_ir_compile.compile_program_with_source_located ?config
                 ?purpose ~filename ~source:src
                 ~plutus_primary:
                   (Parse_checked.plutus_primary_of_detailed ~filename detailed)

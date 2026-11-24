@@ -393,6 +393,12 @@ name the route; all refusals are located `file:line:col` diagnostics):
   forward form since lane 88 r22 deleted the older-route cluster
   (`canonical_v2`, `surface_bridge`, `surface_resolve`, `recovery_vault`,
   `v2_teaching`, Menhir script-record/narrowing; commit `608edcfb2`).
+  Lane 88 r26 removed the retired host-IR units from the installed
+  `cabol.pascard` library itself (Menhir chain, Ast/Lower, Pretty, host
+  eval/codec, Bound_coll, Assign, Script_record, Datum_bound); they live
+  on in the test-only `pascard_legacy_regression` library, which is not
+  installed — nothing installed parses or lowers an older-surface
+  program.
   Every source that is not the locked surface — canonical v2, menhir,
   teaching, legacy line DSL — refuses on `compile`/`check`/`parse` with
   ONE located diagnostic naming the locked form, exit 1, and no artifact

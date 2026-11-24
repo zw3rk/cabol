@@ -1,10 +1,12 @@
-; PasCard product-track frontend (Wave 4 Gate 3 / PASC-0 Menhir).
-; Host AST → Cps_builder lower → compile_from_cps under No_fields.
-
-(ocamllex lexer)
-
-(menhir
- (modules parser))
+; PasCard product-track frontend (locked Ep surface only, lane 88 r26).
+; Locked source → [Ep_compile] → backend. Also keeps the C00
+; [compile_smoke] fixture and CPS-level residual/cost helpers.
+; Lane 88 r26 (ADDENDUM 12(3)(7) dedicated deletion lane): the retired
+; host-IR surface (Menhir chain, Ast/Lower, Pretty, host eval/codec,
+; Bound_coll, Assign, Script_record, Datum_bound, Family_fc_residual)
+; moved to the test-only pascard_legacy_regression library (or was
+; deleted as dead); nothing installed parses or lowers an older-surface
+; program.
 
 (library
  (name cabol_pascard)
@@ -12,18 +14,8 @@
  (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith unix yojson)
  (modules
   pascard
-  ast
   surface_ast
   pascore
-  nongoal
-  assign
-  lower
-  lexer
-  parser
-  parse_type_meta
-  parse_diag
-  subrange_typing
-  parse_checked
   ep_syntax
   ep_routine
   ep_lex
@@ -38,19 +30,12 @@
   ep_schema
   ep_types
   product_compile
-  pretty
-  host_eval
-  host_codec
-  bound_coll
   residual_sc
-  datum_bound
   output_datum
   value_predicates
   validity_upper
   reward_cred
   gov_boundary
-  script_record
-  family_fc_residual
   measurement_tools
   flagship_envelope
   flagship_process
@@ -58,11 +43,6 @@
  (private_modules
   flagship_process
   measurement_tools
-  nongoal
-  parse_type_meta
-  parse_diag
-  subrange_typing
-  parse_checked
   ep_syntax
   ep_routine
   ep_lex
@@ -82,22 +62,8 @@
   validity_upper
   output_datum
   reward_cred
-  gov_boundary
-  lexer
-  parser)
- ; Seal the script-record core into the product facade (backend
- ; pluc_process pattern); the core must not appear as an installable
- ; compilation unit under pascard/.private. Lane 88 r22: the
- ; teaching/datum core embeds retired with the v2 teaching facade; the
- ; loose core files stay on disk for the sealed rb01 private-profile
- ; regression only.
- (preprocessor_deps script_record.ml)
- (preprocess
-  (per_module
-   ((action
-     (bash
-      "case '%{input-file}' in *.ml) printf '%s\\n' '[@@@warning \"-32-37\"]'; printf '%s\\n' 'module Script_record_core = struct'; cat '%{dep:script_record.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' '[@@@warning \"+32+37\"]'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
-    product_compile))))
+  gov_boundary)
+)
 ;; EP-PASCARD fix-up P-3: the embedded unit text is generated from
 ;; src/pascard/lib/*.pasunit (the files stay the single source).
 (rule

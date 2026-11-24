@@ -4486,10 +4486,15 @@ older-route product cluster: `src/pascard` loses `canonical_v2.{ml,mli}`,
 (in-tree references are comments). Flagship-envelope Fc01/Fc03 canonical
 measurement replaced by `Error "native artifact retired"`; dead
 `residual_route` removed (`.ml` + `.mli`). Kept and verified live:
-`script_record` (Lower.Script_record plans reachable from locked
-`product_compile`), the Menhir chain, `nongoal`,
-`surface_ast`/`pascore`, product entry points, `v2_teaching_core` +
-`datum_bound_core` as loose sealed-regression files.
+`surface_ast`/`pascore` (locked route reaches them through
+`validity_upper`, called from `ep_lower`), product entry points,
+`v2_teaching_core` + `datum_bound_core` as loose sealed-regression files.
+Lane 88 r26 removed the retired host-IR surface from the installed library
+itself (Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll,
+Assign, Script_record, Datum_bound — the "Lower.Script_record plans
+reachable from locked `product_compile`" claim was false: only the retired
+dispatch reached them); the retired units live on in the test-only
+`pascard_legacy_regression` library, which is not installed.
 `surface_bridge`/`surface_resolve` vendored byte-identical into
 `test/pascard/legacy_regression` (sealed FC05 snapshot only; the product
 no longer ships them). Evidence: 430-cell BASE-vs-HEAD sweep — 336

@@ -1440,15 +1440,15 @@ let test_b2_script_record_v1_check_compile_be_e011 _ =
         "" ]
   in
   let purpose = Cabol_kernel.Script_context.Spending in
-  let target = Cabol_pascard.Ast.Cardano_uplc_v1 in
+  let target = Pascard_legacy_regression.Ast.Cardano_uplc_v1 in
   let redeemer =
-    Cabol_pascard.Ast.Redeemer_bound
-      { name = "Claimant"; element = Cabol_pascard.Ast.Redelem_bytes }
+    Pascard_legacy_regression.Ast.Redeemer_bound
+      { name = "Claimant"; element = Pascard_legacy_regression.Ast.Redelem_bytes }
   in
-  let signer = Cabol_pascard.Lower.Op_redeemer in
-  let validity = Cabol_pascard.Lower.Op_none in
+  let signer = Pascard_legacy_regression.Lower.Op_redeemer in
+  let validity = Pascard_legacy_regression.Lower.Op_none in
   let check_diags =
-    Cabol_pascard.Script_record.check_with_source_located ~purpose ~target
+    Pascard_legacy_regression.Script_record.check_with_source_located ~purpose ~target
       ~redeemer ~gated:false ~signer ~validity ~filename ~output_file:"out.uplc"
       ~source
       ~plutus_primary:
@@ -1462,7 +1462,7 @@ let test_b2_script_record_v1_check_compile_be_e011 _ =
       ()
   in
   let compile_out =
-    Cabol_pascard.Script_record.compile_with_source_located ~purpose ~target
+    Pascard_legacy_regression.Script_record.compile_with_source_located ~purpose ~target
       ~redeemer ~gated:false ~signer ~validity ~filename ~output_file:"out.uplc"
       ~source
       ~plutus_primary:

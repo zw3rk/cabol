@@ -17,12 +17,15 @@
 open OUnit2
 
 module P = Cabol_pascard.Pascard
+module HA = Pascard_legacy_regression.Ast
+module HE = Pascard_legacy_regression.Host_eval
+module HP = Pascard_legacy_regression.Host_ir_compile
 
-let program_with_condition (cond : P.Ast.expr) : P.Ast.program =
+let program_with_condition (cond : HA.expr) : HA.program =
   {
-    P.Ast.name = "L28NotProbe";
+    HA.name = "L28NotProbe";
     params = [ "ctx" ];
-    body = P.Ast.If (cond, P.Ast.Accept, P.Ast.Reject "not-fold");
+    body = HA.If (cond, HA.Accept, HA.Reject "not-fold");
     purpose = Some Cabol_kernel.Script_context.Spending;
     spending_view = None;
     script_argument = None;
@@ -33,32 +36,32 @@ let program_with_condition (cond : P.Ast.expr) : P.Ast.program =
     functions = [];
   }
 
-let host_accepts (cond : P.Ast.expr) : bool =
-  match P.Host_eval.eval_program (program_with_condition cond) with
-  | Ok P.Host_eval.Accept -> true
-  | Ok (P.Host_eval.Reject _) -> false
+let host_accepts (cond : HA.expr) : bool =
+  match HE.eval_program (program_with_condition cond) with
+  | Ok HE.Accept -> true
+  | Ok (HE.Reject _) -> false
   | Error msg -> failwith ("host eval error: " ^ msg)
 
 let test_l28_pos_not_semantics_end_to_end _ =
   (* Bool operands. *)
-  assert_bool "not false accepts" (host_accepts (P.Ast.Not (P.Ast.Bool false)));
-  assert_bool "not true rejects" (not (host_accepts (P.Ast.Not (P.Ast.Bool true))));
+  assert_bool "not false accepts" (host_accepts (HA.Not (HA.Bool false)));
+  assert_bool "not true rejects" (not (host_accepts (HA.Not (HA.Bool true))));
   (* Int operands: logical truthiness negation (n = 0). *)
-  assert_bool "not 0 accepts (0 is falsy)" (host_accepts (P.Ast.Not (P.Ast.Int 0)));
+  assert_bool "not 0 accepts (0 is falsy)" (host_accepts (HA.Not (HA.Int 0)));
   assert_bool "not 5 rejects (5 is truthy)"
-    (not (host_accepts (P.Ast.Not (P.Ast.Int 5))))
+    (not (host_accepts (HA.Not (HA.Int 5))))
 
 let test_reg_L28_int_not_is_chain_truthiness _ =
   (* The aligned result, pinned exactly (host fold = chain fold = n = 0). *)
-  assert_bool "reg: not (Int 0) = true" (host_accepts (P.Ast.Not (P.Ast.Int 0)));
+  assert_bool "reg: not (Int 0) = true" (host_accepts (HA.Not (HA.Int 0)));
   assert_bool "reg: not (Int 5) = false"
-    (not (host_accepts (P.Ast.Not (P.Ast.Int 5))));
+    (not (host_accepts (HA.Not (HA.Int 5))));
   assert_bool "reg: not (Int -1) = false"
-    (not (host_accepts (P.Ast.Not (P.Ast.Int (-1)))));
+    (not (host_accepts (HA.Not (HA.Int (-1)))));
   (* The chain route compiles the same programs (alignment keeps the whole
      pipeline green — no divergence between host verdict and compiled
      residual admissibility). *)
-  let out = P.compile_program (program_with_condition (P.Ast.Not (P.Ast.Int 0))) in
+  let out = HP.compile_program (program_with_condition (HA.Not (HA.Int 0))) in
   assert_bool "chain route compiles the not-Int program"
     (match out.Cabol_backend.Compile.artifacts with
     | Some _ -> true

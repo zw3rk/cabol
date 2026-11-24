@@ -2,13 +2,16 @@
 
    The private [Product_compile] monolith mixed the product route with a
    ~1,500-line teaching-fixture library, all of it re-exported through the
-   public [Pascard] CMI. The fixture builders now live in the non-installed
+   public [Pascard] CMI. The fixture builders live in the non-installed
    test-support library [pascard_fixture_support] (module
-   [Pascard_fixtures]); the public CMI shrank accordingly.
+   [Pascard_fixtures]); the host-IR compile entries they call moved in
+   lane 88 r26 to the non-installed [pascard_legacy_regression] library
+   (module [Host_ir_compile]) when the retired host-IR surface left the
+   installed cabol.pascard library. The public CMI shrank accordingly.
 
    Tests (test law +/−/R):
    + m27_pos_fixtures_still_exercised — the moved fixtures still work end
-     to end through the public product entry points.
+     to end through the test-only host-IR entries.
    − m27_neg_removed_names_refuse — a client that references a removed
      fixture name against the {e installed} cabol.pascard fails to compile
      (the refusal is the compile failure); the mli census pins the removed
@@ -17,11 +20,13 @@
      product surface; the route owner no longer defines the fixtures) plus
      the carve-out pins: the fixture names still consumed by the
      controller-owned family suite ([c01_from_sc_fixture],
-     [eval_with_sc_fixture]) remain public and working. *)
+     [eval_with_sc_fixture]) still work end to end through the test-only
+     [Host_ir_compile] entries (family suite links the test library). *)
 
 open OUnit2
 
 module P = Cabol_pascard.Pascard
+module HP = Pascard_legacy_regression.Host_ir_compile
 
 let removed_names =
   [ "always_accept_ast"; "always_reject_ast"; "if_true_accept_ast";
@@ -40,18 +45,23 @@ let removed_names =
     "eval_residual_project_output_lovelace"; "eval_c06_residual_sc_data";
     "eval_residual_project_constr_field"; "eval_residual_project_claim_amount";
     "eval_residual_claim_refund_multipath";
-    "eval_residual_nulllist_termination" ]
-
-let kept_names =
-  [ "compile_source"; "check_source"; "check_file"; "compile_file";
+    "eval_residual_nulllist_termination";
+    (* Lane 88 r26: retired host-IR entries, gone from the public mli. *)
     "compile_program"; "compile_program_with_source";
     "compile_program_with_source_located"; "with_sc_fixture";
     "fixture_residual_warning_code"; "has_fixture_residual_warning";
     "project_sc_data_int_bindings"; "c01_from_sc_fixture";
-    "eval_with_sc_fixture"; "residual_project_three_axes_cps";
+    "eval_with_sc_fixture"; "compile_surface_recursive_sum";
+    "eval_surface_recursive_sum" ]
+
+(* Lane 88 r26: the host-IR compile/fixture entries left the public
+   interface with the retired surface (they live on in the test-only
+   [Host_ir_compile]); the mli keeps the locked product surface. *)
+let kept_names =
+  [ "compile_source"; "check_source"; "check_file"; "compile_file";
+    "residual_project_three_axes_cps";
     "compile_residual_project_three_axes"; "eval_residual_project_three_axes";
-    "eval_c01_residual_sc_data"; "compile_surface_recursive_sum";
-    "eval_surface_recursive_sum"; "pluc_costs"; "cost_report_json";
+    "eval_c01_residual_sc_data"; "pluc_costs"; "cost_report_json";
     "blueprint_stub_json"; "blueprint_json" ]
 
 let mli_text =
@@ -162,7 +172,7 @@ let ocamlfind_compile ~src ~out_exe =
 
 let test_m27_pos_fixtures_still_exercised _ =
   let prog = Pascard_fixtures.always_accept_ast () in
-  let out = P.compile_program prog in
+  let out = HP.compile_program prog in
   (match out.Cabol_backend.Compile.artifacts with
   | None -> assert_failure "fixture compile lost artifacts"
   | Some _ ->
@@ -239,9 +249,9 @@ let test_reg_M27_public_surface _ =
       "eval_residual_nulllist_termination";
       "compile_residual_project_output_lovelace" ];
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let prog = P.c01_from_sc_fixture fx in
-  let out, _ev = P.eval_with_sc_fixture fx prog in
-  assert_bool "kept public fixture still compiles"
+  let prog = HP.c01_from_sc_fixture fx in
+  let out, _ev = HP.eval_with_sc_fixture fx prog in
+  assert_bool "test-only host-IR fixture still compiles"
     (match out.Cabol_backend.Compile.artifacts with
     | Some _ -> true
     | None -> false)

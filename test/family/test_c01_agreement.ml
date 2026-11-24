@@ -114,8 +114,8 @@ let test_cabol_reject_failure_observational _ =
 (** PasCard side: shared teaching fixtures via [eval_with_sc_fixture]. *)
 let test_pascard_accept_unit_observational _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let p = Cabol_pascard.Pascard.c01_from_sc_fixture fx in
-  let out, ev = Cabol_pascard.Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   (match out.artifacts with
   | None -> assert_failure "PasCard C01 accept compile failed"
   | Some _ -> ());
@@ -126,8 +126,8 @@ let test_pascard_accept_unit_observational _ =
 
 let test_pascard_deadline_reject_observational _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
-  let p = Cabol_pascard.Pascard.c01_from_sc_fixture fx in
-  let out, ev = Cabol_pascard.Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   (match out.artifacts with
   | None -> assert_failure "PasCard deadline reject compile failed"
   | Some _ -> ());
@@ -138,8 +138,8 @@ let test_pascard_deadline_reject_observational _ =
 
 let test_pascard_lovelace_reject_observational _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
-  let p = Cabol_pascard.Pascard.c01_from_sc_fixture fx in
-  let out, ev = Cabol_pascard.Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   (match out.artifacts with
   | None -> assert_failure "PasCard lovelace reject compile failed"
   | Some _ -> ());
@@ -156,8 +156,8 @@ let test_agreement_accept_both_unit _ =
   in
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let _, pascard =
-    Cabol_pascard.Pascard.eval_with_sc_fixture fx
-      (Cabol_pascard.Pascard.c01_from_sc_fixture fx)
+    Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx
+      (Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx)
   in
   assert_bool "CABOL accept unit" (Eval_reference.is_unit_success cabol);
   assert_bool "PasCard accept unit" (Eval_reference.is_unit_success pascard)
@@ -170,8 +170,8 @@ let test_agreement_deadline_reject_both_fail _ =
   in
   let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
   let _, pascard =
-    Cabol_pascard.Pascard.eval_with_sc_fixture fx
-      (Cabol_pascard.Pascard.c01_from_sc_fixture fx)
+    Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx
+      (Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx)
   in
   assert_bool "CABOL deadline reject Failure"
     (Eval_reference.is_failure cabol);

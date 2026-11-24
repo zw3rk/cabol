@@ -78,3 +78,27 @@ val check_with_source_located :
   plutus_primary:Cabol_backend.Diagnostic.loc ->
   unit ->
   Cabol_backend.Diagnostic.t list
+
+(** Default [plutus] primary span (line 1) when no parsed primary is
+    available. Lane 88 r26: kept for the retired host-IR compile path
+    (was embedded as [Script_record_core] in the product facade). *)
+val default_plutus_primary :
+  filename:string -> Cabol_backend.Diagnostic.loc
+
+(** [compile_with_source_located] with an explicit backend config: the
+    retired [compile_cardano_plan] dispatch calls this (lane 88 r26). *)
+val compile_with_source_config :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?config:Cabol_backend.Backend_config.t ->
+  purpose:Cabol_kernel.Script_context.purpose ->
+  target:Ast.target_version ->
+  redeemer:Ast.script_redeemer ->
+  gated:bool ->
+  signer:Lower.bound_operand ->
+  validity:Lower.bound_operand ->
+  filename:string ->
+  output_file:string ->
+  source:string ->
+  plutus_primary:Cabol_backend.Diagnostic.loc ->
+  unit ->
+  Cabol_backend.Compile.compile_outcome

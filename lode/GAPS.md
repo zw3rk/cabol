@@ -22,11 +22,16 @@ PASC-E2330, CU-022/024/141/142 PASC-P5-E022, Wirth PASC-P5-E010/E012 —
 plus 2 CU-201 same-code EP-E015 cells, 94 refuse→refuse total). 5
 rewritten CU units (019/022/024/141/142) value-proven 47/47 `pluc` cells
 (`corpus5-cells.log`). 94/94 OUnit suites green post-deletion
-(`suite-postdel-force.log`). Kept: `script_record` (reachable from
-locked `product_compile`), the Menhir chain, `nongoal`,
-`surface_ast`/`pascore`, product entry points; `surface_bridge` /
-`surface_resolve` vendored byte-identical into
-`test/pascard/legacy_regression` (sealed FC05 snapshot only).
+(`suite-postdel-force.log`). Kept: `surface_ast`/`pascore` (locked route reaches them through
+`validity_upper`, called from `ep_lower`), product entry points;
+`surface_bridge` / `surface_resolve` vendored byte-identical into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only). Lane 88
+r26 removed the retired host-IR surface from the installed library
+itself (Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll,
+Assign, Script_record, Datum_bound — the "reachable from locked
+`product_compile`" claim was false: only the retired dispatch reached
+them); the retired units live on in the test-only
+`pascard_legacy_regression` library, which is not installed.
 
 Rulings referenced (not duplicated): the ADDENDUM 12(5)(6)
 fee-cap/twin-parity no-longer-gates ruling stands as recorded in the r8

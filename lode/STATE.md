@@ -207,11 +207,16 @@ refuses on the product route with ONE located `[PASC-SURFACE-RETIRED]`
 diagnostic, exit 1, no artifact (14-cell injected-fault matrix
 `T/l88-pascard/r22/faults.md`: every older fault refuses 1:1; locked
 faults fail located `PASC-EP-E001`; N1/N2 boundary dispositions
-recorded). Kept: `script_record` (reachable from locked
-`product_compile`), the Menhir chain, `nongoal`,
-`surface_ast`/`pascore`, product entry points; `surface_bridge` /
-`surface_resolve` survive byte-identical vendored into
-`test/pascard/legacy_regression` (sealed FC05 snapshot only).
+recorded). Kept: `surface_ast`/`pascore` (locked route reaches them
+through `validity_upper`, called from `ep_lower`), product entry points;
+`surface_bridge` / `surface_resolve` survive byte-identical vendored into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only). Lane 88 r26
+removed the retired host-IR surface from the installed library itself
+(Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll, Assign,
+Script_record, Datum_bound — the "reachable from locked
+`product_compile`" claim was false: only the retired dispatch reached
+them); the retired units live on in the test-only
+`pascard_legacy_regression` library, which is not installed.
 Flagship-envelope Fc01/Fc03 canonical measurement is now
 `Error "native artifact retired"`; dead `residual_route` removed.
 DONE-state numbers: 430-sweep BASE-vs-HEAD (`matrix-base.tsv` /

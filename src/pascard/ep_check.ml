@@ -804,8 +804,10 @@ let decode_asset_bytes ~label (value : string) : (string, string) result =
    located PASC-EP-E015 refusal (wording modelled on Karda's
    KARD-E2823), never raw bytes, so a dead check can no longer
    compile. The older route's [normalize_source_txid] raw passthrough
-   was deleted in the r22 dedicated deletion lane: no surface spelling
-   reaches it (non-locked sources refuse PASC-SURFACE-RETIRED). *)
+   moved to the test-only `pascard_legacy_regression` library in the r26
+   dedicated deletion lane: no installed surface spelling reaches it
+   (non-locked sources refuse PASC-SURFACE-RETIRED, and the installed
+   library cannot parse or lower an older-surface program). *)
 let decode_authority_txid (value : string) : (string, string) result =
   (* Lane 88 r23 (N4): [value] is the literal after '' unescaping, so the
      count below is post-unescape — the message says so. *)
@@ -953,7 +955,8 @@ let check_asset_operand scope name ~label a =
 
 (* Lane 88 r10 (twin 4): the mint bound is a finite non-negative
    integer literal or const (the older route's finite non-negative
-   bound law; datum/arithmetic bounds stay a twin gap). *)
+   bound law); bare datum paths refuse, while call-form arithmetic
+   bounds lower via Quantity_arith (twin 15b). *)
 let check_asset_bound scope name a symbol token =
   match eval_int_expr scope name a with
   | Error _ as e -> e

@@ -5,7 +5,8 @@
  (name pascard_fixture_support)
  (wrapped false)
  (modules pascard_fixtures)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.cps cabol.uplc
+ (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
+   cabol.cps cabol.uplc
    zarith))
 
 ; PasCard package smoke (Wave 4 Gate 3): compile_from_cps under No_fields.
@@ -30,8 +31,8 @@
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
-  ../../src/pascard/parser.mly
-  ../../src/pascard/parser.conflicts
+  legacy_regression/parser.mly
+  legacy_regression/parser.conflicts
   (glob_files fixtures/*.pascard)
   (glob_files ../../examples/pascard/*.pascard)
   (glob_files
@@ -534,7 +535,19 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; Approved PC-03 Lower.Op_datum_record / datum_record_shape CMI + source-client.
+; Approved PC-03 bound-operand shape + installed-API absence pins.
+; The retired Lower surface left the installed library in lane 88 r26:
+; the bound-operand client links the test-only legacy library in-tree,
+; and the installed-API suite pins Lower's absence plus the re-pinned
+; Pascard digest.
+(test
+ (name pc03_bound_operand_client)
+ (modules pc03_bound_operand_client)
+ (libraries pascard_legacy_regression cabol.backend)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 (test
  (name test_pc03_installed_api)
  (modules test_pc03_installed_api)
@@ -609,7 +622,7 @@
  (action
   (with-stdout-to %{target}
    (progn
-    (echo "open Cabol_pascard\nmodule Datum_bound_core = struct\n")
+    (echo "open Cabol_pascard\nmodule Lexer = Pascard_legacy_regression.Lexer\nmodule Parser = Pascard_legacy_regression.Parser\nmodule Datum_bound_core = struct\n")
     (cat ../../src/pascard/datum_bound_core.ml)
     (echo "\nend\nmodule Teaching = struct\n")
     (cat ../../src/pascard/v2_teaching_core.ml)
@@ -629,7 +642,10 @@
     (echo " *)\n# 1 \"%{input-file}\"\n")
     (cat %{input-file}))))
  ; cabol.common: the sealed cores now call Cabol_common.Hex.decode (M26).
- (libraries cabol.pascard cabol.backend cabol.cps cabol.common cabol.kernel
+ ; pascard_legacy_regression (lane 88 r26): v2_teaching_core calls
+ ; Lexer.v2_token; the lexer moved to the test-only library.
+ (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.cps
+   cabol.common cabol.kernel
    ounit2))
 
 (test
@@ -725,7 +741,8 @@
 (test
  (name test_l28_host_not)
  (modules test_l28_host_not)
- (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc ounit2)
+ (libraries cabol.pascard pascard_legacy_regression cabol.backend cabol.kernel
+   cabol.uplc ounit2)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential (run %{test}))))
@@ -737,10 +754,10 @@
  (modules test_l31_legacy_fence)
  (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
    cabol.backend cabol.kernel cabol.uplc ounit2)
- (deps ../../src/pascard/parser.mly (glob_files fixtures/*.pascard))
+ (deps legacy_regression/parser.mly (glob_files fixtures/*.pascard))
  (package cabol)
  (action
-  (setenv PASCARD_L31_PARSER_MLY %{dep:../../src/pascard/parser.mly}
+  (setenv PASCARD_L31_PARSER_MLY %{dep:legacy_regression/parser.mly}
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 

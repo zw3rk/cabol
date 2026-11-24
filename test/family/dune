@@ -9,6 +9,7 @@
   cabol.backend
   cabol.kernel
   cabol.pascard
+  pascard_legacy_regression
   cabol.adabasic
   ounit2)
  ; The CABOL fixtures are read from the tree at run time. Without this dep

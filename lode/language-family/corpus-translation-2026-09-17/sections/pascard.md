@@ -1295,7 +1295,9 @@ literal that carries an escaped quote (`''`) counts post-unescaping:
 62 hex digits plus `''` reads as 63 characters.
 
 **DON'T** — pad or fabricate the TxId to satisfy the decode, and never
-read a short literal as raw bytes: the pre-r21 raw passthrough is gone.
+read a short literal as raw bytes: the pre-r21 raw passthrough is gone from
+the installed library (lane 88 r26 moved the retired dispatch, txid handling
+included, to the test-only pascard_legacy_regression library).
 
 Real compiler output (exit 1, no artifact):
 

@@ -16,7 +16,7 @@ Minimal **locked-surface** fixtures for the PasCard frontend
 | Piece | State |
 |-------|--------|
 | Locked `ep_*` surface (`uses PlutusV3`, `plutus v3`, `params ctx`, checked `as` casts) | **Live** — the ONLY product route on `pascard compile\|check\|parse` (lane 88 r22) |
-| Older-route cluster (canonical v2, `surface_bridge`, `surface_resolve`, `recovery_vault`, `v2_teaching`, Menhir script-record/narrowing) | **Deleted** (lane 88 r22, commit `608edcfb2`) — every older source refuses with one located `[PASC-SURFACE-RETIRED]`, exit 1, no artifact; see below |
+| Older-route cluster (canonical v2, `surface_bridge`, `surface_resolve`, `recovery_vault`, `v2_teaching`, Menhir script-record/narrowing) | **Deleted** (lane 88 r22, commit `608edcfb2`) — every older source refuses with one located `[PASC-SURFACE-RETIRED]`, exit 1, no artifact; see below. Lane 88 r26 additionally removed the retired host-IR units (Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll, Assign, Script_record, Datum_bound) from the installed `cabol.pascard` library itself; they live on in the test-only `pascard_legacy_regression` library (not installed) |
 | Legacy line DSL | **Retired** — refuses with `[PASC-SURFACE-RETIRED]`; archived under `legacy/` (non-build, 41 files, excluded from the sweep per scope) |
 | Family ports (FC00/FC01/FC03/FC05-cancel/FC07) + shared examples | **Live** — locked ports below |
 
@@ -163,7 +163,11 @@ not the locked surface — canonical v2, Menhir script-record/narrowing,
 teaching, legacy line DSL — refuses on the product route with ONE
 located diagnostic, exit 1, and no artifact (14-cell injected-fault
 matrix, `T/l88-pascard/r22/faults.md`: every older fault refuses 1:1;
-locked faults fail located `PASC-EP-E001`):
+locked faults fail located `PASC-EP-E001`). Lane 88 r26 additionally
+removed the retired host-IR units from the installed library itself
+(Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll, Assign,
+Script_record, Datum_bound — test-only `pascard_legacy_regression`
+library now, not installed):
 
 ```
 /tmp/old.pascard:1:1: error: [PASC-SURFACE-RETIRED] older PasCard surface is not supported; write the locked surface instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry casts - see examples/pascard/README.md for the supported shape

@@ -26,6 +26,8 @@ open OUnit2
 module Diag = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module P = Cabol_pascard.Pascard
+module HA = Pascard_legacy_regression.Ast
+module HP = Pascard_legacy_regression.Host_ir_compile
 
 let retire_code = "PASC-SURFACE-RETIRED"
 
@@ -75,14 +77,14 @@ let parser_mly =
 
 let test_l31_pos_fenced_uses_still_work _ =
   (* Host-AST teaching fixtures (the fence interior) still compile. *)
-  let out = P.compile_program (Pascard_fixtures.lovelace_leq_ok ()) in
+  let out = HP.compile_program (Pascard_fixtures.lovelace_leq_ok ()) in
   assert_bool "lovelace_leq_ok teaching fixture still compiles"
     (match out.Compile.artifacts with Some _ -> true | None -> false);
   (* The sealed legacy parser still parses the fenced fixture. *)
   match Pascard_legacy_regression.Parse.of_file (fixture_path "require_chain.pascard") with
   | Error msg -> assert_failure ("fenced fixture legacy parse: " ^ msg)
   | Ok p -> assert_equal ~msg:"fenced fixture name" ~printer:(fun s -> s)
-              "RequireChain" p.P.Ast.name
+              "RequireChain" p.HA.name
 
 let test_l31_neg_product_route_refuses_loudly _ =
   let outcome = P.compile_source legacy_lovelace_source in

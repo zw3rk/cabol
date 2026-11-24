@@ -1,7 +1,7 @@
 (** PasCard smoke + host-AST tests (Wave 4 Gate 3).
 
     Asserts the product-track package can produce UPLC artifacts via
-    [Pascard.compile_smoke] / [Pascard.compile_program] with no
+    [Pascard.compile_smoke] / [Pascard_legacy_regression.Host_ir_compile.compile_program] with no
     Error-severity diagnostics (except intentional lower failures).
 
     pluc-dependent cost/blueprint evidence is availability-guarded: without
@@ -84,7 +84,7 @@ let assert_unreachable_lower_error ~label (out : Compile.compile_outcome) =
   assert_bool (label ^ ": clear PC-LOWER unreachable diagnostic")
     has_expected_diagnostic
 
-let program_with_body body : Pascard.Ast.program =
+let program_with_body body : Pascard_legacy_regression.Ast.program =
   {
     name = "Unreachable";
     params = [ "ctx" ];
@@ -102,16 +102,16 @@ let program_with_body body : Pascard.Ast.program =
 let test_compile_program_rejects_accept_then_reject _ =
   assert_unreachable_lower_error
     ~label:"compile_program Accept then Reject"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.Seq (Pascard.Ast.Accept, Pascard.Ast.Reject "later"))))
+          (Pascard_legacy_regression.Ast.Seq (Pascard_legacy_regression.Ast.Accept, Pascard_legacy_regression.Ast.Reject "later"))))
 
 let test_compile_program_rejects_reject_then_accept _ =
   assert_unreachable_lower_error
     ~label:"compile_program Reject then Accept"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.Seq (Pascard.Ast.Reject "first", Pascard.Ast.Accept))))
+          (Pascard_legacy_regression.Ast.Seq (Pascard_legacy_regression.Ast.Reject "first", Pascard_legacy_regression.Ast.Accept))))
 
 let test_compile_source_rejects_line_terminal_continuation _ =
   assert_unreachable_lower_error ~label:"line-oriented terminal continuation"
@@ -124,29 +124,29 @@ let test_compile_source_rejects_wirth_terminal_continuation _ =
 
 let test_terminal_validation_positive_require_and_final_accept _ =
   assert_artifacts_ok ~label:"Require then final Accept"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.Seq
-             ( Pascard.Ast.Require (Pascard.Ast.Bool true, "required"),
-               Pascard.Ast.Accept ))));
+          (Pascard_legacy_regression.Ast.Seq
+             ( Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool true, "required"),
+               Pascard_legacy_regression.Ast.Accept ))));
   assert_artifacts_ok ~label:"line-oriented Require then final Accept"
     (compile_v1_source "program U\nrequire-true\naccept\n")
 
 let test_terminal_validation_positive_terminal_branches _ =
   assert_artifacts_ok ~label:"terminal If branches"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.If
-             (Pascard.Ast.Bool true, Pascard.Ast.Accept,
-              Pascard.Ast.Reject "no"))))
+          (Pascard_legacy_regression.Ast.If
+             (Pascard_legacy_regression.Ast.Bool true, Pascard_legacy_regression.Ast.Accept,
+              Pascard_legacy_regression.Ast.Reject "no"))))
 
 let case_with_arm_and_default arm_body default_body =
-  Pascard.Ast.Case
+  Pascard_legacy_regression.Ast.Case
     {
-      scrut = Pascard.Ast.Var "ctx";
+      scrut = Pascard_legacy_regression.Ast.Var "ctx";
       arms =
         [
-          ( Pascard.Ast.When_arm
+          ( Pascard_legacy_regression.Ast.When_arm
               { pat_tag = 0; pat_binds = []; pat_label = "Claim" },
             arm_body );
         ];
@@ -155,72 +155,72 @@ let case_with_arm_and_default arm_body default_body =
 
 let test_terminal_validation_positive_case_accept_continuation _ =
   assert_artifacts_ok ~label:"Case Accept arms then final Accept"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.Seq
-             ( case_with_arm_and_default Pascard.Ast.Accept
-                 (Pascard.Ast.Accept),
-               Pascard.Ast.Accept ))))
+          (Pascard_legacy_regression.Ast.Seq
+             ( case_with_arm_and_default Pascard_legacy_regression.Ast.Accept
+                 (Pascard_legacy_regression.Ast.Accept),
+               Pascard_legacy_regression.Ast.Accept ))))
 
 let test_terminal_validation_positive_case_require_continuation _ =
   assert_artifacts_ok ~label:"Case Require arms then final Accept"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.Seq
+          (Pascard_legacy_regression.Ast.Seq
              ( case_with_arm_and_default
-                 (Pascard.Ast.Require (Pascard.Ast.Bool true, "arm"))
-                 (Pascard.Ast.Require (Pascard.Ast.Bool true, "default")),
-               Pascard.Ast.Accept ))))
+                 (Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool true, "arm"))
+                 (Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool true, "default")),
+               Pascard_legacy_regression.Ast.Accept ))))
 
 let direct_scalar_case_with_body arm_body default_body =
-  Pascard.Ast.Case
+  Pascard_legacy_regression.Ast.Case
     {
-      scrut = Pascard.Ast.Var "x";
+      scrut = Pascard_legacy_regression.Ast.Var "x";
       arms =
-        [ (Pascard.Ast.Int 0, arm_body); (Pascard.Ast.Int 1, arm_body) ];
+        [ (Pascard_legacy_regression.Ast.Int 0, arm_body); (Pascard_legacy_regression.Ast.Int 1, arm_body) ];
       default = default_body;
     }
 
 let test_terminal_validation_positive_direct_scalar_case_require_continuation _ =
   let program =
     {
-      (program_with_body Pascard.Ast.Accept) with
+      (program_with_body Pascard_legacy_regression.Ast.Accept) with
       params = [ "x" ];
       body =
-        Pascard.Ast.Seq
+        Pascard_legacy_regression.Ast.Seq
           ( direct_scalar_case_with_body
-              (Pascard.Ast.Require (Pascard.Ast.Bool true, "arm"))
-              (Pascard.Ast.Require (Pascard.Ast.Bool true, "default")),
-            Pascard.Ast.Accept );
+              (Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool true, "arm"))
+              (Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool true, "default")),
+            Pascard_legacy_regression.Ast.Accept );
     }
   in
   assert_artifacts_ok ~label:"direct scalar Case Require continuation"
-    (Pascard.compile_program program)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program program)
 
 let test_terminal_validation_reject_only_direct_scalar_case_is_unreachable _ =
   let program =
     {
-      (program_with_body Pascard.Ast.Accept) with
+      (program_with_body Pascard_legacy_regression.Ast.Accept) with
       params = [ "x" ];
       body =
-        Pascard.Ast.Seq
+        Pascard_legacy_regression.Ast.Seq
           ( direct_scalar_case_with_body
-              (Pascard.Ast.Reject "arm")
-              (Pascard.Ast.Reject "default"),
-            Pascard.Ast.Accept );
+              (Pascard_legacy_regression.Ast.Reject "arm")
+              (Pascard_legacy_regression.Ast.Reject "default"),
+            Pascard_legacy_regression.Ast.Accept );
     }
   in
   assert_unreachable_lower_error ~label:"Reject-only direct scalar Case"
-    (Pascard.compile_program program)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program program)
 
 let test_terminal_validation_reject_only_case_is_unreachable _ =
   assert_unreachable_lower_error ~label:"Reject-only Case continuation"
-    (Pascard.compile_program
+    (Pascard_legacy_regression.Host_ir_compile.compile_program
        (program_with_body
-          (Pascard.Ast.Seq
-             ( case_with_arm_and_default (Pascard.Ast.Reject "arm")
-                 (Pascard.Ast.Reject "default"),
-               Pascard.Ast.Accept ))))
+          (Pascard_legacy_regression.Ast.Seq
+             ( case_with_arm_and_default (Pascard_legacy_regression.Ast.Reject "arm")
+                 (Pascard_legacy_regression.Ast.Reject "default"),
+               Pascard_legacy_regression.Ast.Accept ))))
 
 let test_compile_smoke_artifacts _ =
   let out = Pascard.compile_smoke () in
@@ -232,13 +232,13 @@ let test_smoke_program_is_named _ =
   assert_equal ~msg:"smoke param" [ "ctx" ] prog.params
 
 let test_always_accept_ast _ =
-  let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"always_accept_ast" out
 
 let test_always_reject_ast _ =
   (* Reject → TError; compile_from_cps still produces UPLC with an error
      term (runtime failure), not a compile Error diagnostic. *)
-  let out = Pascard.compile_program (Pascard_fixtures.always_reject_ast ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.always_reject_ast ()) in
   assert_artifacts_ok ~label:"always_reject_ast" out;
   match out.artifacts with
   | None -> assert_failure "always_reject_ast: unreachable None after ok assert"
@@ -248,13 +248,13 @@ let test_always_reject_ast _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_if_true_accept_ast _ =
-  let out = Pascard.compile_program (Pascard_fixtures.if_true_accept_ast ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.if_true_accept_ast ()) in
   assert_artifacts_ok ~label:"if_true_accept_ast" out
 
 let test_compile_program_determinism _ =
   let prog = Pascard_fixtures.always_accept_ast () in
-  let a = Pascard.compile_program prog in
-  let b = Pascard.compile_program prog in
+  let a = Pascard_legacy_regression.Host_ir_compile.compile_program prog in
+  let b = Pascard_legacy_regression.Host_ir_compile.compile_program prog in
   assert_artifacts_ok ~label:"determinism A" a;
   assert_artifacts_ok ~label:"determinism B" b;
   match (a.artifacts, b.artifacts) with
@@ -271,7 +271,7 @@ let test_raw_cps_shape_comparison_preserves_operations _ =
   let loc = Cabol_common.Ast.dummy_loc in
   assert_shape expected;
   assert_shape (TLocated (loc, expected));
-  (match Pascard.Lower.to_cps (Pascard_fixtures.require_true_then_accept ()) with
+  (match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.require_true_then_accept ()) with
   | Error message -> assert_failure message
   | Ok cps ->
       (match cps.body with
@@ -288,7 +288,7 @@ let test_raw_cps_shape_comparison_preserves_operations _ =
   assert_bool "a located wrong boolean must fail the same shape comparison" refused
 
 let test_lower_accept_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower accept: " ^ msg)
   | Ok cps ->
       assert_equal ~printer:(fun s -> s) "PasCard-accept" cps.name;
@@ -303,7 +303,7 @@ let test_lower_accept_shape _ =
 
 let test_lower_accept_without_ctx_param_stays_halt _ =
   match
-    Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ~params:[ "other" ] ())
+    Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.always_accept_ast ~params:[ "other" ] ())
   with
   | Error msg -> assert_failure ("lower accept no-ctx: " ^ msg)
   | Ok cps -> (
@@ -315,7 +315,7 @@ let test_lower_accept_without_ctx_param_stays_halt _ =
 
 let test_lower_reject_shape _ =
   match
-    Pascard.Lower.to_cps (Pascard_fixtures.always_reject_ast ~message:"nope" ())
+    Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.always_reject_ast ~message:"nope" ())
   with
   | Error msg -> assert_failure ("lower reject: " ^ msg)
   | Ok cps -> (
@@ -324,12 +324,12 @@ let test_lower_reject_shape _ =
       | _ -> assert_failure "lower reject: expected TError \"nope\"")
 
 let test_require_true_then_accept _ =
-  let out = Pascard.compile_program (Pascard_fixtures.require_true_then_accept ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.require_true_then_accept ()) in
   assert_artifacts_ok ~label:"require_true_then_accept" out
 
 let test_require_false_rejects _ =
   let out =
-    Pascard.compile_program
+    Pascard_legacy_regression.Host_ir_compile.compile_program
       (Pascard_fixtures.require_false_rejects ~message:"require-false" ())
   in
   assert_artifacts_ok ~label:"require_false_rejects" out;
@@ -340,12 +340,12 @@ let test_require_false_rejects _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_lovelace_leq_ok _ =
-  let out = Pascard.compile_program (Pascard_fixtures.lovelace_leq_ok ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.lovelace_leq_ok ()) in
   assert_artifacts_ok ~label:"lovelace_leq_ok" out
 
 let test_lovelace_leq_fail _ =
   let out =
-    Pascard.compile_program
+    Pascard_legacy_regression.Host_ir_compile.compile_program
       (Pascard_fixtures.lovelace_leq_fail ~message:"lovelace-insufficient" ())
   in
   assert_artifacts_ok ~label:"lovelace_leq_fail" out;
@@ -356,7 +356,7 @@ let test_lovelace_leq_fail _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_lower_require_true_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.require_true_then_accept ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.require_true_then_accept ()) with
   | Error msg -> assert_failure ("lower require true: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -371,7 +371,7 @@ let test_lower_require_true_shape _ =
 
 let test_lower_require_false_shape _ =
   match
-    Pascard.Lower.to_cps
+    Pascard_legacy_regression.Lower.to_cps
       (Pascard_fixtures.require_false_rejects ~message:"require-false" ())
   with
   | Error msg -> assert_failure ("lower require false: " ^ msg)
@@ -386,7 +386,7 @@ let test_lower_require_false_shape _ =
             "lower require false: expected TIf (false, THalt unit, TError)")
 
 let test_lower_lovelace_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.lovelace_leq_ok ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.lovelace_leq_ok ()) with
   | Error msg -> assert_failure ("lower lovelace ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -397,7 +397,7 @@ let test_lower_lovelace_ok_shape _ =
 
 let test_lower_lovelace_fail_shape _ =
   match
-    Pascard.Lower.to_cps
+    Pascard_legacy_regression.Lower.to_cps
       (Pascard_fixtures.lovelace_leq_fail ~message:"lovelace-insufficient" ())
   with
   | Error msg -> assert_failure ("lower lovelace fail: " ^ msg)
@@ -409,15 +409,15 @@ let test_lower_lovelace_fail_shape _ =
             "lower lovelace fail: expected host-folded TError message")
 
 let test_lower_seq_if_left_errors _ =
-  let prog : Pascard.Ast.program =
+  let prog : Pascard_legacy_regression.Ast.program =
     {
       name = "PasCard-bad-seq";
       params = [ "ctx" ];
       body =
-        Pascard.Ast.Seq
-          ( Pascard.Ast.If
-              (Pascard.Ast.Bool true, Pascard.Ast.Accept, Pascard.Ast.Accept),
-            Pascard.Ast.Accept );
+        Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.If
+              (Pascard_legacy_regression.Ast.Bool true, Pascard_legacy_regression.Ast.Accept, Pascard_legacy_regression.Ast.Accept),
+            Pascard_legacy_regression.Ast.Accept );
       purpose = None;
       spending_view = None;
       script_argument = None;
@@ -428,7 +428,7 @@ let test_lower_seq_if_left_errors _ =
     functions = [];
     }
   in
-  match Pascard.Lower.to_cps prog with
+  match Pascard_legacy_regression.Lower.to_cps prog with
   | Error msg ->
       assert_bool "seq If left error mentions Seq"
         (contains_substr msg "Seq left")
@@ -444,7 +444,7 @@ let purpose_printer = function
       "Some " ^ Cabol_kernel.Script_context.purpose_to_string p
 
 let test_make_input_default_purpose_spending _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower always_accept: " ^ msg)
   | Ok cps ->
       let input = Pascard.make_input cps in
@@ -455,7 +455,7 @@ let test_make_input_default_purpose_spending _ =
         input.field_strategy
 
 let test_make_input_purpose_override _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower always_accept: " ^ msg)
   | Ok cps ->
       let none_input = Pascard.make_input ~purpose:None cps in
@@ -481,9 +481,9 @@ let test_default_spending_view_stub _ =
 let test_with_default_spending_view_on_program _ =
   let prog = Pascard_fixtures.always_accept_ast () in
   assert_bool "parse/fixture default spending_view is None"
-    (Option.is_none (Pascard.program_spending_view prog));
-  let stamped = Pascard.with_default_spending_view prog in
-  (match Pascard.program_spending_view stamped with
+    (Option.is_none (Pascard_legacy_regression.Host_ir_compile.program_spending_view prog));
+  let stamped = Pascard_legacy_regression.Host_ir_compile.with_default_spending_view prog in
+  (match Pascard_legacy_regression.Host_ir_compile.program_spending_view stamped with
   | None -> assert_failure "with_default_spending_view: expected Some view"
   | Some view ->
       assert_bool "attached spending_view is_stub" view.is_stub;
@@ -492,34 +492,34 @@ let test_with_default_spending_view_on_program _ =
   (* Purpose stamp path unchanged: still default Spending. *)
   assert_equal ~printer:purpose_printer ~msg:"purpose still Spending"
     (Some Cabol_kernel.Script_context.Spending)
-    (Pascard.effective_purpose stamped);
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose stamped);
   (* Metadata only: compile still succeeds (view not in CPS). *)
   assert_artifacts_ok ~label:"compile with attached spending_view"
-    (Pascard.compile_program stamped)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program stamped)
 
 let test_compile_program_stamps_spending_via_make_input _ =
   (* compile_program uses make_input under the hood; assert the same
      default by reconstructing the input path used by the compile helper. *)
-  match Pascard.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.always_accept_ast ()) with
   | Error msg -> assert_failure ("lower: " ^ msg)
   | Ok cps ->
       let input = Pascard.make_input cps in
       assert_equal ~printer:purpose_printer
         (Some Cabol_kernel.Script_context.Spending) input.purpose;
       (* And the full compile still succeeds with that stamp path. *)
-      let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.always_accept_ast ()) in
       assert_artifacts_ok ~label:"compile with default Spending stamp" out
 
 let test_compile_program_purpose_override _ =
   (* Override must still compile; stamp is pass-through metadata today. *)
   let out =
-    Pascard.compile_program
+    Pascard_legacy_regression.Host_ir_compile.compile_program
       ~purpose:(Some Cabol_kernel.Script_context.Minting)
       (Pascard_fixtures.always_accept_ast ())
   in
   assert_artifacts_ok ~label:"compile ~purpose:Minting" out;
   let out_none =
-    Pascard.compile_program ~purpose:None (Pascard_fixtures.always_accept_ast ())
+    Pascard_legacy_regression.Host_ir_compile.compile_program ~purpose:None (Pascard_fixtures.always_accept_ast ())
   in
   assert_artifacts_ok ~label:"compile ~purpose:None" out_none
 
@@ -528,12 +528,12 @@ let test_compile_program_purpose_override _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_require_eq_ok _ =
-  let out = Pascard.compile_program (Pascard_fixtures.require_eq_ok ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.require_eq_ok ()) in
   assert_artifacts_ok ~label:"require_eq_ok" out
 
 let test_require_eq_fail _ =
   let out =
-    Pascard.compile_program (Pascard_fixtures.require_eq_fail ~message:"ne" ())
+    Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.require_eq_fail ~message:"ne" ())
   in
   assert_artifacts_ok ~label:"require_eq_fail" out;
   match out.artifacts with
@@ -543,11 +543,11 @@ let test_require_eq_fail _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_require_lt_ok _ =
-  let out = Pascard.compile_program (Pascard_fixtures.require_lt_ok ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.require_lt_ok ()) in
   assert_artifacts_ok ~label:"require_lt_ok" out
 
 let test_lower_require_eq_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.require_eq_ok ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.require_eq_ok ()) with
   | Error msg -> assert_failure ("lower require eq ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -562,7 +562,7 @@ let test_lower_require_eq_ok_shape _ =
 
 let test_lower_require_eq_fail_shape _ =
   match
-    Pascard.Lower.to_cps (Pascard_fixtures.require_eq_fail ~message:"ne" ())
+    Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.require_eq_fail ~message:"ne" ())
   with
   | Error msg -> assert_failure ("lower require eq fail: " ^ msg)
   | Ok cps -> (
@@ -575,7 +575,7 @@ let test_lower_require_eq_fail_shape _ =
             "lower require eq fail: expected TIf (false, THalt unit, TError ne)")
 
 let test_lower_require_lt_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.require_lt_ok ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.require_lt_ok ()) with
   | Error msg -> assert_failure ("lower require lt ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -589,13 +589,13 @@ let test_lower_require_lt_ok_shape _ =
             "lower require lt ok: expected TIf (true, THalt unit, TError bad)")
 
 let test_lower_eq_unit_errors _ =
-  let prog : Pascard.Ast.program =
+  let prog : Pascard_legacy_regression.Ast.program =
     {
       name = "PasCard-eq-unit";
       params = [ "ctx" ];
       body =
-        Pascard.Ast.Require
-          (Pascard.Ast.Eq (Pascard.Ast.Unit, Pascard.Ast.Unit), "x");
+        Pascard_legacy_regression.Ast.Require
+          (Pascard_legacy_regression.Ast.Eq (Pascard_legacy_regression.Ast.Unit, Pascard_legacy_regression.Ast.Unit), "x");
       purpose = None;
       spending_view = None;
       script_argument = None;
@@ -606,7 +606,7 @@ let test_lower_eq_unit_errors _ =
     functions = [];
     }
   in
-  match Pascard.Lower.to_cps prog with
+  match Pascard_legacy_regression.Lower.to_cps prog with
   | Error msg ->
       assert_bool "eq unit error mentions Eq" (contains_substr msg "Eq")
   | Ok _ -> assert_failure "expected Error for Eq(Unit, Unit)"
@@ -616,12 +616,12 @@ let test_lower_eq_unit_errors _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_value_leq_ok _ =
-  let out = Pascard.compile_program (Pascard_fixtures.value_leq_ok ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.value_leq_ok ()) in
   assert_artifacts_ok ~label:"value_leq_ok" out
 
 let test_value_leq_fail _ =
   let out =
-    Pascard.compile_program
+    Pascard_legacy_regression.Host_ir_compile.compile_program
       (Pascard_fixtures.value_leq_fail ~message:"value-insufficient" ())
   in
   assert_artifacts_ok ~label:"value_leq_fail" out;
@@ -632,7 +632,7 @@ let test_value_leq_fail _ =
         (contains_substr (String.lowercase_ascii arts.uplc_text) "error")
 
 let test_lower_value_leq_ok_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.value_leq_ok ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.value_leq_ok ()) with
   | Error msg -> assert_failure ("lower value leq ok: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -643,7 +643,7 @@ let test_lower_value_leq_ok_shape _ =
 
 let test_lower_value_leq_fail_shape _ =
   match
-    Pascard.Lower.to_cps
+    Pascard_legacy_regression.Lower.to_cps
       (Pascard_fixtures.value_leq_fail ~message:"value-insufficient" ())
   with
   | Error msg -> assert_failure ("lower value leq fail: " ^ msg)
@@ -659,11 +659,11 @@ let test_lower_value_leq_fail_shape _ =
 (* -------------------------------------------------------------------------- *)
 
 let test_param_ctx_mentioned_compile _ =
-  let out = Pascard.compile_program (Pascard_fixtures.param_ctx_mentioned_ast ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.param_ctx_mentioned_ast ()) in
   assert_artifacts_ok ~label:"param_ctx_mentioned_ast" out
 
 let test_lower_param_ctx_shape _ =
-  match Pascard.Lower.to_cps (Pascard_fixtures.param_ctx_mentioned_ast ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.param_ctx_mentioned_ast ()) with
   | Error msg -> assert_failure ("lower param_ctx: " ^ msg)
   | Ok cps -> (
       assert_equal ~msg:"params include ctx" [ "ctx" ] cps.params;
@@ -676,11 +676,11 @@ let test_lower_param_ctx_shape _ =
             "lower param_ctx: expected TLet (x, TVar ctx, THalt unit)")
 
 let test_lower_unbound_var_errors _ =
-  let prog : Pascard.Ast.program =
+  let prog : Pascard_legacy_regression.Ast.program =
     {
       name = "PasCard-unbound";
       params = [ "ctx" ];
-      body = Pascard.Ast.Let ("x", Pascard.Ast.Var "nope", Pascard.Ast.Accept);
+      body = Pascard_legacy_regression.Ast.Let ("x", Pascard_legacy_regression.Ast.Var "nope", Pascard_legacy_regression.Ast.Accept);
       purpose = None;
       spending_view = None;
       script_argument = None;
@@ -691,20 +691,20 @@ let test_lower_unbound_var_errors _ =
     functions = [];
     }
   in
-  match Pascard.Lower.to_cps prog with
+  match Pascard_legacy_regression.Lower.to_cps prog with
   | Error msg ->
       assert_bool "unbound error mentions unbound" (contains_substr msg "unbound")
   | Ok _ -> assert_failure "expected Error for unbound Var"
 
 let test_lower_eq_var_int_residual_peq _ =
   (* Residual Eq(Var, Int) → identity-cont PEq under TIf (not host-fold). *)
-  let prog : Pascard.Ast.program =
+  let prog : Pascard_legacy_regression.Ast.program =
     {
       name = "PasCard-eq-var";
       params = [ "ctx" ];
       body =
-        Pascard.Ast.Require
-          (Pascard.Ast.Eq (Pascard.Ast.Var "ctx", Pascard.Ast.Int 1), "x");
+        Pascard_legacy_regression.Ast.Require
+          (Pascard_legacy_regression.Ast.Eq (Pascard_legacy_regression.Ast.Var "ctx", Pascard_legacy_regression.Ast.Int 1), "x");
       purpose = None;
       spending_view = None;
       script_argument = None;
@@ -715,7 +715,7 @@ let test_lower_eq_var_int_residual_peq _ =
     functions = [];
     }
   in
-  match Pascard.Lower.to_cps prog with
+  match Pascard_legacy_regression.Lower.to_cps prog with
   | Error msg -> assert_failure ("lower eq var: " ^ msg)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -736,9 +736,9 @@ let test_lower_eq_var_int_residual_peq _ =
             "lower Eq(Var,Int): expected TIf (TLetCont/PEq, THalt, TError)")
 
 let test_require_eq_var_ok_compile _ =
-  let out = Pascard.compile_program (Pascard_fixtures.require_eq_var_ok ~n:7 ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.require_eq_var_ok ~n:7 ()) in
   assert_artifacts_ok ~label:"require_eq_var_ok" out;
-  match Pascard.Lower.to_cps (Pascard_fixtures.require_eq_var_ok ~n:7 ()) with
+  match Pascard_legacy_regression.Lower.to_cps (Pascard_fixtures.require_eq_var_ok ~n:7 ()) with
   | Error msg -> assert_failure ("lower require_eq_var_ok: " ^ msg)
   | Ok cps -> (
       (* Let x = 7 in If (PEq x 7, Accept, Reject) *)
@@ -843,18 +843,18 @@ let assert_r1_evidence_ok ~label (out : Compile.compile_outcome) =
     1 (List.length warns)
 
 (** Compile an example program; SC residual files get accept-fixture inject. *)
-let compile_example_program path (p : Pascard.Ast.program) =
+let compile_example_program path (p : Pascard_legacy_regression.Ast.program) =
   if String.equal (Filename.basename path) "canonical_recovery_vault.pascard" then
     compile_v1_file path
   else
     let p =
       if is_sc_residual_example path then
-        Pascard.with_sc_fixture
+        Pascard_legacy_regression.Host_ir_compile.with_sc_fixture
           (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
           p
       else p
     in
-    Pascard.compile_program p
+    Pascard_legacy_regression.Host_ir_compile.compile_program p
 
 let test_parse_accept_string _ =
   let src = "program Foo\nparams ctx\naccept\n" in
@@ -863,7 +863,7 @@ let test_parse_accept_string _ =
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "Foo" p.name;
       assert_equal [ "ctx" ] p.params;
-      assert_equal Pascard.Ast.Accept p.body;
+      assert_equal Pascard_legacy_regression.Ast.Accept p.body;
       assert_equal ~printer:purpose_printer ~msg:"default purpose None" None
         p.purpose;
       assert_bool "parse leaves spending_view None"
@@ -882,7 +882,7 @@ let test_parse_case_insensitive _ =
   | Error msg -> assert_failure ("parse case-insensitive: " ^ msg)
   | Ok p ->
       assert_equal "Baz" p.name;
-      assert_equal Pascard.Ast.Accept p.body
+      assert_equal Pascard_legacy_regression.Ast.Accept p.body
 
 let test_compile_source_accept _ =
   let out =
@@ -896,9 +896,9 @@ let test_fixture_accept _ =
   | Ok p ->
       assert_equal "AcceptFixture" p.name;
       assert_equal [ "ctx" ] p.params;
-      assert_equal Pascard.Ast.Accept p.body;
+      assert_equal Pascard_legacy_regression.Ast.Accept p.body;
       assert_artifacts_ok ~label:"fixture accept compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_fixture_reject _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "reject.pascard") with
@@ -906,9 +906,9 @@ let test_fixture_reject _ =
   | Ok p ->
       assert_equal "RejectFixture" p.name;
       (match p.body with
-      | Pascard.Ast.Reject "pascard-reject" -> ()
+      | Pascard_legacy_regression.Ast.Reject "pascard-reject" -> ()
       | _ -> assert_failure "fixture reject: expected Reject pascard-reject");
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"fixture reject compile" out;
       match out.artifacts with
       | None -> assert_failure "fixture reject: unreachable None"
@@ -922,13 +922,13 @@ let test_fixture_require_eq_ok _ =
   | Ok p ->
       assert_equal "RequireEqOk" p.name;
       (match p.body with
-      | Pascard.Ast.Require
-          (Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1), "require-eq")
+      | Pascard_legacy_regression.Ast.Require
+          (Pascard_legacy_regression.Ast.Eq (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Int 1), "require-eq")
         ->
           ()
       | _ -> assert_failure "fixture require_eq_ok: unexpected body");
       assert_artifacts_ok ~label:"fixture require_eq_ok compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (* -------------------------------------------------------------------------- *)
 (* Multi-line body + purpose on program (CLI / C01 product step)              *)
@@ -943,13 +943,13 @@ let test_parse_multi_require_seq _ =
   | Ok p -> (
       assert_equal "Foo" p.name;
       match p.body with
-      | Pascard.Ast.Seq
-          ( Pascard.Ast.Require
-              (Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1), _),
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require
-                  (Pascard.Ast.Lt (Pascard.Ast.Int 0, Pascard.Ast.Int 1), _),
-                Pascard.Ast.Accept ) ) ->
+      | Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.Require
+              (Pascard_legacy_regression.Ast.Eq (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Int 1), _),
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require
+                  (Pascard_legacy_regression.Ast.Lt (Pascard_legacy_regression.Ast.Int 0, Pascard_legacy_regression.Ast.Int 1), _),
+                Pascard_legacy_regression.Ast.Accept ) ) ->
           ()
       | _ -> assert_failure "parse multi: expected Seq(req-eq, Seq(req-lt, Accept))")
 
@@ -990,14 +990,14 @@ let test_effective_purpose_from_program _ =
   in
   assert_equal ~printer:purpose_printer
     (Some Cabol_kernel.Script_context.Minting)
-    (Pascard.effective_purpose prog);
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose prog);
   let none_prog = Pascard_fixtures.always_accept_ast () in
   assert_equal ~printer:purpose_printer
     (Some Cabol_kernel.Script_context.Spending)
-    (Pascard.effective_purpose none_prog);
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose none_prog);
   assert_equal ~printer:purpose_printer ~msg:"explicit override None"
     None
-    (Pascard.effective_purpose ~purpose:None none_prog)
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose ~purpose:None none_prog)
 
 (* DEF-H-07: source-wins purpose precedence — a program that declares a
    purpose keeps it even when an explicit API override names another one. *)
@@ -1008,12 +1008,12 @@ let test_defect_r1_effective_purpose_source_wins _ =
   in
   assert_equal ~printer:purpose_printer ~msg:"declared purpose beats override"
     (Some Cabol_kernel.Script_context.Minting)
-    (Pascard.effective_purpose
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose
        ~purpose:(Some Cabol_kernel.Script_context.Spending) prog);
   let none_prog = Pascard_fixtures.always_accept_ast () in
   assert_equal ~printer:purpose_printer ~msg:"override applies when undeclared"
     (Some Cabol_kernel.Script_context.Certifying)
-    (Pascard.effective_purpose
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose
        ~purpose:(Some Cabol_kernel.Script_context.Certifying) none_prog)
 
 (* DEF-H-05: fixture decode returns Error (not Z.Overflow) for Integer Data
@@ -1021,26 +1021,26 @@ let test_defect_r1_effective_purpose_source_wins _ =
 let test_defect_r1_host_codec_int_range _ =
   let module U = Cabol_uplc.Uplc_ast in
   let schema =
-    { Pascard.Ast.schema_name = "HugeInt";
-      Pascard.Ast.schema_version = 1;
-      Pascard.Ast.fields = [ ("n", "Integer") ] }
+    { Pascard_legacy_regression.Ast.schema_name = "HugeInt";
+      Pascard_legacy_regression.Ast.schema_version = 1;
+      Pascard_legacy_regression.Ast.fields = [ ("n", "Integer") ] }
   in
   let huge = Z.shift_left Z.one 64 in
-  (match Pascard.Host_codec.decode schema (U.Constr (Z.zero, [ U.I huge ])) with
+  (match Pascard_legacy_regression.Host_codec.decode schema (U.Constr (Z.zero, [ U.I huge ])) with
    | Ok _ -> assert_failure "expected a range Error for huge Integer Data"
    | Error _ -> ());
-  (match Pascard.Host_codec.decode schema (U.Constr (Z.zero, [ U.I Z.one ])) with
-   | Ok [ ("n", Pascard.Host_codec.VInt 1) ] -> ()
+  (match Pascard_legacy_regression.Host_codec.decode schema (U.Constr (Z.zero, [ U.I Z.one ])) with
+   | Ok [ ("n", Pascard_legacy_regression.Host_codec.VInt 1) ] -> ()
    | _ -> assert_failure "in-range Integer Data must still decode")
 
 
 let rec stmt_ends_accept = function
-  | Pascard.Ast.Accept -> true
-  | Pascard.Ast.Seq (_, t) -> stmt_ends_accept t
+  | Pascard_legacy_regression.Ast.Accept -> true
+  | Pascard_legacy_regression.Ast.Seq (_, t) -> stmt_ends_accept t
   | _ -> false
 
 let rec stmt_seq_depth = function
-  | Pascard.Ast.Seq (_, t) -> 1 + stmt_seq_depth t
+  | Pascard_legacy_regression.Ast.Seq (_, t) -> 1 + stmt_seq_depth t
   | _ -> 0
 
 let test_fixture_require_chain _ =
@@ -1052,7 +1052,7 @@ let test_fixture_require_chain _ =
       assert_bool "require_chain has nested Seq (3 requires + accept)"
         (stmt_seq_depth p.body >= 3);
       assert_artifacts_ok ~label:"fixture require_chain compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_fixture_purpose_minting _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "purpose_minting.pascard") with
@@ -1063,7 +1063,7 @@ let test_fixture_purpose_minting _ =
       assert_bool "fixture purpose_minting spending_view None"
         (Option.is_none p.spending_view);
       assert_artifacts_ok ~label:"fixture purpose_minting compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (* -------------------------------------------------------------------------- *)
 (* Additional fixtures: reject bare, purpose minting params-first,            *)
@@ -1076,9 +1076,9 @@ let test_fixture_reject_bare _ =
   | Ok p ->
       assert_equal "RejectBare" p.name;
       (match p.body with
-      | Pascard.Ast.Reject "reject" -> ()
+      | Pascard_legacy_regression.Ast.Reject "reject" -> ()
       | _ -> assert_failure "fixture reject_bare: expected Reject \"reject\"");
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"fixture reject_bare compile" out;
       match out.artifacts with
       | None -> assert_failure "fixture reject_bare: unreachable None"
@@ -1098,9 +1098,9 @@ let test_fixture_purpose_minting_params_first _ =
       assert_equal ~printer:purpose_printer
         (Some Cabol_kernel.Script_context.Minting) p.purpose;
       assert_equal [ "ctx" ] p.params;
-      assert_equal Pascard.Ast.Accept p.body;
+      assert_equal Pascard_legacy_regression.Ast.Accept p.body;
       assert_artifacts_ok ~label:"fixture purpose_minting_params_first compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_fixture_lovelace_leq_ok _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "lovelace_leq_ok.pascard") with
@@ -1108,14 +1108,14 @@ let test_fixture_lovelace_leq_ok _ =
   | Ok p ->
       assert_equal "LovelaceLeqOk" p.name;
       (match p.body with
-      | Pascard.Ast.RequireLovelaceLeq
+      | Pascard_legacy_regression.Ast.RequireLovelaceLeq
           { need = 5; have = 10; message = "lovelace-insufficient" } ->
           ()
       | _ ->
           assert_failure
             "fixture lovelace_leq_ok: expected RequireLovelaceLeq 5 10");
       (* Host-fold → THalt unit (no residual If). *)
-      (match Pascard.Lower.to_cps p with
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error msg -> assert_failure ("fixture lovelace_leq_ok lower: " ^ msg)
       | Ok cps -> (
           match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -1124,7 +1124,7 @@ let test_fixture_lovelace_leq_ok _ =
               assert_failure
                 "fixture lovelace_leq_ok: expected host-folded THalt unit"));
       assert_artifacts_ok ~label:"fixture lovelace_leq_ok compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_fixture_require_false _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "require_false.pascard") with
@@ -1132,11 +1132,11 @@ let test_fixture_require_false _ =
   | Ok p ->
       assert_equal "RequireFalse" p.name;
       (match p.body with
-      | Pascard.Ast.Require (Pascard.Ast.Bool false, "require-false") -> ()
+      | Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool false, "require-false") -> ()
       | _ ->
           assert_failure
             "fixture require_false: expected Require (Bool false, …)");
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"fixture require_false compile" out;
       match out.artifacts with
       | None -> assert_failure "fixture require_false: unreachable None"
@@ -1153,7 +1153,7 @@ let test_fixture_multi_require _ =
       assert_bool "multi_require has nested Seq (3 requires + accept)"
         (stmt_seq_depth p.body >= 3);
       assert_artifacts_ok ~label:"fixture multi_require compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_parse_require_value_leq_simple _ =
   let src =
@@ -1163,8 +1163,8 @@ let test_parse_require_value_leq_simple _ =
   | Error msg -> assert_failure ("parse require-value-leq: " ^ msg)
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.Seq
-          ( Pascard.Ast.RequireValueLeq
+      | Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.RequireValueLeq
               {
                 need_lovelace = 5;
                 have_lovelace = 10;
@@ -1172,9 +1172,9 @@ let test_parse_require_value_leq_simple _ =
                 have_assets = [];
                 message = "value-insufficient";
               },
-            Pascard.Ast.Accept ) ->
+            Pascard_legacy_regression.Ast.Accept ) ->
           assert_artifacts_ok ~label:"compile require-value-leq simple"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ ->
           assert_failure
             "parse require-value-leq: expected Seq(RequireValueLeq empty \
@@ -1215,29 +1215,29 @@ let test_cli_compile_accept_fixture _ =
 
 let redeemer_printer = function
   | None -> "None"
-  | Some Pascard.Ast.Unit -> "Some Unit"
-  | Some (Pascard.Ast.Int n) -> Printf.sprintf "Some Int %d" n
-  | Some (Pascard.Ast.Bool true) -> "Some Bool true"
-  | Some (Pascard.Ast.Bool false) -> "Some Bool false"
-  | Some Pascard.Ast.Opaque -> "Some Opaque"
+  | Some Pascard_legacy_regression.Ast.Unit -> "Some Unit"
+  | Some (Pascard_legacy_regression.Ast.Int n) -> Printf.sprintf "Some Int %d" n
+  | Some (Pascard_legacy_regression.Ast.Bool true) -> "Some Bool true"
+  | Some (Pascard_legacy_regression.Ast.Bool false) -> "Some Bool false"
+  | Some Pascard_legacy_regression.Ast.Opaque -> "Some Opaque"
 
 let test_parse_redeemer_unit _ =
   let src = "program R\nparams ctx\nredeemer unit\naccept\n" in
   match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse redeemer unit: " ^ msg)
   | Ok p ->
-      assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
+      assert_equal ~printer:redeemer_printer (Some Pascard_legacy_regression.Ast.Unit) p.redeemer;
       assert_artifacts_ok ~label:"compile with redeemer unit"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_parse_redeemer_variants _ =
   let cases =
     [
-      ("true", Some (Pascard.Ast.Bool true));
-      ("false", Some (Pascard.Ast.Bool false));
-      ("42", Some (Pascard.Ast.Int 42));
-      ("-3", Some (Pascard.Ast.Int (-3)));
-      ("opaque", Some Pascard.Ast.Opaque);
+      ("true", Some (Pascard_legacy_regression.Ast.Bool true));
+      ("false", Some (Pascard_legacy_regression.Ast.Bool false));
+      ("42", Some (Pascard_legacy_regression.Ast.Int 42));
+      ("-3", Some (Pascard_legacy_regression.Ast.Int (-3)));
+      ("opaque", Some Pascard_legacy_regression.Ast.Opaque);
     ]
   in
   List.iter
@@ -1273,29 +1273,29 @@ let test_parse_redeemer_duplicate _ =
 let test_with_redeemer_helper _ =
   let prog = Pascard_fixtures.always_accept_ast () in
   assert_bool "fixture redeemer default None"
-    (Option.is_none (Pascard.program_redeemer prog));
-  let stamped = Pascard.with_redeemer Pascard.Ast.Opaque prog in
-  assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Opaque)
-    (Pascard.program_redeemer stamped);
+    (Option.is_none (Pascard_legacy_regression.Host_ir_compile.program_redeemer prog));
+  let stamped = Pascard_legacy_regression.Host_ir_compile.with_redeemer Pascard_legacy_regression.Ast.Opaque prog in
+  assert_equal ~printer:redeemer_printer (Some Pascard_legacy_regression.Ast.Opaque)
+    (Pascard_legacy_regression.Host_ir_compile.program_redeemer stamped);
   (* Metadata only: compile still succeeds (redeemer not in CPS). *)
   assert_artifacts_ok ~label:"compile with with_redeemer Opaque"
-    (Pascard.compile_program stamped)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program stamped)
 
 let test_fixture_redeemer_unit _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "redeemer_unit.pascard") with
   | Error msg -> assert_failure ("fixture redeemer_unit parse: " ^ msg)
   | Ok p ->
       assert_equal "RedeemerUnit" p.name;
-      assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
+      assert_equal ~printer:redeemer_printer (Some Pascard_legacy_regression.Ast.Unit) p.redeemer;
       assert_artifacts_ok ~label:"fixture redeemer_unit compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** C01 post-surface: redeemer Int tag injected → Require Eq residual PEq. *)
 let test_require_redeemer_tag_residual _ =
   let p = Pascard_fixtures.require_redeemer_tag_ast ~tag:7 () in
-  assert_equal ~printer:redeemer_printer (Some (Pascard.Ast.Int 7))
-    (Pascard.program_redeemer p);
-  (match Pascard.Lower.to_cps p with
+  assert_equal ~printer:redeemer_printer (Some (Pascard_legacy_regression.Ast.Int 7))
+    (Pascard_legacy_regression.Host_ir_compile.program_redeemer p);
+  (match Pascard_legacy_regression.Lower.to_cps p with
   | Error m -> assert_failure ("redeemer Require to_cps: " ^ m)
   | Ok cps -> (
       (* Outer Let redeemer_tag = 7; body If (PEq …). *)
@@ -1308,19 +1308,19 @@ let test_require_redeemer_tag_residual _ =
           assert_failure
             "expected Let redeemer_tag = 7 around If/body from redeemer inject"));
   assert_artifacts_ok ~label:"require_redeemer_tag compile"
-    (Pascard.compile_program p)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** C01 post-surface: filled spending_view → own_ref_index Let + Require. *)
 let test_require_own_ref_index_bridge _ =
   let p =
     Pascard_fixtures.require_own_ref_index_ast ~tx_id:"aabbcc" ~index:3 ()
   in
-  (match Pascard.program_spending_view p with
+  (match Pascard_legacy_regression.Host_ir_compile.program_spending_view p with
   | None -> assert_failure "expected spending_view"
   | Some view ->
       assert_bool "filled view not stub" (not view.is_stub);
       assert_equal ~printer:string_of_int 3 view.own_ref.index);
-  (match Pascard.Lower.to_cps p with
+  (match Pascard_legacy_regression.Lower.to_cps p with
   | Error m -> assert_failure ("own_ref to_cps: " ^ m)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -1329,14 +1329,14 @@ let test_require_own_ref_index_bridge _ =
           assert_failure
             "expected outer Let own_ref_index = 3 from spending_view bridge"));
   assert_artifacts_ok ~label:"require_own_ref_index compile"
-    (Pascard.compile_program p)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (* -------------------------------------------------------------------------- *)
 (* BE-009 observational: Eval_reference on compiled PasCard (Phase B)         *)
 (* -------------------------------------------------------------------------- *)
 
-let eval_validator_of_program (p : Pascard.Ast.program) =
-  let out = Pascard.compile_program p in
+let eval_validator_of_program (p : Pascard_legacy_regression.Ast.program) =
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
   match out.artifacts with
   | None ->
       let diags =
@@ -1381,7 +1381,7 @@ let test_multi_sig_c02_met_compile_eval _ =
     Pascard_fixtures.multi_sig_threshold_c02_ast ~threshold:2 ~present:3 ()
   in
   (* Residual shape: Let n_signers + If (PLte …). *)
-  (match Pascard.Lower.to_cps p with
+  (match Pascard_legacy_regression.Lower.to_cps p with
   | Error m -> assert_failure ("msig to_cps: " ^ m)
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -1390,7 +1390,7 @@ let test_multi_sig_c02_met_compile_eval _ =
       | _ ->
           assert_failure
             "expected Let n_signers + residual If (PLte) for C02 multi-sig"));
-  assert_artifacts_ok ~label:"msig c02 met compile" (Pascard.compile_program p);
+  assert_artifacts_ok ~label:"msig c02 met compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   let r = eval_validator_of_program p in
   assert_bool
     (Printf.sprintf "msig met → unit; got %s"
@@ -1409,8 +1409,8 @@ let test_multi_sig_c02_short_eval_failure _ =
 
 let test_schema_c03_lock_compile_eval _ =
   let p = Pascard_fixtures.schema_purpose_lock_c03_ast () in
-  assert_artifacts_ok ~label:"schema c03 compile" (Pascard.compile_program p);
-  (match Pascard.Lower.to_cps p with
+  assert_artifacts_ok ~label:"schema c03 compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+  (match Pascard_legacy_regression.Lower.to_cps p with
   | Error m -> assert_failure m
   | Ok cps -> (
       match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -1425,8 +1425,8 @@ let test_schema_c03_lock_compile_eval _ =
 (** S-SC: C01 accept/reject via Sc_fixture materialize + residual eval. *)
 let test_sc_fixture_c01_accept_eval _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
-  let out, ev = Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   assert_artifacts_ok ~label:"c01 sc accept compile" out;
   assert_bool
     (Printf.sprintf "c01 sc accept eval; got %s"
@@ -1438,12 +1438,12 @@ let test_sc_fixture_c01_accept_eval _ =
     (host injects flat ints; not pure surface SC Data residual alone). *)
 let test_w5_fixture_residual_warning_eval _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
   (* The warning must be queryable after the compile/eval path that uses
      with_sc_fixture. *)
-  let out, _ev = Pascard.eval_with_sc_fixture fx p in
+  let out, _ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   assert_bool "fixture-residual warning present after eval_with_sc_fixture"
-    (Pascard.has_fixture_residual_warning out.diagnostics);
+    (Pascard_legacy_regression.Host_ir_compile.has_fixture_residual_warning out.diagnostics);
   (* No Error diagnostics — the Warning must not flip the outcome to failure. *)
   assert_artifacts_ok ~label:"W5 fixture-residual warning eval" out
 
@@ -1451,22 +1451,22 @@ let test_w5_fixture_residual_warning_eval _ =
     (with_sc_fixture flat inject is still in effect alongside the SC blob). *)
 let test_w5_fixture_residual_warning_data _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
   let out, _ev = Pascard_fixtures.eval_with_sc_fixture_data fx p in
   assert_bool "fixture-residual warning present after eval_with_sc_fixture_data"
-    (Pascard.has_fixture_residual_warning out.diagnostics);
+    (Pascard_legacy_regression.Host_ir_compile.has_fixture_residual_warning out.diagnostics);
   assert_artifacts_ok ~label:"W5 fixture-residual warning data" out
 
 (** W5-016: the emitted warning carries the exact stable code, severity, and a
     message that names fixture-residual / with_sc_fixture. *)
 let test_w5_fixture_residual_warning_shape _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
-  let out, _ev = Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let out, _ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   let w =
     List.find_opt
       (fun (d : Diagnostic.t) ->
-        String.equal d.code Pascard.fixture_residual_warning_code)
+        String.equal d.code Pascard_legacy_regression.Host_ir_compile.fixture_residual_warning_code)
       out.diagnostics
   in
   match w with
@@ -1475,7 +1475,7 @@ let test_w5_fixture_residual_warning_shape _ =
       assert_equal ~msg:"warning severity" Diagnostic.Warning d.severity;
       assert_equal ~printer:(fun s -> s)
         ~msg:"warning code"
-        Pascard.fixture_residual_warning_code d.code;
+        Pascard_legacy_regression.Host_ir_compile.fixture_residual_warning_code d.code;
       assert_bool "message mentions fixture-residual"
         (contains_substr d.message "fixture-residual");
       assert_bool "message mentions with_sc_fixture"
@@ -1485,14 +1485,14 @@ let test_w5_fixture_residual_warning_shape _ =
     fixture-residual warning — the warning is specific to the fixture path. *)
 let test_w5_no_fixture_residual_warning_plain_compile _ =
   let p = Pascard_fixtures.always_accept_ast () in
-  let out = Pascard.compile_program p in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
   assert_bool "plain compile has no fixture-residual warning"
-    (not (Pascard.has_fixture_residual_warning out.diagnostics))
+    (not (Pascard_legacy_regression.Host_ir_compile.has_fixture_residual_warning out.diagnostics))
 
 let test_sc_fixture_c01_reject_redeemer_eval _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
-  let _out, ev = Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let _out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   assert_bool
     (Printf.sprintf "c01 bad redeemer → Failure; got %s"
        (Eval_reference.string_of_outcome ev))
@@ -1501,20 +1501,20 @@ let test_sc_fixture_c01_reject_redeemer_eval _ =
 (** S-036 shared deadline reject axis (see test/family/shared/c01_teaching_vectors.md). *)
 let test_c01_shared_deadline_reject _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
-  let _out, ev = Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let _out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   assert_bool
     (Printf.sprintf "c01 short deadline → Failure; got %s"
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev);
   (* Host path also rejects (p already has fixture Lets via c01_from_sc_fixture) *)
   assert_bool "host rejects short deadline"
-    (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p))
+    (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p))
 
 let test_c01_shared_lovelace_reject _ =
   let fx = Cabol_kernel.Sc_fixture.c01_reject_lovelace_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
-  let _out, ev = Pascard.eval_with_sc_fixture fx p in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
+  let _out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
   assert_bool
     (Printf.sprintf "c01 lovelace short → Failure; got %s"
        (Eval_reference.string_of_outcome ev))
@@ -1522,12 +1522,12 @@ let test_c01_shared_lovelace_reject _ =
 
 (** S-036: Host_codec datum + accept fixture int params agree with teaching table. *)
 let test_c01_shared_vectors_host_codec _ =
-  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let sch = Pascard_legacy_regression.Host_codec.vesting_datum_schema in
   let values =
-    Pascard.Host_codec.vesting_datum_values ~beneficiary:"c01_ben"
+    Pascard_legacy_regression.Host_codec.vesting_datum_values ~beneficiary:"c01_ben"
       ~deadline_ms:1000
   in
-  assert_bool "datum roundtrip" (Pascard.Host_codec.roundtrip_ok sch values);
+  assert_bool "datum roundtrip" (Pascard_legacy_regression.Host_codec.roundtrip_ok sch values);
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let params = Cabol_kernel.Sc_fixture.flat_int_params fx in
   assert_equal ~printer:string_of_int 1000 (List.assoc "deadline_ms" params);
@@ -1557,22 +1557,22 @@ let test_sc_fixture_data_roundtrip_in_fe _ =
 (** S-SC + PASC-1: Sc_fixture inline datum matches Host_codec VestingDatum. *)
 (* PASC-4: host bound list + threshold residual compile/eval. *)
 let test_bound_coll_threshold_treasury _ =
-  match Pascard.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
   | Error e -> assert_failure e
   | Ok c ->
-      assert_equal ~printer:string_of_int 5 (Pascard.Bound_coll.length c);
+      assert_equal ~printer:string_of_int 5 (Pascard_legacy_regression.Bound_coll.length c);
       assert_equal ~printer:string_of_int 4
-        (Pascard.Bound_coll.count_geq ~threshold:1 c);
+        (Pascard_legacy_regression.Bound_coll.count_geq ~threshold:1 c);
       assert_bool "threshold met host"
-        (Pascard.Bound_coll.threshold_met ~min_weight:1 ~need:3 c);
+        (Pascard_legacy_regression.Bound_coll.threshold_met ~min_weight:1 ~need:3 c);
       assert_bool "threshold not met host"
-        (not (Pascard.Bound_coll.threshold_met ~min_weight:1 ~need:5 c));
-      let p = Pascard.Bound_coll.to_threshold_program ~need:3 c in
+        (not (Pascard_legacy_regression.Bound_coll.threshold_met ~min_weight:1 ~need:5 c));
+      let p = Pascard_legacy_regression.Bound_coll.to_threshold_program ~need:3 c in
       assert_bool "host eval accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"threshold treasury residual"
-        (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "compile"
       | Some arts ->
@@ -1581,7 +1581,7 @@ let test_bound_coll_threshold_treasury _ =
                (Eval_reference.evaluate_validator arts)));
       (* Bound exceeded *)
       (match
-         Pascard.Bound_coll.make ~name:"signers" ~max_len:2 [ 1; 1; 1 ]
+         Pascard_legacy_regression.Bound_coll.make ~name:"signers" ~max_len:2 [ 1; 1; 1 ]
        with
       | Ok _ -> assert_failure "expected bound exceed"
       | Error msg ->
@@ -1596,8 +1596,8 @@ let test_sc_data_to_c01_eval_path _ =
   match Cabol_kernel.Sc_fixture.of_script_context_data d with
   | Error e -> assert_failure e
   | Ok fx' ->
-      let p = Pascard.c01_from_sc_fixture fx' in
-      let _out, ev = Pascard.eval_with_sc_fixture fx' p in
+      let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx' in
+      let _out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx' p in
       assert_bool
         (Printf.sprintf "Data→host→eval unit; got %s"
            (Eval_reference.string_of_outcome ev))
@@ -1609,8 +1609,8 @@ let test_sc_fixture_datum_matches_host_codec _ =
   | Cabol_kernel.Sc_fixture.Minting _ -> assert_failure "expected Spending"
   | Cabol_kernel.Sc_fixture.Spending s -> (
       let host_d =
-        Pascard.Host_codec.encode_or_fail Pascard.Host_codec.vesting_datum_schema
-          (Pascard.Host_codec.vesting_datum_values
+        Pascard_legacy_regression.Host_codec.encode_or_fail Pascard_legacy_regression.Host_codec.vesting_datum_schema
+          (Pascard_legacy_regression.Host_codec.vesting_datum_values
              ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms)
       in
       let kernel_d =
@@ -1626,56 +1626,56 @@ let test_sc_fixture_datum_matches_host_codec _ =
             (Bytes.to_string b2);
           assert_bool "same deadline" (Z.equal d1 d2)
       | _ -> assert_failure "expected Constr 0 [B; I]");
-      match Pascard.Host_codec.decode Pascard.Host_codec.vesting_datum_schema host_d
+      match Pascard_legacy_regression.Host_codec.decode Pascard_legacy_regression.Host_codec.vesting_datum_schema host_d
       with
       | Error e -> assert_failure e
       | Ok m ->
           assert_equal ~printer:string_of_int s.deadline_posix_ms
             (match List.assoc "deadline" m with
-            | Pascard.Host_codec.VInt n -> n
+            | Pascard_legacy_regression.Host_codec.VInt n -> n
             | _ -> assert_failure "deadline not int"))
 
 let test_schema_fingerprint_api _ =
   let p = Pascard_fixtures.schema_purpose_lock_c03_ast () in
-  (match Pascard.schema_fingerprint p with
+  (match Pascard_legacy_regression.Host_ir_compile.schema_fingerprint p with
   | None -> assert_failure "expected fingerprint on C03 program"
   | Some fp ->
       assert_bool "fp non-empty hex" (String.length fp = 32);
-      let k = Pascard.schema_to_kernel (Option.get p.schema) in
+      let k = Pascard_legacy_regression.Host_ir_compile.schema_to_kernel (Option.get p.schema) in
       assert_equal ~printer:(fun s -> s) fp
         (Cabol_kernel.Schema.content_fingerprint k))
 
 (** PASC-1: host schema Constr 0 encode/decode roundtrip + Let inject. *)
 let test_host_codec_vesting_roundtrip _ =
-  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let sch = Pascard_legacy_regression.Host_codec.vesting_datum_schema in
   let values =
-    Pascard.Host_codec.vesting_datum_values ~beneficiary:"pkh_alice"
+    Pascard_legacy_regression.Host_codec.vesting_datum_values ~beneficiary:"pkh_alice"
       ~deadline_ms:1_700_000_000
   in
-  assert_bool "roundtrip_ok" (Pascard.Host_codec.roundtrip_ok sch values);
-  match Pascard.Host_codec.encode sch values with
+  assert_bool "roundtrip_ok" (Pascard_legacy_regression.Host_codec.roundtrip_ok sch values);
+  match Pascard_legacy_regression.Host_codec.encode sch values with
   | Error e -> assert_failure e
   | Ok d -> (
-      match Pascard.Host_codec.decode sch d with
+      match Pascard_legacy_regression.Host_codec.decode sch d with
       | Error e -> assert_failure e
       | Ok recovered ->
           assert_bool "maps equal"
-            (Pascard.Host_codec.equal_map values recovered);
+            (Pascard_legacy_regression.Host_codec.equal_map values recovered);
           (match d with
           | Cabol_uplc.Uplc_ast.Constr (tag, fields) ->
               assert_equal ~printer:Z.to_string Z.zero tag;
               assert_equal ~printer:string_of_int 2 (List.length fields)
           | _ -> assert_failure "expected Constr product");
-          let binds = Pascard.Host_codec.to_int_bindings recovered in
+          let binds = Pascard_legacy_regression.Host_codec.to_int_bindings recovered in
           assert_equal ~printer:string_of_int 1_700_000_000
             (List.assoc "deadline" binds);
           assert_bool "bytes not in int bindings"
             (not (List.mem_assoc "beneficiary" binds)))
 
 let test_host_codec_missing_field_errors _ =
-  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let sch = Pascard_legacy_regression.Host_codec.vesting_datum_schema in
   match
-    Pascard.Host_codec.encode sch [ ("deadline", Pascard.Host_codec.VInt 1) ]
+    Pascard_legacy_regression.Host_codec.encode sch [ ("deadline", Pascard_legacy_regression.Host_codec.VInt 1) ]
   with
   | Ok _ -> assert_failure "missing beneficiary should fail"
   | Error msg ->
@@ -1683,9 +1683,9 @@ let test_host_codec_missing_field_errors _ =
         (contains_substr msg "beneficiary" || contains_substr msg "missing")
 
 let test_host_codec_arity_mismatch _ =
-  let sch = Pascard.Host_codec.vesting_datum_schema in
+  let sch = Pascard_legacy_regression.Host_codec.vesting_datum_schema in
   let bad = Cabol_uplc.Uplc_ast.Constr (Z.zero, [ Cabol_uplc.Uplc_ast.I Z.one ]) in
-  match Pascard.Host_codec.decode sch bad with
+  match Pascard_legacy_regression.Host_codec.decode sch bad with
   | Ok _ -> assert_failure "arity 1 vs 2 should fail"
   | Error msg ->
       assert_bool "mentions arity"
@@ -1694,32 +1694,32 @@ let test_host_codec_arity_mismatch _ =
 let test_host_codec_inject_lets_host_eval _ =
   let sch =
     {
-      Pascard.Ast.schema_name = "Params";
+      Pascard_legacy_regression.Ast.schema_name = "Params";
       schema_version = 1;
       fields = [ ("need", "Int"); ("have", "Int"); ("ok", "Bool") ];
     }
   in
   let values =
     [
-      ("need", Pascard.Host_codec.VInt 5);
-      ("have", Pascard.Host_codec.VInt 10);
-      ("ok", Pascard.Host_codec.VBool true);
+      ("need", Pascard_legacy_regression.Host_codec.VInt 5);
+      ("have", Pascard_legacy_regression.Host_codec.VInt 10);
+      ("ok", Pascard_legacy_regression.Host_codec.VBool true);
     ]
   in
-  assert_bool "roundtrip params" (Pascard.Host_codec.roundtrip_ok sch values);
-  let base : Pascard.Ast.program =
+  assert_bool "roundtrip params" (Pascard_legacy_regression.Host_codec.roundtrip_ok sch values);
+  let base : Pascard_legacy_regression.Ast.program =
     {
       name = "CodecInject";
       params = [ "ctx" ];
       body =
-        Pascard.Ast.Seq
-          ( Pascard.Ast.Require
-              ( Pascard.Ast.Le (Pascard.Ast.Var "need", Pascard.Ast.Var "have"),
+        Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.Require
+              ( Pascard_legacy_regression.Ast.Le (Pascard_legacy_regression.Ast.Var "need", Pascard_legacy_regression.Ast.Var "have"),
                 "lovelace" ),
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require
-                  (Pascard.Ast.Eq (Pascard.Ast.Var "ok", Pascard.Ast.Int 1), "flag"),
-                Pascard.Ast.Accept ) );
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require
+                  (Pascard_legacy_regression.Ast.Eq (Pascard_legacy_regression.Ast.Var "ok", Pascard_legacy_regression.Ast.Int 1), "flag"),
+                Pascard_legacy_regression.Ast.Accept ) );
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
       script_argument = None;
@@ -1730,12 +1730,12 @@ let test_host_codec_inject_lets_host_eval _ =
       functions = [];
     }
   in
-  let p = Pascard.Host_codec.inject_lets values base in
+  let p = Pascard_legacy_regression.Host_codec.inject_lets values base in
   assert_bool "host accept after codec inject"
-    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-  assert_artifacts_ok ~label:"codec inject compile" (Pascard.compile_program p);
+    (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+  assert_artifacts_ok ~label:"codec inject compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   let _out, ev =
-    Pascard.eval_with_sc_fixture
+    Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture
       (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
       p
   in
@@ -1747,24 +1747,24 @@ let test_host_codec_inject_lets_host_eval _ =
 
 let test_host_codec_fingerprint_stable_with_data _ =
   (* Fingerprint is layout identity; encode uses same order as kernel schema. *)
-  let decl = Pascard.Host_codec.vesting_datum_schema in
+  let decl = Pascard_legacy_regression.Host_codec.vesting_datum_schema in
   let fp =
-    Cabol_kernel.Schema.content_fingerprint (Pascard.schema_to_kernel decl)
+    Cabol_kernel.Schema.content_fingerprint (Pascard_legacy_regression.Host_ir_compile.schema_to_kernel decl)
   in
   let d =
-    Pascard.Host_codec.encode_or_fail decl
-      (Pascard.Host_codec.vesting_datum_values ~beneficiary:"x" ~deadline_ms:42)
+    Pascard_legacy_regression.Host_codec.encode_or_fail decl
+      (Pascard_legacy_regression.Host_codec.vesting_datum_values ~beneficiary:"x" ~deadline_ms:42)
   in
-  match Pascard.Host_codec.decode decl d with
+  match Pascard_legacy_regression.Host_codec.decode decl d with
   | Error e -> assert_failure e
   | Ok _ ->
       assert_equal ~printer:(fun s -> s) fp
         (Cabol_kernel.Schema.content_fingerprint
-           (Pascard.schema_to_kernel decl))
+           (Pascard_legacy_regression.Host_ir_compile.schema_to_kernel decl))
 
 let test_require_schema_lock_surface _ =
   (* Build expected fingerprint via shipped API, then lock surface to it. *)
-  let decl : Pascard.Ast.schema_decl =
+  let decl : Pascard_legacy_regression.Ast.schema_decl =
     {
       schema_name = "VestingDatum";
       schema_version = 1;
@@ -1773,7 +1773,7 @@ let test_require_schema_lock_surface _ =
   in
   let fp =
     Cabol_kernel.Schema.content_fingerprint
-      (Pascard.schema_to_kernel decl)
+      (Pascard_legacy_regression.Host_ir_compile.schema_to_kernel decl)
   in
   let src =
     Printf.sprintf
@@ -1785,9 +1785,9 @@ let test_require_schema_lock_surface _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_equal ~printer:(fun s -> Option.value ~default:"?" s)
-        (Some fp) (Pascard.schema_fingerprint p);
+        (Some fp) (Pascard_legacy_regression.Host_ir_compile.schema_fingerprint p);
       assert_artifacts_ok ~label:"schema lock compile"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       (* Wrong hex → reject path (still compiles UPLC Error). *)
       let bad =
         "program Bad\nparams ctx\nschema VestingDatum 1 \
@@ -1797,7 +1797,7 @@ let test_require_schema_lock_surface _ =
       (match Pascard_legacy_regression.Parse.of_string bad with
       | Error m -> assert_failure m
       | Ok pbad ->
-          let out = Pascard.compile_program pbad in
+          let out = Pascard_legacy_regression.Host_ir_compile.compile_program pbad in
           assert_artifacts_ok ~label:"schema lock fail still UPLC" out)
 
 let test_type_enum_header _ =
@@ -1809,10 +1809,10 @@ let test_type_enum_header _ =
   | Error m -> assert_failure m
   | Ok p -> (
       match p.types with
-      | [ Pascard.Ast.Enum { name = "Status"; tags } ] ->
+      | [ Pascard_legacy_regression.Ast.Enum { name = "Status"; tags } ] ->
           assert_equal [ "Ok"; "Pending"; "Failed" ] tags;
           assert_artifacts_ok ~label:"type enum compile"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected Status enum")
 
 (** PASC-1: when Claim → tag index 0 (Constr-style, no TSelect). *)
@@ -1840,17 +1840,17 @@ let test_variant_when_tag_resolves _ =
   | Ok p -> (
       (* Body should desugar to If (Eq (Var tag, Int 0), …) not Var Claim. *)
       let rec has_int_pat = function
-        | Pascard.Ast.If (Pascard.Ast.Eq (_, Pascard.Ast.Int 0), _, _) -> true
-        | Pascard.Ast.If (_, t, e) -> has_int_pat t || has_int_pat e
-        | Pascard.Ast.Seq (a, b) -> has_int_pat a || has_int_pat b
-        | Pascard.Ast.Let (_, _, b) -> has_int_pat b
+        | Pascard_legacy_regression.Ast.If (Pascard_legacy_regression.Ast.Eq (_, Pascard_legacy_regression.Ast.Int 0), _, _) -> true
+        | Pascard_legacy_regression.Ast.If (_, t, e) -> has_int_pat t || has_int_pat e
+        | Pascard_legacy_regression.Ast.Seq (a, b) -> has_int_pat a || has_int_pat b
+        | Pascard_legacy_regression.Ast.Let (_, _, b) -> has_int_pat b
         | _ -> false
       in
       assert_bool "when Claim → Int 0 pattern" (has_int_pat p.body);
       assert_bool "host accept Claim path"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"variant when Claim"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       let refund =
         String.concat "\n"
           [
@@ -1873,7 +1873,7 @@ let test_variant_when_tag_resolves _ =
       | Error m -> assert_failure m
       | Ok pr ->
           assert_bool "host reject Refund path"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program pr))))
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program pr))))
 
 let test_variant_when_sc_eval _ =
   (* Surface uses when Claim with redeemer 0 (Claim index). *)
@@ -1882,11 +1882,11 @@ let test_variant_when_sc_eval _ =
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"variant Claim SC" out;
       assert_bool "Claim path unit" (Eval_reference.is_unit_success ev);
       let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-      let _, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      let _, ev_bad = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_bad p in
       assert_bool "non-Claim redeemer rejects"
         (not (Eval_reference.is_unit_success ev_bad))
 
@@ -1899,13 +1899,13 @@ let test_type_variant_header _ =
   | Error m -> assert_failure m
   | Ok p -> (
       match p.types with
-      | [ Pascard.Ast.Variant { name = "VestingAction"; tags } ] ->
+      | [ Pascard_legacy_regression.Ast.Variant { name = "VestingAction"; tags } ] ->
           assert_equal [ "Claim"; "Refund" ] tags;
-          (match Pascard.type_tags (List.hd p.types) with
+          (match Pascard_legacy_regression.Host_ir_compile.type_tags (List.hd p.types) with
           | Some t -> assert_equal [ "Claim"; "Refund" ] t
           | None -> assert_failure "type_tags");
           assert_artifacts_ok ~label:"type variant compile"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected VestingAction variant")
 
 let test_menhir_variant_type _ =
@@ -1916,10 +1916,10 @@ let test_menhir_variant_type _ =
   | Error m -> assert_failure ("menhir variant: " ^ m)
   | Ok p -> (
       match p.types with
-      | [ Pascard.Ast.Variant { name = "Act"; tags } ] ->
+      | [ Pascard_legacy_regression.Ast.Variant { name = "Act"; tags } ] ->
           assert_equal 3 (List.length tags);
           assert_artifacts_ok ~label:"menhir variant"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected Act variant")
 
 let test_surface_c01_variant_action_file _ =
@@ -1929,10 +1929,10 @@ let test_surface_c01_variant_action_file _ =
   | Ok p ->
       assert_bool "has variant"
         (List.exists
-           (function Pascard.Ast.Variant _ -> true | _ -> false)
+           (function Pascard_legacy_regression.Ast.Variant _ -> true | _ -> false)
            p.types);
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c01 variant action" out;
       assert_bool "c01 variant accept unit"
         (Eval_reference.is_unit_success ev)
@@ -1946,15 +1946,15 @@ let test_type_record_header _ =
   | Error m -> assert_failure m
   | Ok p -> (
       match p.types with
-      | [ Pascard.Ast.Record { name = "VestingDatum"; fields } ] ->
+      | [ Pascard_legacy_regression.Ast.Record { name = "VestingDatum"; fields } ] ->
           assert_equal
             [ ("beneficiary", "PubKeyHash"); ("deadline", "PosixTime") ]
             fields;
-          (match Pascard.record_type_fingerprint (List.hd p.types) with
+          (match Pascard_legacy_regression.Host_ir_compile.record_type_fingerprint (List.hd p.types) with
           | None -> assert_failure "record fingerprint"
           | Some fp -> assert_bool "fp hex" (String.length fp = 32));
           assert_artifacts_ok ~label:"type record compile"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected VestingDatum record")
 
 let test_menhir_record_type _ =
@@ -1966,9 +1966,9 @@ let test_menhir_record_type _ =
   | Error m -> assert_failure ("menhir record: " ^ m)
   | Ok p -> (
       match p.types with
-      | [ Pascard.Ast.Record { name = "Point"; _ } ] ->
+      | [ Pascard_legacy_regression.Ast.Record { name = "Point"; _ } ] ->
           assert_artifacts_ok ~label:"menhir record"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected Point record")
 
 let test_surface_c01_record_schema_file _ =
@@ -1978,11 +1978,11 @@ let test_surface_c01_record_schema_file _ =
   | Ok p ->
       assert_bool "has record type"
         (List.exists
-           (function Pascard.Ast.Record _ -> true | _ -> false)
+           (function Pascard_legacy_regression.Ast.Record _ -> true | _ -> false)
            p.types);
       assert_bool "has schema" (Option.is_some p.schema);
       assert_artifacts_ok ~label:"c01 record schema"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_type_enum_unknown_schema_field _ =
   let src =
@@ -2002,7 +2002,7 @@ let test_surface_c03_schema_lock_file _ =
       assert_bool "has schema" (Option.is_some p.schema);
       assert_bool "has enum type" (List.length p.types > 0);
       assert_artifacts_ok ~label:"c03 schema lock file"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_parse_schema_header _ =
   let src =
@@ -2019,7 +2019,7 @@ let test_parse_schema_header _ =
           assert_equal ~printer:string_of_int 1 s.schema_version;
           assert_equal ~printer:string_of_int 2 (List.length s.fields);
           assert_artifacts_ok ~label:"schema header compile"
-            (Pascard.compile_program p))
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p))
 
 let test_parse_if_eq_accept _ =
   let src = "program I\nparams ctx\nif-eq-accept 1 1\n" in
@@ -2027,14 +2027,14 @@ let test_parse_if_eq_accept _ =
   | Error m -> assert_failure m
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.If (Pascard.Ast.Eq _, Pascard.Ast.Accept, _) ->
+      | Pascard_legacy_regression.Ast.If (Pascard_legacy_regression.Ast.Eq _, Pascard_legacy_regression.Ast.Accept, _) ->
           assert_artifacts_ok ~label:"if-eq-accept compile"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected If (Eq …)")
 
 let test_pretty_program _ =
   let p = Pascard_fixtures.always_accept_ast () in
-  let s = Pascard.Pretty.of_program p in
+  let s = Pascard_legacy_regression.Pretty.of_program p in
   assert_bool "pretty non-empty" (String.length s > 10);
   assert_bool "pretty has program"
     (String.length s >= 7 && String.sub s 0 7 = "program")
@@ -2047,7 +2047,7 @@ let test_surface_c01_sc_fixture_eval _ =
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c01 surface sc" out;
       assert_bool "c01 surface eval unit"
         (Eval_reference.is_unit_success ev)
@@ -2062,12 +2062,12 @@ let test_surface_c06_mint_sc _ =
       | Some Cabol_kernel.Script_context.Minting -> ()
       | _ -> assert_failure "expected Minting purpose");
       let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c06 surface" out;
       assert_bool "c06 eval unit" (Eval_reference.is_unit_success ev);
       (* PASC-3: C06 reject observational (redeemer axis) *)
       let fx_bad = Cabol_kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
-      let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      let out_bad, ev_bad = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_bad p in
       assert_artifacts_ok ~label:"c06 surface reject" out_bad;
       assert_bool
         (Printf.sprintf "c06 surface reject Failure; got %s"
@@ -2100,14 +2100,14 @@ let test_parse_case_redeemer_block _ =
   | Error m -> assert_failure m
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.If (Pascard.Ast.Eq _, _, _) ->
+      | Pascard_legacy_regression.Ast.If (Pascard_legacy_regression.Ast.Eq _, _, _) ->
           let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-          let out, ev = Pascard.eval_with_sc_fixture fx p in
+          let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
           assert_artifacts_ok ~label:"case redeemer sc" out;
           assert_bool "case redeemer eval unit"
             (Eval_reference.is_unit_success ev);
           let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-          let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+          let out_bad, ev_bad = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_bad p in
           assert_artifacts_ok ~label:"case redeemer reject path" out_bad;
           assert_bool "case redeemer reject not unit"
             (not (Eval_reference.is_unit_success ev_bad))
@@ -2122,7 +2122,7 @@ let test_parse_if_eq_block _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_artifacts_ok ~label:"if-eq block"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_parse_if_lt_block _ =
   let src =
@@ -2131,7 +2131,7 @@ let test_parse_if_lt_block _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
-      assert_artifacts_ok ~label:"if-lt block" (Pascard.compile_program p)
+      assert_artifacts_ok ~label:"if-lt block" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_parse_case_errors_located _ =
   let src = "program P\nparams ctx\ncase x\nend-case\n" in
@@ -2177,7 +2177,7 @@ let test_surface_c01_case_file _ =
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c01_case_redeemer" out;
       assert_bool "c01 case eval unit"
         (Eval_reference.is_unit_success ev)
@@ -2188,28 +2188,28 @@ let test_c01_fixture_bound_vars_accept_reject _ =
   | Error m -> assert_failure m
   | Ok p ->
       let rec mentions = function
-        | Pascard.Ast.Var "deadline_ms" | Pascard.Ast.Var "lovelace_need"
-        | Pascard.Ast.Var "lovelace_have" | Pascard.Ast.Var "redeemer_tag" ->
+        | Pascard_legacy_regression.Ast.Var "deadline_ms" | Pascard_legacy_regression.Ast.Var "lovelace_need"
+        | Pascard_legacy_regression.Ast.Var "lovelace_have" | Pascard_legacy_regression.Ast.Var "redeemer_tag" ->
             true
-        | Pascard.Ast.Eq (a, b) | Pascard.Ast.Lt (a, b) | Pascard.Ast.Le (a, b)
+        | Pascard_legacy_regression.Ast.Eq (a, b) | Pascard_legacy_regression.Ast.Lt (a, b) | Pascard_legacy_regression.Ast.Le (a, b)
           ->
             mentions a || mentions b
         | _ -> false
       in
       let rec body_mentions = function
-        | Pascard.Ast.Require (e, _) -> mentions e
-        | Pascard.Ast.Seq (a, b) -> body_mentions a || body_mentions b
-        | Pascard.Ast.Let (_, _, b) -> body_mentions b
-        | Pascard.Ast.If (_, t, e) -> body_mentions t || body_mentions e
+        | Pascard_legacy_regression.Ast.Require (e, _) -> mentions e
+        | Pascard_legacy_regression.Ast.Seq (a, b) -> body_mentions a || body_mentions b
+        | Pascard_legacy_regression.Ast.Let (_, _, b) -> body_mentions b
+        | Pascard_legacy_regression.Ast.If (_, t, e) -> body_mentions t || body_mentions e
         | _ -> false
       in
       assert_bool "surface uses fixture var names" (body_mentions p.body);
       let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out_ok, ev_ok = Pascard.eval_with_sc_fixture fx_ok p in
+      let out_ok, ev_ok = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_ok p in
       assert_artifacts_ok ~label:"c01 live accept" out_ok;
       assert_bool "accept unit" (Eval_reference.is_unit_success ev_ok);
       let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-      let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      let out_bad, ev_bad = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_bad p in
       assert_artifacts_ok ~label:"c01 live reject" out_bad;
       assert_bool "reject not unit"
         (not (Eval_reference.is_unit_success ev_bad))
@@ -2219,11 +2219,11 @@ let test_c01_live_case_sc _ =
   | Error m -> assert_failure m
   | Ok p ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c01 live case" out;
       assert_bool "case accept" (Eval_reference.is_unit_success ev);
       let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-      let _, ev_bad = Pascard.eval_with_sc_fixture fx_bad p in
+      let _, ev_bad = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_bad p in
       assert_bool "case reject redeemer"
         (not (Eval_reference.is_unit_success ev_bad))
 
@@ -2233,19 +2233,19 @@ let test_c06_live_sc _ =
   | Ok p ->
       assert_bool "mint schema" (Option.is_some p.schema);
       let fx = Cabol_kernel.Sc_fixture.c06_mint_accept_fixture () in
-      let out, ev = Pascard.eval_with_sc_fixture fx p in
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p in
       assert_artifacts_ok ~label:"c06 live" out;
       assert_bool "c06 accept" (Eval_reference.is_unit_success ev);
       (* PASC-3: live SC residual reject — redeemer + lovelace axes *)
       let fx_red = Cabol_kernel.Sc_fixture.c06_mint_reject_redeemer_fixture () in
-      let out_red, ev_red = Pascard.eval_with_sc_fixture fx_red p in
+      let out_red, ev_red = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_red p in
       assert_artifacts_ok ~label:"c06 live reject redeemer" out_red;
       assert_bool
         (Printf.sprintf "c06 live redeemer reject Failure; got %s"
            (Eval_reference.string_of_outcome ev_red))
         (Eval_reference.is_failure ev_red);
       let fx_lov = Cabol_kernel.Sc_fixture.c06_mint_reject_lovelace_fixture () in
-      let out_lov, ev_lov = Pascard.eval_with_sc_fixture fx_lov p in
+      let out_lov, ev_lov = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_lov p in
       assert_artifacts_ok ~label:"c06 live reject lovelace" out_lov;
       assert_bool
         (Printf.sprintf "c06 live lovelace reject Failure; got %s"
@@ -2285,17 +2285,17 @@ let test_datum_bound_vesting_one_artifact_many_datums _ =
   | Error m -> assert_failure m
   | Ok p ->
       (* The plan names the record fields with their 0-based datum indices. *)
-      (match Pascard.Lower.lower_program p with
+      (match Pascard_legacy_regression.Lower.lower_program p with
       | Ok
-          (Pascard.Lower.Cardano
-             (Pascard.Lower.Datum_bound { beneficiary = Some ("beneficiary", 0);
+          (Pascard_legacy_regression.Lower.Cardano
+             (Pascard_legacy_regression.Lower.Datum_bound { beneficiary = Some ("beneficiary", 0);
                                   deadline = Some ("deadline", 1) })) -> ()
-      | Ok (Pascard.Lower.Cardano other) ->
+      | Ok (Pascard_legacy_regression.Lower.Cardano other) ->
           assert_failure
             ("expected Datum_bound(beneficiary=(beneficiary,0), \
              deadline=(deadline,1)); got: "
              ^ (match other with
-                | Pascard.Lower.Scalar { signers; deadline; paid } ->
+                | Pascard_legacy_regression.Lower.Scalar { signers; deadline; paid } ->
                     Printf.sprintf "Scalar(signers=%s,deadline=%s,paid=%s)"
                       (String.concat "," signers)
                       (match deadline with
@@ -2303,12 +2303,12 @@ let test_datum_bound_vesting_one_artifact_many_datums _ =
                       (match paid with
                        | None -> "None"
                        | Some (a, n) -> Printf.sprintf "(%s,%d)" a n)
-                | Pascard.Lower.Threshold _ -> "Threshold"
-                | Pascard.Lower.Always_accept -> "Always_accept"
-                | Pascard.Lower.Redeemer _ -> "Redeemer"
-                | Pascard.Lower.Minting _ -> "Minting"
-                | Pascard.Lower.Script_record _ -> "Script_record"
-                | Pascard.Lower.Datum_bound { beneficiary; deadline } ->
+                | Pascard_legacy_regression.Lower.Threshold _ -> "Threshold"
+                | Pascard_legacy_regression.Lower.Always_accept -> "Always_accept"
+                | Pascard_legacy_regression.Lower.Redeemer _ -> "Redeemer"
+                | Pascard_legacy_regression.Lower.Minting _ -> "Minting"
+                | Pascard_legacy_regression.Lower.Script_record _ -> "Script_record"
+                | Pascard_legacy_regression.Lower.Datum_bound { beneficiary; deadline } ->
                     Printf.sprintf "Datum_bound(beneficiary=%s,deadline=%s)"
                       (match beneficiary with
                        | None -> "None"
@@ -2316,9 +2316,9 @@ let test_datum_bound_vesting_one_artifact_many_datums _ =
                       (match deadline with
                        | None -> "None"
                        | Some (f, i) -> Printf.sprintf "(%s,%d)" f i)))
-      | Ok (Pascard.Lower.Cps _) -> assert_failure "expected a Cardano residual plan"
+      | Ok (Pascard_legacy_regression.Lower.Cps _) -> assert_failure "expected a Cardano residual plan"
       | Error m -> assert_failure ("datum-bound lower failed: " ^ m));
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"datum-bound vesting" out;
       let arts =
         match out.artifacts with
@@ -2356,7 +2356,7 @@ let test_datum_bound_vesting_minting_gate _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"datum-bound minting gate" out;
       let arts =
         match out.artifacts with
@@ -2388,7 +2388,7 @@ let test_datum_bound_vesting_minting_gate _ =
       match Pascard_legacy_regression.Parse.of_string minting_src with
       | Error m -> assert_failure ("datum-bound minting source parses: " ^ m)
       | Ok mp ->
-          let mout = Pascard.compile_program mp in
+          let mout = Pascard_legacy_regression.Host_ir_compile.compile_program mp in
           assert_bool "minting-stamped datum-bound compile refused"
             (Diagnostic.has_error mout.diagnostics)
 
@@ -2408,19 +2408,19 @@ let test_datum_bound_line_form_parses _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("line form parses: " ^ m)
   | Ok p ->
-      (match Pascard.Lower.lower_program p with
+      (match Pascard_legacy_regression.Lower.lower_program p with
       | Ok
-          (Pascard.Lower.Cardano
-             (Pascard.Lower.Datum_bound { beneficiary = Some ("beneficiary", 0);
+          (Pascard_legacy_regression.Lower.Cardano
+             (Pascard_legacy_regression.Lower.Datum_bound { beneficiary = Some ("beneficiary", 0);
                                   deadline = Some ("deadline", 1) })) -> ()
       | other ->
           assert_failure
             ("line form lowers to the same datum-bound plan; got: "
              ^ (match other with
-                | Ok (Pascard.Lower.Cardano _) | Ok (Pascard.Lower.Cps _) -> "other plan"
+                | Ok (Pascard_legacy_regression.Lower.Cardano _) | Ok (Pascard_legacy_regression.Lower.Cps _) -> "other plan"
                 | Error m -> m)));
       assert_artifacts_ok ~label:"datum-bound line form"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** Diagnostics stay located (PASC-E22xx, line, and the offending name).
     The bad require is on physical line 6 of each source. *)
@@ -2534,13 +2534,13 @@ let test_datum_bound_literal_forms_still_scalar _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("literal form parses: " ^ m)
   | Ok p -> (
-      match Pascard.Lower.lower_program p with
-      | Ok (Pascard.Lower.Cardano (Pascard.Lower.Scalar { signers = [ "ben" ]; _ }) ) -> ()
+      match Pascard_legacy_regression.Lower.lower_program p with
+      | Ok (Pascard_legacy_regression.Lower.Cardano (Pascard_legacy_regression.Lower.Scalar { signers = [ "ben" ]; _ }) ) -> ()
       | other ->
           assert_failure
             ("literal form stays Scalar; got: "
              ^ (match other with
-                | Ok (Pascard.Lower.Cardano _) | Ok (Pascard.Lower.Cps _) -> "other plan"
+                | Ok (Pascard_legacy_regression.Lower.Cardano _) | Ok (Pascard_legacy_regression.Lower.Cps _) -> "other plan"
                 | Error m -> m)))
 
 (* -------------------------------------------------------------------------- *)
@@ -2550,13 +2550,13 @@ let test_datum_bound_literal_forms_still_scalar _ =
 (** Failure-message label for a lowered plan (local, since the
     portfolio's plan_label is not exposed). *)
 let script_record_plan_label = function
-  | Pascard.Lower.Scalar _ -> "Scalar"
-  | Pascard.Lower.Threshold _ -> "Threshold"
-  | Pascard.Lower.Always_accept -> "Always_accept"
-  | Pascard.Lower.Redeemer _ -> "Redeemer"
-  | Pascard.Lower.Minting _ -> "Minting"
-  | Pascard.Lower.Datum_bound _ -> "Datum_bound"
-  | Pascard.Lower.Script_record _ -> "Script_record"
+  | Pascard_legacy_regression.Lower.Scalar _ -> "Scalar"
+  | Pascard_legacy_regression.Lower.Threshold _ -> "Threshold"
+  | Pascard_legacy_regression.Lower.Always_accept -> "Always_accept"
+  | Pascard_legacy_regression.Lower.Redeemer _ -> "Redeemer"
+  | Pascard_legacy_regression.Lower.Minting _ -> "Minting"
+  | Pascard_legacy_regression.Lower.Datum_bound _ -> "Datum_bound"
+  | Pascard_legacy_regression.Lower.Script_record _ -> "Script_record"
 
 (** Substring search over the emitted UPLC text (AdaBasic's direct
     no-baked-in-constant check, adopted here like the backend suite). *)
@@ -2610,24 +2610,24 @@ let test_script_record_one_artifact_many_datums _ =
   | Error m -> assert_failure m
   | Ok p ->
       let () =
-        match (p.Pascard.Ast.script_argument, p.Pascard.Ast.target) with
+        match (p.Pascard_legacy_regression.Ast.script_argument, p.Pascard_legacy_regression.Ast.target) with
         | Some
-            { Pascard.Ast.context_name = "Context";
-              redeemer = Pascard.Ast.Redeemer_ignored;
+            { Pascard_legacy_regression.Ast.context_name = "Context";
+              redeemer = Pascard_legacy_regression.Ast.Redeemer_ignored;
               narrowed = false },
-          Some Pascard.Ast.Cardano_uplc_v3 -> ()
+          Some Pascard_legacy_regression.Ast.Cardano_uplc_v3 -> ()
         | _ -> assert_failure "unexpected script-argument binding/target"
       in
       let () =
-        match Pascard.Lower.lower_program p with
+        match Pascard_legacy_regression.Lower.lower_program p with
         | Ok
-            (Pascard.Lower.Cardano
-               (Pascard.Lower.Script_record
+            (Pascard_legacy_regression.Lower.Cardano
+               (Pascard_legacy_regression.Lower.Script_record
                   { purpose = Cabol_kernel.Script_context.Spending;
-                    target = Pascard.Ast.Cardano_uplc_v3;
-                    redeemer = Pascard.Ast.Redeemer_ignored;
+                    target = Pascard_legacy_regression.Ast.Cardano_uplc_v3;
+                    redeemer = Pascard_legacy_regression.Ast.Redeemer_ignored;
                     signer =
-                      Pascard.Lower.Op_datum_record
+                      Pascard_legacy_regression.Lower.Op_datum_record
                         {
                           field = "beneficiary";
                           index = 0;
@@ -2640,7 +2640,7 @@ let test_script_record_one_artifact_many_datums _ =
                           subrange = None;
                         };
                     validity =
-                      Pascard.Lower.Op_datum_record
+                      Pascard_legacy_regression.Lower.Op_datum_record
                         {
                           field = "deadline";
                           index = 1;
@@ -2653,14 +2653,14 @@ let test_script_record_one_artifact_many_datums _ =
                           subrange = None;
                         };
                     gated = false })) -> ()
-        | Ok (Pascard.Lower.Cardano other) ->
+        | Ok (Pascard_legacy_regression.Lower.Cardano other) ->
             assert_failure
               ("expected Script_record plan; got: "
                ^ script_record_plan_label other)
-        | Ok (Pascard.Lower.Cps _) -> assert_failure "expected a residual plan"
+        | Ok (Pascard_legacy_regression.Lower.Cps _) -> assert_failure "expected a residual plan"
         | Error m -> assert_failure ("script-record lower failed: " ^ m)
       in
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"script-record vesting" out;
       let arts =
         match out.artifacts with
@@ -2706,7 +2706,7 @@ let test_script_record_purpose_gated _ =
   with
   | Error m -> assert_failure m
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"script-record gate" out;
       let arts =
         match out.artifacts with
@@ -2737,26 +2737,26 @@ let test_script_record_redeemer_binding_many_redeemers _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("redeemer-bound source parses: " ^ m)
   | Ok p -> (
-      match Pascard.Lower.lower_program p with
+      match Pascard_legacy_regression.Lower.lower_program p with
       | Ok
-          (Pascard.Lower.Cardano
-             (Pascard.Lower.Script_record
+          (Pascard_legacy_regression.Lower.Cardano
+             (Pascard_legacy_regression.Lower.Script_record
                 { redeemer =
-                    Pascard.Ast.Redeemer_bound
-                      { name = "Claimant"; element = Pascard.Ast.Redelem_bytes };
-                  signer = Pascard.Lower.Op_redeemer; validity = _; _ })) -> ()
+                    Pascard_legacy_regression.Ast.Redeemer_bound
+                      { name = "Claimant"; element = Pascard_legacy_regression.Ast.Redelem_bytes };
+                  signer = Pascard_legacy_regression.Lower.Op_redeemer; validity = _; _ })) -> ()
       | other ->
           assert_failure
             ("redeemer binding lowers to Script_record(Op_redeemer); got: "
              ^ (match other with
-                | Ok (Pascard.Lower.Cardano plan) ->
+                | Ok (Pascard_legacy_regression.Lower.Cardano plan) ->
                     script_record_plan_label plan
-                | Ok (Pascard.Lower.Cps _) -> "Cps"
+                | Ok (Pascard_legacy_regression.Lower.Cps _) -> "Cps"
                 | Error m -> m)));
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"script-record redeemer signer" out;
       let arts =
         match out.artifacts with
@@ -2797,7 +2797,7 @@ let test_script_record_minting_redeemer_policy _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("minting redeemer source parses: " ^ m)
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"script-record minting policy" out;
       let arts =
         match out.artifacts with
@@ -2838,7 +2838,7 @@ let test_script_record_validity_from_redeemer_int _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("int-redeemer source parses: " ^ m)
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"script-record int redeemer" out;
       let arts =
         match out.artifacts with
@@ -2883,20 +2883,20 @@ let test_script_record_v1_v2_refused_with_be_e011 _ =
       | Ok p -> (
           (* The declaration is carried by the plan, proving the frontend
              did not silently normalize it to V3. *)
-          (match Pascard.Lower.lower_program p with
+          (match Pascard_legacy_regression.Lower.lower_program p with
           | Ok
-              (Pascard.Lower.Cardano
-                 (Pascard.Lower.Script_record { target = got; _ }))
+              (Pascard_legacy_regression.Lower.Cardano
+                 (Pascard_legacy_regression.Lower.Script_record { target = got; _ }))
             when got = expected_target -> ()
           | other ->
               assert_failure
                 (word ^ " declaration carried by the plan; got: "
                  ^ (match other with
-                    | Ok (Pascard.Lower.Cardano plan) ->
+                    | Ok (Pascard_legacy_regression.Lower.Cardano plan) ->
                         script_record_plan_label plan
-                    | Ok (Pascard.Lower.Cps _) -> "Cps"
+                    | Ok (Pascard_legacy_regression.Lower.Cps _) -> "Cps"
                     | Error m -> m)));
-          let out = Pascard.compile_program p in
+          let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
           assert_bool (word ^ " compile refused") (out.artifacts = None);
           assert_bool (word ^ " refusal is BE-E011")
             (List.exists
@@ -2904,8 +2904,8 @@ let test_script_record_v1_v2_refused_with_be_e011 _ =
                  d.Diagnostic.severity = Diagnostic.Error
                  && String.equal d.Diagnostic.code "BE-E011")
                out.diagnostics)))
-    [ ("v1", Pascard.Ast.Cardano_uplc_v1);
-      ("v2", Pascard.Ast.Cardano_uplc_v2) ]
+    [ ("v1", Pascard_legacy_regression.Ast.Cardano_uplc_v1);
+      ("v2", Pascard_legacy_regression.Ast.Cardano_uplc_v2) ]
 
 (** The frontend owns declaredness — the backend cannot know whether a
     source said anything. Located at the params line. *)
@@ -3258,20 +3258,20 @@ let test_narrowing_design_example_compiles _ =
   | Error m -> assert_failure ("design example parses: " ^ m)
   | Ok p ->
       assert_bool "the narrowing states the purpose"
-        (p.Pascard.Ast.purpose
+        (p.Pascard_legacy_regression.Ast.purpose
         = Some Cabol_kernel.Script_context.Spending);
-      (match p.Pascard.Ast.script_argument with
-       | Some { Pascard.Ast.narrowed = true; _ } -> ()
+      (match p.Pascard_legacy_regression.Ast.script_argument with
+       | Some { Pascard_legacy_regression.Ast.narrowed = true; _ } -> ()
        | _ -> assert_failure "the script argument binding is the narrowing surface");
-      (match Pascard.Lower.lower_program p with
+      (match Pascard_legacy_regression.Lower.lower_program p with
        | Ok
-           (Pascard.Lower.Cardano
-              (Pascard.Lower.Script_record
+           (Pascard_legacy_regression.Lower.Cardano
+              (Pascard_legacy_regression.Lower.Script_record
                  { purpose = Cabol_kernel.Script_context.Spending;
-                   target = Pascard.Ast.Cardano_uplc_v3;
-                   redeemer = Pascard.Ast.Redeemer_ignored;
+                   target = Pascard_legacy_regression.Ast.Cardano_uplc_v3;
+                   redeemer = Pascard_legacy_regression.Ast.Redeemer_ignored;
                    signer =
-                     Pascard.Lower.Op_datum_record
+                     Pascard_legacy_regression.Lower.Op_datum_record
                        {
                          field = "beneficiary";
                          index = 0;
@@ -3284,7 +3284,7 @@ let test_narrowing_design_example_compiles _ =
                          subrange = None;
                        };
                    validity =
-                     Pascard.Lower.Op_datum_record
+                     Pascard_legacy_regression.Lower.Op_datum_record
                        {
                          field = "deadline";
                          index = 1;
@@ -3301,11 +3301,11 @@ let test_narrowing_design_example_compiles _ =
            assert_failure
              ("narrowing lowers to a gated Script_record plan; got: "
               ^ (match other with
-                 | Ok (Pascard.Lower.Cardano plan) ->
+                 | Ok (Pascard_legacy_regression.Lower.Cardano plan) ->
                      script_record_plan_label plan
-                 | Ok (Pascard.Lower.Cps _) -> "Cps"
+                 | Ok (Pascard_legacy_regression.Lower.Cps _) -> "Cps"
                  | Error m -> m)));
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"narrowing design example" out;
       let arts =
         match out.artifacts with
@@ -3346,15 +3346,15 @@ let if_not_signed_by_source =
     [ "if not ctx.tx.SignedBy(beneficiary) then reject" ]
 
 let assert_gated_signer_plan ~label p =
-  match Pascard.Lower.lower_program p with
+  match Pascard_legacy_regression.Lower.lower_program p with
   | Ok
-      (Pascard.Lower.Cardano
-         (Pascard.Lower.Script_record
+      (Pascard_legacy_regression.Lower.Cardano
+         (Pascard_legacy_regression.Lower.Script_record
             { purpose = Cabol_kernel.Script_context.Spending;
-              target = Pascard.Ast.Cardano_uplc_v3;
-              redeemer = Pascard.Ast.Redeemer_ignored;
+              target = Pascard_legacy_regression.Ast.Cardano_uplc_v3;
+              redeemer = Pascard_legacy_regression.Ast.Redeemer_ignored;
               signer =
-                Pascard.Lower.Op_datum_record
+                Pascard_legacy_regression.Lower.Op_datum_record
                   {
                     field = "beneficiary";
                     index = 0;
@@ -3366,7 +3366,7 @@ let assert_gated_signer_plan ~label p =
                       };
                     subrange = None;
                   };
-              validity = Pascard.Lower.Op_none;
+              validity = Pascard_legacy_regression.Lower.Op_none;
               gated = true })) ->
       ()
   | other ->
@@ -3374,8 +3374,8 @@ let assert_gated_signer_plan ~label p =
         (label ^ ": expected gated Script_record signer=beneficiary@0; got: "
         ^
         match other with
-        | Ok (Pascard.Lower.Cardano plan) -> script_record_plan_label plan
-        | Ok (Pascard.Lower.Cps _) -> "Cps"
+        | Ok (Pascard_legacy_regression.Lower.Cardano plan) -> script_record_plan_label plan
+        | Ok (Pascard_legacy_regression.Lower.Cps _) -> "Cps"
         | Error m -> m)
 
 let parse_membership src =
@@ -3391,8 +3391,8 @@ let test_signed_by_let_if_not_reject _ =
   assert_gated_signer_plan ~label:"require SignedBy" require_p;
   assert_gated_signer_plan ~label:"let ok := SignedBy; if not ok then reject"
     let_p;
-  let require_out = Pascard.compile_program require_p in
-  let let_out = Pascard.compile_program let_p in
+  let require_out = Pascard_legacy_regression.Host_ir_compile.compile_program require_p in
+  let let_out = Pascard_legacy_regression.Host_ir_compile.compile_program let_p in
   assert_artifacts_ok ~label:"require SignedBy compile" require_out;
   assert_artifacts_ok ~label:"let/if-not SignedBy compile" let_out;
   match (require_out.artifacts, let_out.artifacts) with
@@ -3405,8 +3405,8 @@ let test_signed_by_if_not_expr_reject _ =
   let require_p = parse_membership require_signed_by_source in
   let if_p = parse_membership if_not_signed_by_source in
   assert_gated_signer_plan ~label:"if not SignedBy then reject" if_p;
-  let require_out = Pascard.compile_program require_p in
-  let if_out = Pascard.compile_program if_p in
+  let require_out = Pascard_legacy_regression.Host_ir_compile.compile_program require_p in
+  let if_out = Pascard_legacy_regression.Host_ir_compile.compile_program if_p in
   assert_artifacts_ok ~label:"if not SignedBy compile" if_out;
   match (require_out.artifacts, if_out.artifacts) with
   | Some a, Some b ->
@@ -3422,14 +3422,14 @@ let test_signed_by_let_shadowing _ =
         "if not ok then reject" ]
   in
   let p = parse_membership src in
-  (match Pascard.Lower.lower_program p with
-   | Ok (Pascard.Lower.Cardano _) ->
+  (match Pascard_legacy_regression.Lower.lower_program p with
+   | Ok (Pascard_legacy_regression.Lower.Cardano _) ->
        assert_failure
          "shadowed ok := false must not desugar to a SignedBy residual"
-   | Ok (Pascard.Lower.Cps _) | Error _ -> ());
-  match Pascard.Host_eval.eval_program p with
-  | Ok (Pascard.Host_eval.Reject _) -> ()
-  | Ok Pascard.Host_eval.Accept ->
+   | Ok (Pascard_legacy_regression.Lower.Cps _) | Error _ -> ());
+  match Pascard_legacy_regression.Host_eval.eval_program p with
+  | Ok (Pascard_legacy_regression.Host_eval.Reject _) -> ()
+  | Ok Pascard_legacy_regression.Host_eval.Accept ->
       assert_failure "shadowed ok := false must reject"
   | Error m -> assert_failure ("shadowed let host_eval: " ^ m)
 
@@ -3442,14 +3442,14 @@ let test_signed_by_repeated_let_shadowing _ =
         "if not ok then reject" ]
   in
   let p = parse_membership src in
-  (match Pascard.Lower.lower_program p with
-   | Ok (Pascard.Lower.Cardano _) ->
+  (match Pascard_legacy_regression.Lower.lower_program p with
+   | Ok (Pascard_legacy_regression.Lower.Cardano _) ->
        assert_failure
          "two SignedBy lets then false must not revive the first SignedBy"
-   | Ok (Pascard.Lower.Cps _) | Error _ -> ());
-  match Pascard.Host_eval.eval_program p with
-  | Ok (Pascard.Host_eval.Reject _) -> ()
-  | Ok Pascard.Host_eval.Accept ->
+   | Ok (Pascard_legacy_regression.Lower.Cps _) | Error _ -> ());
+  match Pascard_legacy_regression.Host_eval.eval_program p with
+  | Ok (Pascard_legacy_regression.Host_eval.Reject _) -> ()
+  | Ok Pascard_legacy_regression.Host_eval.Accept ->
       assert_failure "repeated SignedBy then false must reject"
   | Error m -> assert_failure ("repeated shadow host_eval: " ^ m)
 
@@ -3464,9 +3464,9 @@ let test_host_not_bool _ =
   | Error m -> assert_failure ("host not parses: " ^ m)
   | Ok p ->
       assert_bool "if not false then accept else reject host-evals"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"host not compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** The datum property, demonstrated as in the previous rounds: one
     compiled artifact, only the datum and the transaction change, and the
@@ -3475,7 +3475,7 @@ let test_narrowing_one_artifact_many_datums _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_narrowing.pascard") with
   | Error m -> assert_failure m
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"narrowing vesting" out;
       let arts =
         match out.artifacts with
@@ -3523,7 +3523,7 @@ let test_narrowing_maybe_honest_both_directions _ =
   (match Pascard_legacy_regression.Parse.of_string narrowing_vesting_source with
    | Error m -> assert_failure m
    | Ok p ->
-       let out = Pascard.compile_program p in
+       let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
        assert_artifacts_ok ~label:"narrowing Nothing direction 1" out;
        let arts =
          match out.artifacts with
@@ -3555,7 +3555,7 @@ let test_narrowing_maybe_honest_both_directions _ =
   match Pascard_legacy_regression.Parse.of_string signer_only with
   | Error m -> assert_failure ("no-datum-narrowing source parses: " ^ m)
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"narrowing Nothing direction 2" out;
       let arts =
         match out.artifacts with
@@ -3590,8 +3590,8 @@ let test_narrowing_gate_declares_purpose _ =
   | Error m -> assert_failure ("minting-narrowed source parses: " ^ m)
   | Ok p ->
       assert_bool "the narrowing states Minting"
-        (p.Pascard.Ast.purpose = Some Cabol_kernel.Script_context.Minting);
-      let out = Pascard.compile_program p in
+        (p.Pascard_legacy_regression.Ast.purpose = Some Cabol_kernel.Script_context.Minting);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"minting-narrowed policy" out;
       let arts =
         match out.artifacts with
@@ -3631,15 +3631,15 @@ let test_narrowing_redeemer_one_artifact_many_redeemers _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure ("redeemer-narrowed source parses: " ^ m)
   | Ok p ->
-      (match p.Pascard.Ast.script_argument with
+      (match p.Pascard_legacy_regression.Ast.script_argument with
        | Some
-           { Pascard.Ast.redeemer =
-               Pascard.Ast.Redeemer_bound
-                 { name = "redeemer"; element = Pascard.Ast.Redelem_bytes };
+           { Pascard_legacy_regression.Ast.redeemer =
+               Pascard_legacy_regression.Ast.Redeemer_bound
+                 { name = "redeemer"; element = Pascard_legacy_regression.Ast.Redelem_bytes };
              _ } -> ()
        | _ ->
            assert_failure "the redeemer narrowing proves a bytes binding");
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"narrowing redeemer signer" out;
       let arts =
         match out.artifacts with
@@ -3683,7 +3683,7 @@ let test_narrowing_redeemer_one_artifact_many_redeemers _ =
       match Pascard_legacy_regression.Parse.of_string timelock with
       | Error m -> assert_failure ("int-redeemer narrowing parses: " ^ m)
       | Ok p2 ->
-          let out2 = Pascard.compile_program p2 in
+          let out2 = Pascard_legacy_regression.Host_ir_compile.compile_program p2 in
           assert_artifacts_ok ~label:"narrowing int redeemer" out2;
           let arts2 =
             match out2.artifacts with
@@ -3933,9 +3933,9 @@ let test_narrowing_all_six_purposes _ =
       | Error m -> assert_failure (word ^ " narrows: " ^ m)
       | Ok p ->
           assert_bool (word ^ " narrowing states the purpose")
-            (p.Pascard.Ast.purpose = Some canonical);
+            (p.Pascard_legacy_regression.Ast.purpose = Some canonical);
           assert_artifacts_ok ~label:(word ^ " narrowing compiles")
-            (Pascard.compile_program p))
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p))
     [ ("Spending", Cabol_kernel.Script_context.Spending);
       ("Minting", Cabol_kernel.Script_context.Minting);
       ("Rewarding", Cabol_kernel.Script_context.Rewarding);
@@ -3949,21 +3949,21 @@ let test_script_record_previous_syntax_still_compiles _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "vesting_datum_bound.pascard") with
   | Error m -> assert_failure m
   | Ok p -> (
-      match Pascard.Lower.lower_program p with
+      match Pascard_legacy_regression.Lower.lower_program p with
       | Ok
-          (Pascard.Lower.Cardano
-             (Pascard.Lower.Datum_bound
+          (Pascard_legacy_regression.Lower.Cardano
+             (Pascard_legacy_regression.Lower.Datum_bound
                 { beneficiary = Some ("beneficiary", 0);
                   deadline = Some ("deadline", 1) })) ->
           assert_artifacts_ok ~label:"legacy typed-datum route"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | other ->
           assert_failure
             ("legacy typed-datum route still lowers Datum_bound; got: "
              ^ (match other with
-                | Ok (Pascard.Lower.Cardano plan) ->
+                | Ok (Pascard_legacy_regression.Lower.Cardano plan) ->
                     script_record_plan_label plan
-                | Ok (Pascard.Lower.Cps _) -> "Cps"
+                | Ok (Pascard_legacy_regression.Lower.Cps _) -> "Cps"
                 | Error m -> m)))
 
 (** PASC-0: Menhir path accepts core surface without RD fallback. *)
@@ -3976,10 +3976,10 @@ let test_require_ne_and_if_ne _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host accept ne"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"require-ne compile"
-        (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "arts"
       | Some a ->
@@ -3993,7 +3993,7 @@ let test_require_ne_and_if_ne _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject when equal"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)))
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)))
 
 (* PASC-0: true/false operands + residual Var/Bool via 0/1 PEq encoding. *)
 let test_bool_operands _ =
@@ -4004,8 +4004,8 @@ let test_bool_operands _ =
   | Error m -> assert_failure ("bool ops: " ^ m)
   | Ok p ->
       assert_bool "host accept bool"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"bool operands" (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"bool operands" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       let with_let =
         "program B\nparams ctx\nlet flag = true\nrequire-eq flag true\naccept\n"
       in
@@ -4013,10 +4013,10 @@ let test_bool_operands _ =
       | Error m -> assert_failure ("let true: " ^ m)
       | Ok p2 ->
           assert_bool "host_eval let true"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p2));
+            (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p2));
           assert_artifacts_ok ~label:"residual Var/Bool eq"
-            (Pascard.compile_program p2);
-          let out = Pascard.compile_program p2 in
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p2);
+          let out = Pascard_legacy_regression.Host_ir_compile.compile_program p2 in
           (match out.artifacts with
           | None -> assert_failure "arts"
           | Some a ->
@@ -4033,9 +4033,9 @@ let test_require_between_and_deadline_alias _ =
   | Error m -> assert_failure ("between: " ^ m)
   | Ok p ->
       assert_bool "host accept between"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"between compile" (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"between compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "arts"
       | Some a ->
@@ -4049,7 +4049,7 @@ let test_require_between_and_deadline_alias _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject below lo"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)));
       (* Host_codec field name [deadline] injected from Sc_fixture *)
       let sc =
         "program Vest\nparams ctx\nrequire-between 500 deadline 2000 and \
@@ -4064,10 +4064,10 @@ let test_require_between_and_deadline_alias _ =
             (List.assoc "deadline" params);
           assert_equal ~printer:string_of_int 1000
             (List.assoc "deadline_ms" params);
-          let p_ok = Pascard.with_sc_fixture fx p0 in
+          let p_ok = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx p0 in
           assert_bool "deadline alias host accept"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
-          let _out, ev = Pascard.eval_with_sc_fixture fx p0 in
+            (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_ok));
+          let _out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p0 in
           assert_bool "deadline alias BE-009"
             (Eval_reference.is_unit_success ev))
 
@@ -4081,9 +4081,9 @@ let test_require_gt_ge _ =
   | Error m -> assert_failure ("gt/ge: " ^ m)
   | Ok p ->
       assert_bool "host accept gt/ge"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"gt/ge compile" (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"gt/ge compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "arts"
       | Some a ->
@@ -4097,7 +4097,7 @@ let test_require_gt_ge _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject require-gt"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)));
       (match
          Pascard_legacy_regression.Parse.menhir_of_string
            "program G\nparams ctx\nif-ge-accept 5 5\n"
@@ -4105,9 +4105,9 @@ let test_require_gt_ge _ =
       | Error m -> assert_failure ("if-ge-accept: " ^ m)
       | Ok p3 ->
           assert_bool "if-ge-accept host"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p3));
+            (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p3));
           assert_artifacts_ok ~label:"if-ge-accept"
-            (Pascard.compile_program p3))
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p3))
 
 (* PASC-0: require-eq … and require-le … chain (nested Seq). *)
 let test_require_and_chain _ =
@@ -4119,10 +4119,10 @@ let test_require_and_chain _ =
   | Error m -> assert_failure ("and chain: " ^ m)
   | Ok p ->
       assert_bool "host accept and-chain"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"and chain compile"
-        (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "arts"
       | Some a ->
@@ -4137,7 +4137,7 @@ let test_require_and_chain _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject second require"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)));
       (* Live SC-style chain *)
       let sc =
         "program SC\nparams ctx\n\
@@ -4148,10 +4148,10 @@ let test_require_and_chain _ =
       | Error m -> assert_failure m
       | Ok p0 ->
           let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-          let p_ok = Pascard.with_sc_fixture fx p0 in
+          let p_ok = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx p0 in
           assert_bool "SC and-chain host accept"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
-          let _out, ev = Pascard.eval_with_sc_fixture fx p0 in
+            (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_ok));
+          let _out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx p0 in
           assert_bool "SC and-chain BE-009"
             (Eval_reference.is_unit_success ev))
 
@@ -4173,9 +4173,9 @@ let test_list_literal_threshold _ =
   | Error m -> assert_failure ("list: " ^ m)
   | Ok p ->
       assert_bool "host accept list+threshold"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"list threshold" (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"list threshold" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "arts"
       | Some a ->
@@ -4199,7 +4199,7 @@ let test_list_literal_threshold _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject short list"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)));
       (* over bound *)
       let over =
         "program L\nparams ctx\nbound signers 2\nlist signers 1 1 1\naccept\n"
@@ -4208,13 +4208,13 @@ let test_list_literal_threshold _ =
       | Error m -> assert_failure m
       | Ok p3 ->
           assert_bool "host reject over bound list"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p3)));
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p3)));
       let path = legacy_example "c04_list_threshold.pascard" in
       (match Pascard_legacy_regression.Parse.of_file path with
       | Error m -> assert_failure m
       | Ok p4 ->
           assert_artifacts_ok ~label:"c04 list file"
-            (Pascard.compile_program p4))
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p4))
 
 (* PASC-2/C02: multi-sig threshold teaching example (residual n_signers).
    Mirrors multi_sig_threshold_c02_ast: [let n_signers = present] then
@@ -4226,9 +4226,9 @@ let test_msig_c02_threshold_file _ =
   | Ok p ->
       (* Host path: need 3 <= present 5 → accept. *)
       assert_bool "host accept c02 msig threshold"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       (* Residual C02 shape: Let n_signers + If (PLte …). *)
-      (match Pascard.Lower.to_cps p with
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure ("c02 msig to_cps: " ^ m)
       | Ok cps -> (
           match Cabol_cps.Cps_ast.strip_locations cps.body with
@@ -4238,7 +4238,7 @@ let test_msig_c02_threshold_file _ =
               assert_failure
                 "expected Let n_signers + residual If (PLte) for C02 msig \
                  file"));
-      assert_artifacts_ok ~label:"c02 msig file compile" (Pascard.compile_program p);
+      assert_artifacts_ok ~label:"c02 msig file compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       (* BE-009 observational: compiled validator evaluates to unit success. *)
       let r = eval_validator_of_program p in
       assert_bool
@@ -4263,9 +4263,9 @@ let test_msig_c02_threshold_short_eval_failure _ =
   | Error m -> assert_failure ("c02 msig short: " ^ m)
   | Ok p ->
       assert_bool "host reject short c02 msig"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"c02 msig short compile"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       let r = eval_validator_of_program p in
       assert_bool
         (Printf.sprintf "c02 msig short eval → Failure; got %s"
@@ -4290,10 +4290,10 @@ let test_bound_require_len_threshold _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host accept bound+threshold"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"bound threshold compile"
-        (Pascard.compile_program p);
-      let out = Pascard.compile_program p in
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       (match out.artifacts with
       | None -> assert_failure "arts"
       | Some a ->
@@ -4307,7 +4307,7 @@ let test_bound_require_len_threshold _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject over bound"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)));
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)));
       let miss =
         "program T\nparams ctx\nrequire-len signers 1\naccept\n"
       in
@@ -4345,7 +4345,7 @@ let test_menhir_six_purposes _ =
                 (String.lowercase_ascii
                    (Cabol_kernel.Script_context.purpose_to_string pur'));
               assert_artifacts_ok ~label:("purpose " ^ pur)
-                (Pascard.compile_program p)))
+                (Pascard_legacy_regression.Host_ir_compile.compile_program p)))
     purposes
 
 (* PASC-1: when Claim(amount) payload syntax (tag match; bind surface-only). *)
@@ -4372,8 +4372,8 @@ let test_when_payload_syntax _ =
   | Error m -> assert_failure ("payload when: " ^ m)
   | Ok p ->
       assert_bool "host accept Claim(amount)"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"payload when" (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"payload when" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** PASC-1 / S2 (W15): [when Claim(amount)] now residual-lowers — the
     scrutinee is the Constr [Data] param and the residual decodes tag + field
@@ -4404,13 +4404,13 @@ let test_constr_field_bind_claim_amount_eval _ =
   match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("constr field base parse: " ^ m)
   | Ok p ->
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"claim amount residual compile" out;
       (match out.artifacts with
       | None -> assert_failure "claim amount: no artifacts"
       | Some arts ->
           (* Accept: Claim (tag 0) payload amount 50 ≤ 100 → unit. *)
-          let d_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+          let d_ok = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
           let ev_ok = Eval_reference.evaluate_validator_with_data arts d_ok in
           assert_bool
             (Printf.sprintf "BE-009 accept amount=50; got %s"
@@ -4418,7 +4418,7 @@ let test_constr_field_bind_claim_amount_eval _ =
             (Eval_reference.is_unit_success ev_ok);
           (* Reject: amount 200 > 100 → Failure (opposite outcome, same
              residual — anti-theater). *)
-          let d_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+          let d_bad = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
           let ev_bad = Eval_reference.evaluate_validator_with_data arts d_bad in
           assert_bool
             (Printf.sprintf "BE-009 reject amount=200; got %s"
@@ -4429,18 +4429,18 @@ let test_constr_field_bind_claim_amount_eval _ =
 let test_schema_constr_field_inject_eval _ =
   let sch =
     {
-      Pascard.Ast.schema_name = "PayParams";
+      Pascard_legacy_regression.Ast.schema_name = "PayParams";
       schema_version = 1;
       fields = [ ("need", "Int"); ("have", "Int") ];
     }
   in
   let values =
     [
-      ("need", Pascard.Host_codec.VInt 5);
-      ("have", Pascard.Host_codec.VInt 10);
+      ("need", Pascard_legacy_regression.Host_codec.VInt 5);
+      ("have", Pascard_legacy_regression.Host_codec.VInt 10);
     ]
   in
-  let d = Pascard.Host_codec.encode_or_fail sch values in
+  let d = Pascard_legacy_regression.Host_codec.encode_or_fail sch values in
   (* Data_project field indices match schema order. *)
   (match Cabol_kernel.Data_project.field_int d ~index:0 with
   | Error e -> assert_failure e
@@ -4448,16 +4448,16 @@ let test_schema_constr_field_inject_eval _ =
   (match Cabol_kernel.Data_project.field_int d ~index:1 with
   | Error e -> assert_failure e
   | Ok n -> assert_equal ~printer:string_of_int 10 n);
-  let base : Pascard.Ast.program =
+  let base : Pascard_legacy_regression.Ast.program =
     {
       name = "SchemaInject";
       params = [ "ctx" ];
       body =
-        Pascard.Ast.Seq
-          ( Pascard.Ast.Require
-              ( Pascard.Ast.Le (Pascard.Ast.Var "need", Pascard.Ast.Var "have"),
+        Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.Require
+              ( Pascard_legacy_regression.Ast.Le (Pascard_legacy_regression.Ast.Var "need", Pascard_legacy_regression.Ast.Var "have"),
                 "budget" ),
-            Pascard.Ast.Accept );
+            Pascard_legacy_regression.Ast.Accept );
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
       script_argument = None;
@@ -4468,12 +4468,12 @@ let test_schema_constr_field_inject_eval _ =
       functions = [];
     }
   in
-  (match Pascard.Host_codec.inject_from_data sch d base with
+  (match Pascard_legacy_regression.Host_codec.inject_from_data sch d base with
   | Error e -> assert_failure e
   | Ok p_ok ->
       assert_bool "host accept need≤have"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
-      let out = Pascard.compile_program p_ok in
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_ok));
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p_ok in
       assert_artifacts_ok ~label:"schema inject compile" out;
       (match out.artifacts with
       | None -> assert_failure "schema inject: no artifacts"
@@ -4485,18 +4485,18 @@ let test_schema_constr_field_inject_eval _ =
             (Eval_reference.is_unit_success ev)));
   (* Reject: need=20 > have=10 *)
   let d_bad =
-    Pascard.Host_codec.encode_or_fail sch
+    Pascard_legacy_regression.Host_codec.encode_or_fail sch
       [
-        ("need", Pascard.Host_codec.VInt 20);
-        ("have", Pascard.Host_codec.VInt 10);
+        ("need", Pascard_legacy_regression.Host_codec.VInt 20);
+        ("have", Pascard_legacy_regression.Host_codec.VInt 10);
       ]
   in
-  match Pascard.Host_codec.inject_from_data sch d_bad base with
+  match Pascard_legacy_regression.Host_codec.inject_from_data sch d_bad base with
   | Error e -> assert_failure e
   | Ok p_bad ->
       assert_bool "host reject need>have"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad));
-      let out_bad = Pascard.compile_program p_bad in
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p_bad));
+      let out_bad = Pascard_legacy_regression.Host_ir_compile.compile_program p_bad in
       assert_artifacts_ok ~label:"schema inject reject compile" out_bad;
       match out_bad.artifacts with
       | None -> assert_failure "schema inject reject: no artifacts"
@@ -4562,16 +4562,16 @@ let test_cps_evidence_walkers_keep_located_children _ =
 
 (** PASC-4: residual fixed-length list sum (PAdd chain) + threshold accept. *)
 let test_bound_coll_sum_threshold_accept _ =
-  match Pascard.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
   | Error e -> assert_failure e
   | Ok c ->
-      assert_equal ~printer:string_of_int 60 (Pascard.Bound_coll.sum c);
+      assert_equal ~printer:string_of_int 60 (Pascard_legacy_regression.Bound_coll.sum c);
       let p =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:50 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:50 c
       in
       assert_bool "host accept sum≥threshold"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      (match Pascard.Lower.to_cps p with
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure ("sum threshold to_cps: " ^ m)
       | Ok cps ->
           assert_bool "residual CPS has PAdd"
@@ -4579,7 +4579,7 @@ let test_bound_coll_sum_threshold_accept _ =
           assert_bool "residual CPS has PLte"
             (cps_has_primop Cabol_cps.Cps_ast.PLte cps.body));
       assert_artifacts_ok ~label:"sum threshold accept compile"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       let r = eval_validator_of_program p in
       assert_bool
         (Printf.sprintf "sum threshold accept → unit; got %s"
@@ -4588,21 +4588,21 @@ let test_bound_coll_sum_threshold_accept _ =
 
 (** PASC-4: residual sum below threshold → Eval_reference Failure. *)
 let test_bound_coll_sum_threshold_reject _ =
-  match Pascard.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"weights" ~max_len:8 [ 10; 20; 30 ] with
   | Error e -> assert_failure e
   | Ok c ->
       let p =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:100 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:100 c
       in
       assert_bool "host reject sum<threshold"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p));
-      (match Pascard.Lower.to_cps p with
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p));
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure m
       | Ok cps ->
           assert_bool "reject path still residual PAdd"
             (cps_has_primop Cabol_cps.Cps_ast.PAdd cps.body));
       assert_artifacts_ok ~label:"sum threshold reject compile"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       let r = eval_validator_of_program p in
       assert_bool
         (Printf.sprintf "sum threshold reject → Failure; got %s"
@@ -4611,14 +4611,14 @@ let test_bound_coll_sum_threshold_reject _ =
 
 (** PASC-4: multi-step four ints residual-sum (1+2+3+4=10) ≥ 10. *)
 let test_bound_coll_sum_threshold_multi_step _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 1; 2; 3; 4 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:8 [ 1; 2; 3; 4 ] with
   | Error e -> assert_failure e
   | Ok c ->
       let p =
-        Pascard.Bound_coll.to_sum_threshold_program ~name:"PasCard-sum-n4"
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~name:"PasCard-sum-n4"
           ~threshold:10 c
       in
-      (match Pascard.Lower.to_cps p with
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure m
       | Ok cps ->
           assert_bool "n4 residual PAdd"
@@ -4632,16 +4632,16 @@ let test_bound_coll_sum_threshold_multi_step _ =
 (** PASC-4: empty / singleton residual edges (no false list-builtin claim). *)
 let test_bound_coll_sum_threshold_edges _ =
   (* Empty → sum 0; threshold 0 accepts without PAdd. *)
-  (match Pascard.Bound_coll.make ~name:"e" ~max_len:8 [] with
+  (match Pascard_legacy_regression.Bound_coll.make ~name:"e" ~max_len:8 [] with
   | Error e -> assert_failure e
   | Ok c ->
       let p =
-        Pascard.Bound_coll.to_sum_threshold_program ~name:"sum-empty"
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~name:"sum-empty"
           ~threshold:0 c
       in
       assert_bool "empty host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      (match Pascard.Lower.to_cps p with
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure m
       | Ok cps ->
           assert_bool "empty has no PAdd"
@@ -4651,13 +4651,13 @@ let test_bound_coll_sum_threshold_edges _ =
       let r = eval_validator_of_program p in
       assert_bool "empty BE-009 unit" (Eval_reference.is_unit_success r));
   (* Singleton: residual compare only (no PAdd). *)
-  (match Pascard.Bound_coll.make ~name:"s" ~max_len:8 [ 42 ] with
+  (match Pascard_legacy_regression.Bound_coll.make ~name:"s" ~max_len:8 [ 42 ] with
   | Error e -> assert_failure e
   | Ok c ->
       let p_ok =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:42 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:42 c
       in
-      (match Pascard.Lower.to_cps p_ok with
+      (match Pascard_legacy_regression.Lower.to_cps p_ok with
       | Error m -> assert_failure m
       | Ok cps ->
           assert_bool "singleton no PAdd"
@@ -4667,18 +4667,18 @@ let test_bound_coll_sum_threshold_edges _ =
       assert_bool "singleton BE-009 unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p_ok));
       let p_bad =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:43 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:43 c
       in
       assert_bool "singleton BE-009 Failure"
         (Eval_reference.is_failure (eval_validator_of_program p_bad)));
   (* Two-element: must residual PAdd (not host-fold only). *)
-  match Pascard.Bound_coll.make ~name:"t" ~max_len:8 [ 7; 8 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"t" ~max_len:8 [ 7; 8 ] with
   | Error e -> assert_failure e
   | Ok c ->
       let p =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:15 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:15 c
       in
-      (match Pascard.Lower.to_cps p with
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure m
       | Ok cps ->
           assert_bool "pair residual PAdd"
@@ -4694,9 +4694,9 @@ let test_bound_coll_sum_threshold_edges _ =
 (** PASC-3: evaluate_validator_with_data + Sc_fixture Data blob accept. *)
 let test_eval_with_sc_fixture_data_accept _ =
   let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-  let p = Pascard.c01_from_sc_fixture fx in
+  let p = Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture fx in
   (* Fresh base without double inject: c01_from_sc_fixture already injects. *)
-  let out = Pascard.compile_program p in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
   assert_artifacts_ok ~label:"c01 sc data path compile" out;
   match out.artifacts with
   | None -> assert_failure "no artifacts for with_data path"
@@ -4753,8 +4753,8 @@ let test_cli_compile_source_map _ =
 
 (** PASC-5: compile path emits source_map_v3 (C01 + C06). *)
 let test_source_map_v3_c01_c06 _ =
-  let check ~label (p : Pascard.Ast.program) =
-    let out = Pascard.compile_program p in
+  let check ~label (p : Pascard_legacy_regression.Ast.program) =
+    let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
     assert_artifacts_ok ~label out;
     match out.artifacts with
     | None -> assert_failure (label ^ ": no artifacts")
@@ -4768,7 +4768,7 @@ let test_source_map_v3_c01_c06 _ =
   in
   check ~label:"C01 always_accept" (Pascard_fixtures.always_accept_ast ());
   check ~label:"C01 from sc fixture"
-    (Pascard.c01_from_sc_fixture
+    (Pascard_legacy_regression.Host_ir_compile.c01_from_sc_fixture
        (Cabol_kernel.Sc_fixture.c01_accept_fixture ()));
   check ~label:"C06 minting_policy"
     (Pascard_fixtures.minting_policy_c06_ast ());
@@ -4810,9 +4810,9 @@ let test_menhir_nested_if_in_case_arm _ =
   | Error m -> assert_failure ("nested if in case: " ^ m)
   | Ok p ->
       assert_artifacts_ok ~label:"nested if in case"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       assert_bool "host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p))
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p))
 
 (* PASC-0/1: case exhaustiveness on variant tags (Menhir). *)
 let test_menhir_case_exhaustiveness _ =
@@ -4834,7 +4834,7 @@ let test_menhir_case_exhaustiveness _ =
   | Error m -> assert_failure ("complete case: " ^ m)
   | Ok p ->
       assert_bool "host accept Claim"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p)));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p)));
   let with_other =
     "program E\nparams ctx\ntype Act variant Claim Refund\nlet tag = 0\n\
      case tag\nwhen Claim\naccept\notherwise\nreject o\nend-case\n"
@@ -4948,7 +4948,7 @@ let test_menhir_primary_accept _ =
   | Error m -> assert_failure ("menhir: " ^ m)
   | Ok p ->
       assert_equal ~printer:(fun s -> s) "M" p.name;
-      assert_artifacts_ok ~label:"menhir compile" (Pascard.compile_program p)
+      assert_artifacts_ok ~label:"menhir compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_menhir_case_and_schema _ =
   let src =
@@ -4960,7 +4960,7 @@ let test_menhir_case_and_schema _ =
   | Ok p ->
       assert_bool "has type" (List.length p.types = 1);
       assert_bool "has schema" (Option.is_some p.schema);
-      assert_artifacts_ok ~label:"menhir case" (Pascard.compile_program p)
+      assert_artifacts_ok ~label:"menhir case" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_menhir_parity_with_rd _ =
   let samples =
@@ -4978,7 +4978,7 @@ let test_menhir_parity_with_rd _ =
       | Ok m, Ok u ->
           assert_equal ~printer:(fun s -> s) ~msg:"name" m.name u.name;
           assert_artifacts_ok ~label:"menhir parity"
-            (Pascard.compile_program m)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program m)
       | Error e, _ -> assert_failure ("menhir fail: " ^ e)
       | _, Error e -> assert_failure ("unified fail: " ^ e))
     samples
@@ -4991,7 +4991,7 @@ let test_definite_assignment_unbound _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
-      match Pascard.Lower.to_cps p with
+      match Pascard_legacy_regression.Lower.to_cps p with
       | Ok _ -> assert_failure "expected DA error for unbound_x"
       | Error msg ->
           assert_bool "mentions unbound/assignment"
@@ -5006,10 +5006,10 @@ let test_definite_assignment_let_ok _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
-      match Pascard.Lower.to_cps p with
+      match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure m
       | Ok _ ->
-          assert_artifacts_ok ~label:"DA let ok" (Pascard.compile_program p))
+          assert_artifacts_ok ~label:"DA let ok" (Pascard_legacy_regression.Host_ir_compile.compile_program p))
 
 let test_definite_assignment_if_both_branches _ =
   (* x assigned only in then branch — use after if is not in our surface
@@ -5020,7 +5020,7 @@ let test_definite_assignment_if_both_branches _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error m -> assert_failure m
   | Ok p -> (
-      match Pascard.Lower.to_cps p with
+      match Pascard_legacy_regression.Lower.to_cps p with
       | Ok _ -> assert_failure "expected DA error for y"
       | Error msg ->
           assert_bool "mentions y"
@@ -5034,14 +5034,14 @@ let test_definite_assignment_fun_formal _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_artifacts_ok ~label:"DA fun formal"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (* DEF-H-02: Case definite assignment checks every arm from the incoming
    assigned set and intersects the arm outputs — an assignment made in one
    arm must not leak into a sibling arm's check (the old fold checked arm 2
    against arm 1's output and over-accepted until a confusing lower error). *)
 let test_defect_r1_case_da_arm_intersection _ =
-  let open Pascard.Ast in
+  let open Pascard_legacy_regression.Ast in
   let case_body =
     Case
       {
@@ -5059,7 +5059,7 @@ let test_defect_r1_case_da_arm_intersection _ =
   | Error m -> assert_failure m
   | Ok p ->
       let p = { p with body = case_body } in
-      (match Pascard.Lower.to_cps p with
+      (match Pascard_legacy_regression.Lower.to_cps p with
        | Ok _ -> assert_failure "lower accepted the arm-local assignment leak"
        | Error msg ->
            (* [Lower.to_cps] runs [Assign.check_program] first: the failure
@@ -5167,23 +5167,23 @@ let test_defect_r1_tag_pattern_ne_and_left_var _ =
    | Error m -> assert_failure ("tag <> Refund should compile: " ^ m)
    | Ok p ->
        assert_artifacts_ok ~label:"tag <> Refund compiles"
-         (Pascard.compile_program p);
+         (Pascard_legacy_regression.Host_ir_compile.compile_program p);
        assert_bool "tag=Claim <> Refund is true → reject"
-         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+         (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p)));
   (* Tag operand on the LEFT of [<>]. *)
   (match Pascard_legacy_regression.Parse.menhir_of_string (build ~tag:"0" ~lhs:"Refund" ~rhs:"tag") with
    | Error m -> assert_failure ("Refund <> tag should compile: " ^ m)
    | Ok p ->
        assert_artifacts_ok ~label:"Refund <> tag compiles"
-         (Pascard.compile_program p);
+         (Pascard_legacy_regression.Host_ir_compile.compile_program p);
        assert_bool "Refund <> tag=Claim is true → reject"
-         (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+         (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p)));
   (* Value discriminator: the matching tag takes the accept branch. *)
   match Pascard_legacy_regression.Parse.menhir_of_string (build ~tag:"1" ~lhs:"tag" ~rhs:"Refund") with
   | Error m -> assert_failure ("tag=1 <> Refund should compile: " ^ m)
   | Ok p ->
       assert_bool "tag=Refund <> Refund is false → accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p))
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p))
 
 (** PASC-2: pure function + add + call (host + compile). *)
 let test_function_add_call _ =
@@ -5196,9 +5196,9 @@ let test_function_add_call _ =
   | Ok p ->
       assert_equal 1 (List.length p.functions);
       assert_bool "host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"function compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** PASC-0/2: Menhir path parses function headers without RD fallback. *)
 let test_menhir_function_header _ =
@@ -5213,9 +5213,9 @@ let test_menhir_function_header _ =
       assert_equal ~printer:(fun s -> s) "double"
         (List.hd p.functions).fun_name;
       assert_bool "host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"menhir function compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_function_arity_error _ =
   let src =
@@ -5224,7 +5224,7 @@ let test_function_arity_error _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error _ -> () (* may fail at parse or later *)
   | Ok p -> (
-      match Pascard.Lower.to_cps p with
+      match Pascard_legacy_regression.Lower.to_cps p with
       | Ok _ -> assert_failure "expected arity error"
       | Error msg ->
           assert_bool "mentions function/args"
@@ -5238,9 +5238,9 @@ let test_surface_function_threshold_file _ =
   | Ok p ->
       assert_bool "has functions" (List.length p.functions >= 2);
       assert_bool "host ok"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"function threshold"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** PASC-2: multi-stmt block function + statement call. *)
 let test_block_function_call_stmt _ =
@@ -5262,11 +5262,11 @@ let test_block_function_call_stmt _ =
   | Error m -> assert_failure m
   | Ok p -> (
       match p.functions with
-      | [ { fun_name = "check"; fun_body = Pascard.Ast.Block _; _ } ] ->
+      | [ { fun_name = "check"; fun_body = Pascard_legacy_regression.Ast.Block _; _ } ] ->
           assert_bool "host accept"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+            (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
           assert_artifacts_ok ~label:"block function compile"
-            (Pascard.compile_program p);
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p);
           (* Reject path: need > have *)
           let bad =
             String.concat "\n"
@@ -5286,8 +5286,8 @@ let test_block_function_call_stmt _ =
           | Error m -> assert_failure m
           | Ok pbad ->
               assert_bool "host reject"
-                (Pascard.Host_eval.is_reject
-                   (Pascard.Host_eval.eval_program pbad)))
+                (Pascard_legacy_regression.Host_eval.is_reject
+                   (Pascard_legacy_regression.Host_eval.eval_program pbad)))
       | _ -> assert_failure "expected one block function check")
 
 let test_surface_block_function_file _ =
@@ -5297,13 +5297,13 @@ let test_surface_block_function_file _ =
   | Ok p ->
       assert_bool "has block fn"
         (List.exists
-           (fun (f : Pascard.Ast.fun_decl) ->
-             match f.fun_body with Pascard.Ast.Block _ -> true | _ -> false)
+           (fun (f : Pascard_legacy_regression.Ast.fun_decl) ->
+             match f.fun_body with Pascard_legacy_regression.Ast.Block _ -> true | _ -> false)
            p.functions);
       assert_bool "host ok"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"block function file"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** PASC-0/2: Menhir parses block functions without RD fallback. *)
 let test_menhir_block_function _ =
@@ -5325,11 +5325,11 @@ let test_menhir_block_function _ =
   | Error m -> assert_failure ("menhir block: " ^ m)
   | Ok p -> (
       match p.functions with
-      | [ { fun_name = "check"; fun_body = Pascard.Ast.Block _; _ } ] ->
+      | [ { fun_name = "check"; fun_body = Pascard_legacy_regression.Ast.Block _; _ } ] ->
           assert_bool "host accept"
-            (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+            (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
           assert_artifacts_ok ~label:"menhir block compile"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "expected Menhir block function check")
 
 (** PASC-0/2: nested if/case inside Menhir block function. *)
@@ -5365,9 +5365,9 @@ let test_menhir_block_nested_if_case _ =
   | Ok p ->
       assert_equal ~msg:"two block fns" 2 (List.length p.functions);
       assert_bool "host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"menhir nested block"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       let bad_gate =
         String.concat "\n"
           [
@@ -5389,8 +5389,8 @@ let test_menhir_block_nested_if_case _ =
       | Error m -> assert_failure m
       | Ok pbad ->
           assert_bool "host reject nested else"
-            (Pascard.Host_eval.is_reject
-               (Pascard.Host_eval.eval_program pbad)))
+            (Pascard_legacy_regression.Host_eval.is_reject
+               (Pascard_legacy_regression.Host_eval.eval_program pbad)))
 
 (** PASC-2: host interpreter scalar Let/If/Require (no UPLC). *)
 let test_host_eval_scalar _ =
@@ -5401,7 +5401,7 @@ let test_host_eval_scalar _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       let bad =
         "program H\nparams ctx\nlet x = 0\nrequire-lt 0 x\naccept\n"
       in
@@ -5409,7 +5409,7 @@ let test_host_eval_scalar _ =
       | Error m -> assert_failure m
       | Ok p2 ->
           assert_bool "host reject"
-            (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p2)))
+            (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p2)))
 
 (** PASC-2 done: Host_eval covers Seq / If / Require / Let / Call (pure +
     block Call_stmt) with accept and reject outcomes. *)
@@ -5431,10 +5431,10 @@ let test_host_eval_seq_if_require_let_call _ =
   | Error m -> assert_failure ("host_eval pure: " ^ m)
   | Ok p ->
       assert_bool "host_eval pure Call/Let/Require/If accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       (* Seq of two requires then accept *)
       assert_bool "body uses Seq after function"
-        (match p.body with Pascard.Ast.Let _ | Pascard.Ast.Seq _ -> true | _ -> true));
+        (match p.body with Pascard_legacy_regression.Ast.Let _ | Pascard_legacy_regression.Ast.Seq _ -> true | _ -> true));
   let pure_bad =
     "program HostCoreBad\n\
      params ctx\n\
@@ -5447,7 +5447,7 @@ let test_host_eval_seq_if_require_let_call _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host_eval pure Call require reject"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p)));
   (* Block Call_stmt + Seq *)
   let block_src =
     "program HostBlock\n\
@@ -5463,7 +5463,7 @@ let test_host_eval_seq_if_require_let_call _ =
   | Error m -> assert_failure ("host_eval block: " ^ m)
   | Ok p ->
       assert_bool "host_eval Call_stmt accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p)));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p)));
   let block_bad =
     "program HostBlockBad\n\
      params ctx\n\
@@ -5478,20 +5478,20 @@ let test_host_eval_seq_if_require_let_call _ =
   | Error m -> assert_failure m
   | Ok p ->
       assert_bool "host_eval Call_stmt require reject"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p))
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p))
 
 let test_host_eval_after_sc_inject _ =
   match Pascard_legacy_regression.Parse.of_file (fixture_path "c01_live_sc.pascard") with
   | Error m -> assert_failure m
   | Ok p0 ->
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
-      let p_ok = Pascard.with_sc_fixture fx p0 in
+      let p_ok = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx p0 in
       assert_bool "host eval accept after SC inject"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_ok));
       let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
-      let p_bad = Pascard.with_sc_fixture fx_bad p0 in
+      let p_bad = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx_bad p0 in
       assert_bool "host eval reject bad redeemer"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad))
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p_bad))
 
 (** PASC-3: [examples/pascard/c01_deadline_alias.pascard] — Host_codec field
     name [deadline] via Sc_fixture inject (no host [let]; residual only). *)
@@ -5506,18 +5506,18 @@ let test_surface_c01_deadline_alias_file _ =
       assert_equal ~printer:string_of_int 1000 (List.assoc "deadline" params);
       assert_equal ~printer:string_of_int 1000
         (List.assoc "deadline_ms" params);
-      let p_ok = Pascard.with_sc_fixture fx_ok p0 in
+      let p_ok = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx_ok p0 in
       assert_bool "deadline alias host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
-      let out, ev = Pascard.eval_with_sc_fixture fx_ok p0 in
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_ok));
+      let out, ev = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_ok p0 in
       assert_artifacts_ok ~label:"c01_deadline_alias accept" out;
       assert_bool "deadline alias BE-009 unit"
         (Eval_reference.is_unit_success ev);
       let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_deadline_fixture () in
-      let p_bad = Pascard.with_sc_fixture fx_bad p0 in
+      let p_bad = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx_bad p0 in
       assert_bool "deadline reject host"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad));
-      let out_bad, ev_bad = Pascard.eval_with_sc_fixture fx_bad p0 in
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p_bad));
+      let out_bad, ev_bad = Pascard_legacy_regression.Host_ir_compile.eval_with_sc_fixture fx_bad p0 in
       assert_artifacts_ok ~label:"c01_deadline_alias reject compile" out_bad;
       assert_bool "deadline reject not unit"
         (not (Eval_reference.is_unit_success ev_bad))
@@ -5636,9 +5636,9 @@ let test_parse_let_int_accept _ =
   | Error msg -> assert_failure ("parse let: " ^ msg)
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.Let ("x", Pascard.Ast.Int 42, Pascard.Ast.Accept) ->
+      | Pascard_legacy_regression.Ast.Let ("x", Pascard_legacy_regression.Ast.Int 42, Pascard_legacy_regression.Ast.Accept) ->
           assert_artifacts_ok ~label:"compile let x = 42 accept"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ -> assert_failure "parse let: expected Let (x, Int 42, Accept)")
 
 let test_parse_let_then_require_seq _ =
@@ -5649,15 +5649,15 @@ let test_parse_let_then_require_seq _ =
   | Error msg -> assert_failure ("parse let+require: " ^ msg)
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.Let
+      | Pascard_legacy_regression.Ast.Let
           ( "n",
-            Pascard.Ast.Int 1,
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require
-                  (Pascard.Ast.Eq (Pascard.Ast.Int 1, Pascard.Ast.Int 1), _),
-                Pascard.Ast.Accept ) ) ->
+            Pascard_legacy_regression.Ast.Int 1,
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require
+                  (Pascard_legacy_regression.Ast.Eq (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Int 1), _),
+                Pascard_legacy_regression.Ast.Accept ) ) ->
           assert_artifacts_ok ~label:"compile let+require seq"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ ->
           assert_failure
             "parse let+require: expected Let (n, Int 1, Seq(Require, Accept))")
@@ -5670,17 +5670,17 @@ let test_parse_require_eq_var_operand _ =
   | Error msg -> assert_failure ("parse require-eq var: " ^ msg)
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.Let
+      | Pascard_legacy_regression.Ast.Let
           ( "x",
-            Pascard.Ast.Int 5,
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require
-                  ( Pascard.Ast.Eq
-                      (Pascard.Ast.Var "x", Pascard.Ast.Int 5),
+            Pascard_legacy_regression.Ast.Int 5,
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require
+                  ( Pascard_legacy_regression.Ast.Eq
+                      (Pascard_legacy_regression.Ast.Var "x", Pascard_legacy_regression.Ast.Int 5),
                     "require-eq" ),
-                Pascard.Ast.Accept ) ) ->
+                Pascard_legacy_regression.Ast.Accept ) ) ->
           assert_artifacts_ok ~label:"compile require-eq x 5"
-            (Pascard.compile_program p)
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p)
       | _ ->
           assert_failure
             "parse require-eq var: expected Let + Require (Eq (Var x, Int 5))")
@@ -5691,7 +5691,7 @@ let test_fixture_require_eq_var _ =
   | Ok p ->
       assert_equal "RequireEqVar" p.name;
       assert_artifacts_ok ~label:"fixture require_eq_var compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (* FAM-2 (user decision 2026-11-03): the canonical claim fixture is a v2
    source with declared consts, so the file route under test is the
@@ -5741,10 +5741,10 @@ let test_fixture_let_bind _ =
   | Ok p ->
       assert_equal "LetBind" p.name;
       (match p.body with
-      | Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept) -> ()
+      | Pascard_legacy_regression.Ast.Let ("x", Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Accept) -> ()
       | _ -> assert_failure "fixture let_bind: expected Let (x, Int 1, Accept)");
       assert_artifacts_ok ~label:"fixture let_bind compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (* -------------------------------------------------------------------------- *)
 (* Integration: CLI compile all examples/pascard/*.pascard                     *)
@@ -5894,7 +5894,7 @@ let test_non_spending_purpose_reaches_backend_input _ =
   with
   | Error msg -> assert_failure ("non-spending parse: " ^ msg)
   | Ok p ->
-      (match Pascard.program_backend_input p with
+      (match Pascard_legacy_regression.Host_ir_compile.program_backend_input p with
        | Error m -> assert_failure ("non-spending backend_input: " ^ m)
        | Ok input ->
            assert_equal ~printer:purpose_printer
@@ -5904,21 +5904,21 @@ let test_non_spending_purpose_reaches_backend_input _ =
              input.field_strategy);
       (* Compile path stays green under non-Spending purpose. *)
       assert_artifacts_ok ~label:"non-spending compile (purpose_minting)"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_minting_policy_c06_ast_backend_input _ =
   let p = Pascard_fixtures.minting_policy_c06_ast () in
   (* AST helper defaults to purpose Some Minting. *)
   assert_equal ~printer:purpose_printer
     (Some Cabol_kernel.Script_context.Minting)
-    (Pascard.effective_purpose p);
-  (match Pascard.program_backend_input p with
+    (Pascard_legacy_regression.Host_ir_compile.effective_purpose p);
+  (match Pascard_legacy_regression.Host_ir_compile.program_backend_input p with
    | Error m -> assert_failure ("minting_c06 backend_input: " ^ m)
    | Ok input ->
        assert_equal ~printer:purpose_printer
          ~msg:"C06 backend input purpose = Minting"
          (Some Cabol_kernel.Script_context.Minting) input.purpose);
-  assert_artifacts_ok ~label:"minting_policy_c06_ast compile" (Pascard.compile_program p)
+  assert_artifacts_ok ~label:"minting_policy_c06_ast compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_minting_policy_c06_example_file _ =
   (* examples/pascard/minting_policy_c06.pascard parses with purpose
@@ -5934,13 +5934,13 @@ let test_minting_policy_c06_example_file _ =
       assert_equal ~printer:purpose_printer
         ~msg:"example purpose = Minting"
         (Some Cabol_kernel.Script_context.Minting) p.purpose;
-      (match Pascard.program_backend_input p with
+      (match Pascard_legacy_regression.Host_ir_compile.program_backend_input p with
        | Error m -> assert_failure ("minting_policy_c06 backend_input: " ^ m)
        | Ok input ->
            assert_equal ~printer:purpose_printer
              (Some Cabol_kernel.Script_context.Minting) input.purpose);
       assert_artifacts_ok ~label:"minting_policy_c06 example compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_wirth_minting_scalar_example_file _ =
   let path = legacy_example "wirth_minting_scalar.pascard" in
@@ -5956,18 +5956,18 @@ let test_wirth_minting_scalar_example_file _ =
         ~msg:"example purpose = Minting"
         (Some Cabol_kernel.Script_context.Minting) p.purpose;
       (match p.body with
-      | Pascard.Ast.Let
+      | Pascard_legacy_regression.Ast.Let
           ( "unit_price",
-            Pascard.Ast.Int 2,
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require
-                  ( Pascard.Ast.Eq
-                      (Pascard.Ast.Var "unit_price", Pascard.Ast.Int 2),
+            Pascard_legacy_regression.Ast.Int 2,
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require
+                  ( Pascard_legacy_regression.Ast.Eq
+                      (Pascard_legacy_regression.Ast.Var "unit_price", Pascard_legacy_regression.Ast.Int 2),
                     _ ),
-                Pascard.Ast.Accept ) ) -> ()
+                Pascard_legacy_regression.Ast.Accept ) ) -> ()
       | _ -> assert_failure "expected scalar const plus require and accept AST");
       let formatted =
-        match Pascard.Pretty.wirth_program p with
+        match Pascard_legacy_regression.Pretty.wirth_program p with
         | Ok source -> source
         | Error msg -> assert_failure ("wirth_minting_scalar format: " ^ msg)
       in
@@ -5978,7 +5978,7 @@ let test_wirth_minting_scalar_example_file _ =
       in
       assert_equal ~msg:"Wirth minting exact structural round-trip" p reparsed;
       let formatted_again =
-        match Pascard.Pretty.wirth_program reparsed with
+        match Pascard_legacy_regression.Pretty.wirth_program reparsed with
         | Ok source -> source
         | Error msg ->
             assert_failure ("wirth_minting_scalar second format: " ^ msg)
@@ -5997,13 +5997,13 @@ let test_wirth_minting_scalar_example_file _ =
           assert_bool ("legacy directive emitted: " ^ legacy)
             (not (contains_substr canonical legacy)))
         [ "require-eq"; "if-ge"; "end-if"; "require-tx-" ];
-      (match Pascard.program_backend_input p with
+      (match Pascard_legacy_regression.Host_ir_compile.program_backend_input p with
        | Error msg -> assert_failure ("wirth_minting_scalar backend_input: " ^ msg)
        | Ok input ->
            assert_equal ~printer:purpose_printer
              ~msg:"backend input purpose = Minting"
              (Some Cabol_kernel.Script_context.Minting) input.purpose);
-      let out = Pascard.compile_program p in
+      let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
       assert_artifacts_ok ~label:"wirth_minting_scalar compile" out;
       let result = eval_validator_of_program p in
       assert_bool
@@ -6014,13 +6014,13 @@ let test_wirth_minting_scalar_example_file _ =
 let test_vesting_refund_ast_compile _ =
   let p = Pascard_fixtures.vesting_refund_ast () in
   (* redeemer tag metadata present; body Eq(Lt) redeemer_tag 0 residual PEq. *)
-  assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit)
-    (Pascard.program_redeemer p);
+  assert_equal ~printer:redeemer_printer (Some Pascard_legacy_regression.Ast.Unit)
+    (Pascard_legacy_regression.Host_ir_compile.program_redeemer p);
   assert_artifacts_ok ~label:"vesting_refund_ast compile"
-    (Pascard.compile_program p);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   (* Lower shape: outer Let redeemer_tag = 0; inner TIf (PEq …) then the
      host-folded deadline/lovelace checks collapse to Accept on success. *)
-  (match Pascard.Lower.to_cps p with
+  (match Pascard_legacy_regression.Lower.to_cps p with
    | Error m -> assert_failure ("vesting_refund lower: " ^ m)
    | Ok cps -> (
        (* Redeemer Unit injects Let redeemer_tag = 0 (Int 0). *)
@@ -6041,13 +6041,13 @@ let test_vesting_refund_example_file _ =
   | Error msg -> assert_failure ("vesting_refund parse: " ^ msg)
   | Ok p ->
       assert_equal "VestingRefund" p.name;
-      assert_equal ~printer:redeemer_printer (Some Pascard.Ast.Unit) p.redeemer;
+      assert_equal ~printer:redeemer_printer (Some Pascard_legacy_regression.Ast.Unit) p.redeemer;
       assert_artifacts_ok ~label:"vesting_refund example compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** Structural stmt equality ignoring Require/Reject message strings
     (pretty drops custom messages; re-parse uses keyword defaults). *)
-let rec expr_equal (a : Pascard.Ast.expr) (b : Pascard.Ast.expr) : bool =
+let rec expr_equal (a : Pascard_legacy_regression.Ast.expr) (b : Pascard_legacy_regression.Ast.expr) : bool =
   match (a, b) with
   | Unit, Unit -> true
   | Bool x, Bool y -> x = y
@@ -6065,7 +6065,7 @@ let rec expr_equal (a : Pascard.Ast.expr) (b : Pascard.Ast.expr) : bool =
       && List.for_all2 expr_equal xs ys
   | _ -> false
 
-let rec stmt_shape_equal (a : Pascard.Ast.stmt) (b : Pascard.Ast.stmt) : bool =
+let rec stmt_shape_equal (a : Pascard_legacy_regression.Ast.stmt) (b : Pascard_legacy_regression.Ast.stmt) : bool =
   match (a, b) with
   | Accept, Accept -> true
   | Reject _, Reject _ -> true
@@ -6114,7 +6114,7 @@ let pc_id04_parse source =
   | Error msg -> assert_failure ("PC-ID-04 parse: " ^ msg)
 
 let pc_id04_format program =
-  match Pascard.Pretty.wirth_program program with
+  match Pascard_legacy_regression.Pretty.wirth_program program with
   | Ok source -> source
   | Error msg -> assert_failure msg
 
@@ -6189,22 +6189,22 @@ let test_pc_id_04_wirth_reject_safety _ =
     }
   in
   let expect_error body =
-    match Pascard.Pretty.wirth_program (base body) with
+    match Pascard_legacy_regression.Pretty.wirth_program (base body) with
     | Ok _ -> assert_failure "expected Wirth formatter error"
     | Error msg ->
         assert_bool "precise Wirth error prefix"
           (contains_substr msg "PasCard Wirth formatter:")
   in
-  expect_error (Pascard.Ast.Reject "");
-  expect_error (Pascard.Ast.Reject "accept");
-  expect_error (Pascard.Ast.Reject "bad  news");
-  match Pascard.Pretty.wirth_program (base (Pascard.Ast.Reject "bad-news 7")) with
+  expect_error (Pascard_legacy_regression.Ast.Reject "");
+  expect_error (Pascard_legacy_regression.Ast.Reject "accept");
+  expect_error (Pascard_legacy_regression.Ast.Reject "bad  news");
+  match Pascard_legacy_regression.Pretty.wirth_program (base (Pascard_legacy_regression.Ast.Reject "bad-news 7")) with
   | Error msg -> assert_failure msg
   | Ok formatted ->
       (match Pascard_legacy_regression.Parse.of_string formatted with
       | Error msg -> assert_failure msg
       | Ok parsed ->
-          assert_equal (Pascard.Ast.Reject "bad-news 7") parsed.body)
+          assert_equal (Pascard_legacy_regression.Ast.Reject "bad-news 7") parsed.body)
 
 let pc_id05_parse source =
   match Pascard_legacy_regression.Parse.of_string source with
@@ -6212,7 +6212,7 @@ let pc_id05_parse source =
   | Error msg -> assert_failure ("PC-ID-05 parse: " ^ msg)
 
 let pc_id05_format program =
-  match Pascard.Pretty.wirth_program program with
+  match Pascard_legacy_regression.Pretty.wirth_program program with
   | Ok source -> source
   | Error msg -> assert_failure msg
 
@@ -6237,18 +6237,18 @@ let test_pc_id_05_scalar_expr_ast _ =
      const greater = 4 > 2;\n\
      const greater_equal = 4 >= 2;\n\
      accept;") in
-  let i (n : int) : Pascard.Ast.expr = Pascard.Ast.Int n in
+  let i (n : int) : Pascard_legacy_regression.Ast.expr = Pascard_legacy_regression.Ast.Int n in
   let expected =
-    Pascard.Ast.Let ("left", Pascard.Ast.Add (Pascard.Ast.Add (i 1, i 2), i 3),
-      Pascard.Ast.Let ("right", Pascard.Ast.Lt (Pascard.Ast.Add (i 1, i 2), i 4),
-        Pascard.Ast.Let ("negative", i (-7),
-          Pascard.Ast.Let ("equal", Pascard.Ast.Eq (i 4, i 4),
-            Pascard.Ast.Let ("not_equal", Pascard.Ast.Ne (i 4, i 5),
-              Pascard.Ast.Let ("less", Pascard.Ast.Lt (i 2, i 4),
-                Pascard.Ast.Let ("less_equal", Pascard.Ast.Le (i 2, i 4),
-                  Pascard.Ast.Let ("greater", Pascard.Ast.Lt (i 2, i 4),
-                    Pascard.Ast.Let ("greater_equal", Pascard.Ast.Le (i 2, i 4),
-                      Pascard.Ast.Accept)))))))))
+    Pascard_legacy_regression.Ast.Let ("left", Pascard_legacy_regression.Ast.Add (Pascard_legacy_regression.Ast.Add (i 1, i 2), i 3),
+      Pascard_legacy_regression.Ast.Let ("right", Pascard_legacy_regression.Ast.Lt (Pascard_legacy_regression.Ast.Add (i 1, i 2), i 4),
+        Pascard_legacy_regression.Ast.Let ("negative", i (-7),
+          Pascard_legacy_regression.Ast.Let ("equal", Pascard_legacy_regression.Ast.Eq (i 4, i 4),
+            Pascard_legacy_regression.Ast.Let ("not_equal", Pascard_legacy_regression.Ast.Ne (i 4, i 5),
+              Pascard_legacy_regression.Ast.Let ("less", Pascard_legacy_regression.Ast.Lt (i 2, i 4),
+                Pascard_legacy_regression.Ast.Let ("less_equal", Pascard_legacy_regression.Ast.Le (i 2, i 4),
+                  Pascard_legacy_regression.Ast.Let ("greater", Pascard_legacy_regression.Ast.Lt (i 2, i 4),
+                    Pascard_legacy_regression.Ast.Let ("greater_equal", Pascard_legacy_regression.Ast.Le (i 2, i 4),
+                      Pascard_legacy_regression.Ast.Accept)))))))))
   in
   assert_equal ~msg:"PC-ID-05 scalar expression AST mapping" expected p.body
 
@@ -6278,23 +6278,23 @@ let test_pc_id_05_nested_if_and_compounds _ =
   assert_equal p (pc_id05_parse formatted);
   assert_equal formatted (pc_id05_format (pc_id05_parse formatted));
   assert_bool "nested if host accepts"
-    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-  assert_artifacts_ok ~label:"nested if compile" (Pascard.compile_program p);
+    (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+  assert_artifacts_ok ~label:"nested if compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   assert_bool "nested if evaluator accepts"
     (Eval_reference.is_unit_success (eval_validator_of_program p));
   let reparsed = pc_id05_parse formatted in
   assert_bool "formatted nested if host accepts"
-    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program reparsed));
+    (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program reparsed));
   assert_bool "formatted nested if evaluator accepts"
     (Eval_reference.is_unit_success (eval_validator_of_program reparsed));
   match p.body with
-  | Pascard.Ast.If
-      ( Pascard.Ast.Bool true,
-        Pascard.Ast.If
-          ( Pascard.Ast.Bool true,
-            Pascard.Ast.Accept,
-            Pascard.Ast.Reject "inner" ),
-        Pascard.Ast.Reject "outer" ) ->
+  | Pascard_legacy_regression.Ast.If
+      ( Pascard_legacy_regression.Ast.Bool true,
+        Pascard_legacy_regression.Ast.If
+          ( Pascard_legacy_regression.Ast.Bool true,
+            Pascard_legacy_regression.Ast.Accept,
+            Pascard_legacy_regression.Ast.Reject "inner" ),
+        Pascard_legacy_regression.Ast.Reject "outer" ) ->
       ()
   | _ -> assert_failure "PC-ID-05 nested if AST"
 
@@ -6305,11 +6305,11 @@ let test_pc_id_05_dangling_else _ =
          "if true then if false then accept; else reject(\"inner\"); else reject(\"outer\");")
   in
   match p.body with
-  | Pascard.Ast.If
-      (Pascard.Ast.Bool true,
-       Pascard.Ast.If (Pascard.Ast.Bool false, Pascard.Ast.Accept,
-         Pascard.Ast.Reject "inner"),
-       Pascard.Ast.Reject "outer") -> ()
+  | Pascard_legacy_regression.Ast.If
+      (Pascard_legacy_regression.Ast.Bool true,
+       Pascard_legacy_regression.Ast.If (Pascard_legacy_regression.Ast.Bool false, Pascard_legacy_regression.Ast.Accept,
+         Pascard_legacy_regression.Ast.Reject "inner"),
+       Pascard_legacy_regression.Ast.Reject "outer") -> ()
   | _ -> assert_failure "ELSE did not bind to nearest IF"
 
 let test_pc_id_05_empty_nested_compound _ =
@@ -6389,11 +6389,11 @@ let test_pc_id_05_min_int_formatter_diagnostic _ =
       (Pascard_fixtures.always_accept_ast ()) with
       name = "PcId05MinInt";
       body =
-        Pascard.Ast.Let
-          ("value", Pascard.Ast.Int min_int, Pascard.Ast.Accept);
+        Pascard_legacy_regression.Ast.Let
+          ("value", Pascard_legacy_regression.Ast.Int min_int, Pascard_legacy_regression.Ast.Accept);
     }
   in
-  match Pascard.Pretty.wirth_program program with
+  match Pascard_legacy_regression.Pretty.wirth_program program with
   | Ok _ -> assert_failure "Int min_int unexpectedly formatted"
   | Error msg ->
       assert_bool ("min_int formatter diagnostic: " ^ msg)
@@ -6479,34 +6479,34 @@ let test_pc_id_05_formatter_fail_closed _ =
     { (Pascard_fixtures.always_accept_ast ()) with name = "PcId05Bad"; body }
   in
   let expect_error body =
-    match Pascard.Pretty.wirth_program (base body) with
+    match Pascard_legacy_regression.Pretty.wirth_program (base body) with
     | Ok _ -> assert_failure "unsupported PC-ID-05 Wirth shape formatted"
     | Error msg ->
         assert_bool "precise formatter error"
           (contains_substr msg "PasCard Wirth formatter:")
   in
   let expect_program_error program =
-    match Pascard.Pretty.wirth_program program with
+    match Pascard_legacy_regression.Pretty.wirth_program program with
     | Ok _ -> assert_failure "unsupported PC-ID-05 metadata formatted"
     | Error msg ->
         assert_bool "precise metadata formatter error"
           (contains_substr msg "PasCard Wirth formatter:")
   in
-  expect_error (Pascard.Ast.Reject "bad\"quote");
-  expect_error (Pascard.Ast.Reject "bad\nline");
+  expect_error (Pascard_legacy_regression.Ast.Reject "bad\"quote");
+  expect_error (Pascard_legacy_regression.Ast.Reject "bad\nline");
   expect_error
-    (Pascard.Ast.Require (Pascard.Ast.Bool true, "not-require"));
+    (Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Bool true, "not-require"));
   expect_error
-    (Pascard.Ast.Require (Pascard.Ast.Unit, "require"));
+    (Pascard_legacy_regression.Ast.Require (Pascard_legacy_regression.Ast.Unit, "require"));
   expect_error
-    (Pascard.Ast.Let
+    (Pascard_legacy_regression.Ast.Let
        ( "x",
-         Pascard.Ast.Call ("f", []),
-         Pascard.Ast.Accept ));
+         Pascard_legacy_regression.Ast.Call ("f", []),
+         Pascard_legacy_regression.Ast.Accept ));
   expect_program_error
     {
-      (base Pascard.Ast.Accept) with
-      redeemer = Some Pascard.Ast.Unit;
+      (base Pascard_legacy_regression.Ast.Accept) with
+      redeemer = Some Pascard_legacy_regression.Ast.Unit;
     }
 
 let test_pc_id_05_compile_eval_roundtrip _ =
@@ -6537,9 +6537,9 @@ let test_pc_id_05_compile_eval_roundtrip _ =
       in
       assert_equal ~msg:"pre-format evaluation" expected (eval before);
       assert_equal ~msg:"post-format evaluation" expected (eval after);
-      (match Pascard.Host_eval.eval_program (pc_id05_parse source) with
-      | Ok Pascard.Host_eval.Accept when expected -> ()
-      | Ok (Pascard.Host_eval.Reject _) when not expected -> ()
+      (match Pascard_legacy_regression.Host_eval.eval_program (pc_id05_parse source) with
+      | Ok Pascard_legacy_regression.Host_eval.Accept when expected -> ()
+      | Ok (Pascard_legacy_regression.Host_eval.Reject _) when not expected -> ()
       | Ok _ -> assert_failure "PC-ID-05 host evaluation parity"
       | Error msg -> assert_failure ("PC-ID-05 host evaluation: " ^ msg)))
     sources
@@ -6553,7 +6553,7 @@ let test_pc_id_04_wirth_unsupported _ =
     }
   in
   let expect_error ~message body =
-    match Pascard.Pretty.wirth_program (base body) with
+    match Pascard_legacy_regression.Pretty.wirth_program (base body) with
     | Ok _ -> assert_failure "expected unsupported Wirth shape to fail"
     | Error msg ->
         assert_bool "Wirth error prefix"
@@ -6562,15 +6562,15 @@ let test_pc_id_04_wirth_unsupported _ =
           (contains_substr (String.lowercase_ascii msg) message)
   in
   expect_error ~message:"unsupported statement node"
-    (Pascard.Ast.RequireLovelaceLeq
+    (Pascard_legacy_regression.Ast.RequireLovelaceLeq
        { need = 1; have = 2; message = "not-used" });
   let with_redeemer =
     {
-      (base Pascard.Ast.Accept) with
-      redeemer = Some Pascard.Ast.Unit;
+      (base Pascard_legacy_regression.Ast.Accept) with
+      redeemer = Some Pascard_legacy_regression.Ast.Unit;
     }
   in
-  (match Pascard.Pretty.wirth_program with_redeemer with
+  (match Pascard_legacy_regression.Pretty.wirth_program with_redeemer with
   | Ok _ -> assert_failure "unsupported Wirth metadata formatted"
   | Error msg ->
       assert_bool "metadata rejection"
@@ -6582,12 +6582,12 @@ let test_pc_id06_wirth_case_formatter_fail_closed _ =
       (Pascard_fixtures.always_accept_ast ()) with
       name = "CaseFormatterFailures";
       params = [ "claim" ];
-      types = [ Pascard.Ast.Variant { name = "Act"; tags = [ "Claim" ] } ];
+      types = [ Pascard_legacy_regression.Ast.Variant { name = "Act"; tags = [ "Claim" ] } ];
       body;
     }
   in
   let expect body fragment =
-    match Pascard.Pretty.wirth_program (base body) with
+    match Pascard_legacy_regression.Pretty.wirth_program (base body) with
     | Ok _ -> assert_failure ("unsafe case metadata accepted: " ^ fragment)
     | Error msg ->
         assert_bool ("case formatter prefix: " ^ fragment)
@@ -6596,103 +6596,103 @@ let test_pc_id06_wirth_case_formatter_fail_closed _ =
           (contains_substr msg fragment)
   in
   let arm ?(binds = []) ?(tag = 0) ?(label = "Claim") body =
-    ( Pascard.Ast.When_arm
+    ( Pascard_legacy_regression.Ast.When_arm
         { pat_tag = tag; pat_binds = binds; pat_label = label },
       body )
   in
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ arm ~binds:[ ("bad name", 0) ] Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ arm ~binds:[ ("bad name", 0) ] Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "lexer-safe identifier";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ arm ~binds:[ ("amount", -1) ] Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ arm ~binds:[ ("amount", -1) ] Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "negative field index";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ arm ~binds:[ ("amount", 1) ] Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ arm ~binds:[ ("amount", 1) ] Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "non-contiguous field index";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ arm ~tag:1 Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ arm ~tag:1 Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "metadata says 1";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
          arms =
-           [ arm ~binds:[ ("amount", 0); ("amount", 1) ] Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+           [ arm ~binds:[ ("amount", 0); ("amount", 1) ] Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "duplicate case payload binding";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
          arms =
-           [ arm ~binds:[ ("amount", 0); ("other", 0) ] Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+           [ arm ~binds:[ ("amount", 0); ("other", 0) ] Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "duplicate field index";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ arm ~tag:(-1) Pascard.Ast.Accept ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ arm ~tag:(-1) Pascard_legacy_regression.Ast.Accept ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "negative tag index";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ (Pascard.Ast.Var "Claim", Pascard.Ast.Accept) ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ (Pascard_legacy_regression.Ast.Var "Claim", Pascard_legacy_regression.Ast.Accept) ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "unsupported case arm pattern";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
          arms =
-           [ ( Pascard.Ast.When_arm
+           [ ( Pascard_legacy_regression.Ast.When_arm
                  { pat_tag = 0; pat_binds = []; pat_label = "Missing" },
-               Pascard.Ast.Accept ) ];
-         default = Pascard.Ast.Reject "case-no-match";
+               Pascard_legacy_regression.Ast.Accept ) ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "not declared exactly once";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
-         arms = [ arm Pascard.Ast.Accept; arm (Pascard.Ast.Reject "second") ];
-         default = Pascard.Ast.Reject "case-no-match";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
+         arms = [ arm Pascard_legacy_regression.Ast.Accept; arm (Pascard_legacy_regression.Ast.Reject "second") ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "duplicate semantic labels";
   expect
-    (Pascard.Ast.Case
+    (Pascard_legacy_regression.Ast.Case
        {
-         scrut = Pascard.Ast.Var "claim";
+         scrut = Pascard_legacy_regression.Ast.Var "claim";
          arms =
-           [ arm (Pascard.Ast.Require
-                    (Pascard.Ast.Call ("missing", []), "require")) ];
-         default = Pascard.Ast.Reject "case-no-match";
+           [ arm (Pascard_legacy_regression.Ast.Require
+                    (Pascard_legacy_regression.Ast.Call ("missing", []), "require")) ];
+         default = Pascard_legacy_regression.Ast.Reject "case-no-match";
        })
     "unknown function"
 
@@ -6704,22 +6704,22 @@ let test_pc_id06_wirth_variant_ambiguity_fail_closed _ =
       params = [ "claim" ];
       types;
       body =
-        Pascard.Ast.Case
+        Pascard_legacy_regression.Ast.Case
           {
-            scrut = Pascard.Ast.Var "claim";
+            scrut = Pascard_legacy_regression.Ast.Var "claim";
             arms =
-              [ ( Pascard.Ast.When_arm
+              [ ( Pascard_legacy_regression.Ast.When_arm
                     { pat_tag = 0; pat_binds = []; pat_label = "Claim" },
-                  Pascard.Ast.Accept ) ];
-            default = Pascard.Ast.Reject "case-no-match";
+                  Pascard_legacy_regression.Ast.Accept ) ];
+            default = Pascard_legacy_regression.Ast.Reject "case-no-match";
           };
     }
   in
   match
-    Pascard.Pretty.wirth_program
+    Pascard_legacy_regression.Pretty.wirth_program
       (program
-         [ Pascard.Ast.Variant { name = "Left"; tags = [ "Claim" ] };
-           Pascard.Ast.Variant { name = "Right"; tags = [ "Claim" ] } ])
+         [ Pascard_legacy_regression.Ast.Variant { name = "Left"; tags = [ "Claim" ] };
+           Pascard_legacy_regression.Ast.Variant { name = "Right"; tags = [ "Claim" ] } ])
   with
   | Ok _ -> assert_failure "ambiguous case constructor accepted"
   | Error msg ->
@@ -6762,9 +6762,9 @@ let test_pc_id06_canonical_variant_declaration_diagnostics _ =
     (fun parse ->
       match parse legacy with
       | Error msg -> assert_failure ("legacy duplicate variant rejected: " ^ msg)
-      | Ok (p : Pascard.Ast.program) ->
+      | Ok (p : Pascard_legacy_regression.Ast.program) ->
           assert_equal
-            [ Pascard.Ast.Variant { name = "Act"; tags = [ "Claim"; "Claim" ] } ]
+            [ Pascard_legacy_regression.Ast.Variant { name = "Act"; tags = [ "Claim"; "Claim" ] } ]
             p.types)
     [ Pascard_legacy_regression.Parse.menhir_of_string; Pascard_legacy_regression.Parse.of_string ]
 
@@ -6836,7 +6836,7 @@ let test_pretty_roundtrip_multi_stmt _ =
   match Pascard_legacy_regression.Parse.of_string src with
   | Error msg -> assert_failure ("parse multi-stmt: " ^ msg)
   | Ok p1 -> (
-      let pretty = Pascard.Pretty.of_program p1 in
+      let pretty = Pascard_legacy_regression.Pretty.of_program p1 in
       assert_bool "pretty mentions require-eq"
         (contains_substr pretty "require-eq");
       assert_bool "pretty mentions lovelace-leq"
@@ -6856,7 +6856,7 @@ let test_pretty_roundtrip_multi_stmt _ =
           assert_bool "body shape equal after roundtrip"
             (stmt_shape_equal p1.body p2.body);
           assert_artifacts_ok ~label:"roundtrip compile p2"
-            (Pascard.compile_program p2))
+            (Pascard_legacy_regression.Host_ir_compile.compile_program p2))
 
 (** PASC-5: cost_report_json + blueprint_stub_json on compile outcome. *)
 let test_cost_report_and_blueprint_stub _ =
@@ -6907,7 +6907,7 @@ let test_cost_report_and_blueprint_stub _ =
     [{"unit":"text-chars-not-ledger"}] and never advertises a fake budget — so
     it must not carry a ["unit":"pluc-exunits"] lie without pluc. *)
 let test_cost_report_non_ledger_honesty _ =
-  let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"cost honesty compile" out;
   let report = Pascard.cost_report_json out in
   if pluc_on_path () then (
@@ -7069,14 +7069,14 @@ let test_slash_slash_line_comments _ =
       assert_equal [ "ctx" ] p.params;
       assert_bool "ends accept" (stmt_ends_accept p.body);
       assert_artifacts_ok ~label:"// comment compile"
-        (Pascard.compile_program p));
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p));
   (* Menhir-only path. *)
   match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("// menhir: " ^ m)
   | Ok p ->
       assert_equal "SlashComment" p.name;
       assert_artifacts_ok ~label:"// menhir compile"
-        (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** W6-013: brace/paren block comments (Menhir + RD) ignored like [#]/[//];
     multi-line block comment + unterminated → located error. *)
@@ -7099,7 +7099,7 @@ let test_block_comments_w6_013 _ =
       assert_equal [ "ctx" ] p.params;
       assert_bool "ends accept" (stmt_ends_accept p.body);
       assert_artifacts_ok ~label:"block comment compile"
-        (Pascard.compile_program p));
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p));
   (* Menhir-only path must also accept the block comments. *)
   match Pascard_legacy_regression.Parse.menhir_of_string src with
   | Error m -> assert_failure ("block comment menhir: " ^ m)
@@ -7107,7 +7107,7 @@ let test_block_comments_w6_013 _ =
       assert_equal "BlockComment" p.name;
       assert_bool "menhir ends accept" (stmt_ends_accept p.body);
       assert_artifacts_ok ~label:"block comment menhir compile"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   (* Unterminated block comment → located error mentioning a line. *)
   (match Pascard_legacy_regression.Parse.menhir_of_string "program U\nparams ctx\naccept { never closed\n"
    with
@@ -7157,16 +7157,16 @@ let test_w6_010_wirth_begin_end _ =
       | Ok p ->
           assert_bool "w6-010 menhir names the program"
             (p.name = "P" || p.name = "AlwaysAccept");
-          assert_equal ~msg:"w6-010 menhir body Accept" Pascard.Ast.Accept
+          assert_equal ~msg:"w6-010 menhir body Accept" Pascard_legacy_regression.Ast.Accept
             p.body);
       (match Pascard_legacy_regression.Parse.of_string src with
       | Error m -> assert_failure ("w6-010 dual: " ^ m)
       | Ok p ->
           assert_bool "w6-010 dual names the program"
             (p.name = "P" || p.name = "AlwaysAccept");
-          assert_equal ~msg:"w6-010 dual body Accept" Pascard.Ast.Accept
+          assert_equal ~msg:"w6-010 dual body Accept" Pascard_legacy_regression.Ast.Accept
             p.body;
-          assert_artifacts_ok ~label:"w6-010 compile" (Pascard.compile_program p)))
+          assert_artifacts_ok ~label:"w6-010 compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)))
     cases
 
 (** W6-010: multi-stmt [begin … end.] desugars to the same Seq as line form. *)
@@ -7179,7 +7179,7 @@ let test_w6_010_wirth_seq _ =
   | Ok p ->
       assert_bool "w6-010 seq ends accept" (stmt_ends_accept p.body);
       assert_bool "w6-010 seq has nested Seq" (stmt_seq_depth p.body >= 2);
-      assert_artifacts_ok ~label:"w6-010 seq compile" (Pascard.compile_program p)
+      assert_artifacts_ok ~label:"w6-010 seq compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** W6-010: missing [end.] after [begin] is a located error. *)
 let test_w6_010_wirth_missing_end _ =
@@ -7201,9 +7201,9 @@ let test_w6_011_let_assign _ =
   | Error m -> assert_failure ("w6-011 let := parse: " ^ m)
   | Ok p ->
       (match p.body with
-      | Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept) -> ()
+      | Pascard_legacy_regression.Ast.Let ("x", Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Accept) -> ()
       | _ -> assert_failure "w6-011 let := expected Let (x, Int 1, Accept)");
-      assert_artifacts_ok ~label:"w6-011 let := compile" (Pascard.compile_program p)
+      assert_artifacts_ok ~label:"w6-011 let := compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** W6-011: [var x: integer; begin x := 1; accept end.] → Let+Accept. *)
 let test_w6_011_var_assign _ =
@@ -7224,13 +7224,13 @@ let test_w6_011_var_assign _ =
   | Ok p ->
       (* Body is Let (x, Int 0 [var default], Let (x, Int 1 [assign], Accept)). *)
       let is_let_chain = function
-        | Pascard.Ast.Let ("x", _, Pascard.Ast.Let ("x", Pascard.Ast.Int 1, Pascard.Ast.Accept))
+        | Pascard_legacy_regression.Ast.Let ("x", _, Pascard_legacy_regression.Ast.Let ("x", Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Accept))
           ->
             true
         | _ -> false
       in
       assert_bool "w6-011 var+assign → nested Let x" (is_let_chain p.body);
-      assert_artifacts_ok ~label:"w6-011 var := compile" (Pascard.compile_program p)
+      assert_artifacts_ok ~label:"w6-011 var := compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** W6-012: [case r of 0: accept; 1: reject r; else reject bad; end]
     preserves a direct Wirth [Case]; scalar lowering retains the established
@@ -7255,11 +7255,11 @@ let test_w6_012_case_of _ =
   | Error m -> assert_failure ("w6-012 case of parse: " ^ m)
   | Ok p ->
       assert_bool "w6-012 case of → direct Case"
-        (match p.body with Pascard.Ast.Let (_, _, Pascard.Ast.Case _) -> true | _ -> false);
+        (match p.body with Pascard_legacy_regression.Ast.Let (_, _, Pascard_legacy_regression.Ast.Case _) -> true | _ -> false);
       (* r defaults to 0 (var integer), so host eval follows the accept arm. *)
       assert_bool "w6-012 host accept r=0"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"w6-012 case of compile" (Pascard.compile_program p)
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"w6-012 case of compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 (** W6-015: a stray [;] (bad punctuation) in line-oriented source yields a
     located diagnostic. *)
@@ -7320,30 +7320,30 @@ let test_pc_id06_wirth_case_matches_legacy _ =
   with
   | Ok pc, Ok pl ->
       let expected_body =
-        Pascard.Ast.Let
+        Pascard_legacy_regression.Ast.Let
           ( "x",
-            Pascard.Ast.Int 1,
-            Pascard.Ast.Case
+            Pascard_legacy_regression.Ast.Int 1,
+            Pascard_legacy_regression.Ast.Case
               {
-                scrut = Pascard.Ast.Var "x";
+                scrut = Pascard_legacy_regression.Ast.Var "x";
                 arms =
-                  [ (Pascard.Ast.Int 0, Pascard.Ast.Reject "zero");
-                    (Pascard.Ast.Int 1, Pascard.Ast.Accept) ];
-                default = Pascard.Ast.Reject "other";
+                  [ (Pascard_legacy_regression.Ast.Int 0, Pascard_legacy_regression.Ast.Reject "zero");
+                    (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Accept) ];
+                default = Pascard_legacy_regression.Ast.Reject "other";
               } )
       in
       assert_equal ~msg:"canonical Wirth direct Case structure" expected_body
         pc.body;
       (match pc.body with
-      | Pascard.Ast.Let (_, _, Pascard.Ast.Case _) -> ()
-      | Pascard.Ast.Case _ -> ()
+      | Pascard_legacy_regression.Ast.Let (_, _, Pascard_legacy_regression.Ast.Case _) -> ()
+      | Pascard_legacy_regression.Ast.Case _ -> ()
       | _ -> assert_failure "Wirth scalar case should remain a direct Case");
       assert_bool "canonical case host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pc));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program pc));
       assert_bool "legacy case host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pl));
-      let oc = Pascard.compile_program pc in
-      let ol = Pascard.compile_program pl in
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program pl));
+      let oc = Pascard_legacy_regression.Host_ir_compile.compile_program pc in
+      let ol = Pascard_legacy_regression.Host_ir_compile.compile_program pl in
       assert_artifacts_ok ~label:"canonical case compile" oc;
       assert_artifacts_ok ~label:"legacy case compile" ol;
       (match (oc.artifacts, ol.artifacts) with
@@ -7351,7 +7351,7 @@ let test_pc_id06_wirth_case_matches_legacy _ =
           assert_equal ~msg:"canonical/legacy case UPLC" al.uplc_text
             ac.uplc_text
       | _ -> assert_failure "case artifacts missing");
-      (match Pascard.Pretty.wirth_program pc with
+      (match Pascard_legacy_regression.Pretty.wirth_program pc with
       | Error m -> assert_failure ("case format: " ^ m)
       | Ok source ->
           assert_bool "formatter has canonical case"
@@ -7365,7 +7365,7 @@ let test_pc_id06_wirth_case_matches_legacy _ =
           | Error m -> assert_failure ("formatted case parse: " ^ m)
           | Ok reparsed ->
               assert_equal ~msg:"case format round-trip" pc reparsed;
-              (match Pascard.Pretty.wirth_program reparsed with
+              (match Pascard_legacy_regression.Pretty.wirth_program reparsed with
               | Error m -> assert_failure ("case idempotence: " ^ m)
               | Ok source2 -> assert_equal source source2))
   | Error mc, _ -> assert_failure ("canonical case: " ^ mc)
@@ -7389,15 +7389,15 @@ let test_pc_id06_wirth_variant_nullary_case_parity _ =
      Refund: begin reject(\"refund\") end\nend;\nend.\n"
   in
   let menhir, public = parse_wirth_pair ~label:"variant nullary" source in
-  let assert_case (p : Pascard.Ast.program) =
+  let assert_case (p : Pascard_legacy_regression.Ast.program) =
     match p.body with
-    | Pascard.Ast.Case
+    | Pascard_legacy_regression.Ast.Case
         {
-          scrut = Pascard.Ast.Var "action";
+          scrut = Pascard_legacy_regression.Ast.Var "action";
           arms =
-            [ (Pascard.Ast.When_arm claim, Pascard.Ast.Accept);
-              (Pascard.Ast.When_arm refund, Pascard.Ast.Reject "refund") ];
-          default = Pascard.Ast.Reject "case-no-match";
+            [ (Pascard_legacy_regression.Ast.When_arm claim, Pascard_legacy_regression.Ast.Accept);
+              (Pascard_legacy_regression.Ast.When_arm refund, Pascard_legacy_regression.Ast.Reject "refund") ];
+          default = Pascard_legacy_regression.Ast.Reject "case-no-match";
         } ->
         assert_equal "Claim" claim.pat_label;
         assert_equal 0 claim.pat_tag;
@@ -7421,9 +7421,9 @@ let test_pc_id06_wirth_variant_nullary_case_parity _ =
   assert_equal ~msg:"variant nullary formatter idempotence" formatted_menhir
     (pc_id05_format reparsed_menhir);
   assert_artifacts_ok ~label:"variant nullary Menhir compile"
-    (Pascard.compile_program menhir);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program menhir);
   assert_artifacts_ok ~label:"variant nullary public compile"
-    (Pascard.compile_program public)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program public)
 
 let test_pc_id06_wirth_payload_case_preserves_arm _ =
   let source =
@@ -7443,11 +7443,11 @@ let test_pc_id06_wirth_payload_case_preserves_arm _ =
   in
   let menhir, public = parse_wirth_pair ~label:"variant payload" source in
   (match menhir.body with
-  | Pascard.Ast.Case
+  | Pascard_legacy_regression.Ast.Case
       {
         arms =
-          [ (Pascard.Ast.When_arm arm, _);
-            (Pascard.Ast.When_arm refund, _) ];
+          [ (Pascard_legacy_regression.Ast.When_arm arm, _);
+            (Pascard_legacy_regression.Ast.When_arm refund, _) ];
         _;
       } ->
       assert_equal "Claim" arm.pat_label;
@@ -7459,9 +7459,9 @@ let test_pc_id06_wirth_payload_case_preserves_arm _ =
         "Wirth payload case should preserve Case/When_arm representation");
   assert_equal ~msg:"variant payload whole AST parity" menhir public;
   assert_artifacts_ok ~label:"Wirth payload case compile"
-    (Pascard.compile_program menhir);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program menhir);
   assert_artifacts_ok ~label:"Wirth payload public compile"
-    (Pascard.compile_program public);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program public);
   let formatted = pc_id05_format menhir in
   assert_bool "payload formatter uses canonical Wirth case"
     (contains_substr formatted "case claim of");
@@ -7482,8 +7482,8 @@ let test_pc_id06_wirth_payload_case_preserves_arm _ =
     reparsed_public;
   assert_equal ~msg:"payload Wirth byte idempotence" formatted
     (pc_id05_format reparsed_menhir);
-  let direct = Pascard.compile_program menhir in
-  let roundtrip = Pascard.compile_program reparsed_menhir in
+  let direct = Pascard_legacy_regression.Host_ir_compile.compile_program menhir in
+  let roundtrip = Pascard_legacy_regression.Host_ir_compile.compile_program reparsed_menhir in
   assert_artifacts_ok ~label:"payload direct compile" direct;
   assert_artifacts_ok ~label:"payload formatted compile" roundtrip;
   (match (direct.artifacts, roundtrip.artifacts) with
@@ -7497,13 +7497,13 @@ let test_pc_id06_wirth_scalar_direct_case_roundtrip _ =
       name = "ScalarDirect";
       params = [ "x" ];
       body =
-        Pascard.Ast.Case
+        Pascard_legacy_regression.Ast.Case
           {
-            scrut = Pascard.Ast.Var "x";
+            scrut = Pascard_legacy_regression.Ast.Var "x";
             arms =
-              [ (Pascard.Ast.Int 0, Pascard.Ast.Reject "zero");
-                (Pascard.Ast.Int 1, Pascard.Ast.Accept) ];
-            default = Pascard.Ast.Reject "case-no-match";
+              [ (Pascard_legacy_regression.Ast.Int 0, Pascard_legacy_regression.Ast.Reject "zero");
+                (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Accept) ];
+            default = Pascard_legacy_regression.Ast.Reject "case-no-match";
           };
     }
   in
@@ -7515,7 +7515,7 @@ let test_pc_id06_wirth_scalar_direct_case_roundtrip _ =
   assert_equal ~msg:"scalar direct Case byte idempotence" formatted
     (pc_id05_format (pc_id05_parse formatted));
   assert_artifacts_ok ~label:"scalar direct Case compile"
-    (Pascard.compile_program p)
+    (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let test_pc_id06_wirth_enum_payload_rejected _ =
   let source =
@@ -7544,20 +7544,20 @@ let test_pc_id06_wirth_formatter_rejects_enum_when_arm _ =
       (Pascard_fixtures.always_accept_ast ()) with
       name = "EnumWhenArm";
       params = [ "status" ];
-      types = [ Pascard.Ast.Enum { name = "Status"; tags = [ "Ready" ] } ];
+      types = [ Pascard_legacy_regression.Ast.Enum { name = "Status"; tags = [ "Ready" ] } ];
       body =
-        Pascard.Ast.Case
+        Pascard_legacy_regression.Ast.Case
           {
-            scrut = Pascard.Ast.Var "status";
+            scrut = Pascard_legacy_regression.Ast.Var "status";
             arms =
-              [ ( Pascard.Ast.When_arm
+              [ ( Pascard_legacy_regression.Ast.When_arm
                     { pat_tag = 0; pat_binds = []; pat_label = "Ready" },
-                  Pascard.Ast.Accept ) ];
-            default = Pascard.Ast.Reject "case-no-match";
+                  Pascard_legacy_regression.Ast.Accept ) ];
+            default = Pascard_legacy_regression.Ast.Reject "case-no-match";
           };
     }
   in
-  match Pascard.Pretty.wirth_program program with
+  match Pascard_legacy_regression.Pretty.wirth_program program with
   | Ok _ -> assert_failure "formatter accepted Enum-owned When_arm"
   | Error msg ->
       assert_bool "Enum-owned When_arm formatter diagnostic"
@@ -7577,17 +7577,17 @@ end;\nend.\n"
   in
   let menhir, public = parse_wirth_pair ~label:"enum nullary" canonical in
   (match menhir.body with
-  | Pascard.Ast.Case
+  | Pascard_legacy_regression.Ast.Case
       {
-        scrut = Pascard.Ast.Var "status";
+        scrut = Pascard_legacy_regression.Ast.Var "status";
         arms =
-          [ (Pascard.Ast.Int 0, Pascard.Ast.Accept);
-            (Pascard.Ast.Int 1, Pascard.Ast.Reject "busy") ];
-        default = Pascard.Ast.Reject "case-no-match";
+          [ (Pascard_legacy_regression.Ast.Int 0, Pascard_legacy_regression.Ast.Accept);
+            (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Reject "busy") ];
+        default = Pascard_legacy_regression.Ast.Reject "case-no-match";
       } -> ()
   | _ -> assert_failure "enum nullary should be a direct Case with Int patterns");
   let formatted =
-    match Pascard.Pretty.wirth_program menhir with
+    match Pascard_legacy_regression.Pretty.wirth_program menhir with
     | Ok source -> source
     | Error msg -> assert_failure ("enum nullary format: " ^ msg)
   in
@@ -7598,8 +7598,8 @@ end;\nend.\n"
   assert_equal ~msg:"enum nullary public round-trip" public reparsed_public;
   assert_equal ~msg:"enum nullary formatter byte idempotence" formatted
     (pc_id05_format reparsed_menhir);
-  let canonical_out = Pascard.compile_program menhir in
-  let legacy_out = Pascard.compile_program (pc_id05_parse legacy) in
+  let canonical_out = Pascard_legacy_regression.Host_ir_compile.compile_program menhir in
+  let legacy_out = Pascard_legacy_regression.Host_ir_compile.compile_program (pc_id05_parse legacy) in
   assert_artifacts_ok ~label:"enum nullary canonical compile" canonical_out;
   assert_artifacts_ok ~label:"enum nullary legacy compile" legacy_out;
   match (canonical_out.artifacts, legacy_out.artifacts) with
@@ -7620,7 +7620,7 @@ let test_pc_id06_wirth_variant_example_public_route _ =
     | Error msg -> assert_failure ("portfolio parse: " ^ msg)
   in
   (match program.types with
-  | [ Pascard.Ast.Variant { name = "ClaimAction"; tags = [ "Claim"; "Refund" ] } ] -> ()
+  | [ Pascard_legacy_regression.Ast.Variant { name = "ClaimAction"; tags = [ "Claim"; "Refund" ] } ] -> ()
   | _ -> assert_failure "portfolio variant metadata");
   let formatted = pc_id05_format program in
   assert_bool "portfolio Pascal variant spelling"
@@ -7648,9 +7648,9 @@ let test_pc_id06_nested_if_canonical_case_accept _ =
   in
   let formatted = pc_id05_format p in
   assert_bool "nested IF/CASE host accepts"
-    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+    (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
   assert_artifacts_ok ~label:"nested IF/CASE compile"
-    (Pascard.compile_program p);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   assert_bool "nested IF/CASE evaluator accepts"
     (Eval_reference.is_unit_success (eval_validator_of_program p));
   assert_equal ~msg:"nested IF/CASE format parse equality" p
@@ -7673,9 +7673,9 @@ let test_pc_id06_canonical_case_nested_if_default_reject _ =
   in
   let formatted = pc_id05_format p in
   assert_bool "CASE nested IF host rejects"
-    (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p));
+    (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p));
   assert_artifacts_ok ~label:"CASE nested IF compile"
-    (Pascard.compile_program p);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program p);
   assert_bool "CASE nested IF evaluator fails"
     (Eval_reference.is_failure (eval_validator_of_program p));
   assert_equal ~msg:"CASE nested IF format parse equality" p
@@ -7707,7 +7707,7 @@ let test_pc_id06_if_eq_canonical_roundtrip _ =
   assert_equal ~msg:"nested Eq IF format idempotence" nested_formatted
     (pc_id05_format (pc_id05_parse nested_formatted));
   assert_artifacts_ok ~label:"nested Eq IF compile"
-    (Pascard.compile_program nested);
+    (Pascard_legacy_regression.Host_ir_compile.compile_program nested);
   let one_arm =
     pc_id05_parse
       (pc_id05_source
@@ -7773,13 +7773,13 @@ let test_pc_id06_wirth_enum_case_and_function _ =
   with
   | Ok pe, Ok pl ->
       (match pe.body with
-      | Pascard.Ast.Let (_, _, Pascard.Ast.Case _) -> ()
+      | Pascard_legacy_regression.Ast.Let (_, _, Pascard_legacy_regression.Ast.Case _) -> ()
       | _ -> assert_failure "canonical enum case should remain direct Case");
       assert_bool "enum Busy branch rejects"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program pe));
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program pe));
       assert_artifacts_ok ~label:"enum canonical compile"
-        (Pascard.compile_program pe);
-      (match Pascard.Pretty.wirth_program pe with
+        (Pascard_legacy_regression.Host_ir_compile.compile_program pe);
+      (match Pascard_legacy_regression.Pretty.wirth_program pe with
       | Error m -> assert_failure ("enum format: " ^ m)
       | Ok source ->
           assert_bool "enum formatter uses Pascal declaration"
@@ -7787,9 +7787,9 @@ let test_pc_id06_wirth_enum_case_and_function _ =
           match Pascard_legacy_regression.Parse.menhir_of_string source with
           | Error m -> assert_failure ("enum formatted parse: " ^ m)
           | Ok reparsed -> assert_equal pe reparsed);
-      let ol = Pascard.compile_program pl in
+      let ol = Pascard_legacy_regression.Host_ir_compile.compile_program pl in
       assert_artifacts_ok ~label:"enum legacy compile" ol;
-      (match (Pascard.compile_program pe).artifacts, ol.artifacts with
+      (match (Pascard_legacy_regression.Host_ir_compile.compile_program pe).artifacts, ol.artifacts with
       | Some a, Some b -> assert_equal ~msg:"enum canonical/legacy UPLC" a.uplc_text b.uplc_text
       | _ -> assert_failure "enum canonical/legacy artifacts missing")
   | Error me, _ -> assert_failure ("enum canonical: " ^ me)
@@ -7818,18 +7818,18 @@ let test_pc_id06_pure_function _ =
           {
             fun_name = "double";
             fun_params = [ "x" ];
-            fun_body = Pascard.Ast.Pure body;
+            fun_body = Pascard_legacy_regression.Ast.Pure body;
           };
         ]
         ->
           assert_equal
-            (Pascard.Ast.Add (Pascard.Ast.Var "x", Pascard.Ast.Var "x"))
+            (Pascard_legacy_regression.Ast.Add (Pascard_legacy_regression.Ast.Var "x", Pascard_legacy_regression.Ast.Var "x"))
             body
       | _ -> assert_failure "canonical pure function AST");
       assert_bool "pure call host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
-      assert_artifacts_ok ~label:"pure call compile" (Pascard.compile_program p);
-      (match Pascard.Pretty.wirth_program p with
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
+      assert_artifacts_ok ~label:"pure call compile" (Pascard_legacy_regression.Host_ir_compile.compile_program p);
+      (match Pascard_legacy_regression.Pretty.wirth_program p with
       | Error m -> assert_failure ("function format: " ^ m)
       | Ok source ->
           assert_bool "formatter uses parenthesized function call"
@@ -7840,7 +7840,7 @@ let test_pc_id06_pure_function _ =
           | Error m -> assert_failure ("function formatted parse: " ^ m)
           | Ok reparsed -> (
               assert_equal p reparsed;
-              match Pascard.Pretty.wirth_program reparsed with
+              match Pascard_legacy_regression.Pretty.wirth_program reparsed with
               | Error m -> assert_failure ("function idempotence: " ^ m)
               | Ok source2 -> assert_equal source source2))
 
@@ -7863,11 +7863,11 @@ let test_pc_id06_function_legacy_parity _ =
   assert_equal ~msg:"function parity functions" pc.functions pl.functions;
   assert_equal ~msg:"function parity body" pc.body pl.body;
   assert_bool "canonical function host accept"
-    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pc));
+    (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program pc));
   assert_bool "legacy function host accept"
-    (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program pl));
-  let oc = Pascard.compile_program pc in
-  let ol = Pascard.compile_program pl in
+    (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program pl));
+  let oc = Pascard_legacy_regression.Host_ir_compile.compile_program pc in
+  let ol = Pascard_legacy_regression.Host_ir_compile.compile_program pl in
   assert_artifacts_ok ~label:"canonical function parity" oc;
   assert_artifacts_ok ~label:"legacy function parity" ol;
   (match (oc.artifacts, ol.artifacts) with
@@ -7877,13 +7877,13 @@ let test_pc_id06_function_legacy_parity _ =
         al.source_map_v3
   | _ -> assert_failure "function parity artifacts missing");
   let formatted =
-    match Pascard.Pretty.wirth_program pc with
+    match Pascard_legacy_regression.Pretty.wirth_program pc with
     | Ok s -> s
     | Error msg -> assert_failure ("function parity format: " ^ msg)
   in
   assert_equal ~msg:"function parity canonical round-trip" pc (parse formatted);
   let formatted2 =
-    match Pascard.Pretty.wirth_program (parse formatted) with
+    match Pascard_legacy_regression.Pretty.wirth_program (parse formatted) with
     | Ok s -> s
     | Error msg -> assert_failure ("function parity idempotence: " ^ msg)
   in
@@ -7916,12 +7916,12 @@ let test_pc_id06_function_semantic_negatives _ =
         | Ok p -> p
         | Error msg -> assert_failure (label ^ " parse: " ^ msg)
       in
-      match Pascard.Lower.to_cps parsed with
+      match Pascard_legacy_regression.Lower.to_cps parsed with
       | Error msg ->
           assert_bool (label ^ " actionable error")
             (contains_substr msg fragment)
       | Ok _ ->
-          (match Pascard.compile_program parsed with
+          (match Pascard_legacy_regression.Host_ir_compile.compile_program parsed with
           | { artifacts = None; diagnostics } ->
               let msg =
                String.concat " "
@@ -7942,10 +7942,10 @@ let test_pc_id06_function_formatter_fail_closed _ =
     }
   in
   let pure name params body =
-    { Pascard.Ast.fun_name = name; fun_params = params; fun_body = Pure body }
+    { Pascard_legacy_regression.Ast.fun_name = name; fun_params = params; fun_body = Pure body }
   in
   let expect body fragment =
-    match Pascard.Pretty.wirth_program body with
+    match Pascard_legacy_regression.Pretty.wirth_program body with
     | Ok _ -> assert_failure ("formatter unexpectedly accepted " ^ fragment)
     | Error msg ->
         assert_bool ("formatter prefix " ^ fragment)
@@ -8125,7 +8125,7 @@ let test_pc_id06_canonical_output_has_no_legacy_directives _ =
   match Pascard_legacy_regression.Parse.menhir_of_string source with
   | Error msg -> assert_failure ("canonical no-directives parse: " ^ msg)
   | Ok program -> (
-      match Pascard.Pretty.wirth_program program with
+      match Pascard_legacy_regression.Pretty.wirth_program program with
       | Error msg -> assert_failure ("canonical no-directives format: " ^ msg)
       | Ok output ->
           List.iter
@@ -8173,33 +8173,33 @@ let test_cli_compile_cost_report _ =
 (** PASC-1 W5: nested Constr path inject (Data_project walk) + BE-009. *)
 let test_nested_constr_path_inject_eval _ =
   (* Outer Constr 0 [ Inner Constr 0 [I amount; I fee]; I spare ] *)
-  let inner = Pascard.Host_codec.constr_int_payload ~tag:0 [ 40; 3 ] in
+  let inner = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 40; 3 ] in
   let nested =
-    Pascard.Host_codec.constr_nested ~outer_tag:0 ~inner ~outer_tail:[ 9 ] ()
+    Pascard_legacy_regression.Host_codec.constr_nested ~outer_tag:0 ~inner ~outer_tail:[ 9 ] ()
   in
-  (match Pascard.Host_codec.project_path_int nested ~path:[ 0; 0 ] with
+  (match Pascard_legacy_regression.Host_codec.project_path_int nested ~path:[ 0; 0 ] with
   | Error e -> assert_failure ("path amount: " ^ e)
   | Ok n -> assert_equal ~printer:string_of_int 40 n);
-  (match Pascard.Host_codec.project_path_int nested ~path:[ 0; 1 ] with
+  (match Pascard_legacy_regression.Host_codec.project_path_int nested ~path:[ 0; 1 ] with
   | Error e -> assert_failure ("path fee: " ^ e)
   | Ok n -> assert_equal ~printer:string_of_int 3 n);
-  (match Pascard.Host_codec.project_path_int nested ~path:[ 1 ] with
+  (match Pascard_legacy_regression.Host_codec.project_path_int nested ~path:[ 1 ] with
   | Error e -> assert_failure ("path spare: " ^ e)
   | Ok n -> assert_equal ~printer:string_of_int 9 n);
-  let base : Pascard.Ast.program =
+  let base : Pascard_legacy_regression.Ast.program =
     {
       name = "NestedClaim";
       params = [ "ctx" ];
       body =
-        Pascard.Ast.Seq
-          ( Pascard.Ast.Require
-              ( Pascard.Ast.Le (Pascard.Ast.Var "amount", Pascard.Ast.Int 100),
+        Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.Require
+              ( Pascard_legacy_regression.Ast.Le (Pascard_legacy_regression.Ast.Var "amount", Pascard_legacy_regression.Ast.Int 100),
                 "amount-cap" ),
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require
-                  ( Pascard.Ast.Le (Pascard.Ast.Var "fee", Pascard.Ast.Int 10),
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require
+                  ( Pascard_legacy_regression.Ast.Le (Pascard_legacy_regression.Ast.Var "fee", Pascard_legacy_regression.Ast.Int 10),
                     "fee-cap" ),
-                Pascard.Ast.Accept ) );
+                Pascard_legacy_regression.Ast.Accept ) );
       purpose = Some Cabol_kernel.Script_context.Spending;
       spending_view = None;
       script_argument = None;
@@ -8211,35 +8211,35 @@ let test_nested_constr_path_inject_eval _ =
     }
   in
   (match
-     Pascard.Host_codec.inject_from_nested_paths
+     Pascard_legacy_regression.Host_codec.inject_from_nested_paths
        ~fields:[ ("amount", [ 0; 0 ]); ("fee", [ 0; 1 ]) ]
        nested base
    with
   | Error e -> assert_failure ("nested inject ok: " ^ e)
   | Ok p_ok ->
       assert_bool "host accept nested amount/fee"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_ok));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_ok));
       assert_artifacts_ok ~label:"nested constr compile"
-        (Pascard.compile_program p_ok);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p_ok);
       let r = eval_validator_of_program p_ok in
       assert_bool
         (Printf.sprintf "BE-009 nested accept; got %s"
            (Eval_reference.string_of_outcome r))
         (Eval_reference.is_unit_success r));
   (* Reject: amount over cap. *)
-  let inner_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200; 3 ] in
+  let inner_bad = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 200; 3 ] in
   let nested_bad =
-    Pascard.Host_codec.constr_nested ~outer_tag:0 ~inner:inner_bad ()
+    Pascard_legacy_regression.Host_codec.constr_nested ~outer_tag:0 ~inner:inner_bad ()
   in
   match
-    Pascard.Host_codec.inject_from_nested_paths
+    Pascard_legacy_regression.Host_codec.inject_from_nested_paths
       ~fields:[ ("amount", [ 0; 0 ]); ("fee", [ 0; 1 ]) ]
       nested_bad base
   with
   | Error e -> assert_failure ("nested inject bad: " ^ e)
   | Ok p_bad ->
       assert_bool "host reject nested amount"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_bad));
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p_bad));
       assert_bool "BE-009 nested reject"
         (Eval_reference.is_failure (eval_validator_of_program p_bad))
 
@@ -8247,7 +8247,7 @@ let test_nested_constr_path_inject_eval _ =
 let test_sc_data_project_inject_with_data _ =
   let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let ctx = Cabol_kernel.Sc_fixture.to_script_context_data fx_ok in
-  (match Pascard.project_sc_data_int_bindings ctx with
+  (match Pascard_legacy_regression.Host_ir_compile.project_sc_data_int_bindings ctx with
   | Error e -> assert_failure ("project accept: " ^ e)
   | Ok binds ->
       assert_equal ~printer:string_of_int 0
@@ -8268,8 +8268,8 @@ let test_sc_data_project_inject_with_data _ =
        (Eval_reference.string_of_outcome ev_a))
     (Eval_reference.is_unit_success ev_a);
   (* Path B: flat inject still works for the same residual fields. *)
-  let flat = Pascard.with_sc_fixture fx_ok base in
-  let out_b = Pascard.compile_program flat in
+  let flat = Pascard_legacy_regression.Host_ir_compile.with_sc_fixture fx_ok base in
+  let out_b = Pascard_legacy_regression.Host_ir_compile.compile_program flat in
   assert_artifacts_ok ~label:"flat inject compile" out_b;
   (match out_b.artifacts with
   | None -> assert_failure "flat: no arts"
@@ -8286,7 +8286,7 @@ let test_sc_data_project_inject_with_data _ =
   | Error e -> assert_failure ("reject inject: " ^ e)
   | Ok p ->
       assert_bool "host reject redeemer from SC data"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p)));
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p)));
   assert_bool
     (Printf.sprintf "sc-data-project with_data reject; got %s"
        (Eval_reference.string_of_outcome ev_r))
@@ -8802,7 +8802,7 @@ let test_residual_project_constr_field_reject _ =
     compiledCode without pluc. *)
 let test_blueprint_real_compiled_code_hex _ =
   let p = Pascard_fixtures.always_accept_ast () in
-  let out = Pascard.compile_program p in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program p in
   let has_pluc = pluc_on_path () in
   match Pascard.blueprint_stub_json ~title:"AlwaysAccept" out with
   | None -> assert_failure "expected Some blueprint"
@@ -8854,7 +8854,7 @@ let test_blueprint_real_compiled_code_hex _ =
     produces a real [compiledCode]; the alias must agree with the stub-named
     entry on both the JSON body and the stub flag. *)
 let test_blueprint_json_alias _ =
-  let out = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
+  let out = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"blueprint alias compile" out;
   let via_stub =
     match Pascard.blueprint_stub_json ~title:"Alias" out with
@@ -8879,10 +8879,10 @@ let test_blueprint_json_alias _ =
       (contains_substr via_alias "\"pascardStub\":true")
 
 let test_list_walk_sum_residual_accept_reject _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
   | Error e -> assert_failure e
   | Ok c ->
-      let out_ok = Pascard.Bound_coll.compile_list_walk_sum ~threshold:30 c in
+      let out_ok = Pascard_legacy_regression.Bound_coll.compile_list_walk_sum ~threshold:30 c in
       (match out_ok.artifacts with
       | None ->
           let diags =
@@ -8896,7 +8896,7 @@ let test_list_walk_sum_residual_accept_reject _ =
             (Printf.sprintf "list walk accept unit; got %s"
                (Eval_reference.string_of_outcome ev))
             (Eval_reference.is_unit_success ev));
-      let out_bad = Pascard.Bound_coll.compile_list_walk_sum ~threshold:100 c in
+      let out_bad = Pascard_legacy_regression.Bound_coll.compile_list_walk_sum ~threshold:100 c in
       match out_bad.artifacts with
       | None -> assert_failure "list walk reject compile"
       | Some arts ->
@@ -8907,17 +8907,17 @@ let test_list_walk_sum_residual_accept_reject _ =
             (Eval_reference.is_failure ev)
 
 let test_list_fold_unblock_and_best_residual _ =
-  let note = Pascard.Bound_coll.list_fold_unblock_note in
+  let note = Pascard_legacy_regression.Bound_coll.list_fold_unblock_note in
   assert_bool "unblock mentions HeadList" (contains_substr note "HeadList");
   assert_bool "unblock mentions PAdd" (contains_substr note "PAdd");
   assert_bool "unblock mentions mkNilData" (contains_substr note "mkNilData");
-  match Pascard.Bound_coll.make ~name:"w" ~max_len:8 [ 5; 15; 20 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"w" ~max_len:8 [ 5; 15; 20 ] with
   | Error e -> assert_failure e
   | Ok c ->
       let p =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:30 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:30 c
       in
-      (match Pascard.Lower.to_cps p with
+      (match Pascard_legacy_regression.Lower.to_cps p with
       | Error m -> assert_failure m
       | Ok cps ->
           assert_bool "best residual has PAdd"
@@ -8939,7 +8939,7 @@ let test_list_fold_unblock_and_best_residual _ =
     reject) give opposite outcomes — the anti-theater bar for field-dependent
     CEK at the variant-payload rung. *)
 let test_residual_project_claim_amount_accept _ =
-  let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+  let claim_ok = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
   let out, ev = Pascard_fixtures.eval_residual_project_claim_amount claim_ok in
   (match out.artifacts with
   | None ->
@@ -8955,7 +8955,7 @@ let test_residual_project_claim_amount_accept _ =
     (Eval_reference.is_unit_success ev)
 
 let test_residual_project_claim_amount_reject _ =
-  let claim_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+  let claim_bad = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
   let out, ev = Pascard_fixtures.eval_residual_project_claim_amount claim_bad in
   (match out.artifacts with
   | None ->
@@ -9032,9 +9032,9 @@ let test_residual_multi_branch_soundness _ =
   | Error m -> assert_failure ("multi-branch claim parse: " ^ m)
   | Ok p_claim ->
       assert_bool "claim branch host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p_claim));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p_claim));
       assert_artifacts_ok ~label:"multi-branch claim compile"
-        (Pascard.compile_program p_claim);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p_claim);
       let ev = eval_validator_of_program p_claim in
       assert_bool
         (Printf.sprintf "claim branch BE-009 unit; got %s"
@@ -9046,9 +9046,9 @@ let test_residual_multi_branch_soundness _ =
   | Error m -> assert_failure ("multi-branch refund parse: " ^ m)
   | Ok p_refund ->
       assert_bool "refund branch host reject"
-        (Pascard.Host_eval.is_reject (Pascard.Host_eval.eval_program p_refund));
+        (Pascard_legacy_regression.Host_eval.is_reject (Pascard_legacy_regression.Host_eval.eval_program p_refund));
       assert_artifacts_ok ~label:"multi-branch refund compile"
-        (Pascard.compile_program p_refund);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p_refund);
       let ev = eval_validator_of_program p_refund in
       assert_bool
         (Printf.sprintf "refund branch BE-009 Failure; got %s"
@@ -9064,7 +9064,7 @@ let test_residual_multi_branch_soundness _ =
     [PUnIData] field projection. Amount 50 ≤ 100 → unit success on the CEK
     reference evaluator. *)
 let test_surface_claim_when_accept _ =
-  let claim_ok = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+  let claim_ok = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
   let out, ev = Pascard_legacy_regression.Pascard_legacy.eval_surface_claim_when claim_ok in
   (match out.artifacts with
   | None ->
@@ -9084,7 +9084,7 @@ let test_surface_claim_when_accept _ =
     Same compiled residual, amount 200 > 100 → Failure. Opposite outcome on
     the same residual proves the amount is projected on-chain (anti-theater). *)
 let test_surface_claim_when_reject _ =
-  let claim_bad = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+  let claim_bad = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
   let out, ev = Pascard_legacy_regression.Pascard_legacy.eval_surface_claim_when claim_bad in
   (match out.artifacts with
   | None ->
@@ -9133,7 +9133,7 @@ let test_surface_claim_when_max_change_residual_differs _ =
     (reject) runs. Different tag, different outcome than the Claim-accept
     blob on the *same compiled residual* — proves tag dispatch is on-chain. *)
 let test_surface_claim_when_multipath_refund_reject _ =
-  let refund = Pascard.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
+  let refund = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
   let out, ev = Pascard_legacy_regression.Pascard_legacy.eval_surface_claim_when refund in
   assert_artifacts_ok ~label:"surface claim-when refund compile" out;
   assert_bool
@@ -9150,7 +9150,7 @@ let test_surface_claim_when_multipath_refund_reject _ =
     Same compiled residual, three different blobs → three outcomes
     (anti-theater: the branch is selected on-chain from the tag). *)
 let test_residual_claim_refund_multipath_claim_accept _ =
-  let claim = Pascard.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
+  let claim = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 50 ] in
   let out, ev = Pascard_fixtures.eval_residual_claim_refund_multipath claim in
   (match out.artifacts with
   | None ->
@@ -9168,7 +9168,7 @@ let test_residual_claim_refund_multipath_claim_accept _ =
 (** W14 / PASC-2: residual Claim/Refund multipath — Claim amount too high
     rejects. Proves the Claim branch's [PLte] runs on-chain. *)
 let test_residual_claim_refund_multipath_claim_reject _ =
-  let claim = Pascard.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
+  let claim = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:0 [ 200 ] in
   let out, ev = Pascard_fixtures.eval_residual_claim_refund_multipath claim in
   assert_artifacts_ok ~label:"multipath claim-reject compile" out;
   assert_bool
@@ -9184,7 +9184,7 @@ let test_residual_claim_refund_multipath_claim_reject _ =
     Claim-accept blob on the *same compiled residual* — proves tag dispatch
     is on-chain, not a host-folded constant. *)
 let test_residual_claim_refund_multipath_refund_reject _ =
-  let refund = Pascard.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
+  let refund = Pascard_legacy_regression.Host_codec.constr_int_payload ~tag:1 [ 50 ] in
   let out, ev = Pascard_fixtures.eval_residual_claim_refund_multipath refund in
   assert_artifacts_ok ~label:"multipath refund-reject compile" out;
   assert_bool
@@ -9234,7 +9234,7 @@ let test_residual_nulllist_termination_nonempty_reject _ =
     BE-009 reduces [PNullList]. Combined with the nullList residual tests
     above, this is the W14 PASC-4 evidence rung. *)
 let test_bounded_collections_full_bar_note _ =
-  let note = Pascard.Bound_coll.bounded_collections_full_bar_note in
+  let note = Pascard_legacy_regression.Bound_coll.bounded_collections_full_bar_note in
   assert_bool "full-bar note names fixed-N unroll"
     (contains_substr note "fixed-N");
   assert_bool "full-bar note names out-of-bar unbounded fold"
@@ -9242,12 +9242,12 @@ let test_bounded_collections_full_bar_note _ =
   assert_bool "full-bar note mentions PNullList"
     (contains_substr note "PNullList");
   (* The fixed-N list-walk residual still compiles + BE-009 accepts when met. *)
-  match Pascard.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
   | Error e -> assert_failure e
   | Ok c ->
-      let p = Pascard.Bound_coll.to_sum_threshold_program ~threshold:3 c in
+      let p = Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:3 c in
       assert_artifacts_ok ~label:"full-bar fixed-N sum compile"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       assert_bool "full-bar fixed-N sum BE-009 unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p))
 
@@ -9260,7 +9260,7 @@ let test_bounded_collections_full_bar_note _ =
     Combined with the existing threshold-treasury residual, this is the W13
     PASC-4 evidence rung: bounded bulk reduction + honest cost formula. *)
 let test_list_walk_cost_formula_note _ =
-  let note = Pascard.Bound_coll.list_walk_cost_formula_note in
+  let note = Pascard_legacy_regression.Bound_coll.list_walk_cost_formula_note in
   assert_bool "cost note mentions linear scaling"
     (contains_substr note "linear");
   assert_bool "cost note mentions N bound"
@@ -9268,30 +9268,30 @@ let test_list_walk_cost_formula_note _ =
   assert_bool "cost note honest about uncosted era"
     (contains_substr note "uncosted-ledger-era");
   (* Threshold-treasury residual still compiles + BE-009 accepts when met. *)
-  match Pascard.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"signers" ~max_len:8 [ 1; 1; 1; 0; 1 ] with
   | Error e -> assert_failure e
   | Ok c ->
-      let p = Pascard.Bound_coll.to_threshold_program ~need:3 c in
+      let p = Pascard_legacy_regression.Bound_coll.to_threshold_program ~need:3 c in
       assert_bool "treasury host accept"
-        (Pascard.Host_eval.is_accept (Pascard.Host_eval.eval_program p));
+        (Pascard_legacy_regression.Host_eval.is_accept (Pascard_legacy_regression.Host_eval.eval_program p));
       assert_artifacts_ok ~label:"treasury residual cost-formula"
-        (Pascard.compile_program p);
+        (Pascard_legacy_regression.Host_ir_compile.compile_program p);
       assert_bool "treasury BE-009 unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p))
 
 (** Tier-12 X6 / P1: recursive Z-combinator list sum, N=12 (> N≤8 unroll bound).
 
-    The recursive path ([Pascard.Bound_coll.compile_recursive_sum]) walks the
+    The recursive path ([Pascard_legacy_regression.Bound_coll.compile_recursive_sum]) walks the
     list with a Z-combinator loop, not an unrolled [PAdd]/[HeadList] chain — so
-    N is not bounded by [Pascard.Bound_coll.max_sum_residual_n]. This is the
+    N is not bounded by [Pascard_legacy_regression.Bound_coll.max_sum_residual_n]. This is the
     pascard-stamped adaptation of the substrate X6 residual
     ([Cabol_backend.Residual_list_rec]): same recursive shape, stamped
     [language_id = "pascard"]. Accept case: sum(1..12)=78 ≥ 50 → unit. *)
 let test_recursive_sum_n12_accept _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
   | Error e -> assert_failure e
   | Ok c ->
-      let out = Pascard.Bound_coll.compile_recursive_sum ~threshold:50 c in
+      let out = Pascard_legacy_regression.Bound_coll.compile_recursive_sum ~threshold:50 c in
       (match out.artifacts with
       | None ->
           let diags =
@@ -9323,10 +9323,10 @@ let test_recursive_sum_n12_accept _ =
     [PNullList]-true branch that errors. Opposite outcome on the same residual
     is the anti-theater bar for the recursive path. *)
 let test_recursive_sum_n12_reject _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
   | Error e -> assert_failure e
   | Ok c ->
-      let out = Pascard.Bound_coll.compile_recursive_sum ~threshold:100 c in
+      let out = Pascard_legacy_regression.Bound_coll.compile_recursive_sum ~threshold:100 c in
       (match out.artifacts with
       | None -> assert_failure "recursive sum reject compile"
       | Some arts ->
@@ -9353,14 +9353,14 @@ let test_recursive_sum_beyond_unroll_cap _ =
   List.iter
     (fun n ->
       match
-        Pascard.Bound_coll.make
+        Pascard_legacy_regression.Bound_coll.make
           ~name:(Printf.sprintf "rec%d" n)
           ~max_len:n (List.init n succ)
       with
       | Error e -> assert_failure e
       | Ok c ->
           let out =
-            Pascard.Bound_coll.compile_recursive_sum ~threshold:30 c
+            Pascard_legacy_regression.Bound_coll.compile_recursive_sum ~threshold:30 c
           in
           let ev =
             match out.artifacts with
@@ -9389,11 +9389,11 @@ let test_recursive_sum_beyond_unroll_cap _ =
     path is genuinely recursive (O(1) UPLC body) rather than a disguised
     unroll. *)
 let test_recursive_sum_cps_is_z_combinator _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:12 (List.init 12 succ) with
   | Error e -> assert_failure e
   | Ok c ->
       let cps =
-        Pascard.Bound_coll.to_recursive_sum_cps ~threshold:50 c
+        Pascard_legacy_regression.Bound_coll.to_recursive_sum_cps ~threshold:50 c
       in
       assert_bool "recursive CPS has Z-combinator (VBuiltin fix)"
         (cps_has_value_builtin "fix" cps.body);
@@ -9411,16 +9411,16 @@ let test_recursive_sum_cps_is_z_combinator _ =
     teaching paths. This guards deliverable #3 (keep existing N≤8 unrolled
     residual green). *)
 let test_recursive_path_keeps_unrolled_teaching_green _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
   | Error e -> assert_failure e
   | Ok c ->
       (* Fixed-N PAdd unroll. *)
-      let p_unroll = Pascard.Bound_coll.to_sum_threshold_program ~threshold:30 c in
+      let p_unroll = Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:30 c in
       assert_bool "unrolled sum BE-009 unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p_unroll));
       (* Fixed-N list-walk residual. *)
       let out_walk =
-        Pascard.Bound_coll.compile_list_walk_sum ~threshold:30 c
+        Pascard_legacy_regression.Bound_coll.compile_list_walk_sum ~threshold:30 c
       in
       let ev_walk =
         match out_walk.artifacts with
@@ -9433,14 +9433,14 @@ let test_recursive_path_keeps_unrolled_teaching_green _ =
 (** DEF-007 product-hard P1: public surface recursive sum accepts, N=12.
 
     Exercises the {e public} facade entry
-    ([Pascard.compile_surface_recursive_sum] / [Pascard.eval_surface_recursive_sum])
-    rather than [Pascard.Bound_coll.compile_recursive_sum]. The residual walks
+    ([Pascard_legacy_regression.Host_ir_compile.compile_surface_recursive_sum] / [Pascard_legacy_regression.Host_ir_compile.eval_surface_recursive_sum])
+    rather than [Pascard_legacy_regression.Bound_coll.compile_recursive_sum]. The residual walks
     the list with a recursive Z-combinator loop; sum(1..12)=78 ≥ 50 → unit. This
     is the anti-theater pair with [test_surface_recursive_sum_n12_reject] on the
     same compiled residual. *)
 let test_surface_recursive_sum_n12_accept _ =
   let out, ev =
-    Pascard.eval_surface_recursive_sum
+    Pascard_legacy_regression.Host_ir_compile.eval_surface_recursive_sum
       ~threshold:50 ~items:(List.init 12 succ) ()
   in
   (match out.artifacts with
@@ -9470,7 +9470,7 @@ let test_surface_recursive_sum_n12_accept _ =
     the public recursive path. *)
 let test_surface_recursive_sum_n12_reject _ =
   let out, ev =
-    Pascard.eval_surface_recursive_sum
+    Pascard_legacy_regression.Host_ir_compile.eval_surface_recursive_sum
       ~threshold:100 ~items:(List.init 12 succ) ()
   in
   (match out.artifacts with
@@ -9492,7 +9492,7 @@ let test_surface_recursive_sum_n12_reject _ =
     product-hard evidence that the public path does not degrade to an unroll. *)
 let test_surface_recursive_sum_cps_is_recursive _ =
   let out =
-    Pascard.compile_surface_recursive_sum
+    Pascard_legacy_regression.Host_ir_compile.compile_surface_recursive_sum
       ~threshold:50 ~items:(List.init 12 succ) ()
   in
   (match out.artifacts with
@@ -9512,11 +9512,11 @@ let test_surface_recursive_sum_cps_is_recursive _ =
     so compile does not produce an empty-map skeleton theater. *)
 let test_def012_recursive_sum_no_empty_source_map _ =
   match
-    Bound_coll.make ~name:"d12-rec" ~max_len:12 (List.init 12 succ)
+    Pascard_legacy_regression.Bound_coll.make ~name:"d12-rec" ~max_len:12 (List.init 12 succ)
   with
   | Error e -> assert_failure e
   | Ok c -> (
-      let out = Bound_coll.compile_recursive_sum ~threshold:50 c in
+      let out = Pascard_legacy_regression.Bound_coll.compile_recursive_sum ~threshold:50 c in
       match out.artifacts with
       | None -> assert_failure "DEF-012 recursive sum compile"
       | Some arts ->
@@ -9526,10 +9526,10 @@ let test_def012_recursive_sum_no_empty_source_map _ =
 
 (** DEF-012: list-walk residual (unrolled teaching) also has no empty map. *)
 let test_def012_list_walk_sum_no_empty_source_map _ =
-  match Bound_coll.make ~name:"d12-walk" ~max_len:4 [ 1; 2; 3; 4 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"d12-walk" ~max_len:4 [ 1; 2; 3; 4 ] with
   | Error e -> assert_failure e
   | Ok c -> (
-      let out = Bound_coll.compile_list_walk_sum ~threshold:5 c in
+      let out = Pascard_legacy_regression.Bound_coll.compile_list_walk_sum ~threshold:5 c in
       match out.artifacts with
       | None -> assert_failure "DEF-012 list-walk compile"
       | Some arts ->
@@ -9539,7 +9539,7 @@ let test_def012_list_walk_sum_no_empty_source_map _ =
 (** DEF-012: public surface recursive sum path inherits no-empty-map policy. *)
 let test_def012_surface_recursive_no_empty_source_map _ =
   let out =
-    Pascard.compile_surface_recursive_sum ~threshold:50
+    Pascard_legacy_regression.Host_ir_compile.compile_surface_recursive_sum ~threshold:50
       ~items:(List.init 12 succ) ()
   in
   match out.artifacts with
@@ -9556,7 +9556,7 @@ let test_def012_surface_recursive_no_empty_source_map _ =
     product-hard deliverable: a public list fold not limited to N≤8. *)
 let test_surface_recursive_sum_beyond_unroll_cap _ =
   let out, ev =
-    Pascard.eval_surface_recursive_sum
+    Pascard_legacy_regression.Host_ir_compile.eval_surface_recursive_sum
       ~threshold:30 ~items:(List.init 9 succ) ()
   in
   (match out.artifacts with
@@ -9580,17 +9580,17 @@ let test_surface_recursive_sum_beyond_unroll_cap _ =
     must keep working as teaching paths. Guards the non-goal: do not break N≤8
     unrolled teaching paths. *)
 let test_surface_recursive_keeps_unrolled_teaching_green _ =
-  match Pascard.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
+  match Pascard_legacy_regression.Bound_coll.make ~name:"xs" ~max_len:8 [ 10; 20; 5 ] with
   | Error e -> assert_failure e
   | Ok c ->
       (* Fixed-N PAdd unroll. *)
       let p_unroll =
-        Pascard.Bound_coll.to_sum_threshold_program ~threshold:30 c
+        Pascard_legacy_regression.Bound_coll.to_sum_threshold_program ~threshold:30 c
       in
       assert_bool "unrolled sum BE-009 unit"
         (Eval_reference.is_unit_success (eval_validator_of_program p_unroll));
       (* Fixed-N list-walk residual. *)
-      let out_walk = Pascard.Bound_coll.compile_list_walk_sum ~threshold:30 c in
+      let out_walk = Pascard_legacy_regression.Bound_coll.compile_list_walk_sum ~threshold:30 c in
       let ev_walk =
         match out_walk.artifacts with
         | None -> assert_failure "list-walk still compiles"
@@ -9633,7 +9633,7 @@ let test_cli_compile_blueprint _ =
 
 (** PASC-5 W5: cost_report always (ok path + fail); blueprint on success. *)
 let test_artifacts_api_stubs_always _ =
-  let ok = Pascard.compile_program (Pascard_fixtures.always_accept_ast ()) in
+  let ok = Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.always_accept_ast ()) in
   assert_artifacts_ok ~label:"stubs ok compile" ok;
   let report = Pascard.cost_report_json ok in
   assert_bool "ok cost always" (contains_substr report "\"ok\":true");
@@ -9712,7 +9712,7 @@ let test_wirth_begin_end_example_file _ =
   | Error m -> assert_failure ("wirth_begin_end parse: " ^ m)
   | Ok p -> (
       match p.body with
-      | Pascard.Ast.Accept ->
+      | Pascard_legacy_regression.Ast.Accept ->
           assert_artifacts_ok ~label:"wirth_begin_end compile"
             (compile_example_program path p)
       | _ -> assert_failure "wirth_begin_end body not Accept")
@@ -10510,35 +10510,35 @@ let pc_id02_residual_artifacts ~label source =
 let test_pc_id02_parse_fc01_ast _ =
   let program = pc_id02_parse pc_id02_fc01_source in
   match program.body with
-  | Pascard.Ast.Seq
-      ( Pascard.Ast.Require_cardano (Pascard.Ast.Cardano_signed_by "ben"),
-        Pascard.Ast.Seq
-          ( Pascard.Ast.Require_cardano
-              (Pascard.Ast.Cardano_validity_starts_at_or_after 1000),
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require_cardano
-                  (Pascard.Ast.Cardano_value_paid_to_at_least ("ben", 40)),
-                Pascard.Ast.Accept ) ) ) ->
+  | Pascard_legacy_regression.Ast.Seq
+      ( Pascard_legacy_regression.Ast.Require_cardano (Pascard_legacy_regression.Ast.Cardano_signed_by "ben"),
+        Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.Require_cardano
+              (Pascard_legacy_regression.Ast.Cardano_validity_starts_at_or_after 1000),
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require_cardano
+                  (Pascard_legacy_regression.Ast.Cardano_value_paid_to_at_least ("ben", 40)),
+                Pascard_legacy_regression.Ast.Accept ) ) ) ->
       ()
   | _ -> assert_failure "FC01 canonical AST predicates did not parse exactly"
 
 let test_pc_id02_parse_fc03_ast _ =
   let program = pc_id02_parse pc_id02_fc03_source in
   match program.body with
-  | Pascard.Ast.Seq
-      ( Pascard.Ast.Require_cardano
-          (Pascard.Ast.Cardano_signer_count_at_least
+  | Pascard_legacy_regression.Ast.Seq
+      ( Pascard_legacy_regression.Ast.Require_cardano
+          (Pascard_legacy_regression.Ast.Cardano_signer_count_at_least
              (2, [ "a1"; "a2"; "a3" ])),
-        Pascard.Ast.Accept ) ->
+        Pascard_legacy_regression.Ast.Accept ) ->
       ()
   | _ -> assert_failure "FC03 canonical AST predicate did not parse exactly"
 
 let test_pc_id02_lower_fc01_scalar _ =
   let program = pc_id02_parse pc_id02_fc01_source in
-  match Pascard.Lower.lower_program program with
+  match Pascard_legacy_regression.Lower.lower_program program with
   | Ok
-      (Pascard.Lower.Cardano
-         (Pascard.Lower.Scalar
+      (Pascard_legacy_regression.Lower.Cardano
+         (Pascard_legacy_regression.Lower.Scalar
            {
              signers = [ "ben" ];
              deadline = Some 1000;
@@ -10550,10 +10550,10 @@ let test_pc_id02_lower_fc01_scalar _ =
 
 let test_pc_id02_lower_fc03_threshold _ =
   let program = pc_id02_parse pc_id02_fc03_source in
-  match Pascard.Lower.lower_program program with
+  match Pascard_legacy_regression.Lower.lower_program program with
   | Ok
-      (Pascard.Lower.Cardano
-         (Pascard.Lower.Threshold
+      (Pascard_legacy_regression.Lower.Cardano
+         (Pascard_legacy_regression.Lower.Threshold
             { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] }))
     ->
       ()
@@ -10628,7 +10628,7 @@ let test_pc_id02_scalar_identifier_compatibility _ =
   let program = pc_id02_parse source in
   assert_equal [ "tx" ] program.params;
   (match program.body with
-  | Pascard.Ast.Let ("validity", Pascard.Ast.Int 1, _) -> ()
+  | Pascard_legacy_regression.Ast.Let ("validity", Pascard_legacy_regression.Ast.Int 1, _) -> ()
   | _ -> assert_failure "scalar compatibility did not bind validity");
   assert_artifacts_ok ~label:"scalar identifier compatibility"
     (compile_v1_source source)
@@ -10641,10 +10641,10 @@ let test_legacy_let_assign_add_compatibility _ =
   | Error msg -> assert_failure ("legacy let := add: " ^ msg)
   | Ok p ->
      (match p.body with
-     | Pascard.Ast.Let ("x", Pascard.Ast.Add (Pascard.Ast.Int 1, Pascard.Ast.Int 2), _) -> ()
+     | Pascard_legacy_regression.Ast.Let ("x", Pascard_legacy_regression.Ast.Add (Pascard_legacy_regression.Ast.Int 1, Pascard_legacy_regression.Ast.Int 2), _) -> ()
      | _ -> assert_failure "legacy let := add AST");
      assert_artifacts_ok ~label:"legacy let := add compile"
-       (Pascard.compile_program p)
+       (Pascard_legacy_regression.Host_ir_compile.compile_program p)
 
 let assert_pc_id02_parse_error source =
   match Pascard_legacy_regression.Parse.of_string source with
@@ -10742,7 +10742,7 @@ let test_adv0821w2c_hex_digest_diagnostic_not_raise _ =
       | Error m -> assert_failure ("hex diagnostic parse: " ^ m)
       | Ok prog ->
           (* No exception may escape the public API. *)
-          let out = Pascard.compile_program prog in
+          let out = Pascard_legacy_regression.Host_ir_compile.compile_program prog in
           assert_bool (digest ^ ": no artifacts") (out.artifacts = None);
           assert_bool
             (digest ^ ": located lower error names the hex defect")
@@ -10822,29 +10822,29 @@ let test_adv0821w2c_parse_error_priority _ =
 let test_adv0821w2c_host_value_leq_full_structure _ =
   (* Multi-asset FAIL (token need 5 > have 2 while lovelace 5 <= 10): the
      chain rejects; the host must reject too, not fail open. *)
-  (match Pascard.Host_eval.eval_program (Pascard_fixtures.value_leq_fail ()) with
-   | Ok (Pascard.Host_eval.Reject _) -> ()
-   | Ok Pascard.Host_eval.Accept ->
+  (match Pascard_legacy_regression.Host_eval.eval_program (Pascard_fixtures.value_leq_fail ()) with
+   | Ok (Pascard_legacy_regression.Host_eval.Reject _) -> ()
+   | Ok Pascard_legacy_regression.Host_eval.Accept ->
        assert_failure "multi-asset value_leq_fail must reject on the host"
    | Error m -> assert_failure ("host value_leq_fail: " ^ m));
   (* Multi-asset OK: both halves satisfied. *)
-  (match Pascard.Host_eval.eval_program (Pascard_fixtures.value_leq_ok ()) with
-   | Ok Pascard.Host_eval.Accept -> ()
-   | Ok (Pascard.Host_eval.Reject _) ->
+  (match Pascard_legacy_regression.Host_eval.eval_program (Pascard_fixtures.value_leq_ok ()) with
+   | Ok Pascard_legacy_regression.Host_eval.Accept -> ()
+   | Ok (Pascard_legacy_regression.Host_eval.Reject _) ->
        assert_failure "value_leq_ok must accept on the host"
    | Error m -> assert_failure ("host value_leq_ok: " ^ m));
   (* Lovelace-only failure unchanged. *)
   (match
-     Pascard.Host_eval.eval_program (Pascard_fixtures.lovelace_leq_fail ~message:"m" ())
+     Pascard_legacy_regression.Host_eval.eval_program (Pascard_fixtures.lovelace_leq_fail ~message:"m" ())
    with
-  | Ok (Pascard.Host_eval.Reject _) -> ()
+  | Ok (Pascard_legacy_regression.Host_eval.Reject _) -> ()
   | _ -> assert_failure "lovelace-only failure still rejects");
   (* An asset present in NEED but absent from HAVE must reject (never be
      silently zero-compared away). *)
   let missing_asset =
     program_with_body
-      (Pascard.Ast.Seq
-         ( Pascard.Ast.RequireValueLeq
+      (Pascard_legacy_regression.Ast.Seq
+         ( Pascard_legacy_regression.Ast.RequireValueLeq
              {
                need_lovelace = 0;
                have_lovelace = 0;
@@ -10852,15 +10852,15 @@ let test_adv0821w2c_host_value_leq_full_structure _ =
                have_assets = [];
                message = "missing-asset";
              },
-           Pascard.Ast.Accept ))
+           Pascard_legacy_regression.Ast.Accept ))
   in
-  (match Pascard.Host_eval.eval_program missing_asset with
-   | Ok (Pascard.Host_eval.Reject "missing-asset") -> ()
+  (match Pascard_legacy_regression.Host_eval.eval_program missing_asset with
+   | Ok (Pascard_legacy_regression.Host_eval.Reject "missing-asset") -> ()
    | _ -> assert_failure "missing need-asset must reject");
   (* The chain side is unchanged: the lower folds the same statement through
      [Value.leq] at lower time, so the reject artifact still compiles. *)
   assert_artifacts_ok ~label:"value_leq_fail still compiles (reject path)"
-    (Pascard.compile_program (Pascard_fixtures.value_leq_fail ()))
+    (Pascard_legacy_regression.Host_ir_compile.compile_program (Pascard_fixtures.value_leq_fail ()))
 
 (** adv0821 S3 (dispatch honesty) + determinism pin: the general compiler
     route gets FIRST refusal. The legacy FC01 residual shape compiles
@@ -10874,7 +10874,7 @@ let test_adv0821w2c_general_route_first_refusal _ =
   let via_general =
     match Pascard_legacy_regression.Parse.of_string pc_id02_fc01_legacy_source with
     | Error m -> assert_failure ("general route parse: " ^ m)
-    | Ok p -> Pascard.compile_program p
+    | Ok p -> Pascard_legacy_regression.Host_ir_compile.compile_program p
   in
   assert_artifacts_ok ~label:"legacy FC01 via general route" via_general;
   (match (via_source.artifacts, via_general.artifacts) with
@@ -10935,7 +10935,7 @@ let test_adv0821w2c_general_route_first_refusal _ =
     directive — that is a bison/happy feature, and writing it into the
     grammar is a build error — so the conflict count is pinned the
     repo-convention way instead: the TRUE per-conflict explanation is
-    committed at [src/pascard/parser.conflicts] (force-added past the
+    committed at [test/pascard/legacy_regression/parser.conflicts] (force-added past the
     [*.conflicts] gitignore; the stale 2-entry copy it replaces claimed a
     conflict set this grammar no longer has), and this test regenerates
     the explanation with the same menhir the build uses and FAILS when the
@@ -10962,7 +10962,7 @@ let test_adv0821w2c_menhir_conflicts_pinned _ =
          0
   in
   let committed =
-    read_file (Filename.concat project_root "src/pascard/parser.conflicts")
+    read_file (Filename.concat project_root "test/pascard/legacy_regression/parser.conflicts")
   in
   let committed_entries = conflict_entries committed in
   assert_bool
@@ -10973,7 +10973,7 @@ let test_adv0821w2c_menhir_conflicts_pinned _ =
     (committed_entries = 16);
   (* Regenerate with the build's menhir and compare against the pin. *)
   let grammar =
-    read_file (Filename.concat project_root "src/pascard/parser.mly")
+    read_file (Filename.concat project_root "test/pascard/legacy_regression/parser.mly")
   in
   let tmp = Filename.temp_file "pascard_conflicts_" ".mly" in
   let write path text =
@@ -11028,51 +11028,51 @@ let pc_id03_legacy_source =
 
 let test_pc_id03_legacy_aliases_parse_exact_ast _ =
   match (pc_id02_parse pc_id03_legacy_source).body with
-  | Pascard.Ast.Seq
-      ( Pascard.Ast.Require_cardano
-          (Pascard.Ast.Cardano_signed_by "a1"),
-        Pascard.Ast.Seq
-          ( Pascard.Ast.Require_cardano
-              (Pascard.Ast.Cardano_signer_count_at_least
+  | Pascard_legacy_regression.Ast.Seq
+      ( Pascard_legacy_regression.Ast.Require_cardano
+          (Pascard_legacy_regression.Ast.Cardano_signed_by "a1"),
+        Pascard_legacy_regression.Ast.Seq
+          ( Pascard_legacy_regression.Ast.Require_cardano
+              (Pascard_legacy_regression.Ast.Cardano_signer_count_at_least
                  (2, [ "a1"; "a2"; "a3" ])),
-            Pascard.Ast.Seq
-              ( Pascard.Ast.Require_cardano
-                  (Pascard.Ast.Cardano_validity_starts_at_or_after 1000),
-                Pascard.Ast.Seq
-                  ( Pascard.Ast.Require_cardano
-                      (Pascard.Ast.Cardano_value_paid_to_at_least
+            Pascard_legacy_regression.Ast.Seq
+              ( Pascard_legacy_regression.Ast.Require_cardano
+                  (Pascard_legacy_regression.Ast.Cardano_validity_starts_at_or_after 1000),
+                Pascard_legacy_regression.Ast.Seq
+                  ( Pascard_legacy_regression.Ast.Require_cardano
+                      (Pascard_legacy_regression.Ast.Cardano_value_paid_to_at_least
                          ("addr1", 40)),
-                    Pascard.Ast.Accept ) ) ) ) ->
+                    Pascard_legacy_regression.Ast.Accept ) ) ) ) ->
       ()
   | _ -> assert_failure "PC-ID-03 legacy aliases did not parse exactly"
 
 let test_pc_id03_legacy_plans_match_canonical _ =
   let legacy =
     match
-      Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc01_legacy_source)
+      Pascard_legacy_regression.Lower.lower_program (pc_id02_parse pc_id02_fc01_legacy_source)
     with
-    | Ok (Pascard.Lower.Cardano plan) -> plan
+    | Ok (Pascard_legacy_regression.Lower.Cardano plan) -> plan
     | Ok _ -> assert_failure "legacy FC01 did not produce Cardano plan"
     | Error msg -> assert_failure ("legacy FC01 lower failed: " ^ msg)
   in
   let canonical =
-    match Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc01_source) with
-    | Ok (Pascard.Lower.Cardano plan) -> plan
+    match Pascard_legacy_regression.Lower.lower_program (pc_id02_parse pc_id02_fc01_source) with
+    | Ok (Pascard_legacy_regression.Lower.Cardano plan) -> plan
     | Ok _ -> assert_failure "canonical FC01 did not produce Cardano plan"
     | Error msg -> assert_failure ("canonical FC01 lower failed: " ^ msg)
   in
   assert_equal legacy canonical;
   let legacy =
     match
-      Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc03_legacy_source)
+      Pascard_legacy_regression.Lower.lower_program (pc_id02_parse pc_id02_fc03_legacy_source)
     with
-    | Ok (Pascard.Lower.Cardano plan) -> plan
+    | Ok (Pascard_legacy_regression.Lower.Cardano plan) -> plan
     | Ok _ -> assert_failure "legacy FC03 did not produce Cardano plan"
     | Error msg -> assert_failure ("legacy FC03 lower failed: " ^ msg)
   in
   let canonical =
-    match Pascard.Lower.lower_program (pc_id02_parse pc_id02_fc03_source) with
-    | Ok (Pascard.Lower.Cardano plan) -> plan
+    match Pascard_legacy_regression.Lower.lower_program (pc_id02_parse pc_id02_fc03_source) with
+    | Ok (Pascard_legacy_regression.Lower.Cardano plan) -> plan
     | Ok _ -> assert_failure "canonical FC03 did not produce Cardano plan"
     | Error msg -> assert_failure ("canonical FC03 lower failed: " ^ msg)
   in
@@ -11228,10 +11228,10 @@ let test_pc_id03_legacy_comments_and_quoted_delimiters _ =
      accept\n"
   in
   let boundary_program = pc_id02_parse boundary_source in
-  (match Pascard.Lower.lower_program boundary_program with
+  (match Pascard_legacy_regression.Lower.lower_program boundary_program with
   | Ok
-      (Pascard.Lower.Cardano
-         (Pascard.Lower.Threshold
+      (Pascard_legacy_regression.Lower.Cardano
+         (Pascard_legacy_regression.Lower.Threshold
             { threshold = 2; authorized = [ "a1"; "a2" ] })) ->
       ()
   | Ok _ -> assert_failure "block comment fused legacy signer tokens"
@@ -12052,10 +12052,10 @@ let suite =
            | Error m -> assert_failure m
            | Ok p ->
                assert_artifacts_ok ~label:"nested block file"
-                 (Pascard.compile_program p);
+                 (Pascard_legacy_regression.Host_ir_compile.compile_program p);
                assert_bool "host accept"
-                 (Pascard.Host_eval.is_accept
-                    (Pascard.Host_eval.eval_program p));
+                 (Pascard_legacy_regression.Host_eval.is_accept
+                    (Pascard_legacy_regression.Host_eval.eval_program p));
                (* Menhir-only after strip is covered by test_menhir_block_nested_if_case *)
                ());
          "PASC-0: Menhir primary accept+compile" >:: test_menhir_primary_accept;

@@ -1,10 +1,15 @@
-; Test-only residual Parse + v1 compile. No public_name: not installed,
-; no product caller. In-tree residual tests link this library; none of its
-; parser/compiler modules appear in the cabol.pascard install tree.
+; Test-only retired host-IR surface (parse + lower + residual compile).
+; No public_name: not installed, no product caller. In-tree tests link
+; this library; none of its parser/compiler modules appear in the
+; cabol.pascard install tree.
 ;
-; Lexer/parser are copied so Menhir raises this library's Parse_diag.Error
-; (the product Parser raises Cabol_pascard.Parse_diag.Error, a different
-; exception that would leak through Result wrappers).
+; Lane 88 r26: the retired host-IR units (Menhir chain, Ast/Lower,
+; Pretty, host eval/codec, Bound_coll, Assign, Script_record) moved here
+; from src/pascard (ADDENDUM 12(3)(7) dedicated deletion lane), so the
+; installed library can no longer parse or lower an older-surface
+; program. The Menhir units are first-class members now (the r22
+; build-time copies are gone); Parse_diag.Error identity is preserved
+; trivially — there is no product Parser left to confuse it with.
 ; Lane 88 r22: surface_bridge/surface_resolve are vendored copies of the
 ; retired product modules (same content as src/pascard at removal) so the
 ; sealed FC05 recovery path keeps its error vocabulary and resolve step;
@@ -15,17 +20,6 @@
 (menhir
  (modules parser))
 
-(copy_files ../../../src/pascard/lexer.mll)
-(copy_files ../../../src/pascard/parser.mly)
-(copy_files# ../../../src/pascard/parse_checked.ml)
-(copy_files# ../../../src/pascard/parse_checked.mli)
-(copy_files# ../../../src/pascard/parse_diag.ml)
-(copy_files# ../../../src/pascard/parse_diag.mli)
-(copy_files# ../../../src/pascard/parse_type_meta.ml)
-(copy_files# ../../../src/pascard/parse_type_meta.mli)
-(copy_files# ../../../src/pascard/subrange_typing.ml)
-(copy_files# ../../../src/pascard/nongoal.ml)
-(copy_files# ../../../src/pascard/nongoal.mli)
 (copy_files# ../../../src/pascard/measurement_tools.ml)
 (copy_files# ../../../src/pascard/flagship_process.ml)
 
@@ -52,4 +46,6 @@
  (modules lexer parser parse surface_bridge surface_resolve parse_checked
    legacy_parse_checked parse_rd parse_rd_core parse_rd_diag parse_diag
    parse_type_meta subrange_typing nongoal flagship_process measurement_tools
-   residual_sc_surface smoke vesting_portfolio recovery_vault pascard_legacy))
+   residual_sc_surface smoke vesting_portfolio recovery_vault pascard_legacy
+   ast lower pretty host_eval host_codec assign bound_coll script_record
+   datum_bound host_ir_compile))

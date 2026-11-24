@@ -595,15 +595,24 @@ let public_install_has needle =
     (public_install_entries ())
 
 let rec collect_install_tree_paths path =
+  (* Lane 88 r26: lstat so a dangling install symlink (stale
+     [_build/install] tree) is censused instead of raising ENOENT; a
+     stale tree still fails the stem assertions below — the gate builds
+     [@install] before [@runtest]. *)
   let paths = ref [ path ] in
-  (match Unix.stat path with
-  | { st_kind = S_DIR; _ } ->
-      Array.iter
-        (fun name ->
-          if name <> "." && name <> ".." then
-            paths :=
-              collect_install_tree_paths (path // name) @ !paths)
-        (Sys.readdir path)
+  (match
+     (try Some (Unix.lstat path) with Unix.Unix_error _ -> None)
+   with
+  | Some { st_kind = S_DIR; _ } -> (
+      match (try Some (Sys.readdir path) with Sys_error _ -> None) with
+      | None -> ()
+      | Some names ->
+          Array.iter
+            (fun name ->
+              if name <> "." && name <> ".." then
+                paths :=
+                  collect_install_tree_paths (path // name) @ !paths)
+            names)
   | _ -> ());
   !paths
 
@@ -777,6 +786,10 @@ let test_retired_symbol_probe_fails_to_compile _ =
     project_root // "test" // "pascard"
     // "retired_pascard_ast_type_equality_probe.ml"
   in
+  let host_ir_probe =
+    project_root // "test" // "pascard"
+    // "retired_host_ir_compile_probe.ml"
+  in
   assert_bool "surface probe source present" (Sys.file_exists surface_probe);
   assert_bool "v1/Parse probe source present" (Sys.file_exists v1_parse_probe);
   assert_bool "public legacy CMI probe source present"
@@ -785,6 +798,8 @@ let test_retired_symbol_probe_fails_to_compile _ =
     (Sys.file_exists parse_fc05_probe);
   assert_bool "Pascard.Ast type-equality probe source present"
     (Sys.file_exists ast_equality_probe);
+  assert_bool "host-IR compile probe source present"
+    (Sys.file_exists host_ir_probe);
   let surface_needles =
     [ "surface_version"; "Parse_rd"; "V1"; "Unbound" ]
   in
@@ -803,6 +818,12 @@ let test_retired_symbol_probe_fails_to_compile _ =
   let ast_equality_needles =
     [ "Pascard.Ast"; "Cabol_pascard.Ast"; "This expression has type" ]
   in
+  (* Lane 88 r26: the retired host-IR entries (Ast/Lower/Pretty/
+     Script_record/Datum_bound and compile_program entries) must not link. *)
+  let host_ir_needles =
+    [ "Pascard.Ast"; "compile_program"; "Lower"; "Script_record";
+      "Datum_bound"; "Pretty"; "Unbound" ]
+  in
   List.iter
     (fun compiler ->
       assert_installed_probe_fails ~label:"surface" ~compiler
@@ -814,7 +835,9 @@ let test_retired_symbol_probe_fails_to_compile _ =
       assert_installed_probe_fails ~label:"parse_fc05_recovery" ~compiler
         ~needles:parse_fc05_needles parse_fc05_probe;
       assert_installed_probe_fails ~label:"pascard_ast_type_equality" ~compiler
-        ~needles:ast_equality_needles ast_equality_probe)
+        ~needles:ast_equality_needles ast_equality_probe;
+      assert_installed_probe_fails ~label:"host_ir_compile" ~compiler
+        ~needles:host_ir_needles host_ir_probe)
     [ "ocamlc"; "ocamlopt" ]
 
 let test_private_retired_clients_cannot_compile_or_link _ =
@@ -829,7 +852,14 @@ let test_private_retired_clients_cannot_compile_or_link _ =
       ("parse_rd", "retired_private_parse_rd_client.ml",
        [ "Cabol_pascard__Parse_rd"; "Unbound" ]);
       ("parse_rd_diag", "retired_private_parse_rd_diag_client.ml",
-       [ "Cabol_pascard__Parse_rd_diag"; "Unbound" ]) ]
+       [ "Cabol_pascard__Parse_rd_diag"; "Unbound" ]);
+      (* Lane 88 r26: the Menhir chain and the retired host-IR entries
+         left the installed library (public and .private). *)
+      ("menhir", "retired_private_menhir_probe.ml",
+       [ "Cabol_pascard__Parse_checked"; "Cabol_pascard__Lexer"; "Unbound" ]);
+      ("product_compile", "retired_private_product_compile_probe.ml",
+       [ "compile_program_with_source_located"; "compile_program";
+         "Unbound" ]) ]
   in
   let failures =
     List.concat_map
@@ -1004,24 +1034,19 @@ let test_product_examples_compile_file _ =
    Recovery_vault, Surface_bridge, Surface_resolve, V2_teaching) is
    deleted, so the re-approved base drops those five CMIs; the sealed
    FC05 recovery vocabulary lives on only in the test-only
-   legacy-regression library, which is not installed. *)
+   legacy-regression library, which is not installed.
+   Lane 88 r26 DO(1): the retired host-IR surface left the installed
+   library (Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll,
+   Assign, Script_record, Datum_bound, Family_fc_residual), so the
+   re-approved base drops those ten CMIs as well; the retired units live
+   on only in the test-only pascard_legacy_regression library. *)
 let approved_public_cmi_basenames =
   [
     "cabol_pascard.cmi";
-    "cabol_pascard__assign.cmi";
-    "cabol_pascard__ast.cmi";
-    "cabol_pascard__bound_coll.cmi";
-    "cabol_pascard__datum_bound.cmi";
-    "cabol_pascard__family_fc_residual.cmi";
     "cabol_pascard__flagship_envelope.cmi";
-    "cabol_pascard__host_codec.cmi";
-    "cabol_pascard__host_eval.cmi";
-    "cabol_pascard__lower.cmi";
     "cabol_pascard__pascard.cmi";
     "cabol_pascard__pascore.cmi";
-    "cabol_pascard__pretty.cmi";
     "cabol_pascard__residual_sc.cmi";
-    "cabol_pascard__script_record.cmi";
     "cabol_pascard__surface_ast.cmi";
   ]
 
@@ -1045,8 +1070,10 @@ let test_installed_cmi_inventory_against_approved_base _ =
          (String.concat "," installed) (String.concat "," approved))
     approved installed;
   let facade = read_text (installed_facade_mli ()) in
-  assert_bool "facade keeps explicit copied Ast signature"
-    (contains ~needle:"module Ast : sig" facade);
+  (* Lane 88 r26: the Ast signature left the installed facade with the
+     retired host-IR surface (test-only library now, not installed). *)
+  assert_bool "facade drops the copied Ast signature"
+    (not (contains ~needle:"module Ast : sig" facade));
   assert_bool "facade must not use module Ast = Ast"
     (not (contains ~needle:"module Ast = Ast" facade));
   (* Lane 88 r22 DO(2): the older-route bridge unit is gone from the
