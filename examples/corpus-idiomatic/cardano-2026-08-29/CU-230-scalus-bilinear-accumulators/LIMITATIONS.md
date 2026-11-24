@@ -36,14 +36,16 @@ Lane uncertainties for the reviewer: Subject choice (PAS-20): sibling-language l
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 36 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM AccumulatorInputs AS Integer = Ctx.Inputs); the gap is the pairing checks (BLS12-381 millerLoop/finalVerify, G1/G2 element ops) per the line-1 header guard.
 - No BLS12-381/crypto spelling on the locked surface: millerLoop, mulMlResult, finalVerify, G1/G2 element types and scalar multiplication are unspellable (recorded gap, ABA-20).
 - No list values, index-0 head access, element arithmetic or equality: setup/subset/disjointSet handling and the product-polynomial fold are unspellable (ABA-13/ABA-20).
 - No functions, parameters or tuples: the two-entry library API and the (G2,G1) proof pair cannot be represented (ABA-20).
-- No sanctioned constant-literal spelling (FAM-2 open decision): none invented, none needed by the fail-closed body.
-- Net policy: the artifact accepts nothing and must not be deployed in the source's place — stated in-file per ABA-22.
-- Parse/compile verification not run in this lane per the ask; only text-level checks (tabs, whitespace, ASCII, structure counts, line refs vs source) were executed here.
+- No sanctioned constant-literal spelling (FAM-2 open decision): none invented, none needed by the all-REJECT body.
+- Source acceptance (record, not a claim): the source's verifyMembership/verifyNonMembership accept exactly when their finalVerify equations hold. This unit ships no artifact (see RECORDED GAP above); no acceptance is claimed.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 36; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: The parse route (dune exec adabasic -- parse) was NOT run — the ask forbids running parsers/compilers; the controller verifies. Locked-surface status is therefore accepted-pending-route pending the controller's A5/A6 checklist (the pre-lock route rejects even the locked fixture at the campaign base). This lane wrote exactly one file per lane law; the CU-230 directory's LIMITATIONS.md/SOURCE.md/VERIFICATION.md companions are controller-owned integration (note CU-228's dir likewise ships them separately). Sibling-language CU-230 artifacts do not exist yet, so cross-language reconciliation is open. The empty-setup failure semantics of Scalus' !! operator are not asserted in the artifact — I read only the pinned G1Accumulator.scala and sibling Poly.scala, not Scalus' List implementation.
+Lane uncertainties for the reviewer: Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 36; no artifact ships. This lane wrote exactly one file per lane law; the CU-230 directory's LIMITATIONS.md/SOURCE.md/VERIFICATION.md companions are controller-owned integration (note CU-228's dir likewise ships them separately). Sibling-language CU-230 artifacts do not exist yet, so cross-language reconciliation is open. The empty-setup failure semantics of Scalus' !! operator are not asserted in the artifact — I read only the pinned G1Accumulator.scala and sibling Poly.scala, not Scalus' List implementation.
 
 ## karda
 

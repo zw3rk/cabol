@@ -30,16 +30,18 @@ Lane uncertainties for the reviewer: 1) Lane id spelled wave-cu-0171-pascard per
 
 ## adabasic
 
-- Reject-all posture: the artifact accepts nothing; strictly stronger than the source (net acceptance relation stated in the provenance notes) — must not be deployed in the source's place.
-- No USES/DIM: the Marlowe state plus continuation contract is unrepresentable on the locked surface (ABA-20).
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 153 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM CfdInputs AS Integer = Ctx.Inputs); the gap is margins/prices/settlement (state/value/output legs) per the line-1 header guard.
+- Source acceptance (record, not a claim): the source conditionally accepts the scenario's input events at their stages (net acceptance relation stated in the provenance notes). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- No USES: the Marlowe state plus continuation contract is unrepresentable on the locked surface (ABA-20); the file's only DIM (line 153) is the refused Ctx.Inputs projection.
 - Role-token authorization inexpressible (no role construct); no Ctx.Signers gate rendered (FAM-2/ABA-16; CU-146 rule).
 - Six timeout fences unrenderable: full validity interval has no locked spelling (ABA-20) and no sanctioned constant-literal spelling exists (ABA-16/FAM-2 open decision).
 - Settlement algebra (choice observations, price difference, min-caps, capped pays) needs state/value/output access the surface does not expose (ABA-08/ABA-20).
 - Role-payout withdrawals run on a second script -- the separate role-payout spending validator (role token required in valueSpent; withdrawn by spending the payout UTxO, Run.hs withdrawFunds) -- whose legs are inexpressible (ABA-08/ABA-20), not a rewarding-purpose boundary; the role-token mint is the one minting-purpose gap. Both are recorded gaps. (Post-acceptance controller fix 2026-09-30, mirroring the r1 reviewer-prescribed wording in the four revised adabasic siblings; the r1 review of this cell missed the mislabel.)
 - Redeemer payload binding beyond bare constructor selection is unattested (LD-A4), so the two margin deposits and two price reports are not discriminated.
-- Parse route not run per work-order prohibition; structural greps run instead (no banned tokens, no tabs, CU-170 indentation, fixture sha256 re-verified).
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 153; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: Parse route not run — prohibited by the work order (no parsers/builds; controller verifies); verification was checklist-based with structural greps (all clean). Per the style guide the campaign-base route rejects the locked fixture anyway, so the artifact stands accepted-pending-route pending the controller's run. The CASE INotify arm documents a class the source itself always rejects (the contract defines no Notify action), so verdicts coincide there — stated in the arm. Unit-level VERIFICATION.md/LIMITATIONS.md/SOURCE.md were not written: the work order restricts this lane to the one artifact file, and the in-flight W6 siblings (CU-169/CU-170) show the same single-file shell while W1-W4 units carry controller-owned unit files — integration should add them as in prior waves.
+Lane uncertainties for the reviewer: Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 153; no artifact ships. The CASE INotify arm documents a class the source itself always rejects (the contract defines no Notify action), so verdicts coincide there — stated in the arm. Unit-level VERIFICATION.md/LIMITATIONS.md/SOURCE.md were not written: the work order restricts this lane to the one artifact file, and the in-flight W6 siblings (CU-169/CU-170) show the same single-file shell while W1-W4 units carry controller-owned unit files — integration should add them as in prior waves.
 
 ## karda
 

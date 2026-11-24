@@ -83,18 +83,20 @@ VALIDATOR VerifyAccumulator
     '
     ' The source's checks are pairing equations: a consumer rejects
     ' when its verification call returns false. This validator
-    ' therefore fails closed (ABA-22 rung b) rather than accept a
-    ' spend whose membership or non-membership proof is unproven.
+    ' is therefore a REJECT record (ABA-22 rung b) rather than an
+    ' accept of a spend whose membership or non-membership proof
+    ' is unproven.
     '
-    ' Net acceptance relation: this validator accepts nothing. The
-    ' source's verifyMembership accepts exactly when
-    ' finalVerify(millerLoop(acc, setup!!0), millerLoop(proof,
-    ' commitment(subset))) holds, and verifyNonMembership exactly
-    ' when finalVerify(mulMlResult(millerLoop(acc, S),
-    ' millerLoop(T, commitment(disjointSet))), millerLoop(g1, g2))
-    ' holds. It is strictly stronger -- accepts strictly fewer
-    ' transactions -- than any validator embedding the source
-    ' helpers, and must not be deployed in the source's place.
+    ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check
+    ' and compile (default and -O1) refuse with [ABAS-E2279] at
+    ' line 36 ("initialized DIM has no checked lowering for this
+    ' shape"): the Ctx.Inputs projection (DIM AccumulatorInputs AS
+    ' Integer = Ctx.Inputs) has no checked lowering. Per the line-1
+    ' guard, the pairing checks still need BLS12-381
+    ' millerLoop/finalVerify and G1/G2 element ops; the source
+    ' guard stands. The source's verifyMembership /
+    ' verifyNonMembership accept exactly when their finalVerify
+    ' equations hold; no acceptance is claimed here.
     REJECT "bilinear accumulator proofs cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

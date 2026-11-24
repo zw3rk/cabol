@@ -117,15 +117,20 @@
 ' bytes slice/concat/length, replicateByte, LinearMap.lookup) and
 ' no bytestring literals on this surface.
 '
-' Posture: every leg fails closed (rung b, ABA-22): accepting a
+' Record (rung b, ABA-22): every leg below is a REJECT record; accepting a
 ' commit, edit, or hatch without the owed checks would authorize
 ' unverified state transitions -- CID rewrites, uncovered pixel
 ' edits, marker hatches.
 '
-' Net acceptance relation vs the source: strictly stronger -- this
-' artifact accepts nothing, while the source conditionally accepts
-' the genesis mint, stewardship-covered leaf edits, commits, and
-' hatches.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 149
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM OwnInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, commit/edit/hatch
+' still need own-input, marker/value, and output-datum legs; the
+' source guard stands. The source conditionally accepts the genesis
+' mint, stewardship-covered leaf edits, commits, and hatches; no
+' acceptance is claimed here.
 
 CONTRACT FamilyCardanoMasterpiece
 TARGET PlutusV3

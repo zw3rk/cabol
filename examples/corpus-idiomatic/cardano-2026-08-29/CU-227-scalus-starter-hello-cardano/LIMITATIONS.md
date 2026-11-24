@@ -34,19 +34,21 @@ Lane uncertainties for the reviewer: The route's MintsExactlyOne quantity-+1 pin
 
 ## adabasic
 
-- Minting purpose inexpressible: only SPENDING CONTEXT is sanctioned (ABA-20); validator declared SPENDING as artifact vehicle only and must not be deployed in the policy's place.
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 19 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Mint projection the policy needs (DIM MintedTokens AS Integer = Ctx.Mint); the gap is the mint policy (tx.mint lookup, single-token match, upper-bound deadline) per the line-1 header guard.
+- Minting purpose inexpressible: only SPENDING CONTEXT is sanctioned (ABA-20); validator declared SPENDING as file vehicle only (this unit ships no artifact; see RECORDED GAP above).
 - Mint-value lookup tx.mint.tokens(ownPolicyId) (MintingPolicy.scala:81) has no surface spelling; the exactly-one-entry Cons/Nil match and its 'Multiple tokens found' failure (:85-94) are untranslatable.
 - Token-name equality against the configured name (:87) untranslatable (depends on the missing mint access).
 - Mint/burn split on the amount sign (:88-92) untranslatable: no mint access and no quantity comparison on the surface.
 - Validity-range upper bound tx.validRange.to.finiteOrFail (:91) and deadline test to <= 1893456000000 (:50, :92) untranslatable: full validity interval is named-but-unspelled (ABA-20); Ctx.ValidityStart is the lower bound, which the source never reads, so no faithful restatement exists.
 - No constant-literal spelling exists for the deadline constant 1893456000000 (FAM-2 open decision; ABA-16/ABA-20).
-- MintingConfig is a deployment-time script parameter; no PARAMETER construct on the locked surface (ABA-20); relocation into a spender-supplied datum declined as a trust-model/policy change (ABA-24), so no USES/DIM appears.
+- MintingConfig is a deployment-time script parameter; no PARAMETER construct on the locked surface (ABA-20); relocation into a spender-supplied datum declined as a trust-model/policy change (ABA-24), so no USES appears (the file's only DIM, line 19, is the refused Ctx.Mint projection).
 - Admin signature leg tx.isSignedBy (:97) would spell as IN Ctx.Signers (ABA-15) but is unreachable without the relocated admin key; dropped.
 - Source redeemer is unused (:114-119); no SELECT CASE REDEEMER appears (no variant selection exists in the source).
-- Net acceptance relation: artifact accepts nothing - strictly stronger than the source (fail-closed, ABA-22 rung b); note the purposes differ (spending vehicle vs minting source), so the relation is nominal.
-- Parse check not run by lane law (no compiler/parser/build runs; controller owns verification) - artifact is accepted-pending-route pending senior review and controller checks.
+- Source acceptance (record, not a claim): the source accepts a mint or burn only when exactly the configured token moves under its own policy id, mints stay before the 2030 deadline, and the admin has signed. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed (note the purposes differ: spending vehicle vs minting source).
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 19; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: License recorded 'unknown' per the campaign row given in the ask; not independently derived from scalus-starter. Names FamilyScalusHelloMinting / MintHelloToken are this-surface choices (LD-A3: validator name has no ABI effect); a reviewer may prefer the literal source name Mint. Posture follows the same-wave minting-policy precedents CU-108/CU-104 (full fail-closed REJECT) rather than CU-008's partial-leg rendering, because no leg is expressible without fabricating a datum the source does not have; reviewer to confirm. Deadline constant verified in-session: python3 datetime gives 2030-01-01 00:00:00+00:00 for 1893456000 s, matching the source comment (MintingPolicy.scala:44-49); stated as POSIX milliseconds per Scalus PosixTime. Parse route not run (lane law: no compiler/parser runs; controller owns verification) - accepted-pending-route per the style-guide protocol.
+Lane uncertainties for the reviewer: License recorded 'unknown' per the campaign row given in the ask; not independently derived from scalus-starter. Names FamilyScalusHelloMinting / MintHelloToken are this-surface choices (LD-A3: validator name has no ABI effect); a reviewer may prefer the literal source name Mint. Posture follows the same-wave minting-policy precedents CU-108/CU-104 (full REJECT record) rather than CU-008's partial-leg rendering, because no leg is expressible without fabricating a datum the source does not have; reviewer to confirm. Deadline constant verified in-session: python3 datetime gives 2030-01-01 00:00:00+00:00 for 1893456000 s, matching the source comment (MintingPolicy.scala:44-49); stated as POSIX milliseconds per Scalus PosixTime. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 19; no artifact ships.
 
 ## karda
 

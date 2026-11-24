@@ -36,11 +36,17 @@
 ' output, or value inspection, no minting-policy or asset-class
 ' construction, no redeemer field access, no struct equality, and
 ' no boolean combination, so none of SPV1-SPV5 can be enforced;
-' every leg that cannot be fully enforced fails closed (REJECT).
-' Net acceptance relation: the artifact is strictly stronger than
-' the source, accepting nothing at all where the source accepts
-' correctly shaped withdrawals. The policy each arm owes is
-' stated in its comments and in the lane limitations.
+' every leg that cannot be fully enforced is written REJECT below.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 66
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.TxOutputs projection (DIM FaucetOutputs AS Integer =
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard,
+' the locked-value/output/datum legs SPV1-SPV6 still need
+' Ctx.TxOutputs; the source guard stands. The source accepts
+' correctly shaped withdrawals; no acceptance is claimed here.
+' The policy each arm owes is stated in its comments and in the
+' lane limitations.
 
 CONTRACT FamilyHeliosFaucet
 TARGET PlutusV3

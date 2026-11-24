@@ -51,16 +51,16 @@
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the
 ' merkleized remaining contract; no locked-surface schema or in-file
-' record can carry a continuation contract, and since every leg below
-' fails closed, nothing reads a typed datum (CU-142 precedent, CU-169
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent, CU-169
 ' same-family precedent). The four policy constants (offer 1000000
 ' times 30, counter 1000000 times 25, timeouts 1929587625000 and
 ' 1961123625000) therefore stay source literals documented here instead
 ' of relocating into a datum (ABA-24(3) not triggered: no leg reads a
 ' datum).
 '
-' Both input classes fail closed (posture ladder rung b, ABA-22; CU-142
-' posture). What each Marlowe input owes, per the pinned V1 semantics:
+' Both input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-142 posture). What each Marlowe input owes, per the pinned V1 semantics:
 ' the deposit applies only on an exact account/party/token/amount match
 ' (Semantics.hs:684-694); the party is a role token whose holding
 ' authorizes the input, and this surface has no role construct -- its
@@ -94,20 +94,24 @@
 ' selection only). The contract defines no Choice or Notify actions, so
 ' every IChoice/INotify input already fails the source's own case match
 ' (Semantics.hs:733 applyCases no-match, :736-738 applyInput,
-' propagated as ApplyAllNoMatchError :793). CASE ELSE rejects every
-' other input class; the timeout-close refunds at both fences
+' propagated as ApplyAllNoMatchError :793). CASE ELSE below is a REJECT
+' record covering every other input class; the timeout-close refunds
+' at both fences
 ' (Semantics.hs:594-598 refundOne on Close) are zero-input reductions
 ' this surface cannot verify either.
 '
-' Net acceptance relation: the artifact is strictly stronger than the
-' source -- it accepts nothing. The source accepts the Ada-provider
-' class (the 30 ADA offer deposit while the validity lower bound is
-' strictly before 1929587625000), the Other-provider class (the 25 ADA
-' counter deposit while strictly before 1961123625000), and the
-' timeout-close refunds after either deadline. The off-chain lifecycle
-' around the contract (wallets, mint, prepare/autorun, balance checks,
-' withdraws, swap-of-ada-for-ada.yaml:3-185) is driver and test content
-' with no on-chain counterpart on this surface.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 128
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM SwapInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the 30/25 ADA
+' deposits and both swap payouts still need role and value legs;
+' the source guard stands. The source accepts the two deposit
+' classes and the timeout-close refunds; no acceptance is claimed
+' here. The off-chain lifecycle around the contract (wallets, mint,
+' prepare/autorun, balance checks, withdraws,
+' swap-of-ada-for-ada.yaml:3-185) is driver and test content with
+' no on-chain counterpart on this surface.
 
 CONTRACT FamilyMarloweAtomicSwap
 TARGET PlutusV3

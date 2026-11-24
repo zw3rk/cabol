@@ -69,8 +69,8 @@
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the
 ' merkleized remaining contract; no locked-surface schema or in-file
-' record can carry a continuation contract, and since every leg below
-' fails closed, nothing reads a typed datum (CU-142 precedent). The
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent). The
 ' policy constants (principal 50000000, repayment add 50000000 and
 ' 3000000) therefore stay source literals documented here instead of
 ' relocating into a datum (ABA-24(3) not triggered: no leg reads a
@@ -78,8 +78,8 @@
 ' fence only becomes a POSIX-ms value at creation time (see above), so
 ' there is no fixed constant to relocate.
 '
-' Both input classes fail closed (posture ladder rung b, ABA-22;
-' CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
+' Both input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-694); the
 ' party is a role token whose holding authorizes the input, and this
@@ -114,17 +114,19 @@
 ' INotify, which match no arm of this deposit-only contract (applyCases
 ' exhausts to ApplyNoMatchError, Semantics.hs:720-733).
 '
-' Net acceptance relation: the artifact is strictly stronger than the
-' source -- it accepts nothing. The source accepts the lend class (the
-' lender role deposits 50 ADA while the validity lower bound is
-' strictly before creation+240 s), the repay class (the borrower role
-' deposits 53 ADA while strictly before the same fence), and the
-' timeout-close refunds after the fence -- the refund class being the
-' leg this test actually exercises (:162-186). The off-chain lifecycle
-' around the contract (wallet creation, mint, initialize/autorun,
-' balance checks, the ShouldFail probe, the sleep,
-' zero-coupon-bond-delayed-timeout.yaml:3-202) is driver and test
-' content with no on-chain counterpart on this surface.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 144
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM LoanDeposits AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, lend/repay and
+' the relative +240s fences still need the deposit scan; the
+' source guard stands. The source accepts the lend, repay, and
+' timeout-close refund classes; no acceptance is claimed here.
+' The off-chain lifecycle around the contract (wallet creation,
+' mint, initialize/autorun, balance checks, the ShouldFail probe,
+' the sleep, zero-coupon-bond-delayed-timeout.yaml:3-202) is
+' driver and test content with no on-chain counterpart on this
+' surface.
 
 CONTRACT FamilyMarloweZeroCouponBondVariant
 TARGET PlutusV3

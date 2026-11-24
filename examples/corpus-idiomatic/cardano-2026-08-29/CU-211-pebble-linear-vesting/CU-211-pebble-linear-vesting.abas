@@ -35,9 +35,9 @@
 ' continuation output. The entitlement and re-lock legs are the
 ' contract's whole point; a signature-only claim would let the
 ' beneficiary drain the full UTxO ahead of the schedule, which is
-' an unverified state transition, so the claim arm fails closed
-' and no partial policy is rendered (posture ladder rung b,
-' ABA-22; CU-017 posture).
+' an unverified state transition, so the claim arm below is a REJECT
+' record and no partial policy is rendered (ABA-22 rung b record;
+' CU-017 posture).
 '
 ' Expressible legs recorded, not rendered: signer membership
 ' (ABA-15) and the validity lower-bound projection
@@ -45,13 +45,18 @@
 ' amount they bound nothing. The source's Finite destructuring
 ' rejects an open lower bound (index.pebble:49-52); the locked
 ' projection instead maps a finite open bound to t + 1 ms and
-' rejects only infinite or malformed bounds (LD-A3) -- moot under
-' fail-closed, recorded as a deviation.
+' rejects only infinite or malformed bounds (LD-A3) -- moot now that
+' the unit ships no artifact, recorded as a deviation.
 '
-' Net acceptance relation: the artifact accepts nothing; the
-' source accepts a non-empty subset of transactions, so the
-' artifact is strictly stronger on every (datum, redeemer, tx)
-' triple.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 82
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.TxOutputs projection (DIM VestingOutputs AS Integer =
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard,
+' the claim amount/schedule/continuation legs still need
+' Ctx.TxOutputs; the source guard stands. The source accepts a
+' non-empty subset of transactions; no acceptance is claimed
+' here.
 '
 ' Schema note: USES VestingDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products

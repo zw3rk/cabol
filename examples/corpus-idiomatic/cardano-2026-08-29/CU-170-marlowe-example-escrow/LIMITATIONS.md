@@ -33,17 +33,19 @@ Lane uncertainties for the reviewer: Payout-timing judgment call for the reviewe
 
 ## adabasic
 
-- Reject-all posture (ABA-22(b), CU-145): artifact accepts nothing; net relation — source conditionally accepts the scenario's input events at their stages (deposit; buyer 0/1; seller confirm/dispute; mediator dismiss/confirm) plus notify-driven timeout progressions; artifact strictly stronger (rejects strictly more); not deployable in the source's place.
-- Stage discrimination unobservable: the Marlowe state datum (accounts/choices/bounds) has no resolving schema module at this base; artifact has no USES/DIM (ABA-20 in-file types pre-lock; CU-141/142/145/146 precedent).
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 111 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM EscrowInputs AS Integer = Ctx.Inputs); the gap is stage/state + 50000000-ada flows (Marlowe-state datum + value legs) per the line-1 header guard.
+- Source acceptance (record, not a claim): the source conditionally accepts the scenario's input events at their stages (deposit; buyer 0/1; seller confirm/dispute; mediator dismiss/confirm) plus notify-driven timeout progressions. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- Stage discrimination unobservable: the Marlowe state datum (accounts/choices/bounds) has no resolving schema module at this base; no USES, and the file's only DIM (line 111) is the refused Ctx.Inputs projection (ABA-20 in-file types pre-lock; CU-141/142/145/146 precedent).
 - Redeemer payload binding (choice name, pinned number, deposit token/amount, account ids) unattested beyond LD-A4 bare-REDEEMER selection (ABA-20).
 - Role-token authorization unmappable: parties are Role TokenName (Types.hs:122-127), no PaymentKeyHash anywhere in the row; no Ctx.Signers gate added (would swap the authorization model and invent an identity: FAM-2/ABA-16; CU-146 rule).
 - Four timeout fences (POSIX-ms constants vs interval end/start, Semantics.hs:620-629) unspellable: full validity interval unspelled (ABA-20); no constant-literal spelling (ABA-16/FAM-2 open decision; no corpus artifact compares ValidityStart against a literal) — recorded gaps, not partial guards.
 - Value movement (50000000-ada deposit credit escrow.yaml:45-47; pays :71-79 and :110-118) needs value predicates — ABA-20 gap.
 - Redeemer list-and-merkleization wrapper (MarloweInput = [MarloweTxInput], MerkleizedTxInput) has no surface spelling; arms use the InputContent algebra instead.
 - Off-chain scenario plumbing (wallets, mint, balance checks, AutoRun/Withdraw) untranslated — no on-chain counterpart; purpose: spending grounded in the contract-UTxO apply boundary (YAML :140/:181/:221-223).
-- Parse route not run by this lane (ask forbids parsers/builds; L-4: controller verifies) — expect accepted-pending-route per A5/A6.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 111; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: Arm granularity: the source redeemer is MarloweInput = [MarloweTxInput] (a list; Input=0/MerkleizedTxInput=1, Scripts/Types.hs:112); I discriminate the InputContent algebra (IDeposit/IChoice/INotify) — the level the contract's own case arms match — with the list/merkleization wrapper a recorded gap; a reviewer may prefer MarloweTxInput-level arms. Lane id follows the newest precedent w6-cu-0170-adabasic (ABA-24(2)'s literal template reads wave-<unit-slug>-adabasic). Header line 6 is 81 columns — sha256 comment-only, CU-041/CU-017 header precedent. Parse gate NOT run by this lane (ask forbids parsers/builds; L-4: controller verifies); locked-surface forms expected accepted-pending-route per A5/A6. Reviewer left queued, never self-filled.
+Lane uncertainties for the reviewer: Arm granularity: the source redeemer is MarloweInput = [MarloweTxInput] (a list; Input=0/MerkleizedTxInput=1, Scripts/Types.hs:112); I discriminate the InputContent algebra (IDeposit/IChoice/INotify) — the level the contract's own case arms match — with the list/merkleization wrapper a recorded gap; a reviewer may prefer MarloweTxInput-level arms. Lane id follows the newest precedent w6-cu-0170-adabasic (ABA-24(2)'s literal template reads wave-<unit-slug>-adabasic). Header line 6 is 81 columns — sha256 comment-only, CU-041/CU-017 header precedent. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 111; no artifact ships. Reviewer left queued, never self-filled.
 
 ## karda
 

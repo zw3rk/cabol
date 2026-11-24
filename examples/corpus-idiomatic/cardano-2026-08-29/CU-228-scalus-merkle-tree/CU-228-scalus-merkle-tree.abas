@@ -67,18 +67,21 @@
 ' CU-085/CU-086/CU-087 posture).
 '
 ' The source's checks are require-based: they fail the transaction
-' when a proof is malformed or membership does not hold. This
-' validator therefore fails closed (ABA-22 rung b) rather than
-' accept a spend whose membership is unproven.
+' when a proof is malformed or membership does not hold. The validator
+' code below is therefore a REJECT record (ABA-22 rung b) rather
+' than an accept of a spend whose membership is unproven.
 '
-' Net acceptance relation: this validator accepts nothing. The
-' source's verifyMembership accepts exactly when the proof length
-' is a multiple of 33 (zero included -- a depth-0 tree whose root
-' must equal blake2b_256(element)) and the interleaved walk over
-' its direction/sibling chunks recomputes the expected root. It is
-' strictly stronger -- accepts strictly fewer transactions -- than
-' any validator embedding the source helpers, and must not be
-' deployed in the source's place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 91
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM ProofInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, membership still
+' needs blake2b_256, bytestring ops, and the merkleUp walk; the
+' source guard stands. The source's verifyMembership accepts
+' exactly when the proof length is a multiple of 33 and the
+' interleaved walk recomputes the expected root (zero included --
+' a depth-0 tree whose root must equal blake2b_256(element)); no
+' acceptance is claimed here.
 
 CONTRACT FamilyMerkleTree
 TARGET PlutusV3

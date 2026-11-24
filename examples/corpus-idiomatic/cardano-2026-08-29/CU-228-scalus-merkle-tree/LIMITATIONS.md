@@ -34,6 +34,8 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 91 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM ProofInputs AS Integer = Ctx.Inputs); the gap is membership (blake2b_256, bytestring ops, merkleUp walk) per the line-1 header guard.
 - Hashing: no locked-surface hash builtin — blake2b_256 (:31,:52-54) unspellable; crypto predicates are pre-lock (ABA-20; CU-086 record).
 - Byte-string primitives: lengthOfByteString/indexByteString/sliceByteString/appendByteString (:32,:50-51,:53-54) have no surface spelling — no byte-string type, length read, indexing, slicing, or append exists.
 - Iteration/recursion: merkleUp is a tail-recursive function (:42-55); no FUNCTION form (ABA-20), no loop (ABA-13), and the trip count is data-derived (proof length), so constant-bound unrolling cannot spell it either.
@@ -41,11 +43,11 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 - Root equality (:35): equality operator unattested in code across accepted adabasic artifacts (CU-085 record); moot here — neither side is computable.
 - Parameters root/element/proof: caller-supplied, no parameter construct; recorded, not relocated to a datum — relocation would be a trust-model change (ABA-24(3); CU-063/CU-085 posture); no constant-literal spelling exists (FAM-2/ABA-16).
 - No USES schema declared: the library is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03).
-- Posture: fail-closed accept-nothing shell (ABA-22 rung b); net relation strictly stronger (accepts strictly fewer transactions) than any validator embedding the source helpers; not deployable in the source's place.
+- Posture record (ABA-22 rung b): the row's only on-chain behavior (membership verification) is written as a disclosed REJECT. The source's verifyMembership accepts exactly when the proof walk recomputes the root (zero-length proof included; record, not a claim). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Whole policy inexpressible: the row's only on-chain behavior (membership verification) renders as one disclosed REJECT — 'merkle tree membership cannot be verified on this surface' (ABA-22/CU-017 wording pattern).
-- Parse route not run by this lane (work order forbids parsers/builds); controller owns the `dune exec adabasic -- parse` check and the A5/A6 accepted-pending-route decision.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 91; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: Row subject follows the CU-085 library disposition (consumer-side spending integration point, purpose token 'spending'); sibling W5 lanes may record 'none (library module)' — the CU-085 adabasic/karda divergence — controller reconciles per unit. The net-relation sentence spells the empty-proof corner explicitly (length 0 passes mod-33; root must equal blake2b_256(element)), derived from source :33-34,:48 by reading, not from an executed run. The 'equality unattested' claim rests on my grep of all accepted .abas artifacts this session (0 code-line hits), not an authority statement. Parse route NOT run: the work order forbids parsers/builds in this lane; `dune exec adabasic -- parse` and the A5/A6 accepted-pending-route determination remain with the controller. Reviewer token left 'queued' per ABA-24(1).
+Lane uncertainties for the reviewer: Row subject follows the CU-085 library disposition (consumer-side spending integration point, purpose token 'spending'); sibling W5 lanes may record 'none (library module)' — the CU-085 adabasic/karda divergence — controller reconciles per unit. The net-relation sentence spells the empty-proof corner explicitly (length 0 passes mod-33; root must equal blake2b_256(element)), derived from source :33-34,:48 by reading, not from an executed run. The 'equality unattested' claim rests on my grep of all accepted .abas artifacts this session (0 code-line hits), not an authority statement. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 91; no artifact ships. Reviewer token left 'queued' per ABA-24(1).
 
 ## karda
 

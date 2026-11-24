@@ -43,8 +43,9 @@
 ' commitment byte string; no schema module for VoteDatum resolves at
 ' this base, in-file type declarations are pre-lock only (ABA-20), and
 ' constructor payloads cannot be carried by a stand-in record (CU-142/
-' CU-145 precedent), so the artifact has no USES and no DIM. Since every
-' leg below fails closed, nothing reads the datum as a typed record, and
+' CU-145 precedent), so the file has no USES and its only DIM is the
+' refused Ctx.Inputs projection below. Since every leg below is a
+' REJECT record, nothing reads the datum as a typed record, and
 ' the AwaitingVote / Voted / Abstain posture ladder (:188-206) is
 ' unobservable. Redeemer payload binding is likewise limited to
 ' top-level constructor selection (ABA-20; CU-145 precedent): the Vote
@@ -104,19 +105,22 @@
 '   (:625-629) and key/link preserved (:630-631): the payload-carried
 '   signer, value identity and output/datum inspection are gapped.
 '
-' Fail-closed posture (ABA-22 rung b; CU-142/CU-145 pattern): every
-' source accept path is guarded by the legs above, so accepting on the
-' expressible prefix -- which here is empty -- would authorize
-' unverified evacuation state transitions.
+' Recorded posture (ABA-22 rung b record; CU-142/CU-145 pattern; nothing
+' ships): every source accept path is guarded by the legs above, so the
+' file records unshipped REJECT records for the empty expressible prefix
+' rather than authorize unverified evacuation state transitions.
 '
-' Net acceptance relation: this validator accepts nothing. The source
-' accepts a Vote that ratchets a ballot box under a fully multisigned
-' commitment before the voting deadline, a Tally that contracts two
-' adjacent boxes at or after the deadline, a Resolve that consumes the
-' unresolved treasury alongside the dispute, and an Abstain signed by
-' the reserved peer. The artifact is strictly stronger than the source
-' (accepts strictly fewer transactions): fail-closed rather than
-' manufacture an accept.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 140
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM BallotBoxInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, vote/tally/resolve/
+' abstain still need reference inputs, commitment multisigs, value
+' identity, and output datums; the source guard stands. The source
+' accepts a Vote that ratchets a ballot box, a Tally that contracts
+' two adjacent boxes, a Resolve that consumes the unresolved treasury
+' alongside the dispute, and an Abstain signed by the reserved peer;
+' no acceptance is claimed here.
 
 CONTRACT FamilyHydrozoaDisputeResolution
 TARGET PlutusV3

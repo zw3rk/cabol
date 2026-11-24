@@ -79,16 +79,17 @@
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the Marlowe
 ' state -- accounts, bound values, choices, minTime -- plus the merkleized
 ' remaining contract; no locked-surface schema or in-file record can carry a
-' continuation contract, and since every leg below fails closed, nothing
-' reads a typed datum (CU-142 precedent; CU-169/CU-170 same-repo posture).
+' continuation contract, and since every leg below is a REJECT record,
+' nothing reads a typed datum (CU-142 precedent; CU-169/CU-170 same-repo posture).
 ' The policy constants (the margins 20000000 and 30000000, the choice bounds
 ' 0 and 1000000000, the settlement caps 30000000 and 20000000, and the six
 ' POSIX-millisecond timeout constants) therefore stay source literals
 ' documented here instead of relocating into a datum (ABA-24(3) not
 ' triggered: no leg reads a datum).
 '
-' Leg postures (ABA-22): every leg fails closed -- the CU-145 reject-all
-' posture, as in CU-169/CU-170. What each Marlowe input owes, per the pinned
+' Leg records (ABA-22): every leg below is a REJECT record -- the CU-145
+' reject-all record, as in CU-169/CU-170. What each Marlowe input owes,
+' per the pinned
 ' V1 semantics: a deposit applies only on an exact account/party/token/amount
 ' match (Semantics.hs:684-694); the party is a role token whose holding
 ' authorizes the input, and this surface has no role construct -- its nearest
@@ -125,16 +126,15 @@
 ' four closing fences (Semantics.hs:594-598 refundOne on Close) are value
 ' movements this surface cannot verify either.
 '
-' Net acceptance relation: the artifact accepts nothing. The source
-' conditionally accepts the scenario's input events at their stages -- the
-' party margin deposit (20000000 by role PartyRoleToken, strictly before
-' 1929587625000), the counterparty margin deposit (30000000 by role
-' CounterpartyRoleToken, strictly before 1961123625000), the two oracle price
-' reports (0..1000000000, strictly before 2024195625000 and 2087267625000),
-' and the bare-gate progressions and timeout-close refunds at the timeout
-' fences -- and rejects every other input, including any INotify (no Notify
-' action exists). The artifact is strictly stronger than the source (rejects
-' strictly more). It must not be deployed in the source's place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 153
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM CfdInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, margins, prices,
+' and settlement still need state, value, and output legs; the
+' source guard stands. The source conditionally accepts the
+' scenario's input events at their stages; no acceptance is
+' claimed here.
 
 CONTRACT FamilyMarloweContractForDifference
 TARGET PlutusV3

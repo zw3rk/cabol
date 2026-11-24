@@ -29,19 +29,24 @@ VALIDATOR MintNft
     '   id #abc123 at index 0, which binds the NFT to that UTxO and
     '   gives it its one-shot lifetime.
     ' The source's trace labels ("NFT1: ", "NFT2: ") are diagnostics
-    ' with no policy effect.
+    ' with no policy effect. This file records the owed policy only.
     '
     ' No part of that policy is expressible on this surface. Only the
     ' SPENDING CONTEXT boundary exists here; the minting purpose is
-    ' the first and largest gap, so this validator is a fail-closed
-    ' record of the owed policy, not a rewrite of it, and must not be
-    ' deployed as a spending validator in its place. There is no
+    ' the first and largest gap. RECORDED GAP (lane 99 r27): this
+    ' unit ships no artifact. Check and compile (default and -O1)
+    ' refuse with [ABAS-E2279] at line 20 ("initialized DIM has no
+    ' checked lowering for this shape"): the Ctx.Mint projection
+    ' at line 20 (DIM MintedNft AS Integer = Ctx.Mint) has no checked
+    ' lowering. Per the line-1 guard, the one-shot mint boundary
+    ' still needs the mint-value projection; the source guard
+    ' stands. There is no
     ' minted-value or transaction-input access, no current-policy-hash
     ' projection, no asset-class or value construction and equality,
     ' no TxId or TxOutputId spelling, no bytestring literal for
     ' #abc123, and no iteration over inputs. With every policy
-    ' condition unverifiable here, the arm fails closed rather than
-    ' manufacture an accept.
+    ' condition unverifiable here, no acceptance is claimed (see
+    ' the RECORDED GAP note above).
     REJECT "one-shot nft mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

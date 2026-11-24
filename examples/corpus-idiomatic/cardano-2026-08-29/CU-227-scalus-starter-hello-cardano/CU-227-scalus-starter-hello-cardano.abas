@@ -41,9 +41,14 @@ VALIDATOR MintHelloToken
     '
     ' None of that policy is expressible on this surface. Only the
     ' SPENDING CONTEXT boundary exists here; the minting purpose is
-    ' the first gap, so this validator is a fail-closed record of
-    ' the owed policy, not a rewrite of it, and must not be
-    ' deployed as a spending validator in its place. There is no
+    ' the first gap. RECORDED GAP (lane 99 r27): this unit ships no
+    ' artifact. Check and compile (default and -O1) refuse with
+    ' [ABAS-E2279] at line 19 ("initialized DIM has no checked
+    ' lowering for this shape"): the Ctx.Mint projection at line 19
+    ' (DIM MintedTokens AS Integer = Ctx.Mint) has no checked
+    ' lowering. Per the line-1 guard, the mint policy still needs
+    ' the tx.mint lookup, the single-token match, and the
+    ' upper-bound deadline; the source guard stands. There is no
     ' mint-value access, no projection of the script's own policy
     ' id, no list decomposition to enforce the single-entry shape,
     ' and no quantity comparison for the mint/burn split. The
@@ -61,11 +66,11 @@ VALIDATOR MintHelloToken
     ' unavailable, the one signer leg (isSignedBy, which would
     ' otherwise spell as IN Ctx.Signers, ABA-15) is unreachable.
     '
-    ' Net relation: this validator accepts nothing. The source
-    ' accepts a mint or burn only when exactly the configured token
-    ' moves under its own policy id, mints stay before the 2030
-    ' deadline via the validity interval, and the admin has signed.
-    ' Fail-closed rather than manufacture an accept (ABA-22).
+    ' Net relation: the source accepts a mint or burn only when
+    ' exactly the configured token moves under its own policy id,
+    ' mints stay before the 2030 deadline via the validity interval,
+    ' and the admin has signed; this unit ships no artifact (see the
+    ' RECORDED GAP note above), so no acceptance is claimed here.
     REJECT "hello cardano mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

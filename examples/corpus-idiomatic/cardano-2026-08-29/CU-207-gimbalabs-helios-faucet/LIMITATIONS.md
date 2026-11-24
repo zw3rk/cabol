@@ -6,18 +6,20 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Whole-policy fail-closed: SPV1-SPV5 need tx input/output/value inspection that the locked surface lacks; Withdraw arm is REJECT "withdraw cannot be verified". Net acceptance relation: strictly stronger than source - accepts nothing where the source accepts correctly shaped withdrawals.
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 66 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.TxOutputs projection the policy needs (DIM FaucetOutputs AS Integer = Ctx.TxOutputs); the gap is the locked-value/output/datum legs SPV1-SPV6 per the line-1 header guard.
+- Source acceptance (record, not a claim): the source accepts correctly shaped withdrawals. The locked surface lacks the tx input/output/value inspection SPV1-SPV5 need. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Redeemer field access (red.senderPkh, red.accessTokenName) unattested beyond bare SELECT CASE REDEEMER (ABA-20) - recipient and access-token legs recorded, not expressible.
 - MintingPolicyHash::new / AssetClass::new / Value::get have no locked-surface spelling (ABA-20 value predicates) - both asset-class checks are gaps.
 - Inline-datum inspection and struct equality on the continuing output (SPV4, datumOut == datumIn) unattested - gap.
 - Boolean AND combination of the four trace conditions unattested on the locked surface (ABA-20) - joint enforcement would need it even with value access.
 - Const ByteArray literals (#, both symbols empty in source) have no spelling (ABA-16/FAM-2 open decision); not relocated to the datum per ABA-24(3) - relocation would change the trust model and no check becomes expressible.
-- In-file type declarations are pre-lock only; datum imported as module FaucetDatumV1 (sibling convention; no real backing schema at base - accepted-pending-route).
+- In-file type declarations are pre-lock only; datum imported as module FaucetDatumV1 (sibling convention; no real backing schema at base).
 - SPV trace labels survive only as comments; no TRACE construct on the surface.
 - Renames disclosed: struct Datum -> FaucetDatum(FaucetDatumV1), validator faucet -> Faucet, PascalCase fields WithdrawalAmount/FaucetTokenName (ABA-17).
-- DIM adds no new rejection class beyond the source: the source also fails on a missing/malformed datum when casting.
+- The sanctioned datum DIM (line 65) stands, but this unit ships no artifact: the Ctx.TxOutputs DIM at line 66 refuses (see RECORDED GAP above). No datum-gate behavior beyond the source's own cast failure is claimed.
 
-Lane uncertainties for the reviewer: Provenance: `shasum -a 256` run this ask printed aff230e8...f2c03, matching the controller's pre-verified hash. No parse/lint was run (prohibited by the ask; the base-2c2700dc route rejects the locked fixture anyway), so the artifact is offered accepted-pending-route per style-guide A5/A6. CASE label `Withdraw` assumes variant-name matching under the LD-A4 bare-REDEEMER shape; no typed redeemer binding exists to confirm. USES FaucetDatumV1 follows the W1 sibling convention (CU-017 EscrowDatumV1, CU-039 WithdrawDatumV1) though no backing schema registry exists at base. Header uses the ask's lowercase token list (matches W1 siblings), superseding ABA-02's CamelCase key spelling. Header date corrected to 2026-09-23 at W1 review round 1 (finding C-1): the authoring ask had supplied 2026-09-22, which the round-1 review established is not this artifact's translation date (unit created d22c4a3d6 and ABA-24 rules available only 2026-09-23; SOURCE.md, VERIFICATION.md and coverage.jsonl already record 2026-09-23 for this cell).
+Lane uncertainties for the reviewer: Provenance: `shasum -a 256` run this ask printed aff230e8...f2c03, matching the controller's pre-verified hash. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 66; no artifact ships. CASE label `Withdraw` assumes variant-name matching under the LD-A4 bare-REDEEMER shape; no typed redeemer binding exists to confirm. USES FaucetDatumV1 follows the W1 sibling convention (CU-017 EscrowDatumV1, CU-039 WithdrawDatumV1) though no backing schema registry exists at base. Header uses the ask's lowercase token list (matches W1 siblings), superseding ABA-02's CamelCase key spelling. Header date corrected to 2026-09-23 at W1 review round 1 (finding C-1): the authoring ask had supplied 2026-09-22, which the round-1 review established is not this artifact's translation date (unit created d22c4a3d6 and ABA-24 rules available only 2026-09-23; SOURCE.md, VERIFICATION.md and coverage.jsonl already record 2026-09-23 for this cell).
 
 ## cabol
 

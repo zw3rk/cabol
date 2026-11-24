@@ -113,8 +113,8 @@
 ' Nothing above is expressible on this locked surface. Only the
 ' SPENDING CONTEXT boundary is sanctioned (LD-A3/ABA-20), so the
 ' minting and withdrawal purposes themselves are the first gap;
-' the shell below is a fail-closed record of the owed policy, not
-' a rewrite of it, and must not be deployed in the source's place.
+' the shell below records the owed policy (this unit ships no
+' artifact; see the RECORDED GAP note at the end of the header).
 ' There is no reference-input, input, output, mint or withdrawals
 ' projection; no list indexing or iteration (ABA-13); no value
 ' predicates (ABA-20); no crypto -- sha2_256, BIP-322 keypath
@@ -131,19 +131,21 @@
 ' the full validity interval is named but unspelled, so no
 ' expressible prefix remains.
 '
-' Posture (ABA-22 rung b): every leg fails closed -- accepting
+' Record (ABA-22 rung b): every leg below is a REJECT record -- accepting
 ' here would authorize unverified bridge state transitions (a PIR
 ' mint, an fBTC mint, or a PIR burn) whose entire witness is
 ' off-surface.
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts a mint whose deposit is block-confirmed and
-' bound, a close proven never-swept or duplicate by the datum's
-' owner (after the 30-day grace period, or without one for a
-' duplicate), a completion authorized by the depositor's BIP-322
-' signature and the singleton's sweep attestation, and spends only
-' under the same-script withdrawal. The artifact is strictly
-' stronger than the source (accepts strictly fewer transactions):
-' fail-closed rather than manufacture an accept.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 167
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Mint projection (DIM BridgedMint AS Integer = Ctx.Mint) has
+' no checked lowering. Per the line-1 guard, the mint endpoint
+' still needs the oracle proofs and the withdraw endpoint still
+' needs bridge-state reference reads, MPF proofs, and BIP-322
+' auth; the source guard stands. The source accepts a mint whose
+' deposit is block-confirmed and bound, a never-swept/duplicate
+' close, a BIP-322-authorized completion, and same-script
+' withdrawal spends; no acceptance is claimed here.
 
 CONTRACT FamilyBifrostPegIn
 TARGET PlutusV3

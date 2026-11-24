@@ -106,18 +106,21 @@
 ' The source's checks are require-based: they fail the transaction
 ' when a proof is malformed, a neighbor nibble collides with the
 ' branch, or a recomputed root does not match. This validator
-' therefore fails closed (ABA-22 rung b) rather than accept a spend
-' whose trie proof is unproven.
+' is therefore a REJECT record (ABA-22 rung b) rather than an accept
+' of a spend whose trie proof is unproven.
 '
-' Net acceptance relation: this validator accepts nothing. The source
-' accepts exactly when the proof walk recomputes the expected root --
-' membership via including(key, value, proof) == root (:52,:57,:101),
-' non-membership / insert / delete via the matching 32-byte half of
-' the combined pass (:66,:77,:89) -- under its well-formedness gates
-' (a 32-byte root, :112; branch/nibble disjointness, :182). It is
-' strictly stronger -- accepts strictly fewer transactions -- than any
-' validator embedding the source helpers, and must not be deployed in
-' the source's place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 130
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM TrieInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the proof walks
+' still need hash/bytestring ops, equality, and recursion; the
+' source guard stands. The source's acceptance class (record, not a
+' claim) is proof walks that recompute the expected root -- membership via
+' including(key, value, proof) == root (:52,:57,:101),
+' non-membership / insert / delete via the matching 32-byte half
+' of the combined pass (:66,:77,:89) -- under its well-formedness
+' gates; no acceptance is claimed here.
 
 CONTRACT FamilyMerklePatriciaForestry
 TARGET PlutusV3

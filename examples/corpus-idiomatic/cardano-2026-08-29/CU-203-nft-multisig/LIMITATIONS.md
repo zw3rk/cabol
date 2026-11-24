@@ -33,16 +33,18 @@ Lane uncertainties for the reviewer: 1) Parse gate (dune exec pascard -- parse) 
 
 ## adabasic
 
-- Purpose gap: source is a Helios `minting nft` policy; locked surface sanctions only SPENDING CONTEXT (ABA-20), so the artifact is a fail-closed spending-boundary record, header preserves purpose: minting, and it must not be deployed as a spending validator.
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Mint projection the policy needs (DIM MultisigMint AS Integer = Ctx.Mint); the gap is legs NFT1-NFT5 (mint-value projection) per the line-1 header guard.
+- Purpose gap: source is a Helios `minting nft` policy; locked surface sanctions only SPENDING CONTEXT (ABA-20), so the file is an all-REJECT spending-boundary record with header purpose: minting (this unit ships no artifact; see RECORDED GAP above).
 - NFT1 leg inexpressible: no minted-value access, no current-policy-hash projection, no asset-class/value construction or equality on the locked surface.
 - NFT2 leg inexpressible: no transaction-input access, no TxId/TxOutputId spelling or equality, no iteration (ABA-13); the one-shot UTxO binding is unverifiable here.
 - NFT3-5 signer legs (3-of-3 BUYER/SELLER/ADMIN) not rendered: no locked payment-key-hash constant spelling (FAM-2 open decision) for fixed ADMIN and no validator-parameter spelling for interpolated BUYER/SELLER; datum relocation declined because the source policy has no datum and relocating fixed ADMIN would change the trust model (backend signer becomes mint-time configuration).
 - Off-chain remainder dropped per ABA-23 subject choice with disclosure: CIP-30 wallet selection, buyer-then-seller signing order, backend /api/getSignature admin signature, submission, 2000000-lovelace min-ADA output, 500000 max-fee and 1000000 change constants, collateral, CIP-721 label-721 metadata.
 - Source trace labels "NFT1: ".."NFT5: " dropped as diagnostics with no policy effect.
-- Net acceptance relation: artifact accepts nothing; source accepts a mint only when all five legs hold - strictly stronger (fail-closed), per ABA-22.
-- Parse route NOT run (lane law forbids builds/parsers/compilers; controller verifies): artifact follows locked-surface forms only and is accepted-pending-route under checklist A5/A6.
+- Source acceptance (record, not a claim): source accepts a mint only when all five legs hold. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: Posture choice: I rendered REJECT-all with the owed policy in comments rather than partially rendering the BUYER/SELLER legs via datum relocation, following the pinned siblings CU-201 (same repo/commit), CU-108, and CU-144 (which rejected a partial signer spelling that changes nothing about acceptance); the net relation is accept-nothing either way, but a reviewer could prefer rung (a) partial rendering. ABA-23 cross-language consistency: no sibling CU-203 artifacts existed at write time (only my .abas; a .pascard appeared from a parallel lane, untouched), so the subject choice (embedded minting policy over the off-chain signing orchestration) must be reconciled across the unit. The ADMIN key hash appears inside an apostrophe comment as provenance description (CU-201 precedent), never as a language literal.
+Lane uncertainties for the reviewer: Posture choice: I rendered REJECT-all with the owed policy in comments rather than partially rendering the BUYER/SELLER legs via datum relocation, following the pinned siblings CU-201 (same repo/commit), CU-108, and CU-144 (which rejected a partial signer spelling that changes nothing about acceptance); no acceptance is claimed either way (this unit ships no artifact), but a reviewer could prefer rung (a) partial rendering. ABA-23 cross-language consistency: no sibling CU-203 artifacts existed at write time (only my .abas; a .pascard appeared from a parallel lane, untouched), so the subject choice (embedded minting policy over the off-chain signing orchestration) must be reconciled across the unit. The ADMIN key hash appears inside an apostrophe comment as provenance description (CU-201 precedent), never as a language literal.
 
 ## karda
 

@@ -42,13 +42,15 @@
 ' identity), so the key travels in the decoded datum instead: field
 ' RequiredSigner AS PaymentKeyHash. Trust-model disclosure: key
 ' selection moves from validator configuration to output-datum
-' configuration. Net acceptance relation: neither weaker nor stronger
-' than the source in general -- the artifact accepts exactly the
-' transactions signed by the key the spent output's datum names, the
-' source exactly those signed by its pinned key; the two coincide when
-' the datum carries the source's own key. (The source's key is the
-' 4-byte UTF-8 encoding of "woop" -- example content, not a well-formed
-' 28-byte key hash; no key hash is fabricated here.)
+' configuration. RECORDED GAP (lane 99 r27): this unit ships no
+' artifact. Check and compile (default and -O1) refuse with
+' [ABAS-E2206] at line 69 ("no implicit coercion"): DIM RawSigners
+' declares Integer but the initializer has the context signer-view
+' type. Per the line-1 guard, the pinned 4-byte woop key stays
+' unnameable and the byte-equality scan still needs raw
+' signatories; the source guard stands. (The source's key is the
+' 4-byte UTF-8 encoding of "woop" -- example content, not a
+' well-formed 28-byte key hash; no key hash is fabricated here.)
 '
 ' The source ignores its datum and redeemer (wildcards, :42), so no
 ' SELECT CASE is needed (CU-148 precedent); the artifact's datum exists

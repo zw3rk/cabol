@@ -32,15 +32,17 @@ Lane uncertainties for the reviewer: Source hash verified: shasum -a 256 on the 
 
 ## adabasic
 
-- Reject-all posture (ABA-22): every stage leg unexpressible — artifact accepts nothing; strictly stronger than source; must not be deployed in the source's place (net relation stated in artifact).
-- No USES/DIM: no schema module resolves for the generic Marlowe state at this base (verified: no 'Marlowe' in test/family); in-file type declarations are pre-lock only (ABA-20) — stage discrimination unobservable.
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 121 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM EscrowDeposits AS Integer = Ctx.Inputs); the gap is the five When stages (deposit/pay input scan) per the line-1 header guard.
+- Reject-all record (ABA-22): every stage leg unexpressible (net relation stated in artifact). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- No USES: no schema module resolves for the generic Marlowe state at this base (verified: no 'Marlowe' in test/family); in-file type declarations are pre-lock only (ABA-20) — stage discrimination unobservable; the file's only DIM (line 121) is the refused Ctx.Inputs projection.
 - Five POSIX-ms timeout fences (:148/:146/:144/:142/:140) are recorded gaps, not partial guards: only Ctx.ValidityStart exposed (LD-A3), full validity interval and constant literals unsanctioned (ABA-08/16/20; verified 0 corpus ValidityStart-vs-literal comparisons).
 - Value movement unspellable (ABA-20): the two 10000000 collateral deposits, 50000000 price deposit/refund, and both 10000000 pays to the mediator need value predicates.
 - No Ctx.Signers gate: every party/account is a role token; signer checks would swap the authorization model and require an invented identity (FAM-2/ABA-16, CU-146 rule).
 - Redeemer list/merkleization wrapper (MarloweInput=[MarloweTxInput], MerkleizedTxInput, Scripts/Types.hs:85,:88-90) has no surface spelling; arms discriminate InputContent constructors only.
-- `dune exec adabasic -- parse` and VERIFICATION.md/LIMITATIONS.md not produced by this lane (ask forbids running parsers; single-artifact constraint) — left to the controller.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 121; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: The parse route was NOT run — the ask forbids running parsers/compilers ('do NOT run builds, parsers, or any compiler — the controller verifies'); the locked-surface forms used are fixture/authority-sanctioned (LD-A4 SELECT CASE REDEEMER; ABA-12 totality) but the controller must run `dune exec adabasic -- parse` and complete checklist A5/A6 before acceptance. Sibling artifacts CU-169/170/171 are untracked in-flight files, not accepted precedent; I grounded each posture in the accepted W4 artifacts they cite (CU-141/146 read here) and in this session's own verification. VERIFICATION.md/LIMITATIONS.md are per-unit shared files outside this lane's one-artifact constraint — their required content is disclosed in this result for the controller to land.
+Lane uncertainties for the reviewer: Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 121; no artifact ships. The locked-surface forms used are fixture/authority-sanctioned (LD-A4 SELECT CASE REDEEMER; ABA-12 totality). Sibling artifacts CU-169/170/171 are untracked in-flight files, not accepted precedent; I grounded each posture in the accepted W4 artifacts they cite (CU-141/146 read here) and in this session's own verification. VERIFICATION.md/LIMITATIONS.md are per-unit shared files outside this lane's one-artifact constraint — their required content is disclosed in this result for the controller to land.
 
 ## karda
 
