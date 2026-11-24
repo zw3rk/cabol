@@ -33,8 +33,29 @@ let authorized value = value.authorized
 let threshold value = value.threshold
 let require_message value = value.message
 let source_span value = value.source_span
-let backend_artifact value = value.artifact
-let compiled_plan value = value.extracted
+
+let retired_message =
+  "this source uses the retired FC03 canonical surface (a canonical \
+   array of authorized signer keys for the flagship residual route). \
+   Karda's one forward surface is the locked module form: an imports: \
+   header, a policy lambda over checked values, the purpose \
+   combinator for the script's purpose, and a \
+   PlutusV3.exportValidator entry. Rewrite the policy on the locked \
+   surface, keeping the accept/reject verdicts; a payment key hash \
+   spells 0x followed by 56 hex characters (FAM-2)."
+
+let retired_error =
+  { T.code = "KARD-SURFACE-RETIRED"; span = point; message = retired_message }
+
+let refuse () = raise (T.Refuse retired_error)
+
+(** [backend_artifact] and [compiled_plan] project from
+    [compiled_artifact], which no entry constructs anymore: the only
+    former constructor, [compile_artifact], refuses. They raise the
+    same located retirement diagnostic instead of shipping an
+    older-surface artifact. *)
+let backend_artifact _value = refuse ()
+let compiled_plan _value = refuse ()
 
 let expected_type operation typ =
   String.equal (T.string_of_type (I.typ operation)) (T.string_of_type typ)
@@ -387,59 +408,6 @@ let extract ?(guard_id = "fc03-signers")
                extract_from_lowered ~guard_id ~guard_source ?maximum plan
 
 
-let validate_layout (program : S.program) =
-  let requires =
-    List.filter
-      (fun (statement : S.statement S.located) ->
-        match statement.S.node with
-        | S.Require _ -> true
-        | S.Purpose _ | S.Params _ | S.Binding _
-        | S.Require_always_accept _ -> false)
-      program
-  in
-  match requires with
-  | [] ->
-      Some
-        { T.code = "KARD-E2203";
-          span =
-            (match program with
-             | first :: _ -> first.span
-             | [] -> point);
-          message = "FC03 plan requires exactly one terminal require" }
-  | first :: _ :: _ ->
-      Some
-        { T.code = "KARD-E2204"; span = first.S.span;
-          message = "FC03 plan requires exactly one require statement" }
-  | [ require ]
-    when (match List.rev program with
-          | { node = S.Require _; _ } :: _ -> false
-          | _ -> true) ->
-      Some
-        { T.code = "KARD-E2205"; span = require.span;
-          message = "require must be the terminal statement" }
-  | [ _ ] -> None
-
-let lower_checked ~guard_id ?maximum (program : S.program)
-    (checked : T.checked_program) =
-  match validate_layout program with
-  | Some error -> Error error
-  | None ->
-      let checked =
-        match
-          Semantic_specialization.normalize_checked Semantic_specialization.Fc03
-            checked
-        with
-        | Some normalized -> normalized
-        | None -> checked
-      in
-      (match T.validate_checked_plan checked with
-       | Error error -> Error error
-       | Ok () ->
-           (match lower_array_checked checked with
-            | Error error -> Error error
-            | Ok plan ->
-                extract_from_lowered ~guard_id
-                  ~guard_source:"tx.signatories length" ?maximum plan))
 
 (** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30): the FC03
     canonical surface is deleted — [lower_source] never produces an
@@ -447,115 +415,11 @@ let lower_checked ~guard_id ?maximum (program : S.program)
     KARD-SURFACE-RETIRED diagnostic naming the locked forward surface;
     [compile_source] and [compile_artifact] funnel through here, so no
     older-surface artifact ships through any entry. *)
-let lower_source ~guard_id:_ ?maximum:_ _source =
-  error "KARD-SURFACE-RETIRED" point
-    "this source uses the retired FC03 canonical surface (a canonical \
-     array of authorized signer keys for the flagship residual route). \
-     Karda's one forward surface is the locked module form: an imports: \
-     header, a policy lambda over checked values, the purpose \
-     combinator for the script's purpose, and a \
-     PlutusV3.exportValidator entry. Rewrite the policy on the locked \
-     surface, keeping the accept/reject verdicts; a payment key hash \
-     spells 0x followed by 56 hex characters (FAM-2)."
+let lower_source ~guard_id:_ ?maximum:_ _source = Error retired_error
 
-let default_config () =
-  let c = Cabol_backend.Backend_config.default () in
-  { c with
-    language_id = "karda";
-    language_version = "0.0.0";
-    compiler_version = "karda-fc03-residual";
-    deterministic_seed = "karda-fc03-residual";
-    residual_mode = Some Cabol_backend.Backend_artifacts.Fixture_residual;
-    emit_source_map = true }
-
-let residual_config = function
-  | None -> default_config ()
-  | Some config ->
-      { config with
-        language_id = "karda";
-        language_version = "0.0.0";
-        compiler_version = "karda-fc03-residual";
-        deterministic_seed = "karda-fc03-residual";
-        residual_mode = Some Cabol_backend.Backend_artifacts.Fixture_residual;
-        emit_source_map = true }
-
-let full_source_loc ~path span =
-  { Cabol_common.Ast.filename = path;
-    line_start = span.S.start_pos.line;
-    line_end = span.S.end_pos.line;
-    (* Karda spans are one-based; [Ast.loc] source-map columns are zero-based. *)
-    col_start = span.S.start_pos.column - 1;
-    col_end = span.S.end_pos.column - 1 }
-
-let compile_extracted_with ?requested_optimization ?config ~path ~guard_id:_ ?maximum ~signers ~source extracted =
-  if
-    match maximum with
-    | Some maximum -> not (Z.fits_int maximum)
-    | None -> false
-  then
-    error "KARD-E2214" (source_span extracted)
-      "FC03 dynamic signer guard exceeds the host fixture bound"
-  else if not (Z.fits_int (threshold extracted)) then
-    error "KARD-E2214" (source_span extracted)
-      "FC03 threshold exceeds the residual integer bound"
-  else
-    let over_guard =
-      match maximum with
-      | None -> false
-      | Some maximum -> List.length signers > Z.to_int maximum
-    in
-    if over_guard then
-      error "KARD-E2113" (source_span extracted)
-        "runtime signer data exceeds the FC03 dynamic signer guard"
-    else if
-      let rec duplicate seen = function
-        | [] -> false
-        | signer :: rest ->
-            List.mem signer seen || duplicate (signer :: seen) rest
-      in
-      duplicate [] signers
-    then
-      error "KARD-E2114" (source_span extracted)
-        "runtime signer data contains a duplicate signer"
-    else
-      let signer_present name = List.exists (String.equal name) signers in
-      let amounts =
-        List.map (fun name -> if signer_present name then 1 else 0)
-          (authorized extracted)
-      in
-      if List.length amounts > AC.max_bulk_residual_n then
-        error "KARD-E2214" (source_span extracted)
-          "FC03 authorized cardinality exceeds the residual list-walk bound"
-      else
-        let program =
-          Array_live_impl.Residual_cps.bulk_sum_list_walk_residual_program
-            ~max_bulk_residual_n:AC.max_bulk_residual_n
-            ~sp:(Array_live_impl.Residual_cps.span_of_loc
-              (full_source_loc ~path (I.span (List.nth (I.operations extracted.plan) 3))))
-            ~threshold_sp:(Array_live_impl.Residual_cps.span_of_loc
-              (full_source_loc ~path (I.span (List.nth (I.operations extracted.plan) 4))))
-            ~name:"karda-fc03-residual" ~amounts
-            ~threshold:(Z.to_int (threshold extracted))
-            ~reject_message:(require_message extracted)
-        in
-        let input =
-          { Cabol_backend.Backend_input.program;
-            source_files = [ { path; content = Some source } ];
-            field_strategy = Cabol_backend.Backend_input.No_fields;
-            language_id = "karda";
-            language_version = "0.0.0";
-            purpose = Some Cabol_kernel.Script_context.Spending;
-            source_map_locs =
-              Some
-                { loc_map =
-                    [ ("_program", full_source_loc ~path
-                                    (source_span extracted)) ];
-                  use_locs = [];
-                  use_site_names = [];
-                  output_file = path ^ ".uplc" } }
-        in
-        Ok (Cabol_backend.Compile.compile_from_cps ?requested_optimization
-              (residual_config config) input)
+let compile_extracted_with ?requested_optimization:_ ?config:_ ~path:_
+    ~guard_id:_ ?maximum:_ ~signers:_ ~source:_ _extracted =
+  Error retired_error
 
 let compile_extracted ?config ~path ~guard_id:__p1 ?maximum ~signers ~source __p2 =
   compile_extracted_with ?config ~path ~guard_id:__p1 ?maximum ~signers ~source __p2

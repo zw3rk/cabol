@@ -1,40 +1,72 @@
 (** Public FC05 live facade — sealed by {!fc05_live.mli}.
 
-    Implementation lives in private {!Fc05_live_core}. The [type … = Core.t =]
-    equations keep the sealed public record types compatible with the core. *)
+    FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r30 B3): the FC05
+    canonical surface is deleted. Every entry refuses with the located
+    KARD-SURFACE-RETIRED diagnostic naming the locked forward surface,
+    so no older-surface artifact ships through any entry. Result-typed
+    entries return [Error]; pure projections raise {!Typed.Refuse}.
+    [plan] and [compiled] stay abstract and unconstructible: the only
+    former constructor, [lower_source], never produces a value. *)
 
-type specialization = Fc05_live_core.specialization = {
+module S = Syntax
+module T = Typed
+
+type specialization = {
   beneficiary : Cabol_kernel.Types.Pub_key_hash.t;
   custodian : Cabol_kernel.Types.Pub_key_hash.t;
   minimum : Z.t;
   deadline : Z.t;
 }
 
-type plan = Fc05_live_core.plan
-type compiled = Fc05_live_core.compiled
-type error = Fc05_live_core.error
+type plan
+type compiled
+type error = Typed.error
 
-let lower_source = Fc05_live_core.lower_source
-let array_plan = Fc05_live_core.array_plan
-let checked_program = Fc05_live_core.checked_program
-let specialization = Fc05_live_core.specialization
-let action_tags = Fc05_live_core.action_tags
-let source = Fc05_live_core.source
-let path = Fc05_live_core.path
-let output_guard_id = Fc05_live_core.output_guard_id
-let signer_guard_id = Fc05_live_core.signer_guard_id
-let output_maximum = Fc05_live_core.output_maximum
-let signer_maximum = Fc05_live_core.signer_maximum
-let compile_with ?requested_optimization plan = Fc05_live_core.compile_with ?requested_optimization plan
-let compile __p1 =
-  compile_with __p1
+let point =
+  { S.start_pos = { line = 1; column = 1 };
+    end_pos = { line = 1; column = 1 } }
 
-let plan = Fc05_live_core.plan
-let cps_program = Fc05_live_core.cps_program
-let input = Fc05_live_core.input
-let artifact = Fc05_live_core.artifact
-let evaluate = Fc05_live_core.evaluate
-let probe_context = Fc05_live_core.probe_context
-let cancel_probe_context = Fc05_live_core.cancel_probe_context
-let cross_validate_specialization = Fc05_live_core.cross_validate_specialization
-let string_of_error = Fc05_live_core.string_of_error
+let retired_message =
+  "this source uses the retired FC05 canonical surface (a canonical \
+   claim/cancel program for the flagship live route). Karda's one \
+   forward surface is the locked module form: an imports: header, a \
+   policy lambda over checked values, the purpose combinator for the \
+   script's purpose, and a PlutusV3.exportValidator entry. Rewrite \
+   the policy on the locked surface, keeping the accept/reject \
+   verdicts; a payment key hash spells 0x followed by 56 hex \
+   characters (FAM-2)."
+
+let retired_error =
+  { T.code = "KARD-SURFACE-RETIRED"; span = point; message = retired_message }
+
+let refuse () = raise (T.Refuse retired_error)
+
+let lower_source ~path:_ ~output_guard_id:_ ~signer_guard_id:_
+    ?output_maximum:_ ?signer_maximum:_ ~specialization:_ _source =
+  Error retired_error
+
+let array_plan _plan = refuse ()
+let checked_program _plan = refuse ()
+let specialization _plan = refuse ()
+let action_tags _plan = refuse ()
+let source _plan = refuse ()
+let path _plan = refuse ()
+let output_guard_id _plan = refuse ()
+let signer_guard_id _plan = refuse ()
+let output_maximum _plan = refuse ()
+let signer_maximum _plan = refuse ()
+let compile_with ?requested_optimization:_ _plan = Error retired_error
+let compile _plan = Error retired_error
+let plan _compiled = refuse ()
+let cps_program _compiled = refuse ()
+let input _compiled = refuse ()
+let artifact _compiled = refuse ()
+let evaluate _compiled _data = refuse ()
+let probe_context _plan = refuse ()
+let cancel_probe_context _plan = refuse ()
+
+let cross_validate_specialization _plan _artifact = Error retired_error
+
+let string_of_error (value : error) =
+  Printf.sprintf "%s %s: %s" value.T.code
+    (S.string_of_span value.T.span) value.T.message
