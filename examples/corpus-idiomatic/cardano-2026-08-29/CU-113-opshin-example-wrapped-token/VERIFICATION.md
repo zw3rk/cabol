@@ -21,6 +21,7 @@
 - diagnostic: name: OpshinExampleWrappedToken | params: [Context] | body: [accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-113-opshin-example-wrapped-token: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-113.prefail value-proves the r22 fail-open (2 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located `[PASC-EP-E011] conflicting purpose casts` (97:3), no artifact. R27 battery CU-113.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

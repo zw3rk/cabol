@@ -47,22 +47,22 @@
     - per PAS-21(3) nothing is fabricated; they remain unconsumed and no
     policy id, token name, or factor constant is invented.
 
-    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084
-    and CU-104 precedents) - a recorded deviation, not a silence. Net
-    acceptance relation vs the source: weaker. Every source-accepted
-    spending transaction is accepted (the artifact adds no constraint)
-    and non-spending invocations never reach the program, but
-    source-rejected spending transactions pass here: wrapped mints and
+    RECORDED GAP (lane 88 r27, ADDENDUM 13(3)): the unit ships no
+    artifact. The r22 bare-accept spending shell is fail-OPEN:
+    source-rejected spending transactions pass — wrapped mints and
     burns of the wrong amount against the locked-token change, locked
-    outputs without the inline empty-bytes datum, and pubkey-credential
-    contract addresses (source own_policy_id raises, :33-39). The
-    source's dual-purpose design - the same script also validates
-    minting invocations, own_pid = purpose.policy_id (:74-77) - cannot
-    be carried in one file (PAS-01: one program per file; PAS-17: one
-    purpose clause), so the constrained minting leg is the dropped
-    alternative and this artifact is the spending compilation the source
-    documents. The source has no signers, deadlines, or redeemer; none
-    is added.
+    outputs without the inline empty-bytes datum, and
+    pubkey-credential contract addresses (source own_policy_id raises,
+    :33-39) — value-proven on source-shaped data at default and -O1
+    (r27 battery CU-113.prefail: 2 accept-of-reject rows). The guard
+    cannot be restored on the locked surface, and the source's policy
+    genuinely spans both purposes (the same script validates minting
+    invocations with own_pid = purpose.policy_id, :74-77), so one file
+    cannot host it (PAS-01: one program per file): the unit declares
+    both honest casts and `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located conflicting-purpose
+    diagnostic and no artifact is written. The source has no signers,
+    deadlines, or redeemer; none is added.
 
     unit-id: CU-113-opshin-example-wrapped-token
     corpus-row: CC-0113
@@ -89,10 +89,13 @@ params ctx: PlutusV3.ScriptContext;
 
 var
   SpendScript: PlutusV3.SpendingScript;
+  MintScript: PlutusV3.MintingScript;
 
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
 
   accept
 end.
