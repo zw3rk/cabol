@@ -46,9 +46,12 @@
   `pkh('<56 hex>')` heads, and non-key literals (amounts) keep
   compiling with identical values. Pinned in-tree in
   `test/cardalog/test_locked_literal_actual.ml` (11 refusal cells
-  with exact spans plus compiling twins at default and -O1). Tracked
-  sources that relied on a wrong-width key literal move to a located
-  refusal (see the round's sweep table in the lane report).
+  with exact spans plus compiling twins at default and -O1). Sweep of
+  all 271 tracked CardaLog sources at default and -O1 vs r23 HEAD:
+  0 diffs (status, code, artifact bytes, full message) — no tracked
+  source relied on a wrong-width key literal, so no tracked source
+  moves and no coverage/LIMITATIONS row changes; the refusal class is
+  exercised by the in-tree OUnit cells.
 
 ## 2026-11-24 lane 94 r22 CardaLog review-r20 diagnostics close-out (branch family/cardalog-count-20261114)
 
