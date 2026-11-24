@@ -413,6 +413,17 @@
  (action
   (run %{test})))
 
+; Lane 86 r25 (ADDENDUM 14(1)): COBOL ROUNDED on ADD/SUBTRACT/COMPUTE
+; receivers (per-receiver flags, exact intermediate, size check on the
+; rounded value, reserved word). Real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86_rounded)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_rounded)
+ (action
+  (run %{test})))
+
 ; M13: multi-use inlining must alpha-freshen spliced lambda binders.
 (test
  (name reg_M13_alpha_freshened_inline)

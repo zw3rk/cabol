@@ -6346,6 +6346,7 @@ let assert_midnight_constant_arithmetic_statement_intent label model_program
           expr;
           on_size_error = None;
           not_on_size_error = None;
+          _;
         } ) ->
       assert_string_equal (label ^ " compute target")
         (model_source_name_by_compact label model_program target.compact_name)
@@ -6375,6 +6376,7 @@ let assert_midnight_length_of_statement_intent label model_program
           expr;
           on_size_error = None;
           not_on_size_error = None;
+          _;
         } ) ->
       assert_string_equal (label ^ " length target")
         (model_source_name_by_compact label model_program target.compact_name)
