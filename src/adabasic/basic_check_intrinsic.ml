@@ -82,6 +82,64 @@ let txid_slot_call_bytes_message bytes =
 let txid_slot_anonymous_bytes_message bytes =
   Printf.sprintf
     "%d known bytes, not a decoded 32-byte TxId; %s" bytes txid_slot_suffix
+
+(* Lane 99 r26 (ADDENDUM 12(1) dead checks on non-txid fixed-width ledger
+   fields): a comparison or membership between a ledger field of fixed
+   width and compile-time-known bytes of a different width can never
+   match. On this surface the ByteString policy (currency-symbol, 28
+   bytes) and token-name (at most 32 bytes) operands are the live class:
+   every other fixed-width read is nominally typed (PaymentKeyHash and
+   TxId reject wrong widths with FAM-2/E2315/E2316/E2317; Credential
+   operands carry no literal spelling, ABAS-E2273; the SHA2 digest is a
+   strict 64-hex literal, E2251) or has no surface read at all (datum
+   hashes, pool ids, script hashes, stake-key bytes; no LENGTH
+   intrinsic exists for integer views). Quoted literals keep the operand
+   type codes (a literal carries no width-typed spelling); only a
+   checked ByteString value that resolves to known bytes trips
+   ABAS-E2318, reusing the r18 origin machinery (LET/CONST/COMPUTE
+   aliases via Origin_known_bytes, helper RETURNs via return_origin;
+   ledger reads, datum bindings, dispatch-arm binds, loop variables and
+   helper parameters stay Origin_dynamic and are unchanged, as are
+   right-width known bytes). *)
+let width_slot_code = "ABAS-E2318"
+
+type width_rule = Exactly of int | At_most of int
+
+let width_rule_violated rule bytes =
+  match rule with Exactly expected -> bytes <> expected | At_most max -> bytes > max
+
+let width_rule_message field rule bytes =
+  let expectation =
+    match rule with
+    | Exactly expected -> Printf.sprintf "%s is %d bytes" field expected
+    | At_most max -> Printf.sprintf "%s is at most %d bytes" field max
+  in
+  Printf.sprintf
+    "%s; this compile-time-known value is %d bytes, so the check can never \
+     match" expectation bytes
+
+(* Byte length of a checked ByteString operand when it is
+   compile-time-known: a bound name aliases its source origin, a helper
+   call resolves to the callee's recorded return origin, parentheses see
+   through. Anything else (ledger and datum reads, dynamic bindings) is
+   not known and stays [None]. *)
+let known_bytes_length (checked : Core.expr) : int option =
+  let rec loop (node : Core.expr_node) =
+    match node with
+    | Core.Name binding -> (
+        match binding.Core.origin, binding.Core.typ with
+        | Core.Origin_known_bytes bytes, Core.ByteString -> Some bytes
+        | _ -> None)
+    | Core.Call (signature, _) -> (
+        match signature.Core.return_origin, signature.Core.return_type with
+        | Core.Origin_known_bytes bytes, Core.ByteString -> Some bytes
+        | _ -> None)
+    | Core.Bytes_literal bytes -> Some (Bytes.length bytes)
+    | Core.Parenthesized inner -> loop inner.Core.node
+    | _ -> None
+  in
+  loop checked.Core.node
+
 let transaction_mints_exactly_one_arity = "ABAS-E2247"
 let sha2_256_eq_arity = "ABAS-E2249"
 let sha2_256_eq_preimage_type = "ABAS-E2250"
@@ -755,7 +813,7 @@ let check_beneficiary_operand check ~intrinsic ~(type_code : string)
       | Ok checked -> Ok checked)
 
 let check_bytestring_operand check ~intrinsic ~(type_code : string)
-    (source : Syntax_ast.expr) =
+    ~width_rule:(field, rule) (source : Syntax_ast.expr) =
   let refuse () =
     error_at source.span type_code
       (Printf.sprintf
@@ -768,7 +826,16 @@ let check_bytestring_operand check ~intrinsic ~(type_code : string)
       match check source with
       | Error error -> Error error
       | Ok checked when checked.Core.typ <> Core.ByteString -> refuse ()
-      | Ok checked -> Ok checked)
+      | Ok checked -> (
+          (* Lane 99 r26 (ADDENDUM 12(1)): a policy or token-name operand
+             that resolves to compile-time-known bytes of a width the
+             ledger field can never have is a dead check. Ledger reads
+             resolve to [None] and pass through unchanged. *)
+          match known_bytes_length checked with
+          | Some bytes when width_rule_violated rule bytes ->
+              error_at source.span width_slot_code
+                (width_rule_message field rule bytes)
+          | _ -> Ok checked))
 
 let check_integer_bound_operand check ~intrinsic ~(type_code : string)
     (source : Syntax_ast.expr) =
@@ -805,11 +872,13 @@ let check_outputs_pay_asset_at_least (check : check_expr)
       in
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:outputs_pay_asset_at_least_policy_type
           policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:outputs_pay_asset_at_least_name_type name_source
       in
       let* bound =
@@ -834,10 +903,12 @@ let check_inputs_pay_asset_at_least (check : check_expr)
   | [ policy_source; name_source; bound_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:inputs_pay_asset_at_least_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:inputs_pay_asset_at_least_name_type name_source
       in
       let* bound =
@@ -877,10 +948,12 @@ let check_mints_asset_exactly (check : check_expr) (source : Syntax_ast.expr)
   | [ policy_source; name_source; quantity_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:mints_asset_exactly_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:mints_asset_exactly_name_type name_source
       in
       let* quantity =
@@ -904,10 +977,12 @@ let check_mints_asset_at_least (check : check_expr) (source : Syntax_ast.expr)
   | [ policy_source; name_source; bound_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:mints_asset_at_least_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:mints_asset_at_least_name_type name_source
       in
       let* bound =
@@ -935,10 +1010,12 @@ let check_output_paid_any_asset (check : check_expr)
       in
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:output_paid_any_asset_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:output_paid_any_asset_name_type name_source
       in
       Ok
@@ -1152,10 +1229,12 @@ let check_outputs_pay_asset_at_least_own_script (check : check_expr)
   | [ policy_source; name_source; bound_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:outputs_pay_asset_at_least_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:outputs_pay_asset_at_least_name_type name_source
       in
       let* bound =
@@ -1180,10 +1259,12 @@ let check_output_paid_any_asset_own_script (check : check_expr)
   | [ policy_source; name_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:output_paid_any_asset_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:output_paid_any_asset_name_type name_source
       in
       Ok
@@ -1300,6 +1381,7 @@ let check_mints_own_asset_at_least (check : check_expr)
   | [ name_source; bound_source ] ->
       let* name =
         check_bytestring_operand check ~intrinsic ~type_code:mints_own_name_type
+          ~width_rule:("token name", At_most 32)
           name_source
       in
       let* bound =
@@ -1323,6 +1405,7 @@ let check_mints_own_asset_present (check : check_expr)
   | [ name_source ] ->
       let* name =
         check_bytestring_operand check ~intrinsic ~type_code:mints_own_name_type
+          ~width_rule:("token name", At_most 32)
           name_source
       in
       Ok
