@@ -1093,30 +1093,6 @@ let family_diagnostic_json (failure : compile_failure) =
            ])
       ^ "\n"
 
-let phase_of_plan = function
-  | Bounded_auth_plan.Parse -> Phase_parse
-  | Bounded_auth_plan.Checked -> Phase_checked
-  | Bounded_auth_plan.Planner -> Phase_planner
-  | Bounded_auth_plan.Recursion -> Phase_recursion
-  | Bounded_auth_plan.Specialization -> Phase_specialization
-  | Bounded_auth_plan.Bounded_auth -> Phase_bounded_auth
-
-let failure_of_structured_error (error : Bounded_auth_plan.structured_error) =
-  {
-    phase = phase_of_plan error.phase;
-    code = error.code;
-    span = error.span;
-    message = error.message;
-  }
-
-(** CPS / public three-field plan errors carry no phase; treat as bounded-auth. *)
-let failure_of_plan_error (error : Bounded_auth_plan.error) =
-  {
-    phase = Phase_bounded_auth;
-    code = error.code;
-    span = error.span;
-    message = error.message;
-  }
 
 type prepared_bounded_auth = {
   input_file : string;
@@ -1131,40 +1107,7 @@ type prepared_bounded_auth = {
   explanation : string;
 }
 
-let json_value_of_string label value =
-  try Ok (J.from_string value)
-  with Yojson.Json_error message -> Error (label ^ " is not valid JSON: " ^ message)
 
-let source_names_from_map source_map =
-  match decode_source_map source_map with
-  | Error message -> Error message
-  | Ok decoded ->
-      (match json_value_of_string "retained source map" source_map with
-       | Error message -> Error message
-       | Ok (`Assoc fields) ->
-           (match List.assoc_opt "sources" fields with
-            | Some (`List values) ->
-                let names =
-                  List.filter_map (function `String value -> Some value | _ -> None) values
-                in
-                if List.length names <> List.length values then
-                  Error "retained source map sources must be an array of strings"
-                else if List.length names <> decoded.stats.source_count then
-                  Error "retained source map source count disagrees with decoded map"
-                else Ok names
-            | Some _ -> Error "retained source map sources must be an array"
-            | None -> Error "retained source map has no sources field")
-       | Ok _ -> Error "retained source map root must be an object")
-
-let residual_mode_value = function
-  | None -> null
-  | Some mode -> str (Backend.Backend_artifacts.string_of_residual_mode mode)
-
-(* L53 / LD-D2 bounded first step (defect campaign 2026-09-13): the ONE
-   canonical general-route plan builder. Plan and compile both derive their
-   printed evidence from the same compiled artifact: the plan prints
-   exactly what compile lowers — the artifact identity (stamp, residual
-   mode, byte counts, build fingerprint) — and invents no new evidence. *)
 type general_plan = {
   input_file : string;
   stamp : string;
@@ -1196,154 +1139,8 @@ let general_plan_render (plan : general_plan) : string =
     plan.input_file plan.stamp plan.residual_mode plan.uplc_bytes
     plan.compact_bytes plan.source_map_bytes plan.build_fingerprint
 
-let predicate_stratum (plan : Bounded_auth_plan.candidate) name =
-  match List.find_opt (fun (predicate : Planner.predicate_plan) -> predicate.name = name)
-          plan.analysis.Cardano_relations.planner.predicates with
-  | Some predicate -> predicate.stratum
-  | None -> -1
 
-let bounded_plan_evidence (plan : Bounded_auth_plan.candidate) =
-  let scheduled_goals =
-    list (List.mapi (fun order (goal : Planner.scheduled_goal) ->
-      obj [ field "order" (int order); field "source_index" (int goal.source_index);
-            field "predicate" (str goal.goal.atom.predicate);
-            field "negated" (bool goal.goal.negated);
-            field "stratum" (int (predicate_stratum plan goal.goal.atom.predicate));
-            field "binding_before" (list (List.map str goal.binding_before));
-            field "binding_after" (list (List.map str goal.binding_after));
-            field "span" (span_json goal.goal.span) ]) plan.scheduled_goals)
-  in
-  J.to_string (obj [
-    field "schema" (str "cardalog.lc1a.plan.v1");
-    field "route" (str "bounded-auth");
-    field "input_file" (str plan.filename);
-    field "relations" (obj [ field "allow" (str plan.allow_declaration.name);
-                              field "deny" (str plan.deny_declaration.name);
-                              field "derived" (str plan.derived_declaration.name);
-                              field "tx_signatory" (str plan.tx_signatory.name) ]);
-    (* L53/LD-D2: the "signatories" bound is omitted — unlike allow/deny it
-       is not derived from the program (it is the constant enrolled cap),
-       and presenting it beside the measured bounds invited a misreading.
-       The enrolled cap itself remains enforced in the fragment. *)
-    field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
-                          field "derived" (z plan.bounds.derived) ]);
-    field "eligible_keys" (list (List.map (fun key -> str (Bytes.to_string key)) plan.eligible_keys));
-    field "scheduled_goals" scheduled_goals;
-    field "naf" (obj [ field "predicate" (str plan.naf_goal.goal.atom.predicate);
-                       field "completed" (bool true);
-                       field "caller_stratum" (int (predicate_stratum plan plan.derived_declaration.name));
-                       field "callee_stratum" (int (predicate_stratum plan plan.deny_declaration.name));
-                       field "proof" (proof_json plan.naf_proof) ])
-  ])
 
-let bounded_manifest ~input_file ~source ~(plan : Bounded_auth_plan.candidate) ~compiled
-    ~(artifact : Bounded_auth_cps.artifact_view)
-    ~(metrics : Bounded_auth_cps.artifact_metrics) source_names =
-  let checked_program =
-    match json_value_of_string "semantic checked program" (semantic_checked_program plan.checked_program) with
-    | Ok value -> value
-    | Error message -> raise (Manifest_internal_error message)
-  in
-  (* L47 test seam (precedent: CABOL_CARDALOG_TEST_FAIL_RENAME_AT): makes
-     the typed-error path observable end to end so the CLI boundary can be
-     proven to render it as a diagnostic, not an unhandled exception. *)
-  (match Sys.getenv_opt "CABOL_CARDALOG_TEST_FAIL_MANIFEST" with
-   | Some "1" ->
-       raise
-         (Manifest_internal_error
-            "injected manifest failure (CABOL_CARDALOG_TEST_FAIL_MANIFEST=1)")
-   | _ -> ());
-  J.to_string (obj [
-    field "schema" (str "cardalog.lc1a.manifest.v1");
-    field "route" (str "bounded-auth");
-    field "input_file" (str input_file);
-    field "source_bytes" (int (String.length source));
-    field "source_fingerprint" (str plan.source_fingerprint);
-    field "backend_build_fingerprint" (str metrics.build_fingerprint);
-    field "residual_mode" (residual_mode_value (Bounded_auth_cps.residual_mode compiled));
-    field "artifacts" (obj [
-      field "pretty_uplc_bytes" (int metrics.pretty_bytes);
-      field "compact_uplc_bytes" (int metrics.compact_bytes);
-      field "source_map_bytes" (int metrics.source_map_bytes);
-      field "map_digest" (str (Digest.to_hex (Digest.string artifact.source_map)));
-      field "map_digest_algorithm" (str "ocaml-digest");
-      field "source_count" (int (List.length source_names));
-      field "source_names" (list (List.map str source_names)) ]);
-    field "checked_program" checked_program;
-    field "planner" (planner_json plan.analysis);
-    field "reference" (reference_json plan.reference)
-  ])
-
-let bounded_explanation (plan : Bounded_auth_plan.candidate) =
-  J.to_string (obj [
-    field "schema" (str "cardalog.lc1a.explain.v1");
-    field "route" (str "bounded-auth");
-    field "finite_specialization" (bool true);
-    field "input_file" (str plan.filename);
-    field "explanation" (str (Bounded_auth_plan.explain plan));
-    field "relations" (obj [ field "allow" (str plan.allow_declaration.name);
-                              field "deny" (str plan.deny_declaration.name);
-                              field "derived" (str plan.derived_declaration.name) ]);
-    (* L53/LD-D2: the "signatories" bound is omitted — unlike allow/deny it
-       is not derived from the program (it is the constant enrolled cap),
-       and presenting it beside the measured bounds invited a misreading.
-       The enrolled cap itself remains enforced in the fragment. *)
-    field "bounds" (obj [ field "allow" (z plan.bounds.allow); field "deny" (z plan.bounds.deny);
-                          field "derived" (z plan.bounds.derived) ]);
-    field "scheduled_goal_order" (list (List.map (fun (goal : Planner.scheduled_goal) ->
-      str goal.goal.atom.predicate) plan.scheduled_goals));
-    field "naf_completed" (bool true)
-  ])
-
-let compile_artifact_of_prepared prepared =
-  let artifact = prepared.artifact in
-  Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
-       source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
-       residual_mode = Bounded_auth_cps.residual_mode prepared.compiled;
-       fail_closed_stub = None }
-
-(* RT-D1 (defect campaign 2026-09-13, runtime-verified C13/C14): bounded-auth
-   used to claim narrowing-surface programs — files whose [:- context(Ctx).]
-   prelude or [script(...)] goal selects the m8 narrowing route — and refuse
-   them as CLOG-LC2-E-SHAPE "bounded-auth selects its derived authorization
-   rule; source queries are outside this finite route", mis-describing the
-   narrowing prelude as a source query. Narrowing files now get a dedicated,
-   final refusal naming the route that owns them: the public [--source]
-   compile profile ([compile_public_structured] → [public_narrowing_compile]
-   → [Residual_sc_narrowing]). The default route still does not lower the
-   narrowing surface — no new evidence is built here. [Phase_parse] is the
-   established "terminal at this boundary" phase: neither the compile
-   fallthrough nor the plan general-route may attempt another lowerer. *)
-let narrowing_marker_line source =
-  let rec go n = function
-    | [] -> 1
-    | line :: rest ->
-        if Residual_sc_narrowing.is_marker line then n else go (n + 1) rest
-  in
-  go 1 (String.split_on_char '\n' source)
-
-let narrowing_route_failure ~input_file source =
-  let line = narrowing_marker_line source in
-  { phase = Phase_parse;
-    code = "CLOG-SC-NARROW-ROUTE";
-    span =
-      { Syntax.start_pos = { filename = input_file; line; column = 1 };
-        end_pos = { filename = input_file; line; column = 1 } };
-    message =
-      Printf.sprintf
-        "narrowing-surface program (its `:- context(...)` prelude or \
-         `script(...)` goal starts at line %d); the default cardalog routes \
-         (compile, check, plan, eval) do not lower the narrowing surface — \
-         use the public `--source` compile profile (cardalog compile --source \
-         FILE ... --family-diagnostic), which owns the Residual_sc_narrowing \
-         route, or the typed/family port for this contract"
-        line }
-
-(* Q-R route landing (gap-closure 2026-10-04): the locked FC01 module
-   surface. The base `check` route owns its acceptance (the locked fixture
-   and the accepted-pending-route corpus rows flip from route-rejected to
-   parsed-clean); every other command refuses with a final, located
-   boundary naming the owning route — lowering stays closed (A6). *)
 let locked_skeleton_line source =
   let rec go n = function
     | [] -> 1
@@ -1371,6 +1168,80 @@ let locked_route_failure ~input_file source =
          this command is not on it"
         line }
 
+(* ADDENDUM 12(3)(7) (lane 94 r25): older-route retirement. The locked
+   `:- module(...)` surface is the only CardaLog surface that ships: every
+   source the locked reader does not own is refused at the CLI with this
+   one located error naming the locked forward form, and never produces
+   an artifact. No env var, flag or hook re-enables an older route. *)
+let retired_code = "CLOG-SURFACE-RETIRED"
+
+let retired_forward_guidance =
+  "CardaLog's one forward surface is the locked module form: a \
+   `:- module(name, [entry/1]).` header as the first statement, checked \
+   by the locked reader and lowered by the locked route (`cardalog \
+   check`, `cardalog compile`, `cardalog cost`, `cardalog map`). The \
+   model program is examples/cardalog/shared_signer.clog. \
+   Rewrite the policy on the locked surface, keeping the accept/reject \
+   verdicts; a payment key spells pkh('<56 hex characters>'). The \
+   bounded-auth/typed, family-port, Surface, narrowing and residual-line \
+   routes no longer compile."
+
+let retired_surface_failure ~input_file : compile_failure =
+  { phase = Phase_parse;
+    code = retired_code;
+    span = default_failure_span input_file;
+    message =
+      "this source is not the locked module form. " ^ retired_forward_guidance
+  }
+
+let first_neck_directive source : (int * string) option =
+  (* First 1-based line number and trimmed form of the line opening a `:-`
+     directive; [None] when the file has none. *)
+  let rec go n = function
+    | [] -> None
+    | line :: rest ->
+        let trimmed = String.trim line in
+        if trimmed <> "" && trimmed.[0] <> '%' && String.length trimmed >= 2
+           && trimmed.[0] = ':' && trimmed.[1] = '-'
+        then Some (n, trimmed)
+        else go (n + 1) rest
+  in
+  go 1 (String.split_on_char '\n' source)
+
+let take_lines count lines =
+  let rec go remaining acc = function
+    | [] -> List.rev acc
+    | line :: rest ->
+        if remaining <= 0 then List.rev acc else go (remaining - 1) (line :: acc) rest
+  in
+  go count [] lines
+
+let is_module_neck trimmed =
+  let neck = String.trim (String.sub trimmed 2 (String.length trimmed - 2)) in
+  String.starts_with ~prefix:"module(" neck
+  || String.starts_with ~prefix:"module " neck
+  || String.starts_with ~prefix:"module\t" neck
+
+let locked_owned source =
+  (* The skeleton gate owns locked modules. The lenient second disjunct
+     keeps a locked module with a lex fault before its header (e.g. an
+     unterminated string) locked-owned, so the locked reader reports its
+     located fault instead of the retirement diagnostic. A `:- module(`
+     neck line preceded by lexable content is a mixed source and retires;
+     any other `:-`-directive (residual_sc, scalar, constructor,
+     context, ...) or no directive at all is not the locked form. *)
+  Locked_surface.has_module_skeleton source
+  ||
+  match first_neck_directive source with
+  | None -> false
+  | Some (line_no, trimmed) ->
+      if not (is_module_neck trimmed) then false
+      else
+        let prefix =
+          String.concat "\n" (take_lines (line_no - 1) (String.split_on_char '\n' source))
+        in
+        (match Syntax.lex_tokens prefix with Error _ -> true | Ok _ -> false)
+
 let failure_of_locked_error (error : Locked_surface.locked_error) =
   { phase =
       (match error.Locked_core.kind with
@@ -1385,7 +1256,7 @@ let locked_check_ok ~input_file ~source = function
   | Ok summary ->
       Ok (Locked_surface.manifest_json ~input_file ~source summary)
 
-let prepare_bounded_auth_structured_with ~requested_optimization ~input_file =
+let prepare_bounded_auth_structured_with ~requested_optimization:_ ~input_file =
   match read_file input_file with
   | Error message ->
       Error
@@ -1395,119 +1266,9 @@ let prepare_bounded_auth_structured_with ~requested_optimization ~input_file =
           span = default_failure_span input_file;
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
-  | Ok source when Surface.has_narrowing_header source ->
-      Error (narrowing_route_failure ~input_file source)
-  | Ok source when Locked_surface.has_module_skeleton source ->
+  | Ok source when locked_owned source ->
       Error (locked_route_failure ~input_file source)
-  | Ok source -> (
-      match Syntax.parse ~filename:input_file source with
-      | Error parse_error ->
-          (* R4-P1 (CLG-28): a canonical source declaring PARAM binders is
-             not a typed-grammar file. Without this branch it would die in
-             the typed parser with a misleading lower_snake_case complaint;
-             it gets its own located route-boundary refusal instead: the
-             default compile route does not lower the canonical parameter
-             surface yet (accepted-pending-route, A6), the carrier itself is
-             proven at the compile invocation (Surface.compile
-             ~script_params), and the applied instance is the only
-             deployable artifact (SUB-PARAM-1). *)
-          (match Surface.parse source with
-           | Ok prog when List.exists (function Surface.Param _ -> true | _ -> false) prog -> (
-               match
-                 List.find_map
-                   (function Surface.Param { name; line } -> Some (name, line) | _ -> None)
-                   prog
-               with
-               | Some (_name, line) ->
-                   Error
-                     {
-                       phase = Phase_parse;
-                       code = "CLOG-CANONICAL-PARAM";
-                       span =
-                         { Syntax.start_pos =
-                             { filename = input_file; line; column = 1 };
-                           end_pos = { filename = input_file; line; column = 1 };
-                         };
-                       message =
-                         Printf.sprintf
-                           "canonical PARAM declaration at line %d: cardalog \
-                            compile does not lower the canonical parameter \
-                            surface yet (accepted-pending-route, A6); the \
-                            declared deployment fact compiles through the \
-                            compile invocation with its bound script_params, \
-                            and the applied instance is the only deployable \
-                            artifact (SUB-PARAM-1)"
-                           line;
-                     }
-               | None ->
-                   Error
-                     {
-                       phase = Phase_parse;
-                       code = "CLOG-LC2-E-PARSE";
-                       span = parse_error.Syntax.span;
-                       message = parse_error.Syntax.message;
-                     })
-           | _ ->
-               (* Mirror Bounded_auth_plan.parse_error_result without double work. *)
-               (match Bounded_auth_plan.build_structured ~filename:input_file source with
-                | Error error -> Error (failure_of_structured_error error)
-                | Ok _ ->
-                    (* build should not succeed if parse failed; keep parse envelope. *)
-                    Error
-                      {
-                        phase = Phase_parse;
-                        code = "CLOG-LC2-E-PARSE";
-                        span = parse_error.span;
-                        message = parse_error.message;
-                      }))
-      | Ok syntax -> (
-          let formatted_source = Syntax.pretty syntax in
-          match Bounded_auth_plan.build_structured ~filename:input_file source with
-          | Error error -> Error (failure_of_structured_error error)
-          | Ok candidate -> (
-              match Bounded_auth_cps.compile_with ?requested_optimization candidate with
-              | Error error -> Error (failure_of_plan_error error)
-              | Ok compiled ->
-                  let artifact = Bounded_auth_cps.artifacts compiled in
-                  let metrics = Bounded_auth_cps.metrics compiled in
-                  (match source_names_from_map artifact.source_map with
-                   | Error message ->
-                       Error
-                         {
-                           phase = Phase_bounded_auth;
-                           code = "CLOG-LC2-E-MAP";
-                           span = default_failure_span input_file;
-                           message;
-                         }
-                   | Ok source_names ->
-                       if source_names <> [ input_file ] then
-                         Error
-                           {
-                             phase = Phase_bounded_auth;
-                             code = "CLOG-LC2-E-MAP";
-                             span = default_failure_span input_file;
-                             message =
-                               "retained bounded-auth source map does not name \
-                                the actual input file";
-                           }
-                       else
-                         let prepared =
-                           {
-                             input_file;
-                             source;
-                             formatted_source;
-                             candidate;
-                             compiled;
-                             artifact;
-                             metrics;
-                             manifest =
-                               bounded_manifest ~input_file ~source ~plan:candidate
-                                 ~compiled ~artifact ~metrics source_names;
-                             plan_evidence = bounded_plan_evidence candidate;
-                             explanation = bounded_explanation candidate;
-                           }
-                         in
-                         Ok prepared))))
+  | Ok _source -> Error (retired_surface_failure ~input_file)
 
 let prepare_bounded_auth_structured ~input_file =
   prepare_bounded_auth_structured_with ~requested_optimization:None ~input_file
@@ -1541,9 +1302,7 @@ let check_route_structured ~input_file =
           span = default_failure_span input_file;
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
-  | Ok source when Surface.has_narrowing_header source ->
-      Error (narrowing_route_failure ~input_file source)
-  | Ok source when Locked_surface.has_module_skeleton source -> (
+  | Ok source when locked_owned source -> (
       match
         locked_check_ok ~input_file ~source
           (Locked_surface.check_program ~filename:input_file source)
@@ -1559,10 +1318,7 @@ let check_route_structured ~input_file =
           | Some span -> prerr_endline (R1_warning.format ~command:"check" span)
           | None -> ());
           Ok manifest)
-  | Ok _source -> (
-      match prepare_bounded_auth_structured ~input_file with
-      | Ok prepared -> Ok (check_bounded_auth prepared)
-      | Error failure -> Error failure)
+  | Ok _source -> Error (retired_surface_failure ~input_file)
 
 type bounded_runtime = Accept | Reject of string | Unsupported of string
 
@@ -1880,8 +1636,7 @@ let prepare_locked_if_module ~input_file =
           span = default_failure_span input_file;
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
-  | Ok source when not (Locked_surface.has_module_skeleton source) -> Ok None
-  | Ok source -> (
+  | Ok source when locked_owned source -> (
       match Locked_lower.compile ~filename:input_file source with
       | Error error -> Error (failure_of_locked_lower error)
       | Ok compiled -> (
@@ -1928,6 +1683,7 @@ let prepare_locked_if_module ~input_file =
                       message =
                         "backend returned no compact UPLC or source map for the lowered locked module";
                     })))
+  | Ok _source -> Error (retired_surface_failure ~input_file)
 
 let map_locked prepared = prepared.locked_artifact.source_map
 
@@ -2075,6 +1831,12 @@ let compile_canonical_checked ?requested_optimization ~input_file ~source ~check
 let compile_canonical_file ?requested_optimization ~input_file flagship =
   match read_file input_file with
   | Error message -> Error (Printf.sprintf "cannot read %S: %s" input_file message)
+  | Ok source when not (locked_owned source) ->
+      (* ADDENDUM 12(3)(7) (lane 94 r25): --flagship never lowers a
+         non-locked source; one plain located retirement error, no artifact. *)
+      Error
+        (Printf.sprintf "CLOG-SURFACE-RETIRED: %s:1:1: this source is not the locked module form. %s"
+           input_file retired_forward_guidance)
   | Ok source ->
       (match parse_and_check ~filename:input_file source with
        | Error message -> Error message
@@ -2145,225 +1907,6 @@ let legacy_line_surface (source : string) : bool =
     in
     String.split_on_char '\n' source |> List.exists legacy_keyword
 
-let require_nonempty_source_map ~input_file source_map =
-  match
-    decode_source_map source_map
-  with
-  | Error message ->
-      Error
-        {
-          phase = Phase_surface;
-          code = "CLOG-SURFACE";
-          span = default_failure_span input_file;
-          message = "source map decode failed: " ^ message;
-        }
-  | Ok decoded ->
-      if decoded.Cabol_backend.Source_map_v3.stats.segment_count <= 0 then
-        Error
-          {
-            phase = Phase_surface;
-            code = "CLOG-SURFACE";
-            span = default_failure_span input_file;
-            message = "source map has no segments";
-          }
-      else if decoded.named_mappings = [] then
-        Error
-          {
-            phase = Phase_surface;
-            code = "CLOG-SURFACE";
-            span = default_failure_span input_file;
-            message = "source map has no named mappings";
-          }
-      else if
-        not
-          (List.exists
-             (fun (m : Cabol_backend.Source_map_v3.named_mapping) ->
-               m.source = input_file)
-             decoded.named_mappings)
-      then
-        Error
-          {
-            phase = Phase_surface;
-            code = "CLOG-SURFACE";
-            span = default_failure_span input_file;
-            message = "source map does not name the compile input";
-          }
-      else Ok source_map
-
-let failure_of_surface_outcome ~input_file ~fallback_span outcome =
-  match
-    List.find_opt
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.severity = Cabol_backend.Diagnostic.Error)
-      outcome.Cabol_backend.Compile.diagnostics
-  with
-  | Some diagnostic ->
-      let span =
-        match diagnostic.primary with
-        | Some loc -> loc_to_syntax_span loc
-        | None -> fallback_span
-      in
-      {
-        phase = Phase_surface;
-        code = diagnostic.code;
-        span;
-        message = diagnostic.message;
-      }
-  | None ->
-      {
-        phase = Phase_surface;
-        code = "CLOG-SURFACE";
-        span = fallback_span;
-        message =
-          Printf.sprintf "surface compile produced no artifact for %S"
-            input_file;
-      }
-
-(* ITEM 3 (lane 91 r9): cardano-policy (residual line) shapes fail the
-   bounded-auth plan check (CLOG-E2001: their atoms are ground facts,
-   not declared predicates), but they compile on the installed cardano
-   path with real per-line source maps
-   ([Cardalog_public_private.compile_cardano_program_public_with]).
-   Route them there so the CLI compiles exactly what the library
-   compiles. Returns [None] for anything the cardano path does not
-   admit (same admission as [public_line_compile]), so no other shape
-   changes route. *)
-let try_cardano_policy_public
-    ~(requested_optimization : Cabol_common.Optimization_level.t option)
-    ~input_file ~source : compile_artifact option =
-  match Surface.parse source with
-  | Error _ -> None
-  | Ok program -> (
-      let cardano_program =
-        List.fold_right
-          (fun statement rest ->
-            match statement, rest with
-            | Surface.Cardano { predicate; line }, Some predicates -> (
-                let predicate =
-                  match predicate with
-                  | Surface.Clog_always_accept ->
-                      Some Cardalog_public_private.Always_accept
-                  | Surface.Clog_redeemer_message message ->
-                      Some (Cardalog_public_private.Redeemer_message message)
-                  | Surface.Clog_signed_by signer ->
-                      Some (Cardalog_public_private.Signed_by signer)
-                  | Surface.Clog_authority (tx_id, index) ->
-                      Some (Cardalog_public_private.Authority (tx_id, index))
-                  | Surface.Clog_mints_one ->
-                      Some Cardalog_public_private.Mints_one
-                  | _ -> None
-                in
-                Option.map
-                  (fun predicate -> (predicate, line) :: predicates)
-                  predicate)
-            | _ -> None)
-          program (Some [])
-      in
-      match cardano_program with
-      | None -> None
-      | Some cardano_program -> (
-          (* Backend-default parity with the locked path (which passes
-             [~output_file:None]): the map names "<input>.uplc"; the
-             CLI publishes the text and map together. *)
-          match
-            Cardalog_public_private.compile_cardano_program_public_with
-              ?requested_optimization ~filename:input_file ~source
-              ~output_file:(input_file ^ ".uplc") cardano_program
-          with
-          | None -> None
-          | Some outcome -> (
-              match outcome.Cabol_backend.Compile.artifacts with
-              | None -> None
-              | Some arts -> (
-                  match arts.source_map_v3 with
-                  | None | Some "" -> None
-                  | Some source_map -> (
-                      match require_nonempty_source_map ~input_file source_map with
-                      | Error _ -> None
-                      | Ok source_map ->
-                          Some
-                            { uplc_text = arts.uplc_text;
-                              compact_uplc =
-                                Option.value arts.uplc_compact_text
-                                  ~default:arts.uplc_text;
-                              source_map;
-                              build_fingerprint = arts.build_fingerprint;
-                              residual_mode = arts.residual_mode;
-                              fail_closed_stub = None;
-                            })))))
-
-(* ITEM 3 (lane 91 r9): the Surface residual below. Cardano-policy shapes
-   reach it only after the bounded-auth plan check fail-closed (E2001);
-   Surface's own residual path emits no source map (DEF-012), so the
-   nonempty-map gate below would refuse them. The installed cardano path
-   admits the same shapes with real per-line maps — try it first when no
-   sidecar values ride along. *)
-let compile_surface_inner ?requested_optimization
-    ?(script_params : Cabol_backend.Backend_config.script_param list = [])
-    ~input_file source =
-  (* [Surface.compile] reports located boundary and shape errors by raising
-     [Invalid_argument] (the surface's long-standing diagnostic contract).
-     Letting that escape the default compile route printed an OCaml "Fatal
-     error: exception" backtrace on the CLI instead of the located message,
-     which obscured the FE boundary the user actually hit. Catch it here so
-     the wrapper reports the same text as the surface. *)
-  let outcome =
-    try Ok (Surface.compile_with ?requested_optimization ~name:input_file ~script_params source)
-    with Invalid_argument message -> Error message
-  in
-  match outcome with
-  | Error message ->
-      Error
-        {
-          phase = Phase_surface;
-          code = "CLOG-SURFACE";
-          span = default_failure_span input_file;
-          message;
-        }
-  | Ok out -> (
-      match out.Cabol_backend.Compile.artifacts with
-      | None ->
-          Error
-            (failure_of_surface_outcome ~input_file
-               ~fallback_span:(default_failure_span input_file) out)
-      | Some arts -> (
-          let source_map_opt = arts.source_map_v3 in
-          match source_map_opt with
-          | None | Some "" ->
-              Error
-                {
-                  phase = Phase_surface;
-                  code = "CLOG-SURFACE";
-                  span = default_failure_span input_file;
-                  message =
-                    "successful residual compile omitted a nonempty Source \
-                     Map v3";
-                }
-          | Some source_map -> (
-              match require_nonempty_source_map ~input_file source_map with
-              | Error failure -> Error failure
-              | Ok source_map ->
-                  Ok
-                    {
-                      uplc_text = arts.uplc_text;
-                      compact_uplc =
-                        Option.value arts.uplc_compact_text
-                          ~default:arts.uplc_text;
-                      source_map;
-                      build_fingerprint = arts.build_fingerprint;
-                      residual_mode = arts.residual_mode;
-                      fail_closed_stub = None;
-                    })))
-
-let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Backend_config.script_param list = [])
-    ~input_file source =
-  match script_params with
-  | _ :: _ -> compile_surface_inner ?requested_optimization ~script_params ~input_file source
-  | [] -> (
-      match try_cardano_policy_public ~requested_optimization ~input_file ~source with
-      | Some artifact -> Ok artifact
-      | None ->
-          compile_surface_inner ?requested_optimization ~script_params ~input_file source)
 
 let code_check_route = "CLOG-E2840"
 
@@ -2404,22 +1947,6 @@ let directives_of ~filename source =
     | Error error -> Error (failure_of_checked error)
     | Ok directives -> Ok directives
 
-(* When the product compile already merged and warned, use that policy.
-   Otherwise merge the source directives and warn once. *)
-let policy_now ~filename source =
-  match !Locked_lower.offered_policy with
-  | Some policy -> Ok policy
-  | None -> (
-      match directives_of ~filename source with
-      | Error _ as error -> error
-      | Ok source_directives ->
-          let policy =
-            Cabol_common.Check_policy.merge
-              ~cli:Cabol_common.Check_policy.empty_cli ~source:source_directives
-          in
-          Cabol_common.Check_policy.report policy;
-          Ok policy)
-
 let product_route source =
   (* A :- module skeleton is unambiguous: locked modules whose entry head
      starts with a legacy keyword (e.g. threshold_met/1) must not be
@@ -2451,23 +1978,6 @@ let refusal_failure ~filename ~route policy =
           message;
         }
 
-(* Lane 78 (predicate relocated lane 78r4): the effective policy when it
-   suppresses a check class the bounded-auth port cannot drop ([None]
-   when the port may compile). Same predicate [Family_ports] applies on
-   its residual path; this copy reads the same private ambient offered
-   policy instead of a [Family_ports] export, so the installed
-   [Family_ports] interface keeps its approved digest. *)
-let bounded_refusal_policy () =
-  let policy = Cardalog_public_private.offered_check_policy_or_all_on () in
-  if
-    (not
-       (Cabol_common.Check_policy.class_on policy
-          Cabol_common.Check_policy.Ledger_context))
-    || not
-         (Cabol_common.Check_policy.class_on policy
-            Cabol_common.Check_policy.Fault_guards)
-  then Some policy
-  else None
 
 (** Lane 48, narrowed lane 78r2 B1: the typed route honours
     [ledger-context] and [fault-guards] on its purpose-gated and
@@ -2501,20 +2011,6 @@ let prepare_check_policy ~where ~filename ~source cli =
       in
       Ok (policy, refusal)
 
-let guard_route ~where ~filename ~route source =
-  match policy_now ~filename source with
-  | Error _ as error -> error
-  | Ok policy -> (
-      let refusal =
-        match where with
-        | `Product when String.equal route "typed" ->
-            product_typed_refusal ~filename ~route policy
-        | `Product | `Public ->
-            refusal_failure ~filename ~route policy
-      in
-      match refusal with
-      | Some failure -> Error failure
-      | None -> Ok ())
 
 (* D2 (user decision 2026-11-05) keys off the effective level: a direct
    library call with no requested optimization compiles at the O3 backend
@@ -2551,150 +2047,15 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
           span = default_failure_span input_file;
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
-  | Ok source ->
-      (* Direct library calls (no ambient policy yet) get their artifact
-         map annotated with the effective policy here, mirroring the
-         locked direct path; the CLI annotates in main instead. *)
-      let direct = !Locked_lower.offered_policy = None in
-      let annotate_direct artifact =
-        if not direct then Ok artifact
-        else
-          match policy_now ~filename:input_file source with
-          | Error _ as error -> error
-          | Ok policy ->
-              Ok
-                { artifact with
-                  source_map =
-                    Cabol_common.Check_policy.annotate_json artifact.source_map
-                      policy
-                }
-      in
+  | Ok source when locked_owned source ->
       with_effective_policy ~requested_optimization ~filename:input_file source (fun direct ->
-      if Locked_surface.has_module_skeleton source then
-        (* EP-F1 M2: locked modules lower on the default route. The
-           skeleton check comes first: a locked entry head starting with
-           a legacy keyword (e.g. threshold_met/1) is not legacy.
-           R4-P1 (lane 91 r9): the deployment sidecar binds here too. *)
-        compile_locked_structured ~direct ~requested_optimization ~output_file:None
-          ~input_file ~source ~params_sidecar
-      else if legacy_line_surface source then
-        match guard_route ~where:`Product ~filename:input_file ~route:"legacy" source with
-        | Error _ as error -> error
-        | Ok () ->
-            Error
-              {
-                phase = Phase_bounded_auth;
-                code = "CLOG-LC2-E-LEGACY";
-                span = default_failure_span input_file;
-                message =
-                  "legacy line-oriented surface is not reachable on the default \
-                   route (use cardalog compile with --flagship or a typed/residual \
-                   family port)";
-              }
-      else
-        match guard_route ~where:`Product ~filename:input_file ~route:(product_route source) source with
-        | Error _ as error -> error
-        | Ok () ->
-        match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
-        | Ok prepared -> (
-            (* Lane 78 (timing corrected lane 78r2): the bounded-auth
-               lower threads no check policy, so a class it cannot drop
-               is refused here (CLOG-E2840, route typed) instead of
-               publishing the checked program silently. Prepare already
-               lowered above ([Bounded_auth_cps.compile_with]), so the
-               refusal fires after lowering but before publication.
-               [purpose] off never reaches here: the product guard above
-               refuses it first. *)
-            let refusal =
-              match bounded_refusal_policy () with
-              | None -> None
-              | Some policy ->
-                  refusal_failure ~filename:input_file ~route:"typed" policy
-            in
-            match refusal with
-            | Some failure -> Error failure
-            | None -> (
-            (* R4-P1: a bounded-auth (typed-surface) program declares no
-               canonical PARAM binders. A non-empty sidecar would silently
-               deploy nothing, so it is refused (count mismatch) instead of
-               being ignored; an empty sidecar is a no-op. *)
-            match params_sidecar with
-            | None -> (
-                match compile_artifact_of_prepared prepared with
-                | Error _ as error -> error
-                | Ok artifact -> annotate_direct artifact)
-            | Some path -> (
-                match
-                  bind_sidecar ~input_file
-                    ~declared:(declared_param_names source)
-                    ~expect:[] ~path
-                with
-                | Error failure -> Error failure
-                | Ok [] -> (
-                    match compile_artifact_of_prepared prepared with
-                    | Error _ as error -> error
-                    | Ok artifact -> annotate_direct artifact)
-                | Ok _ ->
-                    Error
-                      {
-                        phase = Phase_parse;
-                        code = "BE-PARAM-ARITY";
-                        span = default_failure_span input_file;
-                        message =
-                          "this program declares no deployment parameters; the \
-                           sidecar supplies values for none of them (SUB-PARAM-1: \
-                           values bind declared leading binders only)";
-                      })))
-        | Error failure -> (
-            (* Ownership invariant: parse and IO failures are final. A
-               bounded-auth miss that is not parse/IO may reach Family_ports
-               / Surface.compile so public [cardalog compile FILE] owns the
-               product. [--flagship] stays an optional overlay and is not
-               used for lowering. Recursion, checked, and planner refusals
-               stay fail-closed when Surface does not admit the program. *)
-            match failure.phase with
-            | Phase_parse | Phase_io -> Error failure
-            | Phase_checked | Phase_planner | Phase_recursion
-            | Phase_bounded_auth | Phase_surface | Phase_specialization -> (
-                match
-                  match params_sidecar with
-                  | None ->
-                      (* No sidecar: the compile invocation carries no values.
-                         A source that declares PARAM binders compiles to the
-                         declared-unvalued AUDIT form (Surface's compile
-                         policy self-declares it; the CLI prints the audit
-                         warning). *)
-                      Ok []
-                  | Some path ->
-                      bind_sidecar ~input_file
-                        ~declared:(declared_param_names source)
-                        ~expect:[] ~path
-                with
-                | Error sidecar_failure -> Error sidecar_failure
-                | Ok script_params -> (
-                match compile_surface ?requested_optimization ~script_params ~input_file source with
-                | Ok artifact -> Ok artifact
-                | Error surface_failure ->
-                    (* Prefer Surface FE-boundary codes (E277x/E278x) with their
-                       real spans. Never collapse them into CLOG-SURFACE at the
-                       specialization span. Do not swallow parse errors. *)
-                    let is_family_fe code =
-                      String.length code >= 8
-                      && String.sub code 0 6 = "CLOG-E"
-                      &&
-                      match String.sub code 6 2 with
-                      (* "29" = route-local family-FE ranges such as the
-                         constr_redeemer head's CLOG-E2900..E2909 (R-L,
-                         gap-closure 2026-10-03): their located refusals
-                         surface on the default compile route instead of
-                         being replaced by the stale bounded-auth
-                         envelope. *)
-                      | "27" | "28" | "29" -> true
-                      | _ -> false
-                    in
-                    if is_family_fe surface_failure.code then
-                      Error surface_failure
-                    else Error failure))))
+      (* EP-F1 M2: locked modules lower on the default route. The
+         ownership check comes first: a locked entry head starting with
+         a legacy keyword (e.g. threshold_met/1) is not legacy.
+         R4-P1 (lane 91 r9): the deployment sidecar binds here too. *)
+      compile_locked_structured ~direct ~requested_optimization ~output_file:None
+        ~input_file ~source ~params_sidecar)
+  | Ok _source -> Error (retired_surface_failure ~input_file)
 
 let compile_bounded_auth_structured ~(params_sidecar : string option) ~input_file =
   compile_bounded_auth_structured_with ~requested_optimization:None ~params_sidecar ~input_file
@@ -2713,248 +2074,6 @@ let public_failure ?span ?(phase = Phase_surface) ~input_file code message =
     span = Option.value span ~default:(default_failure_span input_file);
     message }
 
-let public_artifact_of_outcome ~input_file ~source ~output_file outcome =
-  match outcome.Cabol_backend.Compile.artifacts with
-  | None ->
-      Error
-        (failure_of_surface_outcome ~input_file
-           ~fallback_span:(default_failure_span input_file) outcome)
-  | Some artifacts -> (
-      match artifacts.uplc_compact_text, artifacts.source_map_v3 with
-      | None, _ ->
-          Error
-            (public_failure ~input_file "CLOG-PUBLIC-E-COMPACT"
-               "public compile produced no compact UPLC")
-      | _, None ->
-          Error
-            (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
-               "public compile produced no Source Map v3")
-      | Some compact_uplc, Some source_map ->
-          let map_identity =
-            try
-              match Yojson.Safe.from_string source_map with
-              | `Assoc fields -> (
-                  match
-                    List.assoc_opt "file" fields,
-                    List.assoc_opt "sources" fields
-                  with
-                  | Some (`String file), Some (`List [ `String source_name ])
-                    when String.equal file output_file
-                         && String.equal source_name input_file ->
-                      Ok ()
-                  | _ ->
-                      Error
-                        "Source Map v3 must name the exact requested output and input")
-              | _ -> Error "Source Map v3 root must be an object"
-            with Yojson.Json_error message ->
-              Error ("invalid Source Map v3 JSON: " ^ message)
-          in
-          (match map_identity with
-          | Error message ->
-              Error (public_failure ~input_file "CLOG-PUBLIC-E-MAP" message)
-          | Ok () -> (
-              match
-                Cabol_backend.Source_map_v3_reader.validate_generated_text
-                  ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
-                  ~generated_text:artifacts.uplc_text source_map
-              with
-              | Error error ->
-                  Error
-                    (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
-                       (Cabol_backend.Source_map_v3_reader.error_to_string error))
-              | Ok decoded ->
-                  let source_lines = String.split_on_char '\n' source in
-                  let source_coordinate_is_valid
-                      (mapping :
-                        Cabol_backend.Source_map_v3_reader.named_mapping) =
-                    String.equal mapping.source input_file
-                    && mapping.original_line >= 0
-                    &&
-                    match List.nth_opt source_lines mapping.original_line with
-                    | Some line ->
-                        mapping.original_column >= 0
-                        && mapping.original_column <= String.length line
-                    | None -> false
-                  in
-                  if decoded.named_mappings = [] then
-                    Error
-                      (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
-                         "Source Map v3 has no located named mappings")
-                  else if
-                    not
-                      (List.for_all source_coordinate_is_valid
-                         decoded.named_mappings)
-                  then
-                    Error
-                      (public_failure ~input_file "CLOG-PUBLIC-E-MAP"
-                         "Source Map v3 contains a mapping outside the exact input")
-                  else
-                    Ok
-                      { uplc_text = artifacts.uplc_text;
-                        compact_uplc;
-                        source_map;
-                        build_fingerprint = artifacts.build_fingerprint;
-                        residual_mode = artifacts.residual_mode;
-                        fail_closed_stub = None })))
-
-let checked_failure (error : Checked.error) =
-  { phase = Phase_checked;
-    code = error.code;
-    span = error.span;
-    message = error.message }
-
-let public_typed_compile ~requested_optimization ~input_file ~source ~output_file =
-  match Syntax.parse ~filename:input_file source with
-  | Error error ->
-      Error
-        { phase = Phase_parse;
-          code = "CLOG-LC2-E-PARSE";
-          span = error.span;
-          message = error.message }
-  | Ok syntax -> (
-      match Checked.check_declarative_program syntax with
-      | Error error -> Error (checked_failure error)
-      | Ok checked ->
-          Cardalog_public_private.with_compile ~checked ~output_file
-            ~optimization:Cabol_common.Optimization_level.default (fun () ->
-          match
-            Bounded_auth_plan.build_structured ~filename:input_file source
-          with
-          | Ok candidate -> (
-              match
-                Bounded_auth_cps.compile_with ?requested_optimization candidate
-              with
-              | Ok compiled ->
-                  let outcome = Bounded_auth_cps.compile_outcome compiled in
-                  public_artifact_of_outcome ~input_file ~source ~output_file
-                    outcome
-              | Error error -> Error (failure_of_plan_error error))
-          | Error error ->
-              let failure = failure_of_structured_error error in
-              (match failure.phase with
-               | Phase_parse | Phase_io -> Error failure
-               | Phase_checked | Phase_planner | Phase_recursion
-                 | Phase_bounded_auth | Phase_surface | Phase_specialization -> (
-                   match
-                     Family_ports.try_compile_with ?requested_optimization ~filename:input_file source
-                   with
-                   | Some outcome ->
-                       public_artifact_of_outcome ~input_file ~source
-                         ~output_file outcome
-                   | None -> Error failure))))
-
-let numbered_source_lines source =
-  String.split_on_char '\n' source
-  |> List.mapi (fun index line -> index + 1, line)
-  |> List.filter (fun (_line, source_line) ->
-         let trimmed = String.trim source_line in
-         trimmed <> "" && trimmed.[0] <> '%' && trimmed.[0] <> '#')
-
-let public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file =
-  match Syntax.parse ~filename:input_file source with
-  | Error error ->
-      Error
-        { phase = Phase_parse;
-          code = "CLOG-LC2-E-PARSE";
-          span = error.span;
-          message = error.message }
-  | Ok syntax -> (
-      match Checked.check_declarative_program syntax with
-      | Error error -> Error (checked_failure error)
-      | Ok checked -> (
-          match Residual_sc_narrowing.parse (numbered_source_lines source) with
-          | Error (message, line) ->
-              let line = Option.value line ~default:1 in
-              let span =
-                { Syntax.start_pos = { filename = input_file; line; column = 1 };
-                  end_pos = { filename = input_file; line; column = 1 } }
-              in
-              Error
-                (public_failure ~phase:Phase_parse ~span ~input_file
-                   "CLOG-SC-NARROW" message)
-          | Ok program ->
-              let outcome =
-                try
-                  Ok
-                    (Cardalog_public_private.with_compile ~checked ~output_file
-                       ~optimization:Cabol_common.Optimization_level.default
-                       (fun () ->
-                         Cardalog_public_private.with_output ~syntax
-                           ~source_file:input_file ~source ~output_file
-                           ~optimization:Cabol_common.Optimization_level.default
-                           (fun () -> Residual_sc_narrowing.compile_with ?requested_optimization program)))
-                with Invalid_argument message -> Error message
-              in
-              (match outcome with
-              | Error message ->
-                  Error
-                    (public_failure ~input_file "CLOG-SC-NARROW" message)
-              | Ok outcome ->
-                  public_artifact_of_outcome ~input_file ~source ~output_file
-                    outcome)))
-
-let public_line_compile ~requested_optimization ~input_file ~source ~output_file =
-  match Surface.parse source with
-  | Error error ->
-      let span =
-        { Syntax.start_pos =
-            { filename = input_file; line = error.Surface.line; column = 1 };
-          end_pos =
-            { filename = input_file; line = error.Surface.line; column = 1 } }
-      in
-      Error
-        (public_failure ~phase:Phase_parse ~span ~input_file
-           "CLOG-RESIDUAL-SC" (Surface.parse_error_message error))
-  | Ok program -> (
-      let private_program =
-        List.fold_right
-          (fun statement rest ->
-            match statement, rest with
-            | Surface.Cardano { predicate; line }, Some predicates ->
-                let predicate =
-                  match predicate with
-                  | Surface.Clog_always_accept ->
-                      Some Cardalog_public_private.Always_accept
-                  | Surface.Clog_redeemer_message message ->
-                      Some (Cardalog_public_private.Redeemer_message message)
-                  | Surface.Clog_signed_by signer ->
-                      Some (Cardalog_public_private.Signed_by signer)
-                  | Surface.Clog_authority (tx_id, index) ->
-                      Some (Cardalog_public_private.Authority (tx_id, index))
-                  | Surface.Clog_mints_one ->
-                      Some Cardalog_public_private.Mints_one
-                  | _ -> None
-                in
-                Option.map
-                  (fun predicate -> (predicate, line) :: predicates)
-                  predicate
-            | _ -> None)
-          program (Some [])
-      in
-      match
-        Option.bind private_program (fun program ->
-            Cardalog_public_private.compile_cardano_program_public_with ?requested_optimization
-              ~filename:input_file ~source ~output_file program)
-      with
-      | None ->
-          (* L50 (defect campaign 2026-09-13): a retired legacy
-             line-surface source used to be reported here as
-             CLOG-LC2-E-SHAPE "no supported public compile route", while
-             the default compile entry refuses the same class as
-             CLOG-LC2-E-LEGACY. One semantic class, one code: the legacy
-             detector decides. *)
-          if legacy_line_surface source then
-            Error
-              (public_failure ~input_file "CLOG-LC2-E-LEGACY"
-                 "legacy line-oriented surface is not reachable on the \
-                  default route (use cardalog compile with --flagship or a \
-                  typed/residual family port)")
-          else
-            Error
-              (public_failure ~input_file "CLOG-LC2-E-SHAPE"
-                 "CardaLog source has no supported public compile route")
-      | Some outcome ->
-          public_artifact_of_outcome ~input_file ~source ~output_file outcome)
 
 let compile_public_structured_with ~requested_optimization ~input_file ~output_file =
   match read_file input_file with
@@ -2962,22 +2081,21 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
       Error
         (public_failure ~phase:Phase_io ~input_file "CLOG-E-IO"
            (Printf.sprintf "cannot read %S: %s" input_file message))
-  | Ok source -> (
-      match guard_route ~where:`Public ~filename:input_file ~route:(public_route source) source with
-      | Error _ as error -> error
-      | Ok () ->
+  | Ok source when locked_owned source ->
+      (* EP-F1: locked modules lower on the public (installed) route too;
+         the ownership check comes first so a locked entry head starting
+         with a legacy keyword is not misrouted. *)
       with_effective_policy ~requested_optimization ~filename:input_file source (fun direct ->
-      if Locked_surface.has_module_skeleton source then
-        (* EP-F1: locked modules lower on the public (installed) route too;
-           the skeleton check comes first so a locked entry head starting
-           with a legacy keyword is not misrouted. *)
-        compile_locked_structured ~direct ~requested_optimization
-          ~output_file:(Some output_file) ~input_file ~source ~params_sidecar:None
-      else if Family_ports.typed_shape source then
-        public_typed_compile ~requested_optimization ~input_file ~source ~output_file
-      else if Surface.has_narrowing_header source then
-        public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file
-      else public_line_compile ~requested_optimization ~input_file ~source ~output_file))
+      compile_locked_structured ~direct ~requested_optimization
+        ~output_file:(Some output_file) ~input_file ~source ~params_sidecar:None)
+  | Ok _source ->
+      (* ADDENDUM 12(3)(7) (lane 94 r25): the public `--source` profile
+         never lowers a non-locked source; one plain located retirement
+         error, no artifact. *)
+      Error
+        (public_failure ~phase:Phase_parse ~input_file retired_code
+           ("this source is not the locked module form. "
+            ^ retired_forward_guidance))
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
