@@ -5,7 +5,11 @@
 #   source sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # htlc.ak; one cite per battery row, file order):
-#   row 1: htlc.ak:33-36
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: none
+#   (source ignores Option<Data>; battery datum feeds the artifact DIM only)
+#   redeemer: htlc.ak:13-16 KIND data Htlc = GUESS { answer: ByteArray } | WITHDRAW (tags 0/1)
+#   row 1: htlc.ak:13-16
 #   row 2: htlc.ak:33-34
 #   row 3: htlc.ak:33-34
 #   row 4: htlc.ak:35
@@ -65,7 +69,12 @@ def ctx(redeemer, datum, signers, lo, purpose=None):
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
     return C.script_context(info, redeemer, si)
 DATUM = C.Constr(0, (C.i(EXP), C.b(OWNER)))
-GUESS, WITHDRAW = C.Constr(0, ()), C.Constr(1, ())
+# Original-shaped GUESS: Constr 0 [answer: ByteArray] (htlc.ak:13-16).
+# Any preimage is source-accepting under its matching deployment secret
+# (secret is a validator parameter, htlc.ak:18); the artifact cannot run
+# the hash leg, so both rows stay disclosed.
+PREIMAGE = b"preimage-01"
+GUESS, WITHDRAW = C.Constr(0, (C.b(PREIMAGE),)), C.Constr(1, ())
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 cases = [

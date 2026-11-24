@@ -5,11 +5,14 @@
 #   source sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # HtlcValidator.scala; one cite per battery row, file order):
-#   row 1: HtlcValidator.scala:56-60
+# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
+#   datum: HtlcValidator.scala:14-19 KIND case class Config (committer, receiver, image, timeout)
+#   redeemer: HtlcValidator.scala:23-25 KIND enum Action: Timeout Constr 0 | Reveal(preimage) Constr 1
+#   row 1: HtlcValidator.scala:14-19
 #   row 2: HtlcValidator.scala:58-59
 #   row 3: HtlcValidator.scala:58-59
 #   row 4: HtlcValidator.scala:60
-#   row 5: HtlcValidator.scala:61-66
+#   row 5: HtlcValidator.scala:23-25
 #   row 6: HtlcValidator.scala:62-64
 #   row 7: HtlcValidator.scala:40-43
 #!/usr/bin/env python3
@@ -65,7 +68,11 @@ RECEIVER = bytes([8]) * 28
 OTHER = bytes([9]) * 28
 TIMEOUT = 1000
 CONFIG = C.Constr(0, (C.b(COMMITTER), C.b(RECEIVER), C.b(b"image-digest-0123456789abcdef"), C.i(TIMEOUT)))
-TIMEOUT_R, REVEAL_R = C.Constr(0, ()), C.Constr(1, ())
+# Original-shaped REVEAL: Constr 1 [preimage] (HtlcValidator.scala:23-25).
+# The artifact binds Reveal as Constr 1 () and cannot run the hash leg,
+# so the accept row stays disclosed.
+PREIMAGE = b"preimage-01"
+TIMEOUT_R, REVEAL_R = C.Constr(0, ()), C.Constr(1, (C.b(PREIMAGE),))
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 def ctx(red, signers, lo, purpose=None):

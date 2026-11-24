@@ -6,7 +6,8 @@
 # WIRE SHAPE (verified row-by-row against the fetched original
 # PingPong.hs; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
-#   datum: none (spending validator ignores datum; all rows datum-less)
+#   datum: none
+#   (spending validator ignores datum; all rows datum-less)
 #   redeemer: PingPong.hs:47-55 KIND data PingPongState = Pinged | Ponged | Stopped (unstableMakeIsData tags 0/1/2)
 #   row 1: PingPong.hs:47-55
 #   row 2: PingPong.hs:92-93
