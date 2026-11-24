@@ -584,7 +584,7 @@ test-ox-d04-installed-api: ## Compile and run an external client against install
 test-ox-d04-extractor-package: ## Check the preserved official-ledger extractor package (requires cabal)
 	@timeout 300 bash scripts/test/kernel/test_ox_d04_extractor_package.sh
 
-test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smoke)
+test-pascard: ## Run cabol.pascard Gate 3 (locked source→Ep_compile→backend + smoke)
 	@echo "Running PasCard smoke tests (test/pascard)..."
 	@OUNIT_RUNNER=sequential dune build -j 1 @test/pascard/runtest --force
 

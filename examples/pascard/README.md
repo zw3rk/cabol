@@ -218,24 +218,12 @@ by the Makefile or the public CLI; passed to `pascard compile`/`check` they
 refuse with the located `[PASC-SURFACE-RETIRED]` diagnostic above (exit 1,
 no artifact).
 
-## Library path
+## Library path (unsupported)
 
-```bash
-make test-pascard
-```
-
-```ocaml
-open Cabol_pascard
-
-let out =
-  Pascard.compile_file "examples/pascard/shared_signer.pascard"
-in
-match out.artifacts with
-| Some arts -> print_endline arts.uplc_text
-| None ->
-    List.iter print_endline
-      (List.map Cabol_backend.Diagnostic.to_string out.diagnostics)
-```
+The PasCard OCaml library is internal and unsupported. Do not link
+`cabol.pascard` (including `Pascard`, `Residual_sc`, and the
+`compile_vault_s3_*` builders) from your own code; use the `pascard`
+executable instead (`pascard compile` / `pascard check`).
 
 ## Related docs
 

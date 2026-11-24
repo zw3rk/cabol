@@ -256,8 +256,20 @@ let rewarding_base =
 let rewarding_ctx cred =
   set_scriptinfo (U.Constr (Z.of_int 2, [ cred ])) rewarding_base
 
+(* V3 TxCertRegStaking is Constr 0 [Credential, Maybe Lovelace] (lane 88
+   r28 N4: the 1-field shape was not ledger-shaped). Plutus Data Nothing
+   is Constr 1 []; Just 2000000 is Constr 0 [I 2000000]. *)
 let dummy_tx_cert =
-  U.Constr (Z.zero, [ pubkey_credential (String.make 28 'c') ])
+  U.Constr
+    (Z.zero, [ pubkey_credential (String.make 28 'c'); U.Constr (Z.one, []) ])
+
+let dummy_tx_cert_just =
+  U.Constr
+    ( Z.zero,
+      [
+        pubkey_credential (String.make 28 'c');
+        U.Constr (Z.zero, [ U.I (Z.of_int 2000000) ]);
+      ] )
 
 let dummy_voter =
   U.Constr (Z.zero, [ pubkey_credential (String.make 28 'v') ])
@@ -286,6 +298,11 @@ let script_info_of_purpose purpose =
   | Purpose.Voting -> U.Constr (Z.of_int 4, [ dummy_voter ])
   | Purpose.Proposing ->
       U.Constr (Z.of_int 5, [ U.I Z.zero; dummy_proposal_procedure ])
+
+let certifying_ctx_just =
+  set_scriptinfo
+    (U.Constr (Z.of_int 3, [ U.I Z.zero; dummy_tx_cert_just ]))
+    rewarding_base
 
 let gov_ctx purpose =
   match purpose with
@@ -382,6 +399,23 @@ let cell_gov purpose name _ =
         (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
     levels
 
+(* Lane 88 r28 N4: the UnRegStaking-shaped cert (Just 2000000 deposit)
+   is the second ledger-shaped TxCert the shipped artifact must accept. *)
+let cell_certifying_just _ =
+  List.iter
+    (fun (level, opt) ->
+      let label = "certifying-just/" ^ level in
+      let uplc =
+        compile_check ~label ~opt ~name:"purpose_certifying.pascard"
+          ~want_warning:false
+      in
+      assert_verdict (label ^ ": UnRegStaking-shaped Just cert accepts") Accept
+        (evaluate label uplc (arg_of_data certifying_ctx_just));
+      assert_verdict (label ^ ": spending context rejects (wrong purpose)")
+        Reject
+        (evaluate label uplc (arg_of_data (spending_ctx [ ben ]))))
+    levels
+
 let cell_r1 _ =
   List.iter
     (fun (level, opt) ->
@@ -409,6 +443,8 @@ let suite =
          >:: cell_rewarding;
          "certifying: GovCert accept + wrong-purpose reject"
          >:: cell_gov Purpose.Certifying "purpose_certifying.pascard";
+         "certifying: UnRegStaking-shaped Just-deposit cert accepts"
+         >:: cell_certifying_just;
          "voting: GovVote accept + wrong-purpose reject"
          >:: cell_gov Purpose.Voting "purpose_voting.pascard";
          "proposing: GovPropose accept + wrong-purpose reject"

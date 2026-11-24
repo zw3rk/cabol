@@ -2425,7 +2425,7 @@ invocation must have the same directory. `Invocation.cwd` returns `None` for
 profiles without outputs; D1 preserves the captured caller directory in that
 case. `Driver_d1.Entry.cwd` always returns the absolute process directory used
 by D2. Source and file inputs stay absolute; output arguments are relative leaves.
-The installed OCaml source client must be rebuilt for this API change.
+The PasCard OCaml library is internal and unsupported — use the `pascard` executable; there is no supported installed OCaml client to rebuild for this API change.
 
 The descriptor records each output policy as `private-route-output-leaf-cwd`.
 This changes output-profile identities. Receipt authorization rejects the

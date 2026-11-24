@@ -1603,6 +1603,12 @@ let bound8_rows =
     ( "nine-keys-first-over-bound",
       `Reject,
       [ thr_k1; thr_k2; thr_k3; j 4; j 5; j 6; j 7; j 8; j 9 ] );
+    (* Lane 88 r28 N5 (review r26 N5): the missing bound-edge row —
+       authorized keys first, exactly 8 signatories at bound 8 → accept.
+       Catches a `<` vs `<=` off-by-one at the bound. *)
+    ( "eight-keys-first-at-bound",
+      `Accept,
+      [ thr_k1; thr_k2; thr_k3; j 4; j 5; j 6; j 7; j 8 ] );
   ]
 
 let bound12_rows =
