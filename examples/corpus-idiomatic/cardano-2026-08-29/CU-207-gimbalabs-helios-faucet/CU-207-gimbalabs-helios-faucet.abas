@@ -47,6 +47,14 @@
 ' correctly shaped withdrawals; no acceptance is claimed here.
 ' The policy each arm owes is stated in its comments and in the
 ' lane limitations.
+' Datum wire shape (lane 99 r29 B3): the source struct Datum
+' (contracts/faucet.hl:3-6) decodes on-chain as a List
+' [withdrawalAmount, faucetTokenName] (Helios unListData field
+' getters); the sanctioned DIM at line 65 decodes Constr 0 only, so a
+' List datum would reject there too - a second gap leg alongside the
+' line-66 TxOutputs refusal. Do not "fix" this unit by re-adding a
+' Constr DIM: that accepts Constr datums the source rejects and
+' rejects every List datum the source accepts.
 
 CONTRACT FamilyHeliosFaucet
 TARGET PlutusV3
