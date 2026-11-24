@@ -158,3 +158,4 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. the TransferOwnership/RevokeDelegate/RevokeAttribute owner-dispatch, reference-input and burn legs need traversal the locked surface has no spelling for, so the artifact admitted nothing. Battery CU-014-cardano-foundation-template-decentralize.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-014-cardano-foundation-template-decentralize.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 TransferOwnershipRotatesIdentity).

@@ -11,6 +11,22 @@
 / lane: w2-cu-138-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Refund path below is guard-free on the source's payout checks
+/ (validity from the deadline, the contributor signature, every
+/ target met), so
+/ the pre-gap form REJECTED source-shaped Refund spends the source ACCEPTS
+/ (value-proven: r31 battery CU-138-plutus-apps-use-case-escrow.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no redeemer dispatch, deadline fence, or output/value traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source Refund check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-138-plutus-apps-use-case-escrow.prefail (gap proof vs the pre-gap form) and CU-138-plutus-apps-use-case-escrow.json (refusal, CLAIM-VERIFIED).
+
+
+
 / plutus-apps use-case escrow, spending side. The file's only on-chain
 / subject is the parameterized spending validator validate (:207-215)
 / deployed by typedValidator (:217-222); the endpoints (pay :252-270,
@@ -140,6 +156,8 @@ escrowLogic:{[tx;datum]
   / redeemer dispatch, both parameter deadlines, and the output and
   / value traversal of meetsTarget are all outside the sanctioned
   / surface - fail closed.
+  require["refund returns the contributor funds from the deadline (recorded gap: no output traversal)";
+    RefundReturnsContributorFunds[tx;datum]];
   0b
  };
 

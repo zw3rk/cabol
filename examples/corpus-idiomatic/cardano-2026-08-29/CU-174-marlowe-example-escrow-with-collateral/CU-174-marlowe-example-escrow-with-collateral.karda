@@ -11,6 +11,23 @@
 / lane: w6-cu-174-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Marlowe When/timeout path below is guard-free on the source's
+/ interpreter checks (input reduction vs timeout continuation,
+/ role-token value/mint authorization, deposit equality and payout
+/ re-lock machinery), so
+/ the pre-gap form REJECTED source-shaped Marlowe spends the source ACCEPTS
+/ (value-proven: r31 battery CU-174-marlowe-example-escrow-with-collateral.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no Marlowe input/timeout interpreter, role-token value/mint or payout re-lock traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source When/timeout-close check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-174-marlowe-example-escrow-with-collateral.prefail (gap proof vs the pre-gap form) and CU-174-marlowe-example-escrow-with-collateral.json (refusal, CLAIM-VERIFIED).
+
+
+
 / Marlowe example escrow with collateral (marlowe-cli inline
 / role-based test scenario, testName "Escrow with Collateral",
 / yaml:1), translated onto the locked Karda surface. The row is a
@@ -222,6 +239,8 @@ escrowWithCollateralLogic:{[tx;datum]
   / across the five whens, and the interpreter's equality, payout
   / and re-lock machinery are all outside the sanctioned surface -
   / fail closed.
+  require["timeout closes the escrow to the depositor (recorded gap: no Marlowe interpreter)";
+    EscrowTimeoutRefundsDepositor[tx;datum]];
   0b
  };
 

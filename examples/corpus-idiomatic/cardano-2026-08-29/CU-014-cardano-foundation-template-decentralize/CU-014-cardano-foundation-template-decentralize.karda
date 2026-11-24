@@ -11,6 +11,22 @@
 / lane: w3-cu-0014-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the TransferOwnership path below is guard-free on the source's
+/ ownership checks (the current-owner signature located via reference
+/ inputs, the delegate/attribute revocation and burn legs), so
+/ the pre-gap form REJECTED source-shaped TransferOwnership spends the source ACCEPTS
+/ (value-proven: r31 battery CU-014-cardano-foundation-template-decentralize.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no reference-input, owner-dispatch or burn traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source TransferOwnership check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r31 battery CU-014-cardano-foundation-template-decentralize.prefail (gap proof vs the pre-gap form) and CU-014-cardano-foundation-template-decentralize.json (refusal, CLAIM-VERIFIED).
+
+
+
 / Decentralized identity, SSI (Cardano Foundation Scalus template;
 / deliberate twin of the Aiken CU-013 row), translated onto the locked
 / Karda surface. One DataParameterizedValidator hosts two endpoints:
@@ -130,6 +146,8 @@ imports:`PlutusV3`IdentityDatumV1;
 / reference inputs -- all outside the policy's reach -- so the body
 / admits nothing (KRD-17(b)).
 identitySpendLogic:{[tx;datum]
+  require["transfer rotates ownership on the owner signature (recorded gap: no reference-input traversal)";
+    TransferOwnershipRotatesIdentity[tx;datum]];
   0b
  };
 
