@@ -33,32 +33,51 @@
 
 ' The locked surface exposes none of what Buy owes: no transaction
 ' input/output or value inspection, no address lookup, no iteration or
-' counting, no arithmetic (the CU-047 gap family). Close needs
-' address-to-key resolution, also absent (CU-017), and Ctx.Signers is
-' LIST OF PaymentKeyHash, so the Address-typed seller cannot be
-' membership-tested without an unsanctioned coercion. An unverified
-' buy must not accept (it could pay no seller), and an unverified
-' close must not accept (anyone could drain the listing), so the whole
-' policy fails closed: one REJECT per arm.
+' counting, no arithmetic (the CU-047 gap family). An unverified buy
+' must not accept (it could pay no seller), so Buy fails closed: one
+' REJECT arm (disclosed gap, value legs inexpressible).
+'
+' Close is restored (lane 99 r24 RECORDED GAP FIX): the mined datum
+' narrows the Address-typed seller to a PaymentKeyHash, carried as the
+' relocated MarketplaceDatumV1 seller field, and the arm requires that
+' key among Ctx.Signers before ACCEPT. So Close accepts seller-signed
+' closes over the relocated 6-field datum and rejects anything else at
+' the datum decode or the signer check.
 
 ' The validator parameters owner (Address) and fee_percentage_basis_point
-' (Int) are pinned at script-hash time (marketplace.ak:23); their only
-' consumers are the inexpressible Buy legs, so they are deliberately NOT
-' relocated into the datum: the artifact never reads them and a datum
-' field would be dead payload (CU-031 wallet_script_hash precedent,
-' ABA-24(3)).
+' (Int) are pinned at script-hash time (marketplace.ak:23). The mined
+' MarketplaceDatumV1 schema relocates them first (owner PaymentKeyHash,
+' fee Int, then seller, price, policy, tokenName — CU-094 karda banner);
+' neither arm reads them (Buy fails closed; Close checks only the
+' seller), so they are inert payload here. Key selection for Close
+' moves from the source's embedded datum Address to the relocated
+' datum key hash; the source's stake-carrying and script seller
+' addresses are unrepresentable (seller is narrowed Address ->
+' PaymentKeyHash).
 
 ' Schema note: USES MarketplaceDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
-' at this base). Shape mirrors the source datum: Seller Address,
-' Price Int, Policy ByteArray, TokenName ByteArray.
+' at this base). It does NOT mirror the source datum: the mined schema
+' is Constr 0 [owner PaymentKeyHash, fee_percentage_basis_point Int,
+' seller PaymentKeyHash, price Int, policy ByteArray, tokenName
+' ByteArray], while the source datum is Constr 0 [seller Address,
+' price, policy, tokenName] (marketplace.ak:9-16). A source-shaped
+' 4-field datum is rejected at the DIM decode, and a 6-field datum is
+' rejected by the source's own 4-field decode.
 
-' Net acceptance relation: strictly stronger than the source. The
-' artifact accepts nothing; the source accepts correctly-constructed
-' Buys (:32-52) and seller-signed Closes (:53-56). The typed DIM
-' mirrors the source's own typed decode (expect Some(datum), :30), so
-' datum presence is not a tightening. CASE ELSE is unreachable in the
-' source, whose two-variant match is total; kept for explicit totality.
+' Net acceptance relation: PARTIAL, disclosed in both directions
+' (lane 99 r27). Buy: the artifact rejects every Buy (REJECT arm);
+' the source accepts correctly-constructed Buys (:32-52) — disclosed
+' strengthening (value legs inexpressible). Close over the relocated
+' 6-field datum: the artifact accepts exactly the seller-signed
+' closes; the source rejects them all (its 4-field datum decode
+' fails) — disclosed weakening on the relocated shape. Close over a
+' source-shaped 4-field datum: the artifact rejects at the DIM
+' decode; the source accepts the seller-signed ones — disclosed
+' strengthening on the source shape. The typed DIM mirrors the
+' source's own typed decode (expect Some(datum), :30). CASE ELSE is
+' unreachable in the source, whose two-variant match is total; kept
+' for explicit totality.
 
 CONTRACT FamilyMeshMarketplace
 TARGET PlutusV3
@@ -87,7 +106,11 @@ VALIDATOR Marketplace
             ' RECORDED GAP FIX (lane 99 r24): seller-signed close
             ' (marketplace.ak:53-56); the mined datum narrows seller
             ' to PaymentKeyHash, carried here. Buy stays REJECT
-            ' (value legs inexpressible, disclosed gap).
+            ' (value legs inexpressible, disclosed gap). Lane 99 r27:
+            ' bidirectional PARTIAL relation disclosed in the header
+            ' and LIMITATIONS (relocated 6-field datum accepted here
+            ' but rejected by the source; source-shaped 4-field datum
+            ' rejected here but accepted by the source).
             REQUIRE Listing.Seller IN Ctx.Signers
             ACCEPT
         CASE ELSE
