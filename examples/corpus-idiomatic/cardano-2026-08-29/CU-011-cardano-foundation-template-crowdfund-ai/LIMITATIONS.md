@@ -78,3 +78,16 @@ Lane uncertainties for the reviewer: 1) goal and wallets are declared in the Cro
 
 Lane uncertainties for the reviewer: 1) const deadline: Integer = 0 generalizes the evidenced typed-scalar-const form (PAS-08/PAS-14 precedents are PaymentKeyHash only) to an Integer; no Integer const exists in the accepted set — senior review should confirm or overrule. 2) Placeholder 0 makes the Reclaim deadline guard vacuous until instantiation; the source has no literal to use. 3) PAS-21(3)'s default is datum relocation; I rejected it on CU-039's policy-change reasoning (donors author the continuing output's datum in Donate, so campaign params would become donor-settable against the source's script-hash-time pinning at crowdfund.ak:15). A reviewer preferring the default would restructure. 4) Parse not run (lane law): shell 2 is a route-register form expected to parse per the style-guide parse-gate note; the controller owns the gate.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), StartsAfter(0), SignedBy(beneficiary); 3-arm constr dispatch. Verdict battery pairs-3.json CU-011 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The WITHDRAW
+  goal-met leg (assets.lovelace_of(spent_utxo.output.value) >= goal,
+  crowdfund.ak:48) is guard-free: a signed, after-deadline spend is admitted
+  regardless of pot size, so the pre-gap form ACCEPTED a source-shaped
+  below-goal drain the source REJECTS (value-proven by r31 battery
+  CU-011.prefail: artifact ACCEPTS, source REJECTS, default and -O1, pinned
+  pluc). The guard cannot be restored on the locked surface (no value
+  traversal), so the artifact now refuses: the honest guard
+  PotMeetsGoal[tx;datum] spells the source check with an inexpressible
+  operand and `karda check` / `karda compile` refuse with the located
+  KARD-E2905 diagnostic (no artifact ships). Battery CU-011.json re-verifies
+  the refusal (CLAIM-VERIFIED).

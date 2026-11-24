@@ -10,6 +10,19 @@
 / date: 2026-09-24
 / lane: w2-cu-011-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the WITHDRAW path below is
+/ guard-free on the source's pot>=goal leg (assets.lovelace_of of the spent
+/ output >= goal, crowdfund.ak WITHDRAW leg crowdfund.ak:48; the locked
+/ surface has no value traversal), so the pre-gap form ACCEPTED source-shaped
+/ drains the source REJECTS (value-proven: r31 battery CU-011.prefail,
+/ CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored on the
+/ locked surface, so the unit refuses instead of shipping: the honest guard
+/ below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written. Battery
+/ refs: r31 battery CU-011.prefail (gap proof vs the pre-gap form) and
+/ CU-011.json (refusal, CLAIM-VERIFIED).
 
 / All-or-nothing crowdfund (Cardano Foundation Aiken template, validator
 / crowdfund/spend, crowdfund.ak:27-128), translated onto the locked
@@ -106,6 +119,11 @@ crowdfundLogic:{[tx;datum]
   / exposes the spent output's value (recorded gap).
   / WITHDRAW conjunct 3: key_signed -- the beneficiary signs.
   require["unauthorized";(datum`beneficiary) in tx`signatories];
+  / WITHDRAW conjunct 2b -- goal-met leg (recorded gap: no value traversal):
+  / the honest guard spells the source check (crowdfund.ak:48), but the
+  / operand is inexpressible, so the unit refuses with located KARD-E2905.
+  require["pot meets goal (recorded gap: no value traversal)";
+    PotMeetsGoal[tx;datum]];
   1b
  };
 
