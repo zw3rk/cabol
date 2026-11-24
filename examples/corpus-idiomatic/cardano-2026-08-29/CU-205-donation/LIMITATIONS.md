@@ -118,3 +118,5 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The exact merchant/donor/refund payment legs (donation.hl:64-65,73) are fail-open, value-proven by r31 battery CU-205-donation.prefail (artifact ACCEPTS a source-shaped spend the source REJECTS; default and -O1, pinned pluc). The guard cannot be restored on the locked surface (the exact-payment legs (donation.hl:64-65,73) need output and value traversal), so the artifact now refuses: the honest guard ExactSplitPaymentsMade[tx;datum] spells the source check with an inexpressible operand and `karda check` / `karda compile` refuse with the located KARD-E2905 diagnostic (line 111), no artifact ships. Battery CU-205-donation.json re-verifies the refusal (CLAIM-VERIFIED).

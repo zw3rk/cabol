@@ -11,6 +11,15 @@
 / lane: w2-cu-136-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the redeemer-blind Refund guards below admit spends the source refuses under its Collect arm: a contributor-signed spend starting at or after the collection deadline is artifact-ACCEPTED while the source REJECTS that (transaction, redeemer) pair under Collect (no owner signature, range outside [deadline, collectionDeadline), Crowdfunding.hs:158-160) (value-proven: r31 battery CU-136.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ The guard cannot be restored on the locked surface (the Collect arm (owner signature plus half-open window containment, Crowdfunding.hs:158-160) needs the redeemer dispatch and the upper-bound validity view), so the unit refuses instead of shipping: the honest guard below spells the source
+/ check with an inexpressible operand, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-136-plutus-apps-use-case-crowdfunding.prefail (gap proof vs the pre-gap form) and CU-136-plutus-apps-use-case-crowdfunding.json
+/ (refusal, CLAIM-VERIFIED).
+
+
 / plutus-apps use-case crowdfunding (the fully parallel version that
 / collects all contributions in a single transaction, module header
 / :1-4), spending side, translated onto the locked Karda surface.
@@ -164,6 +173,8 @@ crowdfundLogic:{[tx;datum]
   / Refund conjunct 2 (:152): the contributor named by the datum
   / signed the transaction.
   require["refund not signed by contributor";(datum`contributor) in tx`signatories];
+  require["collect arm fully authorized incl upper fence (recorded gap: redeemer-blind, no upper-bound view)";
+    CollectArmOwnerAndWindowAuthorize[tx;datum]];
   1b
  };
 

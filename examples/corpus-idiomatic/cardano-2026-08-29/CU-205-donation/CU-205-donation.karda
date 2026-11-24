@@ -11,6 +11,15 @@
 / lane: w2-cu-205-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the single admin-signature guard below admits admin-signed spends the source rejects under BOTH arms: an admin-signed spend paying neither the merchant/donor split nor the refund is artifact-ACCEPTED while the source Spend REJECTS it (no exact merchant/donor payments, donation.hl:64-65) and Refund REJECTS it (no exact refund payment, donation.hl:73) (value-proven: r31 battery CU-205.prefail, CLAIM-NOT-VERIFIED, default and -O1).
+/ The guard cannot be restored on the locked surface (the exact-payment legs (donation.hl:64-65,73) need output and value traversal), so the unit refuses instead of shipping: the honest guard below spells the source
+/ check with an inexpressible operand, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r31 battery CU-205-donation.prefail (gap proof vs the pre-gap form) and CU-205-donation.json
+/ (refusal, CLAIM-VERIFIED).
+
+
 / Donation split (helios examples; the source module is named "vesting",
 / donation.hl:1, though the contract is a merchant donation split),
 / translated onto the locked Karda surface. The spending datum carries
@@ -98,6 +107,8 @@ donationLogic:{[tx;datum]
   / signs. The payment legs ("DN2: ", "DN3: ", "DN5: ") have no
   / locked-surface form (recorded gaps); no surrogate stands in.
   require["DN1: ";(datum`admin) in tx`signatories];
+  require["exact merchant/donor/refund split payments made (recorded gap: no output/value traversal)";
+    ExactSplitPaymentsMade[tx;datum]];
   1b
  };
 
