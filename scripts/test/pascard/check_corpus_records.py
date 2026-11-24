@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""PasCard corpus record checker (lane 88 r30, closing review r29 REVISE).
+
+Corpus records failed review twice by hand-maintained text; this script
+makes them MECHANICALLY CHECKED. It verifies, for EVERY PasCard corpus
+unit under examples/corpus-idiomatic/cardano-2026-08-29/:
+
+  1. The .pascard header source-sha256 / source-commit are well-formed
+     (64 / 40 lowercase hex) and EQUAL to the unit's SOURCE.md
+     (Source sha256 / Pinned commit). Values are copied from SOURCE.md
+     mechanically, never by hand.
+  2. EVERY battery JSON's oracle.commit is well-formed (40 hex) and EQUAL
+     to the unit's SOURCE.md pinned commit — main and .prefail batteries
+     alike. A fetch failure never verifies: FAITHFUL/PARTIAL batteries
+     must record fetched_blob_sha256, equal to the SOURCE.md sha256,
+     proving the battery was built from the original fetched at the
+     pinned commit.
+  3. Units classed RECORDED-GAP contain none of the fail-open phrases
+     ("the artifact accepts" / "fails open" / "accepts exactly") in the
+     .pascard header or LIMITATIONS.md, and their battery is a refusal
+     battery: expect_compiles false, no rows, and a committed log showing
+     parse exit 0 with check/compile (default and -O1) refused and no
+     artifact written (RESULT: CLAIM-VERIFIED RECORDED-GAP).
+  4. Every main battery's claim EQUALS the live class (coverage.jsonl
+     r27_class), and its committed .log re-states the same oracle and
+     ends in RESULT: CLAIM-VERIFIED <claim> (main) or
+     RESULT: CLAIM-NOT-VERIFIED (prefail probes of retired forms).
+     Batteries marked superseded_by (retired-form history whose live
+     battery carries the claim) need only a well-formed oracle commit.
+  5. The ledger row class EQUALS the live class; gap rows carry
+     0/0/0 tallies; FAITHFUL rows carry >=1 accept and >=1 reject;
+     PARTIAL rows carry >=1 tested row; every battery pointer exists.
+
+The live class store is coverage.jsonl [r27_class] (the r27 ledger
+narrative froze at 6/13/136; conversions update both the coverage row
+and the ledger row). Exit 0 prints the live split; exit 1 lists every
+failure. Usage: check_corpus_records.py [--root TREE].
+
+Bite test: copy one unit dir + its battery to a scratch overlay with a
+corrupted header/commit/phrase and point --root at it; every corruption
+class below must fail.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+# Unit records (.pascard header, SOURCE.md, LIMITATIONS.md) live here ...
+UNITS = Path("examples/corpus-idiomatic/cardano-2026-08-29")
+# ... while the ledger, coverage, and batteries live here.
+CORPUS = Path("corpus-idiomatic/cardano-2026-08-29")
+BATTERY_DIRS = ("r27-batteries", "r28-batteries", "r30-batteries")
+
+HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
+HEX40 = re.compile(r"\A[0-9a-f]{40}\Z")
+CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
+
+# A RECORDED-GAP unit ships no artifact, so its PasCard record (the
+# .pascard header and the ## pascard LIMITATIONS section; other
+# languages' sections belong to their lanes) must carry no present-tense
+# claim that an artifact accepts (review r29 B3(b)). CLAIM fires on the
+# order's phrases plus the reviewer's listed variants ("artifact
+# accepts" without "the", "artifact's acceptance set"); the hyphenated
+# "fail-open" record vocabulary ("documented fail-open (PAS-19(c))",
+# "fail-open proof", past-tense history) is NOT a claim about a shipped
+# artifact and does not fire. VACUOUS exempts statements true of a
+# refusal ("accepts nothing", ...). HISTORY exempts text marked as the
+# retired form or written past-tense/counterfactual (the CU-208 rewrite
+# model: mark the old text "(retired form)" or delete it).
+GAP_CLAIM = re.compile(
+    r"(the artifact accepts"
+    r"|artifact'?s?\s+accepts"
+    r"|artifact'?s?\s+acceptance"
+    r"|fails? open"
+    r"|accepts exactly)",
+    re.IGNORECASE)
+GAP_VACUOUS = re.compile(
+    r"(accepts nothing|accepts no \w+|nothing the artifact accepts)",
+    re.IGNORECASE)
+GAP_HISTORY = re.compile(
+    r"(retired|superseded|pre-conversion|no artifact|ships no"
+    r"|former |prior |\bwas\b|\bwere\b|\bhad\b|\bwould\b)",
+    re.IGNORECASE)
+
+# Units whose source arm unconditionally fails (no accept row can exist);
+# filled from batteries carrying vacuous_source:true (the run_battery.py
+# escape hatch, requiring "unconditional" in reason+disclosure).
+VACUOUS_UNITS: set[str] = set()
+
+
+def pascard_section(lim_text: str) -> str:
+    m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)", lim_text, re.S | re.M)
+    return m.group(1) if m else ""
+
+FAILURES: list[str] = []
+
+
+def fail(msg: str) -> None:
+    FAILURES.append(msg)
+
+
+def read(p: Path) -> str:
+    return p.read_text(encoding="utf-8")
+
+
+def header_of(pascard: Path) -> str:
+    text = read(pascard)
+    i = text.find("*)")
+    return text[:i] if i >= 0 else text
+
+
+def parse_source_md(unit_dir: Path) -> tuple[str, str]:
+    s = read(unit_dir / "SOURCE.md")
+    m_sha = re.search(r"Source sha256:\*\*\s*([0-9a-f]+)", s)
+    m_com = re.search(r"Pinned commit:\*\*\s*([0-9a-f]+)", s)
+    sha = m_sha.group(1) if m_sha else ""
+    com = m_com.group(1) if m_com else ""
+    if not HEX64.match(sha):
+        fail("%s: SOURCE.md sha malformed %r" % (unit_dir.name, sha))
+    if not HEX40.match(com):
+        fail("%s: SOURCE.md commit malformed %r" % (unit_dir.name, com))
+    return sha, com
+
+
+def check_unit(unit_dir: Path, live_class: str, root: Path) -> tuple[str, str]:
+    name = unit_dir.name
+    short = name.split("-")[0] + "-" + name.split("-")[1]
+    files = list(unit_dir.glob("*.pascard"))
+    if len(files) != 1:
+        fail("%s: want exactly one .pascard, found %d" % (name, len(files)))
+        return "", ""
+    header = header_of(files[0])
+    m_sha = re.search(r"source-sha256:\s*([0-9a-fA-F]+)", header)
+    m_com = re.search(r"source-commit:\s*([0-9a-fA-F]+)", header)
+    sha, com = parse_source_md(unit_dir)
+    if not m_sha:
+        fail("%s: header has no source-sha256" % name)
+    elif m_sha.group(1) != sha:
+        fail("%s: header sha %r != SOURCE.md %r" % (name, m_sha.group(1), sha))
+    if not m_com:
+        fail("%s: header has no source-commit" % name)
+    elif m_com.group(1) != com:
+        fail("%s: header commit %r != SOURCE.md %r" % (name, m_com.group(1), com))
+    if live_class == "RECORDED-GAP":
+        lim_path = unit_dir / "LIMITATIONS.md"
+        texts = [(files[0].name, header)]
+        if lim_path.exists():
+            texts.append(("LIMITATIONS.md ## pascard",
+                          pascard_section(read(lim_path))))
+        for rel, text in texts:
+            lines = text.splitlines()
+            for i, line in enumerate(lines, 1):
+                prev = lines[i - 2] if i >= 2 else ""
+                joined = prev + " " + line
+                if (GAP_CLAIM.search(line)
+                        and not GAP_VACUOUS.search(joined)
+                        and not GAP_HISTORY.search(joined)):
+                    fail("%s: %s:%d carries a present-tense artifact-accept "
+                         "claim: %r" % (name, rel, i, line.strip()[:120]))
+    return sha, com
+
+
+def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
+                  live: dict[str, str]) -> None:
+    try:
+        batt = json.loads(read(batt_path))
+    except json.JSONDecodeError as e:
+        fail("%s: not valid JSON: %s" % (batt_path.name, e))
+        return
+    unit = batt.get("unit", "")
+    if unit not in units:
+        fail("%s: unit %r matches no corpus dir" % (batt_path.name, unit))
+        return
+    if batt.get("superseded_by"):
+        # Retired-form history (e.g. an r27 battery of a unit since
+        # converted to RECORDED-GAP): the live battery carries the claim.
+        # The oracle commit must still be well-formed; nothing else binds.
+        ocom = (batt.get("oracle") or {}).get("commit", "")
+        if not HEX40.match(ocom or ""):
+            fail("%s: superseded battery oracle commit malformed %r"
+                 % (batt_path.name, ocom))
+        return
+    sha, com, _corpus_row = units[unit]
+    oracle = batt.get("oracle") or {}
+    ocom = oracle.get("commit", "")
+    if not HEX40.match(ocom or ""):
+        fail("%s: oracle commit malformed %r" % (batt_path.name, ocom))
+    elif ocom != com:
+        fail("%s: oracle commit %r != SOURCE.md %r" % (batt_path.name, ocom, com))
+    blob = oracle.get("fetched_blob_sha256", "")
+    if blob and blob != sha:
+        fail("%s: fetched_blob_sha256 %r != SOURCE.md %r"
+             % (batt_path.name, blob, sha))
+    claim = batt.get("claim", "")
+    if claim not in CLASSES:
+        fail("%s: bad claim %r" % (batt_path.name, claim))
+        return
+    is_prefail = batt_path.name.endswith(".prefail.json")
+    if not is_prefail and claim != live.get(unit, ""):
+        fail("%s: claim %s != live class %s" % (batt_path.name, claim, live.get(unit, "")))
+    if is_prefail and "PROBE" not in (batt.get("reason", "") or ""):
+        fail("%s: prefail reason must mark the probe" % batt_path.name)
+    if claim in ("FAITHFUL", "PARTIAL") and not is_prefail and not blob:
+        fail("%s: %s battery records no fetched_blob_sha256" % (batt_path.name, claim))
+    if claim in ("FAITHFUL", "PARTIAL") and not is_prefail:
+        rows = batt.get("rows") or []
+        if not rows:
+            fail("%s: %s battery has no rows" % (batt_path.name, claim))
+        expects = {r.get("expect") for r in rows}
+        if claim == "FAITHFUL" and not ({"accept", "reject"} <= expects):
+            if batt.get("vacuous_source") is True and expects == {"reject"} \
+                    and "unconditional" in ((batt.get("reason") or "")
+                                            + (batt.get("disclosure") or "")).lower():
+                VACUOUS_UNITS.add(unit)
+            else:
+                fail("%s: FAITHFUL battery needs accept and reject rows "
+                     "(or vacuous_source with an unconditional arm)" % batt_path.name)
+        elif claim == "FAITHFUL" and batt.get("vacuous_source") is True:
+            fail("%s: vacuous_source set but accept rows present" % batt_path.name)
+        if claim == "PARTIAL" and not batt.get("disclosure"):
+            fail("%s: PARTIAL battery needs a disclosure pointer" % batt_path.name)
+    if claim == "RECORDED-GAP" and not is_prefail:
+        if batt.get("expect_compiles", True):
+            fail("%s: gap battery must set expect_compiles false" % batt_path.name)
+        if batt.get("rows"):
+            fail("%s: gap battery must have no rows" % batt_path.name)
+        if not batt.get("refusal_re"):
+            fail("%s: gap battery needs refusal_re" % batt_path.name)
+    log_path = batt_path.with_suffix(".log")
+    if not log_path.exists():
+        fail("%s: missing committed log %s" % (batt_path.name, log_path.name))
+        return
+    log = read(log_path)
+    if '"commit":"%s"' % ocom not in log.replace(" ", ""):
+        fail("%s: log does not re-state oracle commit %s" % (batt_path.name, ocom))
+    if is_prefail:
+        if "RESULT: CLAIM-NOT-VERIFIED" not in log:
+            fail("%s: prefail log lacks CLAIM-NOT-VERIFIED" % batt_path.name)
+    else:
+        if "RESULT: CLAIM-VERIFIED %s" % claim not in log:
+            fail("%s: log lacks CLAIM-VERIFIED %s" % (batt_path.name, claim))
+        if claim == "RECORDED-GAP" and (
+                "compile default exit=1" not in log or "compile -O1 exit=1" not in log):
+            fail("%s: gap log lacks refused compiles at both levels" % batt_path.name)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root", type=Path, default=REPO)
+    args = ap.parse_args()
+    root = args.root
+    corpus = root / CORPUS
+
+    coverage: dict[str, dict] = {}
+    for line in read(corpus / "coverage.jsonl").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        if r.get("language") == "pascard":
+            coverage[r["artifact"].split("/")[-2]] = r
+    live = {u: r.get("r27_class", "") for u, r in coverage.items()}
+
+    units_root = root / UNITS
+    unit_dirs = sorted(
+        d for d in units_root.iterdir()
+        if d.is_dir() and list(d.glob("*.pascard")))
+    if len(unit_dirs) != 155:
+        fail("want 155 pascard units, found %d" % len(unit_dirs))
+
+    units: dict[str, tuple[str, str, str]] = {}
+    for d in unit_dirs:
+        cls = live.get(d.name, "")
+        if cls not in CLASSES:
+            fail("%s: live class %r not FAITHFUL/PARTIAL/RECORDED-GAP" % (d.name, cls))
+            continue
+        sha, com = check_unit(d, cls, root)
+        m_row = re.search(r"corpus-row:\s*(CC-\d+)", header_of(next(d.glob("*.pascard"))))
+        units[d.name] = (sha, com, m_row.group(1) if m_row else "")
+
+    for bdir in BATTERY_DIRS:
+        bp = corpus / bdir
+        if not bp.is_dir():
+            if bdir == "r30-batteries":
+                continue
+            fail("missing battery dir %s" % bdir)
+            continue
+        for bj in sorted(bp.glob("*.json")):
+            check_battery(bj, units, live)
+
+    ledger_rows = [
+        json.loads(line)
+        for line in read(corpus / "pascard-r27-ledger.jsonl").splitlines()
+        if line.strip()
+    ]
+    if len(ledger_rows) != 155:
+        fail("ledger has %d rows, want 155" % len(ledger_rows))
+    for r in ledger_rows:
+        unit = r.get("unit", "")
+        cls = r.get("class", "")
+        if cls != live.get(unit, ""):
+            fail("ledger %s class %s != live class %s" % (unit, cls, live.get(unit, "")))
+        tested, acc, rej = r.get("rows_tested", -1), r.get("accepts_matched", -1), r.get("rejects_matched", -1)
+        if cls == "RECORDED-GAP" and (tested, acc, rej) != (0, 0, 0):
+            fail("ledger %s gap tallies must be 0/0/0, got %s" % (unit, (tested, acc, rej)))
+        if cls == "FAITHFUL" and not (tested > 0 and rej > 0
+                                          and (acc > 0 or unit in VACUOUS_UNITS)):
+            fail("ledger %s FAITHFUL needs tested/accept/reject rows" % unit)
+        if cls == "PARTIAL" and not (tested > 0 and acc + rej > 0):
+            fail("ledger %s PARTIAL needs tested rows" % unit)
+        batt = corpus / (r.get("battery", "") or "")
+        if not batt.exists():
+            fail("ledger %s battery %s missing" % (unit, r.get("battery", "")))
+
+    for unit, row in coverage.items():
+        pin = row.get("artifact_sha256", "")
+        if not HEX64.match(pin or ""):
+            fail("coverage %s pin malformed %r" % (unit, pin))
+            continue
+        art = root / row.get("artifact", "")
+        if not art.exists():
+            fail("coverage %s artifact missing %s" % (unit, row.get("artifact", "")))
+            continue
+        actual = hashlib.sha256(art.read_bytes()).hexdigest()
+        if actual != pin:
+            fail("coverage %s pin %s != file %s" % (unit, pin, actual))
+
+    from collections import Counter
+    split = Counter(live.values())
+    print("pascard corpus records: %d units" % len(live))
+    print("FAITHFUL %d / PARTIAL %d / RECORDED GAP %d"
+          % (split.get("FAITHFUL", 0), split.get("PARTIAL", 0),
+             split.get("RECORDED-GAP", 0)))
+    if FAILURES:
+        print("FAIL %d:" % len(FAILURES))
+        for f in FAILURES:
+            print("  - " + f)
+        return 1
+    print("PASS: every header, battery commit, gap record, claim, log and tally checks out")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

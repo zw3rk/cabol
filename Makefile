@@ -329,6 +329,7 @@ test-family-contract-coverage-audit: ## Audit the compact C32 family census
 
 test-family-contract-coverage-self-test: ## Run C32 semantic and structural self-tests
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --self-test
+	@$(MAKE) --no-print-directory test-pascard-corpus-records
 	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
 	@timeout 120 python3 scripts/test/family/test_qualification_join.py
 	@timeout 120 python3 scripts/test/family/test_qualification_preview.py
@@ -639,6 +640,10 @@ check-pascard: pascard ## pascard check decided current-surface examples and fam
 # test/pascard/test_parse_route_ownership.ml.
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
+
+.PHONY: test-pascard-corpus-records
+test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)
+	@timeout 300 python3 scripts/test/pascard/check_corpus_records.py
 
 .PHONY: test-pascard-purpose-evidence
 test-pascard-purpose-evidence: ## Plutus V3 purpose accept/reject evidence via pinned pluc (ADDENDUM 12(4))
