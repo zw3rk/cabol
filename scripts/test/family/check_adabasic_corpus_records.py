@@ -722,6 +722,17 @@ def check_gap(root, row, u, udir):
                     if (int(m.group(2)), int(m.group(3))) != want:
                         fail(u, "gap-loc", "%s cites %s:%s, ledger has %s:%s"
                              % (name, m.group(1), m.group(2), u, "%d:%d" % want))
+    # --- rule E5b (r31 B6): prose-form location claims ("line L column C")
+    # in the unit's own record must equal the ledger diagnostic location.
+    # (Zero such claims in the honest tree; any prose loc is an assertion.)
+    if want is not None:
+        for name, txt in adabasic_texts(root, u, row).items():
+            for m in re.finditer(r"[Ll]ine (\d+)[, ]+column (\d+)", txt):
+                if (int(m.group(1)), int(m.group(2))) != want:
+                    fail(u, "gap-loc-prose",
+                         "%s claims line %s column %s, ledger has %s:%d:%d"
+                         % (name, m.group(1), m.group(2), u,
+                            want[0], want[1]))
     for f in os.listdir(udir):
         if f.endswith(".uplc") or f.endswith(".flat"):
             fail(u, "gap-artifact", "RECORDED-GAP unit ships artifact %s" % f)
