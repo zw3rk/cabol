@@ -19,6 +19,9 @@ open OUnit2
 module LL = Cabol_cardalog.Locked_lower
 module Compile = Cabol_backend.Compile
 module Arts = Cabol_backend.Backend_artifacts
+module U = Cabol_uplc.Uplc_ast
+module F = Cabol_kernel.Sc_fixture
+module Pluc = Cabol_backend.Pluc_process
 
 let txid64 = String.concat "" (List.init 32 (fun _ -> "11"))
 let txid64_other = String.concat "" (List.init 32 (fun _ -> "22"))
@@ -579,6 +582,145 @@ let test_txid_fact_join_o1 _ =
   | `Accepted uplc -> assert_bytes ~label:"txid fact o1" uplc
   | `Refused code -> assert_failure ("txid fact o1: refused " ^ code)
 
+(** {1 Pluc value battery (decodes to 32 bytes on every route)} *)
+
+(* 32 bytes of 0x11: the spent input under test ("1111..." 64-hex). *)
+let txid11 = String.make 32 (Char.chr 0x11)
+let txid22 = String.make 32 (Char.chr 0x22)
+
+let spending_fixture =
+  F.Spending
+    {
+      tx_id = "tx";
+      out_index = 0;
+      redeemer_int = 0;
+      deadline_posix_ms = 0;
+      lovelace_have = 0;
+      lovelace_need = 0;
+      datum_beneficiary = "cust";
+    }
+
+let ctx_with_inputs refs = F.to_script_context_data ~input_refs:refs spending_fixture
+let accept_ctx = ctx_with_inputs [ (txid11, 0); (txid22, 5) ]
+let wrong_ctx = ctx_with_inputs [ (txid22, 0) ]
+
+let pluc_run ~label program data =
+  assert_bool (label ^ ": pluc is required")
+    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
+  Pluc.with_temp_files ~prefix:"clog_width_" (fun input _output ->
+      match Pluc.try_write_text input program with
+      | Error message -> Error message
+      | Ok () -> (
+          match
+            Pluc.run_contained ~program:"pluc"
+              ~argv:[| "pluc"; "--arg"; Pluc.data_constant data; input |]
+              ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+              ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+              ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+              ~output_bytes:Pluc.max_output_bytes
+          with
+          | Error failure -> Error (Pluc.contained_failure_message failure)
+          | Ok result -> Ok result))
+
+let pluc_blob result = Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+
+let assert_pluc_accept ~label source data =
+  match outcome_of ~label source with
+  | `Refused code -> assert_failure (label ^ ": refused " ^ code)
+  | `Accepted uplc -> (
+      match pluc_run ~label uplc data with
+      | Error failure -> assert_failure (label ^ ": " ^ failure)
+      | Ok result ->
+          let output = pluc_blob result in
+          assert_bool
+            (Printf.sprintf "%s: expected unit accept, output %s" label
+               (String.escaped output))
+            (result.Pluc.status = Pluc.Exited 0 && contains output "(con unit ())"))
+
+let assert_pluc_reject ~label source data =
+  match outcome_of ~label source with
+  | `Refused code -> assert_failure (label ^ ": refused " ^ code)
+  | `Accepted uplc -> (
+      match pluc_run ~label uplc data with
+      | Error failure -> assert_failure (label ^ ": " ^ failure)
+      | Ok result ->
+          let output = pluc_blob result in
+          assert_bool
+            (Printf.sprintf "%s: expected the script error term, output %s" label
+               (String.escaped output))
+            (result.Pluc.status <> Pluc.Exited 0
+            && contains output "Encountered error term"
+            && not (contains output "Type mismatch:")))
+
+let pluc_direct_source =
+  module_header "width_pluc"
+  ^ entry_tx
+  ^ Printf.sprintf {|    authority_spent("%s", 0).
+|} txid64
+
+let pluc_fact_source =
+  module_header "width_pluc_fact"
+  ^ Printf.sprintf {|helper_fact("%s").
+|} txid64
+  ^ entry_tx
+  ^ {|    helper_fact(X),
+    authority_spent(X, 0).
+|}
+
+let pluc_eq_source =
+  module_header "width_pluc_eq"
+  ^ entry_tx
+  ^ Printf.sprintf {|    X = "%s",
+    authority_spent(X, 0).
+|} txid64
+
+let pluc_chain_source =
+  module_header "width_pluc_chain"
+  ^ Printf.sprintf {|mid("%s").
+|} txid64
+  ^ {|hop(X) :- mid(X).
+go2(X) :- hop(X).
+|}
+  ^ entry_tx
+  ^ {|    go2(X),
+    authority_spent(X, 0).
+|}
+
+let pluc_aggregate_source =
+  module_header "width_pluc_agg"
+  ^ entry_tx
+  ^ Printf.sprintf {|    X = "%s",
+    count(authority_spent(X, 0), N),
+    N = 1.
+|} txid64
+
+let pluc_negation_source =
+  module_header "width_pluc_not"
+  ^ entry_tx
+  ^ Printf.sprintf {|    X = "%s",
+    not(authority_spent(X, 0)).
+|} txid64_other
+
+let pluc_decoy_source =
+  module_header "width_pluc_decoy"
+  ^ entry_tx
+  ^ Printf.sprintf {|    authority_spent("%s", 0).
+|} txid64_other
+
+let test_pluc_direct_accept _ = assert_pluc_accept ~label:"pluc direct" pluc_direct_source accept_ctx
+let test_pluc_direct_reject _ = assert_pluc_reject ~label:"pluc direct wrong" pluc_direct_source wrong_ctx
+let test_pluc_fact_accept _ = assert_pluc_accept ~label:"pluc fact" pluc_fact_source accept_ctx
+let test_pluc_fact_reject _ = assert_pluc_reject ~label:"pluc fact wrong" pluc_fact_source wrong_ctx
+let test_pluc_eq_accept _ = assert_pluc_accept ~label:"pluc eq" pluc_eq_source accept_ctx
+let test_pluc_eq_reject _ = assert_pluc_reject ~label:"pluc eq wrong" pluc_eq_source wrong_ctx
+let test_pluc_chain_accept _ = assert_pluc_accept ~label:"pluc chain" pluc_chain_source accept_ctx
+let test_pluc_chain_reject _ = assert_pluc_reject ~label:"pluc chain wrong" pluc_chain_source wrong_ctx
+let test_pluc_aggregate_accept _ = assert_pluc_accept ~label:"pluc aggregate" pluc_aggregate_source accept_ctx
+let test_pluc_aggregate_reject _ = assert_pluc_reject ~label:"pluc aggregate wrong" pluc_aggregate_source wrong_ctx
+let test_pluc_negation_accept _ = assert_pluc_accept ~label:"pluc negation" pluc_negation_source accept_ctx
+let test_pluc_negation_reject _ = assert_pluc_reject ~label:"pluc negation present" pluc_negation_source wrong_ctx
+let test_pluc_decoy_reject _ = assert_pluc_reject ~label:"pluc decoy" pluc_decoy_source accept_ctx
+
 let suite =
   "locked-width-slots"
   >::: [
@@ -621,6 +763,19 @@ let suite =
          "pkh keeps E3011" >:: test_pkh_keeps_e3011;
          "txid direct decodes o1" >:: test_txid_direct_o1;
          "txid fact join decodes o1" >:: test_txid_fact_join_o1;
+         "pluc direct accept" >:: test_pluc_direct_accept;
+         "pluc direct wrong rejects" >:: test_pluc_direct_reject;
+         "pluc fact accept" >:: test_pluc_fact_accept;
+         "pluc fact wrong rejects" >:: test_pluc_fact_reject;
+         "pluc eq accept" >:: test_pluc_eq_accept;
+         "pluc eq wrong rejects" >:: test_pluc_eq_reject;
+         "pluc chain accept" >:: test_pluc_chain_accept;
+         "pluc chain wrong rejects" >:: test_pluc_chain_reject;
+         "pluc aggregate accept" >:: test_pluc_aggregate_accept;
+         "pluc aggregate wrong rejects" >:: test_pluc_aggregate_reject;
+         "pluc negation accept" >:: test_pluc_negation_accept;
+         "pluc negation present rejects" >:: test_pluc_negation_reject;
+         "pluc decoy rejects" >:: test_pluc_decoy_reject;
        ]
 
 let () = run_test_tt_main suite
