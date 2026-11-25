@@ -67,18 +67,55 @@ open OUnit2
 module U = Cabol_uplc.Uplc_ast
 module Fx = Cabol_kernel.Sc_fixture
 
-let workspace_root =
-  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
-  | Some r when r <> "" -> r
-  | _ -> Sys.getcwd ()
+(* Lane 88 r31: dune renders %{workspace_root} build-dir-relative
+   ("../..") and runs each test with cwd in its own build subdir, so a
+   relative root is unresolvable without knowing whose base dune meant.
+   Worse, the CLI resolves a relative --params path against the temp
+   source dir. Resolve the checkout root once, absolutely, by walking
+   up from the test executable to the directory carrying dune-project
+   and corpus-idiomatic. *)
+let workspace_root_abs =
+    let rec normalize acc = function
+      | [] -> List.rev acc
+      | "." :: rest -> normalize acc rest
+      | ".." :: rest -> (
+          match acc with _ :: tl -> normalize tl rest | [] -> normalize [] rest)
+      | seg :: rest -> normalize (seg :: acc) rest
+    in
+    let split path =
+      List.filter (fun s -> s <> "") (String.split_on_char '/' path)
+    in
+    let parts =
+      let exe = Sys.executable_name in
+      let abs =
+        if Filename.is_relative exe then Filename.concat (Sys.getcwd ()) exe
+        else exe
+      in
+      normalize [] (split abs)
+    in
+    let rec up path =
+      let has_marker name =
+        try
+          ignore (Unix.stat (Filename.concat path name));
+          true
+        with Unix.Unix_error _ -> false
+      in
+      if has_marker "dune-project" && has_marker "corpus-idiomatic" then Some path
+      else
+        let parent = Filename.dirname path in
+        if parent = path then None else up parent
+    in
+    let start =
+      "/" ^ String.concat "/" parts |> Filename.dirname |> Filename.dirname
+    in
+    match up start with
+    | Some root -> root
+    | None ->
+        failwith
+          "cannot locate workspace root (dune-project + corpus-idiomatic) \
+           above the test executable"
 
-let repo_path rel =
-  (* Lane 88 r31: dune renders %{workspace_root} relative to the build
-     dir ("../.."), which in-process reads resolve against the test
-     cwd — but the CLI resolves a relative --params path against the
-     temp source dir, so hand it an absolute path. *)
-  let p = Filename.concat workspace_root rel in
-  if Filename.is_relative p then Filename.concat (Sys.getcwd ()) p else p
+let repo_path rel = Filename.concat workspace_root_abs rel
 
 let cli_path =
   match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
@@ -116,14 +153,30 @@ let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 let compile_cli ~label ~opt ?params src =
   let src_path = Filename.temp_file "ep_intdatum_src" ".pascard" in
   let uplc_path = Filename.temp_file "ep_intdatum_uplc" ".uplc" in
+  let sidecar_path =
+    match params with
+    | None -> None
+    | Some rel ->
+        let p = Filename.temp_file "ep_intdatum_params" ".json" in
+        write_file p (read_file (repo_path rel));
+        Some p
+  in
   write_file src_path src;
   Fun.protect
-    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    ~finally:(fun () ->
+      List.iter
+        (fun p -> try Sys.remove p with Sys_error _ -> ())
+        (src_path
+         :: (match sidecar_path with None -> [] | Some p -> [ p ])))
     (fun () ->
+      (* Lane 88 r31: the CLI resolves a relative --params path
+         against the temp source dir (not the test cwd), so stage the
+         sidecar — read through the proven repo_path channel — next to
+         the temp source and hand over an absolute path. *)
       let params_flag =
-        match params with
+        match sidecar_path with
         | None -> ""
-        | Some rel -> " --params " ^ Filename.quote (repo_path rel)
+        | Some p -> " --params " ^ Filename.quote p
       in
       let cmd =
         Printf.sprintf "%s compile %s %s%s -o %s 2>&1" (Filename.quote cli_path)
