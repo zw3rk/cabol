@@ -643,7 +643,7 @@ test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depen
 
 .PHONY: test-pascard-corpus-records
 test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)
-	@timeout 300 python3 scripts/test/pascard/check_corpus_records.py
+	@timeout 900 python3 scripts/test/pascard/check_corpus_records.py
 
 .PHONY: test-pascard-gap-refusal
 test-pascard-gap-refusal: pascard ## Every RECORDED-GAP unit must refuse `pascard compile` (r31 N1)

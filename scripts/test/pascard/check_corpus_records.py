@@ -629,6 +629,101 @@ def check_params_binding(batt_path: Path, batt: dict, log: str, root: Path) -> N
         fail("%s: battery params %s has no sha-pinned log line" % (name, want))
 
 
+def _pluc_verdict(pluc: str, uplc: Path, arg: str) -> str | None:
+    """Evaluate one row arg with the pinned pluc: accept iff pluc exits
+    0 evaluating to unit, else reject. None when pluc itself cannot
+    run (fails the row: the record is not reproducible)."""
+    import subprocess
+    try:
+        p = subprocess.run(["timeout", "60", pluc, "--timeout", "25",
+                            str(uplc), "--arg", arg],
+                           capture_output=True, text=True, timeout=90)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if p.returncode == 0 and "(con unit ())" in (p.stdout + p.stderr):
+        return "accept"
+    return "reject"
+
+
+def reverify_keepers(root: Path, keeper_batts: list[tuple[str, Path, dict]],
+                     focus: set[str]) -> None:
+    """Review r31 N1 c06/c07/c08/c30: re-run every live FAITHFUL/PARTIAL
+    battery row with the built CLI and the log-pinned pluc. The fresh
+    artifact verdicts must equal the recorded artifact_verdict at both
+    opt levels: rewritten row args (c06/c07), a swapped sidecar (c08 is
+    also bound by check_params_binding), or an edited program (c30, and
+    any deleted-signature corruption) all fail here. A compile failure
+    on a keeper program fails too."""
+    import subprocess
+    import tempfile
+    cli = _cap_cli()
+    try:
+        subprocess.run(["timeout", "10", cli, "--help"],
+                       capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        fail("re-run: pascard CLI %s not runnable" % cli)
+        return
+    with tempfile.TemporaryDirectory(prefix="l88-rerun-") as tmp:
+        arts: dict[tuple[str, str, str], Path | None] = {}
+        seq = [0]
+
+        def compiled(src: str, side: str | None, lvl: str) -> Path | None:
+            key = (src, side or "", lvl)
+            if key not in arts:
+                seq[0] += 1
+                out = Path(tmp) / ("a%03d.%s.uplc" % (seq[0], lvl))
+                cmd = [cli, "compile"] + (["-O", "1"] if lvl == "o1" else []) \
+                    + [src] + (["--params", side] if side else []) + ["-o", str(out)]
+                try:
+                    p = subprocess.run(["timeout", "300"] + cmd,
+                                       capture_output=True, text=True,
+                                       timeout=330, cwd=str(root))
+                except (OSError, subprocess.TimeoutExpired):
+                    p = None
+                arts[key] = out if p is not None and p.returncode == 0 \
+                    and out.exists() else None
+                if arts[key] is None:
+                    fail("re-run: compile %s %s %s failed (rc=%s)"
+                         % (src, side or "no-params", lvl,
+                            p.returncode if p is not None else "timeout"))
+            return arts[key]
+
+        for unit, batt_path, batt in keeper_batts:
+            if focus and unit not in focus:
+                continue
+            log = read(batt_path.with_suffix(".log"))
+            m = re.search(r"^pluc:\s*(\S+)", log, re.M)
+            if not m:
+                fail("re-run %s: log names no pluc binary" % batt_path.name)
+                continue
+            pluc = m.group(1)
+            if not Path(pluc).is_file():
+                fail("re-run %s: log-pinned pluc %s missing" % (batt_path.name, pluc))
+                continue
+            src = batt.get("artifact") or ""
+            if not (root / src).is_file():
+                fail("re-run %s: artifact %s missing" % (batt_path.name, src))
+                continue
+            for r in batt.get("rows", []):
+                if not r.get("arg"):
+                    fail("re-run %s: row %s carries no arg"
+                         % (batt_path.name, r.get("name", "?")))
+                    continue
+                side = r.get("params") or batt.get("params")
+                if side and not (root / side).is_file():
+                    fail("re-run %s: sidecar %s missing" % (batt_path.name, side))
+                    continue
+                fresh: dict[str, str | None] = {}
+                for lvl in ("default", "o1"):
+                    u = compiled(src, side, lvl)
+                    fresh[lvl] = _pluc_verdict(pluc, u, r["arg"]) if u else None
+                want = r.get("artifact_verdict")
+                if fresh["default"] != want or fresh["o1"] != want:
+                    fail("re-run %s: row %s fresh %s/%s != recorded %s"
+                         % (batt_path.name, r.get("name", "?"),
+                            fresh["default"], fresh["o1"], want))
+
+
 def check_cite_pins(root: Path) -> None:
     """Review r31 N1 c09/c10: every path:lines source cite in a unit
     header and in any battery row why is pinned in checker_cite_pins.txt.
@@ -695,6 +790,10 @@ def main() -> int:
     ap.add_argument("--self-test-capabilities", action="store_true",
                     help="verify the capability-tripwire probes refuse and "
                          "the claim classifier sorts known sentences")
+    ap.add_argument("--rerun-focus", default="",
+                    help="comma-separated unit shorts (CU-148,...) limiting "
+                         "the battery re-run (regression speed); default "
+                         "re-runs every live keeper battery")
     args = ap.parse_args()
     if args.self_test_capabilities:
         bad = self_test_capabilities()
@@ -749,6 +848,7 @@ def main() -> int:
     check_capability_tags([d.name for d in unit_dirs])
     check_cite_pins(root)
     check_status_table(corpus, root)
+    focus = {s.strip() for s in args.rerun_focus.split(",") if s.strip()}
 
     ledger_rows = [
         json.loads(line)
@@ -807,6 +907,18 @@ def main() -> int:
         batt = corpus / (r.get("battery", "") or "")
         if not batt.exists():
             fail("ledger %s battery %s missing" % (unit, r.get("battery", "")))
+
+    keepers: list[tuple[str, Path, dict]] = []
+    for r in ledger_rows:
+        if r.get("class") in ("FAITHFUL", "PARTIAL"):
+            bp = corpus / (r.get("battery", "").rsplit(".", 1)[0] + ".json")
+            try:
+                bj = json.loads(read(bp))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(bj, dict) and not bj.get("superseded_by") and bj.get("rows"):
+                keepers.append((r["unit"], bp, bj))
+    reverify_keepers(root, keepers, focus)
 
     for unit, row in coverage.items():
         pin = row.get("artifact_sha256", "")
