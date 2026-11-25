@@ -384,6 +384,20 @@ let lane86_marked_check = function
   | TVar v -> String.starts_with ~prefix:"lane86ck" v
   | _ -> false
 
+(** Lane 86 r28 (review r26 B1b): the exact-arithmetic chain's own
+    joins — the divisor sign normaliser ([exneg...]) and the
+    exact-zero-divisor guard ([exzero...]), both minted only by
+    [lane86_exact]. Like checked joins they complete on both arms and
+    the historical splice copies the tail into each arm, turning an
+    n-division chain quadratic. Recognised ONLY by
+    [lane86_share_join_rest] (never by [splice_kernel]'s marked case
+    above), so loop-kernel splicing keeps today's shape. *)
+let lane86_marked_exact_guard = function
+  | TVar v ->
+      String.starts_with ~prefix:"exneg" v
+      || String.starts_with ~prefix:"exzero" v
+  | _ -> false
+
 (** If [e] is a loop fixpoint application [(fix (lambda self. ...))],
     return the self binder name. Loops are the only producers of
     [fix] applications. Deliberately NOT matched through [TLocated]
@@ -2062,18 +2076,23 @@ and append_tracked count ?(force_gate = false) ?(push = false)
     the tail a single time. Evaluation order and values are unchanged
     (the jump fires exactly where the inlined tail would have run).
 
-    Applies only to [lane86ck]-marked joins whose arms complete
-    cleanly on every path (no halt, no loop-self application, no
-    loop-exit transfer); anything else returns [None] and the caller
-    keeps the historical splice, which stays correct. Byte impact is
-    confined to programs with checked statements: unmarked joins (IF,
+    Applies only to lane-86-marked joins (checked size branches
+    and exact-arithmetic guards) whose arms complete cleanly on every
+    path (no halt, no loop-self application, no loop-exit transfer);
+    anything else returns [None] and the caller keeps the historical
+    splice, which stays correct. Loop-kernel pushes ([push]) also keep
+    the historical splice: a join continuation reads as transfer-tailed
+    to an enclosing push, which would absorb (drop) the outer tail the
+    historical inlined shape runs. Byte impact is confined to programs
+    with checked statements or ROUNDED divisions: unmarked joins (IF,
     loops) never take this path. *)
 and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
     ?(exit_conts = []) ?(selfs = VarSet.empty) term c th el after =
   let branch_applies_selfs branch =
     VarSet.exists (fun s -> contains_self_app s branch) selfs
   in
-  if not (lane86_marked_check c) then None
+  if not (lane86_marked_check c || lane86_marked_exact_guard c) then None
+  else if push then None
   else if branch_halts th || branch_halts el then None
   else if branch_applies_selfs th || branch_applies_selfs el then None
   else if
@@ -2128,15 +2147,25 @@ and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
     in
     let k = fresh_cont "lane86join" in
     let jump = TContApp (k, List.map (fun v -> TVar v) params) in
+    (* Value arms (a bare variable or literal, as in the sign
+       normaliser) have no completion point to thread the jump
+       through; the historical splice parks the tail behind them in a
+       TLet, which is exactly this fallback with the jump in place of
+       the inlined tail. Halts, self applications and exit transfers
+       are excluded above, so the fallback only ever fires here. *)
+    let finish branch = function
+      | Some t -> t
+      | None -> TLet (fresh_var "ignore", branch, jump)
+    in
     match
       ( append_tracked count ~force_gate ~push ~exit_conts ~selfs th jump,
         append_tracked count ~force_gate ~push ~exit_conts ~selfs el jump )
     with
-    | Some th', Some el' ->
+    | th_opt, el_opt -> (
+        let th' = finish th th_opt and el' = finish el el_opt in
         let t = TIf (c, th', el') in
         Utils.cbl84_carry_binder ~from:term ~to_:t;
-        Some (TLetCont (k, params, after, t))
-    | _ -> None
+        Some (TLetCont (k, params, after, t)))
 
 (** Refuse a halt-erasing fallback (lane 41 r9, H1 option (b)): the
     sequenced term may halt, the caller continues, and no completion
