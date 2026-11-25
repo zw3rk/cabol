@@ -80,8 +80,7 @@ Lane uncertainties for the reviewer: The datum-variant union (Listing|Bid) canno
   in the prior section stands as history.
 - Sell/Buy payment legs (nebula.ak:21-47) wholly dropped: own-input lovelace price view (nebula.ak:23), paid_fee,
   paid_protocol, paid_buyer/paid_seller, the private-listing signer leg (nebula.ak:37-40).
-- Aiken `expect` arity sensitivity on over-arity Listing/Bid datums is unresolved (verdict.md): the artifact is
-  arity-strict, so the residual risk is at most a disclosed-direction wrong-reject, never a wrong-accept.
+- Old-Aiken decoder-leniency corners (all fail-closed, oracle-verified against the committed blueprint): redeemer Constr 3 [] with owner signature (Cancel fall-through, nebula.ak:20,48), redeemer Constr 2 [I 0] (extra field on Cancel), datum Constr 2 [ListingDetails] (Bid-branch fall-through, nebula.ak:49-52), and over-arity ListingDetails/BiddingDetails/Address payloads are accepted by the source and rejected here (6 disclosed DIFFs; verdict.md). The artifact is shape-strict at the redeemer and inner-payload levels but lenient-identical to the source at the TradeDatum-outer and credential levels (datum-listing-outer-extra, datum-cred-extra MATCH; no wrong-accept either way).
 - reviewer header token left 'queued'; no self-acceptance.
 ## cardalog
 
@@ -168,3 +167,7 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 # lane-90-r36 addendum for CU-048-nebula
 
 - PARTIAL (Cancel arm exact on true wire shapes; Sell/Buy + script-credential arm dropped, 9 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-048-nebula/verdict.md; the rewritten `## karda` section above supersedes the prior section.
+## karda-r37 battery (CU-048-nebula)
+
+- Supersedes the karda-r36 battery record (9 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 15 rows (9 carried + 6 new old-decoder-leniency rows), 8 original accepts, 7 original rejects, 9 MATCH + 6 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
+- Texts corrected: the Sell-row encoder label now says TradeAction Sell = Constr 0 [] (was the copy-pasted Cancel label); the decoder-leniency corners are enumerated above instead of the stale "unresolved arity sensitivity" framing.
