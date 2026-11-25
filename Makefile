@@ -645,6 +645,13 @@ test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depen
 test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)
 	@timeout 900 python3 scripts/test/pascard/check_corpus_records.py
 
+.PHONY: test-pascard-checker-bite
+test-pascard-checker-bite: pascard ## 30-case checker bite regression (review r31 Q2, kept in tree)
+	@PASCARD_CLI="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 PASCARD_BIN="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 timeout 3600 python3 scripts/test/pascard/checker_bite_regression.py \
+	   "$(CURDIR)" scripts/test/pascard/checker_bite_evidence.tsv
+
 .PHONY: test-pascard-gap-refusal
 test-pascard-gap-refusal: pascard ## Every RECORDED-GAP unit must refuse `pascard compile` (r31 N1)
 	@PASCARD_BIN="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \

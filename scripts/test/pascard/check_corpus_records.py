@@ -36,9 +36,12 @@ narrative froze at 6/13/136; conversions update both the coverage row
 and the ledger row). Exit 0 prints the live split; exit 1 lists every
 failure. Usage: check_corpus_records.py [--root TREE].
 
-Bite test: copy one unit dir + its battery to a scratch overlay with a
-corrupted header/commit/phrase and point --root at it; every corruption
-class below must fail.
+Bite test: scripts/test/pascard/checker_bite_regression.py replays the
+review r31 Q2 30-case corruption battery (c01-c30) on scratch overlays
+and asserts this checker fails every case (c16 via the gap-refusal
+gate) while the pristine overlay passes; evidence lands in
+scripts/test/pascard/checker_bite_evidence.tsv. Run it with
+make test-pascard-checker-bite.
 """
 
 from __future__ import annotations
@@ -169,7 +172,11 @@ _CAP_SHIPPED_DENY = [
 
 
 def _cap_cli():
+    import os
     import shutil
+    env = os.environ.get("PASCARD_CLI", "")
+    if env:
+        return env
     exe = REPO / "_build/default/src/pascard/pascard_main.exe"
     if exe.exists():
         return str(exe)
@@ -241,41 +248,38 @@ def self_test_capabilities():
     return bad
 
 
-def check_capability_tags(units):
+def check_capability_tags(units, live, root):
     import subprocess
     tag_rx = _CAP_TAG_RX
     cli = _cap_cli()
     probe_cache = {}
+    unrunnable: list[str] = []
 
     def probe_refuses(tag):
         if tag not in probe_cache:
-            probe = REPO / "test/pascard/capability_probes" / CAPABILITY_PROBES[tag]
+            probe = root / "test/pascard/capability_probes" / CAPABILITY_PROBES[tag]
             try:
                 p = subprocess.run(["timeout", "60", cli, "check", str(probe)],
                                    capture_output=True, text=True, timeout=90)
             except (OSError, subprocess.TimeoutExpired):
                 p = None
-            probe_cache[tag] = (p is not None and p.returncode != 0)
+            if p is None:
+                unrunnable.append(tag)
+                probe_cache[tag] = True
+            else:
+                probe_cache[tag] = p.returncode != 0
         return probe_cache[tag]
 
-    live = {}
-    for line in open(REPO / "corpus-idiomatic/cardano-2026-08-29/coverage.jsonl"):
-        if not line.strip():
-            continue
-        r = json.loads(line)
-        art, cls = r.get("artifact", ""), r.get("r27_class", "")
-        if art and cls:
-            live[art.split("/")[-2]] = cls
     explicit_rx = re.compile(
         r"inexpressib|unspellable|not spellable|cannot be spelled",
         re.IGNORECASE)
     for unit in sorted(u for u in units if live.get(u) == "RECORDED-GAP"):
         art = "examples/corpus-idiomatic/cardano-2026-08-29/%s/%s.pascard" % (unit, unit)
         try:
-            header_lines = open(REPO / art).read().splitlines()
+            header_lines = open(root / art).read().splitlines()
         except OSError:
             continue
-        lim = REPO / "examples/corpus-idiomatic/cardano-2026-08-29" / unit / "LIMITATIONS.md"
+        lim = root / "examples/corpus-idiomatic/cardano-2026-08-29" / unit / "LIMITATIONS.md"
         try:
             sec = lim.read_text().split("## pascard\n", 1)[1].split("\n## ", 1)[0]
         except (OSError, IndexError):
@@ -304,6 +308,9 @@ def check_capability_tags(units):
                 elif not probe_refuses(tag):
                     fail("%s: false capability claim [CAP:%s] (probe compiles) %r"
                          % (unit, tag, s[:100]))
+    for tag in unrunnable:
+        fail("capability probe %s could not run (no verdict; failing closed)"
+             % tag)
 
 
 def pascard_section(lim_text: str) -> str:
@@ -689,7 +696,10 @@ def reverify_keepers(root: Path, keeper_batts: list[tuple[str, Path, dict]],
             return arts[key]
 
         for unit, batt_path, batt in keeper_batts:
-            if focus and unit not in focus:
+            # focus holds unit shorts (CU-148); the ledger carries full
+            # unit dir names.
+            short = unit.split("-")[0] + "-" + unit.split("-")[1]
+            if focus and short not in focus:
                 continue
             log = read(batt_path.with_suffix(".log"))
             m = re.search(r"^pluc:\s*(\S+)", log, re.M)
@@ -845,7 +855,7 @@ def main() -> int:
             if bj.name.endswith(".params.json"):
                 continue  # deployment sidecar, not a battery (r31)
             check_battery(bj, units, live, root)
-    check_capability_tags([d.name for d in unit_dirs])
+    check_capability_tags([d.name for d in unit_dirs], live, root)
     check_cite_pins(root)
     check_status_table(corpus, root)
     focus = {s.strip() for s in args.rerun_focus.split(",") if s.strip()}
