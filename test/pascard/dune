@@ -1149,6 +1149,20 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lazy (branch-local) context reads (lane 88 r33 A).
+(test
+ (name test_ep_lazy_reads)
+ (modules test_ep_lazy_reads)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; Integer datum reads and comparisons on the locked route (capability 7).
 (test
  (name test_ep_int_datum)
