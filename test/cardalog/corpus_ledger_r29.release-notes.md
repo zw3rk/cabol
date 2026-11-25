@@ -103,7 +103,7 @@
 | CU-125-hydra-on-chain-scripts | RECORDED-GAP | 5 | 0/2 | 3/3 | CAP-REDEEMER-MAP,CAP-OUTPUT-HASH |
 | CU-127-muesliswap-order-book-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
 | CU-128-muesliswap-pool-contracts | RECORDED-GAP | 3 | 0/0 | 3/3 | CAP-INPUT-INDEX,CAP-INT-MUL,CAP-FOLD |
-| CU-129-muesliswap-myield-contracts | PARTIAL | 8 | 3/3 | 2/5 |  |
+| CU-129-muesliswap-myield-contracts | FAITHFUL | 16 | 5/5 | 11/11 |  |
 | CU-130-spectrum-finance-cardano-dex | RECORDED-GAP | 6 | 0/0 | 6/6 |  |
 | CU-131-littercoin | RECORDED-GAP | 5 | 0/3 | 2/2 | CAP-REDEEMER-BYTES-KEY-BIND |
 | CU-132-cardano-options-catalyst-milestone | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT,CAP-REFINPUTS |
