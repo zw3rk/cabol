@@ -23,10 +23,13 @@
    bytes; with a write before the read (`MOVE 1' then the COMPUTE) it
    faults `Type mismatch: Expected data constant' on both (review r6;
    HEAD keeps BASE's fault, no refusal).
-   ADD/SUBTRACT GIVING and MULTIPLY/DIVIDE statements do not exist in
-   the grammar (parser.mly has only AddStmt/SubtractStmt/ComputeStmt;
-   the lexer has no GIVING keyword): every spelling is a parse error
-   identical on BASE and HEAD.
+   ADD/SUBTRACT GIVING is a parse error with HEAD's own decided
+   diagnostic (lane 86 r25 ROUNDED grammar, ADDENDUM 14(1)) while
+   BASE keeps the generic one; MULTIPLY/DIVIDE statements do not
+   exist in the grammar (parser.mly has only
+   AddStmt/SubtractStmt/ComputeStmt; the lexer has no GIVING
+   keyword): those spellings stay parse errors identical on BASE
+   and HEAD.
 
    On frozen L38R6 the read-site detectors fail (add-direct,
    sub-direct, add-ose, sub-ose refuse; hook-add prints a Bytes
@@ -232,6 +235,39 @@ let assert_head_matches_base_error ~rule ~src ~opt ~message =
             (rule ^ "@" ^ opt ^ ": want " ^ part ^ ", got: " ^ err)
             (starts_with part err))
         (String.split_on_char '\n' message)
+
+(* Lane 86 r31: HEAD refuses with its own decided diagnostic while
+   BASE refuses with the older generic one. HEAD and BASE must both
+   refuse rc=1; HEAD full output contains every [head_message] part
+   (the exact new code/span/text); BASE full output contains every
+   [base_message] part (the old wording, pinned as the pre-change
+   record). Used only where the branch diagnostic deliberately
+   supersedes the BASE wording (ADD/SUBTRACT GIVING after the lane
+   86 r25 ROUNDED grammar change, ADDENDUM 14(1)): the byte-identity
+   leg of [assert_head_matches_base_error] cannot hold there. *)
+let assert_head_new_parse_error ~rule ~src ~opt ~head_message
+    ~base_message =
+  (match (compile head_exe src opt, compile base_exe src opt) with
+  | (1, head_err, _), (1, base_err, _) ->
+      List.iter
+        (fun part ->
+          assert_bool
+            (rule ^ "@" ^ opt ^ ": HEAD want " ^ part ^ ", got: "
+           ^ head_err)
+            (starts_with part head_err))
+        (String.split_on_char '\n' head_message);
+      List.iter
+        (fun part ->
+          assert_bool
+            (rule ^ "@" ^ opt ^ ": BASE want " ^ part ^ ", got: "
+           ^ base_err)
+            (starts_with part base_err))
+        (String.split_on_char '\n' base_message)
+  | (rc_h, head_err, _), (rc_b, base_err, _) ->
+      assert_failure
+        (rule ^ "@" ^ opt ^ ": both must refuse rc=1; HEAD rc="
+       ^ string_of_int rc_h ^ " " ^ head_err ^ " BASE rc="
+       ^ string_of_int rc_b ^ " " ^ base_err))
 
 (* The hook prints [needle] (or never prints [absent]) at -O 1. *)
 let assert_hook ~rule ~name ~src ~needle ~absent =
@@ -483,9 +519,20 @@ let r7_compute_div =
         ~message:arith_binary_msg)
     [ "1"; "default" ]
 
-(* R7: the grammar has no GIVING / MULTIPLY / DIVIDE statements, so
-   every spelling is a parse error identical on BASE and HEAD.
-   Passes on L38R6 too (retained pins). *)
+(* Lane 86 r31 (ex R7 parse-identity): ADD/SUBTRACT GIVING is still a
+   parse error on both exes, but HEAD reports its own decided
+   diagnostic. Oracle: the lane-86 r25 ROUNDED grammar change
+   (ADDENDUM 14(1)) added an optional ROUNDED after the receiver, so
+   a trailing word is diagnosed exactly where it stands: HEAD
+   [PARSE-001] 18:26 (ADD) / 18:33 (SUBTRACT), pointing at GIVING
+   with (Expected ROUNDED after the receiving field, got GIVING).
+   BASE (pre-ROUNDED grammar) keeps the generic (18:32 / 18:39
+   Syntax error) plus Unknown keyword (WS-N). Main-vs-branch
+   evidence lane-86 r31: MAIN keeps the 18:32/18:39 Syntax error;
+   HEAD reports PARSE-001 at default and -O 1. MULTIPLY/DIVIDE
+   statements still do not exist in the grammar: those two cells
+   stay byte-identical (assert_head_matches_base_error).
+   Passes on L38R6 too (retained pins, old wording both sides). *)
 let r7_add_giving_parse =
   "r7-add-giving-parse" >:: fun _ ->
   let src =
@@ -494,8 +541,11 @@ let r7_add_giving_parse =
   in
   List.iter
     (fun opt ->
-      assert_head_matches_base_error ~rule:"r7-add-giving-parse" ~src ~opt
-        ~message:"18:32: Syntax error")
+      assert_head_new_parse_error ~rule:"r7-add-giving-parse" ~src ~opt
+        ~head_message:
+          "[PARSE-001]\n18:26: Expected ROUNDED after the receiving \
+           field, got GIVING"
+        ~base_message:"18:32: Syntax error\nUnknown keyword")
     [ "1"; "default" ]
 
 let r7_sub_giving_parse =
@@ -506,8 +556,11 @@ let r7_sub_giving_parse =
   in
   List.iter
     (fun opt ->
-      assert_head_matches_base_error ~rule:"r7-sub-giving-parse" ~src ~opt
-        ~message:"18:39: Syntax error")
+      assert_head_new_parse_error ~rule:"r7-sub-giving-parse" ~src ~opt
+        ~head_message:
+          "[PARSE-001]\n18:33: Expected ROUNDED after the receiving \
+           field, got GIVING"
+        ~base_message:"18:39: Syntax error\nUnknown keyword")
     [ "1"; "default" ]
 
 let r7_multiply_stmt_parse =
