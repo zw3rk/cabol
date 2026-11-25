@@ -97,28 +97,27 @@ Lane uncertainties for the reviewer: The Scalus prelude's isEntirelyAfter/isEnti
 - Join exact pot doubling (147-150) inexpressible - no arithmetic or value operations (PAS-15(11)/(12)) [CAP:ARITH] [CAP:VALUE-SUM]
 - Join fence isEntirelyBefore(newExpiration) (155-158): the upper-bound spelling ships (EndsBefore, CU-136); the fence is not instantiated because the continuing-output datum carrying newExpiration is outside surface addressing (PAS-12/PAS-15(6)/(8))
 - AnnounceWinner redeemer payload (winner, payoutOutputIdx): fields bind via constr (CU-022 precedent) and payload predicates ship (Sha256Of precedent); idx>=0 and winner-identity spell over the bound values (>=, =); the arm stays dropped with the payout-routing leg (no output scan [CAP:OUTPUT-SCAN])
-- AnnounceWinner joined-state guard (172-175) inexpressible - inequality plus empty-hash sentinel literal
+- AnnounceWinner joined-state guard (172-175): the evidenced comparison covers >= and = (CU-022/CU-058), excluding the != spelling over the empty-hash sentinel literal (PAS-15(11))
 - AnnounceWinner indexed payout lookup (166-167, V005 double-satisfaction fix) inexpressible - no output indexing [CAP:OUTPUT-SCAN]
-- AnnounceWinner payout routing to Address.fromPubKeyHash(winner) (176-179) inexpressible - output scan plus key-to-address construction
+- AnnounceWinner payout routing to Address.fromPubKeyHash(winner) (176-179) inexpressible - output scan plus key-to-address construction [CAP:OUTPUT-SCAN]
 - AnnounceWinner payout floor >= pot (180-184) inexpressible - amount is the spent value, no datum constant for ValuePaidToAtLeast [CAP:VALUE-SUM]
 - AnnounceWinner/Timeout NFT burn (193-199, 219-225) plus exactly-one-token sub-check (244-248) inexpressible - no mint or token inspection [CAP:MINT]
 - Timeout signature disjunction (207-211) -> player1 arm kept, player2-solo arm dropped fail-closed (CU-208 one-arm idiom; CU-017 both-signers idiom rejected because sentinel player2 would vacuously kill the unjoined refund arm)
 - Timeout single-input rule (215-218) inexpressible - no input enumeration [CAP:INPUT-ENUM]
-- Timeout refund if/else split (226-242) inexpressible - PAS-15(5)
+- Timeout refund split (226-242) dropped with the refund-accounting legs (PAS-15(5)); the Timeout arm keeps the expiry fence and the player1 reclaim path
 - Timeout totalPaidTo output aggregation (251-255) inexpressible - no loops or aggregation (PAS-15(6)/(7)) [CAP:LOOPS]
 - Timeout refund floors (229, 234-242) inexpressible - reference the spent value (pot or /2 stake), no datum constant to name [CAP:VALUE-SUM]
 - PubKeyHash -> PaymentKeyHash nominal coarsening (CU-007/CU-029/CU-037 precedent)
-- PosixTime -> Integer (PAS-15(10)), no unit conversion
+- Time fields are carried as Integer (PAS-15(10)); the artifact applies no unit conversion
 - Inline-datum requirement (84-89) absorbed into typed Datum binding; inline-vs-hashed distinction not expressible (CU-040 record)
 - Source require(<msg>) error strings dropped - no reject channel; failed require aborts (PAS-07)
-- betTokenName/totalPaidTo helpers unrendered - no function declarations (PAS-15(7)); their policy legs are the dropped legs above
-- player2 datum field declared but never dereferenced (its only source uses are the inexpressible sentinel checks)
+- betTokenName/totalPaidTo helpers are unrendered (function declarations are PAS-15(7)); their policy legs are the dropped legs above
+- player2 datum field declared but never dereferenced (its only source uses are the inexpressible sentinel checks) [CAP:ARITH]
 - Parse gate not run per lane constraints (ask forbids running parsers/compilers) - controller verifies
 
 Lane uncertainties for the reviewer: Provenance verified: I ran shasum -a 256 on the local source; it printed exactly 1f4d9ab4...a7322. The parse gate (dune exec pascard -- parse) was NOT run - the ask forbids running parsers/compilers; controller verifies. Senior-review open questions: (1) the Timeout OR-signature leg keeps the player1 arm and drops player2-solo (CU-208 one-arm idiom) rather than CU-017's both-signers idiom - reasoning (empty-hash sentinel would vacuously kill the unjoined full-refund arm) is in the header for review to adjudicate; (2) net relation per branch stated in header: Join strictly stronger (liveness loss), AnnounceWinner strictly weaker, Timeout neither weaker nor stronger, whole spend entry neither weaker nor stronger. A parallel CardaLog lane wrote a .clog sibling in the unit dir; I did not touch it.
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(oracle), StartsAfter(expiration), SignedBy(player1); 3-arm constr dispatch. Verdict battery pairs-3.json CU-008 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
-
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 
 Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):

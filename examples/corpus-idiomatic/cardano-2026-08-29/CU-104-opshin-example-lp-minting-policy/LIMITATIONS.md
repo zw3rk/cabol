@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: No parse/build was run (lane law: controlle
 - minted-name iteration, mint-field lookup tx.mint[own_symbol], per-input value-membership scan, and quantity == 1 have no surface form (PAS-15(6)/(11)/(12)); invented mint accessors barred (PAS-11).
 - evidenced guards deliberately not reused: MintsExactlyOne would fabricate a one-shot quantity condition the source never states; AuthoritySpent would pin a reference the source never pins.
 - pool_nft_cs parameter has no surface form (no datum channel under minting, no PolicyId const); unconsumed, nothing fabricated.
-- purpose leg held structurally by the declared minting purpose (the 'Invalid purpose' assert has no reject channel).
+- purpose leg held structurally by the declared minting purpose (the ‘Invalid purpose’ assert rides on the structural purpose check).
 - Honest guard: require(EachMintedLpSpendsPoolNft(ctx.TxInfo)) spells the source's per-name pool-NFT backing check (:11-17,30-31); no key is fabricated (PAS-21(3)).
 - parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
@@ -32,13 +32,12 @@ Lane uncertainties for the reviewer: No parse/build was run (lane law: controlle
 - Documented fail-open (PAS-19(c), CU-084 precedent): net acceptance relation vs the source is weaker - every source-accepted minting tx passes and non-minting never reaches the program (structural match of the isinstance/assert-False leg), but source-rejected unbacked LP mints also pass.
 - Evidenced mint guards deliberately not reused: MintsExactlyOne() would fabricate a one-shot quantity condition the source never states (rejecting source-valid multi-name mints, accepting unbacked single mints); AuthoritySpent pins a concrete (txid,index) reference the source never pins.
 - Policy parameter pool_nft_cs (PolicyId) has no surface form: the minting endpoint carries no datum for PAS-21(3) relocation and no PolicyId const/identity type is evidenced (PAS-15(10)); parameter unconsumed, nothing fabricated.
-- The minted-name == pool-NFT-token-name dynamic equality has no binding form on this surface.
+- The minted-name == pool-NFT-token-name dynamic equality has no binding form on this surface. [CAP:CONCAT]
 - Source error string 'Invalid purpose' dropped: no reject channel exists (PAS-07); the purpose leg is held structurally by the declared purpose.
 - Parse gate not run (ask forbids parsers/compilers; controller verifies): shell 4 spelling is byte-shape identical to accepted CU-084/CU-201 but unverified on today's route.
 
 Lane uncertainties for the reviewer: Program name OpshinExampleLpMintingPolicy derived from the unit slug per PAS-14 (CU-201/CU-084 precedent: numeric prefix dropped); no work order pinned it. OpShin normalizes Value dicts; whether a zero-quantity entry could appear in tx.mint[own_symbol].keys() is opshin-runtime-dependent - translated as written (every key must be backed); the source has no zero-quantity special case. Parse gate NOT run: the ask forbids running parsers/compilers (controller verifies); shell 4 spelling is byte-shape identical to accepted CU-084/CU-201 (route-register, expected to parse) but unverified on today's route. The net acceptance relation is stated in the artifact header and limitations; whether the controller also restates it in the unit's LIMITATIONS.md is controller-owned. Sibling .abas/.clog/.karda artifacts in the unit directory are other lanes' work, untouched; PAS-20 subject consistency needs no reconciliation here (the source has exactly one policy).
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (minting-purpose-gated accept-all). Verdict battery pairs-2.json CU-104-opshin-example-lp-minting-policy agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
-
 ## adabasic
 
 - Purpose deviation: source is a MINTING policy; only SPENDING CONTEXT is sanctioned (ABA-20 row 1 / LD-A3), so the artifact is declared at the spending boundary and must not be deployed as a substitute (CU-201 pattern).

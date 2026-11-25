@@ -69,7 +69,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
   by a consumer built on validate_mint_minimal (tx-level-minter.ak:54-56) —
   value-proven by r27 battery CU-084.prefail (reject rows mismatch at -O1:
   retired form accepted, consumer rejects).
-- Every leg is inexpressible: the mint-field token lookup and non-emptiness
+- Every leg is inexpressible: the mint-field token lookup and non-emptiness [CAP:MINT]
   check need negation and Value operations (PAS-15(11)/(12); PAS-11 bars
   invented mint accessors); the positional redeemer lookup needs collection
   access and Option partial lookups (PAS-15(6)/(8)); ScriptPurpose
@@ -92,7 +92,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
 - Mint-field token lookup and non-emptiness check (validate_mint_minimal, !dict.is_empty) unexpressible: PAS-15(11) negation, (12) Value ops; PAS-11 forbids invented mint accessors like Context.Tx.Mint reads.
 - Positional redeemer lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index) unexpressible: PAS-15(8) Option/Some partial lookups, (6) collection access.
 - ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: purpose inspection and equality spell through the purpose cast with = (purpose-cast and CU-022/CU-058 precedents); the Mint-purpose leg is not instantiated on this spending arm.
-- Callback mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool unexpressible: PAS-15(7) functions; no Dict or generic Pairs types (PAS-15(9) covers lists only).
+- Callback mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool stays unrendered: function declarations are PAS-15(7), and Dict/generic-Pairs sit outside the PAS-15(9) type register (lists only).
 - No minting-purpose artifact written: the pattern's policy logic is a user callback whose body is not in the source file; writing one would fabricate it.
 - No policy id preserved: the source is fully parameterized (mint_script_hash); none fabricated.
 - FC04 mint forms (MintsExactlyOne, AuthoritySpent) not reused under spending: evidenced only under the minting purpose, and MintsExactlyOne would overconstrain (source allows any non-zero mint or burn; one endpoint execution is not one token).
@@ -100,7 +100,6 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
 
 Lane uncertainties for the reviewer: The source is a library, so its 'actual script purpose' is a judgment call: spending follows the exports' documented use; a minting reading would require inventing the callback body, which is not in the file. The artifact uses only route-register forms (FC00 shell; clause order copied from gate-evidenced sibling CU-041) and is expected to parse, but the parse gate (dune exec pascard -- parse) was NOT run by this lane — the ask forbids running parsers; the controller verifies. Reviewer is queued; no self-acceptance.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-084-transaction-level-minting agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 
 - Terminal state: recorded-gap. The artifact stays refused — `KARD-E2832` at

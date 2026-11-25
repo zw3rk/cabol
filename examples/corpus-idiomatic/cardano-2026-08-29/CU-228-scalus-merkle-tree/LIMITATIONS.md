@@ -18,7 +18,7 @@ Lane uncertainties for the reviewer: Three forms flagged in-banner for senior re
 ## pascard
 - Lane l88 r27 (batch E5, verified centrally):
 - RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
-- Honest guard MerkleProofVerifiesAgainstRoot: the membership gate over the redeemer-carried proof against the datum-carried root - malformed proof length aborts (MerkleTree.scala:33), root mismatch aborts (:35); no proof-walk or hash-comparison spelling exists on the surface.
+- Honest guard MerkleProofVerifiesAgainstRoot: the membership gate over the redeemer-carried proof against the datum-carried root - malformed proof length aborts (MerkleTree.scala:33), root mismatch aborts (:35); no proof-walk or hash-comparison spelling exists on the surface. [CAP:LOOPS] [CAP:HASH-BLAKE]
 - Battery refs: CU-228.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-228.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Whole policy inexpressible: artifact is the PAS-17 shell-1 skeleton with bare accept — documented fail-open (PAS-19(c), CU-085/CU-086 precedent); net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any validator calling verifyMembership [CAP:HASH-BLAKE] [CAP:LOOPS] [CAP:CONCAT].
@@ -35,7 +35,6 @@ Lane uncertainties for the reviewer: Three forms flagged in-banner for senior re
 Lane uncertainties for the reviewer: Subject/purpose: the single export is purpose-agnostic, so I took CU-085/CU-089 (no purpose clause, clauseless shell 1) over the CU-084/086 spending reading; sibling-language lanes may pick spending or a fail-closed posture — controller reconciles per unit (PAS-20; the dropped relocation/instantiation alternative and its reason are disclosed in the header). Posture: whole policy inexpressible, so per PAS-19 review sets the posture; artifact records the accepted cross-repo pascard precedent (CU-085/CU-089, no pre-W5 same-repo precedent; bare accept, documented fail-open) with the net-relation sentence. Parse gate NOT run (ask bars parsers/compilers/builds): the shell-1 body is route-register and diff-verified byte-identical to accepted CU-085's shell modulo program name — expected to parse; controller verifies (A5/A6).
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-228-scalus-merkle-tree agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - Hashing: no locked-surface hash builtin — blake2b_256 (:31,:52-54) unspellable; crypto predicates are pre-lock (ABA-20; CU-086 record).

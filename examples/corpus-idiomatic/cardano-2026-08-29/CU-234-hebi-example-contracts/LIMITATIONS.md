@@ -26,14 +26,13 @@ Lane uncertainties for the reviewer: Parse gate NOT run (L-4 forbids; controller
 
 - check_single_utxo_spent (marketplace.py:39-48, applied to both branches at :61) inexpressible: input enumeration/counting and own-input resolution (resolve_spent_utxo :59; hebi/prelude.py:60-62) have no form on this surface [CAP:INPUT-ENUM] (PAS-15(6)) — dropped, identical recorded gap in CU-105 and CU-094.
 - Net acceptance relation vs source: strictly weaker — the shared single-contract-UTxO guard is fail-open on both branches; each kept require is a conjunct of the source's own branch condition (PAS-19 wording in header).
-- vendor: source Address narrowed to PaymentKeyHash (no Address field type, PAS-15(10)); full-address equality becomes payment-credential matching via ValuePaidToAtLeast (CU-105/CU-094 precedent).
+- vendor: source Address narrowed to PaymentKeyHash (Address stays outside the evidenced field-type register, PAS-15(10)); full-address equality becomes payment-credential matching via ValuePaidToAtLeast (CU-105/CU-094 precedent).
 - Assert message strings dropped — no reject channel (PAS-15(4)/PAS-07); a failed require aborts silently.
-- Datum/redeemer shape conformance expressed as typed record/enum decoding; this hebi revision carries no check_integrity calls, so nothing beyond decode conformance is claimed.
+- Datum/redeemer shape conformance expressed as typed record/enum decoding; this hebi revision omits check_integrity calls, so nothing beyond decode conformance is recorded.
 - Parse gate NOT run — forbidden by the ask; controller verifies per A5/A6. Shell-2 route-register artifact in the style guide's expected-to-parse class (static token census and clause-order grep run instead).
 
 Lane uncertainties for the reviewer: One semantic seam, inherited from accepted CU-105 and flagged there for senior review: ValuePaidToAtLeast's pinned aggregation (per-output vs summed) vs the source's per-output lovelace-bucket scan (txo.value.get(b'').get(b'') >= price, marketplace.py:33). Mapping follows CU-105/CU-094 precedent. vendor-as-PaymentKeyHash matches only the payment credential of the source Address; no full-Address form exists on this surface. No coverage.jsonl exists in the repo yet; lane id w6-cu-234-pascard follows W6 sibling CU-233's header convention — controller owns ledger registration. Source hash re-verified this session (exact match); resolve_spent_utxo semantics grounded in hebi/prelude.py:60-62 (read this session).
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 2-arm constr dispatch. Verdict battery pairs-4.json CU-234 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
-
 ## adabasic
 
 - Buy leg fail-closed: check_paid (some output paying >= price lovelace to the vendor Address, marketplace.py:29-36, applied :63) is inexpressible — no output iteration, lovelace-amount predicate, or address comparison (ABA-13/ABA-08/ABA-20); the artifact rejects all buys including correctly paid ones (strictly stronger on this leg).

@@ -26,18 +26,17 @@ Lane uncertainties for the reviewer: The parser could not be run (ask forbids it
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Both relative:240 timeout fences unexpressed: upper-bound requirements with no evidenced upper-bound Validity predicate (CU-139 notLapsed precedent; StartsAtOrAfter/StartsAfter would invert the fence) - arms fail-open in time.
-- Relative fence base unexpressable even as a value: marlowe-cli resolves relative:240 to creation wall-clock +240s (Types.hs:672-679); no clock or arithmetic on this surface (PAS-10, PAS-15(11)); no source-fixed deadline exists to carry.
-- timeout_continuation close has no form - including the row's tested fail-closed close before the fence (yaml:162-170) and the lender's 2 ADA refund close after it (yaml:177-186); no Close arm declared (Marlowe no-input reduction, not an input constructor).
+- Relative fence base unexpressable even as a value: marlowe-cli resolves relative:240 to creation wall-clock +240s (Types.hs:672-679); no clock or arithmetic on this surface (PAS-10, PAS-15(11)); no source-fixed deadline exists to carry. [CAP:ARITH]
+- timeout_continuation close stays undeclared - including the row’s tested fail-closed close before the fence (yaml:162-170) and the lender’s 2 ADA refund close after it (yaml:177-186); Close stays outside the artifact’s arm register (Marlowe input-free reduction, not an input constructor).
 - Authorization is incommensurable: datum-party SignedBy replaces role-token presentation (disclosed trust-model substitution, PAS-21(3)).
 - Settlement is incommensurable: at-least payment to the counterparty key replaces the exact, balance-capped role payout (PAS-12 widening kept).
-- Deadline datum fields dropped (CU-142 no-dead-fields precedent), unlike sibling CU-169 which carried absolute deadlines; net datum is 5 fields.
+- Deadline datum fields dropped (CU-142 precedent on dead fields), unlike sibling CU-169 which carried absolute deadlines; net datum is 5 fields.
 - Driver operations, including the ShouldFail/Sleep delayed-timeout steps, are harness effects, untranslated (PAS-15(14)).
-- ADA token pin (empty currency/token) implicit - no token-identity carrier; Marlowe state/merkleization machinery untranslated; stand-in datum ABI, not the Marlowe datum.
+- ADA token pin (empty currency/token) implicit - no token-identity carrier; Marlowe state/merkleization machinery untranslated; stand-in datum ABI, not the Marlowe datum. [CAP:MINT]
 - Parse gate not run by this lane (ask bars parsers/compilers); controller verifies.
 
 Lane uncertainties for the reviewer: No parser/build run (barred by the ask; controller verifies) - the artifact is shell 2 (route register), expected to parse per the style-guide parse-gate note, but that is unverified by this lane. base-commit 2c2700dcc4b9... taken from the eight same-wave Marlowe pascard cells (grep-verified identical); git not run per the ask. Datum-shape divergence from sibling CU-169 (deadline fields dropped) is forced by the variant's source having no deadline literals - relative fences resolve against the driver's wall clock (marlowe-cli Types.hs:672-679, read in-session) - and is disclosed in the header; controller reconciles per unit. Lane id wave-cu-0183-pascard follows the wave-dominant convention (six of eight siblings; CU-169/175 use w6-cu-NNN). Reviewer left 'queued' per PAS-21(1).
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(lender), SignedBy(borrower); 2-arm constr dispatch. Verdict battery pairs-4.json CU-183 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
-
 ## adabasic
 
 - Parse route NOT run: 'dune exec adabasic -- parse' is forbidden to this lane (ask: no parsers/compilers, controller verifies); artifact uses only fixture/authority/W6-sibling forms, so A5/A6 accepted-pending-route handling applies to the controller's run.

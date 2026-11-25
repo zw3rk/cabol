@@ -29,18 +29,18 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
 - Vote/Tally/Resolve arms (constr 0-2) fail closed on the nobody placeholder (disclosed liveness loss).
 - Battery refs: CU-225.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-225.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- voteStatus variant (AwaitingVote/Voted/Abstain) flattened to record fields - no variant datum form (PAS-15(3)); no guard distinguishes Reserved from Open boxes
-- Voted payload dropped: KZG commitment is a ByteString with no evidenced field type (PAS-15(10)); versionMinor Integer not lifted (no guard could read it)
+- voteStatus variant (AwaitingVote/Voted/Abstain) flattened to record fields - no variant datum form (PAS-15(3)); no guard distinguishes Reserved from Open boxes [CAP:DATUM-NESTED]
+- Voted payload dropped: KZG commitment is a ByteString outside the evidenced field-type register (PAS-15(10)); versionMinor Integer stays unread by any guard.
 - VoteRedeemer payloads (sec, headMultisig, coilMultisig) unreachable - redeemer operands ride only predicate checks (PAS-13); SEC commitment/version evidence entirely absent
-- Nested TallyRedeemer Continuing/Removed dropped - the Tally branch cannot pick the continuing input; nested positions 0/1 unrenderable, no outer ABI shift
+- Nested TallyRedeemer Continuing/Removed dropped - the Tally branch cannot pick the continuing input; nested positions 0/1 unrenderable, no outer ABI shift [CAP:DATUM-NESTED] [CAP:INPUT-ENUM]
 - Vote/Tally/Resolve fail closed on the 56-zero const nobody (PAS-19(b)) - rejects all source-admitted steps on those redeemers: disclosed liveness loss
 - Abstain residual fail-open: AwaitingVote discrimination, single-box bound (:591-601), and output value/address/ref-script/datum checks (:614-631) dropped - weaker than source within peer-signed abstentions
-- No reference-input accessor: treasury beacon identity, take(4) == hex"01349900" CIP-67 test, Unresolved treasury datum headMp match, and regime disputeId match all unrenderable (PAS-15(6)/(12))
-- verifyEd25519Signature + serialiseData head/coil multisig walkers (:270-333) unrenderable - no signature builtin, list type, loop, or function form (PAS-15(6)/(7))
+- No reference-input accessor: treasury beacon identity, take(4) == hex"01349900" CIP-67 test, Unresolved treasury datum headMp match, and regime disputeId match all unrenderable (PAS-15(6)/(12)) [CAP:REF-INPUT]
+- verifyEd25519Signature + serialiseData head/coil multisig walkers (:270-333) unrenderable - no signature builtin, list type, loop, or function form (PAS-15(6)/(7)) [CAP:SECP] [CAP:LOOPS]
 - Vote validity upper bound <= deadlineVoting (:261-265) unrenderable — the upper-bound view ships as EndsBefore over per-instance literals (CU-136 precedent); the bound lives in the unreachable treasury reference datum, so no literal is available to fence with (CU-007 recorded gap) [CAP:REF-INPUT]
 - Tally validity start >= deadlineVoting (:498-505) dropped though in the StartsAtOrAfter family - deadline lives in the treasury reference datum; cross-UTxO state, not relocated (not a PAS-21(3) parameter)
-- Input scans unrenderable: single-box token bound (:178-186, :448-456, :591-601) and exactly-two-inputs tally scan (:405-428) - no transaction-input accessor
-- Continuing-output bundles unrenderable: residual-ADA arithmetic max(0, removed-fee) (:512-515), value/address equality, reference-script absence, output-datum content and maxVote precedence (:343-376, :517-532, :535-548, :633-650) - no output scan, Value ops, or output-datum read (PAS-12, PAS-15(11)/(12))
+- Input scans unrenderable: single-box token bound (:178-186, :448-456, :591-601) and exactly-two-inputs tally scan (:405-428) - no transaction-input accessor [CAP:INPUT-ENUM] [CAP:MINT]
+- Continuing-output bundles unrenderable: residual-ADA arithmetic max(0, removed-fee) (:512-515), value/address equality, reference-script absence, output-datum content and maxVote precedence (:343-376, :517-532, :535-548, :633-650) - no output scan, Value ops, or output-datum read (PAS-12, PAS-15(11)/(12)) [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:ARITH] [CAP:REF-INPUT]
 - key and link declared but never dereferenced - their only source uses are the dropped cross-UTxO and output-datum comparisons (CU-007 never-dereferenced precedent)
 - maxVote precedence helper Voted > AwaitingVote > Abstain with versionMinor tiebreak (:633-650) dropped with the output-datum read it feeds; > comparison itself outside the evidenced operator surface
 - Companion object compiledPlutusV3Program/script hash/address(n) (:654-671) not translated - host compilation and addressing, not on-chain policy (A7, PAS-15(14))
@@ -48,7 +48,6 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
 
 Lane uncertainties for the reviewer: Whether Vote should keep SignedBy(Datum.peer) beside the fail-close placeholder: the source applies that demand only to AwaitingVote boxes, so its unconditional placement documents the Reserved leg rather than enforcing a state distinction; with nobody present it cannot change acceptance. Second, Tally's deadlineVoting lower fence reads inclusive (deadlineVoting <= fromTime, :498-505, the StartsAtOrAfter family per PAS-16) and could be datum-relocated, but I refused: it is cross-UTxO treasury state, not a validator parameter, and a copied field nothing binds would be client-trusted - a reviewer may prefer relocation with disclosure. Third, the flattened peer field's content for Open-phase boxes (whose source datum carries no peer) is undefined by the flattening; a reviewer could prefer a narrower record. Parse gate not run: the ask forbids running the parser; the controller owns it.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(peer), SignedBy(nobody); 4-arm constr dispatch. Verdict battery pairs-3.json CU-225 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
-
 ## adabasic
 
 - All four redeemer legs fail closed: every leg needs reference inputs, input/output/value inspection, iteration, ed25519 crypto, byte-string prefix tests, value arithmetic, or datum-in-context access — none spellable on the locked surface (ABA-13/ABA-20); net relation: artifact accepts nothing, strictly stronger than source.

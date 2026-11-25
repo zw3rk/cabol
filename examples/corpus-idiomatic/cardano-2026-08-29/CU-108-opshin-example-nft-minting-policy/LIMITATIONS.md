@@ -21,26 +21,25 @@ Lane uncertainties for the reviewer: Parse/compile not run (lane interlock; cont
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open singleton guard: the corpus body keeps only MintsExactlyOne and drops the minted-name == derive(initial_spend) pin plus the spent-ref check (nft_minting_policy.py:17-29) -- a wrong-named or unanchored +1 mint the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
 - initial_spend: TxOutRef redeemer operand (:17) has no surface form (PAS-13 predicate-only redeemer; no TxOutRef nominal type PAS-15(10)); the redeemer IS the source's spent-ref value, so the honest gate consumes it with no placeholder invented.
 - derive_nft_name ref.id ++ bytes([ref.idx]) with idx < 256 (:5-7) inexpressible -- no function declarations (PAS-15(7)), no byte concatenation or arithmetic [CAP:CONCAT] [CAP:ARITH] (PAS-15(11)).
-- minted-name == derived-name equality (:24-26) dropped -- no computed-byte-string comparison form.
+- minted-name == derived-name equality (:24-26) dropped -- no computed-byte-string comparison form. [CAP:CONCAT]
 - no datum exists on a minting endpoint to relocate the redeemer parameter to (PAS-21(3)); nothing fabricated.
 - Honest guard: require(MintedNameMatchesSpentRef(ctx.TxInfo, ctx.Redeemer)) after MintsExactlyOne spells the source's name-derivation-plus-spent check (:17-29).
 - parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
-- Redeemer operand initial_spend: TxOutRef (nft_minting_policy.py:17) has no surface form (PAS-13 predicate-only redeemer; PAS-15(10) no TxOutRef nominal type); unconsumed - acceptance identical for every redeemer value.
+- Redeemer operand initial_spend: TxOutRef (nft_minting_policy.py:17) binds without a consuming predicate (PAS-13 predicate-only redeemer; TxOutRef stays outside the PAS-15(10) nominal-type register); unconsumed - acceptance identical for every redeemer value.
 - No datum exists on a minting endpoint to relocate the redeemer parameter to (PAS-21(3)); nothing fabricated.
-- derive_nft_name (:5-7): ref.id + bytes([ref.idx]) with assert idx < 256 untranslatable - no function declarations (PAS-15(7)), no byte concatenation or arithmetic (PAS-15(11)).
-- Minted-name == derived-name equality (:24-26) dropped - no computed-byte-string comparison form on the surface.
+- derive_nft_name (:5-7): ref.id + bytes([ref.idx]) with assert idx < 256 untranslatable - no function declarations (PAS-15(7)), no byte concatenation or arithmetic (PAS-15(11)). [CAP:CONCAT] [CAP:ARITH]
+- Minted-name == derived-name equality (:24-26) dropped - no computed-byte-string comparison form on the surface. [CAP:CONCAT]
 - Spent-anchor leg (:28-30) dropped: AuthoritySpent accepts only a frozen compile-time (tx_id, index) literal (v2_teaching_core.ml:209; residual_sc_fragment.ml:1905-1921); reusing it would pin a concrete anchor the source never pins (the CU-104 objection).
-- Net acceptance relation vs source: weaker - every source-accepted mint passes; source-rejected mints whose token name is not the derived anchor name or whose anchor UTxO is not spent also pass; no leg stronger (PAS-19).
-- isinstance-Minting-or-assert-False leg (:11-15) rendered structurally by `purpose minting`; message-less, since no reject channel exists (PAS-15(4)).
+- Net acceptance relation vs source: weaker - every source-accepted mint passes; source-rejected mints whose token name is not the derived anchor name or whose anchor UTxO is not spent also pass; no leg stronger (PAS-19). [CAP:MINT] [CAP:INPUT-ENUM]
+- isinstance-Minting-or-assert-False leg (:11-15) rendered structurally by `purpose minting`; message-less, since rejection rides on the structural purpose check (PAS-15(4)).
 - All five source failure messages dropped: 'Invalid purpose'; 'Minted ore than one NFT name' [sic]; 'Minted one NFT'; 'Minted NFT name does not match derived name'; 'Initial spent is not spent' (PAS-15(4)).
 - Intentional deviation: `require Context.Tx.MintsExactlyOne();` emitted as an exact rendering of :18-23, so the artifact is not bare-accept like sibling CU-104; the dropped legs make it weaker, never stronger.
 - Parse gate not run (forbidden for this lane): `dune exec pascard -- parse <file>` left to the controller; reported as not run.
 
 Lane uncertainties for the reviewer: Parse gate `dune exec pascard -- parse` NOT run (this lane is forbidden to run parsers/compilers; controller verifies). Shell: the lane authored a plutus v3-pragma variant of this program; the controller r1 gate normalized it to the canonical minting shell (program / params Context / purpose minting / begin — the CU-020/CU-137 arrangement), which now route-parses clean; the lane's require line is unchanged. Recorded in VERIFICATION.md and the coverage controller_fix. One judgment call: I emitted `MintsExactlyOne()` rather than CU-104's bare accept because its enrolled backend semantics equal the source's :18-23 legs exactly (contrast CU-084's header, which non-reuses the same guards where source semantics diverge) - senior review adjudicates. Source failure messages quoted verbatim in the header with [sic] for the 'ore than one' typo. Phase 8 authority read via HTML-to-text extraction; purpose-preservation and ScriptContext wire-fact passages read in full, boilerplate/CSS portions not line-read.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all). Verdict battery pairs-5.json CU-108 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
-
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked `as` conversions, constr dispatch in source arm order). Preserved checks: accept-all (zero preserved). Verdict battery pairs-5.json CU-108 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
 ## adabasic
 
 - Purpose: source is MINTING; locked surface sanctions only SPENDING CONTEXT (ABA-20, LD-A3), so the artifact is a fail-closed record, not a deployable policy; net acceptance relation: this validator accepts nothing, which is stronger than the source (reject-all, ABA-22).

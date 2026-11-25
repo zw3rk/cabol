@@ -75,9 +75,9 @@ Lane uncertainties for the reviewer: Scalar q addition ((datum`waitTime)+datum`l
 
 - owner validator parameter -> typed 56-zero const placeholder (PAS-21(3), CU-019), not a source value; artifact fail-closed until instantiated with a real key hash
 - owner deliberately NOT relocated to datum: relocation would force Datum reads in WITHDRAW/CANCEL arms whose source preconditions accept datum-less idle vaults (vault.ak:45-69, 85-97 never read the spent datum)
-- waitTime validator parameter dropped: its only use needs waitTime + lock_time and no arithmetic operator is evidenced (PAS-15(11)); the cool-down is unenforceable
+- waitTime validator parameter dropped: its only use needs waitTime + lock_time and no arithmetic operator is evidenced (PAS-15(11)); the cool-down is unenforceable [CAP:ARITH]
 - FINALIZE time check spelled StartsAfter(Datum.lock_time) — weaker than source: also accepts the cool-down window (lock_time, lock_time+waitTime] the source rejects (given waitTime >= 0)
-- WITHDRAW lovelace-conservation leg (outputs back to script == spent lovelace, vault.ak:47-51,66) dropped: no output scan/aggregation/own-address accessor (PAS-12, PAS-15(6)); with a real owner, WITHDRAW accepts fund-draining txs the source rejects
+- WITHDRAW lovelace-conservation leg (outputs back to script == spent lovelace, vault.ak:47-51,66) dropped: no output scan/aggregation/own-address accessor (PAS-12, PAS-15(6)); with a real owner, WITHDRAW accepts fund-draining txs the source rejects [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - WITHDRAW per-continuing-output inline-datum lock_time check (valid_after strict, vault.ak:52-64) dropped (same scan gap): the source's anti-clock-rollback discipline on re-scheduling is unenforceable
 - CANCEL lovelace-conservation leg (vault.ak:88-94) dropped (same gap): CANCEL gated only by the owner signature
 - VerificationKeyHash -> PaymentKeyHash nominal coarsening (surface has one key-hash type; CU-029 precedent)

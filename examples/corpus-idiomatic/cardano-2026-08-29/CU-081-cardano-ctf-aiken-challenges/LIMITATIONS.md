@@ -44,21 +44,20 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
   posture (PAS-19).
 
 - Bare-accept body failed OPEN (retired form) where the source rejects every accounting violation; retired-form guard strictly weaker, acceptance set strictly contained the source-accepted spending set (PAS-19 net relation; recorded deviation, not a silence)
-- get_config_datum reference-input scan for the CONFIG token + ConfigDatum decode (utils.ak:12-26) unexpressible: no reference-input access or token-quantity predicate (PAS-15(6)/(8)/(12)); account_script_credential therefore unnameable
-- Single-bank-input/output invariant and Script(own_credential) extraction (bank.ak:27-35) unexpressible: no output scanning/counting form (PAS-15(6); PAS-12 forbids manual scans)
+- get_config_datum reference-input scan for the CONFIG token + ConfigDatum decode (utils.ak:12-26) unexpressible: no reference-input access or token-quantity predicate (PAS-15(6)/(8)/(12)); account_script_credential therefore unnameable [CAP:REF-INPUT] [CAP:MINT]
+- Single-bank-input/output invariant and Script(own_credential) extraction (bank.ak:27-35) unexpressible: no output scanning/counting form (PAS-15(6); PAS-12 forbids manual scans) [CAP:OUTPUT-SCAN] [CAP:INPUT-ENUM]
 - Lovelace differential fund_difference = bank_output_value - bank_input_value (bank.ak:63) unexpressible: no arithmetic operators (comparison covers >= and =, CU-022/CU-058, PAS-15(11)); no lovelace/value read (PAS-15(12)) [CAP:ARITH] [CAP:VALUE-SUM]
 - Account input/output filtering by credential (bank.ak:40-58) and cross-output AccountDatum balance/owner reads (utils.ak:6-10) unexpressible: only own-datum access evidenced (PAS-05) and the source ignores the bank's own datum
 - Tx-shape dispatch over 0/1/2 account inputs (bank.ak:71-155) unexpressible: case exists only over Context.Redeemer (PAS-06); source redeemer is Void - declaring actions would fabricate an ABI (PAS-18 concerns source constructors; none exist)
 - Account-open mint leg (name == "A", quantity == 1 under the account policy, bank.ak:134-153) and empty-mint checks of the other flows unexpressible (PAS-11 forbids invented mint accessors; PAS-15(9)/(12)); Context.Tx.MintsExactlyOne() deliberately NOT reused - it would also reject the source-legal mint-free deposit/withdraw/transfer flows (CU-084 recorded non-reuse)
-- Balance conservation equations (bank.ak:106,108,131,151) and final balance >= 0 (bank.ak:160) unexpressible: no + or == operators (PAS-15(11)) and the operands live on other outputs' datums
+- Balance conservation equations (bank.ak:106,108,131,151) and final balance >= 0 (bank.ak:160) unexpressible: no + or == operators (PAS-15(11)) and the operands live on other outputs' datums [CAP:ARITH] [CAP:OUTPUT-SCAN]
 - Validator parameter config_policy_id unrepresentable: no consuming form exists under spending; neither fabricated as a hex literal nor relocated to the datum (no byte-string field type, PAS-15(10)) - dropped and recorded (PAS-21(3); CU-152 precedent)
 - Source consts account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22,25) have no expressible use; not fabricated into checks
-- Aiken else(_) { fail } (bank.ak:164-166) pins spending; no other-purpose artifact written (CU-019 purpose-pinning convention)
+- Aiken else(_) { fail } (bank.ak:164-166) pins spending; the single-purpose artifact carries the CU-019 purpose-pinning convention.
 - Parse gate not run by this lane (ask forbids parsers/builds); shell-4 route-register forms only, expected to parse; controller verifies per A5/A6
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (GPL-3.0); this W7 row is a user-ruling promotion whose corpus license record may be empty or copyleft - I did not independently verify license provenance and disclose the promotion here per the ask. Parse gate NOT run by this lane (ask forbids parsers/builds/compilers): the shell is expected to parse as route-register shell 4, controller verifies per A5/A6. Reviewer left 'queued'; senior review pending; never self-accepted. Program name CardanoCtfBank derived from the source subject (validator 'bank', bank_10_transfer) per PAS-14; no work order pinned a name. Net acceptance relation: the artifact's bare accept is strictly more permissive than the source (fail-open); PAS-19 leaves the posture to review.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - Entire bank accounting policy inexpressible on the locked adabasic surface (no reference-input, input/output, value/mint, other-output-datum, or arithmetic constructs; ABA-08/ABA-13/ABA-20) - artifact is the spending shell plus one fail-closed REJECT; net relation strictly stronger (accepts nothing).

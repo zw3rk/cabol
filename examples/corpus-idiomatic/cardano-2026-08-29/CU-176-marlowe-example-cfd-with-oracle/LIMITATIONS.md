@@ -20,14 +20,14 @@ Lane uncertainties for the reviewer: Reviewer should confirm: (1) line-width - 2
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (margin arms accept with no deposit, price values uncarried); located refusal, no artifact ships
 - Margin honest guards PartyPostsTwentyAdaMarginDeposit and CounterpartyPostsThirtyAdaMarginDeposit: exact-match deposit legs (Semantics.hs:684-697); no deposit-amount spelling; past-fence deposits close via timeout continuations (yaml:74, :87).
-- Oracle honest guards OracleReportsAdaUsdPriceWithinBounds / OracleReportsUsdAdaPriceWithinBounds: choice values uncarried (no oracle-choice spelling).
+- Oracle honest guards OracleReportsAdaUsdPriceWithinBounds / OracleReportsUsdAdaPriceWithinBounds: choice values stay uncarried — the oracle-choice legs stay outside the surface spelling register.
 - Battery refs: CU-176.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-176.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Four upper-bound arm fences (1929587625000 :190-191, 1961123625000 :188-189, 2024195625000 :186-187, 2087267625000 :184-185) unexpressible: only effective-lower-bound validity views are evidenced (StartsAfter/StartsAtOrAfter); every arm is fail-open in the upper time direction (Semantics.hs:623).
-- Settlement unexpressible end to end: revaluation let (:100-116) needs value-of-choice + arithmetic (PAS-15(11)); three-way direction branch (:118-122/:151-155/:183) needs if/then/else (PAS-15(5)); min caps and loser-to-winner role-account pays (:131-149, :164-182) have no carrying form; the let-bound notional/margins (:41-48) stay uncarried, not dead consts.
-- Deposit arms fail-open on amount: EQUAL-deposit match (Semantics.hs:685) into the depositor's own role account has no surface form (no value-received accessor; PAS-12 bars output scans).
+- Settlement unexpressible end to end: revaluation let (:100-116) needs value-of-choice + arithmetic (PAS-15(11)); three-way direction branch (:118-122/:151-155/:183) needs if/then/else (PAS-15(5)); min caps and loser-to-winner role-account pays (:131-149, :164-182) have no carrying form; the let-bound notional/margins (:41-48) stay uncarried, not dead consts. [CAP:ARITH] [CAP:OUTPUT-SCAN]
+- Deposit arms fail-open on amount: EQUAL-deposit match (Semantics.hs:685) into the depositor's own role account has no surface form (no value-received accessor; PAS-12 bars output scans). [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - No state threading (PAS-15(3)): arms fireable in any order, without a prior margin, price reports in either order.
 - Close-payout distribution via the Marlowe payout validator and the driver's Withdraw ops (:323-335) untranslated: no second program (PAS-01), no script-address payment form.
 - Driver operations and balance expectations (:3-32, :193-343), incl. scenario quotes 1200000/:281 and 700000/:305, are harness effects (PAS-15(14)) and not instantiated.
@@ -35,7 +35,6 @@ Lane uncertainties for the reviewer: Reviewer should confirm: (1) line-width - 2
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids builds/parsers/compiles (controller verifies; `dune exec pascard -- parse` not executed). Shell 2 carries no era clause, same as the CU-019/CU-029/CU-041/CU-112 DOs in PAS-17(2). The direct sibling CU-171 (same repo/commit, translated 2026-09-30) is same-wave with reviewer queued — I follow its conventions as the row family's established shapes, backed by the PAS-17(2) accepted DOs, not by an acceptance verdict of CU-171 itself. No program name was pinned by the ask; `MarloweExampleCfdWithOracle` is derived from the unit slug per PAS-14 on the CU-171 pattern. Fence-grouping wording is finer than CU-171's two-group header (each fence cited with the when-block it closes); the header as first shipped misattributed three of the four fences — corrected in W6 review round 1 to the indent-verified attributions (1929587625000/1961123625000 close the deposit whens :50/:62, 2024195625000/2087267625000 the choice whens :77/:90).
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(party), SignedBy(counterparty), SignedBy(oracle), StartsAtOrAfter(1645590825000), StartsAtOrAfter(1645590885000); 4-arm constr dispatch. Verdict battery pairs-3.json CU-176 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
-
 ## adabasic
 
 - All four redeemer arms fail closed — the artifact accepts nothing; net acceptance relation (strictly stronger, rejects strictly more) recorded in the artifact.

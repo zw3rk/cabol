@@ -61,14 +61,14 @@ Lane uncertainties for the reviewer: Ledger.Interval after/before definitions li
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (late redeem accepts on payment alone); located refusal, no artifact ships
-- Redeem honest guard RedeemMeetsAllTargetsBeforeDeadline: escrowDeadline-after plus meetsTarget payment of 1500 (Escrow.hs:211-212); no deadline/meets-target spelling on this entry. Refund keeps contributor signature with the disclosed StartsAtOrAfter lower fence.
+- Redeem honest guard RedeemMeetsAllTargetsBeforeDeadline: escrowDeadline-after plus meetsTarget payment of 1500 (Escrow.hs:211-212); no deadline/meets-target spelling on this entry. Refund keeps contributor signature with the disclosed StartsAtOrAfter lower fence. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Battery refs: CU-138.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-138.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Target-list reduction: unbounded escrowTargets (Escrow.hs:147) reduced to one expressible pkh target (datum recipient/amount); redeem checks only that target — fail-open vs the source's all-targets check (no list types PAS-15(9), no loops PAS-15(6)).
-- ScriptTarget leg (scriptOutputsAt + OutputDatumHash equality + value geq, Escrow.hs:199-204) untranslated: no output-datum inspection or script-address value check on this surface — recorded capability gap.
-- Redeem deadline guard (escrowDeadline after validityRange, Escrow.hs:211; whole validity range strictly before deadline, Interval.hs:430-431) dropped: no upper-bound Validity predicate evidenced (only StartsAfter/StartsAtOrAfter) — Redeem residual is fail-open in time (late redeems accepted).
+- Target-list reduction: unbounded escrowTargets (Escrow.hs:147) reduced to one expressible pkh target (datum recipient/amount); redeem checks only that target — fail-open vs the source's all-targets check (no list types PAS-15(9), no loops PAS-15(6)). [CAP:DATUM-LIST] [CAP:LOOPS]
+- ScriptTarget leg (scriptOutputsAt + OutputDatumHash equality + value geq, Escrow.hs:199-204) untranslated: no output-datum inspection or script-address value check on this surface — recorded capability gap. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- Redeem deadline guard (escrowDeadline after validityRange, Escrow.hs:211; whole validity range strictly before deadline, Interval.hs:430-431) dropped: the artifact carries the StartsAtOrAfter lower fence; the datum-driven upper-bound side stays unrendered (EndsBefore view ships per CU-136 precedent) — Redeem residual is fail-open in time (late redeems accepted).
 - Validator parameters (deadline, target list) relocated to the datum per PAS-21(3): trust-model change from per-instance compiled parameters to per-output datum configuration, disclosed in the header.
 - Datum ABI is this surface's record encoding [Constr 0 [contributor, deadline, recipient, amount]], not the source's datum=PaymentPubKeyHash with lifted EscrowParams script parameters — instance ABI change.
 - POSIXTime rendered as Integer by the CU-022/CU-041 Integer-field convention (PosixTime ships) and the source's `deadline - 1` interval arithmetic folded into the StartsAtOrAfter reading [CAP:ARITH] (PAS-15(11); PosixTime -> Integer, PAS-15(10)).

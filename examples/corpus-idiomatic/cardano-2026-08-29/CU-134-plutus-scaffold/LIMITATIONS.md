@@ -22,24 +22,23 @@ Lane uncertainties for the reviewer: License: row record empty, user ruling 2026
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (ref-consumption leg missing, quantity-only mint accepts); located refusal, no artifact ships
-- Honest guard MintConsumesAnchorUtxo: the anchor-UTxO-consumed leg beside pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-29); no spent-input-identity spelling beyond the value fence.
+- Honest guard MintConsumesAnchorUtxo: the anchor-UTxO-consumed leg beside pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-29); no spent-input-identity spelling beyond the value fence. [CAP:INPUT-ENUM] [CAP:MINT]
 - Battery refs: CU-134.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-134.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Rendered subject is nftMp only; alwaysSucceeds, mkSimpleMP and mkPasswordValidator are not rendered — the one-artifact-per-lane constraint (I-6) rules out the PAS-01 role-named sibling split (CU-001 pattern).
 - nftMp's ref-consumption leg ('UTxO not consumed', source :27-29) dropped: Context.Tx.AuthoritySpent accepts only a frozen compile-time (txid,index) literal (src/backend/residual_sc_fragment.ml:1936-1944); pinning one would fabricate an anchor the source never pins (CU-104/CU-108 objection).
-- nftMp's parameter-named TokenName tn is not pinned: MintsExactlyOne constrains 'exactly one own-policy name at quantity 1' without naming it; the name parameter has no surface form (PAS-21(3)).
+- nftMp's parameter-named TokenName tn is not pinned: MintsExactlyOne constrains 'exactly one own-policy name at quantity 1' without naming it; the name parameter has no surface form (PAS-21(3)). [CAP:MINT]
 - MintsExactlyOne is stricter than the source on name cardinality (source permits co-minting other own-policy names beside tn at 1; a second own-policy entry is rejected here, residual_sc_fragment.ml:1706-1708); net acceptance relation vs the source nftMp is neither weaker nor stronger — stated in the header per PAS-19.
 - nftMp's three parameters (ignored script hash, ref, tn) are unrepresentable: no parameter form exists and a minting endpoint has no datum for PAS-21(3) relocation; nothing fabricated.
 - mkSimpleMP not rendered: its PMintRedeemer enum is declarable in wire order (PAS-18) but both branch guards are mint-quantity sign checks (pvalueOf > 0 / < 0, source :50-54), inexpressible — no mint-value accessor (PAS-11), no evidenced comparison beyond >= (PAS-15(11)), no Value form (PAS-15(12)); the only available posture would be documented fail-open bare accepts (PAS-19(c)).
-- mkPasswordValidator not rendered: sha3_256 is a non-evidenced hash family (PAS-13); the parameterized pwHash and the redeemer-carried plaintext password have no surface forms (source :61-85, with the source's own never-use-in-real-contracts warning :61-65).
+- mkPasswordValidator not rendered: sha3_256 is a non-evidenced hash family (PAS-13); the parameterized pwHash and the redeemer-carried plaintext password have no surface forms (source :61-85, with the source's own never-use-in-real-contracts warning :61-65). [CAP:HASH-BLAKE]
 - alwaysSucceeds not rendered separately: its exact behavior is the bare accept; a separate spending shell would tell a second policy story for a scaffold smoke-test export (PAS-20 / CU-032 lesson).
-- The source's pguardC failure messages ('UTxO not consumed', 'Wrong NFT mint amount', 'Incorrect password', and mkSimpleMP's two messages) are dropped: no reject channel exists (PAS-15(4)).
+- The source’s pguardC failure messages (‘UTxO not consumed’, ‘Wrong NFT mint amount’, ‘Incorrect password’, and mkSimpleMP’s two messages) are dropped with the legs they annotate; failure aborts through the structural check (PAS-15(4), PAS-07).
 
 Lane uncertainties for the reviewer: License recorded exactly as the controller gave ('unknown'); this W7 row is a user-ruling promotion whose corpus license record is empty — the controller should confirm the ruling covers CU-134. The parse gate (dune exec pascard -- parse) was NOT run: the ask forbids running parsers/compilers; the artifact uses only route-register forms (PAS-17 shell 2; the FC04/CU-108 mint leg), so it is expected to parse, but that is expectation, not an executed check. Subject selection among the file's four exports (nftMp, strongest on-chain policy, PAS-20 discipline) needs reconciliation against sibling-language lanes for this unit (controller-owned). Header date is pinned to 2026-09-30 by the ask although the session date is 2026-10-02.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all). Verdict battery pairs-5.json CU-134 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
-
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked `as` conversions, constr dispatch in source arm order). Preserved checks: accept-all (zero preserved). Verdict battery pairs-5.json CU-134 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 10 contexts.
 ## adabasic
 
 - Only SPENDING CONTEXT is sanctioned: both minting policies (nftMp, mkSimpleMP) are purpose-gap companions mapped in comments, never rendered or purpose-swapped (ABA-20; CU-108/CU-159 precedent).
