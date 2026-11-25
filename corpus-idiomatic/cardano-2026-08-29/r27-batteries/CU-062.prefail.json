@@ -2,7 +2,7 @@
  "unit": "CU-062-payment-subscription",
  "corpus_row": "CC-0062",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard",
- "artifact_sha256": "a46b2b5e35175284b42c17e908d573ec80f4e00b6e563c521ae1740e4b1b5f71",
+ "artifact_sha256": "187856fa64be97a62056a4df844367d8dffab1079b014969c31b815fe5cb2e00",
  "oracle": {
   "repo": "Anastasia-Labs/payment-subscription",
   "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47",

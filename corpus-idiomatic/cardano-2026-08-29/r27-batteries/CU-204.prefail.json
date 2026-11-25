@@ -2,7 +2,7 @@
  "unit": "CU-204-vesting",
  "corpus_row": "CC-0204",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard",
- "artifact_sha256": "dadcb376efaec930082e29618ed9b315983636ee41225cd03df4594cf0c645d9",
+ "artifact_sha256": "95ba876c1686fe137e5ec1298da6467a00627e5feadeed2819e01c96d1bc9859",
  "oracle": {
   "repo": "lley154/helios-examples",
   "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",

@@ -2,7 +2,7 @@
  "unit": "CU-084-transaction-level-minting",
  "corpus_row": "CC-0084",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard",
- "artifact_sha256": "5ef9617845c1e99971753719b58664033fce5cab48e2dc612dd4bd07b24e9da9",
+ "artifact_sha256": "97cffce4e0e3e2fcd42e369f9967553613c392643c66d059faa9fa0ff8db66bf",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
