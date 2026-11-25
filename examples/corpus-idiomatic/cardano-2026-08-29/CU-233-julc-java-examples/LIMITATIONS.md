@@ -36,8 +36,8 @@ Lane uncertainties for the reviewer: The parse route (dune exec adabasic -- pars
 
 ## karda
 
-- The pinned file's effective policy has NO deadline leg — isPastDeadline (source:7-9) is dead code; translated as dropped with header disclosure, no guard added (adding one would reject spends the source accepts; net relation: neither weaker nor stronger, identical accept sets on corresponding datum encodings).
-- Datum fields typed by role (PlutusV3.PubKeyHash; PlutusV3.POSIXTime) over the source's raw PlutusData — the locked typed constrType module form is the only sanctioned datum shape (KRD-14); encoding refinement recorded in the header, not silent.
+- The pinned file's effective policy has NO deadline leg — isPastDeadline (source:7-9) is dead code; translated as dropped with header disclosure, no guard added (adding one would reject spends the source accepts).
+- Datum fields typed by role (PlutusV3.PubKeyHash; PlutusV3.POSIXTime) over the source's raw PlutusData — the locked typed constrType module form is the only sanctioned datum shape (KRD-14); encoding refinement recorded in the header, not silent. Verdict consequence (PARTIAL direction): a non-integer deadline (bytes, Constr, List) is source-accepted (PlutusData fields carry no guard, StrictBoundaryGenerator.java:166) and rejected here (disclosed wrong-reject, fail-closed; 3 r37 battery rows).
 - VestingDatumV1 is the locked campaign stand-in resolved from the installed module set; no schema products exist to machine-verify field typing at this base commit.
 - No time-fence guard exists to spell: had the dead helper been live, its strict currentTime > deadline reading (source:8-9) would map to the KRD-16 strict family (> over the effective validity view).
 - Route/parser check not run per lane law (ask forbids builds/parsers; controller verifies) — locked-form artifact is accepted-pending-route.
@@ -54,3 +54,7 @@ Lane uncertainties for the reviewer: 1) require message "unauthorized" is adopte
 - No builds, parsers, or compilers run per work order; locked-surface conformance checked by fixture/authority cross-reference only -- controller runs the parse gate (A5/A6).
 
 Lane uncertainties for the reviewer: Entry atom vesting_claim/1 is free vocabulary (CLG-14; selection is export_validator-driven) -- a reviewer may relabel. Datum module vesting_datum_v1 coincides with the locked fixture's import; here the coincidence is exact (same two fields, same order: beneficiary, deadline), so no schema entry beyond the fixture's is assumed -- its product status at base commit is the recorded A6 gap. Beneficiary/deadline typed payment_key_hash/integer by the datum module while the source fields are opaque PlutusData (the CU-041 schema-typing move, disclosed). No parse/check run (work order bars parsers/compilers; base route rejects locked forms, HARNESS.md 2026-09-22): accepted-pending-route (A6), controller verifies. Lane id written in CLG-19.2's wave-<unit-slug>-cardalog form; same-wave sibling CU-232 used a short form -- controller may normalize to coverage.jsonl.
+## karda-r37 battery (CU-233-julc-java-examples)
+
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 12 rows (11 carried + 1 new deadline-list row), 5 original accepts, 7 original rejects, 9 MATCH + 3 disclosed DIFFs (deadline bytes/Constr/List, all fail-closed), 0 wrong-accepts at default and -O1.
+- Texts corrected: the unit no longer claims identical accept sets -- the non-integer-deadline source-accept drop is stated in the header and here. Claim: PARTIAL.
