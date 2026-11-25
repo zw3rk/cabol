@@ -1189,6 +1189,138 @@ let edited_comma_fit _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "1")
 
+(* Lane 86 r28 (review r26 B2): [,] rides inside the floating [$]
+   string, so [$$,$$9] holds four digits: 5000 fits. COBOL 50001. *)
+let edited_float_comma_5000_fit _ =
+  check_value ~label:"edited-float-comma-5000-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$,$$9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "50001")
+
+(* Lane 86 r28 (review r26 B2): [$$,$$9] boundary fit: 9999 fits. COBOL 99991. *)
+let edited_float_comma_9999_fit _ =
+  check_value ~label:"edited-float-comma-9999-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$,$$9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 9999 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "99991")
+
+(* Lane 86 r28 (review r26 B2): [$$,$$9] overflow twin: 10000 runs ON. *)
+let edited_float_comma_10000_ovf _ =
+  check_value ~label:"edited-float-comma-10000-ovf"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$,$$9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 10000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r28 (review r26 B2): the big currency float
+   [$$,$$$,$$9.99] holds its integer digits through two commas:
+   1234567 fits. COBOL 1 (returns F). *)
+let edited_float_big_currency_fit _ =
+  check_value ~label:"edited-float-big-currency-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$,$$$,$$9.99.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 1234567 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "1")
+
+(* Lane 86 r28 (review r26 B2): big currency overflow twin. *)
+let edited_float_big_currency_ovf _ =
+  check_value ~label:"edited-float-big-currency-ovf"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$,$$$,$$9.99.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 100000000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r28 (review r26 B2): floating minus with an embedded
+   comma: [---,--9] holds five digits, so -99999 fits. COBOL -999989. *)
+let edited_float_minus_comma_fit _ =
+  check_value ~label:"edited-float-minus-comma-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ---,--9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 0 - 99999 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-999989")
+
+(* Lane 86 r28 (review r26 B2): minus-comma-float overflow twin. *)
+let edited_float_minus_comma_ovf _ =
+  check_value ~label:"edited-float-minus-comma-ovf"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ---,--9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 100000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r28 (review r26 B2): floating plus with an embedded
+   comma: [++,++9] holds four digits, so -5000 fits. COBOL -49999. *)
+let edited_float_plus_comma_fit _ =
+  check_value ~label:"edited-float-plus-comma-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ++,++9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 0 - 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49999")
+
+(* Lane 86 r28 (review r26 B2): B rides inside the floating minus
+   string: [--B--9] holds four digits, so -5000 fits. COBOL -49999. *)
+let edited_float_minus_b_fit _ =
+  check_value ~label:"edited-float-minus-b-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC --B--9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 0 - 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49999")
+
 (* Lane 86 r24 (review r22 B1): a trailing-sign-edited receiver from
    an expression: 0 - 5 fits. *)
 let edited_trailing_sign_expr _ =
@@ -3237,6 +3369,15 @@ let suite =
          "edited-float-dollar-fit" >:: edited_float_dollar_fit;
          "edited-point-overflow" >:: edited_point_overflow;
          "edited-comma-fit" >:: edited_comma_fit;
+         "edited-float-comma-5000-fit" >:: edited_float_comma_5000_fit;
+         "edited-float-comma-9999-fit" >:: edited_float_comma_9999_fit;
+         "edited-float-comma-10000-ovf" >:: edited_float_comma_10000_ovf;
+         "edited-float-big-currency-fit" >:: edited_float_big_currency_fit;
+         "edited-float-big-currency-ovf" >:: edited_float_big_currency_ovf;
+         "edited-float-minus-comma-fit" >:: edited_float_minus_comma_fit;
+         "edited-float-minus-comma-ovf" >:: edited_float_minus_comma_ovf;
+         "edited-float-plus-comma-fit" >:: edited_float_plus_comma_fit;
+         "edited-float-minus-b-fit" >:: edited_float_minus_b_fit;
          "edited-trailing-sign-expr" >:: edited_trailing_sign_expr;
          "edited-point-neg-unsigned" >:: edited_point_neg_unsigned;
          "edited-no9-zzz-overflow" >:: edited_no9_zzz_overflow;
