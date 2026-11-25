@@ -14,7 +14,7 @@
   {
    "name": "accept-terminate-owner",
    "expect": "accept",
-   "why": "source accepts: Terminate + owner signature (pterminateYieldFarming, YieldFarming.hs:177-192); artifact accepts",
+   "why": "source accepts: Terminate + owner signature (pterminateYieldFarming, YieldFarming.hs:177-189); artifact accepts",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
   },
   {

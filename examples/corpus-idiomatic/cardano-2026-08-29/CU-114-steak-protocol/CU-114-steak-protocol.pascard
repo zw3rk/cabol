@@ -90,7 +90,7 @@
    slot_leader_interval-multiple), the block-hash construction
    sha2_256(bytes_big_from_unsigned_int(elected) + prev_state.to_cbor() +
    producer_signature) (:172-182) and the producer commit-reveal
-   verify_commited_signature (util.py:181-186: sha2_256(secret) equals the
+   verify_commited_signature (steak_protocol/onchain/util.py:181-185: sha2_256(secret) equals the
    committed hash and sha2_256(message + secret) the revealed signature - a hash
    commit-reveal, no signature builtin) need byte concatenation, CBOR serialisation
    and hashing over constructed data; the surface's only hash form is the
@@ -105,7 +105,7 @@
    bounds, and the committed-hash deque rotation slice-compare :713-717) has no
    list type or operators on this surface (PAS-15(9)/(11)). The auth-NFT mint gates
    check_mint_one_auth_nft/check_burn_one_auth_nft/check_no_auth_nft_mint
-   (:506-530, via check_mint_exactly_n_with_name util.py:20) need mint-map lookup
+   (:506-530, via check_mint_exactly_n_with_name steak_protocol/onchain/util.py:20) need mint-map lookup
    by policy and name - PAS-11 bars invented mint accessors, and the evidenced
    MintsExactlyOne() (FC04) is deliberately not reused: it is the minting-purpose
    one-shot form and would fabricate quantity and policy conditions under spending

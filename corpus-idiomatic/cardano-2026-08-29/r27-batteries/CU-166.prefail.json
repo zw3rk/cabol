@@ -26,7 +26,7 @@
   {
    "name": "reject-wrong-purpose-spend",
    "expect": "reject",
-   "why": "source errors on any non-certifying ScriptInfo (`_ -> perror`, Certifying.hs:91); artifact rejects too",
+   "why": "source errors on any non-certifying ScriptInfo (`_ -> perror`, Certifying.hs:90); artifact rejects too",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   }
  ],

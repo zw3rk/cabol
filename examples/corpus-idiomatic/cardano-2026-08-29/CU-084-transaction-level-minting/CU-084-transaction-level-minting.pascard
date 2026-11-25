@@ -52,7 +52,7 @@
     (pinned pluc, default and -O1).
     r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
     mint-coupling gate (validate_mint_minimal: a non-zero amount of the
-    policy's asset is minted/burnt, tx-level-minter.ak:54-56; the full
+    policy's asset is minted/burnt, tx-level-minter.ak:45-47; the full
     validate_mint adds the Mint-purpose redeemer pair and callback
     :27-45). No mint-field accessor is evidenced and invented accessors
     are barred (PAS-11); the mint-adjacent MintsExactlyOne form would

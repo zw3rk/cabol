@@ -78,7 +78,7 @@
    Datum ABI: all twelve SwapDatum fields are typed outside the
    evidenced {PaymentKeyHash, Integer} set - PolicyId, AssetName,
    Rational{numerator, denominator}, Option<OutputReference>,
-   Option<Int> (types.ak:5-20, common/types.ak:12-15; PAS-15(10)) -
+   Option<Int> (types.ak:5-20, common/types.ak:11-14; PAS-15(10)) -
    and none feeds an expressible guard (the prices' only
    comparison-shaped use, the >0 checks, lives in the unmapped
    beacon_destination_check path, utils.ak:291-313), so no datum
