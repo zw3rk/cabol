@@ -366,7 +366,27 @@ let test_eager_declared_fields _ =
   (* A malformed key that the policy reads rejects by check. *)
   Ctx.accept owner_read "BoxOwner accepts" (box_ctx good (int 0));
   assert_reject_d2 owner_read owner_o1 "BoxOwner read owner is 27 bytes"
-    (box_ctx (bytes (String.make 27 'x')) (int 0)) ~default:named_reject
+    (box_ctx (bytes (String.make 27 'x')) (int 0)) ~default:named_reject;
+  (* Lane 99 r32 B1: the whole datum (presence, tag, arity) is checked
+     eagerly at the DIM statement, even when the body reads no field.
+     BoundUnused reads nothing and still rejects every malformed datum
+     at default and -O1 (the locked contract: "Nothing, a malformed
+     datum ... rejects at the DIM statement"). *)
+  let unconstr_fault = "Failure(\"unConstrData: expected Constr Data\")" in
+  let bad_datums =
+    [ ("datum-less spend", constr 1 [], named_reject);
+      ("wrong datum tag", constr 0 [ constr 5 [ good; int 0 ] ], named_reject);
+      ("short datum", constr 0 [ constr 0 [ good ] ], named_reject);
+      (* D2: the kind probe is dropped where the guarded unwrap faults
+         identically; at -O1 every named check stays. *)
+      ("non-constructor datum", constr 0 [ int 7 ], unconstr_fault) ]
+  in
+  List.iter
+    (fun (label, maybe, default) ->
+      let ctx = accepting |> set [ 2; 1 ] maybe in
+      assert_reject_d2 unused unused_o1 ("BoundUnused " ^ label) ctx ~default;
+      assert_reject_d2 quota quota_o1 ("BoxQuota " ^ label) ctx ~default)
+    bad_datums
 
 (* ------------------------------------------------------------------ *)
 (* No signer limit: the whole list is walked, whatever its length, and    *)

@@ -361,42 +361,30 @@ let lower_to_input
                   Pure.enum_index = Pure.enum_index_of contract }
               in
               let span = validator.Core.span in
-              (* Lane 99 r31 C1: reads of optional or possibly-absent
-                 ledger fields (datum content, the validity lower
-                 bound, the redeemer tag/int/bytes views) decode per
-                 use, not at the top of the program. Each runner below
-                 inlines its [Basic_ctx_decode] decode with the use
-                 site's continuation, so the decode's fault (absent or
-                 infinite bound, malformed datum, wrong-shaped
-                 redeemer) fires only on paths that evaluate the read.
-                 Reads whose decode faults only on ledger-impossible
-                 shapes (the signatories list, the validity upper
-                 bound, the script ref-id/policy projections, the
-                 context envelope and payload gates) stay eager. *)
-              let datum_readers decoded =
+              (* Lane 99 r32 B1 (controller correction of r31 C1):
+                 the locked AdaBasic contract says "Nothing, a
+                 malformed datum ... rejects at the DIM statement", so
+                 the typed datum DIM decodes eagerly with its
+                 full-shape check (presence, tag, arity) before policy
+                 execution, and the redeemer tag/int/bytes views decode
+                 eagerly too. ONLY the optional validity lower bound
+                 (which may be infinite) decodes per use via
+                 [lower_reader] below, so a NegInf lower bound rejects
+                 only on paths that evaluate the read (CU-117 class). *)
+              let with_datum decoded body_of =
                 match needs.datum with
-                | None -> []
+                | None -> body_of []
                 | Some record ->
-                    let si_fields =
-                      match decoded.Decode.si_fields with
-                      | Some fields -> fields
-                      | None ->
-                          invalid_arg
-                            "datum read needs a purpose-checked ScriptInfo"
-                    in
-                    List.map
-                      (fun (field : Core.record_field) ->
-                        ( key field.Core.field_name,
-                          fun k ->
-                            Decode.with_datum_fields ~policy:check_policy
-                              supply span ~si_fields
-                              ~maybe_tail:decoded.Decode.si_maybe_tail
-                              ~record
-                              ~body:(fun field_vars ->
-                                k
-                                  (List.assoc field.Core.field_name
-                                     field_vars)) ))
-                      record.Core.fields
+                    Decode.with_datum_fields ~policy:check_policy supply span
+                      ~si_fields:
+                        (match decoded.Decode.si_fields with
+                         | Some fields -> fields
+                         | None ->
+                             invalid_arg
+                               "datum read needs a purpose-checked ScriptInfo")
+                      ~maybe_tail:decoded.Decode.si_maybe_tail
+                      ~record
+                      ~body:body_of
               in
               let lazy_reader flag
                   (binding : Core.binding option)
@@ -437,20 +425,23 @@ let lower_to_input
                  checker gates them to SPENDING (ref) and MINTING
                  (policy), so a missing field list here is a lowering
                  defect, refused located rather than crashing. *)
-              let tag_reader decoded =
-                lazy_reader needs.redeemer tag_binding (fun k ->
-                    Decode.with_redeemer_tag ~policy:check_policy supply span
-                      ~redeemer:decoded.Decode.redeemer ~body:k)
+              let with_redeemer decoded body_of =
+                if needs.redeemer then
+                  Decode.with_redeemer_tag ~policy:check_policy supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
               in
-              let rint_reader decoded =
-                lazy_reader needs.redeemer_int rint_binding (fun k ->
-                    Decode.with_redeemer_int supply span
-                      ~redeemer:decoded.Decode.redeemer ~body:k)
+              let with_redeemer_int decoded body_of =
+                if needs.redeemer_int then
+                  Decode.with_redeemer_int supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
               in
-              let rbytes_reader decoded =
-                lazy_reader needs.redeemer_bytes rbytes_binding (fun k ->
-                    Decode.with_redeemer_bytes supply span
-                      ~redeemer:decoded.Decode.redeemer ~body:k)
+              let with_redeemer_bytes decoded body_of =
+                if needs.redeemer_bytes then
+                  Decode.with_redeemer_bytes supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
               in
               let with_ref_id decoded body_of =
                 if needs.ref_id then
@@ -481,66 +472,88 @@ let lower_to_input
                   ~purpose:validator.Core.purpose ~ctx_var:"ctx"
                   ~check_payload:true
                   ~body:(fun decoded ->
-                    (* Lane 99 r31 C1: the lazy readers inline their
-                       decode at each use; only the eager decoders
-                       wrap the body. *)
+                    (* Lane 99 r32 B1: datum and redeemer views decode
+                       eagerly above; only the validity lower bound
+                       stays a per-use reader (CU-117: infinite bound
+                       faults only where evaluated). *)
                     let readers =
                       List.fold_left
                         (fun map (name, run) ->
                           Pure.String_map.add name run map)
                         Pure.String_map.empty
-                        (datum_readers decoded
-                         @ lower_reader decoded
-                         @ tag_reader decoded
-                         @ rint_reader decoded
-                         @ rbytes_reader decoded)
+                        (lower_reader decoded)
                     in
-                    with_signers decoded (fun signers_var ->
-                        with_upper decoded (fun end_value end_infinite ->
-                            with_ref_id decoded (fun ref_id_var ->
-                            with_policy decoded (fun policy_var ->
-                            let vars = Pure.String_map.empty in
-                            let vars, signers =
-                              match signers_binding with
-                              | None -> (vars, None)
-                              | Some binding ->
-                                  ( Pure.String_map.add
-                                      (key binding.Core.declared_name)
-                                      (Pure.Assigned signers_var) vars,
-                                    Some signers_var )
-                            in
-                            let add_reader vars
-                                (binding : Core.binding option) var =
-                              match binding with
-                              | None -> vars
-                              | Some binding ->
-                                  Pure.String_map.add
-                                    (key binding.Core.declared_name)
-                                    (Pure.Assigned var) vars
-                            in
-                            let vars =
-                              add_reader vars ref_id_binding ref_id_var
-                              |> (fun vars ->
-                                   add_reader vars policy_binding policy_var)
-                            in
-                            let env =
-                              { Pure.vars = vars;
-                                Pure.signers = signers;
-                                Pure.validity_end =
-                                  (if needs.validity_end then
-                                     Some (end_value, end_infinite)
-                                   else None);
-                                Pure.readers = readers }
-                            in
-                            let _, falls, mk_body =
-                              Pure.lower_block info env body
-                            in
-                            if falls then
-                              raise (Falls_through span)
-                            else
-                              mk_body
-                                (Builder.unit
-                                   (Runtime.builder_span span)))))))
+                    with_datum decoded (fun field_vars ->
+                        with_signers decoded (fun signers_var ->
+                            with_upper decoded (fun end_value end_infinite ->
+                                with_redeemer decoded (fun tag_var ->
+                                with_redeemer_int decoded (fun rint_var ->
+                                with_redeemer_bytes decoded (fun rbytes_var ->
+                                with_ref_id decoded (fun ref_id_var ->
+                                with_policy decoded (fun policy_var ->
+                                let vars =
+                                  List.fold_left
+                                    (fun vars (field_name, var) ->
+                                      Pure.String_map.add (key field_name)
+                                        (Pure.Assigned var) vars)
+                                    Pure.empty_env.Pure.vars field_vars
+                                in
+                                let vars, signers =
+                                  match signers_binding with
+                                  | None -> (vars, None)
+                                  | Some binding ->
+                                      ( Pure.String_map.add
+                                          (key binding.Core.declared_name)
+                                          (Pure.Assigned signers_var) vars,
+                                        Some signers_var )
+                                in
+                                let vars =
+                                  match tag_binding with
+                                  | None -> vars
+                                  | Some binding ->
+                                      Pure.String_map.add
+                                        (key binding.Core.declared_name)
+                                        (Pure.Assigned tag_var) vars
+                                in
+                                let add_reader vars
+                                    (binding : Core.binding option) var =
+                                  match binding with
+                                  | None -> vars
+                                  | Some binding ->
+                                      Pure.String_map.add
+                                        (key binding.Core.declared_name)
+                                        (Pure.Assigned var) vars
+                                in
+                                let vars =
+                                  add_reader vars rint_binding rint_var
+                                  |> (fun vars ->
+                                       add_reader vars rbytes_binding
+                                         rbytes_var)
+                                  |> (fun vars ->
+                                       add_reader vars ref_id_binding
+                                         ref_id_var)
+                                  |> (fun vars ->
+                                       add_reader vars policy_binding
+                                         policy_var)
+                                in
+                                let env =
+                                  { Pure.vars = vars;
+                                    Pure.signers = signers;
+                                    Pure.validity_end =
+                                      (if needs.validity_end then
+                                         Some (end_value, end_infinite)
+                                       else None);
+                                    Pure.readers = readers }
+                                in
+                                let _, falls, mk_body =
+                                  Pure.lower_block info env body
+                                in
+                                if falls then
+                                  raise (Falls_through span)
+                                else
+                                  mk_body
+                                    (Builder.unit
+                                       (Runtime.builder_span span)))))))))))
               in
               let program =
                 Builder.program ~name:contract.Core.name ~params:[ "ctx" ]

@@ -1,12 +1,14 @@
-(* Lane 99 r31 C1: reads of optional or possibly-absent ledger fields fire
-   only on the path that uses them.
+(* Lane 99 r32 B1 (correction of r31 C1): the locked AdaBasic contract
+   says "Nothing, a malformed datum ... rejects at the DIM statement",
+   so the typed datum DIM and the redeemer tag/int/bytes views decode
+   eagerly on every path. ONLY the optional validity lower bound (which
+   may be the infinite bound the ledger allows) fires on the path that
+   evaluates the read.
 
-   Before the fix, every [Ctx.ValidityStart] read in any SELECT arm was
-   evaluated on every path: the hoisted range decode faulted on an
+   Before the r31 fix, every [Ctx.ValidityStart] read in any SELECT arm
+   was evaluated on every path: the hoisted range decode faulted on an
    infinite lower bound, so a Refund signed by the source with no lower
-   validity bound — which the ledger allows — was rejected. The same
-   held for the datum content decode (malformed datum faulted paths
-   that never touch the datum) and the redeemer tag/int/bytes views.
+   validity bound was rejected.
 
    These tests compile a two-arm vesting unit (CU-117 shape: the Claim
    arm reads the validity lower bound, the Refund arm does not) and
@@ -14,11 +16,12 @@
    and -O1 levels:
 
    - Refund signed by the beneficiary with a NegInf lower bound
-     accepts (the C1 fix; rejected before it).
+     accepts (the r31 fix, kept in r32; rejected before r31).
    - Claim still checks its bound (NegInf rejects, finite below the
      deadline rejects, at/above the deadline accepts).
    - A malformed datum still rejects on a path that reads a datum
-     field (the decode is lazy, not dropped). *)
+     field (the eager DIM decode, kept in r32; see
+     test_eq_total_decode for the no-read-field paths). *)
 
 open OUnit2
 
@@ -224,8 +227,8 @@ let check_level label level =
     arts
     (ctx_of ~signatories:[ stranger ] ~redeemer:claim ~datum:good_datum
        (range (ext_finite deadline_ms)));
-  (* The datum decode is lazy, not dropped: a malformed datum still
-     rejects on a path that reads a datum field. *)
+  (* The datum DIM decode is eager (r32 B1): a malformed datum
+     rejects on every path, including this reading one. *)
   assert_reject
     ~label:(tag "refund signed, tag-1 datum")
     arts
