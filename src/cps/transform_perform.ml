@@ -2099,12 +2099,25 @@ and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
     contains_exit_app exit_conts th || contains_exit_app exit_conts el
   then None
   else
-    (* The arms establish new bindings (receiver stores, handler
-       writes) the tail observes: carry every tail-read name the arms
-       bind as a join parameter, passed path-sensitively at each jump.
-       A nullary join would run the tail outside the arms' stores and
-       silently read stale values. Continuation names live in a
-       separate namespace and are never parameters. *)
+    (* The tail runs in the join body, outside every store the arms
+       establish — at match time or spliced in later (loop-exit
+       threading splices paragraph-marker tails at the arm leaves and
+       [substitute_paragraph_markers] pastes the bodies there: their
+       stores postdate the jump sites). Carry every tail-read name as
+       a join parameter, passed path-sensitively at each jump: a
+       jump's free variables are late-binding slots, so a later splice
+       that binds one around the jump retargets the body's parameter
+       to the new value — exactly the historical splice's textual
+       order. Restricting to arm-bound names (the r28 first cut) drops
+       later-pasted stores: the body reads the stale outer value
+       (f6's S). A nullary join would have the same defect, so even a
+       tail with no visible binder takes its readers as parameters.
+       Over-passing is value-preserving: a name rebound by no later
+       splice carries the same value it would read free. Loop selves
+       and kernel counters ride along as ordinary values (same name,
+       same binding); continuation names live in a separate namespace
+       and never occur as free value variables, so they are never
+       parameters. *)
     let rec fv bound t =
       match t with
       | TLocated (_, t) -> fv bound t
@@ -2139,12 +2152,7 @@ and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
       | THalt x -> fv bound x
       | TError _ -> VarSet.empty
     in
-    let rebound =
-      VarSet.union (tlet_bound th VarSet.empty) (tlet_bound el VarSet.empty)
-    in
-    let params =
-      VarSet.elements (VarSet.inter (fv VarSet.empty after) rebound)
-    in
+    let params = VarSet.elements (fv VarSet.empty after) in
     let k = fresh_cont "lane86join" in
     let jump = TContApp (k, List.map (fun v -> TVar v) params) in
     (* Value arms (a bare variable or literal, as in the sign
