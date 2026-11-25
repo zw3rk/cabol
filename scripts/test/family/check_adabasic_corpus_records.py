@@ -337,6 +337,16 @@ def encoder_reason_ok(reason, base):
     m = re.search(r"([A-Za-z0-9_./-]+\.[A-Za-z0-9+]+)\:(\d+)", reason or "")
     return bool(m) and os.path.basename(m.group(1)) == base
 
+
+def encoder_reason_has_evidence(reason):
+    """A none/unknown reason must state evidence, not just point at a
+    line: strip every <file>:<line> cite and punctuation; a bare cite
+    leaves nothing (r31 B6: 'unknown (vesting.py:1)' explains nothing)."""
+    rest = re.sub(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9+]+\:\d+(?:-\d+)?",
+                  "", reason or "")
+    rest = re.sub(r"[\s()\[\],;:\"]+", "", rest)
+    return bool(rest)
+
 # Rule G (r30 B6): dual-verdict rows are 6-tuples carrying the fed wire:
 # ("<name>", <data-expr>, <datum-expr>, <redeemer-expr>, "<orig>", "<art>")
 #   # <orig-base>:<line> <why>
@@ -593,6 +603,10 @@ def check_battery_encoder(u, txt, orig):
                 fail(u, "battery-encoder",
                      "ENCODER %s none without reason citing %s:<line>"
                      % (m.group(1), base))
+            elif not encoder_reason_has_evidence(reason):
+                fail(u, "battery-encoder",
+                     "ENCODER %s none reason is a bare cite, not evidence"
+                     % m.group(1))
             enc[m.group(1)] = None
             continue
         # unknown: the encoder lives outside the fetched original
@@ -605,6 +619,10 @@ def check_battery_encoder(u, txt, orig):
                 fail(u, "battery-encoder",
                      "ENCODER %s unknown without reason citing %s:<line>"
                      % (m.group(1), base))
+            elif not encoder_reason_has_evidence(reason):
+                fail(u, "battery-encoder",
+                     "ENCODER %s unknown reason is a bare cite, not evidence"
+                     % m.group(1))
             enc[m.group(1)] = None
     for which in ("datum", "redeemer"):
         if which not in enc:
@@ -622,6 +640,25 @@ def check_battery_encoder(u, txt, orig):
                  "ENCODER %s range %d-%d malformed" % (which, start, end))
         if not kind.strip():
             fail(u, "battery-encoder", "ENCODER %s names no KIND" % which)
+    # r31 B6: a KIND line pins the original's encoder site, and WIRE
+    # pins the same site's allowed shapes: same file (enforced above)
+    # and overlapping ranges, or one of the two cites is stale.
+    wire_cites = {}
+    for m in re.finditer(
+            r"^#\s+WIRE-(DATUM|REDEEMER):\s+.+?\s+@\s*(\S+?):(\d+)(?:-(\d+))?\s*$",
+            txt, re.M):
+        wire_cites[m.group(1).lower()] = (m.group(2), int(m.group(3)),
+                                          int(m.group(4) or m.group(3)))
+    for which in ("datum", "redeemer"):
+        rng = enc.get(which)
+        if rng is None or which not in wire_cites:
+            continue
+        efile, start, end, _kind = rng
+        wfile, wlo, whi = wire_cites[which]
+        if wfile != efile or not (start <= whi and wlo <= end):
+            fail(u, "battery-encoder",
+                 "ENCODER %s range %s:%d-%d does not overlap WIRE-%s cite %s:%d-%d"
+                 % (which, efile, start, end, which.upper(), wfile, wlo, whi))
     # row cites: `# row N: <file>:<line>[-<line>]`
     cites = []
     for m in re.finditer(r"^#\s+row\s+\d+:\s+(\S+?):(\d+)(?:-(\d+))?\s*$",
@@ -652,6 +689,14 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
         fail(u, "battery", "battery file missing: %s" % bat)
         return
     txt = open(bpath, errors="replace").read()
+    # r31 B6: the battery must compile through the shared harness, not
+    # stub verdicts (a lying harness printing expected ROWs is invisible
+    # to every verdict check; the source must show compile evidence).
+    if "compile_levels" not in txt:
+        fail(u, "battery-compile",
+             "battery shows no compile_levels evidence (stub harness?)")
+    if re.search(r"^\s*B\.run\s*=", txt, re.M):
+        fail(u, "battery-compile", "battery stubs the harness runner B.run")
     if (orig.get("commit") or "") not in txt:
         fail(u, "battery", "battery lacks pinned commit %s" % orig.get("commit"))
     if (orig.get("blob_sha") or "") not in txt:
