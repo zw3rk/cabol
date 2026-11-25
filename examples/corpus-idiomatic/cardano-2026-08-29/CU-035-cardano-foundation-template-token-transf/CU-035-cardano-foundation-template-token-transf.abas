@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): anti-batching/value legs inexpressible; strict unit economics.
 ' unit-id: CU-035-cardano-foundation-template-token-transf
 ' corpus-row: CC-0035
 ' source-repo: cardano-foundation/cardano-templates
@@ -11,9 +12,28 @@
 ' lane: w3-cu-0035-adabasic
 ' reviewer: queued
 
+' The source datum is ignored (spend takes Option<Data> and
+' ignores it, token-transfer.ak:26-27); the substantive deficit is
+' the value layer: the asset-presence test, target-asset-name check,
+' and anti-batching scan over the outputs need value inspection
+' and iteration, none sanctioned (ABA-13/ABA-20). A signer-only
+' template would accept the 4 anti-batching classes the source
+' rejects (class (c)), so no rewrite closes the gap. The
+' source-declared record plus DIM below is the record's located
+' anchor, refused with [ABAS-E2279] at the DIM line (CU-208
+' pattern); do not "fix" it by re-adding a USES DIM (that decodes
+' datums the source ignores while the value legs stay
+' inexpressible).
+
 CONTRACT FamilyTokenTransfer
 TARGET PlutusV3
 USES TokenTransferDatumV1
+
+TYPE TokenTransferDatum AS RECORD
+  receiver AS PaymentKeyHash
+  policy AS ByteString
+  assetName AS ByteString
+END TYPE
 
 VALIDATOR TokenTransfer
     SPENDING CONTEXT Ctx
@@ -42,15 +62,13 @@ VALIDATOR TokenTransfer
     ' The Policy and AssetName datum fields record the instance
     ' configuration, but no policy statement can consult them.
     '
-    ' Posture (ABA-22): the receiver-signature leg is faithful and
-    ' made unconditional. This is fail-closed on the source's
-    ' anyone-may-spend dust arm, because accepting without a
-    ' signature would also admit unsigned spends of target-asset
-    ' UTxOs. Net acceptance relation against the source: neither
-    ' weaker nor stronger. Weaker on the dropped anti-batching leg;
-    ' stronger on the dust arm, and stronger on the required
-    ' well-formed datum (the source ignores its datum, so requiring
-    ' a well-formed one is a recorded tightening, as in CU-029).
+    ' Posture (ABA-22 rung b, unreached — the DIM above refuses):
+    ' the receiver-signature leg is kept as the policy attempt;
+    ' what it owes (the value layer: asset-presence, target name,
+    ' anti-batching scan) is stated in the comments and in the lane
+    ' limitations. Net acceptance relation: RECORDED GAP — this
+    ' unit ships no artifact and claims no acceptance. The r29
+    ' relocation is withdrawn.
     '
     ' The source ignores its redeemer, so no CASE is needed, and the
     ' catch-all else(_) fail for non-spend purposes rejects at the

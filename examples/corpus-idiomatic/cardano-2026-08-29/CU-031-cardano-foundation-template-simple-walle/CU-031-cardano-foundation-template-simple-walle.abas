@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is Constr 0 [] (unit-like); strict redeemer.
 ' unit-id: CU-031-cardano-foundation-template-simple-walle
 ' corpus-row: CC-0031
 ' source-repo: cardano-foundation/cardano-templates
@@ -43,27 +44,18 @@
 ' (ABA-20). The signature alone does not entail the transition,
 ' so ExecuteTx fails closed (ABA-22 rung b, r4 B1).
 '
-' The owner parameter relocates to the decoded datum (ABA-24(3)):
-' VerificationKeyHash travels as FundsDatum.Owner, so parameter
-' selection moves to output-datum configuration (CU-029/CU-041
-' pattern). The wallet_script_hash parameter is deliberately NOT
-' relocated: its only consumers are the inexpressible intent-mechanics
-' legs, the artifact never reads it, and a datum field would be dead
-' payload. The source ignores its own spend datum (funds.ak:22
-' _datum_opt); requiring a well-formed datum that carries Owner is a
-' recorded fail-closed tightening (CU-029 pattern).
+' The r29 record relocated the owner parameter to the decoded datum
+' (ABA-24(3)); that relocation is WITHDRAWN in r30 (see below). The
+' wallet_script_hash parameter is not relocated: its only consumers
+' are the inexpressible intent-mechanics legs. The source ignores its
+' own spend datum (funds.ak:22 _datum_opt).
 '
-' Net acceptance relation: strictly stronger than the source
-' (accepts strictly fewer transactions). Per redeemer: ExecuteTx
-' rejects everything the source's intent flow accepts (fail-closed,
-' r4 B1); Withdraw accepts exactly the source's owner-only sweep
-' modulo the datum-presence change -- owner-signed spends of
-' datum-less UTxOs, which the source accepts (funds.ak:22
-' _datum_opt ignored), refuse at the typed DIM (recorded
-' fail-closed tightening above and in LIMITATIONS). This unit has
-' rejection coverage only on ExecuteTx (no accept-leg evidence);
-' Withdraw keeps its source-validated owner-sweep accept leg
-' (funds.ak:73-75).
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 one-field relocation is
+' withdrawn: it decoded Constr 0 [B] datums the source rejects and
+' rejected every unit-shaped datum the source accepts. ExecuteTx
+' stays fail-closed (unreached); what Withdraw owes (the owner
+' key) is stated in its comments and in the lane limitations.
 '
 ' Schema note: USES FundsDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -77,14 +69,28 @@ TARGET PlutusV3
 USES FundsDatumV1
 
 ' Redeemer tags mined from the CABOL translation of this CU (Action =
-' Constr 0 ExecuteTx | Constr 1 Withdraw). ExecuteTx fails closed
-' (r4 B1); Withdraw keeps its source-validated owner sweep.
+' Constr 0 ExecuteTx | Constr 1 Withdraw). Arms kept as the unreached
+' policy attempt: ExecuteTx fails closed (r4 B1), Withdraw owes the
+' owner-parameter sweep.
 TYPE ExecuteTx AS CONSTR 0 ()
 TYPE Withdraw AS CONSTR 1 ()
 
+' The source datum is Constr 0 [] (funds.ak driver locks the unit
+' datum; spend ignores _datum_opt, funds.ak:22): no fields. The
+' locked DIM decodes only tag-0 Constr records through USES modules,
+' so no zero-field datum spelling exists; the declaration below is
+' refused with [ABAS-E2279] at the DIM line. Do not "fix" this by
+' re-adding the one-field DIM (that decodes Constr 0 [B] datums the
+' source rejects and rejects the unit datum the source accepts), by a
+' factory-PARAMETER template (which would ignore the strictly-decoded
+' redeemer, class (c)), or by routing Withdraw to WHEN OTHER while
+' keeping the datum gate (the unit datum still rejects).
+' The strict Action decode (:15-18) is preserved by the SELECT below.
+TYPE UnitDatum AS CONSTR 0 ()
+
 VALIDATOR Funds
     SPENDING CONTEXT Ctx
-    DIM WalletConfig AS FundsDatum = Ctx.Datum
+    DIM WalletConfig AS UnitDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE ExecuteTx
@@ -99,7 +105,9 @@ VALIDATOR Funds
             ' transitions the source rejects (r4 B1).
             REJECT "intent mechanics cannot be verified"
         CASE Withdraw
-            ' Owner-only sweep; fully expressible (funds.ak:73-75).
+            ' Owner-only sweep (funds.ak:73-75), unreached (the DIM
+            ' above refuses): the owner key owes a script-parameter
+            ' spelling. The strict redeemer dispatch above is kept.
             REQUIRE WalletConfig.Owner IN Ctx.Signers
             ACCEPT
         CASE ELSE

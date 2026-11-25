@@ -17,7 +17,7 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: The `after`/`before` semantics are pinned from the corpus's IntersectMBO/plutus c3077e3665ff checkout; plutus-apps' Ledger.Interval wrapper package is not in the corpus checkout, so the re-export chain is inferred from PlutusLedgerApi.V1.Interval's export list (before/after present; identical definitions at :426/:431) and sibling CU-138's accepted pin. My artifact cites Data/Interval.hs, the file I read in full. Whether a genuine 4-field source datum narrows silently or rejects at the DIM is implementation-defined by the stand-in schema (no schema products resolve at this base); disclosed both ways in the artifact notes. Parse route not run (interlock: no builds/parsers) -- accepted-pending-route per A5/A6; controller verifies. Reviewer stays queued; senior review pending.
 
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-139-plutus-apps-use-case-simple-escrow.abas:100:24 (ledger diagnostic; r29 B4 record).
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-139-plutus-apps-use-case-simple-escrow.abas:99:24 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 
