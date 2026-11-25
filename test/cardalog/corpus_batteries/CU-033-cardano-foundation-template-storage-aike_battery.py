@@ -44,7 +44,6 @@ import battery_lib_cardalog as B
 EXE = os.path.join(W, "_build/install/default/bin/cardalog")
 UNIT = "CU-033-cardano-foundation-template-storage-aike"
 TAG = "cu033"
-BATCH = "/Users/angerman/Projects/zw3rk/cabol/.controller/l94-count/r29/batches/3"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
 

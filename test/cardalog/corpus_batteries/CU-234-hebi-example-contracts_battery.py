@@ -48,7 +48,6 @@ import battery_lib_cardalog as B
 EXE = os.path.join(REPO, "_build/install/default/bin/cardalog")
 UNIT = "CU-234-hebi-example-contracts"
 TAG = "cu234"
-BATCH = "/Users/angerman/Projects/zw3rk/cabol/.controller/l94-count/r29/batches/7/rewrite-" + UNIT
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
 

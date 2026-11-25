@@ -52,7 +52,7 @@ W = REPO
 sys.path.insert(0, os.path.join(REPO, "scripts/cost"))
 import contexts as C
 import battery_lib_cardalog as B
-EXE = "/Users/angerman/Projects/zw3rk/cabol-clog-count/_build/install/default/bin/cardalog"
+EXE = os.path.join(W, "_build/install/default/bin/cardalog")
 UNIT = "CU-129-muesliswap-myield-contracts"
 TAG = "cu129"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")

@@ -71,7 +71,6 @@ import battery_lib_cardalog as B
 EXE = os.path.join(REPO, "_build/install/default/bin/cardalog")
 UNIT = "CU-212-pebble-two-party-escrow"
 TAG = "cu212"
-BATCH = "/Users/angerman/Projects/zw3rk/cabol/.controller/l94-count/r29/batches/8"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
 SIDECAR = os.path.join(W, "test/cardalog/corpus_batteries", "CU-212-pebble-two-party-escrow.params.json")

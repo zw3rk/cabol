@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-082-wingriders-parsing-comparison
 #   original: WingRiders/parsing-education @ 017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f : aiken/validators/pool.ak
-#   fetched blob sha: 0a211f1750488d8180491d6847d6f84942a18 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e4f74425b4caddf3d327a5353dd (== SOURCE.md cardalog pin and fetch manifest row)
+#   fetched blob sha: 0a211f1750488d8180491d684ed7d6f84942a18f (origin: github; bytes fetched at the pinned commit)
+#   source sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none carried (every source parameter - validity_policy_id,
 # staking_rewards_policy_id, enforced_script_output_datum_hash and
 # treasury_holder_script_hash over PoolConfig (types.ak:5-15) - feeds only

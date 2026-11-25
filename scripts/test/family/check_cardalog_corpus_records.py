@@ -147,6 +147,61 @@ def check_tally(errors, unit, name, value, total_must=None):
     return (a, b)
 
 
+def check_battery_header(errors, u, o, bdir, bf, rt):
+    """Shared F/P + gapdemo header verification. Returns hdr or None."""
+    hdr = battery_header(bf)
+    if hdr is None:
+        fail(errors, "%s: battery unreadable" % u)
+        return None
+    # Rule 8: shipped batteries reference only tracked tree paths.
+    for pat in ("/Users/", "/private/", "/tmp/", "T/l94-count",
+                ".controller"):
+        if pat in open(bf).read():
+            fail(errors, "%s: battery references scratch path %s" % (u, pat))
+            return None
+    # Rule 4: battery header pins == ledger pins.
+    for k in ("unit", "repo", "commit", "path", "blob_sha", "sha256"):
+        if hdr["provenance"].get(k) != (u if k == "unit" else o.get(k)):
+            fail(errors, "%s: battery header %s != ledger (%r)"
+                 % (u, k, hdr["provenance"].get(k)))
+    # Rule 5: WIRE declarations present, cited inside the original.
+    # Every file:line cite in the whole battery file must land
+    # inside the fetched original (bogus ranges fail).
+    for cm in CITEPIECE_RE.finditer(open(bf).read()):
+        if "=" in cm.group(1) or ("." not in cm.group(1)
+                                  and "/" not in cm.group(1)):
+            continue
+        if os.path.basename(cm.group(1)) in (
+                os.path.basename(bf), "contexts.py",
+                "battery_lib_cardalog.py", "cardalog"):
+            continue
+        if cm.group(1).endswith((".json", ".uplc", ".params")):
+            continue
+        s, e = int(cm.group(2)), int(cm.group(3) or cm.group(2))
+        if not (1 <= s <= e):
+            fail(errors, "%s: cite %s:%d-%d malformed"
+                 % (u, cm.group(1), s, e))
+            continue
+        if os.path.basename(cm.group(1)) == os.path.basename(
+                o["path"]) and e > o["source_lines"]:
+            fail(errors, "%s: cite %s:%d-%d outside source_lines=%d"
+                 % (u, cm.group(1), s, e, o["source_lines"]))
+    for w in ("DATUM", "REDEEMER"):
+        if w not in hdr["wires"]:
+            fail(errors, "%s: battery missing WIRE-%s" % (u, w))
+    if not hdr["encoders"]:
+        fail(errors, "%s: battery missing ENCODER cite" % u)
+    for c in hdr["cites"]:
+        if os.path.basename(c["file"]) == os.path.basename(
+                o["path"]) and c["end"] > o["source_lines"]:
+            fail(errors, "%s: cite %s:%d-%d outside source_lines=%d"
+                 % (u, c["file"], c["start"], c["end"], o["source_lines"]))
+    if len(hdr["rows"]) != rt:
+        fail(errors, "%s: battery header rows=%d != rows_tested=%d"
+             % (u, len(hdr["rows"]), rt))
+    return hdr
+
+
 def static_check(root, errors):
     corp = os.path.join(root, "examples/corpus-idiomatic/cardano-2026-08-29")
     bdir = os.path.join(root, "test/cardalog/corpus_batteries")
@@ -269,52 +324,9 @@ def static_check(root, errors):
             for k in bat:
                 if k not in ("file", "result"):
                     fail(errors, "%s: unexpected battery key %r" % (u, k))
-            hdr = battery_header(bf)
+            hdr = check_battery_header(errors, u, o, bdir, bf, rt)
             if hdr is None:
-                fail(errors, "%s: battery unreadable" % u)
                 continue
-            # Rule 4: battery header pins == ledger pins.
-            for k in ("unit", "repo", "commit", "path", "blob_sha", "sha256"):
-                if hdr["provenance"].get(k) != (u if k == "unit"
-                                                else o.get(k)):
-                    fail(errors, "%s: battery header %s != ledger (%r)"
-                         % (u, k, hdr["provenance"].get(k)))
-            # Rule 5: WIRE declarations present, cited inside the original.
-            # Every file:line cite in the whole battery file must land
-            # inside the fetched original (bogus ranges fail).
-            for cm in CITEPIECE_RE.finditer(open(bf).read()):
-                if "=" in cm.group(1) or ("." not in cm.group(1)
-                                          and "/" not in cm.group(1)):
-                    continue
-                if os.path.basename(cm.group(1)) in (
-                        os.path.basename(bf), "contexts.py",
-                        "battery_lib_cardalog.py", "cardalog"):
-                    continue
-                if cm.group(1).endswith((".json", ".uplc", ".params")):
-                    continue
-                s, e = int(cm.group(2)), int(cm.group(3) or cm.group(2))
-                if not (1 <= s <= e):
-                    fail(errors, "%s: cite %s:%d-%d malformed"
-                         % (u, cm.group(1), s, e))
-                    continue
-                if os.path.basename(cm.group(1)) == os.path.basename(
-                        o["path"]) and e > o["source_lines"]:
-                    fail(errors, "%s: cite %s:%d-%d outside source_lines=%d"
-                         % (u, cm.group(1), s, e, o["source_lines"]))
-            for w in ("DATUM", "REDEEMER"):
-                if w not in hdr["wires"]:
-                    fail(errors, "%s: battery missing WIRE-%s" % (u, w))
-            if not hdr["encoders"]:
-                fail(errors, "%s: battery missing ENCODER cite" % u)
-            for c in hdr["cites"]:
-                if os.path.basename(c["file"]) == os.path.basename(
-                        o["path"]) and c["end"] > o["source_lines"]:
-                    fail(errors, "%s: cite %s:%d-%d outside source_lines=%d"
-                         % (u, c["file"], c["start"], c["end"],
-                            o["source_lines"]))
-            if len(hdr["rows"]) != rt:
-                fail(errors, "%s: battery header rows=%d != rows_tested=%d"
-                     % (u, len(hdr["rows"]), rt))
             if "refusal" in r and r["refusal"] is not None:
                 fail(errors, "%s: %s carries a refusal" % (u, cls))
             if cls == "FAITHFUL":
@@ -343,6 +355,9 @@ def static_check(root, errors):
                     fail(errors, "%s: gapdemo file missing" % u)
                 elif bat.get("result") != "PASS":
                     fail(errors, "%s: gapdemo result != PASS" % u)
+                else:
+                    check_battery_header(errors, u, o, bdir,
+                                         os.path.join(bdir, bat["file"]), rt)
             ref = r.get("refusal") or {}
             for k in ref:
                 if k not in ("route", "code", "location", "detail"):

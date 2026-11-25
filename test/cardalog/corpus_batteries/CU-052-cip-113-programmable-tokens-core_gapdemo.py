@@ -1,7 +1,7 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-052-cip-113-programmable-tokens-core
 #   original: cardano-foundation/cip113-programmable-tokens @ 9db7e0629a1509cc9d41d069f0ef0ed251601173 : validators/issuance_mint.ak
-#   fetched blob sha: 7d3297e80bc0375355d5dc7a1de0450354460bc0 (origin: github; bytes fetched at the pinned commit)
+#   fetched blob sha: 7d3297e80bc0375355d5dc7a1de0354501316bc2 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none carried (minting_logic_cred, registry_node_cs, own
 # policy hash and delegate credentials are deployment-applied validator
