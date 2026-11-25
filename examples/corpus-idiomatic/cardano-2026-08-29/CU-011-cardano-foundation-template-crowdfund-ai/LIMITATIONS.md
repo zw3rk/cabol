@@ -47,18 +47,11 @@ Lane uncertainties for the reviewer: Senior review is queued (reviewer token `qu
 
 ## karda
 
-- Redeemer dispatch DONATE/WITHDRAW/RECLAIM (crowdfund.ak:43-117) has no locked-surface form (KRD-15(4)); one unconditional entry states the WITHDRAW-path guard set; no DONATE or RECLAIM arms exist.
-- WITHDRAW goal-met leg assets.lovelace_of(spent_utxo.output.value) >= goal (crowdfund.ak:48) dropped — no sanctioned spent-output value view (KRD-15(5)); signed after-deadline spends are admitted at any pot size.
-- RECLAIM per-signer ledger sum via dict filter/values/reduce (crowdfund.ak:56-60) inexpressible — no ledger-iteration view on this surface.
-- RECLAIM full-drain/partial branch on donated == pot (crowdfund.ak:62) and the goal-failed gates pot <= goal (crowdfund.ak:67) and pot < goal (crowdfund.ak:91) inexpressible — no lovelace view.
-- RECLAIM partial-rebuild checks — continuing output at the script address, inline-datum match, anti-replay deletion of every signer from the new ledger (crowdfund.ak:73-92) — inexpressible (KRD-15(5)).
-- DONATE discipline — continuing output, inline-datum continuation, ledger-sum == new balance, balance monotonicity (crowdfund.ak:100-115) — inexpressible (KRD-15(5)); source DONATE has no signer or deadline gate, which this artifact's two guards add on that path.
-- Source datum-less dust rescue None -> True (crowdfund.ak:121) not reproducible: the combinator requires a Just CrowdfundDatum (KRD-15(3)), so datum-less spends reject here (stronger on this leg).
-- Parameter relocation (KRD-19(3)): beneficiary/goal/deadline moved into the spending datum — per-campaign script-hash fixation lost; parameter selection moves to output-datum configuration (instance/trust-model change, disclosed in header).
-- constrType field spellings for bare-integer goal and list-of-pairs wallets are unattested on the locked contract; the module record owns them per the CU-019/CU-144 convention; goal and wallets are unread by the policy.
-- find_input spent-output recovery (crowdfund.ak:42) is owned by the spendingValidator boundary, not spelled in-policy.
-- Net acceptance relation of the pre-gap form: neither weaker nor stronger — the pre-gap form accepted source-rejected beneficiary-signed after-deadline drains below goal under any redeemer, and rejected source-accepted datum-less rescues and anonymous before-deadline DONATEs (value-proven by the r34 prefail battery; the shipped unit refuses instead of shipping either side).
-- Syntax route check not run: lanes do not run builds (plan L-4); locked forms reject on the base-commit route per the style-guide verification note, so verification is accepted-pending-route per A6 at the wave integration gate.
+- Lane 90 r39 (review r38 N9, ADDENDUM 16): the translation is the review-r38 dust-probe route. It states exactly the one arm the locked surface can state -- the datum-less dust rescue (None -> True, crowdfund.ak:119-121) -- and fail-closes every datum-bearing spend and every non-spend purpose. The prior gap form (honest-guard PotMeetsGoal refusal, KARD-E2905, no artifact) is superseded: this form compiles and decides.
+- Datum-bearing DONATE/WITHDRAW/RECLAIM legs (crowdfund.ak:41-117) are inexpressible and fail closed: per-donor ledger sums (wallets map folds), pot conservation equalities, anti-replay signer-deletion walks, and the WITHDRAW goal gate (assets.lovelace_of(spent_utxo.output.value) >= goal, crowdfund.ak:48) need value/output traversal the locked surface lacks.
+- Script params (beneficiary/goal/deadline, crowdfund.ak:27-31) are unavailable on the locked surface: the one params-dependent source accept (SRC/withdraw-goal-met-ben-signs) fail-closes here -- the single disclosed DIFF.
+- Net acceptance relation: the dust leg matches the original 3/3; every other source accept needs params or traversal and fail-closes. 10 original-shaped rows: 4 original accepts, 6 original rejects, 9 MATCH + 1 disclosed DIFF, 0 wrong-accepts. Claim: PARTIAL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 Lane uncertainties for the reviewer: 1) goal and wallets are declared in the CrowdfundDatumV1 module record for datum-shape fidelity although no in-policy leg can read them; a reviewer may prefer a minimal record (beneficiary, deadline only) — I followed the adjudicated CU-019/CU-144 record-owns-unattested-spellings convention (CU-144:44-53, CU-039:69-74). 2) Guard order mirrors the source WITHDRAW conjunct order (time, [goal dropped in comment], signer); sibling artifacts (CU-041, CU-007) wrote the signer leg first — cosmetic. 3) `dune exec karda -- check` was NOT run (plan L-4: lanes do not run builds; the controller verifies); the style-guide verification note records that the base-commit route rejects locked forms anyway, so this artifact stands accepted-pending-route per A6 for the wave integration gate re-verification.
 
@@ -91,6 +84,11 @@ Lane uncertainties for the reviewer: 1) const deadline: Integer = 0 generalizes 
   operand and `karda check` / `karda compile` refuse with the located
   KARD-E2905 diagnostic (no artifact ships). Battery CU-011-cardano-foundation-template-crowdfund-ai.json re-verifies
   the refusal (CLAIM-VERIFIED).
+
+## karda-r39 battery (CU-011-cardano-foundation-template-crowdfund-ai)
+
+- Supersedes the gap record (PotMeetsGoal refusal, no artifact): the r39 translation takes the ADDENDUM-16 dust route and decides. 10 rows, 4 original accepts, 6 original rejects, 9 MATCH + 1 disclosed DIFF (SRC/withdraw-goal-met-ben-signs: source accepts with params ben/6000000/1000000, probe fail-closes), 0 wrong-accepts at default and -O1 (regenerated r39 battery log).
+- Proven: datum-less dust rescues (donate/withdraw/reclaim, crowdfund.ak:119-121) accept; non-Action redeemers, below-goal and non-beneficiary withdraws, and minting purpose reject.
 
 ## karda-r36 battery (CU-011-cardano-foundation-template-crowdfund-ai)
 
