@@ -425,46 +425,76 @@ let slice_result_len ~n ~from ~to_ : known_width =
   if not (fits_builtin_int from) || not (fits_builtin_int len) then Fault
   else Known (Z.max Z.zero (Z.min len (Z.sub n (Z.max Z.zero from))))
 
-(** Lane 90 r24: how many bytes a compile-time-known byte value holds.
-    [None] means the checker cannot see the value — a ledger or datum
-    read, a name with no definition-site value, a computed value with
-    unknown inputs. Those keep comparing bytewise, as before. Lane 90
-    r25 (review r24 B1): integer leaves compute too — the byte views
-    admit integer expressions as bounds ([is_int_lowerable]), so a
-    bound spelled [1+2], [2*3] or [bytes[`len("abc")]] is still a known
-    length. Content-dependent integer views ([LByteAt], [LByteInt]) and
-    counts of non-literal lists stay unknown. Lane 90 r32: the integer
-    half is a top-level mutual partner ([known_int_of]) so the
-    fixed-width gate can judge a known length bound without changing
-    this law. Lane 90 r38 (review r37 B1): all bound arithmetic is in
-    [Z], never native int — native folding wrapped huge products to 0.
-    A huge literal is still known ([Some v]): the gates below compare it
-    exactly, so [bytes[`len(x)]] = 2^63+28] refuses like [... = 29]. *)
+(** Lane 90 r39 (review r38 B1): the integer the checker sees. ONE
+    three-valued definition shared by every gate, exactly like
+    [known_width] for the byte half: [IKnown z] is an exact value;
+    [IFault] is a value whose evaluation faults at runtime — a [len] /
+    [at] / [int] view of a faulting byte value (the builtin's argument
+    is evaluated before the builtin runs, so a faulting subject faults
+    the view), or [+ *] with a faulting side; [IUnknown] is a value the
+    checker cannot see — a content-dependent [at] / [int] view, a count
+    of a non-literal list, a name with no definition-site value, a
+    computed value with unknown inputs. Every gate below treats
+    [IFault] like a fault (refuse located — the check can never match),
+    never like unknown. *)
+type known_int =
+  | IKnown of Z.t
+  | IFault
+  | IUnknown
+
+(** Lane 90 r24: the compile-time-known integer value. Lane 90 r25
+    (review r24 B1): integer leaves compute too — the byte views admit
+    integer expressions as bounds ([is_int_lowerable]), so a bound
+    spelled [1+2], [2*3] or [bytes[`len("abc")]] is still a known
+    length. Lane 90 r32: the integer half is a top-level mutual partner
+    ([known_int_of]) so the fixed-width gate can judge a known length
+    bound without changing this law. Lane 90 r38 (review r37 B1): all
+    bound arithmetic is in [Z], never native int — native folding
+    wrapped huge products to 0. A huge literal is still known
+    ([IKnown v]): the gates below compare it exactly, so
+    [bytes[`len(x)]] = 2^63+28] refuses like [... = 29]. Lane 90 r39
+    (review r38 B1): [LByteAt] / [LByteInt] of a faulting subject are
+    [IFault] (their subject is evaluated first); content-dependent
+    views stay [IUnknown]. *)
 let rec known_int_of ~env ~(prefix : checked_stmt list ref)
-    (seen : string list) ((e', _) : lexpr * ty) : Z.t option =
+    (seen : string list) ((e', _) : lexpr * ty) : known_int =
   match resolve_origin_typed ~env ~prefix seen (e', TInt) with
-  | LInt v, _ -> Some v
+  | LInt v, _ -> IKnown v
   | LAdd (a, b), _ -> (
       match
         (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
       with
-      | Some x, Some y -> Some (Z.add x y)
-      | _ -> None)
+      | IKnown x, IKnown y -> IKnown (Z.add x y)
+      | IFault, _ | _, IFault -> IFault
+      | _ -> IUnknown)
   | LMul (a, b), _ -> (
       match
         (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
       with
-      | Some x, Some y -> Some (Z.mul x y)
-      | _ -> None)
+      | IKnown x, IKnown y -> IKnown (Z.mul x y)
+      | IFault, _ | _, IFault -> IFault
+      | _ -> IUnknown)
   | LByteLen x, _ -> (
       match known_byte_len ~env ~prefix seen (x, TBytes) with
-      | Known z -> Some z
-      | Fault | Unknown -> None)
+      | Known z -> IKnown z
+      | Fault -> IFault
+      | Unknown -> IUnknown)
+  | LByteAt (s, i), _ -> (
+      match
+        ( known_byte_len ~env ~prefix seen (s, TBytes),
+          known_int_of ~env ~prefix seen (i, TInt) )
+      with
+      | Fault, _ | _, IFault -> IFault
+      | _ -> IUnknown)
+  | LByteInt s, _ -> (
+      match known_byte_len ~env ~prefix seen (s, TBytes) with
+      | Fault -> IFault
+      | Known _ | Unknown -> IUnknown)
   | LCount s, _ -> (
       match resolve_origin ~env ~prefix [] s with
-      | LBytesList (elems, _) -> Some (Z.of_int (List.length elems))
-      | _ -> None)
-  | _ -> None
+      | LBytesList (elems, _) -> IKnown (Z.of_int (List.length elems))
+      | _ -> IUnknown)
+  | _ -> IUnknown
 
 and known_byte_len ~env ~(prefix : checked_stmt list ref)
     (seen : string list) ((e, ty) : lexpr * ty) : known_width =
@@ -489,13 +519,21 @@ and known_byte_len ~env ~(prefix : checked_stmt list ref)
          range is [Fault] (pluc rejects, so the slice never matches) —
          never a wrapped width. *)
       match
-        ( known_byte_len ~env ~prefix seen (x, TBytes),
-          known_int_of ~env ~prefix seen (f, TInt),
+        ( known_int_of ~env ~prefix seen (f, TInt),
           known_int_of ~env ~prefix seen (t, TInt) )
       with
-      | Known n, Some from, Some to_ -> slice_result_len ~n ~from ~to_
-      | Fault, _, _ -> Fault
-      | _, _, _ -> Unknown)
+      | IFault, _ | _, IFault -> Fault
+      | IKnown from, IKnown to_ -> (
+          match known_byte_len ~env ~prefix seen (x, TBytes) with
+          | Fault -> Fault
+          | Known n -> slice_result_len ~n ~from ~to_
+          | Unknown ->
+              let len = Z.sub to_ from in
+              if
+                (not (fits_builtin_int from)) || not (fits_builtin_int len)
+              then Fault
+              else Unknown)
+      | _ -> Unknown)
   | LSha256 x, _ | LSha3_256 x, _ -> (
       match known_byte_len ~env ~prefix seen (x, TBytes) with
       | Known _ -> Known (Z.of_int 32)
@@ -1019,11 +1057,16 @@ let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
   in
   let check (fname, w) (other_e, other_ty) =
     match known_int_of ~env ~prefix [] (other_e, other_ty) with
-    | Some n when not (Z.equal n (Z.of_int w)) ->
+    | IKnown n when not (Z.equal n (Z.of_int w)) ->
         refuse code_cmp_types span
           (Printf.sprintf
              "%s is %d bytes; this compile-time-known length is %s, so \
               the check can never match" fname w (Z.to_string n))
+    | IFault ->
+        refuse code_cmp_types span
+          "this compile-time-known length faults at runtime (a slice \
+           start or length outside the builtin's integer range), so the \
+           check can never match"
     | _ -> ()
   in
   (* Lane 90 r38 (review r37 B1): a [bytes[`len]]] view over a faulting

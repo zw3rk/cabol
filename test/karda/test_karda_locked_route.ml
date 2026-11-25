@@ -4067,6 +4067,101 @@ let test_diag_slice_overflow_r38 _ =
   assert_txid_refusal_at ~label:"slice-overflow-len-fault" ~line:4
     ~expect:"faults at runtime" len_fault
 
+(** Lane 90 r39 (review r38 B1): the fault rule composes. A [len] /
+    [at] / [int] view of a faulting slice used inside a bound is itself
+    a fault, and a slice of a ledger/datum value with
+    compile-time-known out-of-range bounds is a fault — never
+    "unknown". Every row below refuses located (KARD-E2823) at default
+    and -O1; the live twins still compile at both levels. *)
+let test_diag_slice_nested_fault_r39 _ =
+  let a28 = String.make 28 'a' in
+  let a64 = String.make 64 'a' in
+  let wrap = "2147483648 * 2147483648 * 2" in
+  let fault_slice = "bytes[`slice(\"" ^ a64 ^ "\";" ^ wrap ^ ";1)]" in
+  let views =
+    [ ("len", "bytes[`len(" ^ fault_slice ^ ")]");
+      ("at", "bytes[`at(" ^ fault_slice ^ ";0)]");
+      ("int", "bytes[`int(" ^ fault_slice ^ ")]") ]
+  in
+  (* A len/at/int view of a faulting slice inside a bound faults the
+     bound: the signatory-membership twin. *)
+  List.iter
+    (fun (tag, view) ->
+      let src =
+        w32_sig_source
+          ("bytes[`slice(\"" ^ a28 ^ "\";0;28 + " ^ view ^ ")]")
+      in
+      let label = "slice-nested-fault-sig-" ^ tag in
+      assert_txid_refusal_at ~label ~line:4 ~expect:"faults at runtime"
+        src;
+      assert_txid_o1_refusal ~label ~line:4 ~expect:"faults at runtime"
+        src)
+    views;
+  (* The declared-key twin. *)
+  List.iter
+    (fun (tag, view) ->
+      let src =
+        w32_rewarding_source
+          ("ok: cred`beneficiary = bytes[`slice(\"" ^ a28 ^ "\";0;28 + "
+         ^ view ^ ")];\n  require[\"t\"; ok];")
+      in
+      let label = "slice-nested-fault-pkh-" ^ tag in
+      assert_txid_refusal_at ~label ~line:4 ~expect:"faults at runtime"
+        src;
+      assert_txid_o1_refusal ~label ~line:4 ~expect:"faults at runtime"
+        src)
+    views;
+  (* The len-comparison twin: [len(ledger)] = 28 + faulting view. *)
+  List.iter
+    (fun (tag, view) ->
+      let src =
+        w32_rewarding_source
+          ("n: bytes[`len(cred`beneficiary)] = 28 + " ^ view
+         ^ ";\n  require[\"t\"; n];")
+      in
+      let label = "slice-nested-fault-len-" ^ tag in
+      assert_txid_refusal_at ~label ~line:4 ~expect:"faults at runtime"
+        src;
+      assert_txid_o1_refusal ~label ~line:4 ~expect:"faults at runtime"
+        src)
+    views;
+  (* A slice of a ledger value with out-of-range bounds faults whatever
+     the operand is. *)
+  let ledger_slice =
+    "bytes[`slice(cred`beneficiary;" ^ wrap ^ ";28)]"
+  in
+  let ledger_sig =
+    w32_rewarding_source
+      ("ok: " ^ ledger_slice ^ " in tx`signatories;\n  require[\"t\"; ok];")
+  in
+  assert_txid_refusal_at ~label:"slice-nested-fault-ledger-sig" ~line:4
+    ~expect:"faults at runtime" ledger_sig;
+  assert_txid_o1_refusal ~label:"slice-nested-fault-ledger-sig" ~line:4
+    ~expect:"faults at runtime" ledger_sig;
+  let ledger_pkh =
+    w32_rewarding_source
+      ("ok: cred`beneficiary = " ^ ledger_slice
+     ^ ";\n  require[\"t\"; ok];")
+  in
+  assert_txid_refusal_at ~label:"slice-nested-fault-ledger-pkh" ~line:4
+    ~expect:"faults at runtime" ledger_pkh;
+  assert_txid_o1_refusal ~label:"slice-nested-fault-ledger-pkh" ~line:4
+    ~expect:"faults at runtime" ledger_pkh;
+  (* Live twins: in-range bounds on a ledger read still compile. *)
+  let live_ledger =
+    w32_rewarding_source
+      "ok: bytes[`slice(cred`beneficiary;0;28)] in tx`signatories;\n  require[\"t\"; ok];"
+  in
+  assert_check_positive_aux "slice-nested-fault-live-ledger" live_ledger;
+  ignore (compile_o1 ~label:"slice-nested-fault-live-ledger" live_ledger);
+  let live_known =
+    w32_sig_source
+      ("bytes[`slice(\"" ^ a28 ^ "\";0;28 + bytes[`len(\"" ^ a28
+     ^ "\")])]")
+  in
+  assert_check_positive_aux "slice-nested-fault-live-known" live_known;
+  ignore (compile_o1 ~label:"slice-nested-fault-live-known" live_known)
+
 (** Lane 90 r38 (review r37 B1): the R1 folder rows — faulting slices
     fold silent and reject under pluc; shadowing lambdas fold as the
     program defines them. *)
@@ -7230,6 +7325,7 @@ let () =
              "slice-end-index-width" >:: test_diag_slice_end_index_width;
              "slice-corner-table" >:: test_diag_slice_corner_table;
              "slice-overflow-r38" >:: test_diag_slice_overflow_r38;
+             "slice-nested-fault-r39" >:: test_diag_slice_nested_fault_r39;
              "r1-slice-fault-and-shadow-r38"
              >:: test_r1_slice_fault_and_shadow_r38;
              "token-name-cap" >:: test_diag_token_name_cap;
