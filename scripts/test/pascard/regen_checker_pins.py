@@ -69,8 +69,13 @@ def pin_prefails(root: Path, write: bool) -> list[str]:
         if j.get("artifact_sha256") != sha:
             changed.append("%s: pin %s" % (b.name, sha[:16]))
             if write:
+                # Lane 88 r33: skip the stale pin key in the copy loop —
+                # otherwise the old value overwrites the fresh pin and
+                # --write silently no-ops on an already-pinned file.
                 out: dict = {}
                 for k, v in j.items():
+                    if k == "artifact_sha256":
+                        continue
                     out[k] = v
                     if k == "artifact":
                         out["artifact_sha256"] = sha
