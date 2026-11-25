@@ -6,7 +6,7 @@
 # WIRE SHAPE (verified row-by-row against the fetched original
 # storage.ak; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
-#   datum: unknown (RegistryDatum imported from storage/types, not in the fetched storage.ak)
+#   datum: unknown (RegistryDatum imported from storage/types at storage.ak:6, def outside fetched bytes)
 #   redeemer: storage.ak:11-11 KIND any Data (spend takes _redeemer: Data, ignored; arm hard-fails)
 #   row 1: storage.ak:11-12
 #   row 2: storage.ak:11-12

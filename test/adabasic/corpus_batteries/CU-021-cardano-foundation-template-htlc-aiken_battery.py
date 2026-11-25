@@ -6,8 +6,7 @@
 # WIRE SHAPE (verified row-by-row against the fetched original
 # htlc.ak; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
-#   datum: none
-#   (source ignores Option<Data>; battery datum feeds the artifact DIM only)
+#   datum: none (source ignores _datum: Option<Data> at htlc.ak:18-19; battery datum feeds the artifact DIM only)
 #   redeemer: htlc.ak:13-16 KIND data Htlc = GUESS { answer: ByteArray } | WITHDRAW (tags 0/1)
 #   row 1: htlc.ak:13-16
 #   row 2: htlc.ak:33-34

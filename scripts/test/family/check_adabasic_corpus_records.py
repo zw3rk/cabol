@@ -258,8 +258,15 @@ def check_row(root, row, fetch, batteries):
 
 ENCODER_LINE_RE = re.compile(
     r"^#\s+(datum|redeemer):\s+(\S+?):(\d+)-(\d+)\s+KIND\s+(\S.*\S|\S)\s*$")
-ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*$")
-ENCODER_UNKNOWN_RE = re.compile(r"^#\s+(datum|redeemer):\s+unknown\s+\((.+)\)\s*$")
+ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*(\((.+)\))?\s*$")
+ENCODER_UNKNOWN_RE = re.compile(r"^#\s+(datum|redeemer):\s+unknown\s*(\((.+)\))?\s*$")
+# A none/unknown reason must prove itself with a cite into the fetched
+# original (<orig-basename>:<line>); bare "none", a reason without a
+# cite, or a cite to another file fails (r30 B6: headers must name a
+# real encoder or a reason rooted in the original).
+def encoder_reason_ok(reason, base):
+    m = re.search(r"([A-Za-z0-9_./-]+\.[A-Za-z0-9+]+)\:(\d+)", reason or "")
+    return bool(m) and os.path.basename(m.group(1)) == base
 
 # Rule G (r30): one dual-verdict row per line:
 # ("<name>", <data-expr>, "<orig>", "<art>")  # <cite> <why>
@@ -316,7 +323,8 @@ def check_battery_encoder(u, txt, orig):
     the encoder, not just to behavior lines)."""
     base = os.path.basename(orig.get("path") or "")
     enc = {}
-    for line in txt.splitlines():
+    lines = txt.splitlines()
+    for i, line in enumerate(lines):
         m = ENCODER_LINE_RE.match(line)
         if m:
             enc[m.group(1)] = (m.group(2), int(m.group(3)), int(m.group(4)),
@@ -324,6 +332,15 @@ def check_battery_encoder(u, txt, orig):
             continue
         m = ENCODER_NONE_RE.match(line)
         if m:
+            reason = (m.group(3) or "").strip()
+            if not reason and i + 1 < len(lines):
+                nxt = lines[i + 1].strip()
+                if nxt.startswith("#"):
+                    reason = nxt[1:].strip().strip("()")
+            if not encoder_reason_ok(reason, base):
+                fail(u, "battery-encoder",
+                     "ENCODER %s none without reason citing %s:<line>"
+                     % (m.group(1), base))
             enc[m.group(1)] = None
             continue
         # unknown: the encoder lives outside the fetched original
@@ -331,9 +348,11 @@ def check_battery_encoder(u, txt, orig):
         # and the human round verifies the claim once.
         m = ENCODER_UNKNOWN_RE.match(line)
         if m:
-            if not m.group(2).strip():
-                fail(u, "battery-encoder", "ENCODER %s unknown without reason"
-                     % m.group(1))
+            reason = (m.group(3) or "").strip()
+            if not encoder_reason_ok(reason, base):
+                fail(u, "battery-encoder",
+                     "ENCODER %s unknown without reason citing %s:<line>"
+                     % (m.group(1), base))
             enc[m.group(1)] = None
     for which in ("datum", "redeemer"):
         if which not in enc:
