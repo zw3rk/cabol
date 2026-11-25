@@ -740,6 +740,25 @@ let eager_var_payload (st : check_state) (clause_span : Syntax.span) var value
   | None -> value
   | Some nominal -> eager_width_payload nominal value
 
+(* R31 (review r30 B2): the minting-policy positions. A minting policy
+   is always 28 bytes: the ScriptInfo minting field and the six mint
+   relations take no Ada empty spelling, even though the
+   `currency_symbol` nominal they carry also serves value positions
+   (where `""` is Ada). A bare table, not a new nominal, so the
+   library clauses that move a policy through generic map lookups keep
+   one type (no E3010 inside the stdlib). Used by the walk (typed
+   call positions) and the width analysis (policy seeds). *)
+let is_policy_position pred arity position =
+  match (pred, arity, position) with
+  | ("tx_mint", 3, 0)
+  | ("tx_mint_asset", 3, 0)
+  | ("mint_policy_id", 1, 0)
+  | ("minting_policy", 2, 1)
+  | ("mints_exactly_one", 2, 0)
+  | ("policy_as_script_hash", 2, 0) ->
+      true
+  | _ -> false
+
 let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.located)
     (purpose : Locked_schema.purpose option)
     (calls : (string * int * Syntax.span) list ref) :
@@ -835,6 +854,22 @@ let check_call (st : check_state) (env : var_env) (atom : Syntax.atom Syntax.loc
                           | _ -> "CLOG-E3014"
                         in
                         Error (err code argument.span problem)
+                    | None
+                      when String.length value = 0
+                           && is_policy_position name
+                                (List.length declared)
+                                index ->
+                        (* R31 (review r30 B2): the empty Ada spelling
+                           never spells a minting policy (always 28
+                           bytes). Typed call positions never attach
+                           (k4), so the walk refuses here; the late
+                           judge covers the `=`/fact/helper routes. *)
+                        Error
+                          (err "CLOG-E3014" argument.span
+                             (Printf.sprintf
+                                "the empty string at %s position %d of `%s` is Ada: a minting \
+                                 policy is always 28 bytes (ADDENDUM 12(1))"
+                                (string_of_lmode mode) (index + 1) name))
                     | None ->
                         Ok
                           (Locked_typed.A_string
@@ -2309,6 +2344,13 @@ type width_refusal = {
   wr_message : string;
 }
 
+(* R31 (review r30 B3): how a judged literal reached its set. A
+   `K_eq_bridge` literal is `=`-bound directly to the joined variable
+   (the whole value is compared); a `K_slot` literal sits at a fact,
+   head or call-arg slot and can flow to a width slot through a
+   destructuring helper head. *)
+type attachment_kind = K_eq_bridge | K_slot
+
 let analyze_width_slots (st : check_state) :
     width_decision * width_refusal list =
   let open Syntax in
@@ -2356,12 +2398,29 @@ let analyze_width_slots (st : check_state) :
   let mark_seed node nominal description =
     seeds := (node, nominal, description) :: !seeds
   in
-  (* Literal attachments: slot/bridge node, the raw term, its span. The
-     verdict depends on the node's resolved set, so it is judged after
-     every union. *)
-  let attachments : (int * term located * span) list ref = ref [] in
-  let attach_literal node (term : term located) =
-    attachments := (node, term, term.span) :: !attachments
+  (* Literal attachments: slot/bridge node, the raw term, its span,
+     how the literal reached the set, and — for a `=` bridge — the
+     clause-local variable side. The verdict depends on the node's
+     resolved set, so it is judged after every union. *)
+  let attachments
+      : (int * term located * span * attachment_kind * ((int * int) * string) option)
+        list
+        ref =
+    ref []
+  in
+  let attach_literal kind node (term : term located) var_side =
+    attachments := (node, term, term.span, kind, var_side) :: !attachments
+  in
+  (* Policy seeds: the slot node and its sink description. A set
+     holding any policy seed refuses the empty spelling. *)
+  let policy_seeds : (int * string) list ref = ref [] in
+  let mark_policy_seed node description =
+    policy_seeds := (node, description) :: !policy_seeds
+  in
+  let set_has_policy node =
+    List.exists
+      (fun (seed_node, _) -> find seed_node = find node)
+      !policy_seeds
   in
   (* r24's payment-key verdict, verbatim: [None] for a valid
      `pkh('<56 hex>')`; otherwise the description plus whether it is a
@@ -2500,7 +2559,7 @@ let analyze_width_slots (st : check_state) :
     | Compound { name; _ } when not (String.equal name.node "pkh") ->
         collect_compound_vars node argument
     | _ ->
-        attach_literal node argument;
+        attach_literal K_slot node argument None;
         collect_compound_vars node argument
   in
   let process_call_args pred arity (args : term located list) =
@@ -2516,6 +2575,11 @@ let analyze_width_slots (st : check_state) :
                     mark_seed node nominal
                       (Printf.sprintf "`%s/%d` position %d" pred arity (position + 1))
                 | None -> ());
+                (* R31 B2: a policy position seeds the policy table too. *)
+                (if is_policy_position pred arity position then
+                   mark_policy_seed node
+                     (Printf.sprintf "`%s/%d` position %d (minting policy)" pred arity
+                        (position + 1)));
                 (* The walk validates (or decodes) every literal but
                    atoms at a seeded position, so only atoms attach
                    here; other literals attach only at unseeded
@@ -2525,7 +2589,7 @@ let analyze_width_slots (st : check_state) :
                 | Variable var -> add_place var node
                 | Compound { name; _ } when not (String.equal name.node "pkh") ->
                     collect_compound_vars node argument
-                | Atom _ -> attach_literal node argument
+                | Atom _ -> attach_literal K_slot node argument None
                 | _ -> collect_compound_vars node argument))
               combined
         | exception Invalid_argument _ -> ())
@@ -2541,13 +2605,15 @@ let analyze_width_slots (st : check_state) :
   (* One goal: calls join their arguments, `=` joins/unifies its
      sides, aggregates and negations join their inner calls.
      Comparisons bind nothing and move no values. *)
-  let process_goal = function
+  let process_goal clause_id = function
     | G_call atom -> process_call_args atom.node.predicate.node (List.length atom.node.arguments) atom.node.arguments
     | G_equal { left; right; _ } -> (
         (* A per-goal bridge node: the two sides share one value in
            this clause only. A literal side attaches to the bridge,
            so it is judged exactly when the variable side joins a
-           seeded position. *)
+           seeded position. A `=`-bridge attachment records its
+           variable side, so the judge can tell comparing the whole
+           record from comparing an extracted field. *)
         match (left.node, right.node) with
         | Variable left_var, Variable right_var
           when (not (String.equal left_var "_"))
@@ -2560,13 +2626,13 @@ let analyze_width_slots (st : check_state) :
             add_place var node;
             match right.node with
             | Variable _ -> ()
-            | _ -> attach_literal node right)
+            | _ -> attach_literal K_eq_bridge node right (Some (clause_id, var)))
         | _, Variable var when not (String.equal var "_") -> (
             let node = fresh_node () in
             add_place var node;
             match left.node with
             | Variable _ -> ()
-            | _ -> attach_literal node left)
+            | _ -> attach_literal K_eq_bridge node left (Some (clause_id, var)))
         | _ -> ())
     | G_aggregate aggregate ->
         process_call_args aggregate.inner.node.predicate.node
@@ -2593,7 +2659,7 @@ let analyze_width_slots (st : check_state) :
      [Locked_heads.walk_entry_context] structurally but never fails:
      genuine shape errors stay with the entry walk (E3007), which
      keeps precedence. *)
-  let rec seed_entry_term pred arity expected (term : term located) =
+  let rec seed_entry_term ?(is_policy = false) pred arity expected (term : term located) =
     let description =
       Printf.sprintf "`%s/%d` entry head" pred arity
     in
@@ -2601,6 +2667,12 @@ let analyze_width_slots (st : check_state) :
     | Variable var -> (
         if not (String.equal var "_") then
           let node = fresh_node () in
+          (* R31 B2: the minting-script field binds the policy: the
+             nominal seed stays `currency_symbol` (shared with value
+             positions) and the node joins the policy table. *)
+          (if is_policy then
+             mark_policy_seed node
+               (Printf.sprintf "`%s/%d` entry head (minting policy)" pred arity));
           (match seed_nominal_of_ltyp (Locked_schema.ltyp_of_styp expected) with
           | Some nominal -> mark_seed node nominal description
           | None -> (
@@ -2635,8 +2707,12 @@ let analyze_width_slots (st : check_state) :
             in
             (match List.combine arguments fields with
             | combined ->
+                (* R31 B2: the minting-script constructor's field is the
+                   policy, wherever the entry pattern nests it. *)
+                let field_is_policy = String.equal name.node "minting_script" in
                 List.iter
-                  (fun (argument, field) -> seed_entry_term pred arity field argument)
+                  (fun (argument, field) ->
+                    seed_entry_term ~is_policy:field_is_policy pred arity field argument)
                   combined
             | exception Invalid_argument _ ->
                 List.iter (collect_compound_vars (fresh_node ())) arguments))
@@ -2670,17 +2746,17 @@ let analyze_width_slots (st : check_state) :
            | Compound { name; _ } when not (String.equal name.node "pkh") ->
                collect_compound_vars node argument
            | Atom _ ->
-               attach_literal node argument
+               attach_literal K_slot node argument None
            | _ ->
                (* A seeded head position is walk-validated (decoded),
                   so its other literals never attach (k4); unseeded
                   literals attach for the late judge. *)
                (match List.nth_opt nominals position with
                | Some (Some _) -> ()
-               | _ -> attach_literal node argument);
+               | _ -> attach_literal K_slot node argument None);
                collect_compound_vars node argument))
          clause.head.node.arguments);
-    List.iter process_goal clause.body;
+    List.iter (process_goal clause_id) clause.body;
     record_var_places clause_id;
     (* Union every place each variable touches. *)
     Hashtbl.iter
@@ -2730,12 +2806,19 @@ let analyze_width_slots (st : check_state) :
         | None -> "a width position")
   in
   (* Eager decode decisions: every named slot and every clause-local
-     variable resolves to its single width seed nominal, if exactly
-     one. Classless entry-head seeds (records, always-Constr opaque
-     binders) never decode: they only feed the late judge, so a set
-     joining one width slot with a record binder still decodes the
-     width literal (destructure-then-test), while the judge still
-     sees the record join. *)
+     variable resolves to the first width seed nominal of its set, when
+     the set holds any. Classless entry-head seeds (records,
+     always-Constr opaque binders) never decode: they only feed the
+     late judge, so a set joining one width slot with a record binder
+     still decodes the width literal (destructure-then-test), while the
+     judge still sees the record join. R31 (review r30 B1): a set
+     reaching two width classes decodes by the literal's own form too.
+     That is sound because the late judge checks the literal against
+     EVERY class the set reaches and refuses located when any class
+     can never match — and any two classes that both accept one
+     spelling decode it to the same bytes (56-hex is 28 bytes for both
+     the script hash and the currency symbol; 64-hex is 32 bytes for
+     both the txid and the token name). *)
   let width_nominals nominals =
     List.filter
       (fun nominal -> width_class_of_nominal nominal <> None)
@@ -2746,8 +2829,8 @@ let analyze_width_slots (st : check_state) :
     Hashtbl.iter
       (fun node key ->
         match width_nominals (set_nominals node) with
-        | [ nominal ] -> Hashtbl.replace slot_nominal key nominal
-        | _ -> ())
+        | first :: _ -> Hashtbl.replace slot_nominal key first
+        | [] -> ())
       slot_names;
     let var_nominal = Hashtbl.create 16 in
     Hashtbl.iter
@@ -2764,15 +2847,40 @@ let analyze_width_slots (st : check_state) :
                   nodes))
         in
         (match nominals with
-        | [ nominal ] -> Hashtbl.replace var_nominal (clause_id, var) nominal
-        | _ -> ()))
+        | first :: _ -> Hashtbl.replace var_nominal (clause_id, var) first
+        | [] -> ()))
       var_places;
     { slot_nominal; var_nominal }
   in
   (* The refusals of one attachment: the payment-key arm keeps r24's
      codes and texts verbatim; every other fixed-width class refuses
-     with CLOG-E3014. A set's seeds must all accept the literal. *)
-  let judge_attachment (node, term, span) =
+     with CLOG-E3014. A set's seeds must all accept the literal. R31
+     B2: a set holding a policy seed refuses the empty spelling, which
+     is Ada and can never be a 28-byte minting policy. *)
+  let judge_attachment (node, term, span, kind, var_side) =
+    (* R31 (review r30 B3): the `=`-bound variable is compared whole.
+       Refuse when that variable is directly placed at an
+       entry-head record/opaque binder node — comparing the whole
+       record against a string can never match. A variable that only
+       reaches the record through multi-hop unions (e.g. an extracted
+       field through a destructuring helper) is judged by the width
+       nominals alone, so field tests keep compiling. *)
+    let var_direct_classless (clause_id, var) =
+      let direct =
+        Hashtbl.find_opt var_places (clause_id, var)
+        |> Option.value ~default:[]
+      in
+      List.exists
+        (fun placed ->
+          List.exists
+            (fun (seed_node, nominal, _) ->
+              seed_node = placed
+              && width_class_of_nominal nominal = None
+              && (not (String.equal nominal "datum"))
+              && not (String.equal nominal "redeemer"))
+            !seeds)
+        direct
+    in
     let slot_text =
       match Hashtbl.find_opt slot_names node with
       | Some (pred, arity, position) ->
@@ -2780,7 +2888,41 @@ let analyze_width_slots (st : check_state) :
       | None -> "The joined value"
     in
     let nominals = set_nominals node in
-    List.filter_map
+    (* R31 B2: the set-level policy refusal fires before the
+       per-nominal verdicts: the empty spelling is Ada wherever the
+       `currency_symbol` nominal reaches, but a set holding a policy
+       seed can never match it. *)
+    let policy_refusal =
+      match term.node with
+      | String_literal "" when set_has_policy node ->
+          let sinks =
+            List.sort String.compare
+              (List.filter_map
+                 (fun (seed_node, description) ->
+                   if find seed_node = find node then Some description else None)
+                 !policy_seeds)
+          in
+          let sink =
+            match sinks with
+            | first :: _ -> first
+            | [] -> "a minting-policy position"
+          in
+          [
+            {
+              wr_span = span;
+              wr_code = "CLOG-E3014";
+              wr_message =
+                Printf.sprintf
+                  "%s joins minting-policy position %s but carries the empty string: the \
+                   empty spelling is Ada, and a minting policy is always 28 bytes \
+                   (ADDENDUM 12(1))"
+                  slot_text sink;
+            };
+          ]
+      | _ -> []
+    in
+    policy_refusal
+    @ List.filter_map
       (fun nominal ->
         if String.equal nominal "payment_key_hash" then
           match pkh_problem term with
@@ -2822,24 +2964,34 @@ let analyze_width_slots (st : check_state) :
                  comparison can never match. Classless seeds come
                  only from the entry-head seeder, which never seeds
                  the bytes-capable `datum`/redeemer positions (G6).
-                 The arm stays quiet when a width nominal in the same
-                 set accepts the literal: that is a legitimate
-                 destructure-then-test (e.g. the outref's txid through
-                 a declared helper), where the record join is
-                 containment, not equality. *)
+                 R31 (review r30 B3): the verdict is keyed on how the
+                 literal reached the set. A `=`-bound literal compares
+                 the WHOLE value, so it refuses when its own variable
+                 is directly placed at a classless binder node — even
+                 when a field-extracting helper puts a width nominal in
+                 the same set. A slot literal (fact, head, call argument) keeps
+                 the quiet exemption: a width nominal accepting it is a
+                 legitimate destructure-then-test (e.g. the outref's
+                 txid through a declared helper head), where the record
+                 join is containment, not equality. *)
               match term.node with
               | String_literal value
                 when not
                        (String.equal nominal "datum"
                        || String.equal nominal "redeemer")
-                     && not
-                          (List.exists
-                             (fun other ->
-                               match width_class_of_nominal other with
-                               | Some cls -> width_spelling_ok cls value
-                               | None -> false)
-                             nominals) ->
-                  let kind =
+                     && (match kind, var_side with
+                        | K_eq_bridge, Some var_key ->
+                            var_direct_classless var_key
+                        | K_eq_bridge, None -> true
+                        | K_slot, _ ->
+                            not
+                              (List.exists
+                                 (fun other ->
+                                   match width_class_of_nominal other with
+                                   | Some cls -> width_spelling_ok cls value
+                                   | None -> false)
+                                 nominals)) ->
+                  let kind_name =
                     if Locked_schema.is_record_head st.schema_env nominal then
                       "record"
                     else "opaque ledger value"
@@ -2851,9 +3003,9 @@ let analyze_width_slots (st : check_state) :
                       wr_message =
                         Printf.sprintf
                           "%s joins %s position %s but carries string \"%s\" (%s): a %s compared against a string can never match (ADDENDUM 12(1))"
-                          slot_text kind
+                          slot_text kind_name
                           (sink_for node nominal)
-                          (shorten value) (hex_width_text value) kind;
+                          (shorten value) (hex_width_text value) kind_name;
                     }
               | _ -> None)
           | Some cls -> (

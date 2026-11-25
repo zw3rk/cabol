@@ -21,14 +21,21 @@
   every route including direct, and the BASE-accepting Ada program
   `c(""). … sum(tx_output_value(_, Cs, _, Q), Q, S)` compiles again
   with a pluc value battery (accepts 10 lovelace, rejects 3).
-- **FIXED (review r28 N1, ADDENDUM 12(1), lane 94 r30):** a
-  whole-record or always-Constr opaque entry-head binder (the own
-  TxOutRef, credentials, voter, proposal, the tx info) joined to a
-  string refuses located `CLOG-E3014` — a record compared against a
-  string can never match. The refusal stays quiet when a width
-  nominal in the same set accepts the literal
-  (destructure-then-test through a declared helper keeps decoding).
-  `datum`/redeemer stay bytes-capable (G6). Pinned in-tree
+- **FIXED (review r28 N1, ADDENDUM 12(1), lane 94 r30; keyed per
+  attachment review r30 B3, lane 94 r31):** a whole-record or
+  always-Constr opaque entry-head binder (the own TxOutRef,
+  credentials, voter, proposal, the tx info) joined to a string
+  refuses located `CLOG-E3014` — a record compared against a string
+  can never match. The verdict is keyed on how the literal reached
+  the set: a `=`-bound literal compares the whole value, so it
+  refuses when its own variable is directly placed at a classless
+  binder node, even when a field-extracting helper puts a width nominal
+  in the same set (an extracted field tested through the helper keeps
+  compiling); a
+  fact/head/call-argument literal keeps the quiet exemption when a
+  width nominal accepts it (destructure-then-test through a declared
+  helper head keeps decoding). `datum`/redeemer stay bytes-capable
+  (G6). Pinned in-tree
   (whole-record refusal cells).
 
 ## 2026-11-25 lane 94 r26 CardaLog CLI spelling, governance audit, purpose evidence (branch family/cardalog-count-20261114)

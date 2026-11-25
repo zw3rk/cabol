@@ -742,6 +742,214 @@ let test_mint_entry_negation_short_refused _ =
   in
   assert_refused ~label:"mint entry negation short" source
 
+(** {1 R31 two-width-class cells (review r30 B1)} *)
+
+(* One 56-hex literal reaching a script-hash slot and a currency-symbol
+   slot decodes to the same 28 bytes on every route: both classes read
+   56 hex as 28 bytes, and the late judge checks the literal against
+   every class the set reaches. *)
+let policy56_ascii = String.concat "" (List.init 56 (fun _ -> "61"))
+
+let assert_policy28_decoded ~label uplc =
+  assert_bool
+    (label ^ ": artifact lacks the decoded 28 bytes")
+    (contains uplc hash56);
+  assert_bool
+    (label ^ ": artifact carries the 56 ASCII bytes reading")
+    (not (contains uplc policy56_ascii))
+
+let test_two_class_sh_cs_fact_decodes _ =
+  let source =
+    module_header "width_2class_sh_cs"
+    ^ Printf.sprintf {|self_p("%s").
+|} hash56
+    ^ entry_tx
+    ^ {|    own_script_hash(H),
+    self_p(H),
+    self_p(Cs),
+    tx_output_value(_, Cs, _, Q),
+    Q >= 1.
+|}
+  in
+  match outcome_of ~label:"two-class sh/cs fact" source with
+  | `Accepted uplc -> assert_policy28_decoded ~label:"two-class sh/cs fact" uplc
+  | `Refused code -> assert_failure ("two-class sh/cs fact: refused " ^ code)
+
+let test_two_class_sh_cs_fact_decodes_o1 _ =
+  let source =
+    module_header "width_2class_sh_cs_o1"
+    ^ Printf.sprintf {|self_p("%s").
+|} hash56
+    ^ entry_tx
+    ^ {|    own_script_hash(H),
+    self_p(H),
+    self_p(Cs),
+    tx_output_value(_, Cs, _, Q),
+    Q >= 1.
+|}
+  in
+  match
+    outcome_of ~level:Cabol_common.Optimization_level.O1 ~label:"two-class sh/cs fact o1"
+      source
+  with
+  | `Accepted uplc ->
+      assert_policy28_decoded ~label:"two-class sh/cs fact o1" uplc
+  | `Refused code -> assert_failure ("two-class sh/cs fact o1: refused " ^ code)
+
+(* One 64-hex literal reaching a txid slot and a token-name slot
+   decodes to the same 32 bytes: both classes read 64 hex as 32 bytes. *)
+let test_two_class_txid_tn_fact_decodes _ =
+  let source =
+    module_header "width_2class_txid_tn"
+    ^ Printf.sprintf {|v_tn("%s").
+|} txid64
+    ^ entry_tx
+    ^ {|    v_tn(Id),
+    authority_spent(Id, 0),
+    v_tn(Tn),
+    tx_output_value(_, _, Tn, Q),
+    Q >= 1.
+|}
+  in
+  match outcome_of ~label:"two-class txid/tn fact" source with
+  | `Accepted uplc -> assert_bytes ~label:"two-class txid/tn fact" uplc
+  | `Refused code -> assert_failure ("two-class txid/tn fact: refused " ^ code)
+
+let test_two_class_txid_tn_fact_decodes_o1 _ =
+  let source =
+    module_header "width_2class_txid_tn_o1"
+    ^ Printf.sprintf {|v_tn("%s").
+|} txid64
+    ^ entry_tx
+    ^ {|    v_tn(Id),
+    authority_spent(Id, 0),
+    v_tn(Tn),
+    tx_output_value(_, _, Tn, Q),
+    Q >= 1.
+|}
+  in
+  match
+    outcome_of ~level:Cabol_common.Optimization_level.O1 ~label:"two-class txid/tn fact o1"
+      source
+  with
+  | `Accepted uplc -> assert_bytes ~label:"two-class txid/tn fact o1" uplc
+  | `Refused code -> assert_failure ("two-class txid/tn fact o1: refused " ^ code)
+
+(* A literal valid for only one of the two classes still refuses: the
+   judge checks the literal against every class the set reaches. *)
+let test_two_class_mismatch_refused _ =
+  let source =
+    module_header "width_2class_mismatch"
+    ^ Printf.sprintf {|v_mm("%s").
+|} hash56
+    ^ entry_tx
+    ^ {|    v_mm(Id),
+    authority_spent(Id, 0),
+    v_mm(Tn),
+    tx_output_value(_, _, Tn, Q),
+    Q >= 1.
+|}
+  in
+  assert_refused ~label:"two-class mismatch refused" source
+
+(** {1 R31 minting-policy cells (review r30 B2)} *)
+
+(* The empty Ada spelling is refused at every minting-policy position:
+   a minting policy is always 28 bytes. Value positions keep it (the
+   cs empty cells above). *)
+
+let test_policy_entry_eq_empty_refused _ =
+  let source =
+    module_header "width_pol_entry_empty" ^ entry_mint_p ^ {|    P = "".
+|}
+  in
+  assert_refused ~label:"policy entry eq empty refused" source
+
+let test_policy_polid_empty_refused _ =
+  let source =
+    module_header "width_pol_polid_empty" ^ entry_mint
+    ^ {|    mint_policy_id(P),
+    P = "".
+|}
+  in
+  assert_refused ~label:"policy polid empty refused" source
+
+let test_policy_mintone_empty_refused _ =
+  let source =
+    module_header "width_pol_mintone_empty" ^ entry_mint
+    ^ {|    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    mints_exactly_one("", Mint).
+|}
+  in
+  assert_refused ~label:"policy mints_exactly_one empty refused" source
+
+let test_policy_mintasset_empty_refused _ =
+  let source =
+    module_header "width_pol_mintasset_empty" ^ entry_mint
+    ^ {|    tx_mint_asset("", _, Q),
+    Q >= 1.
+|}
+  in
+  assert_refused ~label:"policy tx_mint_asset empty refused" source
+
+let test_policy_txmint_direct_empty_refused _ =
+  let source =
+    module_header "width_pol_txmint_empty" ^ entry_mint
+    ^ {|    tx_mint("", _, Q),
+    Q >= 1.
+|}
+  in
+  assert_refused ~label:"policy tx_mint direct empty refused" source
+
+let test_policy_fact_empty_refused _ =
+  let source =
+    module_header "width_pol_fact_empty"
+    ^ {|p_pol("").
+|}
+    ^ entry_mint
+    ^ {|    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    p_pol(C),
+    tx_mint(C, _, Q),
+    Q >= 1.
+|}
+  in
+  assert_refused ~label:"policy fact empty refused" source
+
+let test_policy_as_script_hash_empty_refused _ =
+  let source =
+    module_header "width_pol_conv_empty" ^ entry_mint
+    ^ {|    policy_as_script_hash("", H),
+    own_script_hash(H).
+|}
+  in
+  assert_refused ~label:"policy as_script_hash empty refused" source
+
+(** {1 R31 record-bridge cells (review r30 B3)} *)
+
+(* A string `=`-bound directly to a whole-record binder refuses even
+   when a field-extracting helper puts a width nominal in the same set:
+   the whole record is compared, never destructured. The outref-shaped
+   cell lives after `outref_header` below; the credential twin is
+   self-contained. *)
+let test_credential_eq_with_helper_refused _ =
+  let source =
+    module_header "width_cred_helper"
+    ^ {|:- predicate(sh_of/2).
+:- argument(sh_of/2, 1, credential, in).
+:- argument(sh_of/2, 2, script_hash, out).
+:- determinism(sh_of/2, semidet).
+sh_of(script_credential(H), H).
+
+go(script_context(_, _, rewarding_script(Cred))) :-
+    sh_of(Cred, _),
+|}
+    ^ Printf.sprintf {|    Cred = "%s".
+|} hash56
+  in
+  assert_refused ~label:"credential eq with helper refused" source
+
 let outref_header =
   module_header "width_outref"
   ^ {|:- predicate(ref_id/2).
@@ -769,6 +977,37 @@ let test_spending_outref_txid_eq_decodes _ =
 let test_spending_outref_txid_short_refused _ =
   let source = outref_header ^ outref_body_eq hash56 in
   assert_refused ~label:"spending outref txid short" source
+
+(** {1 R31 record-bridge cells, outref shape (review r30 B3)} *)
+
+let test_record_eq_with_helper_refused _ =
+  let source =
+    outref_header
+    ^ {|go(script_context(_, _, spending_script(Ref, _))) :-
+    ref_id(Ref, Id),
+|}
+    ^ Printf.sprintf {|    Ref = "%s".
+|} txid64
+  in
+  assert_refused ~label:"record eq with helper refused" source
+
+(* A slot literal flowing to a width slot through a destructuring
+   helper head still compiles: the record join there is containment,
+   not equality. *)
+let test_slot_through_helper_decodes _ =
+  let source =
+    outref_header
+    ^ Printf.sprintf {|r_tx("%s").
+|} txid64
+    ^ {|go(script_context(_, _, spending_script(Ref, _))) :-
+    ref_id(Ref, Id),
+    r_tx(Id),
+    authority_spent(Id, 0).
+|}
+  in
+  match outcome_of ~label:"slot through helper decodes" source with
+  | `Accepted uplc -> assert_bytes ~label:"slot through helper decodes" uplc
+  | `Refused code -> assert_failure ("slot through helper decodes: refused " ^ code)
 
 (** {1 R30 whole-record binder cells (review r28 N1)} *)
 
@@ -911,7 +1150,10 @@ let test_cs_direct_empty_accepts _ =
   in
   assert_accepted ~label:"cs direct empty" source
 
-let test_cs_fact_empty_accepts _ =
+(* R31 (review r30 B2): the empty Ada spelling no longer compiles at
+   minting-policy positions — a minting policy is always 28 bytes.
+   Value positions keep it (cs direct/fact/eq above, ada sum below). *)
+let test_cs_fact_empty_refused _ =
   let source =
     cs_header ^ {|cs_empty("").
 |}
@@ -922,9 +1164,9 @@ let test_cs_fact_empty_accepts _ =
     mints_exactly_one(X, Mint).
 |}
   in
-  assert_accepted ~label:"cs fact empty" source
+  assert_refused ~label:"cs fact empty refused" source
 
-let test_cs_eq_empty_accepts _ =
+let test_cs_eq_empty_refused _ =
   let source =
     cs_header ^ entry_mint
     ^ {|    own_tx_info(Tx),
@@ -933,7 +1175,7 @@ let test_cs_eq_empty_accepts _ =
     mints_exactly_one(X, Mint).
 |}
   in
-  assert_accepted ~label:"cs eq empty" source
+  assert_refused ~label:"cs eq empty refused" source
 
 let ada_sum_source =
   module_header "width_ada"
@@ -1334,8 +1576,26 @@ let suite =
          "dh fact 56 refused" >:: test_dh_fact_56_refused;
          "dh fact abc refused" >:: test_dh_fact_abc_refused;
          "cs direct empty accepts" >:: test_cs_direct_empty_accepts;
-         "cs fact empty accepts" >:: test_cs_fact_empty_accepts;
-         "cs eq empty accepts" >:: test_cs_eq_empty_accepts;
+         "cs fact empty refused" >:: test_cs_fact_empty_refused;
+         "cs eq empty refused" >:: test_cs_eq_empty_refused;
+         "two-class sh/cs fact decodes" >:: test_two_class_sh_cs_fact_decodes;
+         "two-class sh/cs fact decodes o1" >:: test_two_class_sh_cs_fact_decodes_o1;
+         "two-class txid/tn fact decodes" >:: test_two_class_txid_tn_fact_decodes;
+         "two-class txid/tn fact decodes o1" >:: test_two_class_txid_tn_fact_decodes_o1;
+         "two-class mismatch refused" >:: test_two_class_mismatch_refused;
+         "policy entry eq empty refused" >:: test_policy_entry_eq_empty_refused;
+         "policy polid empty refused" >:: test_policy_polid_empty_refused;
+         "policy mintone empty refused" >:: test_policy_mintone_empty_refused;
+         "policy mintasset empty refused" >:: test_policy_mintasset_empty_refused;
+         "policy txmint direct empty refused"
+         >:: test_policy_txmint_direct_empty_refused;
+         "policy fact empty refused" >:: test_policy_fact_empty_refused;
+         "policy as_script_hash empty refused"
+         >:: test_policy_as_script_hash_empty_refused;
+         "record eq with helper refused" >:: test_record_eq_with_helper_refused;
+         "credential eq with helper refused"
+         >:: test_credential_eq_with_helper_refused;
+         "slot through helper decodes" >:: test_slot_through_helper_decodes;
          "ada sum empty accepts" >:: test_ada_sum_empty_accepts;
          "mint entry fact decodes o1" >:: test_mint_entry_fact_decodes_o1;
          "mint entry eq decodes o1" >:: test_mint_entry_eq_decodes_o1;
