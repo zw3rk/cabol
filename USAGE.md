@@ -1731,10 +1731,19 @@ On the Cardano target, an arithmetic statement — `ADD`, `SUBTRACT`,
 `COMPUTE` — carrying `ON SIZE ERROR` and/or `NOT ON SIZE ERROR`
 checks its result against each receiving field's `PIC` (user decision
 2026-11-13). The expression is evaluated once; then, per receiving
-field:
+field, the value is first aligned on the decimal point at the field's
+scale (ADDENDUM 17(1), user decision 2026-11-24/25): literals and
+operand reads take their decimal scale from their own picture (an
+integer literal or integer field has scale 0; `9V99` has scale 2;
+`99PP` positions are implied zeros); the exact sum is truncated
+toward zero at the field's scale — or, with `ROUNDED`, rounded
+half away from zero — and an unsigned receiving field takes the
+absolute value (COBOL `MOVE` rules). `ON SIZE ERROR` then decides on
+the aligned value:
 
-- if the result fits the field's integer digits (an unsigned field
-  receiving a negative result does not fit), it is stored and the
+- if the aligned result fits the field's integer digits (an unsigned
+  field receiving a negative aligned result does not fit), it is
+  stored and the
   `NOT ON SIZE ERROR` body runs. The integer digits follow the full
   COBOL picture-editing rules: `9`, `Z` and `*` are digit positions;
   a floating insertion string (`$$$`, `---`, `+++`) counts its float
@@ -1790,7 +1799,8 @@ gives `4`; `0 - 7 / 2` into signed `S9` gives `-4`); `V` and
 editing-point (`.`) fraction positions round at the last fraction
 digit (`1 / 3` into `9V9` gives `0.3`, `2 / 3` gives `0.7`; a `9V99`
 field holding raw `5` (`0.05`) as the source into `9V9` rounds to
-`0.1` — a decimal literal such as `0.05` is a `CABOL-SYNTAX-ERROR`);
+`0.1`; a decimal literal such as `0.05` carries scale 2 and aligns
+like any other operand);
 numeric-edited receivers round at their editing decimal
 point (`1 / 8` into `ZZ9.99` gives `0.13`; only `9`/`Z`/`*`/`P`
 positions and floating runs count toward the scale, so `1 / 8` into
@@ -1809,7 +1819,10 @@ which overflows: the `ON` body runs and the field keeps its old value);
 with only `NOT ON SIZE ERROR` the field stores the rounded value
 truncated to the receiver width (the low-order digits that fit,
 fraction-aware) and the `NOT` body is skipped. Statements without
-`ROUNDED` keep today's truncation. `ROUNDED` is a reserved word and never
+`ROUNDED` align the exact result the same way and truncate toward
+zero at the receiver's scale instead of rounding: `ADD 1 TO M` with
+`M PIC 9V9` stores `1.0` (raw `10`), and `COMPUTE M = 1 / 3` stores
+`0.3` (raw `3`). `ROUNDED` is a reserved word and never
 a receiver field name: declaring a field named `ROUNDED`, or writing it
 where a receiver belongs (`COMPUTE ROUNDED = ...`,
 `ADD 1 TO ROUNDED`, a doubled `N ROUNDED ROUNDED`), is a located
@@ -1870,11 +1883,14 @@ with or without a handler; `949` into `PIC 9PP` fits (stores `900`,
 runs `NOT ON SIZE ERROR`) while `1000` overflows (a size error is
 high-order loss only: `|v| >= 10^digits`, where the digit count
 already includes the `P` positions); leading-`P` (below-1) pictures
-truncate every non-zero integer to `0`. `MOVE` stores keep the
-historical raw store (a `MOVE` gap, not a lane regression); checked
+truncate every non-zero integer to `0`. Scalar `MOVE` stores align
+on the decimal point like arithmetic stores (`MOVE 1.5 TO 9V9`
+holds raw `15`; `MOVE 1.59` truncates right to raw `15`; `MOVE 949`
+into `PIC 9PP` stores `900`); checked
 arithmetic into an array element scales exactly like the scalar
 case (checked `ADD 949` into `PIC 9PP` stores `900`), while `MOVE`
-into an array element keeps the raw store (`949`). `COMP-5` fields are bounded by their `PIC` digits (no
+into an array element keeps the raw store (`949`, a `MOVE` gap
+tracked in `lode/GAPS.md`, not a lane regression). `COMP-5` fields are bounded by their `PIC` digits (no
 binary storage). A with-clause division nested inside inline loops lowers
 in every swept shape, including `Data`-holding receivers and live
 zero divisors (the `ON` body runs and receivers keep their values,

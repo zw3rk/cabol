@@ -9736,3 +9736,18 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   `grep -n "TError _msg" src/uplc/codegen_textual.ml`;
   `grep -c "OTHER taken" OUT.uplc`;
   `pluc --timeout 60 OUT.uplc --arg '(con data ...)'`.
+
+## 2026-11-25 lane 86 r29 (ADDENDUM 17(1)): array-element MOVE keeps the raw store
+
+- **OPEN: `MOVE` into a subscripted array element does not align on the
+  decimal point (scalar `MOVE` does).** `MOVE 949 TO WS-E (2)` with
+  `05 WS-E PIC 99PP` stores raw `949` (read back `949`); COBOL aligns
+  to `900`. The scalar `MOVE` path routes through decimal conversion;
+  the `OpArrayAccess` destination arm (`ListUpdate`) stores the raw
+  source term. Evidence: scratch probe `arrmove2` (returns 949; scalar
+  twin returns the aligned value). No oracle-matrix group covers array
+  destinations, and the r28 USAGE text blessed the raw array store, so
+  this stays raw in r29 pending a controller decision on scope. If
+  aligned later, gate on scalar-shaped numeric non-`DATA` elements
+  (`lane37_element_desc` + picture scale) and keep `DATA`/alphanumeric/
+  group destinations verbatim.
