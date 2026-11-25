@@ -10,7 +10,7 @@
 / date: 2026-09-29
 / lane: w5-cu-0159-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the burn sinkhole needs own-input, value and mint views with no locked form, so the pre-gap form rejected every source-shaped input including the submitter-signed post-gcAfter burn the source accepts (value-proven: r34 battery CU-159-cardano-open-oracle-protocol.prefail, CLAIM-NOT-VERIFIED, default and -O1). The leg cannot be restored on the locked surface (no input/value/mint traversal), so the unit
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the burn sinkhole needs own-input, value and mint views with no locked form, so the pre-gap form rejected every source-shaped input including the six singleton-burn spends the source accepts (value-proven: r34 battery CU-159-cardano-open-oracle-protocol.prefail, 13 original-shaped rows, CLAIM-NOT-VERIFIED, default and -O1; r38 rebuild). The leg cannot be restored on the locked surface (no input/value/mint traversal), so the unit
 / refuses instead of shipping: the honest guard below spells the
 / source check, but
 / the operand is inexpressible, so `karda check` and
