@@ -85,6 +85,8 @@ UNITS_REL = "examples/corpus-idiomatic/cardano-2026-08-29"
 BATT_REL = "corpus-idiomatic/cardano-2026-08-29/r36-batteries"
 RELEASE_MANIFEST_REL = ("corpus-idiomatic/cardano-2026-08-29/"
                         "r36-batteries/NOT-FOR-RELEASE.md")
+UPLC_SIDECAR_REL = ("corpus-idiomatic/cardano-2026-08-29/"
+                    "r36-batteries/NOT-FOR-RELEASE.uplc.json")
 BATTERY_DIRS = ("r31-batteries", "r34-batteries", "r36-batteries")
 STATUS_REL = "corpus-idiomatic/cardano-2026-08-29/STATUS.md"
 NOTES_REL = "RELEASE-NOTES.md"
@@ -905,6 +907,147 @@ def check_release_manifest(root):
                      % os.path.relpath(os.path.join(dirpath, f), root))
 
 
+def check_failopen_content(root, do_reverify):
+    """Rule G2 by CONTENT (lane 90 r38, review r37 B3d): any source that
+    compiles to a known fail-open artifact must be on the NOT-FOR-RELEASE
+    list, regardless of its name or extension.
+
+    The sidecar NOT-FOR-RELEASE.uplc.json records {source: {src_sha256,
+    uplc_sha256}} for every manifest-listed prefail source, compiled with
+    the built karda exe. The check: (1) the sidecar covers exactly the
+    manifest list and every listed source still hashes to its recorded
+    src_sha256 (else the sidecar is stale); (2 --check, no compiles) every
+    .karda on disk outside the frozen battery dirs whose source bytes are
+    identical to a listed source fails (byte-copy under any name); (3
+    --reverify) a 3-source probe tripwire recompiles listed sources and
+    requires the recorded UPLC hashes (a compiler change that moves UPLC
+    fails loudly instead of silently missing), then every remaining
+    candidate source is compiled and its UPLC hash compared against the
+    known fail-open set (reformatted copies fail). Refusals (rc != 0)
+    cannot be fail-open artifacts and are skipped. *.prefail.karda
+    outside the frozen dirs stays owned by the extension rule."""
+    manp = os.path.join(root, RELEASE_MANIFEST_REL)
+    sidep = os.path.join(root, UPLC_SIDECAR_REL)
+    try:
+        side = json.load(open(sidep))
+        sources = side.get("sources") or {}
+    except (OSError, ValueError):
+        fail("-", "failopen-content", "missing or unreadable %s" % UPLC_SIDECAR_REL)
+        return
+    listed = set()
+    try:
+        for m in re.finditer(r"^-\s+(\S+)$", open(manp).read(), re.M):
+            listed.add(m.group(1))
+    except OSError:
+        fail("-", "failopen-content", "missing %s" % RELEASE_MANIFEST_REL)
+        return
+    if set(sources) != listed:
+        fail("-", "failopen-content",
+             "sidecar covers %d sources, manifest lists %d"
+             % (len(sources), len(listed)))
+        return
+    for rel in sorted(listed):
+        p = os.path.join(root, rel)
+        try:
+            with open(p, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            fail("-", "failopen-content", "listed source unreadable: %s" % rel)
+            continue
+        if digest != (sources[rel].get("src_sha256") or ""):
+            fail("-", "failopen-content",
+                 "sidecar stale for %s (source changed); rebuild %s"
+                 % (rel, UPLC_SIDECAR_REL))
+    failopen = set(s.get("uplc_sha256") for s in sources.values()
+                   if s.get("uplc_sha256"))
+    if not failopen:
+        fail("-", "failopen-content", "sidecar holds no UPLC hashes")
+        return
+    by_src = {}
+    for rel, s in sources.items():
+        if s.get("src_sha256"):
+            by_src.setdefault(s["src_sha256"], []).append(rel)
+    frozen = set(os.path.join(root, "corpus-idiomatic/cardano-2026-08-29", d)
+                 for d in BATTERY_DIRS)
+    candidates = []
+    for dirpath, dirnames, files in os.walk(root):
+        if dirpath == root:
+            dirnames[:] = [d for d in dirnames
+                           if d not in (".git", "_build", ".muse")]
+        if dirpath in frozen:
+            dirnames[:] = []
+            continue
+        for f in files:
+            if f.lower().endswith(".karda") and \
+               not f.lower().endswith(".prefail.karda"):
+                candidates.append(os.path.join(dirpath, f))
+    for cand in sorted(candidates):
+        rel = os.path.relpath(cand, root)
+        try:
+            with open(cand, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            continue
+        if digest in by_src:
+            fail("-", "failopen-content",
+                 "%s is byte-identical to listed fail-open source %s"
+                 % (rel, by_src[digest][0]))
+    if not do_reverify:
+        return
+    exe = os.path.join(root, EXE_REL)
+    if not os.path.isfile(exe):
+        fail("-", "failopen-content", "missing built exe %s; build first" % EXE_REL)
+        return
+    probe = []
+    for d in BATTERY_DIRS:
+        for rel in sorted(listed):
+            if ("/" + d + "/") in rel:
+                probe.append(rel)
+                break
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel in probe:
+            out = os.path.join(tmp, "probe.uplc")
+            p = subprocess.run([exe, "compile", os.path.join(root, rel),
+                                "-o", out],
+                               capture_output=True, timeout=300)
+            if p.returncode != 0 or not os.path.isfile(out):
+                fail("-", "failopen-content",
+                     "probe source %s no longer compiles" % rel)
+                continue
+            with open(out, "rb") as f:
+                got = hashlib.sha256(f.read()).hexdigest()
+            if got != sources[rel].get("uplc_sha256"):
+                fail("-", "failopen-content",
+                     "probe UPLC moved for %s (compiler changed?); rebuild %s"
+                     % (rel, UPLC_SIDECAR_REL))
+        known_src = set(by_src)
+        for cand in sorted(candidates):
+            rel = os.path.relpath(cand, root)
+            try:
+                with open(cand, "rb") as f:
+                    digest = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                continue
+            if digest in known_src:
+                continue
+            out = os.path.join(tmp, "cand.uplc")
+            try:
+                p = subprocess.run([exe, "compile", cand, "-o", out],
+                                   capture_output=True, timeout=300)
+            except subprocess.TimeoutExpired:
+                fail("-", "failopen-content",
+                     "candidate compile timed out: %s" % rel)
+                continue
+            if p.returncode != 0 or not os.path.isfile(out):
+                continue
+            with open(out, "rb") as f:
+                got = hashlib.sha256(f.read()).hexdigest()
+            if got in failopen:
+                fail("-", "failopen-content",
+                     "%s compiles to a known fail-open artifact" % rel)
+
+
 def short(u):
     return u.split("-")[1] if "-" in (u or "") else (u or "?")
 
@@ -1250,6 +1393,7 @@ def main(argv):
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
         check_row(root, r, fetch, batteries)
     check_release_manifest(root)
+    check_failopen_content(root, do_reverify)
     if mode == "--regen":
         sp = os.path.join(root, STATUS_REL)
         new_status = splice(sp, STATUS_BEGIN, STATUS_END,
