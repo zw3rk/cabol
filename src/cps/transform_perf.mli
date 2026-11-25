@@ -45,6 +45,11 @@ val pic_has_digit_positions : string -> bool
     picture part (moved verbatim from [Transform]). *)
 val pic_trailing_p : string -> int
 
+(** Lane 86 r32 (review r30 B3): integer-digit width of a numeric
+    picture: digit positions left of [V]/[.], plus trailing-P
+    scaling positions; 0 for leading-P pictures. *)
+val pic_int_slots : string -> int
+
 (** Lane 86 r29 (ADDENDUM 17(1)): decimal-scale parameters of one
     numeric picture: [(slots, trailing)] where [slots] counts the
     fraction digit positions (after V / the editing point; a

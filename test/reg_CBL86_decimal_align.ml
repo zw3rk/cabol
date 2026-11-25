@@ -154,6 +154,51 @@ let check_value ~label ~source ~expected =
 
 let int_result s = Printf.sprintf "(program 1.1.0 (con integer %s))" s
 
+(** Assert the program is refused in lowering with the located CBL-80
+    carrying exactly [body] at ([line], [col]). Lane 86 r32 (review
+    r30 B3): an integer/decimal VALUE whose integer digits exceed the
+    picture's integer-digit slots refuses, even when the total digit
+    count would fit. File-backed (temp .cabol + parse_file) so the
+    CBL-80 VALUE-literal slice resolves exactly like the CLI; the
+    refusal fires in the CPS transform, before optimisation, so one
+    in-process lowering covers every route and the CLI probes pin
+    default and -O1 separately. *)
+let check_refused_cbl80 ~label ~source ~line ~col ~body =
+  let path = Filename.temp_file "reg_c86d_refuse_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      (match Parse.parse_file path with
+      | Error err ->
+          assert_failure
+            (Printf.sprintf "%s: parse error: %s" label
+               (Parse.format_error err))
+      | Ok program -> (
+      match
+        (try
+           let _ = Transform.transform_program_with_locations program in
+           None
+         with Transform_error.Error
+                (Transform_error.StringRule (loc, code, got)) ->
+           Some (loc, code, got))
+      with
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: expected CBL-80 refusal, compiled" label)
+      | Some (loc, code, got) ->
+          (* Stored locs stay 0-based (D4); the CLI prints [col_start
+             + 1], so [~col] pins the CLI-visible column. *)
+          assert_equal ~msg:(label ^ ": code") "CBL-80" code;
+          assert_equal ~msg:(label ^ ": line") line
+            loc.Cabol_common.Ast.line_start;
+          assert_equal ~msg:(label ^ ": col") col
+            (loc.Cabol_common.Ast.col_start + 1);
+          assert_equal ~msg:(label ^ ": body") body got)))
+
 (* ------------------------------------------------------------------ *)
 (* Cells                                                              *)
 (* ------------------------------------------------------------------ *)
@@ -428,6 +473,86 @@ let value_int_unchanged _ =
          \           GOBACK RETURNING WS-N.")
     ~expected:(int_result "42")
 
+(* Lane 86 r32 (review r30 B3): VALUE 1.5 into 9V9 fits the single
+   integer slot: raw 15. COBOL accepts; the r29 total-digit rule
+   already accepted this one. *)
+let value_decimal_one_int_digit_fits _ =
+  check_value ~label:"value-decimal-one-int-digit-fits"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 1.5."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "15")
+
+(* Lane 86 r32 (review r30 B3): VALUE 1234 into 99PP fits: two integer
+   slots plus two trailing-P scaling positions hold four digits. The
+   init binding keeps the raw integer (low-order truncation of
+   trailing-P receivers happens at stores). *)
+let value_int_trailing_p_fits _ =
+  check_value ~label:"value-int-trailing-p-fits"
+    ~source:
+      (prog "       01 WS-M PIC 99PP VALUE 1234."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "1234")
+
+(* Lane 86 r32 (review r30 B3): VALUE 12 into 9V9 refuses: two integer
+   digits into one integer slot. COBOL refuses; the r29 total-digit
+   rule wrongly accepted it (bound 12.0). *)
+let value_int_scaled_refuses _ =
+  check_refused_cbl80 ~label:"value-int-scaled-refuses"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 12."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~line:8 ~col:30
+    ~body:
+      "numeric item WS-M (PIC 9V9) cannot have the VALUE 12: 12 needs 2 \
+       digits but PIC 9V9 holds 1; use a wider PIC or a smaller VALUE"
+
+(* Lane 86 r32 (review r30 B3): VALUE 12.5 into 9V9 refuses: the
+   integer part (2 digits) exceeds the one integer slot; the fraction
+   never excuses the integer part. *)
+let value_decimal_scaled_refuses _ =
+  check_refused_cbl80 ~label:"value-decimal-scaled-refuses"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 12.5."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~line:8 ~col:30
+    ~body:
+      "numeric item WS-M (PIC 9V9) cannot have the VALUE 12.5: 12.5 \
+       needs 2 integer digits but PIC 9V9 holds 1; use a wider PIC or \
+       a smaller VALUE"
+
+(* Lane 86 r32 (review r30 B3): VALUE 100 into 9V99 refuses: three
+   integer digits into one slot. *)
+let value_int_narrow_frac_refuses _ =
+  check_refused_cbl80 ~label:"value-int-narrow-frac-refuses"
+    ~source:
+      (prog "       01 WS-M PIC 9V99 VALUE 100."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~line:8 ~col:31
+    ~body:
+      "numeric item WS-M (PIC 9V99) cannot have the VALUE 100: 100 \
+       needs 3 digits but PIC 9V99 holds 1; use a wider PIC or a \
+       smaller VALUE"
+
+(* Lane 86 r32 (review r30 B3): VALUE -12 into S9V9 refuses: signed is
+   fine, but two integer digits still exceed the one slot. *)
+let value_neg_scaled_refuses _ =
+  check_refused_cbl80 ~label:"value-neg-scaled-refuses"
+    ~source:
+      (prog "       01 WS-S PIC S9V9 VALUE -12."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-S.")
+    ~line:8 ~col:31
+    ~body:
+      "numeric item WS-S (PIC S9V9) cannot have the VALUE -12: -12 \
+       needs 2 digits but PIC S9V9 holds 1; use a wider PIC or a \
+       smaller VALUE"
+
 (* 1.0 (9V9) = 1.00 (9V99): cross-scale equality. *)
 let cmp_equal_scales _ =
   check_value ~label:"cmp-equal-scales"
@@ -548,6 +673,13 @@ let suite =
          "value-decimal-truncates" >:: value_decimal_truncates;
          "value-int-into-V" >:: value_int_into_v;
          "value-int-unchanged" >:: value_int_unchanged;
+         "value-decimal-one-int-digit-fits"
+         >:: value_decimal_one_int_digit_fits;
+         "value-int-trailing-p-fits" >:: value_int_trailing_p_fits;
+         "value-int-scaled-refuses" >:: value_int_scaled_refuses;
+         "value-decimal-scaled-refuses" >:: value_decimal_scaled_refuses;
+         "value-int-narrow-frac-refuses" >:: value_int_narrow_frac_refuses;
+         "value-neg-scaled-refuses" >:: value_neg_scaled_refuses;
          "cmp-equal-scales" >:: cmp_equal_scales;
          "cmp-decimal-literal" >:: cmp_decimal_literal;
          "cmp-mixed-gt" >:: cmp_mixed_gt;

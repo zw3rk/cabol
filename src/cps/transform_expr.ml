@@ -7143,7 +7143,12 @@ let cbl80_violates (desc : data_description) =
          match desc.value with
          | Some (Cabol_common.Ast.OpInteger n) -> (
              let digits = String.length (string_of_int (abs n)) in
-             let width = Redefines_utils.pic_length pic in
+             (* Lane 86 r32 (review r30 B3): the integer width is
+                the integer-digit slots ([Transform_perf.pic_int_slots]),
+                not the total picture length: [PIC 9V9 VALUE 12]
+                refuses (two integer digits into one slot) while
+                [VALUE 1.5] fits. Zero always fits. *)
+             let width = Transform_perf.pic_int_slots pic in
              (* Lane 86 r29: the aligned value must also fit the
                 63-bit carrier (a huge VALUE into a wide V picture
                 passes the digit count but cannot bind). *)
@@ -7154,18 +7159,24 @@ let cbl80_violates (desc : data_description) =
                    Transform_perf.align_init_value ~ptrunc:false n 0 unit
                    = None
              in
-             digits > width || (n < 0 && not signed) || over63)
+             (n <> 0 && digits > width)
+             || (n < 0 && not signed)
+             || over63)
          | Some (Cabol_common.Ast.OpDecimal (v, s)) -> (
              (* Lane 86 r29: the integer part digits keep the
                 digit-count rule; a negative decimal into an unsigned
                 picture refuses; a scaled value past the 63-bit
                 carrier refuses. Extra fraction digits truncate at
-                init (MOVE rules), they never refuse. *)
+                init (MOVE rules), they never refuse.
+                Lane 86 r32 (review r30 B3): like the integer branch,
+                the integer part compares against the integer-digit
+                slots: [PIC 9V9 VALUE 12.5] refuses, [VALUE 1.5]
+                fits, and a zero integer part always fits. *)
              let int_digits =
-               max 1 (String.length (string_of_int (abs v)) - s)
+               String.length (string_of_int (abs v)) - s
              in
-             let width = Redefines_utils.pic_length pic in
-             int_digits > width
+             let width = Transform_perf.pic_int_slots pic in
+             (v <> 0 && int_digits > width)
              || (v < 0 && not signed)
              || cbl80_decimal_overflows pic v s)
          | _ -> false)
@@ -7251,7 +7262,7 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
                  digits" value_text pic
           | Some (Cabol_common.Ast.OpInteger n) ->
               let digits = String.length (string_of_int (abs n)) in
-              let width = Redefines_utils.pic_length pic in
+              let width = Transform_perf.pic_int_slots pic in
               Printf.sprintf "%s needs %d digit%s but PIC %s holds %d; \
                               use a wider PIC or a smaller VALUE"
                 value_text digits
@@ -7261,7 +7272,7 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
               let int_digits =
                 max 1 (String.length (string_of_int (abs v)) - s)
               in
-              let width = Redefines_utils.pic_length pic in
+              let width = Transform_perf.pic_int_slots pic in
               Printf.sprintf "%s needs %d integer digit%s but PIC %s holds %d; \
                               use a wider PIC or a smaller VALUE"
                 value_text int_digits

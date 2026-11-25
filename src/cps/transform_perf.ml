@@ -199,6 +199,53 @@ let pic_trailing_p intpart =
     in
     count_p 0 0
 
+(** Lane 86 r32 (review r30 B3): integer-digit width of a numeric
+    picture: digit positions left of [V] (or the editing point [.];
+    the whole picture when neither is present), plus trailing-P
+    scaling positions. A leading-P block holds no integer digits
+    ([PPP99] has width 0). So [9V9] has width 1 (an integer VALUE 12
+    needs two integer slots and refuses), [99PP] has width 4, and a
+    pure integer picture keeps [pic_length]. *)
+let pic_int_slots pic =
+  let upper = String.uppercase_ascii pic in
+  let intpart =
+    match String.index_opt upper 'V' with
+    | Some i -> String.sub upper 0 i
+    | None -> (
+        match String.index_opt upper '.' with
+        | Some i -> String.sub upper 0 i
+        | None -> upper)
+  in
+  let e = pic_expand_repeats intpart in
+  let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+  let n = String.length e in
+  let first_dig =
+    let rec find i =
+      if i >= n then n
+      else if is_digit e.[i] then i
+      else find (i + 1)
+    in
+    find 0
+  in
+  let leading_p =
+    first_dig < n
+    && (let rec any i =
+          i < first_dig && (e.[i] = 'P' || any (i + 1))
+        in
+        any 0)
+  in
+  if leading_p then 0
+  else
+    let digits =
+      let rec go i acc =
+        if i >= n then acc
+        else if is_digit e.[i] then go (i + 1) (acc + 1)
+        else go (i + 1) acc
+      in
+      go 0 0
+    in
+    digits + pic_trailing_p intpart
+
 (** Lane 86 r29 (ADDENDUM 17(1)): fraction-digit scale of one numeric
     picture part. Moved verbatim from [Transform.lane86_frac_slots]. *)
 let pic_frac_slots frac =
