@@ -1,0 +1,35 @@
+      * Lane 86 r31 per-purpose evidence: PROPOSING.
+      *
+      * Real condition: the proposal deposit (field 0 of the
+      * ProposalProcedure, NOT field 0 of the ScriptInfo, which is
+      * the proposal index) is at or above MIN-DEPOSIT (1000000).
+      * Accept context: ProposingScript [5, [2000000, script-cred,
+      * InfoAction]]. Reject context: same shape with deposit 0.
+      * Returns the deposit.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-PROPOSING-DEPOSIT.
+       SCRIPT-PURPOSE. PROPOSING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4) VALUE 0.
+       01 WS-DEPOSIT PIC 9(18) VALUE 0.
+       01 WS-MIN-DEPOSIT PIC 9(18) VALUE 1000000.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * EVIDENCE-CONDITION-BEGIN
+           CALL "data-constr-field-int"
+              USING CURRENT-PROPOSAL 0
+              RETURNING WS-DEPOSIT.
+           IF WS-DEPOSIT < WS-MIN-DEPOSIT
+              REJECT BECAUSE "proposal deposit below MIN-DEPOSIT"
+           END-IF.
+      * EVIDENCE-CONDITION-END
+           MOVE WS-DEPOSIT TO WS-N.
+           GOBACK RETURNING WS-N.
+       END CONTRACT EV-PROPOSING-DEPOSIT.

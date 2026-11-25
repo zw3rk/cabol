@@ -9777,3 +9777,23 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   differs from both — the golden predates r28 and was never re-pinned.
   Not re-pinned in r29 (no 17(1) value change; out of the required
   CHECKS list, which covers golden-uplc and example-sourcemaps only).
+
+## 2026-11-26 lane 86 r31: ledger-impossible byte-length shapes accepted (DISCLOSED, not checked)
+
+- **DISCLOSED (by design, same class as ADDENDUM 13(7) /
+  DEBT-ABAS-SPENT-REF-SHAPE; no runtime check added).** CABOL's
+  preamble validators check the Data *kind* of fixed-layout byte
+  fields but not their exact length, so three ledger-impossible
+  shapes accept on every route (dev and release, default and -O1;
+  value-proven lane-86 r31 in
+  `T/l86-sizeerr/r31/audit/audit_preamble.tsv`): a 31-byte TxId in
+  the Spending TxOutRef (`spending-txid31` accepts), a 27-byte
+  minting currency symbol (`minting-27B` accepts), and by the same
+  kind-only check short credential hashes. The on-chain ledger can
+  never produce these shapes (TxId is always 32 bytes, currency
+  symbols and key/script hashes always 28), so no well-formed
+  transaction changes verdict; adding length checks would grow
+  every script's preamble for contexts that cannot occur. The
+  32-byte/28-byte authentic rows accept and the malformed-tag/arity
+  rows reject (exit 6), pinned by `make
+  test-cabol-purpose-evidence`.

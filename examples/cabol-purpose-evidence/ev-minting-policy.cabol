@@ -1,0 +1,40 @@
+      * Lane 86 r31 per-purpose evidence: MINTING.
+      *
+      * Real condition: exactly one asset of the minting policy is
+      * minted, with quantity 1 (INSPECT tally over CURRENT-POLICY-ID
+      * plus quantity check). Accept context: mint {P: {nft1: 1}}.
+      * Reject context: same policy with quantity 2. Returns the
+      * tally (1).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-MINTING-POLICY.
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNT PIC 9(5) VALUE ZERO.
+       01 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MINT-TRANSACTION.
+          10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+             15 SCR-MINTED-POLICY PIC X(28).
+             15 SCR-MINTED-NAME PIC X(32).
+             15 SCR-MINTED-QTY PIC S9(18) USAGE COMP-5.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * EVIDENCE-CONDITION-BEGIN
+           INSPECT SCR-MINTED
+              TALLYING WS-COUNT FOR ANY ASSET
+              OF CURRENT-POLICY-ID
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Must mint exactly one asset"
+           END-IF.
+           MOVE SCR-MINTED-QTY(1) TO WS-QTY
+           IF WS-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "Minted quantity must be 1"
+           END-IF.
+      * EVIDENCE-CONDITION-END
+           GOBACK RETURNING WS-COUNT.
+       END CONTRACT EV-MINTING-POLICY.

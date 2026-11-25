@@ -1,0 +1,32 @@
+      * Lane 86 r31 per-purpose evidence: VOTING.
+      *
+      * Real condition: the voter is a constitutional-committee voter
+      * (CommitteeVoter, Constr tag 0). Accept context: VotingScript
+      * over CommitteeVoter(script-cred). Reject context: DRepVoter
+      * over the same credential (tag 1). Returns the voter tag (0).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-VOTING-COMMITTEE.
+       SCRIPT-PURPOSE. VOTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4) VALUE 0.
+       01 WS-TAG PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * EVIDENCE-CONDITION-BEGIN
+           CALL "data-constr-tag"
+              USING CURRENT-VOTER
+              RETURNING WS-TAG.
+           IF WS-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "expected committee voter"
+           END-IF.
+      * EVIDENCE-CONDITION-END
+           MOVE WS-TAG TO WS-N.
+           GOBACK RETURNING WS-N.
+       END CONTRACT EV-VOTING-COMMITTEE.
