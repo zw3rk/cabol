@@ -109,11 +109,19 @@ let test_r5_rejects_r4_fact_mismatch _ =
   let d3_b' = ok_d3_input receipt_b complete_b changed in
   expect_r5_error R5.R4_fact_mismatch d3_a d3_b'
 
+(* Lane 94 r29: v1 golden re-pinned 74d7bdb… -> 548c1d56…. The old pin
+   dates to the R5 landing (2026-08-30) and was never updated after the
+   deliberate sealed-content changes a43ba5f27 (seal R3 to exact route
+   identities) and 09ad914dc (bind R3 to the frozen route corpus), both on
+   main 53da77f9c. The new digest is byte-identical on main and branch
+   (this lane touches zero closure files), the five sibling R5 cells pass
+   (independent seals agree, all mismatch rejections fire), so the move is
+   the sealed-content change, not a mechanism break. *)
 let test_r5_v1_reproducibility_root_golden _ =
   let _, _, d3_a, d3_b = reproducible_pair "fc01" in
   let accepted = ok_r5 d3_a d3_b in
   assert_equal ~printer:Fun.id
-    "74d7bdb7f77058cb12a3ac2178508af17826e92c3128a5412c1b25c3e8386a3b"
+    "548c1d563d8eefe93d244f03df0a4d2f5b9bdc2c5845ce0c2cfe4234359d837d"
     (Sha256_hex.to_string (R5.Reproducible.sha256 accepted))
 
 let test_stable_r5_error_codes _ =
