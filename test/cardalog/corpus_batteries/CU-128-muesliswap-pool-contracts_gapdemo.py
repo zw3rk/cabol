@@ -20,7 +20,8 @@
 #   datum: PoolDatum (ConstantProductPool/Types.hs, single constructor)
 #   redeemer: PoolRedeemer = ApplyPool = Constr 0 | DirectSwap = Constr 1 (Types.hs:42-46, declaration order)
 #   validator core: pool-NFT/value custody, no-mint, fee inequality, output-datum equality, license deadline, batcher checks, order-engine fold (OnChain.hs:207-224, :229-238, :341-376)
-# WIRE-DATUM: Constr(tags=0;arity=4) @ Types.hs PoolDatum
+# WIRE-DATUM: Constr(tags=0;arity=4) @ OnChain.hs:42-48
+#   (PoolDatum lives in ConstantProductPool Types; the import names its 4 field accessors)
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ Types.hs:42-46
 #   row 1: OnChain.hs:229-238 (ApplyPool, empty context: both REJECT; source-accepting swaps need the license read + fee math: disclosed in docstring)
 #   row 2: OnChain.hs:334-336 (DirectSwap, no batcher: both REJECT)

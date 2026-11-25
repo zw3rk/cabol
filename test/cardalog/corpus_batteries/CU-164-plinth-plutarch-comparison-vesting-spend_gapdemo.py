@@ -13,7 +13,7 @@
 #   redeemer: PRelease declaredAmountData = Constr 0 [int] (Vesting.hs:209-210; .clog header:17)
 #   accept rule: beneficiary signs && declaredAmount == plinearVesting(start, duration, amount, txEarliestTime)
 #     - released && beneAdaOut == declaredAmount + beneAdaIn - fee && contract-output check (Vesting.hs:213-246)
-# WIRE-DATUM: Constr 0 [bytes28, int, int, int] @ .clog header:15
+# WIRE-DATUM: Constr 0 [bytes28, int, int, int] @ VestingState.hs:26-31
 # WIRE-REDEEMER: Constr 0 [int] @ Vesting.hs:209-210
 #   row 1: Vesting.hs:213-246 (mid-schedule release by beneficiary: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: Vesting.hs:213-246 (pre-start zero release: source ACCEPT; artifact REJECT: disclosed)

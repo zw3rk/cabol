@@ -12,8 +12,8 @@
 #   spend accept rule: owner holds the user NFT; sealed datums immutable, unsealed edits keep
 #     tokenId and (until sealed) allow data change; continuation output carries the ref NFT
 #   burn accept rule: both token names minted at quantity -1.
-# WIRE-DATUM: Constr:0:3 (tokenId, data, isSealed)
-# WIRE-REDEEMER: Constr:0:2 (Spend) | Constr:1:1 (Burn)
+# WIRE-DATUM: Constr:0:3 (tokenId, data, isSealed) @ EditableNftValidator.scala:13-18
+# WIRE-REDEEMER: Constr:0:2 (Spend) | Constr:1:1 (Burn) @ EditableNftValidator.scala:34-36
 #   row 1: EditableNftValidator.scala (unsealed owner edit: ACCEPT)
 #   row 2: EditableNftValidator.scala (sealed data change: REJECT)
 #   row 3: EditableNftValidator.scala:162-170 (owner burn: ACCEPT)

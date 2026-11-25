@@ -12,8 +12,8 @@
 #   redeemer: Action RevealPlayerOne(preimage) = Constr 0 [bytes]
 #     | RevealPlayerTwo = Constr 1 [bytes] | Lose(preimage, idx) = Constr 2 [bytes, int]
 #     | Timeout(preimage) = Constr 3 [bytes] (LotteryValidator.scala:29-33).
-# WIRE-DATUM: Constr:0:0 (Empty)
-# WIRE-REDEEMER: Constr:0:1 | Constr:1:1 | Constr:2:2 | Constr:3:1
+# WIRE-DATUM: Constr:0:0 (Empty) @ LotteryValidator.scala:23-26
+# WIRE-REDEEMER: Constr:0:1 | Constr:1:1 | Constr:2:2 | Constr:3:1 @ LotteryValidator.scala:29-33
 #   row 1: LotteryValidator.scala:84-89 (Empty + valid RevealPlayerOne: ACCEPT)
 #   row 2: LotteryValidator.scala:88-89 (fraudulent preimage: REJECT)
 #   row 3: LotteryValidator.scala:174-175 (too-early Timeout in Empty: REJECT)

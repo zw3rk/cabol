@@ -14,8 +14,8 @@
 #   redeemer: none (library function takes no redeemer; fed unit, disclosed)
 #   accept rule: proof length multiple of 33 AND walked root equals the expected root
 #     (MerkleTree.scala:34-38).
-# WIRE-DATUM: Constr:0:3 (root, element, proof)
-# WIRE-REDEEMER: Constr:0:0 (unit; no source redeemer, disclosed)
+# WIRE-DATUM: Constr:0:3 (root, element, proof) @ MerkleTree.scala:30
+# WIRE-REDEEMER: Constr:0:0 (unit; no source redeemer, disclosed) @ MerkleTree.scala:30
 #   row 1: MerkleTree.scala:34-38 (valid depth-1 proof: ACCEPT, oracle computed off-chain)
 #   row 2: MerkleTree.scala:38 (tampered element: REJECT)
 #   row 3: MerkleTree.scala:35 (malformed proof length: REJECT)

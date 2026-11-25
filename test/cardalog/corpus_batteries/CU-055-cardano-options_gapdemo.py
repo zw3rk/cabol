@@ -14,7 +14,7 @@
 #     (unit header:67-75, citing redeemers.ak:4-20)
 #   accept rules: writer approval + beacon execution per arm (cardano-options.ak:36-226)
 # WIRE-DATUM: Constr 0 [bytes28, bytes28] (field-prefix stand-in, disclosed) @ cardano-options.ak:93-97
-# WIRE-REDEEMER: Constr 0 [] | Constr 1 [int] | Constr 2 [] @ unit header:67-75
+# WIRE-REDEEMER: Constr 0 [] | Constr 1 [int] | Constr 2 [] @ redeemers.ak:4-20
 #   row 1: cardano-options.ak:36-81 (approved close/update: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: cardano-options.ak:83-109 (beacon-proper purchase: source ACCEPT; artifact REJECT: disclosed)
 #   row 3: cardano-options.ak:36-81 (unapproved close: both REJECT)

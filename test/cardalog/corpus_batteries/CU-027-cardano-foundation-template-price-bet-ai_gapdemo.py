@@ -14,8 +14,8 @@
 #   redeemer: PriceBetRedeemer{Join, Win, Timeout} = Constr 0/1/2 [] (price_bet.ak)
 #   accept rules: Join (price_bet.ak Join arm), Win (Win arm: price>=target + oracle-valid + payout + upper<=deadline),
 #     Timeout (Timeout arm: lower>deadline + owner signs + owner payout) @ price_bet.ak:142-168
-# WIRE-DATUM: Constr 0 [bytes28, Constr 1 [], bytes28, int, int, int] @ price_bet.ak PriceBetDatum
-# WIRE-REDEEMER: Constr 0 [] | Constr 1 [] | Constr 2 [] @ price_bet.ak PriceBetRedeemer
+# WIRE-DATUM: Constr 0 [bytes28, Constr 1 [], bytes28, int, int, int] @ bet.ak:10
+# WIRE-REDEEMER: Constr 0 [] | Constr 1 [] | Constr 2 [] @ bet.ak:11
 #   row 1: price_bet.ak Timeout arm (owner reclaim past deadline: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: Timeout arm (nobody signs: both REJECT)
 #   row 3: price_bet.ak Join arm (matched join: source ACCEPT; artifact REJECT: disclosed)

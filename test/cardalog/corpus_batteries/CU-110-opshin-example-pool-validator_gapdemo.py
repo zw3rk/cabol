@@ -12,8 +12,8 @@
 #   accept rules: Swap: continuity + new_minted_lp == 0 + check_swap fee inequality
 #     (:120-121, :39-48); Deposit: accumulator continuity + new_minted_lp > 0 + k bound
 #     (:108-112); Withdraw: continuity + new_minted_lp < 0 + k bound (:113-118).
-# WIRE-DATUM: Constr:0:6 (pool 6-tuple)
-# WIRE-REDEEMER: int (0/1/2)
+# WIRE-DATUM: Constr:0:6 (pool 6-tuple) @ pool_validator.py:68-71
+# WIRE-REDEEMER: int (0/1/2) @ pool_validator.py:13-15
 #   row 1: pool_validator.py:120-121 (fee-checked swap: ACCEPT)
 #   row 2: pool_validator.py:108-112 (LP deposit: ACCEPT)
 #   row 3: pool_validator.py:113-118 (LP withdrawal: ACCEPT)

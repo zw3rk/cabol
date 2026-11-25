@@ -12,8 +12,8 @@
 #   accept rule: exactly one token type with the configured name (mint case),
 #     minting only before mintDeadline 1893456000000 proven by a finite upper bound,
 #     admin signature always (MintingPolicy.scala: mintingPolicy body)
-# WIRE-DATUM: none (minting) @ MintingPolicy.scala: mint entry
-# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit Data) @ MintingPolicy.scala: mint entry
+# WIRE-DATUM: none (minting) @ MintingPolicy.scala:114-119
+# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit Data) @ MintingPolicy.scala:114-119
 #   row 1: mintingPolicy (unsigned mint: source REJECT not signed by admin)
 #   row 2: mintingPolicy (wrong token name: source REJECT)
 #   row 3: mintingPolicy (two token types: source REJECT multiple tokens)

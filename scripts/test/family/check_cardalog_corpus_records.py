@@ -123,7 +123,8 @@ def battery_header(path):
         m = ROWCITE_RE.match(line)
         if m:
             hdr["rows"][int(m.group(1))] = m.group(2).strip()
-        if "ENCODER" in line and "original type definitions" in line:
+        if "ENCODER" in line and ("original type definitions" in line
+                                   or "original shapes fixing" in line):
             hdr["encoders"].append(line.strip())
         for cm in CITEPIECE_RE.finditer(line):
             if "WIRE" in line or "row " in line or "ENCODER" in line:

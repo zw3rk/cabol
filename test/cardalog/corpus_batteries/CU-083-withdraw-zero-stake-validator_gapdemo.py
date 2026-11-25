@@ -13,7 +13,7 @@
 #   accept rule: the gates accept only with the Withdraw-purpose coupling at the given index for the
 #     given staking hash (:33/:57/:61) -- a bare spending context is REJECTED by every gate
 # WIRE-DATUM: none (absent); Constr(tags=0;arity=0) (unit datum) @ stake-validator.ak:1-10
-# WIRE-REDEEMER: Constr(tags=0;arity=0); Constr(tags=5;arity=0)
+# WIRE-REDEEMER: Constr(tags=0;arity=0); Constr(tags=5;arity=0) @ validators/examples/stake-validator.ak:8-11
 #   row 1: stake-validator.ak:33/:57 (bare spending, tag 0: gates REJECT for missing coupling, artifact ACCEPT -> disclosed)
 #   row 2: stake-validator.ak:33/:57 (bare spending, tag 5: gates REJECT, artifact ACCEPT -> disclosed)
 #   row 3: stake-validator.ak:33/:57 (bare spending with Just datum: gates REJECT, artifact ACCEPT -> disclosed)

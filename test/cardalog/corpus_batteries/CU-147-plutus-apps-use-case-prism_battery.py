@@ -38,8 +38,10 @@ difference (inner stateData unchecked: Revoked + holder signature accepts). Rows
 match exactly. Battery SRC is the batch-dir rewrite; sidecar bound via extra (reported).
 """
 import os
+import os as _os
 import sys
-W = '/Users/angerman/Projects/zw3rk/cabol-clog-count'
+W = _os.path.dirname(_os.path.dirname(_os.path.dirname(
+    _os.path.dirname(_os.path.abspath(__file__)))))
 REPO = W
 sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C

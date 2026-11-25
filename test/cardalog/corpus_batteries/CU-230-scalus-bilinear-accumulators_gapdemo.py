@@ -18,8 +18,8 @@
 #   redeemer: none on-chain (fed unit, disclosed stand-in)
 #   validator core: verifyMembership e(acc, g2) == e(proof, commit(setup, subset))
 #   (G1Accumulator.scala:35-44); verifyNonMembership product-of-pairings equation (:65-77)
-# WIRE-DATUM: none @ G1Accumulator.scala (no datum declared)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit stand-in; disclosed)
+# WIRE-DATUM: none @ G1Accumulator.scala:35-40
+# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit stand-in; disclosed) @ G1Accumulator.scala:65-70
 #   row 1: G1Accumulator.scala:35-44 (true membership equation: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 2: G1Accumulator.scala:65-77 (true non-membership equation: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 3: G1Accumulator.scala:35-44 (false membership equation: both REJECT)

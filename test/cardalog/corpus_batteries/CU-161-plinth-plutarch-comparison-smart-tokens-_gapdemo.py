@@ -20,7 +20,7 @@
 #   script info: rewarding = ScriptInfo constr index 2 (isRewardingScriptInfo, ProgrammableLogicBase.hs:454-455; applied ProgrammableLogicBase.hs:1125)
 #   validator core: TransferAct aggregates the credential value, checks directory proofs, the mint fold, the rewarding purpose and output containment (ProgrammableLogicBase.hs:1089-1129); SeizeAct checks the third-party mini-ledger, issuer invocation, node CS, redeemer count and index length (ProgrammableLogicBase.hs:1131-1161)
 # WIRE-DATUM: none @ ProgrammableLogicBase.hs:1037-1038
-# WIRE-REDEEMER: Constr(tags=0;arity=2) | Constr(tags=1;arity=4) @ ProgrammableLogicBase.hs:1089,1131
+# WIRE-REDEEMER: Constr(tags=0;arity=2) | Constr(tags=1;arity=4) @ ProgrammableLogicBase.hs:1089-1131
 #   row 1: ProgrammableLogicBase.hs:1124-1129 (valid TransferAct: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 2: ProgrammableLogicBase.hs:1148-1161 (valid SeizeAct: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 3: ProgrammableLogicBase.hs:454-455 (spending purpose, not rewarding: both REJECT)

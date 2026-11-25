@@ -16,7 +16,8 @@
 #   redeemer: Void, IGNORED (bank.ak:17)
 #   validator core: config decode from the CONFIG-token reference input (bank.ak:23-24, utils.ak:12-26); own-input re-find + Script expect (:25-27); exactly-one bank in/out (:29-35); account in/out scans (:40-58); single-input arm: no mint, "A" on in/out, out.balance == in.balance + fund_difference (:110-135)
 # WIRE-DATUM: none @ bank.ak:16
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ bank.ak:17 (Void fed as unit)
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ bank.ak:17
+#   (Void fed as unit)
 #   row 1: bank.ak:110-135 (fully-valid single-input deposit: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 2: bank.ak:23-24 (no reference inputs: no config: both REJECT)
 #   row 3: bank.ak:164-166 (else arm, minting purpose: both REJECT)

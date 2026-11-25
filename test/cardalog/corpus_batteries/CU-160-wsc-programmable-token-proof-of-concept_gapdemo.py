@@ -11,8 +11,8 @@
 #     Constr 1 [index] (frozen indexed order, ProgrammableLogicBase.hs:791)
 #   base-spend accept rule: the withdrawal entry at the redeemer-witnessed index carries the
 #     claimed global or seize stake credential (ProgrammableLogicBase.hs:818-821).
-# WIRE-DATUM: Constr:0:0 (unit; base spend reads no datum, disclosed)
-# WIRE-REDEEMER: Constr:0:1 (SpendViaGlobal) | Constr:1:1 (SpendViaSeize)
+# WIRE-DATUM: Constr:0:0 (unit; base spend reads no datum, disclosed) @ ProgrammableLogicBase.hs:793-794
+# WIRE-REDEEMER: Constr:0:1 (SpendViaGlobal) | Constr:1:1 (SpendViaSeize) @ ProgrammableLogicBase.hs:786-792
 #   row 1: ProgrammableLogicBase.hs:818-821 (global credential delegation: ACCEPT)
 #   row 2: ProgrammableLogicBase.hs:818-821 (seize credential delegation: ACCEPT)
 #   row 3: ProgrammableLogicBase.hs:818-821 (unclaimed credential: REJECT)

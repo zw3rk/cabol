@@ -15,8 +15,8 @@
 #     0 < lcDelta < outAda (LCV6-10, :94-109)
 #   Burn accept rule: outAda >= minAda, withdraw math, merchant outputs, locked value,
 #     owner signs (LCV13-21, :125-149).
-# WIRE-DATUM: Constr:0:2 (adaAmount, lcAmount)
-# WIRE-REDEEMER: Constr:0:0 (AddAda) | Constr:1:0 (Mint) | Constr:2:2 (Burn)
+# WIRE-DATUM: Constr:0:2 (adaAmount, lcAmount) @ lcValidator.hl:3-5
+# WIRE-REDEEMER: Constr:0:0 (AddAda) | Constr:1:0 (Mint) | Constr:2:2 (Burn) @ lcValidator.hl:12-18
 #   row 1: lcValidator.hl:79-81 (valid AddAda: ACCEPT)
 #   row 2: lcValidator.hl:94-109 (valid Mint: ACCEPT)
 #   row 3: lcValidator.hl:125-149 (valid Burn: ACCEPT)

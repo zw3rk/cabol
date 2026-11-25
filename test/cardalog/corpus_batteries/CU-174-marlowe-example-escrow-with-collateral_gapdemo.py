@@ -8,7 +8,7 @@
 # (rewrite-CU-174-...clog, reported): locked-surface port with real fences
 # + stage tags and loud-empty custody carriers.
 # WIRE SHAPE (constructed against the fetched original + the unit's flat stage alphabet):
-# ENCODER (original shapes fixing tag/arity/field order):
+# ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Marlowe contract-continuation state; the unit renders the five timeout-continuation
 #     stages as nullary constructors in first-appearance order: awaiting_seller_collateral = Constr 0,
 #     awaiting_buyer_collateral = Constr 1, awaiting_purchase = Constr 2, awaiting_resolution = Constr 3,
@@ -19,8 +19,8 @@
 #   accept rule: Marlowe Semantics (deposit/choice inputs before the When timeouts,
 #     role-authorized, with custody conserved; Close refunds after timeout) applied to the
 #     escrow-with-collateral contract in the yaml (:40+ Initialize source)
-# WIRE-DATUM: Constr 0..4 [] (nullary stage) @ unit header record
-# WIRE-REDEEMER: Constr 0..6 [] @ unit header record
+# WIRE-DATUM: Constr 0..4 [] (nullary stage) @ escrow-with-collateral.yaml:34-39
+# WIRE-REDEEMER: Constr 0..6 [] @ escrow-with-collateral.yaml:34-39
 #   row 1: yaml Initialize stage-1 (seller 10M deposit before 1929587625000: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: yaml stage-2 (buyer 10M deposit before 1961123625000: source ACCEPT; artifact REJECT: disclosed)
 #   row 3: yaml stage-1 (seller deposit after its timeout: both REJECT)

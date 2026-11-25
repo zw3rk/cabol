@@ -36,8 +36,10 @@ artifact head binds the datum position to an ignored variable, so a datum-carryi
 accepts when the signatures suffice. Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
+import os as _os
 import sys
-W = '/Users/angerman/Projects/zw3rk/cabol-clog-count'
+W = _os.path.dirname(_os.path.dirname(_os.path.dirname(
+    _os.path.dirname(_os.path.abspath(__file__)))))
 REPO = W
 sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C

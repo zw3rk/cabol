@@ -14,8 +14,8 @@
 #     (:26-30), mint exactly that single token at quantity 1 (:31)
 #   RBurn accept rule: every asset quantity under the policy negative
 #     (check_policy_only_burn; plutus_nft.ak:34, success_burn tests).
-# WIRE-DATUM: none (minting: no datum slot)
-# WIRE-REDEEMER: Constr:0:0 (RMint) | Constr:1:0 (RBurn)
+# WIRE-DATUM: none (minting: no datum slot) @ plutus_nft.ak:19
+# WIRE-REDEEMER: Constr:0:0 (RMint) | Constr:1:0 (RBurn) @ plutus_nft.ak:13-15
 #   row 1: plutus_nft.ak:21-32 (exact one-token RMint: ACCEPT)
 #   row 2: plutus_nft.ak:23 (RMint with no oracle input: REJECT)
 #   row 3: plutus_nft.ak:34 (policy-scoped pure RBurn: ACCEPT)

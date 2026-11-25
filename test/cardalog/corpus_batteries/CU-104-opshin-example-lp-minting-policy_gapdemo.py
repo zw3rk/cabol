@@ -7,12 +7,12 @@
 # the gapped value checks; barred from every carrier (identity), so no
 # sidecar exists and none is fabricated (CLG-19.3). Battery SRC = repo.
 # WIRE SHAPE (verified row-by-row against the fetched original lp_minting_policy.py):
-# ENCODER (original shapes fixing tag/arity/field order):
+# ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: none (a minting policy receives no spent datum; no datum class declared)
 #   redeemer: none declared (opshin 2-arg minting shape = applied parameter + context; unit fed, disclosed)
 #   purpose: Minting(own_symbol); anything else asserts False (lp_minting_policy.py:24-27)
 #   accept rule: every minted name under own_symbol is backed by a pool-NFT input (lp_minting_policy.py:29-31)
-# WIRE-DATUM: none @ lp_minting_policy.py
+# WIRE-DATUM: none @ lp_minting_policy.py:20
 # WIRE-REDEEMER: unit (no redeemer declared; opshin 2-arg shape) @ lp_minting_policy.py:20-21
 #   row 1: lp_minting_policy.py:29-31 (NFT-backed single-token mint: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: lp_minting_policy.py:29-31 (two backed names incl. vacuous shape: source ACCEPT; artifact REJECT: disclosed)

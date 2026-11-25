@@ -16,8 +16,8 @@
 #   withdraw accept rule: state-NFT reference input found (:23-24), withdrawn credential is the
 #     active or validity-covered deprecated withdraw script (:25-26,47-58), every message passes
 #     parse/verify/trusted-signer checks (:27-40, message.ak:43-57).
-# WIRE-DATUM: Constr:0:0 (unit stand-in; disclosed)
-# WIRE-REDEEMER: Constr:0:0 (publish rows) | list:N (withdraw rows)
+# WIRE-DATUM: Constr:0:0 (unit stand-in; disclosed) @ pyth_price.ak:17
+# WIRE-REDEEMER: Constr:0:0 (publish rows) | list:N (withdraw rows) @ pyth_price.ak:17-22
 #   row 1: pyth_price.ak:17-20 (RegisterCredential publish: ACCEPT)
 #   row 2: pyth_price.ak:23-24 (withdraw with no state-NFT reference input: REJECT)
 #   row 3: pyth_price.ak:25-26 (withdraw with non-script credential: REJECT)

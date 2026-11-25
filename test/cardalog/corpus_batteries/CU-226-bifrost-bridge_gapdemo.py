@@ -18,7 +18,7 @@
 #   redeemer: handler tags Close = Constr 0 | Complete = Constr 1 (peg-in.ak per clog header)
 #   validator core: MPF proof verification, oracle/bridge/config reference reads, mint accounting, withdrawals coupling (peg-in.ak:101-160, :219-297, :313-329, :510-518)
 # WIRE-DATUM: Constr(tags=1;arity=1) @ peg-in.ak:46-68
-# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ peg-in.ak handler tags
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ peg-in.ak:236-237
 #   row 1: peg-in.ak:118-125 (close handler, no oracle reference: both REJECT; source-accepting peg-ins need the oracle + MPF proofs: disclosed in docstring)
 #   row 2: peg-in.ak:269-274 (complete handler, no bridge singleton: both REJECT)
 #   row 3: peg-in.ak:505-509 (minting purpose, empty mint: both REJECT)

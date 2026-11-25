@@ -12,7 +12,7 @@
 #   accept rule (burn): every input holding own $FS carries a valid FsDatum whose submitter
 #     signed and whose gcAfter precedes validation, and all spent $FS are burned (:66-96)
 # WIRE-DATUM: none (minting) @ Coop/Plutus.hs:46-53
-# WIRE-REDEEMER: Constr(tags=1;arity=0) (PFsMpMint) @ Coop/Plutus.hs:51-53; Constr(tags=0;arity=0) (PFsMpBurn)
+# WIRE-REDEEMER: Constr(tags=1;arity=0) (PFsMpMint) @ Coop/Plutus.hs:51-53; Constr(tags=0;arity=0) (PFsMpBurn) @ Coop/Plutus.hs:51-53
 #   row 1: Coop/Plutus.hs:82-85 (burn without submitter signature: source REJECT)
 #   row 2: Coop/Plutus.hs:85 (burn validated before gcAfter: source REJECT)
 #   row 3: Coop/Plutus.hs:95 (burned amount mismatch: source REJECT mustMintCurrency)

@@ -26,8 +26,8 @@
 #   accept rule: timely role-margin deposits before 1929587625000 / 1961123625000 (:42-50,:53-61);
 #   first/second price choices inside [1645590825000, 2024195625000] / [1645590885000, 2087267625000]
 #   (:67-74,:80-87); settlement compares the prices (:89-174); every stage timeout falls to close
-# WIRE-DATUM: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) | Constr(tags=3;arity=0)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) | Constr(tags=3;arity=0) (stage-tag stand-in; disclosed)
+# WIRE-DATUM: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) | Constr(tags=3;arity=0) @ contract-for-differences.yaml:36-41
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) | Constr(tags=3;arity=0) (stage-tag stand-in; disclosed) @ contract-for-differences.yaml:36-41
 #   row 1: contract-for-differences.yaml:42-50 (timely party margin: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 2: contract-for-differences.yaml:181-182 (late party margin, timeout close: both REJECT)
 #   row 3: contract-for-differences.yaml:67-74 (timely first price: source ACCEPTS, artifact REJECTS: the recorded gap)

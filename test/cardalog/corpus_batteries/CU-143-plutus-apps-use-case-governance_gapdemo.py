@@ -15,8 +15,8 @@
 #     | FinishVoting | Check = Constr 0..4 (Governance.hs GovInput decl, declaration order)
 #   accept rules: MintTokens (mustMintValue + distributions), ProposeChange (ownership + voting opened),
 #     AddVote (vote paid + window + record), FinishVoting (aye threshold + law update) (Governance.hs)
-# WIRE-DATUM: Constr 0 [bytes, bytes, Maybe] @ Governance.hs GovState
-# WIRE-REDEEMER: Constr 0..4 @ Governance.hs GovInput
+# WIRE-DATUM: Constr 0 [bytes, bytes, Maybe] @ Governance.hs:96-101
+# WIRE-REDEEMER: Constr 0..4 @ Governance.hs:104-109
 #   row 1: Governance.hs MintTokens (fresh mint + distributions: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: Governance.hs ProposeChange (ownership + opened: source ACCEPT; artifact REJECT: disclosed)
 #   row 3: Governance.hs AddVote (closed vote: both REJECT)

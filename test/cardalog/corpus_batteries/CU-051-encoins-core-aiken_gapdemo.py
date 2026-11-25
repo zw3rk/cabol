@@ -11,8 +11,8 @@
 #   redeemer: Void = Constr 0 [] (ledgerValidatorCheck _redeemer, encoins.ak)
 #   accept rule: the tx redeemers map has key Mint(encoinsSymb.policyId)
 #     (has_key(rdmrs, purp), encoins.ak: ledgerValidatorCheck).
-# WIRE-DATUM: Constr:0:0 (Void)
-# WIRE-REDEEMER: Constr:0:0 (Void)
+# WIRE-DATUM: Constr:0:0 (Void) @ encoins.ak:174
+# WIRE-REDEEMER: Constr:0:0 (Void) @ encoins.ak:175
 #   row 1: encoins.ak ledgerValidatorCheck (Mint(policyId) key present: ACCEPT)
 #   row 2: encoins.ak ledgerValidatorCheck (redeemers map empty: REJECT)
 #   row 3: encoins.ak ledgerValidatorCheck (only foreign Mint key: REJECT)

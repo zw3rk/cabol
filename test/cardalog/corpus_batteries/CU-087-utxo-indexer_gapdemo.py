@@ -6,7 +6,7 @@
 # DEPLOYMENT: none (library module; indices/coercers are caller-supplied,
 # no deployment values). Battery SRC = repo.
 # WIRE SHAPE (against the fetched original library):
-# ENCODER: the pinned file is a design-pattern LIBRARY (one_to_one_no_redeemer :18-56,
+# ENCODER (original type definitions fixing tag/arity/field order): the pinned file is a design-pattern LIBRARY (one_to_one_no_redeemer :18-56,
 #   one_to_one_with_redeemer :68-132), not a validator; no on-chain datum/redeemer ABI exists.
 #   The artifact shell accepts every well-formed spending-purpose context with any datum.
 # WIRE-DATUM: unit | bytes (shell ignores; no source ABI) @ multi-utxo-indexer.ak:7-12

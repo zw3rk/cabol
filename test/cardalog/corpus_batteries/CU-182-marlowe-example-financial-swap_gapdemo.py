@@ -14,8 +14,8 @@
 #     1929587625000 (swap-of-ada-for-ada.yaml Initialize/when); other leg: provider deposit
 #     before the stage-2 timeout 1961123625000. Rewrite as CU-169 (<= timeout - 1, carriers
 #     fail-closed).
-# WIRE-DATUM: Constr:0:0 (unit stage stand-in; disclosed)
-# WIRE-REDEEMER: Constr:0:0 (unit; disclosed)
+# WIRE-DATUM: Constr:0:0 (unit stage stand-in; disclosed) @ swap-of-ada-for-ada.yaml:31-36
+# WIRE-REDEEMER: Constr:0:0 (unit; disclosed) @ swap-of-ada-for-ada.yaml:31-36
 #   row 1: swap-of-ada-for-ada.yaml Initialize (timely ADA deposit: ACCEPT)
 #   row 2: swap-of-ada-for-ada.yaml (late ADA deposit: REJECT)
 #   row 3: swap-of-ada-for-ada.yaml (timely other deposit: ACCEPT)

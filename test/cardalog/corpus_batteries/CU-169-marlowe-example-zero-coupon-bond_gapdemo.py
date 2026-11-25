@@ -15,8 +15,8 @@
 #     repayment leg: borrower deposit before 1961123625000 closes the contract. The shard-2
 #     rewrite spells From <= timeout - 1 (exact over integers) with deposit/role carriers
 #     fail-closed (CU-125 precedent).
-# WIRE-DATUM: Constr:0:0 (unit stage stand-in; disclosed)
-# WIRE-REDEEMER: Constr:0:0 (unit; disclosed)
+# WIRE-DATUM: Constr:0:0 (unit stage stand-in; disclosed) @ zero-coupon-bond.yaml:29-34
+# WIRE-REDEEMER: Constr:0:0 (unit; disclosed) @ zero-coupon-bond.yaml:29-34
 #   row 1: zero-coupon-bond.yaml Initialize (timely lender deposit: ACCEPT)
 #   row 2: zero-coupon-bond.yaml (late lender deposit: REJECT)
 #   row 3: zero-coupon-bond.yaml (timely borrower repayment: ACCEPT)
