@@ -14,5 +14,6 @@
  "rows": [],
  "claim": "RECORDED-GAP",
  "disclosure": "unit header + LIMITATIONS.md pascard section",
- "reason": "wire-shape-wrong retired artifact (rejects every source-shaped datum, accepts datums the source rejects); located refusal, no artifact ships"
+ "reason": "wire-shape-wrong retired artifact (rejects every source-shaped datum, accepts datums the source rejects); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-118.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

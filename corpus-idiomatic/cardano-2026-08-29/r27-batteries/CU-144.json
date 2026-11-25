@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'ThresholdSignaturesPresent'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous (zero-key placeholder rejects every source-shaped spend; n-of-m threshold inexpressible); located refusal, no artifact ships"
+ "reason": "vacuous (zero-key placeholder rejects every source-shaped spend; n-of-m threshold inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-144.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

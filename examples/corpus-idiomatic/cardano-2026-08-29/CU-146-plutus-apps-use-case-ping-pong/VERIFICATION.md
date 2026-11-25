@@ -27,6 +27,7 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-146: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
 - lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-146.prefail value-proves the pre-r27 form fail-open (bare accepts admit wrong-state turns and malformed-datum spends); state gates inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (118:15), no artifact. R27 battery CU-146.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-146.json: 9 spec rows; probe run log shows 7 OK, 2 FAIL-CLOSED (stop-from-ponged, pong-from-pinged) at default and -O1.
 
 ## adabasic
 
