@@ -109,8 +109,9 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
 
 - 64-hex `tx_out_id` literal — G3: `tx_out_id` joins the hex scalars
   (exactly 64 hexadecimal characters, decoded to 32 bytes; anything
-  else is E3011). Check-time cells in `test/cardalog/test_locked_txid.ml`;
-  the decoded bytes reach the chain with G4.
+  else is CLOG-E3014 since lane 94 r28). Check-time cells in
+  `test/cardalog/test_locked_txid.ml`; the decoded bytes reach the
+  chain with G4.
 
 - `input_authority_spent(Ins, TxId, Idx)` / `authority_spent(TxId, Idx)`
   — G4: the FC04 one-shot mint on the locked route. The primitive walks
@@ -126,7 +127,8 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   `test/cardalog/test_locked_authority.ml` (26/26: locked
   accept/reject/fault at default and `-O1` through pinned pluc,
   enrolled FC04 port as the older-route twin with identical verdicts,
-  E3009/E3010/E3017 check refusals, E3011 bad-hex, E3103 atom).
+  E3009/E3010/E3017 check refusals, E3014 bad-hex and atoms at check
+  time since lane 94 r28).
 
 - `Left = Right` — G6: equality goals over one nominal type (bytes,
   integers) plus Data-carried bytes tested against a bytes side. One
@@ -176,12 +178,23 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   by name, so it would be shadowed by the primitive): callers pass
   the policy (from the minting head or `mint_policy_id/1`) and the
   mint (from `tx_info_mint/2`) explicitly. Cells:
-  `test/cardalog/test_locked_mint_once.ml` (35/35: locked
+  `test/cardalog/test_locked_mint_once.ml` (37/37: locked
   accept/reject/fault at default and `-O1` through pinned pluc,
   direct `mints_exactly_one/2` calls, enrolled FC04 port as the
-  older-route twin with identical verdicts, E3009/E3010/E3011/E3017
-  check refusals, E3103 atom). Library fingerprint re-pinned
+  older-route twin with identical verdicts, E3009/E3010/E3017
+  check refusals, E3014 bad-hex and atoms at check time since lane
+  94 r28). Library fingerprint re-pinned
   (dcf500e76c4ac07b669e4624141319c4, independently md5-verified).
+
+- Unified width analysis — lane 94 r28 (ADDENDUM 12(8)/12(1)): every
+  fixed-width ledger slot (txid 32, 28-byte hashes, token names
+  0-32 bytes) accepts only a valid spelling (decoded identically on
+  facts, heads, joins, `=`, library relations, helper chains,
+  aggregates, negation), a same-class const/param, or a ledger value;
+  anything else is `CLOG-E3014` (payment keys keep `CLOG-E3011`/
+  `CLOG-E3012`). Cells:
+  `test/cardalog/test_locked_width_slots.ml` (54/54: per-class route
+  cells with artifact byte-identity plus the pluc value battery).
 
 - `htlc_datum(Seller, Buyer, Hashlock, Deadline)` via
   `:- use_module(htlc_datum_v1).` — G9: the FC06 HTLC datum on the

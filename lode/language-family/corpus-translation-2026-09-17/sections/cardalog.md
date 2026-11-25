@@ -249,6 +249,18 @@ as a payment key hash". And never unify where you mean to call: LD-D4's explicit
 wrong example is `allow(Tx, Key) :- Key = beneficiary, tx_signer(Tx, Key).` — "it
 unifies `Key` with the atom `beneficiary`. It does not call `beneficiary/1`."
 
+Lane 94 r28 (ADDENDUM 12(8)/12(1)) generalizes the width law beyond
+keys: a txid position takes only a 64-hex literal (32 bytes), a
+currency-symbol / script-hash / datum-hash position only a 56-hex
+literal (28 bytes), a token-name position only an even-length hex
+literal (0-32 bytes). A valid spelling decodes to the same bytes on
+every route (facts, heads, joins, `=`, library relations, helper
+chains, aggregates, negation); anything else compile-time-known —
+wrong-width literals, integers, atoms, `pkh/1` of another width —
+refuses at check time (`CLOG-E3014`). Payment-key slots keep
+FAM-2/`CLOG-E3011`/`CLOG-E3012`; integers at typed positions keep
+the `CLOG-E3010` nominal law.
+
 ### CLG-11 — Aggregates: functional `count/2` and `sum/3`, bounded and compared to policy
 
 **DO** count or sum over a finite helper relation, then compare to the policy

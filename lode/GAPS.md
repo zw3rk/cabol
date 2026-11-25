@@ -125,6 +125,27 @@ at the cited cells.
   source relied on a wrong-width key literal, so no tracked source
   moves and no coverage/LIMITATIONS row changes; the refusal class is
   exercised by the in-tree OUnit cells.
+- **FIXED (review r25 N1, ADDENDUM 12(8) txid rule + ADDENDUM 12(1)
+  fixed widths, lane 94 r28):** every fixed-width ledger position
+  (txid 32 bytes, currency-symbol / script-hash / datum-hash 28
+  bytes, token names 0-32 bytes) accepts only a valid spelling
+  (decoded to the same bytes on every route — facts, heads, joins,
+  `=`, library relations, helper chains, aggregates, negation), a
+  same-class const/param, or a ledger value; any other
+  compile-time-known value (wrong-width quoted literal, integer,
+  atom, `pkh/1` of another width) refuses at check time with located
+  `CLOG-E3014` naming the literal's position, the sink, and the
+  widths. Payment-key slots keep `CLOG-E3011`/`CLOG-E3012`. Pinned
+  in-tree in `test/cardalog/test_locked_width_slots.ml` (54 cells:
+  per-class route cells with artifact byte-identity plus the pluc
+  value battery at default and -O1). Field x width x route matrix
+  (324 cells, check/default/-O1): valid spellings decode identically
+  everywhere (byte-identical to r27 HEAD on direct routes), invalid
+  spellings refuse located with no artifact. Sweep of all 278
+  tracked CardaLog sources at default and -O1 vs r27 HEAD: 0 moves;
+  14 main-only gate hits are all pre-existing `CLOG-SURFACE-RETIRED`
+  old-route fixtures (no width rule involved), so the r28 rule
+  catches no tracked source.
 
 ## 2026-11-24 lane 94 r22 CardaLog review-r20 diagnostics close-out (branch family/cardalog-count-20261114)
 

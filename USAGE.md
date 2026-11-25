@@ -369,7 +369,20 @@ or fact, in a call actual, or joined through `=` — is a located
 position, the key position it joins, and the widths. Ledger reads
 (variables bound by `tx_output/2`, `tx_signer/2` and the other
 readers) and declared key parameters are values, not literals, and
-stay as they are. Real compiler output (lane 94 r18
+stay as they are. The same rule covers every other fixed-width
+ledger field (lane 94 r28, ADDENDUM 12(8)/12(1)): a txid position
+takes only a 64-hex literal (32 bytes), a 28-byte hash position
+(currency symbol, script hash, datum hash) only a 56-hex literal, a
+token-name position only an even-length hex literal (0-32 bytes). A
+valid spelling decodes to the same bytes on every route — facts,
+heads, joins, `=`, library relations, helper chains, aggregates,
+negation; any other compile-time-known value joined to such a slot
+(a wrong-width quoted literal, an integer, an atom, or a `pkh/1`
+constant of another width) is a located `CLOG-E3014` naming the
+literal's position, the sink, and the widths. Payment-key slots keep
+`CLOG-E3011`/`CLOG-E3012`; integers at typed positions and
+`pkh/1` at non-key positions keep the walker's `CLOG-E3010` nominal
+law. Real compiler output (lane 94 r18
 battery, `f_fresh_enum`):
 
 ```text
