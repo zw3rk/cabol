@@ -215,6 +215,7 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	# below stay for the historical record and are not part of `make test`.
 	@$(MAKE) --no-print-directory test-phase8-action-ledger
 	@$(MAKE) --no-print-directory test-plutus-v3-abi-pin
+	@$(MAKE) --no-print-directory test-cardalog-corpus-ledger
 	@$(MAKE) --no-print-directory test-locked-surface-write-acl
 	@dune test
 	# H6: recompile+diff the Cardano golden UPLC corpus. Sourcemap goldens
@@ -286,6 +287,15 @@ generate-plutus-v3-abi-pin: ## Regenerate the locked Plutus V3 boundary pin
 test-plutus-v3-abi-pin: ## Check the locked Plutus V3 boundary pin and local layout constants
 	@python3 -m unittest -q scripts/test/family/test_plutus_v3_abi_pin.py
 	@python3 scripts/test/family/check_plutus_v3_abi_pin.py
+
+test-cardalog-corpus-ledger: ## Check the CardaLog ADDENDUM 16 corpus ledger (pins, tallies, wire cites, gaps)
+	@timeout 300 python3 scripts/test/family/check_cardalog_corpus_records.py --check
+
+generate-cardalog-corpus-ledger: ## Regenerate the CardaLog corpus tallies + RELEASE-NOTES table
+	@timeout 300 python3 scripts/test/family/check_cardalog_corpus_records.py --regen
+
+test-cardalog-corpus-ledger-reverify: ## Live re-verify every corpus battery, refusal, probe, and cite (slow)
+	@CARDALOG_ORIG_DIR=$${CARDALOG_ORIG_DIR:-/Users/angerman/Projects/zw3rk/cabol/.controller/l94-count/r29/orig-cache} timeout 3000 python3 scripts/test/family/check_cardalog_corpus_records.py --reverify
 
 test-locked-surface-write-acl: ## Check exact first-package ownership and worktree separation
 	@python3 -m unittest -q scripts/test/family/test_locked_surface_write_acl.py
