@@ -2,8 +2,10 @@
 """Preserve the protected inventory and the complete captured DA/IA registrations.
 
 Captured source: b5a533dda2148e7cc16948efbd39b1bcbb1eba97:test/adabasic/dune.
-Existing 76 historical pins remain authoritative (two re-pinned for CR-0002,
-see test_dune_registration_inventory.py).
+Existing 75 historical pins remain authoritative (two re-pinned for CR-0002,
+see test_dune_registration_inventory.py; the test_m31_surface_split_census pin
+dropped by lane 99 r32 B3 with r19 a49182fa2's authorized older-route deletion,
+ADDENDUM 12(7)).
 
 Later registrations (LATER_REGISTRATIONS) were added by lanes after the
 capture without updating this guard, so its exact-union check failed in
@@ -20,6 +22,12 @@ cabol.uplc and zarith libraries for the ledger-context opt-out pins).
 Lane 89 added test_ld_a2_check_parity (LD-A2 check/compile parity,
 6fa7cf3b9) and test_cap_forward_views (FAM-1 forward redeemer/script-field
 views, 0747a9fde); both are recorded in LATER_REGISTRATIONS below.
+Lane 99 r32 B3 records six more registrations the guard missed while red:
+test_r18_txid_slot (r18 5b428f9ed, ADDENDUM 12(8) txid slot), test_r19_deletion_census
+(r19 a49182fa2, older-route deletion census), test_r21_r1_warning (r21 cca98d54e,
+R1 always-accept warning), test_adabasic_purpose_evidence (r23 392357022,
+ADDENDUM 12(4) purpose evidence), test_r26_width_slots (r26 257284c57,
+ABAS-E2318 width gate), test_lazy_context_reads (r31 9453e3b96, C1).
 """
 
 from collections import Counter
@@ -125,6 +133,13 @@ LATER_REGISTRATIONS = {
     # Lane 89 additions (whole-stanza SHA-256 over test/adabasic/dune):
     'e021c2419d1bfd8bfa5e0f51beebebb0516f0acb81ab10af6a9a866588d0e29e': 'test name test_ld_a2_check_parity',
     '6aaac7bc13d679b035c986a11e7ddbd032d08f5b7299138a118f7fc847f90d21': 'test name test_cap_forward_views',
+    # Lane 99 r32 B3 additions (whole-stanza SHA-256 over test/adabasic/dune):
+    '006aa3f0f843cd9caf30f9b9e1a01ce309a669dfebbc9741dace24e6192d28c9': 'test name test_r18_txid_slot',
+    'd6d739d795650ee042d1644ef4ed4b006ac91dca045f8d5b7d555c4ff58d8d34': 'test name test_r19_deletion_census',
+    '129b70955661ff60d8502c709fb48786d1e16229f16d7b2259e279fc6152e1ab': 'test name test_r21_r1_warning',
+    '9f3646048126beca87e8e50e2329eb101a1ccc85f3113e59b2ca79123d91d969': 'test name test_adabasic_purpose_evidence',
+    '39f72fc1b056c813626ffd2ab9b14f429a2f7d6fa6f56faa828f8716de538139': 'test name test_r26_width_slots',
+    'dab1d3e1c07fd039728f99394663cbcaac0dab8eed43f51854583ffd5ac9e308': 'test name test_lazy_context_reads',
 }
 
 
@@ -170,9 +185,9 @@ class CaptureMergeTest(unittest.TestCase):
 
     def test_complete_union_is_accepted(self):
         self.assertEqual(capture_merge_errors(self.source), [])
-        self.assertEqual(len(EXPECTED), 76)
-        self.assertEqual(len(LATER_REGISTRATIONS), 24)
-        self.assertEqual(len(stanzas(self.source)), 102)
+        self.assertEqual(len(EXPECTED), 75)
+        self.assertEqual(len(LATER_REGISTRATIONS), 30)
+        self.assertEqual(len(stanzas(self.source)), 107)
 
     def test_omitted_ia_is_rejected(self):
         source = render(s for s in stanzas(self.source) if s != IA_STANZA)
@@ -182,7 +197,7 @@ class CaptureMergeTest(unittest.TestCase):
     def test_each_lost_protected_stanza_is_rejected(self):
         parsed = stanzas(self.source)
         protected = [s for s in parsed if digest(s) in EXPECTED]
-        self.assertEqual(len(protected), 76)
+        self.assertEqual(len(protected), 75)
         for lost in protected:
             with self.subTest(registration=EXPECTED[digest(lost)]):
                 errors = capture_merge_errors(render(s for s in parsed if s != lost))

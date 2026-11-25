@@ -30,7 +30,9 @@ class RegistrationQuotedNamesTest(unittest.TestCase):
                     self.source, kind, field, '"future_quoted_registration"')), [])
 
     def test_all_quoted_protected_names_collide_in_all_forms(self):
-        self.assertEqual(len(PROTECTED), 69)
+        # Lane 99 r32 B3: 68 (was 69; the test_m31_surface_split_census pin
+        # went with r19 a49182fa2's authorized older-route deletion).
+        self.assertEqual(len(PROTECTED), 68)
         accepted = [(kind, name) for kind, field in FORMS for name in PROTECTED
                     if not inventory.inventory_errors(append_registration(
                         self.source, kind, field, f'"{name}"'))]
@@ -92,7 +94,9 @@ class RegistrationQuotedNamesTest(unittest.TestCase):
     def test_exhaustive_protected_deletions_and_exact_duplicates(self):
         stanzas = [s for s in inventory.stanzas(self.source)
                    if inventory.digest(s) in inventory.EXPECTED]
-        self.assertEqual(len(stanzas), 76)
+        # Lane 99 r32 B3: 75 (was 76; see the test_m31_surface_split_census
+        # note above).
+        self.assertEqual(len(stanzas), 75)
         for index, stanza in enumerate(stanzas):
             with self.subTest(stanza=index):
                 removed = "\n".join(" ".join(s) for i, s in enumerate(stanzas) if i != index)
