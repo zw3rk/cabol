@@ -147,11 +147,15 @@ let assert_artifact_identity ~label (shipped : Arts.t) (direct : Arts.t) =
    direct lowerer is the locked direct lowerer. The older-route walkers
    (canonical_direct via Canonical_v2, fc07_direct via Script_record) went
    with the retired route. *)
-let direct_lower ~label ~output_file:_output_file path =
+let direct_lower ~label ~output_file path =
   let source = read_text path in
   if not (Ep.is_locked_surface source) then
     assert_failure (label ^ ": enrolled port is not locked surface");
-  let outcome = Ep.compile_source ~filename:path source in
+  (* Lane 88 r34: pass the installed CLI's --out through so the direct
+     map records the same output token (the locked compiler threads
+     output_file into the v3 map "file"; dropping it here compares the
+     CLI's out.uplc map against the filename-derived default). *)
+  let outcome = Ep.compile_source ~filename:path ~output_file source in
   match outcome.Compile.artifacts with
   | Some artifacts -> artifacts
   | None ->
