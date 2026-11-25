@@ -539,6 +539,17 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; R28 (lane 94): unified width analysis cells per class and route
+; (facts, heads, joins, `=`, library relations, helper chains,
+; aggregates, negation) with artifact byte-identity twins.
+(test
+ (name test_locked_width_slots)
+ (modules test_locked_width_slots)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; G4 (lane 91): locked input_authority_spent/3 accept/reject/fault at
 ; default and -O1 through pinned pluc, with the byte-identical
 ; pre-rewrite FC04 port (inlined in the test) as the older-route twin
