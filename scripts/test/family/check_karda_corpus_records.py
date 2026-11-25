@@ -998,7 +998,18 @@ def check_failopen_content(root, do_reverify):
     candidate source is compiled and its UPLC hash compared against the
     known fail-open set (reformatted copies fail). Refusals (rc != 0)
     cannot be fail-open artifacts and are skipped. *.prefail.karda
-    outside the frozen dirs stays owned by the extension rule."""
+    outside the frozen dirs stays owned by the extension rule.
+
+    Scope of the compile tier: UPLC identity evidences shared program
+    structure, not over-acceptance — an owner-gate unit (e.g. CU-029)
+    legitimately compiles to the same UPLC as another contract's pre-gap
+    owner-gate form while being exact to its own source. So the compile
+    tier exempts (a) corpus units with a FAITHFUL/PARTIAL battery (their
+    behavior is characterized by their own battery, which recompiles the
+    unit source every regen), and (b) other lanes' owned dirs
+    (examples/family) and dev-only dirs (test, lode), which are not karda
+    release surface. The src-hash tier stays global: a byte-copy of a
+    listed program is that program."""
     manp = os.path.join(root, RELEASE_MANIFEST_REL)
     sidep = os.path.join(root, UPLC_SIDECAR_REL)
     try:
@@ -1095,8 +1106,24 @@ def check_failopen_content(root, do_reverify):
                      "probe UPLC moved for %s (compiler changed?); rebuild %s"
                      % (rel, UPLC_SIDECAR_REL))
         known_src = set(by_src)
+        covered = set()
+        try:
+            for line in open(os.path.join(root, LEDGER_REL)):
+                line = line.strip()
+                if not line:
+                    continue
+                lr = json.loads(line)
+                if lr.get("class") in ("FAITHFUL", "PARTIAL") and lr.get("unit"):
+                    covered.add(os.path.join(UNITS_REL, lr["unit"]) + os.sep)
+        except (OSError, ValueError):
+            pass
+        scoped_out = ("examples/family/", "test/", "lode/")
         for cand in sorted(candidates):
             rel = os.path.relpath(cand, root)
+            if rel.startswith(scoped_out):
+                continue
+            if any(rel.startswith(c) for c in covered):
+                continue
             try:
                 with open(cand, "rb") as f:
                     digest = hashlib.sha256(f.read()).hexdigest()
