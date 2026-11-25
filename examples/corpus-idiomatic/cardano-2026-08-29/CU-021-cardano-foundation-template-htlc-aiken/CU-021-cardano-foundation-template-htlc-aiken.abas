@@ -20,63 +20,75 @@
 ' instance has its own script hash and the secret never appears
 ' on-chain pre-reveal (htlc.ak:8-10).
 '
-' The locked surface has no validator-parameter construct
-' (ABA-20), so the three parameters travel in the decoded datum
-' instead (ABA-24(3), CU-029 pattern): Secret, Expiration, and
-' Owner are datum fields chosen at output-datum configuration
-' time. This is a recorded trust-model change: one script address
-' can host many HTLC instances, and the digest is published in
-' the lock datum rather than baked into the script hash (the
-' preimage still never appears on-chain until a claim reveal).
-' The source ignores its datum (htlc.ak:19 _datum: Option<Data>,
-' driver htlc.py:402), so requiring and decoding a well-formed
-' one is a recorded fail-closed tightening.
+' The three parameters are typed PARAMETERs (lane 99 r30 B3
+' rewrite of the r29 datum relocation): Secret, Expiration and
+' Owner travel in the --params deployment sidecar, never in
+' source text and never in the datum. The r29 HtlcDatum
+' relocation is withdrawn: one script address no longer hosts
+' many HTLC instances, and the digest is no longer published in
+' a lock datum. The WITH DATUM nest below is a surface
+' formality: the source ignores its datum (htlc.ak:19 _datum:
+' Option<Data>, driver htlc.py:402 locks with no datum), so the
+' arms never read the record. Datum-less spends and datums that
+' are not a single-bytes Constr 0 reject at the gate; both are
+' disclosed differences (datum-absent is the decided family
+' behaviour; wrong-shape is strictness).
 '
-' Net acceptance relation: WITHDRAW matches the source exactly
-' (owner signature plus a strictly-after-expiry fence); GUESS
-' fails closed, so the artifact accepts strictly fewer spends
-' than the source. The source's catch-all else(_) fail
+' Net acceptance relation: PARTIAL. WITHDRAW matches the source
+' wherever a datum is present (owner signature plus a
+' strictly-after-expiry fence, htlc.ak:33-36); GUESS verifies the
+' preimage with SHA2_256_EQ against the instance digest
+' (htlc.ak:29), matching the source wherever a datum is present.
+' Datum-less spends reject here while the source accepts (decided
+' difference, disclosed); fields on nullary redeemers are
+' disclosed below. The source's catch-all else(_) fail
 ' (htlc.ak:40-42) is covered by the SPENDING purpose constraint
-' and by CASE ELSE below.
+' and by WHEN OTHER below.
 
 CONTRACT FamilyHtlc
 TARGET PlutusV3
-USES HtlcDatumV1
 
-' Redeemer tags mined from the CABOL translation of this CU (Constr 0
-' GUESS, Constr 1 WITHDRAW); the GUESS answer field stays unread — see
-' the arm note. Arm bodies unchanged.
-TYPE Guess AS CONSTR 0 ()
+' Redeemer tags from the source data type (htlc.ak:13-16:
+' GUESS { answer } = Constr 0, WITHDRAW = Constr 1). The GUESS
+' answer field is read by the arm below.
+TYPE Guess AS CONSTR 0 (answer AS ByteString)
 TYPE Withdraw AS CONSTR 1 ()
+
+' Formality record: the source ignores its datum, but the
+' CONTEXT route requires a WITH DATUM nest. A single-bytes
+' Constr 0 passes the gate; the arms never read the marker.
+TYPE HtlcIgnoredDatum AS RECORD
+  marker AS ByteString
+END TYPE
 
 VALIDATOR Htlc
     SPENDING CONTEXT Ctx
-    DIM HtlcTerms AS HtlcDatum = Ctx.Datum
-
-    SELECT CASE REDEEMER
-        CASE Guess
-            ' Claim by secret reveal. Source: sha2_256(answer) ==
-            ' secret (htlc.ak:29) with no signature or address
-            ' constraint. The redeemer payload, sha2_256 hashing,
-            ' and byte equality are unsanctioned on the locked
-            ' surface (ABA-20), so the claim cannot be verified;
-            ' it fails closed rather than authorize an unproven
-            ' takeover of the locked funds.
-            REJECT "preimage claim cannot be verified"
-        CASE Withdraw
-            ' Owner refund after expiry. Source: valid_after on
-            ' the tx validity range and key_signed for the owner
-            ' (htlc.ak:33-36). valid_after is strict on the lower
-            ' bound (vodka 0.1.23 per htlc/onchain/aiken/
-            ' aiken.lock:10-11; the pinned driver requires
-            ' "validity_start > expiration_slot", htlc.py:487 and
-            ' htlc.py:503-504), so the fence is spelled > per
-            ' ABA-21.
-            REQUIRE Ctx.ValidityStart > HtlcTerms.Expiration
-            REQUIRE HtlcTerms.Owner IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+    PARAMETER Secret AS ByteString
+    PARAMETER Expiration AS PosixTime
+    PARAMETER Owner AS PaymentKeyHash
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS HtlcIgnoredDatum
+            MATCH Ctx.REDEEMER
+                WHEN AS Guess
+                    ' Claim by secret reveal (htlc.ak:29:
+                    ' sha2_256(answer) == secret), no signature
+                    ' or address constraint.
+                    REQUIRE SHA2_256_EQ(answer, Secret)
+                    ACCEPT
+                WHEN AS Withdraw
+                    ' Owner refund after expiry (htlc.ak:33-36).
+                    ' valid_after is strict on the lower bound
+                    ' (vodka 0.1.23; the pinned driver requires
+                    ' "validity_start > expiration_slot").
+                    REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(Expiration)
+                    REQUIRE TRANSACTION_SIGNED_BY(Owner)
+                    ACCEPT
+                WHEN OTHER
+                    ' The source's catch-all else(_) fail
+                    ' (htlc.ak:40-42).
+                    REJECT "unknown htlc action"
+            END MATCH
+        END WITH
+    END WITH
 END VALIDATOR
 END CONTRACT

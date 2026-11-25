@@ -27,7 +27,7 @@ Tallies: 1 FAITHFUL / 19 PARTIAL / 135 RECORDED-GAP
 | CU-018-cardano-foundation-template-escrow-scalu | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
 | CU-019-cardano-foundation-template-factory-aike | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-020-cardano-foundation-template-factory-scal | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
-| CU-021-cardano-foundation-template-htlc-aiken | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 8 | 1/1 | 5/5 | True |
+| CU-021-cardano-foundation-template-htlc-aiken | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 26 | 6/6 | 13/13 | True |
 | CU-022-cardano-foundation-template-htlc-scalus | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 7 | 2/2 | 4/4 | True |
 | CU-023-cardano-foundation-template-lottery-aike | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
 | CU-024-cardano-foundation-template-lottery-scal | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
@@ -168,6 +168,7 @@ Tallies: 1 FAITHFUL / 19 PARTIAL / 135 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | PARTIAL | 6 | 2/2 | 3/3 | True |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
 <!-- ADABASIC-CORPUS-END -->
+
 
 
 
