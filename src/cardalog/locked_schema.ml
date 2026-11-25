@@ -927,6 +927,19 @@ let find_primitive env name =
 let find_scalar env name =
   List.find_map (fun file -> find_scalar_in file name) env.modules
 
+(* R30 (review r28 B1/N1): a nominal with a declared shape — some
+   constructor builds this head — is a record, not scalar bytes.
+   Scalars and undeclared names are not records. The width walk seeds
+   record binders so a string joined to them refuses (a record
+   compared against a string can never match). *)
+let is_record_head env name =
+  List.exists
+    (fun file ->
+      List.exists
+        (fun decl -> String.equal decl.type_head name)
+        file.constructors)
+    env.modules
+
 (* Flatten a schema type to the checker's nominal reading. Relation
    arguments are ground and flat; type applications (today only
    `maybe(datum)` in head patterns) flatten to their head name — the

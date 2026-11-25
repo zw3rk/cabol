@@ -2416,11 +2416,15 @@ let analyze_width_slots (st : check_state) :
         | Atom value ->
             Some (Printf.sprintf "pkh('%s') (%s)" (shorten value) (hex_width_text value))
         | _ -> Some "pkh/1 with a non-atom argument")
-    | Some cls, String_literal value ->
-        if width_spelling_ok cls value then None
-        else
-          Some
-            (Printf.sprintf "string \"%s\" (%s)" (shorten value) (hex_width_text value))
+    | Some _, String_literal value -> (
+        match width_class_of_nominal nominal with
+        | Some cls ->
+            if width_spelling_ok cls value then None
+            else
+              Some
+                (Printf.sprintf "string \"%s\" (%s)" (shorten value)
+                   (hex_width_text value))
+        | None -> None)
     | Some _, Integer_literal value ->
         Some (Printf.sprintf "integer %s (not ledger bytes)" (shorten (Z.to_string value)))
     | Some _, Atom value ->
@@ -2574,12 +2578,69 @@ let analyze_width_slots (st : check_state) :
   in
   (* One clause: head arguments join their slots (literals attach,
      slots seed from the declared signature), body goals join through
-     shared variables. The entry head is the script context, not a
-     width claim, so only entry bodies are walked. *)
+     shared variables. *)
+  (* R30 (review r28 B1): the entry head is the script context, and
+     every scalar it binds — the minting policy, a spending outref
+     txid, and the rest — is a width seed at its schema field type,
+     exactly like a body slot. A valid spelling then decodes to the
+     same bytes on every route; any other known width refuses
+     (CLOG-E3014). Whole-record binders (the outref itself,
+     credentials, voter, proposal, the tx info) seed with their
+     record nominal so a string joined to them refuses (N1: a record
+     compared against a string can never match). The walk mirrors
+     [Locked_heads.walk_entry_context] structurally but never fails:
+     genuine shape errors stay with the entry walk (E3007), which
+     keeps precedence. *)
+  let rec seed_entry_term pred arity expected (term : term located) =
+    let description =
+      Printf.sprintf "`%s/%d` entry head" pred arity
+    in
+    match term.node with
+    | Variable var -> (
+        if not (String.equal var "_") then
+          let node = fresh_node () in
+          (match seed_nominal_of_ltyp (Locked_schema.ltyp_of_styp expected) with
+          | Some nominal -> mark_seed node nominal description
+          | None -> (
+              let record_name =
+                match expected with
+                | Locked_schema.SNamed name -> Some name
+                | Locked_schema.SApp (name, _) -> Some name
+                | _ -> None
+              in
+              (match record_name with
+              | Some name when Locked_schema.is_record_head st.schema_env name ->
+                  mark_seed node name description
+              | _ -> ())));
+          add_place var node)
+    | Compound { name; arguments; _ } -> (
+        let found = List.length arguments in
+        match Locked_schema.find_constructor st.schema_env name.node found with
+        | Some decl -> (
+            let fields =
+              match Locked_schema.instantiate_fields decl expected with
+              | Some fields -> fields
+              | None -> decl.Locked_schema.field_types
+            in
+            (match List.combine arguments fields with
+            | combined ->
+                List.iter
+                  (fun (argument, field) -> seed_entry_term pred arity field argument)
+                  combined
+            | exception Invalid_argument _ ->
+                List.iter (collect_compound_vars (fresh_node ())) arguments))
+        | None -> List.iter (collect_compound_vars (fresh_node ())) arguments)
+    | _ -> ()
+  in
   let process_clause is_entry pred arity (clause : locked_clause) =
     Hashtbl.clear places;
     let clause_id = (clause.span.start_pos.line, clause.span.start_pos.column) in
-    (if not is_entry then
+    (if is_entry then
+       match clause.head.node.arguments with
+       | [ argument ] ->
+           seed_entry_term pred arity (Locked_schema.SNamed "script_context") argument
+       | _ -> ()
+     else
        let nominals =
          match signature_nominals pred arity with
          | Some nominals -> nominals
@@ -2732,7 +2793,25 @@ let analyze_width_slots (st : check_state) :
                 }
         else
           match width_class_of_nominal nominal with
-          | None -> None
+          | None -> (
+              (* R30 (review r28 N1): a whole-record binder joined to
+                 a string is a dead check of the same class — a record
+                 compared against a string can never match. *)
+              match term.node with
+              | String_literal value
+                when Locked_schema.is_record_head st.schema_env nominal ->
+                  Some
+                    {
+                      wr_span = span;
+                      wr_code = "CLOG-E3014";
+                      wr_message =
+                        Printf.sprintf
+                          "%s joins record position %s but carries string \"%s\" (%s): a record compared against a string can never match (ADDENDUM 12(1))"
+                          slot_text
+                          (sink_for node nominal)
+                          (shorten value) (hex_width_text value);
+                    }
+              | _ -> None)
           | Some cls -> (
               match width_problem nominal term with
               | None -> None
