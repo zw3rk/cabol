@@ -14,7 +14,7 @@
 #   redeemer: the source spend handler takes no redeemer branch (hard fail, :11-12)
 #   validator core: spend always fails ('Storage UTxOs are immutable', :12);
 #   non-spending purposes fail (:15-17)
-# WIRE-DATUM: Constr(tags=0;arity=4) @ lib/storage/types.ak:21-26
+# WIRE-DATUM: Constr(tags=0;arity=4) (RegistryDatum) @ lib/storage/types.ak:21-26 | none (rows 2-3 datum-less) @ storage.ak:11-12
 # WIRE-REDEEMER: int @ storage.ak:11-12
 #   row 1: storage.ak:11-12 (spending with registry datum: source REJECT)
 #   row 2: storage.ak:11-12 (spending datum-less: source REJECT)

@@ -15,7 +15,7 @@
 #   redeemer: Action: Create(goal, recipient, deadline) = Constr 0 (Crowdfunding.scala:78); Donate(amount, cIn, cOut, dOut) = Constr 1 (:85-93); Withdraw(cIn, cOut, rOut, dIdxs) = Constr 2 (:107-112); Reclaim(cIn, cOut, dIdxs, rIdxs) = Constr 3 (:124-131)
 #   validator core: Withdraw branch (Crowdfunding.scala:294-316): window after deadline, goal reached, recipient signs, plus campaign-NFT/input/output/burn checks
 # WIRE-DATUM: Constr(tags=0;arity=6) @ Crowdfunding.scala:33-40
-# WIRE-REDEEMER: Constr(tags=2;arity=4) | Constr(tags=1;arity=4) @ Crowdfunding.scala:85-112
+# WIRE-REDEEMER: Constr(tags=2;arity=4) (Donate) @ Crowdfunding.scala:85-93 | Constr(tags=1;arity=4) (Withdraw) @ Crowdfunding.scala:107-112 | Constr:3:4 (row 6 Reclaim) @ Crowdfunding.scala:124-131 | Constr:0:3 (rows 7-8 Create) @ Crowdfunding.scala:363-364
 #   row 1: Crowdfunding.scala:294-316 (Withdraw, garbage indices: dropped index/NFT/output checks -> artifact ACCEPTS, source REJECTS: disclosed)
 #   row 2: Crowdfunding.scala:294-316 (Withdraw, stranger signs: both REJECT)
 #   row 3: Crowdfunding.scala:294-316 (Withdraw, sum below goal: both REJECT)

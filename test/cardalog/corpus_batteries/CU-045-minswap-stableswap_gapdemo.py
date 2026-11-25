@@ -18,7 +18,7 @@
 #   accept rules: license-deadline gate, single-redemption, apply_orders pairwise engine, stableswap math (pool_validator.ak)
 # WIRE-DATUM: Constr 0 [4 fields] @ pool_validator.ak:21
 #   (stand-in: field VALUES and order per types.ak, sibling cited but not field-verified)
-# WIRE-REDEEMER: Constr 0 [] @ pool_validator.ak:29-30
+# WIRE-REDEEMER: Constr 0 [] @ pool_validator.ak:29-30 | Constr:1:0 (row 2 non-Apply tag) @ pool_validator.ak:30
 #   ((Apply) stand-in)
 #   row 1: pool_validator.ak (licensed valid apply: source ACCEPT; artifact REJECT: disclosed; shapes stand-ins, disclosed)
 #   row 2: pool_validator.ak:310 (double redemption: both REJECT)

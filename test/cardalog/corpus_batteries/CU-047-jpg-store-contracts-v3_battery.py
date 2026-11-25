@@ -15,7 +15,7 @@
 #   datum: Datum{payouts: List<Payout>, owner: VerificationKeyHash} (ask.ak:13-20, single-constructor record -> Constr 0; Payout{address, amount_lovelace} per lib/jpg/types.ak:10-13)
 #   redeemer: Redeemer = Buy{payout_outputs_offset: Int} = Constr 0 [int] | WithdrawOrUpdate = Constr 1 [] (ask.ak:24-30)
 #   validator core: Buy -> payout/output/fee verification (ask.ak:42-89); WithdrawOrUpdate -> owner signs (ask.ak:90-93)
-# WIRE-DATUM: Constr(tags=0;arity=2) @ ask.ak:13-20
+# WIRE-DATUM: Constr(tags=0;arity=2) (Datum) @ ask.ak:13-20 | Constr:5:1 (row 3 non-Datum datum) @ ask.ak:35
 # WIRE-REDEEMER: Constr(tags=0;arity=1) | Constr(tags=1;arity=0) @ ask.ak:24-30
 #   row 1: ask.ak:90-93 (WithdrawOrUpdate, owner signs: both ACCEPT)
 #   row 2: ask.ak:90-93 (WithdrawOrUpdate, stranger signs: both REJECT)

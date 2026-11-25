@@ -18,7 +18,7 @@
 #   accept rule: ExecuteTx needs intent flow + exact payment + burn + owner (funds.ak:35-70);
 #     Withdraw needs owner signature only (funds.ak:75); else fail (funds.ak:79-81)
 # WIRE-DATUM: Constr(tags=1;arity=0) (Nothing) @ funds.ak:22; Constr(tags=0;arity=1) (Just unit) @ funds.ak:22
-# WIRE-REDEEMER: Constr(tags=0;arity=0) (ExecuteTx) @ funds.ak:15-18; Constr(tags=1;arity=0) (Withdraw) @ funds.ak:15-18
+# WIRE-REDEEMER: Constr(tags=0;arity=0) (ExecuteTx) @ funds.ak:15-18; Constr(tags=1;arity=0) (Withdraw) @ funds.ak:15-18; Constr:5:0 (row 9 unknown tag) @ funds.ak:15-18
 #   row 1: funds.ak:75 (owner-signed Withdraw: source ACCEPT)
 #   row 2: funds.ak:22 (owner-signed Withdraw with Just datum: source ignores datum, ACCEPT)
 #   row 3: funds.ak:35-70 (owner-signed ExecuteTx without intent flow: source REJECT, artifact ACCEPT -> disclosed)

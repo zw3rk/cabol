@@ -20,7 +20,7 @@
 # WIRE-DATUM: Constr 0 [list] @ factory.ak:54-55
 #   (FactoryDatum{products}, Some-wrapped by the purpose)
 #   (ignored)
-# WIRE-REDEEMER: Constr 0 [bytes, bytes] @ factory.ak:17-19
+# WIRE-REDEEMER: Constr 0 [bytes, bytes] @ factory.ak:17-19 | Constr:1:0 (row 4 non-CreateProduct tag) @ factory.ak:17-19
 #   row 1: factory.ak:32-62 (owner-signed full authorization: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: factory.ak:62 (nobody signs: both REJECT)
 #   row 3: factory.ak:65-67 (minting purpose: source else-fail; artifact REJECT)
