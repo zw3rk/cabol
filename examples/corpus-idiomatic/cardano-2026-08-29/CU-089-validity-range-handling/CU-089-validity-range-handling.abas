@@ -67,7 +67,7 @@
 '   fires the source's InvalidRange-class failure for bad lower
 '   bounds at the corresponding statement.
 '
-' Net acceptance relation (unreached: the file refuses at :82:5 with
+' Net acceptance relation (unreached: the file refuses at :87:5 with
 ' [ABAS-E2279], so no artifact ships): as written, the text would
 ' reject every spend -- strictly stronger (it would accept strictly
 ' fewer transactions)

@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 77 of the .abas. Needs source guard per line-1 comment.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 81 of the .abas. Needs source guard per line-1 comment.
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is Withdraw-purpose redeemer lookup (delegated validation) per the header.
 - Source is a lib module, not a validator: artifact renders the spending-side integration point as vehicle — source states no script purpose of its own (disclosed in header purpose token and comment block)
 - Withdrawal ("computation staking") half of the coupling has no boundary: WITH Ctx.SCRIPT AS SPENDING is sanctioned, but the purpose-specific branches (withdrawals list, ScriptPurpose values, redeemers-list access) are inexpressible (ABA-08), so computation_withdrawal_wrapper/validation_withdrawal_wrapper endpoints are unwritable
@@ -57,7 +57,7 @@ gap (ABA-20)
 (scalar key/time views spell in REQUIRE positions, probe
 ABA-08-redeemer-key-view.abas), so input_arg/result payloads are unreadable; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
 - No USES schema declared: source is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-086 posture)
-- Recorded gap (ABA-22 rung b): no leg of the source helpers is expressible; the REJECT sits below the check refusal (unreached; line 77) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not deployable in the source's place
+- Recorded gap (ABA-22 rung b): no leg of the source helpers is expressible; the REJECT sits below the check refusal (unreached; line 81) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not deployable in the source's place
 - Parse route not run by this lane (work order forbids parsers/builds): `dune exec adabasic -- parse <artifact>` and the accepted-pending-route determination remain with the controller
 
 Lane uncertainties for the reviewer: The module is named "merkelized" but contains no merkle/hash logic — only withdrawal-redeemer delegation; I rendered the pinned module as-is and invented no merkle-proof machinery. The redeemer_index indirection implies a caller-agreed redeemer ordering; unrepresentable here, disclosed only. Whether the source's equality operator would be spellable is moot (nothing is accessible to compare) and unverified — no accepted locked-surface artifact citing `==` was surveyed. Parse verification (`dune exec adabasic -- parse`) was NOT run: the work order forbids this lane from running parsers/builds; the controller owns route verification and the A5/A6 accepted-pending-route decision. Reviewer token left `queued` per ABA-24(1); senior review pending.

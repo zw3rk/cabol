@@ -47,7 +47,7 @@
 ' MarketplaceDatumV1 seller field, with a signer check before ACCEPT.
 ' That relocation is WITHDRAWN (r27/r30, see the net-relation note below
 ' and LIMITATIONS): an address is not a key hash, the relocated decode
-' rejected the source shape, and the file refuses at :92:13 ([ABAS-E2201]
+' rejected the source shape, and the file refuses at :98:13 ([ABAS-E2201]
 ' unknown type "Address") with no artifact shipped, so the Close text
 ' below is an unreached policy attempt, not an accept set.
 

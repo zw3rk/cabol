@@ -17,17 +17,17 @@ unspellable upper-bound half; variants named in comments only.
 ValidityEnd fence spells only the mirror (probe
 ABA-21-validity-end-fence.abas) — resolve_upper, the Always/FromNegInf/ToPosInf arms, and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) are not expressed.
 - Fail-closed reject-all posture (ABA-22, CU-017 precedent; unreached --
-refuses at :82:5, no artifact ships): single REJECT; no branch points exist on this surface for per-leg messages.
+refuses at :87:5, no artifact ships): single REJECT; no branch points exist on this surface for per-leg messages.
 - Forced fail-closed deviation (unreached): NegativeInfinity-lower ranges,
 valid in source (.ak:41-43), would reject at the DIM because the checked view
 rejects infinite lower bounds (LD-A3).
 - No USES/datum: source has none; a stand-in datum module was rejected as fabrication (ABA-03).
-- Net acceptance relation (stated in artifact comments): would accept no spends (unreached -- refuses at :82:5) — strictly stronger than any validator embedding the source helper, plus the NegInf-lower tightening.
+- Net acceptance relation (stated in artifact comments): would accept no spends (unreached -- refuses at :87:5) — strictly stronger than any validator embedding the source helper, plus the NegInf-lower tightening.
 - Parse route not run (forbidden for this lane): accepted-pending-route pending controller A5/A6 verification.
 
 Lane uncertainties for the reviewer: 1) 'DIM ... AS PosixTime = Ctx.ValidityStart': the general typed-local form is LD-A3-sanctioned and PosixTime is the target-declared type of that member, but no accepted sibling uses a non-datum DIM — reviewer ruling requested. 2) Zero USES lines: ABA-01 sanctions USES* but has no accepted precedent; a CU-022-style stand-in datum schema was rejected as fabrication (ABA-03) since the source has no datum. 3) The DIM probe does not change the accept set (everything rejects); it is kept as ladder rung (a) — the one expressible range semantic — with the CU-017-posture REJECT behind it; a reviewer preferring the pure reject-all shape can drop the DIM without changing the net relation. 4) The .pascard file in the unit dir is the sibling lane's artifact — untouched.
 
-- Check and compile (default and -O1) refuse with [ABAS-E2279] at CU-089-validity-range-handling.abas:82:5 (ledger diagnostic; r29 B4 record).
+- Check and compile (default and -O1) refuse with [ABAS-E2279] at CU-089-validity-range-handling.abas:87:5 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

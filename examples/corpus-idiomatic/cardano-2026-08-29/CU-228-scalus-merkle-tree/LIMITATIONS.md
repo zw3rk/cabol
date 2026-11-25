@@ -34,7 +34,7 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 91 ("initialized DIM has no checked lowering for this shape").
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 98 ("initialized DIM has no checked lowering for this shape").
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM ProofInputs AS Integer = Ctx.Inputs); the gap is membership (blake2b_256, bytestring ops, merkleUp walk) per the line-1 header guard.
 - Hashing: blake2b_256 (:31,:52-54) unspellable (SHA2_256 spells, probe
 ABA-20-sha2-ok.abas; other crypto predicates are pre-lock, ABA-20; CU-086 record).
@@ -51,9 +51,9 @@ fields. Policy/token-name string literals likewise have no spelling (pinned by A
 - No USES schema declared: the library is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03).
 - Posture record (ABA-22 rung b): the row's only on-chain behavior (membership verification) is written as a disclosed REJECT. The source's verifyMembership accepted set is exactly the cases where the proof walk recomputes the root (zero-length proof included; record, not a claim). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Whole policy inexpressible: the row's only on-chain behavior (membership verification) renders as one disclosed REJECT — 'merkle tree membership cannot be verified on this surface' (ABA-22/CU-017 wording pattern).
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 91; no artifact ships (see RECORDED GAP above).
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 98; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: Row subject follows the CU-085 library disposition (consumer-side spending integration point, purpose token 'spending'); sibling W5 lanes may record 'none (library module)' — the CU-085 adabasic/karda divergence — controller reconciles per unit. The net-relation sentence spells the empty-proof corner explicitly (length 0 passes mod-33; root must equal blake2b_256(element)), derived from source :33-34,:48 by reading, not from an executed run. The 'equality unattested' claim rests on my grep of all accepted .abas artifacts this session (0 code-line hits), not an authority statement. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 91; no artifact ships. Reviewer token left 'queued' per ABA-24(1).
+Lane uncertainties for the reviewer: Row subject follows the CU-085 library disposition (consumer-side spending integration point, purpose token 'spending'); sibling W5 lanes may record 'none (library module)' — the CU-085 adabasic/karda divergence — controller reconciles per unit. The net-relation sentence spells the empty-proof corner explicitly (length 0 passes mod-33; root must equal blake2b_256(element)), derived from source :33-34,:48 by reading, not from an executed run. The root-equality pin rests on probe ABA-20-keyhash-eq.abas (scalar = compiles); neither side here is computable, not an authority statement. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 98; no artifact ships. Reviewer token left 'queued' per ABA-24(1).
 
 ## karda
 

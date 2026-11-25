@@ -93,7 +93,7 @@ VALIDATOR ValidateWithdraw
     ' amount feeds the caller's callback; the minimal variant checks only that
     ' withdrawal's presence (recorded source policy, not shipped behavior).
     ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
-    ' and compile (default, -O 1) with [ABAS-E2279] at line 40. Needs
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 42. Needs
     ' source guard per line-1 comment: tx.withdrawals and redeemer-pair lookup
     ' remain unproven here, so no spend is authorized. The REJECT below is
     ' unreached; check refuses first. Earlier drafts described a compiled

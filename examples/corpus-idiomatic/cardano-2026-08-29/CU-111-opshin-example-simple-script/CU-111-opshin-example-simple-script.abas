@@ -55,7 +55,7 @@
 ' (:113-116) (recorded source policy, not shipped behavior). Spelling an
 ' accept for any spend here would authorize an unverified state transition.
 ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
-' and compile (default, -O 1) with [ABAS-E2218] at line 73. Needs
+' and compile (default, -O 1) with [ABAS-E2218] at line 76. Needs
 ' source guard per the in-body RECORDED GAP comment (lines 69-72):
 ' the Script-tree evaluation stays unproven; REQUIRE (ValidateTreeResult) refused.
 
@@ -68,7 +68,7 @@ VALIDATOR SimpleScript
     ' The build-time Script parameter (simple_script.py:111-112) is
     ' the contract's whole policy; no construct on this surface can
     ' carry or evaluate it (see header). No accept is spelled here;
-    ' the REQUIRE below is refused at check (line 73), so it is unreached.
+    ' the REQUIRE below is refused at check (line 76), so it is unreached.
     ' RECORDED GAP (lane 99 r24): the source evaluates the parameter
     ' Script tree recursively over signatories and validity range
     ' (validate_script, simple_script.py:54-108; applied :113-116). No

@@ -56,7 +56,7 @@
 ' ABA-24(3) relocation rule is not triggered.
 '
 ' Net acceptance relation: RECORDED GAP — no artifact ships (check
-' and compile refuse with [ABAS-E2279] at :77:5, ledger diagnostic).
+' and compile refuse with [ABAS-E2279] at :80:5, ledger diagnostic).
 ' As written (unreached) the kept text would accept exactly the spends
 ' whose datum decodes as BridgeDatum and whose transaction carries the
 ' datum owner's signature. The source additionally requires the
@@ -79,7 +79,7 @@ VALIDATOR Bridge
     DIM SpendDatum AS BridgeDatum = Ctx.Datum
     DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash
     ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 78 above;
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 80 above;
     ' the redeemer-field-binding gap needs a source guard per the line-1
     ' comment.
 

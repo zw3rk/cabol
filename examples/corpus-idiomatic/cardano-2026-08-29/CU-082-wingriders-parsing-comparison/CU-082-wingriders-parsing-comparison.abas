@@ -119,7 +119,7 @@
 ' would authorize unverified fund movement. The ladder keeps the
 ' source's redeemer discrimination.
 '
-' Net relation (unreached: refuses with [ABAS-E2288] at :134:22, so no
+' Net relation (unreached: refuses with [ABAS-E2288] at :147:22, so no
 ' artifact ships): as written, the text would accept nothing --
 ' strictly stronger
 ' (accepts strictly fewer transactions) than the source, which

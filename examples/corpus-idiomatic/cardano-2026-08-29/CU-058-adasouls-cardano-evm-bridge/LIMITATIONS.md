@@ -30,14 +30,14 @@ Lane uncertainties for the reviewer: License recorded exactly as pinned ('unknow
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 78 (`DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash`); the gap needs a source guard per the line-1 comment. Typed datum DIMs exist on this base (the line-77 `DIM SpendDatum AS BridgeDatum = Ctx.Datum` checks clean; the refusal names the typed datum DIM as the sanctioned form) — the missing piece is the redeemer-field projection, not DIMs.
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 80 (`DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash`); the gap needs a source guard per the line-1 comment. Typed datum DIMs exist on this base (the line-79 `DIM SpendDatum AS BridgeDatum = Ctx.Datum` checks clean; the refusal names the typed datum DIM as the sanctioned form) — the missing piece is the redeemer-field projection, not DIMs.
 - Diagnostic-vs-capability note: the diagnostic names the unsanctioned redeemer-field projection (no checked lowering for the `REDEEMER.provided_owner_hash` shape); the gap is the provided_owner_hash == owner binding per the line-1 comment.
 - Redeemer leg `provided_owner_hash == owner` inexpressible: no record-typed redeemer access beyond SELECT CASE variant selection (ABA-20) and SpendRedeemer is a single-constructor struct with no variants to select (CU-063 accepted posture) — leg dropped; the arm below the refusing DIM is intended record only (unshipped): as written it checks only the signer gate, a weaker relation than the source.
 - The provided_owner_hash == owner binding stays unspellable: scalar = over
 key hashes spells (probe ABA-20-keyhash-eq.abas) but the redeemer-side operand has
 no projection (gap above); the CU-141 grounding sanctions IN membership and
 PosixTime comparisons — the leg would be unspellable even with redeemer access.
-- Redeemer shape class: the source's typed SpendRedeemer decode rejects non-SpendRedeemer redeemers before the body; the arm examines no redeemer — as written (unreached; the unit refuses with [ABAS-E2279] at CU-058-adasouls-cardano-evm-bridge.abas:78:5 and ships no artifact) it would accept owner-signed spends with malformed redeemers. Intended record, unshipped; no acceptance is claimed.
+- Redeemer shape class: the source's typed SpendRedeemer decode rejects non-SpendRedeemer redeemers before the body; the arm examines no redeemer — as written (unreached; the unit refuses with [ABAS-E2279] at CU-058-adasouls-cardano-evm-bridge.abas:80:5 and ships no artifact) it would accept owner-signed spends with malformed redeemers. Intended record, unshipped; no acceptance is claimed.
 - Helper function must_be_signed_by inlined into the REQUIRE (named FUNCTIONs exist on this base; the single-use helper inlines with no coverage change) — no semantic change, disclosed.
 - USES BridgeDatumV1 is a datum-module stand-in following the CU-148 naming convention; no real schema module for BridgeDatum resolves at this base (in-file TYPEs spell,
 probe ABA-20-infile-type.abas, but the datum DIM resolves only against USES

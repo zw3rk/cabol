@@ -45,7 +45,7 @@
 ' arm fails closed.
 '
 ' Net acceptance relation: RECORDED GAP — no artifact ships (check
-' and compile refuse with [ABAS-E2287] at :61:20, ledger
+' and compile refuse with [ABAS-E2287] at :67:20, ledger
 ' diagnostic). The kept text below is the unreached policy attempt:
 ' WithdrawOrUpdate mirrors the source's conditions, and the Buy arm
 ' is written fail-closed (as written it would reject even the
@@ -77,7 +77,7 @@ VALIDATOR Ask
             ' listing at any time (source: list.has(extra_signatories,
             ' datum.owner)); this arm would require the owner's
             ' signature — unreached (the unit refuses with [ABAS-E2287]
-            ' at line 61, so no artifact ships); intended record,
+            ' at line 67, so no artifact ships); intended record,
             ' unshipped.
             REQUIRE Listing.Owner IN Ctx.Signers
             ACCEPT

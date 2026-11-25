@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 73 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 76 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
 - Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability ValidateTreeResult (the Script-tree evaluation result); the gap is the recursive tree evaluation over signatories and validity range per the in-body comment.
 - Entire policy is a build-time Script-tree parameter (simple_script.py:111-112); no USES schema module exists for the six-constructor union (ABA-03), in-file
 TYPEs compile (probe ABA-20-infile-type.abas) but cannot feed the tree walk
@@ -18,7 +18,7 @@ direction; the ValidityEnd fence spells only the mirror (probe
 ABA-21-validity-end-fence.abas), so the arm stays unspellable (ABA-20); its NegInf/PosInf arms (:89-92) are unreachable.
 - RequireAfter arm (:93-105): lower bound readable as Ctx.ValidityStart, but constructor dispatch on the tree is unsanctioned (SELECT CASE only over bare REDEEMER) and the closed (>=) vs open (>) arm split has no single effective-bound spelling.
 - RequireSignature arm (:60-61): IN Ctx.Signers membership is the locked form (ABA-15), but the required key hash lives inside the unreadable tree, so no signer check is spelled.
-- Recorded gap (ABA-22(b) rung): the REQUIRE/REJECT below the check refusal are unreached (line 73); the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts iff the parameterized tree validates (:113-116).
+- Recorded gap (ABA-22(b) rung): the REQUIRE/REJECT below the check refusal are unreached (line 76); the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts iff the parameterized tree validates (:113-116).
 - Source malformed-tree failure class ('Invalid simple script passed', :106-107) is broadened: every tree fails here, not only malformed ones.
 - No Ctx.ValidityStart DIM probe: it would add a rejection class (infinite/malformed lower bounds) the source imposes only inside RequireAfter/Before arms while authorizing nothing (CU-086 precedent).
 - Purpose recorded as spending from the OpShin ScriptContext convention; the source file carries no explicit purpose marker (CU-112 sibling precedent).

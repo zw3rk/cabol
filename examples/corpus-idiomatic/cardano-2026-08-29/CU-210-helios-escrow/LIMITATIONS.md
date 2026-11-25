@@ -6,8 +6,8 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Datum wire shape (lane 99 r29 B3): the source struct Datum (EscrowContract.hl:5-14, eight fields) decodes on-chain as a List (Helios unListData field getters); the Constr-2-field EscrowDatumV1 assumption ([contributor, deadline]) is wrong-kind as well as wrong-arity. The unit stays refused at the unknown Helios field ([ABAS-E2218] at CU-210-helios-escrow.abas:96:33, pinned by WP2); do not "fix" with a Constr re-decode, which would accept Constr datums the source rejects and reject every List datum the source accepts.
-- All three redeemer arms fail closed (ABA-22 rung b): every source accept path is guarded by value/input legs this surface cannot express, so the text would reject every spend (unreached -- refuses at :96:33, no
+- Datum wire shape (lane 99 r29 B3): the source struct Datum (EscrowContract.hl:5-14, eight fields) decodes on-chain as a List (Helios unListData field getters); the Constr-2-field EscrowDatumV1 assumption ([contributor, deadline]) is wrong-kind as well as wrong-arity. The unit stays refused at the unknown Helios field ([ABAS-E2218] at CU-210-helios-escrow.abas:98:33, pinned by WP2); do not "fix" with a Constr re-decode, which would accept Constr datums the source rejects and reject every List datum the source accepts.
+- All three redeemer arms fail closed (ABA-22 rung b): every source accept path is guarded by value/input legs this surface cannot express, so the text would reject every spend (unreached -- refuses at :98:33, no
 artifact ships) - strictly stronger than source (net relation stated in artifact
 comments).
 - No transaction input/output/value access on locked surface: repayment legs (Cancel traces 2-6, :91-105), beneficiary payout (:122), treasury fee equality (:125) untranslated; folded into per-arm REJECTs.
@@ -27,7 +27,7 @@ ABA-16/FAM-2); datum relocation would change the trust model, so recorded as gap
 - Recycle one-year fence (:131) unexpressed: Time + Duration arithmetic (Duration::new(1000*60*60*24*365), :72) has no locked spelling.
 - Beta-tester-token detection (:35,:51-53,:71) unexpressed: needs input-value MPS predicate + iteration; only affects the inexpressible fee legs.
 - Cancel party-signer dispatch (:87,:98,:100) not spelled as control flow: every dispatch leaf guards inexpressible legs, so the branch structure is disclosed in comments only, not as dead IF/ELSE.
-- now = tx.time_range.start (:70) mapped to Ctx.ValidityStart per LD-A3; infinite/malformed lower bounds would reject at evaluation here (unreached record -- refuses at :96:33, no
+- now = tx.time_range.start (:70) mapped to Ctx.ValidityStart per LD-A3; infinite/malformed lower bounds would reject at evaluation here (unreached record -- refuses at :98:33, no
 artifact ships) - a fail-closed corner relative to the source.
 - Datum fields re-spelled PascalCase (BeneficiaryPkh, ..., PaymentTokens) per ABA-17 in the EscrowDatumV1 schema; PaymentTokens is carried by the decode but unread by policy, exactly as in the source main.
 

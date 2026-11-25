@@ -37,7 +37,7 @@
 ' Each arm then fails closed (REJECT) after its REQUIRE, because
 ' accepting on the signature alone would release the order value
 ' without its payout legs. Net acceptance relation (unreached: refuses
-' with [ABAS-E2288] at :67:26, so no artifact ships): as written, the text
+' with [ABAS-E2288] at :70:26, so no artifact ships): as written, the text
 ' would accept nothing at all; it is strictly stronger than the
 ' source, which accepts admin-signed transactions that pay the
 ' exact amounts. The REQUIRE lines record the source's expressible

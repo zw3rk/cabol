@@ -58,7 +58,7 @@ artifact built as spending (CU-165 posture)
 trick) not rendered: the endpoint's legs (withdrawal lookup, credential equality)
 are a recorded gap (REWARDING CONTEXT itself spells, probe ABA-20-rewarding.abas;
 ABA-20)
-- Net relation (unreached -- refuses at :174:22, no artifact ships): the text
+- Net relation (unreached -- refuses at :188:22, no artifact ships): the text
 would accept nothing, strictly stronger vs the source spend arm (would accept
 strictly fewer transactions); mint and manage endpoints not exercised; must not
 be deployed in the source's place (ABA-22)
@@ -79,7 +79,7 @@ operands are sanctioned (ABA-20, arm restriction pinned by ABA-20-let.abas which
 
 Lane uncertainties for the reviewer: License recorded exactly as the row gives it ('unknown') -- a W7 user-ruling promotion whose corpus license record is empty; disclosed here, never invented or upgraded. Aiken stdlib v2 (repo aiken.lock pin) interval.is_entirely_after has no ABA-21 pinned mapping (only vodka/cocktail and opshin helpers are pinned); the market-open leg does not render, so no strict/inclusive reading is spelled anywhere. Same-wave siblings CU-128/CU-165 (W7, review pending) shaped the dual-purpose disclosure and fail-closed ladder; accepted CU-017/CU-083 postures corroborate. process_orders internals (lib/calculation/process.ak) described at interface level from the call site only -- the row pins pool.ak. Parse route NOT run (forbidden by the ask); locked-surface verification is controller-owned accepted-pending-route (A5/A6).
 
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-043-sundaeswap-v3-contracts.abas:174:22 (ledger diagnostic; r29 B4 record).
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-043-sundaeswap-v3-contracts.abas:188:22 (ledger diagnostic; r29 B4 record).
 
 ## karda
 
