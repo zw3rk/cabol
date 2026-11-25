@@ -324,7 +324,8 @@ def check_row(root, row, fetch, batteries):
 
 
 ENCODER_LINE_RE = re.compile(
-    r"^#\s+(datum|redeemer):\s+(\S+?):(\d+)-(\d+)\s+KIND\s+(\S.*\S|\S)\s*$")
+    r"^#\s+(datum|redeemer):\s+(\S+?):(\d+)-(\d+)\s+KIND\s+(\S.*\S|\S)\s*$",
+    re.M)
 ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*(\((.+)\))?\s*$")
 ENCODER_UNKNOWN_RE = re.compile(r"^#\s+(datum|redeemer):\s+unknown\s*(\((.+)\))?\s*$")
 DIRECTIVE_RE = re.compile(
