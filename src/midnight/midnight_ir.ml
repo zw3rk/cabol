@@ -827,7 +827,7 @@ let decl_of_operand declarations = function
       match find_decl_in_group declarations field [ record ] with
       | Some d -> Some d
       | None -> find_decl declarations field)
-  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ | OpDecimal _ -> None
 
 let group_path_contains_records group_path records =
   let expected = List.map normalized_name records in
@@ -869,7 +869,7 @@ let declarations_under_group_operand declarations = function
           |> List.filter (fun (d : declaration) ->
                  group_path_contains_records d.group_path path))
   | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
-  | OpFunctionCall _ ->
+  | OpFunctionCall _ | OpDecimal _ ->
       []
 
 let bytes_width compact_type =
@@ -1086,6 +1086,7 @@ let rec compact_of_operand declarations = function
       | None -> compact_name_of_identifier field)
   | OpLiteral lit -> literal_to_compact lit
   | OpInteger n -> string_of_int n
+  | OpDecimal (v, s) -> Cabol_common.Ast_pp.decimal_literal_text v s
   | OpBool b -> if b then "true" else "false"
   | OpArrayAccess (arr, indices) -> (
       match find_decl declarations arr with
@@ -1129,7 +1130,7 @@ let compact_type_of_operand declarations = function
       | Some d -> d.value_type.compact_type
       | None -> "Field")
   | OpLiteral lit -> Printf.sprintf "Bytes<%d>" (String.length lit)
-  | OpInteger _ -> "Uint<64>"
+  | OpInteger _ | OpDecimal _ -> "Uint<64>"
   | OpBool _ -> "Boolean"
   | OpFunctionCall (fname, args) ->
       if is_persistent_hash_name fname then "Bytes<32>"
@@ -1375,7 +1376,7 @@ let kind_of_operand declarations op =
             | _ -> decl.value_type.compact_type)
       | None -> KindUnknown)
   | OpLiteral lit -> KindBytes (Some (String.length lit))
-  | OpInteger _ -> KindUint
+  | OpInteger _ | OpDecimal _ -> KindUint
   | OpBool _ -> KindBool
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
       KindBytes (Some 32)
@@ -1789,7 +1790,7 @@ let rec validate_operand_intrinsics declarations loc = function
   | OpQualifiedArray (_id, _record, indices) ->
       List.concat_map (validate_operand_intrinsics declarations loc) indices
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
-  | OpInteger _ | OpBool _ ->
+  | OpInteger _ | OpBool _ | OpDecimal _ ->
       []
 
 let rec validate_operand_maps declarations loc = function
@@ -1801,7 +1802,7 @@ let rec validate_operand_maps declarations loc = function
   | OpFunctionCall (_fname, args) ->
       List.concat_map (validate_operand_maps declarations loc) args
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
-  | OpInteger _ | OpBool _ ->
+  | OpInteger _ | OpBool _ | OpDecimal _ ->
       []
 
 let rec validate_arithmetic_intrinsics declarations expr =
@@ -2168,7 +2169,7 @@ let rec operand_is_private env declarations = function
       array_private || List.exists (operand_is_private env declarations) indices)
   | OpFunctionCall (_fname, args) ->
       List.exists (operand_is_private env declarations) args
-  | OpLiteral _ | OpInteger _ | OpBool _ -> false
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> false
 
 let disclosure_diagnostics loc target_decl disclosure =
   match target_decl with
@@ -2577,6 +2578,7 @@ let int_of_operand declarations bindings = function
           | Some n -> Some n
           | None -> integer_value_of_decl decl)
       | None -> None)
+  | OpDecimal (v, 0) -> Some v | OpDecimal _ -> None
   | OpArrayAccess _ | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
       None
 
@@ -2725,7 +2727,7 @@ let static_target_identifier declarations = function
       Option.map (fun (decl : declaration) -> decl.source_name)
         (decl_of_operand declarations op)
   | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
-  | OpFunctionCall _ ->
+  | OpFunctionCall _ | OpDecimal _ ->
       None
 
 let set_condition_assigned_identifiers conditions id =
@@ -3308,7 +3310,7 @@ let dynamic_loop_target_decl loop_diagnostic declarations loc target =
             ]
           ))
   | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
-  | OpFunctionCall _ ->
+  | OpFunctionCall _ | OpDecimal _ ->
       ( None,
         [
           dynamic_loop_target_diagnostic loop_diagnostic loc target
@@ -3550,7 +3552,7 @@ let fixed_byte_index_access declarations = function
             (bytes_width decl.value_type.compact_type)
       | _ -> None)
   | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
-  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ | OpDecimal _
     ->
       None
 
@@ -3568,7 +3570,7 @@ let linkage_occurs_vector_index_access declarations = function
           Some (decl, count, index)
       | _ -> None)
   | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
-  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ | OpDecimal _
     ->
       None
 
@@ -3579,6 +3581,9 @@ let zero_based_byte_index_compact index index_expr =
       match int_of_string_opt lit with
       | Some n -> string_of_int (n - 1)
       | None -> Printf.sprintf "(%s - 1)" index_expr.compact)
+  | OpDecimal (v, 0) -> string_of_int (v - 1)
+  | OpDecimal _ ->
+      Printf.sprintf "(%s - 1)" index_expr.compact
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
       Printf.sprintf "(%s - 1)" index_expr.compact
@@ -3888,7 +3893,7 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
                       dynamic_loop_plain_guarded_operand env declarations op)))
       | None -> dynamic_loop_plain_guarded_operand env declarations op)
   | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
-  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ ->
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ ->
       dynamic_loop_plain_guarded_operand env declarations op
 
 (* R7-FOLLOWUP-2: [?checked] carries the .compact-FILE rendering; call
@@ -8600,6 +8605,8 @@ and static_literal_of_operand_now env declarations = function
       match decl_of_operand declarations op with
       | Some decl -> Hashtbl.find_opt env.static_values decl.compact_name
       | None -> None)
+  | OpDecimal (v, s) ->
+      Some (Cabol_common.Ast_pp.decimal_literal_text v s)
   | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
 
 and static_integer_of_operand_now env declarations = function
@@ -8623,6 +8630,7 @@ and static_integer_of_operand_now env declarations = function
       match decl_of_operand declarations op with
       | Some decl -> Hashtbl.find_opt env.static_int_values decl.compact_name
       | None -> None)
+  | OpDecimal (v, 0) -> Some v | OpDecimal _ -> None
   | OpBool _ | OpFunctionCall _ -> None
 
 let rec static_integer_of_arithmetic_now env declarations expr =
@@ -8699,7 +8707,7 @@ let stable_runtime_operand declarations = function
       match decl_of_operand declarations op with
       | Some decl -> decl.storage = Linkage || decl.storage = Ledger
       | None -> false)
-  | OpLiteral _ | OpInteger _ | OpBool _ -> true
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> true
   | OpFunctionCall _ | OpArrayAccess _ | OpQualifiedArray _ -> false
 
 let assignable_materialized_kind target_kind source_kind =
@@ -8924,7 +8932,7 @@ and validate_operand_static_occurs_access env declarations loc = function
         (validate_operand_static_occurs_access env declarations loc)
         args
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
-  | OpInteger _ | OpBool _ ->
+  | OpInteger _ | OpBool _ | OpDecimal _ ->
       []
 
 let rec validate_arithmetic_static_occurs_access env declarations expr =
@@ -9123,7 +9131,7 @@ let dynamic_occurs_read_plan env declarations loc = function
           | None -> Not_dynamic_occurs_read)
       | None, None -> Not_dynamic_occurs_read)
   | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
-  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ | OpDecimal _
     ->
       Not_dynamic_occurs_read
 
@@ -11373,7 +11381,7 @@ let static_bool_of_operand_now env declarations = function
       match decl_of_operand declarations op with
       | Some decl -> (match decl.value with Some (OpBool b) -> Some b | _ -> None)
       | None -> None)
-  | OpLiteral _ | OpInteger _ | OpFunctionCall _ -> None
+  | OpLiteral _ | OpInteger _ | OpFunctionCall _ | OpDecimal _ -> None
 
 let static_inspect_occurs_equal env declarations kind left right =
   match kind with
@@ -13854,7 +13862,7 @@ and search_operand_value_diagnostics loc ctx allow_current_index = function
         (search_operand_value_diagnostics loc ctx allow_current_index)
         args
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
-  | OpInteger _ | OpBool _ ->
+  | OpInteger _ | OpBool _ | OpDecimal _ ->
       []
 
 and search_arithmetic_value_diagnostics loc ctx allow_current_index expr =
@@ -14044,7 +14052,7 @@ and replace_search_operand ctx allow_current_index op =
       OpFunctionCall
         (fname, List.map (replace_search_operand ctx allow_current_index) args)
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
-  | OpInteger _ | OpBool _ ->
+  | OpInteger _ | OpBool _ | OpDecimal _ ->
       op
 
 and replace_search_operand_node ctx allow_current_index operand =
@@ -14719,7 +14727,7 @@ let rec undeclared_operand_diagnostics ~declarations ~conditions ~bound loc =
       List.concat_map
         (undeclared_operand_diagnostics ~declarations ~conditions ~bound loc)
         args
-  | OpLiteral _ | OpInteger _ | OpBool _ -> []
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> []
 
 let rec undeclared_arithmetic_diagnostics ~declarations ~conditions ~bound
     expr =
