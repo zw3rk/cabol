@@ -71,7 +71,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run by this lane (ask forbid
 Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):
 this unit's higher-order-callback (CC-0238 sub-shape (b)) bullets are:
 
-  - adabasic #2: traceIfFalse helper inlined into REQUIREs — FUNCTION has no locked spelling (ABA-20).
+  - adabasic #2: traceIfFalse helper inlined into REQUIREs — named FUNCTIONs have locked spelling (verified compiling on this base); the helper inlines because its print channel has none, and LET-like named intermediates have none ([ABAS-E2101], verified refusing).
   - pascard #5: traceIfFalse helper dropped — no function declarations (PAS-15(7)).
 
 The class closes as a RECORDED RE-DERIVATION POSTURE; the terminal state is

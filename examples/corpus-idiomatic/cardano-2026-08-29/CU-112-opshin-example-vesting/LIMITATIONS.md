@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Source helper predicates signed_by_beneficiary/is_after/deadline_reached (vesting.py:11-28) are inlined into two REQUIREs; the locked surface has no FUNCTION form (ABA-20 gap table).
+- Source helper predicates signed_by_beneficiary/is_after/deadline_reached (vesting.py:11-28) are inlined into two REQUIREs; named FUNCTIONs exist (FUNCTION..AS..RETURN..END FUNCTION compiles), but a FUNCTION cannot take the ScriptContext the helpers range over (Ctx is undefined outside the validator body, ABAS-E2204), so the helpers stay inlined over the Ctx.Signers/Ctx.ValidityStart projections.
 - contains(make_from(deadline), valid_range) is spelled as Ctx.ValidityStart >= Deadline per ABA-14/FAM-2: exact for finite closed lower bounds; for an open lower bound t, LD-A3 yields t+1ms — a 1 ms boundary slack vs exact Plutus containment; full validity-interval access has no locked spelling (ABA-20).
 - Source datum field beneficiary: bytes is decoded as schema PaymentKeyHash Beneficiary (typed decode per LD-A3); comparison semantics unchanged.
 - Constructor tag (lane 99 r30 B1, disclosed difference): the source's VestingParams encoder derives Constr tag 1441327542 (opshin/type_inference.py:1877-1884; pycardano plutus.py:541-555) and reads datum fields tag-blind (vesting.py:31-37), so the original accepts tag 0 and tag 1441327542 alike. The artifact decodes only tag-0 Constr records through the USES module (a non-zero source-declared tag is refused [ABAS-E2279]); original-encoded datums reject. 3 battery rows (tag 1441327542 x2, tag 1 x1): original ACCEPT vs artifact REJECT, counted disclosed, never matches.

@@ -498,8 +498,8 @@ def check_capability_manifest(root, rows, entries):
     probes_by_file = {probe: (tag, refusal) for tag, probe, refusal in entries}
     cited_files = set()
     for r in rows:
-        if r.get("class") != "RECORDED-GAP":
-            continue
+        # Filename pins live in any unit's adabasic section (batteries pin
+        # their own claims too, e.g. CU-022's sha3 bullet).
         try:
             sec = open(os.path.join(
                 root, "examples/corpus-idiomatic/cardano-2026-08-29",

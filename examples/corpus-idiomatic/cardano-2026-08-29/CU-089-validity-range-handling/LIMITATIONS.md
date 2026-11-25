@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Source has no validator/purpose; SPENDING CONTEXT is the artifact vehicle (ABA-20) — no purpose swapped because none exists.
+- Source has no validator/purpose; SPENDING CONTEXT is the artifact vehicle (ABA-20) — no purpose swapped because none exists. WITH Ctx.SCRIPT AS SPENDING is likewise sanctioned, but adds no purpose-specific branch here: full-validity-interval access stays inexpressible (ABA-20).
 - NormalizedTimeRange datatype (.ak:16-22) untranslated: in-file type declarations are an ABA-20 gap; variants named in comments only.
 - Function abstraction (normalize_time_range, resolve_lower, resolve_upper) kept as comments, not helpers: named FUNCTIONs exist, but the helpers range over the untranslated NormalizedTimeRange datatype; only resolve_lower's semantics are re-expressed, via the Ctx.ValidityStart checked view.
 - Upper-bound half untranslatable: full-validity-interval access is named-but-unspelled (ABA-20) — resolve_upper, the Always/FromNegInf/ToPosInf arms, and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) are not expressed.

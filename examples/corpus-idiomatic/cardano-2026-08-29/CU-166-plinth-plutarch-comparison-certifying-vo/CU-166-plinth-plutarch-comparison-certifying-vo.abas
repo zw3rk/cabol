@@ -22,9 +22,10 @@
 ' Certificate (vote delegation) policy of the seungheonoh/
 ' plinth-plutarch-comparison repo (mkCertifyingValidator,
 ' Certifying.hs:83-90). The first script argument is an integer
-' expiration (pasInt, :85; the repo's own driver applies the
-' script as [expiration, ctx], test/Certifying/Test/
-' Certifying.hs:156); the invoked certificate rides in the
+' expiration (pasInt, :85; the repo's own driver suite applies
+' the script as [expiration, ctx] (driver Test/Certifying.hs
+' line 156 as read at authoring, outside the row-pinned file);
+' the invoked certificate rides in the
 ' script info (PCertifyingScript, :88) and any non-certifying
 ' envelope errors (:90). The policy dispatches on the
 ' certificate's constructor index (pcertifyingValidator,

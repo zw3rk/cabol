@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability ValidateTreeResult (the Script-tree evaluation result); the gap is the recursive tree evaluation over signatories and validity range per the in-body comment.
 - Entire policy is a build-time Script-tree parameter (simple_script.py:111-112); no USES schema module exists for the six-constructor union (ABA-03), in-file TYPE is pre-lock only (ABA-20), and ABA-24(3) datum relocation plus any CONST alternative are unavailable - the tree is unreadable on this surface.
 - validate_script recursion (:54-108) untranslatable: no recursion or loop construct on the locked surface (named FUNCTIONs exist; ABA-13, ABA-20).
-- RequireAllOf/RequireAnyOf arms (:62-69) need AND/OR combinations (unattested, ABA-20); RequireMOf (:70-79) needs threshold counting (unavailable).
+- RequireAllOf/RequireAnyOf arms (:62-69) combine conjuncts that read the unreadable tree (AND/OR are attested surface operators, but the operands live in the untranslatable tree walk); RequireMOf (:70-79) needs threshold counting (unavailable).
 - RequireBefore arm (:80-92) reads the validity upper bound, which has no locked spelling (ABA-20); its NegInf/PosInf arms (:89-92) are unreachable.
 - RequireAfter arm (:93-105): lower bound readable as Ctx.ValidityStart, but constructor dispatch on the tree is unsanctioned (SELECT CASE only over bare REDEEMER) and the closed (>=) vs open (>) arm split has no single effective-bound spelling.
 - RequireSignature arm (:60-61): IN Ctx.Signers membership is the locked form (ABA-15), but the required key hash lives inside the unreadable tree, so no signer check is spelled.

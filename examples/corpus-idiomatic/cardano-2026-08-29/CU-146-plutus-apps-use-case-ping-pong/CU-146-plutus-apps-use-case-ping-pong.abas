@@ -53,8 +53,11 @@
 ' inexpressible, rung (b) fail-closed. Their gates need the
 ' old-state datum discrimination: PingPongState is a
 ' three-constructor enum, no schema module for it resolves at
-' this base, in-file type declarations are pre-lock only
-' (ABA-20), a stand-in record cannot carry constructor
+' this base (in-file TYPE declarations exist -- RECORD and
+' CONSTR compile and CASE dispatch on tags compiles on this
+' base -- but no multi-tag nullary datum spelling exists for
+' the DIM path, which decodes only tag-0 Constr records through
+' USES modules); a stand-in record cannot carry constructor
 ' discrimination (CU-141/CU-142 same-repo precedent), and
 ' SELECT CASE is sanctioned on REDEEMER only (ABA-20). Their
 ' effects need the continuing output, its inline datum and the

@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 20 of the .abas. Needs source guard per line-1 comment.
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.mint + redeemer-pair lookup per the header.
-- Source is a library of two functions, not a validator: named FUNCTIONs exist, but validate_mint* take mint/redeemer structures with no locked-surface spelling (ABA-08, no indexed access), so the artifact renders the pattern's spending-validator integration point as one SPENDING validator (intentional deviation).
+- Source is a library of two functions, not a validator: named FUNCTIONs and LET exist, but validate_mint* take mint/redeemer structures with no locked-surface spelling (ABA-08, no indexed access), so the artifact renders the pattern's spending-validator integration point as one SPENDING validator (intentional deviation).
 - MINTING purpose has no locked-surface spelling (only SPENDING CONTEXT is sanctioned, LD-A3; ABA-20 table), so the coupled minting endpoint cannot be written; header records spending per the source's primary documented use.
 - validate_mint's redeemer-pair lookup (list.at + expect Some at mint_redeemer_index) is inexpressible: no redeemers-list context projection is sanctioned (ABA-08) and no indexed list access exists.
 - ScriptPurpose equality (rdmr_pair.1st == Mint(mint_script_hash)) is inexpressible: no script-purpose value or comparison exists on the locked surface.

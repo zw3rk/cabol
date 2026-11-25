@@ -13,7 +13,7 @@
 ' reviewer: queued
 
 ' Marlowe structured products (marlowe-contracts contract-constructor
-' module, StructuredProducts.hs:1-176). The module defines two
+' module, StructuredProducts.hs:1-175). The module defines two
 ' parameterized contract constructors, not a concrete instance:
 ' reverseConvertible (:71-117) and barrierReverseConvertible
 ' (:120-175), each built as a zero-coupon bond leg `both`-composed

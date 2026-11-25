@@ -71,7 +71,7 @@ VALIDATOR Ask
             ' listing at any time (source: list.has(extra_signatories,
             ' datum.owner)); this arm would require the owner's
             ' signature — unreached (the unit refuses with [ABAS-E2287]
-            ' at line 59, so no artifact ships); intended record,
+            ' at line 61, so no artifact ships); intended record,
             ' unshipped.
             REQUIRE Listing.Owner IN Ctx.Signers
             ACCEPT

@@ -31,7 +31,7 @@ VALIDATOR Vesting
     ' a single script address can host many independent vesting
     ' schedules. The boolean OR between the two paths is spelled as
     ' IF/ELSE on this surface (unreached — check and compile refuse
-    ' with [ABAS-E2218] at line 35, so no artifact ships): as written
+    ' with [ABAS-E2218] at line 38, so no artifact ships): as written
     ' an owner signature would accept outright, otherwise both
     ' beneficiary requirements below must hold; intended record,
     ' unshipped.
