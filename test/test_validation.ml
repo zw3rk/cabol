@@ -518,6 +518,34 @@ END CONTRACT midnight-persistent-hash-call.
   let errors = validation_error_codes code in
   assert_has_error "TARGET016" errors
 
+(* Lane 86 r28 (review r26 B5): ROUNDED is silently dropped by the
+   Midnight lowering, so the validator refuses it with a located
+   TARGET019 on that target. ADD/SUBTRACT/COMPUTE phrases all
+   count, including a ROUNDED nested in a handler. *)
+let test_midnight_rejects_rounded _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-rounded.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9 VALUE 0.
+01 BONUS PIC 9 VALUE 0.
+01 FLAGV PIC 9 VALUE 0.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    COMPUTE ACCUM ROUNDED = 7 / 2.
+    ADD 1 TO BONUS ROUNDED.
+    SUBTRACT 1 FROM BONUS ROUNDED.
+    COMPUTE FLAGV = 1 ON SIZE ERROR ADD 1 TO FLAGV ROUNDED END-COMPUTE.
+    EXIT-CIRCUIT.
+END CONTRACT midnight-rounded.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET019" errors
+
 let parse_prog code =
   match Parse.parse_string ~filename:"linkage.cabol" code with
   | Ok prog -> prog
@@ -635,6 +663,7 @@ let suite =
     >:: test_midnight_rejects_duplicate_entry_point;
     "midnight rejects persistent hash call"
     >:: test_midnight_rejects_persistent_hash_call;
+    "midnight rejects rounded" >:: test_midnight_rejects_rounded;
     "flat three 01s are refused" >:: test_flat_three_01s_refused;
     "nested ScriptContext 05s are Constr fields"
     >:: test_nested_scriptcontext_pieces;

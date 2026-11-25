@@ -556,6 +556,19 @@ let validate_target_compatibility collector program =
                  (string_of_usage (Blockchain usage)))
         | _ -> ());
       iter_procedure_statements proc (fun stmt ->
+        (match stmt.node with
+        | AddStmt { rounded = true; _ }
+        | SubtractStmt { rounded = true; _ } ->
+            ErrorCollector.add_error collector stmt.loc "TARGET019"
+              "ROUNDED is not supported under MIDNIGHT-ZKIR-V1; the Midnight route truncates at the receiver scale. Remove ROUNDED or target CARDANO-UPLC-V3."
+        | ComputeStmt { dest_rounded = true; _ } ->
+            ErrorCollector.add_error collector stmt.loc "TARGET019"
+              "ROUNDED is not supported under MIDNIGHT-ZKIR-V1; the Midnight route truncates at the receiver scale. Remove ROUNDED or target CARDANO-UPLC-V3."
+        | ComputeStmt { extra_rounded; _ }
+          when List.exists Fun.id extra_rounded ->
+            ErrorCollector.add_error collector stmt.loc "TARGET019"
+              "ROUNDED is not supported under MIDNIGHT-ZKIR-V1; the Midnight route truncates at the receiver scale. Remove ROUNDED or target CARDANO-UPLC-V3."
+        | _ -> ());
         match cardano_only_statement_message stmt with
         | Some message ->
             ErrorCollector.add_error collector stmt.loc "TARGET013" message
