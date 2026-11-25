@@ -29,7 +29,7 @@
 | CU-017-cardano-foundation-template-escrow-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
 | CU-018-cardano-foundation-template-escrow-scalu | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-INFIX-PLUS-PARSE,CAP-DATUM-MODULE-E3102 |
 | CU-019-cardano-foundation-template-factory-aike | RECORDED-GAP | 4 | 1/1 | 0/3 |  |
-| CU-020-cardano-foundation-template-factory-scal | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
+| CU-020-cardano-foundation-template-factory-scal | PARTIAL | 14 | 3/3 | 11/11 |  |
 | CU-021-cardano-foundation-template-htlc-aiken | PARTIAL | 23 | 5/5 | 13/18 |  |
 | CU-022-cardano-foundation-template-htlc-scalus | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-LOCAL-DATUM-SCHEMA |
 | CU-023-cardano-foundation-template-lottery-aike | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-INT-INFIX-PLUS,CAP-DATUM-SCHEMA-MODULE |

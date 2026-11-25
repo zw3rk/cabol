@@ -126,3 +126,9 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL (was RECORDED-GAP E3102), rows=14 accepts=3/3 rejects=11/11 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-020-cardano-foundation-template-factory-scal_battery.py (verify 14-row table, sidecar factory_policy).
+- Change: sibling product_datum_v1 installed (E3102 retired); spend leg validateSpend exact (creator, one-pair, burn -1, Ref-isolation).
+- Disclosure: Create/Destroy mint legs fail-closed (no minting-purpose head). CAP-DATUM-PRODUCT retired.
