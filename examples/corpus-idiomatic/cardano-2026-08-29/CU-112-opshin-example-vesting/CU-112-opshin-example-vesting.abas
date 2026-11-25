@@ -1,3 +1,5 @@
+' RECORDED GAP (lane 99 r32 B5): the source datum's encoder tag has no
+' declaration route on the locked surface.
 ' unit-id: CU-112-opshin-example-vesting
 ' corpus-row: CC-0112
 ' source-repo: OpShin/opshin
@@ -12,27 +14,45 @@
 ' reviewer: queued
 CONTRACT FamilyOpshinVesting
 TARGET PlutusV3
-USES VestingDatumV1
+
+' The source vesting validator (vesting.py:31-37) resolves the datum of
+' its own spent UTxO and checks two legs: the beneficiary signed
+' (vesting.py:36, 'beneficiary's signature missing') and the deadline
+' passed (vesting.py:37, 'deadline not reached', via
+' contains(make_from(deadline), valid_range)). The source carries no
+' redeemer. Its VestingParams encoder (vesting.py:5-8, derived per
+' opshin/type_inference.py:1877-1884 and pycardano plutus.py:541-555)
+' emits Constr tag 1441327542, and the source reads datum fields
+' tag-blind (vesting.py:31-37), so the original accepts tag 0 and tag
+' 1441327542 alike — every encoder-shaped original accept carries tag
+' 1441327542.
+'
+' The r30-r31 PARTIAL twin below decoded only tag-0 Constr records
+' through the USES module: it rejected all 10 encoder-shaped original
+' accepts (inline and by-hash datum, Constr 0/1/2 and integer redeemers,
+' open lower bounds), so the PARTIAL record is withdrawn. The locked
+' DIM decodes only tag-0 Constr records through USES modules; a
+' non-zero source-declared datum tag has no checked lowering — the
+' declaration below is refused with [ABAS-E2279] at the DIM line. Do
+' not "fix" this by deleting the DIM or by retreating to the tag-0
+' twin: a datum-blind validator would accept spends over datums the
+' source rejects, and the tag-0 twin rejects every original-shaped
+' accept (lane 99 r32 B5).
+'
+' Net acceptance relation: RECORDED GAP — this unit ships no artifact
+' and claims no acceptance. Every original-shaped accept is unreached,
+' rejected at the DIM below.
+TYPE VestingParams AS CONSTR 1441327542 (Beneficiary AS PaymentKeyHash, Deadline AS Integer)
 
 VALIDATOR Claim
     SPENDING CONTEXT Ctx
-    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+    DIM ClaimDatum AS VestingParams = Ctx.Datum
 
-    ' The source asserts a Spending purpose and resolves the datum of
-    ' its own spent UTxO (own_spent_utxo, resolve_datum_unsafe); the
-    ' SPENDING CONTEXT line and the typed DIM above enforce both: a
-    ' non-Spending purpose rejects at the purpose line, a missing or
-    ' malformed datum rejects at the DIM. The source carries no
-    ' redeemer, so no CASE is needed.
-    '
-    ' The beneficiary must sign, and the deadline must have passed.
-    ' OpShin checks contains(make_from(deadline), validity_range):
-    ' the whole validity range must occur at or after the deadline,
-    ' so every possible execution time is past the deadline. The
-    ' helper predicates of the source (signed_by_beneficiary,
-    ' is_after, deadline_reached) are inlined into the REQUIREs
-    ' below; a failed REQUIRE rejects as the assert messages
-    ' "beneficiary's signature missing" / "deadline not reached" do.
+    ' Unreached policy attempt (the withdrawn twin's legs, kept to show
+    ' the intended checks): the beneficiary signs, and the deadline has
+    ' passed (Ctx.ValidityStart at or after the datum deadline, the
+    ' locked spelling of the source's interval containment for finite
+    ' closed lower bounds).
     REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
     REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
 

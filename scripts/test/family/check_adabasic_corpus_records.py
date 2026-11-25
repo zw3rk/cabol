@@ -43,6 +43,10 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      --reverify): b = #{orig=accept, art=accept}, d = #{orig=reject,
      art=reject}, D = #{orig != art}; accepts_matched == "b/b",
      rejects_matched == "d/d", disclosed == D, rows_tested == b+d+D.
+     r32 B6: original_accepts == #{orig=accept},
+     artifact_accepts == #{art=accept}, original_rejects == #{orig=reject},
+     artifact_rejects == #{art=reject} (0 for RECORDED-GAP); the
+     release table shows all four plus the agreement.
      Every dual row carries a trailing <orig-base>:<line> oracle cite.
      No auto-pass: disclosed rows are counted differences, never matches.
      FAITHFUL requires D == 0. Every FAITHFUL/PARTIAL battery needs at
@@ -296,6 +300,12 @@ def check_row(root, row, fetch, batteries):
     rt = row.get("rows_tested")
     am = frac(row.get("accepts_matched"))
     rm = frac(row.get("rejects_matched"))
+    # r32 B6: original/artifact accept/reject denominators (0 for gaps).
+    for field in ("original_accepts", "artifact_accepts",
+                  "original_rejects", "artifact_rejects"):
+        v = row.get(field)
+        if not isinstance(v, int) or v < 0:
+            fail(u, "tally", "%s=%r not a non-negative int" % (field, v))
     if not isinstance(rt, int) or rt < 0:
         fail(u, "tally", "rows_tested %r not a non-negative int" % rt)
     if am is None or rm is None:
@@ -551,12 +561,33 @@ def check_dual_verdict_rows(u, cls, txt, row):
     b = sum(1 for o, a in pairs if o == "accept" and a == "accept")
     d = sum(1 for o, a in pairs if o == "reject" and a == "reject")
     disclosed = sum(1 for o, a in pairs if o != a)
+    oA = sum(1 for o, a in pairs if o == "accept")
+    aA = sum(1 for o, a in pairs if a == "accept")
+    oR = sum(1 for o, a in pairs if o == "reject")
+    aR = sum(1 for o, a in pairs if a == "reject")
     if row.get("accepts_matched") != "%d/%d" % (b, b):
         fail(u, "dual-tally", "accepts_matched %r != dual rows %d/%d"
              % (row.get("accepts_matched"), b, b))
     if row.get("rejects_matched") != "%d/%d" % (d, d):
         fail(u, "dual-tally", "rejects_matched %r != dual rows %d/%d"
              % (row.get("rejects_matched"), d, d))
+    # r32 B6: the ledger states original-vs-artifact agreement truly:
+    # original_accepts/artifact_accepts (and rejects) are the battery's
+    # static orig/art label counts; the agreement columns (b/b, d/d)
+    # are the honored overlap. A reader of "4/4" alone infers every
+    # original accept matched; the orig/art columns give the denominator.
+    if row.get("original_accepts") != oA:
+        fail(u, "dual-tally", "original_accepts %r != orig accept labels %d"
+             % (row.get("original_accepts"), oA))
+    if row.get("artifact_accepts") != aA:
+        fail(u, "dual-tally", "artifact_accepts %r != artifact accept labels %d"
+             % (row.get("artifact_accepts"), aA))
+    if row.get("original_rejects") != oR:
+        fail(u, "dual-tally", "original_rejects %r != orig reject labels %d"
+             % (row.get("original_rejects"), oR))
+    if row.get("artifact_rejects") != aR:
+        fail(u, "dual-tally", "artifact_rejects %r != artifact reject labels %d"
+             % (row.get("artifact_rejects"), aR))
     if row.get("disclosed", 0) != disclosed:
         fail(u, "dual-tally", "disclosed %r != dual diff rows %d"
              % (row.get("disclosed"), disclosed))
@@ -841,7 +872,7 @@ def render_status_block(rows):
     short = lambda u: u.split("-", 2)[1]
     lines = []
     lines.append(STATUS_BEGIN)
-    lines.append("## Lane 99 r31 — AdaBasic mechanically checked corpus records")
+    lines.append("## Lane 99 r32 — AdaBasic mechanically checked corpus records")
     lines.append("")
     lines.append("Value-battery classification of all %d AdaBasic corpus units," % len(rows))
     lines.append("checked by `scripts/test/family/check_adabasic_corpus_records.py`")
@@ -864,6 +895,12 @@ def render_status_block(rows):
 
 
 def render_notes_table(rows):
+    # r32 B6: the table states original-vs-artifact agreement truly.
+    # "Accepts matched 4/4" alone reads as if every original accept
+    # matched; the Original/Artifact columns give the denominators
+    # (e.g. CU-117: 14 original accepts, 6 artifact accepts, 6 agreed).
+    # RECORDED-GAP rows carry 0 (no honored rows); their record lives in
+    # the disclosure prose, not in this table.
     from collections import Counter
     n = Counter(r.get("class") for r in rows)
     lines = []
@@ -872,16 +909,25 @@ def render_notes_table(rows):
     lines.append("")
     lines.append("Tallies: %d FAITHFUL / %d PARTIAL / %d RECORDED-GAP"
                  % (n.get("FAITHFUL", 0), n.get("PARTIAL", 0), n.get("RECORDED-GAP", 0)))
-    lines.append("(AdaBasic records, lane 99 r31.)")
+    lines.append("(AdaBasic records, lane 99 r32.)")
     lines.append("")
-    lines.append("| Unit | Original | Class | Rows | Accepts matched | Rejects matched | Disclosed diffs | dflt/-O1 agree |")
-    lines.append("|------|----------|-------|------|---------------|---------------|---------------|-----------------|")
+    lines.append("Original accepts = battery rows the original accepts; "
+                 "Artifact accepts = rows the artifact accepts; "
+                 "Agreed accepts = rows both accept (likewise rejects).")
+    lines.append("")
+    lines.append("| Unit | Original | Class | Rows | Original accepts | Artifact accepts | Agreed accepts | Original rejects | Artifact rejects | Agreed rejects | Disclosed diffs | dflt/-O1 agree |")
+    lines.append("|------|----------|-------|------|------------------|------------------|----------------|------------------|------------------|----------------|---------------|-----------------|")
     for r in sorted(rows, key=lambda r: r.get("unit")):
         o = r.get("original") or {}
-        lines.append("| %s | %s@%s | %s | %d | %s | %s | %d | %s |"
+        lines.append("| %s | %s@%s | %s | %d | %d | %d | %s | %d | %d | %s | %d | %s |"
                      % (r.get("unit"), o.get("repo"), (o.get("commit") or "")[:12],
                         r.get("class"), r.get("rows_tested"),
-                        r.get("accepts_matched"), r.get("rejects_matched"),
+                        r.get("original_accepts", 0),
+                        r.get("artifact_accepts", 0),
+                        r.get("accepts_matched"),
+                        r.get("original_rejects", 0),
+                        r.get("artifact_rejects", 0),
+                        r.get("rejects_matched"),
                         r.get("disclosed", 0), r.get("dflt_o1_agree")))
     lines.append(NOTES_END)
     return "\n".join(lines) + "\n"
