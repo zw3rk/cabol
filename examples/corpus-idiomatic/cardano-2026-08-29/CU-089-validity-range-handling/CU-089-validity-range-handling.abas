@@ -46,13 +46,16 @@
 '   :41, FromNegInf :42-43), but the checked ValidityStart view
 '   rejects infinite lower bounds when evaluated (LD-A3), so those
 '   ranges reject here as well.
-' - The full validity interval is a named-but-unspelled context
-'   member (ABA-20), so the entire upper-bound half is unreadable:
+' - The validity interval reads only through fenced projections
+'   (Ctx.ValidityStart; Ctx.ValidityEnd in REQUIRE Ctx.ValidityEnd <
+'   bound form, probe ABA-21-validity-end-fence.abas), so the
+'   upper-bound half resolve_upper needs stays unreadable:
 '   resolve_upper, the Always/FromNegInf/ToPosInf arms, and the
 '   lower >= upper InvalidRange re-check (:50-54) cannot be
-'   evaluated. The NormalizedTimeRange datatype and the function
-'   abstraction itself (normalize_time_range) are unsanctioned
-'   constructs (in-file type declarations, FUNCTION: ABA-20).
+'   evaluated. Named FUNCTIONs and in-file TYPEs exist on the surface
+'   (probes ABA-20-function-ok.abas, ABA-20-infile-type.abas), but the
+'   datatype and the abstraction range over the unspellable upper-bound
+'   half, so no helper over them is spellable here.
 ' - Because the module's one hard policy - rejecting InvalidRange
 '   shapes - cannot be enforced on the upper-bound side, accepting
 '   after the probe would authorize ranges the source itself calls
@@ -64,8 +67,10 @@
 '   fires the source's InvalidRange-class failure for bad lower
 '   bounds at the corresponding statement.
 '
-' Net acceptance relation: the artifact rejects every spend -
-' it is strictly stronger (accepts strictly fewer transactions)
+' Net acceptance relation (unreached: the file refuses at :82:5 with
+' [ABAS-E2279], so no artifact ships): as written, the text would
+' reject every spend -- strictly stronger (it would accept strictly
+' fewer transactions)
 ' than any validator embedding the source helper, with one forced
 ' tightening beyond that: NegativeInfinity-lower ranges, valid in
 ' the source, reject at the typed local (LD-A3 infinite-bound
@@ -82,8 +87,10 @@ VALIDATOR Normalize
     DIM EffectiveLower AS PosixTime = Ctx.ValidityStart
 
     ' Upper-bound resolution, the normalized-range classification,
-    ' and the lower >= upper re-check have no locked-surface
-    ' reading; nothing is authorized without them.
+    ' and the lower >= upper re-check have no locked-surface reading
+    ' in the direction the source needs (the ValidityEnd fence spells
+    ' only the mirror, probe ABA-21-validity-end-fence.abas);
+    ' nothing is authorized without them.
     REJECT "validity-range normalization cannot be verified"
 END VALIDATOR
 END CONTRACT

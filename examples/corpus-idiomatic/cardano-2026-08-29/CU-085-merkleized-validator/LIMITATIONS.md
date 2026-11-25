@@ -50,8 +50,12 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 - No redeemers-list access or indexed pair lookup: get_withdraw_scripts_redeemer_at (utils.ak:18-26), including its expect-Some index-range failure, is inexpressible (locked context exposes no redeemers, ABA-08)
 - No script-purpose value or equality test and no Withdraw(Script(hash)) spelling: the purpose-match leg of the pattern is inexpressible
 - No higher-order callbacks: the delegated computation, input/output coercers and validations are caller-supplied and unrepresentable (named FUNCTIONs exist but cannot receive caller-supplied logic; ABA-20 FUNCTION row)
-- No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable; in-file type declarations are a locked-surface gap (ABA-20)
-- Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unattested, so input_arg/result payloads are unreadable; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
+- No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable (simple in-file TYPEs spell, probe ABA-20-infile-type.abas,
+but not parameterised ones); the parameterised declarations are a locked-surface
+gap (ABA-20)
+- Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unspellable
+(scalar key/time views spell in REQUIRE positions, probe
+ABA-08-redeemer-key-view.abas), so input_arg/result payloads are unreadable; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
 - No USES schema declared: source is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-086 posture)
 - Recorded gap (ABA-22 rung b): no leg of the source helpers is expressible; the REJECT sits below the check refusal (unreached; line 77) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not deployable in the source's place
 - Parse route not run by this lane (work order forbids parsers/builds): `dune exec adabasic -- parse <artifact>` and the accepted-pending-route determination remain with the controller

@@ -112,18 +112,29 @@
 ' change only bid/ask fees and the fee manager (:844-851), and requires
 ' the CURRENT fee_manager multisig (:854-861).
 '
-' Expressibility. Only SPENDING CONTEXT is sanctioned on this surface
-' (ABA-20), so the artifact renders the spend arm; the mint arm and the
+' Expressibility. SPENDING is the chosen vehicle -- MINTING and
+' REWARDING CONTEXTs spell (probes ABA-20-minting-own.abas,
+' ABA-20-rewarding.abas) but the mint/manage endpoints' legs stay
+' unreadable -- so the artifact renders the spend arm; the mint arm
+' and the
 ' manage validator are recorded purpose gaps, not rewrites (CU-165,
 ' CU-052, CU-113 precedent). Within PoolScoop no conjunct is expressible:
 ' the envelope needs input lookup by output reference, the outputs list
 ' and its head, reference inputs, the mint, withdrawals, datums and extra
-' signatories -- no context projection beyond Ctx.Signers and
-' Ctx.ValidityStart exists (ABA-08); count_orders and the process_orders
-' fold are iteration (ABA-13, CU-128 precedent); the fee, reserve and
-' count legs need named intermediates, value flattening and
-' address/credential equality (no FUNCTION/LET and no such predicates,
-' ABA-20); the scooper check indexes two lists by redeemer fields, so its
+' signatories -- beyond Ctx.Signers/Ctx.ValidityStart the surface reads
+' only datum/redeemer views and fenced bounds (probes
+' ABA-08-redeemer-key-view.abas, ABA-21-validity-end-fence.abas), not the
+' inputs/outputs/mint/withdrawals the envelope needs (ABA-08);
+' count_orders and the process_orders
+' fold are bounded-shape iteration over unreadable operands (ABA-13:
+' bounded scans spell, probe ABA-13-foreach-ok.abas, but the order list
+' and its inputs are not projectable); the fee, reserve and count legs
+' need named intermediates, value flattening and address/credential
+' equality (LET/FUNCTION and lovelace-amount predicates exist -- probes
+' ABA-20-let-arith.abas, ABA-20-function-ok.abas,
+' ABA-20-value-predicate.abas -- but no flattening or credential-equality
+' operands, ABA-20); the scooper check indexes two lists by redeemer
+' fields, so its
 ' identity has no expressible operand (ABA-15; the CU-128
 ' batcher-signature posture); and the datum pins compare the input datum
 ' against the OUTPUT datum (ABA-08). The market-open check (:261) is the
@@ -152,12 +163,15 @@
 ' (:61): a missing or malformed datum rejects before any arm, in every
 ' action.
 '
-' Net relation: this validator accepts nothing. The source accepts a
-' spending execution when every PoolScoop conjunct above holds, or when
+' Net relation (unreached: the file refuses with [ABAS-E2288] at :174:22,
+' so no artifact ships): as written, the text would accept nothing. The
+' source accepts a spending execution when every PoolScoop conjunct above
+' holds, or when
 ' the Manage fold finds a manage-script withdrawal redeemer naming this
 ' input; it also defines minting (CreatePool/MintLP/BurnPool) and
-' rewarding (WithdrawFees/UpdatePoolFees) endpoints this surface cannot
-' carry. The artifact is strictly stronger -- it accepts strictly fewer
+' rewarding (WithdrawFees/UpdatePoolFees) endpoints whose legs stay
+' unreadable here. The text is strictly stronger -- it would accept
+' strictly fewer
 ' transactions than the source's spend arm -- and the mint and manage
 ' endpoints are not exercised at all; it must not be deployed in the
 ' source's place.

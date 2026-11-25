@@ -32,10 +32,13 @@
 ' (SPV6). Both symbol constants are empty byte arrays in the
 ' pinned source.
 '
-' The locked AdaBasic surface exposes no transaction input,
-' output, or value inspection, no minting-policy or asset-class
-' construction, no redeemer field access, no struct equality, and
-' no boolean combination, so none of SPV1-SPV5 can be enforced;
+' SPV1-SPV5 need per-output decomposition, asset-class construction,
+' struct equality and joint enforcement the locked surface cannot supply:
+' lovelace-amount predicates (probe ABA-20-value-predicate.abas), MINTING
+' inspection (probe ABA-20-minting-own.abas), scalar redeemer views (probe
+' ABA-08-redeemer-key-view.abas) and AND/OR (probe ABA-20-or-and.abas)
+' spell, but not over these operands, so none of SPV1-SPV5 can be
+' enforced;
 ' every leg that cannot be fully enforced is written REJECT below.
 ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 74

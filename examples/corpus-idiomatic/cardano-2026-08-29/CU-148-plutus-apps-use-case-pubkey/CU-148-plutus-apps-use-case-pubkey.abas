@@ -49,7 +49,11 @@ TYPE UnitRedeemer AS CONSTR 0 ()
 
 ' The source datum is the unit value () = Constr 0 [] (PubKey.hs:39):
 ' no fields. The locked DIM decodes only tag-0 Constr records
-' through USES modules, so no zero-field datum spelling exists;
+' through USES modules; a zero-field datum DOES decode through a
+' mined module's nullary constructor (DIM UnitDatum AS pinged =
+' Ctx.Datum, probe ABA-03-zero-field-datum.abas) -- the in-file
+' UnitDatum declaration below is the form with no checked lowering,
+' so the declaration stays refused;
 ' the declaration below is refused with [ABAS-E2279] at the DIM
 ' line. Do not "fix" this by re-adding the one-field DIM: that
 ' decodes Constr 0 [B] datums the source rejects and rejects the

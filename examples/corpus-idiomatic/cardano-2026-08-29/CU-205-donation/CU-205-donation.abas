@@ -27,15 +27,18 @@
 ' output sent to a party equals an exact lovelace-only value,
 ' donation.hl:58-65,69-73) cannot be spelled; there is no
 ' function, constant, or arithmetic statement for the split
-' helper (donation.hl:31-47); and no constant-literal spelling
-' exists for baked key hashes (ABA-16, FAM-2). The one expressible
+' helper (donation.hl:31-47); key-hash CONST literals spell (probe
+' ABA-20-keyhash-eq.abas), but baking instance keys into them is a
+' trust-model change (ABA-16, FAM-2), and the consuming payout legs
+' are inexpressible. The one expressible
 ' leg, the admin signature, is kept: the baked admin key hash
 ' (donation.hl:27-28) travels in the decoded datum (ABA-24(3)
 ' relocation, CU-029 pattern) and is checked against Ctx.Signers.
 ' Each arm then fails closed (REJECT) after its REQUIRE, because
 ' accepting on the signature alone would release the order value
-' without its payout legs. Net acceptance relation: the artifact
-' accepts nothing at all; it is strictly stronger than the
+' without its payout legs. Net acceptance relation (unreached: refuses
+' with [ABAS-E2288] at :67:26, so no artifact ships): as written, the text
+' would accept nothing at all; it is strictly stronger than the
 ' source, which accepts admin-signed transactions that pay the
 ' exact amounts. The REQUIRE lines record the source's expressible
 ' leg in the source's order; the REJECT after each keeps the arm

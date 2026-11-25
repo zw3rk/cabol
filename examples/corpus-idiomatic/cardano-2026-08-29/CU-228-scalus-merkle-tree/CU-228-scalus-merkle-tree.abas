@@ -38,9 +38,10 @@
 '   depth parameter is needed (:13-14), and depth D costs D+1
 '   blake2b_256 calls (:16).
 '
-' None of that policy is expressible on this surface. There is no
-' hash builtin spelling -- crypto predicates are pre-lock (ABA-20;
-' the CU-086 record) -- and no byte-string primitive at all: no
+' None of that policy is expressible on this surface. SHA2_256 spells
+' (probe ABA-20-sha2-ok.abas) but the needed blake2b_256 does not --
+' other crypto predicates are pre-lock (ABA-20; the CU-086 record) --
+' and no byte-string primitive at all: no
 ' length read, byte index, slice, or append (the source's
 ' lengthOfByteString/indexByteString/sliceByteString/
 ' appendByteString, :32,:50-51,:53-54), and no sanctioned
@@ -50,19 +51,21 @@
 ' but recursion ([ABAS-E2230]) and loops (ABA-13) do not, and the
 ' walk's trip count is data-derived -- the proof's own length
 ' (:48,:55) -- so no constant-bound unrolling spells it either.
-' The source's val bindings (:31,:32,:34) need LET-like named
-' intermediates, which have no locked-surface spelling
-' ([ABAS-E2101]); they inline. The mod-33
-' well-formedness gate (:33) needs a bytestring length read and an
-' integer modulus; neither has a locked-surface spelling (the
-' surface attests comparison and membership only -- the fixture's
-' >= and IN -- and equality is unattested in code across the
-' accepted artifacts, the CU-085 record). With hash and walk both
-' unspellable, the root equality (:35) has no computable side.
+' The source's val bindings (:31,:32,:34) inline: LET spells in legacy
+' bodies (probe ABA-20-let-arith.abas) but CONTEXT arms admit only
+' REQUIRE legs ([ABAS-CTX-CORE], pinned by ABA-20-let.abas), so no arm-LET
+' names them ([ABAS-E2101]); they inline. The mod-33
+' well-formedness gate (:33) needs a bytestring length read, which has
+' no locked-surface spelling (the integer modulus spells -- MOD, probe
+' ABA-20-int-mod.abas -- but there is no length to feed it; scalar =
+' spells, probe ABA-20-keyhash-eq.abas, but neither side here is
+' computable). With hash and walk both unspellable, the root
+' equality (:35) has no computable side.
 '
-' root, element and proof are caller-supplied arguments, not
-' validator parameters: this surface has no parameter construct,
-' and relocating them into a spender-supplied datum would move
+' root, element and proof are caller-supplied per-call arguments, not
+' deploy-time validator parameters (PARAMETERs spell, probe
+' ABA-13-foreach-ok.abas binds three, but these are not instance);
+' relocating them into a spender-supplied datum would move
 ' membership configuration into transaction data -- a trust-model
 ' change (ABA-24) -- so they are recorded, not relocated (the
 ' CU-063/CU-085 posture). No USES module is declared: the library

@@ -41,9 +41,10 @@ VALIDATOR TokenTransfer
 
     ' Single-asset receiver script (token-transfer.ak). The Aiken
     ' validator is parameterised on (receiver, policy, assetName) so
-    ' each script address corresponds to one specific token; the
-    ' locked surface has no validator-parameter construct (ABA-20),
-    ' so all three travel in the decoded datum instead (ABA-24
+    ' each script address corresponds to one specific token. Validator
+    ' PARAMETERs exist (probe ABA-13-foreach-ok.abas binds three and
+    ' compiles), so the record claims no unspellable construct; the triple
+    ' travels in the decoded datum instead (ABA-24
     ' relocation; instance/trust-model change: parameter selection
     ' moves to output-datum configuration).
     '
@@ -55,10 +56,12 @@ VALIDATOR TokenTransfer
     ' lacking the expected policy are spendable by anyone (dust
     ' escape hatch).
     '
-    ' The locked surface exposes no value inspection and no iteration
-    ' (ABA-13; ABA-20: value/payment predicates are pre-lock only),
-    ' so the asset-presence test, the target-asset-name check, and
-    ' the anti-batching scan over the outputs are inexpressible here.
+    ' Value inspection is limited to the sanctioned lovelace-amount
+    ' predicates (probe ABA-20-value-predicate.abas) and iteration to
+    ' bounded sanctioned-body scans (probe ABA-13-foreach-ok.abas; ABA-13
+    ' supports no general per-output scan), so the asset-presence test,
+    ' the target-asset-name check, and the anti-batching scan over the
+    ' outputs are inexpressible here.
     ' The Policy and AssetName datum fields record the instance
     ' configuration, but no policy statement can consult them.
     '

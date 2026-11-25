@@ -78,7 +78,10 @@ TYPE Withdraw AS CONSTR 1 ()
 ' The source datum is Constr 0 [] (funds.ak driver locks the unit
 ' datum; spend ignores _datum_opt, funds.ak:22): no fields. The
 ' locked DIM decodes only tag-0 Constr records through USES modules,
-' so no zero-field datum spelling exists; the declaration below is
+' so the in-file zero-field declaration below has no checked lowering
+' (mined-module nullary constructors do decode, probe
+' ABA-03-zero-field-datum.abas, but no schema here provides one);
+' the declaration below is
 ' refused with [ABAS-E2279] at the DIM line. Do not "fix" this by
 ' re-adding the one-field DIM (that decodes Constr 0 [B] datums the
 ' source rejects and rejects the unit datum the source accepts), by a

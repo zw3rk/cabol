@@ -20,8 +20,9 @@
 '
 ' The six Script constructors (:5-51) - RequireSignature, RequireAllOf,
 ' RequireAnyOf, RequireMOf, RequireBefore, RequireAfter - have no
-' representation on this surface: in-file type declarations are
-' pre-lock only (ABA-20), no USES schema module provides the union
+' representation on this surface: in-file TYPEs compile on the locked
+' route (probe ABA-20-infile-type.abas) but cannot supply the tree walk
+' (no recursion/loop over them); no USES schema module provides the union
 ' (ABA-03), and the parameter cannot relocate to the datum (ABA-24)
 ' because the DIM record needs a named exported type; no
 ' constant-literal spelling exists either (FAM-2 open decision,
@@ -37,8 +38,10 @@
 '   only over bare REDEEMER, ABA-20), recursion needs functions and
 '   loops (ABA-13, ABA-20), and the arm's closed (>=) versus open (>)
 '   bound split has no single spelling on the effective bound.
-' - RequireAllOf/RequireAnyOf/RequireMOf (:62-79) need recursion,
-'   AND/OR and threshold counting (ABA-13, ABA-20); RequireBefore
+' - RequireAllOf/RequireAnyOf/RequireMOf (:62-79) need recursion
+'   and threshold counting (AND/OR are attested surface operators,
+'   probe ABA-20-or-and.abas, but the operands live in the unreadable
+'   tree walk); RequireBefore
 '   (:80-92) reads the validity upper bound, which has no locked
 '   spelling at all (ABA-20). The NegInf/PosInf arms of both fences
 '   (:89-92, :102-105) are unreachable with them.

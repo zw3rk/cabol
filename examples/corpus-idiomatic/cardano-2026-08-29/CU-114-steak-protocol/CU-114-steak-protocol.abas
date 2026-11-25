@@ -181,7 +181,7 @@ VALIDATOR StakeChain
             ' the chain on an unverified block.
             REJECT "block production cannot be verified"
         CASE UpgradeProtocol
-            ' Intended record only (unreached — the DIM at line 152
+            ' Intended record only (unreached — the DIM at line 154
             ' refuses, so no artifact ships): the upgrade approval
             ' authorizes the protocol upgrade; the source performs
             ' no other check (:538-541).

@@ -13,7 +13,10 @@ deviation — never a silent simplification.
 - USES ListingDatumV1 is a campaign datum-module stand-in with no resolvable schema product at this base (fixture VestingDatumV1 parity); controller owns schema provisioning.
 - Datum fields Price and Vendor are decoded but never read — their only consumer, check_paid, is the fail-closed leg.
 - Parse route not run by this lane (forbidden by the work order); artifact verifies via checklist A5/A6 accepted-pending-route, controller-owned.
-- Source helper functions are inlined as comments + single statements; no functions/loops/constants exist on the locked surface (ABA-13/ABA-16/ABA-20) and none were invented.
+- Source helper functions are inlined as comments + single statements; no functions/loops/constants over these operands exist on the locked surface
+(named FUNCTIONs, bounded loops and CONSTs spell -- probes
+ABA-20-function-ok.abas, ABA-13-foreach-ok.abas, ABA-16-const-bytes.abas -- but
+not over the inexpressible legs, ABA-13/ABA-16/ABA-20) and none were invented.
 
 Lane uncertainties for the reviewer: Parse route NOT run — the work order forbids running parsers/builds; the controller owns verification. Locked-surface forms (TARGET/USES/DIM/SELECT CASE/Ctx projections) are accepted-pending-route per checklist A5/A6; every form is fixture/authority-sanctioned (self-checked by token census this session). USES ListingDatumV1 has no resolvable schema product at base — same parity status as the fixture's own VestingDatumV1 (CU-021 C15 grep); schema provisioning is controller-owned. Posture judgment call for the reviewer: the Unlist leg is expressed faithfully but lacks the source's single-contract-UTxO guard (inexpressible), so the net relation is neither weaker nor stronger overall; a reviewer preferring reject-all (ABA-22) would tighten it further. Net relation is stated in the artifact header comments.
 

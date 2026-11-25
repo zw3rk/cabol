@@ -88,7 +88,7 @@ VALIDATOR Vesting
             ' The source requires the deadline unpassed and the
             ' creator's signature (vesting.hl:20-24, VS1/VS2) —
             ' unreached intent (the unit refuses with [ABAS-E2218]
-            ' at line 85, so no artifact ships); intended record,
+            ' at line 94, so no artifact ships); intended record,
             ' unshipped.
             REQUIRE Ctx.ValidityStart < VestingState.Deadline
             REQUIRE VestingState.Creator IN Ctx.Signers

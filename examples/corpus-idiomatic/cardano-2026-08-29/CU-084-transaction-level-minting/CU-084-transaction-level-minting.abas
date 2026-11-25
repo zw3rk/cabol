@@ -40,8 +40,10 @@ VALIDATOR ValidateMint
     ' None of that policy is expressible on this surface. There is no mint
     ' field access, no redeemers list or indexed pair lookup, no
     ' script-purpose value or equality test, no spelling for the script's
-    ' own policy id, and no dict/asset token projection. Functions and
-    ' higher-order callbacks do not exist, so the arbitrary mint logic the
+    ' own policy id, and no dict/asset token projection. Higher-order
+    ' callbacks do not exist (named FUNCTIONs do, probe
+    ' ABA-20-function-ok.abas, but none take per-policy logic), so the
+    ' arbitrary mint logic the
     ' pattern delegates to cannot be represented. The minting half of the
     ' coupling has no boundary either: only SPENDING CONTEXT is sanctioned,
     ' so the mint policy endpoint itself cannot be written here. The source

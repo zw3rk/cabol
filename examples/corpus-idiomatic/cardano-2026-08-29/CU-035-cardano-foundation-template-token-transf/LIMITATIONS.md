@@ -34,7 +34,11 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids runn
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B3): the source spend policy needs value inspection and iteration (asset-presence test, target-asset-name check, anti-batching scan over the outputs, token-transfer.ak:26-58), none sanctioned (ABA-13/ABA-20). A signer-only template would accept the 4 anti-batching classes the source rejects (class (c)), so no rewrite closes the gap. The source-declared `TYPE TokenTransferDatum AS RECORD` plus `DIM TransferDatum AS TokenTransferDatum = Ctx.Datum` is the record's located anchor, refused with [ABAS-E2279] at the DIM line (CU-208 pattern; recorded in the ledger diagnostic with the live file:line:col). The r29 relocation is withdrawn.
+- RECORDED GAP (lane 99 r30 B3): the source spend policy needs per-output asset decomposition and scan beyond the sanctioned
+lovelace-amount predicates and bounded scans (probes
+ABA-20-value-predicate.abas, ABA-13-foreach-ok.abas; asset-presence test,
+target-asset-name check, anti-batching scan over the outputs,
+token-transfer.ak:26-58), none of it sanctioned (ABA-13/ABA-20). A signer-only template would accept the 4 anti-batching classes the source rejects (class (c)), so no rewrite closes the gap. The source-declared `TYPE TokenTransferDatum AS RECORD` plus `DIM TransferDatum AS TokenTransferDatum = Ctx.Datum` is the record's located anchor, refused with [ABAS-E2279] at the DIM line (CU-208 pattern; recorded in the ledger diagnostic with the live file:line:col). The r29 relocation is withdrawn.
 - The source ignores its datum (spend takes Option<Data>, token-transfer.ak:26-27) and its redeemer; the dust arm (None -> True) is fail-closed by the kept signer leg (unreached).
 - The spent output's address and value contents are not exposed by the locked context beyond Ctx.Datum/Ctx.Signers/Ctx.ValidityStart (ABA-08); the value-derived legs share this root gap.
 - Source's four Aiken test definitions are off-chain test scaffolding, not on-chain policy; not translated.

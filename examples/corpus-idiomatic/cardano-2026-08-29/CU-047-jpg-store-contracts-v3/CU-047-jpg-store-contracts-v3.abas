@@ -31,10 +31,16 @@
 ' at the hardcoded marketplace script address carrying the same
 ' inline datum tag and at least the fee approximation
 ' payouts_sum*50/49/50. The locked surface exposes none of this:
-' no transaction-output, address, or value inspection; no crypto
-' predicates; no iteration; no arithmetic; no
-' bytestring/key-hash/address literal spelling; no redeemer-field
-' access beyond bare SELECT CASE; no boolean combinations. An
+' no per-output decomposition (lovelace-amount predicates spell, probe
+' ABA-20-value-predicate.abas, but not address/value decomposition); no
+' blake2b (SHA2_256 spells, probe ABA-20-sha2-ok.abas); no general scan
+' (bounded scans spell, probe ABA-13-foreach-ok.abas); arithmetic spells
+' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) but not the fee
+' pins; key-hash CONSTs spell (probe ABA-20-keyhash-eq.abas) but not
+' script-credential address literals; scalar redeemer views spell in
+' REQUIRE positions (probe ABA-08-redeemer-key-view.abas) but not record
+' payloads; boolean combinations spell (probe ABA-20-or-and.abas) but not
+' over these operands. An
 ' unverified buy must not accept (it could pay no seller), so the
 ' arm fails closed.
 '

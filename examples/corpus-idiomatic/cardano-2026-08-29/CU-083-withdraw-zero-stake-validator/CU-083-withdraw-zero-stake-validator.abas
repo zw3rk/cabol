@@ -24,8 +24,10 @@
 ' (validators/examples/stake-validator.ak:15-43), which also shows
 ' the trick's zero-amount withdrawal check (:40-42). The withdrawal
 ' staking script of the trick is the delegated leg: it is not
-' defined in this source file, and it has no boundary on this
-' surface (only SPENDING CONTEXT is sanctioned, ABA-20) -- the
+' defined in this source file, and it has no purpose boundary here
+' (SPENDING is the chosen vehicle -- MINTING/REWARDING spell, probes
+' ABA-20-minting-own.abas, ABA-20-rewarding.abas, but the trick's
+' endpoint is a withdrawal check with no projectable legs) -- the
 ' spending token is a row-subject choice, not a purpose swap. No
 ' USES module is declared: the source defines no datum schema (all
 ' three helpers are datum-agnostic), and a stand-in datum module
@@ -69,10 +71,14 @@ VALIDATOR ValidateWithdraw
     ' no redeemers or withdrawals context projection, no indexed
     ' list lookup, no pair projection, no script-purpose value or
     ' equality test, no spelling for Withdraw(Script(hash)) or
-    ' credential equality, and no functions or higher-order
-    ' callbacks to carry withdraw_redeemer_validator (ABA-20). Only
-    ' Ctx.Signers and Ctx.ValidityStart are sanctioned context
-    ' projections (ABA-08); redeemer access is limited to bare
+    ' credential equality, and no higher-order callbacks to carry
+    ' withdraw_redeemer_validator (named FUNCTIONs exist, probe
+    ' ABA-20-function-ok.abas, but none take caller logic; ABA-20).
+    ' Only
+    ' Ctx.Signers and Ctx.ValidityStart, the surface reads only
+    ' datum/redeemer views and fenced bounds (scalar redeemer key view
+    ' in REQUIRE positions, probe ABA-08-redeemer-key-view.abas;
+    ' ABA-08); record/indexed redeemer access stays with bare
     ' SELECT CASE REDEEMER selection (ABA-12, ABA-20), so no
     ' indexed lookup is spellable; and the withdrawal endpoint of
     ' the trick has no purpose boundary here (ABA-20 non-spending

@@ -9,10 +9,17 @@ deviation — never a silent simplification.
 - Buy redeemer leg fails closed: REJECT "buy cannot be verified" — every check it owes is inexpressible on the locked surface; net relation strictly stronger than source on Buy (source accepts correctly-paying buys, artifact rejects all).
 - blake2b_256(serialise_data(out_ref)) inline datum-tag construction: no crypto-predicate spelling on the locked surface (gap).
 - find_payout_outputs offset-drop and its skip-10 budget heuristic: no iteration on the locked surface (ABA-13 gap).
-- Per-payout output checks (datum order, address equality, first-output inline datum tag, NoDatum on the rest, ada-only single-asset value, quantity >= amount, amount > 0): no transaction-output/address/value inspection or value predicates (ABA-08/gap table).
-- Hardcoded marketplace address (payment ScriptCredential 84cc25ea.., inline stake ScriptCredential 2c967f4b..): no address/bytestring/key-hash literal spelling (ABA-16/FAM-2 open decision) — recorded, not spelled.
-- Authorizer key hashes (15df89fe.., 53391eba..) and the can_have_discount OR-membership discount branch: no key-hash literals and no boolean AND/OR combinations; branch dropped, and with it the non-discount fee path.
-- Marketplace fee approximation payouts_sum*50/49/50 and the quantity >= fee check: no arithmetic spelling on the locked surface (unsanctioned construct, ABA-20).
+- Per-payout output checks (datum order, address equality, first-output inline datum tag, NoDatum on the rest, ada-only single-asset value, quantity >= amount, amount > 0): no per-output address/value decomposition or exact pins (lovelace-amount
+predicates spell, probe ABA-20-value-predicate.abas, but not these pins;
+ABA-08/gap table).
+- Hardcoded marketplace address (payment ScriptCredential 84cc25ea.., inline stake ScriptCredential 2c967f4b..): no script-credential address literal spelling (key-hash CONSTs spell, probe
+ABA-20-keyhash-eq.abas, but these are script hashes; ABA-16/FAM-2 open decision) — recorded, not spelled.
+- Authorizer key hashes (15df89fe.., 53391eba..) and the can_have_discount OR-membership discount branch: no key-hash literals (CONSTs spell, probe ABA-20-keyhash-eq.abas) and no
+boolean AND/OR combinations over readable operands (AND/OR spell, probe
+ABA-20-or-and.abas, but the fee legs stay unreadable); branch dropped, and with it the non-discount fee path.
+- Marketplace fee approximation payouts_sum*50/49/50 and the quantity >= fee check: Int arithmetic spells (probes
+ABA-20-let-arith.abas, ABA-20-int-mod.abas) but the fee pins over decomposed
+outputs do not (unsanctioned construct, ABA-20).
 - Redeemer payload payout_outputs_offset: no redeemer-field access beyond bare SELECT CASE (gap); moot under the fail-closed Buy arm.
 - CASE ELSE REJECT "unsupported redeemer" is a defensive totality arm; the source's two-variant match is total with no else arm — unreachable in the source.
 - Datum type rendered as USES AskDatumV1 schema stub; List<Payout> (nested address+amount struct) not declarable in-file (gap); only Owner is read — the payouts list is never consulted because Buy rejects.

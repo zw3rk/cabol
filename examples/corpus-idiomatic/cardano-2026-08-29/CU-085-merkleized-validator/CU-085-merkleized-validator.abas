@@ -19,8 +19,10 @@
 ' ("computation staking") validator, so that the scripts themselves
 ' stay within the Cardano size limits. This validator is the
 ' spending-side integration point the pattern's consumers occupy;
-' the withdrawal half of the coupling has no boundary on this
-' surface (only SPENDING CONTEXT is sanctioned, ABA-20).
+' the withdrawal half of the coupling has no projectable legs here
+' (SPENDING is the chosen vehicle -- MINTING/REWARDING spell, probes
+' ABA-20-minting-own.abas, ABA-20-rewarding.abas, but the endpoint's
+' redeemer-pair legs do not).
 '
 ' The library owes, per function:
 ' - delegated_compute (:53-77) and delegated_validation (:81-99):
@@ -48,9 +50,11 @@
 ' equality test, no spelling for Withdraw(Script(hash)), and no
 ' functions or higher-order callbacks -- the delegated computation,
 ' the coercers and the validations are all caller-supplied (ABA-20).
-' The redeemer shapes are in-file generic record declarations, also
-' unsanctioned; record-typed redeemer access beyond bare
-' SELECT CASE REDEEMER selection does not exist (ABA-20). The source
+' The redeemer shapes are generic record declarations; generics are
+' unsanctioned (simple in-file TYPEs spell, probe ABA-20-infile-type.abas)
+' and record-typed redeemer access beyond bare SELECT CASE REDEEMER
+' selection does not exist (scalar views spell in REQUIRE positions,
+' probe ABA-08-redeemer-key-view.abas; ABA-20). The source
 ' carries no datum, so no USES schema is declared -- a stand-in
 ' would fabricate a construct with no source counterpart (ABA-03;
 ' CU-086 posture).

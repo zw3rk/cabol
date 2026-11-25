@@ -41,9 +41,11 @@
 ' the only sanctioned redeemer access is constructor selection in
 ' SELECT CASE (ABA-12, ABA-20), SpendRedeemer is a single-constructor
 ' struct with no variants to select, so no CASE is written (the
-' CU-063 posture), and the surface sanctions no equality over
-' key-hash values (the fixture and authority sanction only IN
-' membership and PosixTime comparisons; the CU-141 grounding). The
+' CU-063 posture), and the binding stays unspellable: scalar = over
+' key hashes spells (probe ABA-20-keyhash-eq.abas), but the
+' redeemer-side operand has no projection (gap below) and the
+' fixture/authority sanction IN membership and PosixTime comparisons
+' (the CU-141 grounding). The
 ' signer leg is the authorization boundary and is fully expressible,
 ' so as written the artifact keeps it and drops only the restatement
 ' leg (provided_owner_hash re-states a public datum value, adding no
@@ -77,7 +79,7 @@ VALIDATOR Bridge
     DIM SpendDatum AS BridgeDatum = Ctx.Datum
     DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash
     ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 77 above;
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 78 above;
     ' the redeemer-field-binding gap needs a source guard per the line-1
     ' comment.
 

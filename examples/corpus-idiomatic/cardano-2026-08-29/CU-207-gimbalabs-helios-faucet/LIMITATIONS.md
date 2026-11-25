@@ -9,11 +9,17 @@ deviation — never a silent simplification.
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 74 ("initialized DIM has no checked lowering for this shape").
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.TxOutputs projection the policy needs (DIM FaucetOutputs AS Integer = Ctx.TxOutputs); the gap is the locked-value/output/datum legs SPV1-SPV6 per the line-1 header guard.
 - Source acceptance (record, not a claim): the source accepts correctly shaped withdrawals. The locked surface lacks the tx input/output/value inspection SPV1-SPV5 need. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Redeemer field access (red.senderPkh, red.accessTokenName) unattested beyond bare SELECT CASE REDEEMER (ABA-20) - recipient and access-token legs recorded, not expressible.
+- Redeemer field access (red.senderPkh, red.accessTokenName): scalar key view
+spells in REQUIRE positions (probe ABA-08-redeemer-key-view.abas) but record fields
+do not (ABA-20) - recipient and access-token legs recorded, not expressible.
 - MintingPolicyHash::new / AssetClass::new / Value::get have no locked-surface spelling (ABA-20 value predicates) - both asset-class checks are gaps.
 - Inline-datum inspection and struct equality on the continuing output (SPV4, datumOut == datumIn) unattested - gap.
-- Boolean AND combination of the four trace conditions unattested on the locked surface (ABA-20) - joint enforcement would need it even with value access.
-- Const ByteArray literals (#, both symbols empty in source) have no spelling (ABA-16/FAM-2 open decision); not relocated to the datum per ABA-24(3) - relocation would change the trust model and no check becomes expressible.
+- Boolean AND combination of the four trace conditions: AND/OR spell (probe
+ABA-20-or-and.abas) but the conjuncts read unprojectable inputs (ABA-20) - joint
+enforcement would need readable operands even with value access.
+- Const ByteArray literals (#, both symbols empty in source): ByteString CONSTs
+spell (probe ABA-16-const-bytes.abas) but the consuming asset-class legs stay
+inexpressible (ABA-16/FAM-2 open decision); not relocated to the datum per ABA-24(3) - relocation would change the trust model and no check becomes expressible.
 - In-file type declarations exist on this base (verified compiling) but cannot feed the datum-DIM path; datum imported as module FaucetDatumV1 (sibling convention; no real backing schema at base).
 - SPV trace labels survive only as comments; no TRACE construct on the surface.
 - Renames disclosed: struct Datum -> FaucetDatum(FaucetDatumV1), validator faucet -> Faucet, PascalCase fields WithdrawalAmount/FaucetTokenName (ABA-17).

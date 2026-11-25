@@ -32,18 +32,24 @@
 ' (address_pub_key, :54) and requires that key among the transaction
 ' signatories (key_signed, :55).
 
-' The locked surface exposes none of what Buy owes: no transaction
-' input/output or value inspection, no address lookup, no iteration or
-' counting, no arithmetic (the CU-047 gap family). An unverified buy
+' Buy owes per-output decomposition the locked surface cannot supply:
+' no input/output enumeration, no address lookup, no exact-amount pins.
+' Lovelace-amount predicates (probe ABA-20-value-predicate.abas), bounded
+' output scans (probe ABA-13-foreach-ok.abas) and Int arithmetic incl. MOD
+' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) exist, but the
+' asset-name/address decomposition and quantity pins do not (the CU-047
+' gap family). An unverified buy
 ' must not accept (it could pay no seller), so Buy fails closed: one
 ' REJECT arm (disclosed gap, value legs inexpressible).
 '
-' Close is restored (lane 99 r24 RECORDED GAP FIX): the mined datum
-' narrows the Address-typed seller to a PaymentKeyHash, carried as the
-' relocated MarketplaceDatumV1 seller field, and the arm requires that
-' key among Ctx.Signers before ACCEPT. So Close accepts seller-signed
-' closes over the relocated 6-field datum and rejects anything else at
-' the datum decode or the signer check.
+' Close was restored in r24 (RECORDED GAP FIX): the mined datum
+' narrowed the Address-typed seller to a PaymentKeyHash in a relocated
+' MarketplaceDatumV1 seller field, with a signer check before ACCEPT.
+' That relocation is WITHDRAWN (r27/r30, see the net-relation note below
+' and LIMITATIONS): an address is not a key hash, the relocated decode
+' rejected the source shape, and the file refuses at :92:13 ([ABAS-E2201]
+' unknown type "Address") with no artifact shipped, so the Close text
+' below is an unreached policy attempt, not an accept set.
 
 ' The validator parameters owner (Address) and fee_percentage_basis_point
 ' (Int) are pinned at script-hash time (marketplace.ak:23). The mined

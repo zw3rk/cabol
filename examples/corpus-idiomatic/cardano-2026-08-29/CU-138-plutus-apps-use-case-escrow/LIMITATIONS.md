@@ -7,7 +7,10 @@ deviation — never a silent simplification.
 ## adabasic
 
 - RECORDED GAP (lane 99 r30 B3): the source datum is the bare contributor payment key hash (DatumType Escrow = PaymentPubKeyHash, Escrow.hs:180) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Contributor AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 2-field relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every bare-key datum the source accepts.
-- Redeem stays fail-closed (unreached): the after-fence needs the validity upper bound and meetsTarget needs output/value predicates plus target iteration — none sanctioned (ABA-13/20/22 rung b).
+- Redeem stays fail-closed (unreached): the after-fence needs the validity upper bound in the source's direction
+(the ValidityEnd fence spells only the mirror, probe
+ABA-21-validity-end-fence.abas) and meetsTarget needs output/value
+decomposition plus target iteration — none sanctioned (ABA-13/20/22 rung b).
 - The r29 Refund fence and signer legs are kept as the unreached policy attempt; what the arm owes (the EscrowParams instance deadline) is stated in comments. No acceptance is claimed: this unit ships no artifact.
 - EscrowParams target list is not carried: it feeds only the inexpressible Redeem legs.
 - Off-chain client code (pay/redeem/refund endpoints, payRedeemRefund, UTxO filtering and adjustment, Escrow.hs:217-378) has no on-chain counterpart on this surface and is untranslated.

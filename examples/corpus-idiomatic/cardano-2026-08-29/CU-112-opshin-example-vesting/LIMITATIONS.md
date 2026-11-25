@@ -7,7 +7,10 @@ deviation — never a silent simplification.
 ## adabasic
 
 - RECORDED GAP (lane 99 r32 B5): the source's VestingParams encoder derives Constr tag 1441327542 (vesting.py:5-8; opshin/type_inference.py:1877-1884; pycardano plutus.py:541-555) and reads datum fields tag-blind (vesting.py:31-37), so the original accepts tag 0 and tag 1441327542 alike — 10 of the original's 14 accepts carry the encoder tag 1441327542 (inline and by-hash datum, open lower bounds), the other 4 carry tag 0. The locked DIM decodes only tag-0 Constr records through USES modules; a non-zero source-declared datum tag has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r30-r31 PARTIAL twin decoded only tag-0 records and rejected all 10 encoder-shaped original accepts, so the PARTIAL record is withdrawn: no artifact ships and no acceptance is claimed.
-- Source helper predicates signed_by_beneficiary/is_after/deadline_reached (vesting.py:11-28) stay inlined into two REQUIREs in the unreached policy attempt (a FUNCTION can take the ScriptContext — FUNCTION SignedBy(C AS ScriptContext, K AS PaymentKeyHash) compiles — so this is style, not a surface limit).
+- Source helper predicates signed_by_beneficiary/is_after/deadline_reached (vesting.py:11-28) stay inlined into two REQUIREs in the unreached policy attempt (a FUNCTION can take the ScriptContext — FUNCTION
+SignedBy(C AS ScriptContext, K AS PaymentKeyHash) compiles, pinned by probes
+ABA-20-function-ctx.abas and ABA-20-function-helper.abas — so this is
+style, not a surface limit).
 - contains(make_from(deadline), valid_range) is spelled as Ctx.ValidityStart >= Deadline per ABA-14/FAM-2 in the unreached attempt: exact for finite closed lower bounds; for an open lower bound t, LD-A3 yields t+1ms — a 1 ms boundary slack vs exact Plutus containment; full validity-interval access has no locked spelling (ABA-20).
 - Source datum field beneficiary: bytes is decoded as schema PaymentKeyHash Beneficiary in the unreached attempt (typed decode per LD-A3); comparison semantics unchanged.
 - assert messages 'beneficiary's signature missing'/'deadline not reached' (vesting.py:36-37) are carried as rationale comments; REQUIRE takes no message on the locked surface (ABA-06).

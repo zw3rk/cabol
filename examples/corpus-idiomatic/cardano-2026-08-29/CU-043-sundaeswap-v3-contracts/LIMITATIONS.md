@@ -50,12 +50,25 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
 
 ## adabasic
 
-- MINTING branch (pool.ak:337-556, CreatePool/MintLP/BurnPool) not rendered: only SPENDING CONTEXT is sanctioned (ABA-20); dual-purpose gap, artifact built as spending (CU-165 posture)
-- manage stake validator (pool.ak:703-871, WithdrawFees/UpdatePoolFees, withdraw-0 trick) not rendered: rewarding purpose is a recorded gap (ABA-20)
-- Artifact accepts nothing: net relation vs the source spend arm is strictly stronger (accepts strictly fewer transactions); mint and manage endpoints not exercised; must not be deployed in the source's place (ABA-22)
+- MINTING branch (pool.ak:337-556, CreatePool/MintLP/BurnPool) not rendered:
+SPENDING is the chosen vehicle (MINTING CONTEXT spells, probe
+ABA-20-minting-own.abas, but the branch legs stay unreadable); dual-purpose gap,
+artifact built as spending (CU-165 posture)
+- manage stake validator (pool.ak:703-871, WithdrawFees/UpdatePoolFees, withdraw-0
+trick) not rendered: the endpoint's legs (withdrawal lookup, credential equality)
+are a recorded gap (REWARDING CONTEXT itself spells, probe ABA-20-rewarding.abas;
+ABA-20)
+- Net relation (unreached -- refuses at :174:22, no artifact ships): the text
+would accept nothing, strictly stronger vs the source spend arm (would accept
+strictly fewer transactions); mint and manage endpoints not exercised; must not
+be deployed in the source's place (ABA-22)
 - All PoolScoop conjuncts inexpressible: context projections beyond Ctx.Signers/Ctx.ValidityStart (outputs, reference inputs, mint, withdrawals, datums, extra signatories, input-by-outref) unspellable (ABA-08, pinned by ABA-08-ctx-outputs.abas which refuses [ABAS-E2218] naming the absent TxOutputs field)
-- count_orders and the process_orders batch recursion inexpressible: no loop construct on the locked surface (ABA-13, pinned by ABA-13-foreach.abas which refuses [ABAS-A4G-UNSUPPORTED-BODY] on an otherwise-sanctioned body)
-- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: LET-bound intermediates and named FUNCTIONs exist, but no value/address predicates are sanctioned (ABA-20, arm restriction pinned by ABA-20-let.abas which refuses [ABAS-CTX-CORE]); the legs need predicates+flattening
+- count_orders and the process_orders batch recursion inexpressible: no general per-output scan on the locked surface (bounded sanctioned-body loops
+spell, probe ABA-13-foreach-ok.abas; ABA-13, pinned by ABA-13-foreach.abas which refuses [ABAS-A4G-UNSUPPORTED-BODY] on an otherwise-sanctioned body)
+- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: LET-bound intermediates, named FUNCTIONs and lovelace-amount predicates exist
+(probes ABA-20-let-arith.abas, ABA-20-function-ok.abas,
+ABA-20-value-predicate.abas), but no flattening or address/credential-equality
+operands are sanctioned (ABA-20, arm restriction pinned by ABA-20-let.abas which refuses [ABAS-CTX-CORE]); the legs need predicates+flattening
 - Authorized-scooper check (pool.ak:243-255) has no expressible operand: identity indexes extra_signatories and the settings list by redeemer fields, not a decoded-datum field (ABA-15; CU-128 posture)
 - Market-open check (pool.ak:261 interval.is_entirely_after) not rendered: sole expressible conjunct of a conjunction, rendering it alone would accept unverified scoops; no ABA-21 helper pin for the aiken helper, so no boundary reading spelled (ABA-22 rung b)
 - Output-datum pins (identifier/assets/fees/market_open unchanged, stake credential, pool.ak:295-303) unspellable: output-datum access is a context-projection gap (ABA-08)
