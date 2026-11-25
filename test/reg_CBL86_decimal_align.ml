@@ -1,0 +1,538 @@
+(** Lane 86 r29 (ADDENDUM 17(1), user decision 2026-11-24/25): COBOL
+    decimal alignment for V (and `.`-edited) fields in every arithmetic
+    verb (ADD, SUBTRACT, COMPUTE), MOVE, comparisons, and VALUE
+    clauses. Literals and operands align on the decimal point;
+    truncation (or ROUNDED half-away) at the receiver's scale; ON SIZE
+    ERROR decides on the aligned value (receiver unchanged on
+    overflow); unsigned receivers take abs on store (COBOL MOVE
+    rules); P positions are implied zeros.
+
+    Each cell compiles in-process at O3 (default) and O1 and evaluates
+    the UPLC with the exact nix [pluc] binary, asserting the exact
+    program value. Oracle convention: stored integers are scaled by
+    the receiver scale (a 9V9 field holding 3 means 0.3); each cell's
+    comment shows the hand-computed COBOL value, cross-checked against
+    the 128-probe oracle matrix (256/256 at default and -O1).
+
+    Worked examples from the user decision: ADD 1 TO 9V9 gives 1.0
+    (raw 10); ADD 0.5 gives 1.5 (raw 15); COMPUTE 1/3 gives 0.3 (raw
+    3); COMPUTE ROUNDED 2/3 gives 0.7 (raw 7). The pre-17(1) behaviour
+    (ADD 1 TO 9V9 giving raw 1, i.e. 0.1) is the incompatibility this
+    suite pins as fixed. Integers are unchanged; Midnight refusal of
+    scaled pictures and decimal literals (TARGET020) is pinned in
+    test_validation.ml. *)
+
+open OUnit2
+open Cabol_parser
+open Cabol_cps
+
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+let pluc_bin =
+  "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
+let require_pluc () =
+  if Sys.command (Printf.sprintf "test -x %s" (Filename.quote pluc_bin)) <> 0
+  then
+    failwith
+      "reg_CBL86_decimal_align requires the exact pluc binary; install the \
+       nix dev shell (direnv exec) and retry"
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let compile_source ~label ~source level =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with optimization = level }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string
+                     outcome.diagnostics))))
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_c86d_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_c86d_" ".out" in
+      let stderr_path = Filename.temp_file "reg_c86d_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "%s --timeout 60 %s --arg %s > %s 2> %s"
+                 (Filename.quote pluc_bin)
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+(* Spending context with an empty datum (programs ignore their arg). *)
+let spending_arg = "(con data (Constr 0 []))"
+
+let prog ws_division main_paragraphs =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n\
+    \       CONTRACT-ID. DEC86.\n\
+    \       ENVIRONMENT DIVISION.\n\
+    \       CONFIGURATION SECTION.\n\
+    \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+    \       DATA DIVISION.\n\
+    \       WORKING-STORAGE SECTION.\n\
+     %s\n\
+    \       PROCEDURE DIVISION.\n\
+     %s\n\
+    \       END CONTRACT DEC86.\n"
+    ws_division main_paragraphs
+
+(** Assert the evaluated value at O3 (default) and O1. *)
+let check_value ~label ~source ~expected =
+  require_pluc ();
+  List.iter
+    (fun level ->
+      let uplc = compile_source ~label ~source level in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
+      let first =
+        match String.split_on_char '\n' out with
+        | h :: _ -> String.trim h
+        | [] -> ""
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s (%s): value" label
+             (Opt.to_string level))
+        expected first)
+    [ Opt.O3; Opt.O1 ]
+
+let int_result s = Printf.sprintf "(program 1.1.0 (con integer %s))" s
+
+(* ------------------------------------------------------------------ *)
+(* Cells                                                              *)
+(* ------------------------------------------------------------------ *)
+
+let ws_m = "       01 WS-M PIC 9V9 VALUE 0."
+let ws_m99 = "       01 WS-M PIC 9V99 VALUE 0."
+let ws_s99 = "       01 WS-S PIC S9V99 VALUE 0."
+
+(* ADD 1 TO 9V9: 1.0, raw 10 (the headline incompatibility: raw 1). *)
+let add_int_to_v _ =
+  check_value ~label:"add-int-to-V"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           ADD 1 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "10")
+
+(* ADD 1 then ADD 0.5: 1.0 + 0.5 = 1.5, raw 15. *)
+let add_int_then_fraction _ =
+  check_value ~label:"add-int-then-fraction"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           ADD 1 TO WS-M.\n\
+         \           ADD 0.5 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "15")
+
+(* Mixed scales: 2.10 + 1.05 = 3.15, raw 315. *)
+let add_mixed_scales _ =
+  check_value ~label:"add-mixed-scales"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9V99 VALUE 0.\n       01 WS-B PIC 9V99 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-A = 21 / 10.\n\
+         \           COMPUTE WS-B = 21 / 20.\n\
+         \           ADD WS-A TO WS-B.\n\
+         \           GOBACK RETURNING WS-B.")
+    ~expected:(int_result "315")
+
+(* Negative into unsigned takes abs: -1.05 -> 1.05, raw 105. *)
+let add_neg_abs_unsigned _ =
+  check_value ~label:"add-neg-abs-unsigned"
+    ~source:
+      (prog
+         "       01 WS-S PIC S9V99 VALUE 0.\n       01 WS-D PIC 9V99 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-S = 0 - 21 / 20.\n\
+         \           ADD WS-S TO WS-D.\n\
+         \           GOBACK RETURNING WS-D.")
+    ~expected:(int_result "105")
+
+(* Integer fields are unchanged: ADD 12 TO 9(2) is raw 12. *)
+let add_integer_unchanged _ =
+  check_value ~label:"add-integer-unchanged"
+    ~source:
+      (prog "       01 WS-N PIC 9(2) VALUE 0."
+         "       MAIN.\n\
+         \           ADD 12 TO WS-N.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "12")
+
+(* SUBTRACT 0.5 FROM 1.0: 0.5, raw 5. *)
+let subtract_fraction _ =
+  check_value ~label:"subtract-fraction"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 1."
+         "       MAIN.\n\
+         \           SUBTRACT 0.5 FROM WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "5")
+
+(* 0 - 1.00 into unsigned 9V99 takes abs: raw 100. *)
+let subtract_neg_abs_unsigned _ =
+  check_value ~label:"subtract-neg-abs-unsigned"
+    ~source:
+      (prog ws_m99
+         "       MAIN.\n\
+         \           SUBTRACT 1 FROM WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "100")
+
+(* 0 - 1.00 into signed S99V99 stays negative: raw -100. *)
+let subtract_signed_stays_neg _ =
+  check_value ~label:"subtract-signed-stays-neg"
+    ~source:
+      (prog "       01 WS-M PIC S99V99 VALUE 0."
+         "       MAIN.\n\
+         \           SUBTRACT 1 FROM WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "-100")
+
+(* -10.0 overflows S9V9; ON SIZE ERROR MOVE 7 aligns to 7.0: raw 70. *)
+let subtract_size_error_aligns _ =
+  check_value ~label:"subtract-size-error-aligns"
+    ~source:
+      (prog "       01 WS-M PIC S9V9 VALUE 0."
+         "       MAIN.\n\
+         \           SUBTRACT 10 FROM WS-M ON SIZE ERROR MOVE 7 TO WS-M END-SUBTRACT.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "70")
+
+(* COMPUTE 1/3 into 9V9 truncates: 0.3, raw 3. *)
+let compute_trunc_third _ =
+  check_value ~label:"compute-trunc-third"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           COMPUTE WS-M = 1 / 3.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "3")
+
+(* COMPUTE ROUNDED 2/3 into 9V9: 0.7, raw 7. *)
+let compute_rounded_third _ =
+  check_value ~label:"compute-rounded-third"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           COMPUTE WS-M ROUNDED = 2 / 3.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "7")
+
+(* COMPUTE 7/2 into 9V9 truncates: 3.5, raw 35. *)
+let compute_half_trunc _ =
+  check_value ~label:"compute-half-trunc"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           COMPUTE WS-M = 7 / 2.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "35")
+
+(* COMPUTE 21/20 + 21/10 into 9V99: 3.15, raw 315. *)
+let compute_mixed_sum _ =
+  check_value ~label:"compute-mixed-sum"
+    ~source:
+      (prog ws_m99
+         "       MAIN.\n\
+         \           COMPUTE WS-M = 21 / 20 + 21 / 10.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "315")
+
+(* MOVE 1.5 TO 9V9: 1.5, raw 15. *)
+let move_decimal_literal _ =
+  check_value ~label:"move-decimal-literal"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           MOVE 1.5 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "15")
+
+(* MOVE 1.59 TO 9V9 truncates right: raw 15. *)
+let move_literal_truncates _ =
+  check_value ~label:"move-literal-truncates"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           MOVE 1.59 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "15")
+
+(* MOVE 7 TO 9V9 aligns: 7.0, raw 70. *)
+let move_int_aligns _ =
+  check_value ~label:"move-int-aligns"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           MOVE 7 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "70")
+
+(* 1.59 (9V99 VALUE) MOVEd to an integer truncates: raw 1. *)
+let move_v_to_int_truncates _ =
+  check_value ~label:"move-V-to-int-truncates"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9V99 VALUE 1.59.\n       01 WS-N PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           MOVE WS-A TO WS-N.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "1")
+
+(* 10.00 overflows 9V99; ON SIZE ERROR MOVE 7 aligns to 7.00: raw 700. *)
+let add_size_error_aligns _ =
+  check_value ~label:"add-size-error-aligns"
+    ~source:
+      (prog ws_m99
+         "       MAIN.\n\
+         \           ADD 10 TO WS-M ON SIZE ERROR MOVE 7 TO WS-M END-ADD.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "700")
+
+(* 9.9 + 1 overflows 9V9; the receiver is unchanged: raw 90. *)
+let add_size_error_unchanged _ =
+  check_value ~label:"add-size-error-unchanged"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           ADD 9 TO WS-M.\n\
+         \           ADD 1 TO WS-M ON SIZE ERROR CONTINUE END-ADD.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "90")
+
+(* COMPUTE 10/1 overflows 9V9; unchanged: raw 0. *)
+let compute_size_error_unchanged _ =
+  check_value ~label:"compute-size-error-unchanged"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           COMPUTE WS-M = 10 / 1 ON SIZE ERROR CONTINUE END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "0")
+
+
+(* VALUE 0.5 into 9V9 aligns at init: raw 5. *)
+let value_decimal_aligns _ =
+  check_value ~label:"value-decimal-aligns"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 0.5."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "5")
+
+(* VALUE 1.59 into 9V9 truncates right at init: raw 15. *)
+let value_decimal_truncates _ =
+  check_value ~label:"value-decimal-truncates"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 1.59."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "15")
+
+(* VALUE 1 into 9V9 aligns at init: 1.0, raw 10. *)
+let value_int_into_v _ =
+  check_value ~label:"value-int-into-V"
+    ~source:
+      (prog "       01 WS-M PIC 9V9 VALUE 1."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "10")
+
+(* VALUE 42 into 9(3) is unchanged: raw 42. *)
+let value_int_unchanged _ =
+  check_value ~label:"value-int-unchanged"
+    ~source:
+      (prog "       01 WS-N PIC 9(3) VALUE 42."
+         "       MAIN.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "42")
+
+(* 1.0 (9V9) = 1.00 (9V99): cross-scale equality. *)
+let cmp_equal_scales _ =
+  check_value ~label:"cmp-equal-scales"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9V9 VALUE 0.\n       01 WS-B PIC 9V99 VALUE 0.\n       01 WS-R PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           ADD 1 TO WS-A.\n\
+         \           ADD 1 TO WS-B.\n\
+         \           IF WS-A = WS-B MOVE 1 TO WS-R ELSE MOVE 0 TO WS-R END-IF.\n\
+         \           GOBACK RETURNING WS-R.")
+    ~expected:(int_result "1")
+
+(* 0.5 (COMPUTE 1/2) = literal 0.5. *)
+let cmp_decimal_literal _ =
+  check_value ~label:"cmp-decimal-literal"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9V9 VALUE 0.\n       01 WS-R PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-A = 1 / 2.\n\
+         \           IF WS-A = 0.5 MOVE 1 TO WS-R ELSE MOVE 0 TO WS-R END-IF.\n\
+         \           GOBACK RETURNING WS-R.")
+    ~expected:(int_result "1")
+
+(* 1.05 (9V99) > 1.0 (9V9): cross-scale ordering. *)
+let cmp_mixed_gt _ =
+  check_value ~label:"cmp-mixed-gt"
+    ~source:
+      (prog
+         "       01 WS-A PIC 9V99 VALUE 0.\n       01 WS-B PIC 9V9 VALUE 0.\n       01 WS-R PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-A = 21 / 20.\n\
+         \           ADD 1 TO WS-B.\n\
+         \           IF WS-A > WS-B MOVE 1 TO WS-R ELSE MOVE 0 TO WS-R END-IF.\n\
+         \           GOBACK RETURNING WS-R.")
+    ~expected:(int_result "1")
+
+(* -1.05 < 1.05 across signs and scales. *)
+let cmp_negative _ =
+  check_value ~label:"cmp-negative"
+    ~source:
+      (prog
+         "       01 WS-A PIC S9V99 VALUE 0.\n       01 WS-B PIC 9V99 VALUE 0.\n       01 WS-R PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-A = 0 - 21 / 20.\n\
+         \           COMPUTE WS-B = 21 / 20.\n\
+         \           IF WS-A < WS-B MOVE 1 TO WS-R ELSE MOVE 0 TO WS-R END-IF.\n\
+         \           GOBACK RETURNING WS-R.")
+    ~expected:(int_result "1")
+
+(* 99PP stores multiples of 100: ADD 100 fits, raw 100. *)
+let p_scaled_fits _ =
+  check_value ~label:"p-scaled-fits"
+    ~source:
+      (prog "       01 WS-M PIC 99PP VALUE 0."
+         "       MAIN.\n\
+         \           ADD 100 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "100")
+
+(* 9P stores multiples of 10: ADD 5 truncates low-order, raw 0. *)
+let p_scaled_trunc _ =
+  check_value ~label:"p-scaled-trunc"
+    ~source:
+      (prog "       01 WS-M PIC 9P VALUE 0."
+         "       MAIN.\n\
+         \           ADD 5 TO WS-M.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "0")
+
+(* -1.05 into signed S9V99 stays negative: raw -105. *)
+let neg_signed_compute _ =
+  check_value ~label:"neg-signed-compute"
+    ~source:
+      (prog ws_s99
+         "       MAIN.\n\
+         \           COMPUTE WS-S = 0 - 21 / 20.\n\
+         \           GOBACK RETURNING WS-S.")
+    ~expected:(int_result "-105")
+
+(* COMPUTE ROUNDED 0 - 2/3 into 9V9: -0.7 half away, raw -7. *)
+let neg_rounded_compute _ =
+  check_value ~label:"neg-rounded-compute"
+    ~source:
+      (prog ws_m
+         "       MAIN.\n\
+         \           COMPUTE WS-M ROUNDED = 0 - 2 / 3.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "-7")
+
+let suite =
+  "decimal-align"
+  >::: [
+         "add-int-to-V" >:: add_int_to_v;
+         "add-int-then-fraction" >:: add_int_then_fraction;
+         "add-mixed-scales" >:: add_mixed_scales;
+         "add-neg-abs-unsigned" >:: add_neg_abs_unsigned;
+         "add-integer-unchanged" >:: add_integer_unchanged;
+         "subtract-fraction" >:: subtract_fraction;
+         "subtract-neg-abs-unsigned" >:: subtract_neg_abs_unsigned;
+         "subtract-signed-stays-neg" >:: subtract_signed_stays_neg;
+         "subtract-size-error-aligns" >:: subtract_size_error_aligns;
+         "compute-trunc-third" >:: compute_trunc_third;
+         "compute-rounded-third" >:: compute_rounded_third;
+         "compute-half-trunc" >:: compute_half_trunc;
+         "compute-mixed-sum" >:: compute_mixed_sum;
+         "move-decimal-literal" >:: move_decimal_literal;
+         "move-literal-truncates" >:: move_literal_truncates;
+         "move-int-aligns" >:: move_int_aligns;
+         "move-V-to-int-truncates" >:: move_v_to_int_truncates;
+         "add-size-error-aligns" >:: add_size_error_aligns;
+         "add-size-error-unchanged" >:: add_size_error_unchanged;
+         "compute-size-error-unchanged" >:: compute_size_error_unchanged;
+         "value-decimal-aligns" >:: value_decimal_aligns;
+         "value-decimal-truncates" >:: value_decimal_truncates;
+         "value-int-into-V" >:: value_int_into_v;
+         "value-int-unchanged" >:: value_int_unchanged;
+         "cmp-equal-scales" >:: cmp_equal_scales;
+         "cmp-decimal-literal" >:: cmp_decimal_literal;
+         "cmp-mixed-gt" >:: cmp_mixed_gt;
+         "cmp-negative" >:: cmp_negative;
+         "p-scaled-fits" >:: p_scaled_fits;
+         "p-scaled-trunc" >:: p_scaled_trunc;
+         "neg-signed-compute" >:: neg_signed_compute;
+         "neg-rounded-compute" >:: neg_rounded_compute;
+       ]
+
+let _ = run_test_tt_main suite

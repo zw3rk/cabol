@@ -456,6 +456,17 @@
  (action
   (run %{test})))
 
+; Lane 86 r29 (ADDENDUM 17(1)): COBOL decimal alignment for V fields
+; in ADD/SUBTRACT/COMPUTE/MOVE/comparisons/VALUE clauses. Real pluc,
+; O3 (default) + O1.
+(test
+ (name reg_CBL86_decimal_align)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_decimal_align)
+ (action
+  (run %{test})))
+
 ; Lane 86 r26 (review r22 B4+B5): SHARED-PARAGRAPH STATE — return
 ; continuation into loop exits (B4 cells), earlier-loop writes
 ; surviving a following loop (B5a cells), over-budget THRU with P

@@ -546,6 +546,80 @@ END CONTRACT midnight-rounded.
   let errors = validation_error_codes code in
   assert_has_error "TARGET019" errors
 
+(* Lane 86 r29 (ADDENDUM 17(1)): the Midnight route stores Uint<64>
+   without a decimal point, so a V (or .-edited) picture would
+   silently miscompile decimal-aligned Cardano arithmetic. Refused
+   located with TARGET020; target CARDANO-UPLC-V3. *)
+let test_midnight_rejects_scaled_picture _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-scaled-picture.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9V99 VALUE 0.
+01 BONUS PIC 9 VALUE 0.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    ADD 1 TO BONUS.
+    EXIT-CIRCUIT.
+END CONTRACT midnight-scaled-picture.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET020" errors
+
+(* Lane 86 r29 (ADDENDUM 17(1)): decimal literals need decimal-point
+   alignment, which the Midnight route does not implement. Refused
+   located with TARGET020 (same code as scaled pictures). *)
+let test_midnight_rejects_decimal_literal _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-decimal-literal.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9 VALUE 0.
+01 BONUS PIC 9 VALUE 0.
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    ADD 0.5 TO BONUS.
+    COMPUTE ACCUM = 1 / 2.
+    EXIT-CIRCUIT.
+END CONTRACT midnight-decimal-literal.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET020" errors
+
+(* Lane 86 r29 (ADDENDUM 17(1)): the Cardano route implements
+   alignment, so scaled pictures and decimal literals validate
+   without TARGET020 there. *)
+let test_cardano_accepts_decimal_alignment _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. cardano-decimal-alignment.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 ACCUM PIC 9V99 VALUE 0.
+
+PROCEDURE DIVISION.
+    MAIN.
+        ADD 0.5 TO ACCUM.
+        ACCEPT.
+
+END CONTRACT cardano-decimal-alignment.
+|} in
+  let errors = validation_error_codes code in
+  assert_lacks_error "TARGET020" errors
+
 let parse_prog code =
   match Parse.parse_string ~filename:"linkage.cabol" code with
   | Ok prog -> prog
@@ -664,6 +738,9 @@ let suite =
     "midnight rejects persistent hash call"
     >:: test_midnight_rejects_persistent_hash_call;
     "midnight rejects rounded" >:: test_midnight_rejects_rounded;
+    "midnight rejects scaled picture" >:: test_midnight_rejects_scaled_picture;
+    "midnight rejects decimal literal" >:: test_midnight_rejects_decimal_literal;
+    "cardano accepts decimal alignment" >:: test_cardano_accepts_decimal_alignment;
     "flat three 01s are refused" >:: test_flat_three_01s_refused;
     "nested ScriptContext 05s are Constr fields"
     >:: test_nested_scriptcontext_pieces;
