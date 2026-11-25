@@ -371,7 +371,10 @@ let test_library_fingerprint_pinned _ =
      plus the reference_inputs pos1 correction (list(tx_out_ref) to
      list(tx_in_info)): value evidence is the 271-source sweep (542
      cells, 0 moves vs r25 HEAD) and the 14/14 purpose-evidence suite
-     on authentic V3 encodings. The digest covers the library text;
+     on authentic V3 encodings. Re-pinned lane 94 r31 for the
+     datum_as_bytes/2 addition (review r30 B4, bare-bytes datum reads):
+     value evidence is the CU-136 17-row battery (17/17, dflt/-O1 agree)
+     and the datum-as-bytes user-data cells. The digest covers the library text;
      verified against md5("cardano_plutus_v3" ^ \000 ^ text) replicated
      in Python: HEAD's text gives b858420c..., main's text gives
      a4251e1e..., the r13 merged text gives b0e74559..., the r26 text
@@ -383,14 +386,14 @@ let test_library_fingerprint_pinned _ =
     | Error error ->
         assert_failure ("expected check acceptance: " ^ LS.format_error error)
   in
-  assert_equal ~msg:"library fingerprint" "9be5d1fb03d64d55a35b309f1e9020f3"
+  assert_equal ~msg:"library fingerprint" "5cc51e68b3c7bf0ed80c582382dd927c"
     summary.LS.library_fingerprint;
   let manifest = LS.manifest_json ~input_file:"epf1-m4.clog" ~source summary in
   assert_bool "manifest carries the library fingerprint"
     (try
        ignore
          (Str.search_forward
-            (Str.regexp_string "\"library_fingerprint\":\"9be5d1fb03d64d55a35b309f1e9020f3\"")
+            (Str.regexp_string "\"library_fingerprint\":\"5cc51e68b3c7bf0ed80c582382dd927c\"")
             manifest 0);
        true
      with Not_found -> false)
