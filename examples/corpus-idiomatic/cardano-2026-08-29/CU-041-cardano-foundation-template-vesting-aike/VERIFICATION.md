@@ -29,8 +29,6 @@
 
 ## karda
 
-## karda
-
 - command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
   `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
 - exit: 0 at default and -O 1
@@ -38,6 +36,10 @@
 - diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
 - lane 90 r36: full 10-row original-wire battery run through the pinned pluc at both levels (spec.json +
   verdict.md in T/l90-karda/r36/CU-041-cardano-foundation-template-vesting-aike/): 10/10 MATCH, 0 wrong-accepts.
+- lane 90 r37 (review r36 B4): reclassified PARTIAL. The r36 10-row battery covered only the 28-byte-key,
+  well-formed-datum subset; the r37 battery carries 19 rows (spec.json in
+  T/l90-karda/r37/CU-041-cardano-foundation-template-vesting-aike/): 11 original accepts, 8 original rejects,
+  8 disclosed DIFFs (ByteArray length strictness + listed datum-shape strictness), 0 wrong-accepts at both levels.
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

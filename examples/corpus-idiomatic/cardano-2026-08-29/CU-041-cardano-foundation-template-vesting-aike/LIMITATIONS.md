@@ -30,18 +30,36 @@ Lane uncertainties for the reviewer: The strict boundary is grounded in sidan-la
 
 ## karda
 
-## karda
-
-- FAITHFUL (lane 90 r36): the full or{clawback, and{signed, time}} policy (vesting.ak:29-39) on the source's
+- PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the full or{clawback, and{signed, time}} policy (vesting.ak:29-39) on the source's
   three-field Constr 0 [lock_until, owner, beneficiary] datum (vesting.ak:14-20), carried by the installed
   TimeLockDatumV1.TimeLockDatum record (lockUntil POSIXTime, owner and beneficiary PubKeyHash, in source order).
   The owner clawback arm (vesting.ak:33) is rendered, not dropped: the prior KRD-15 disjunction gap is closed by
   the locked scalar-or over the two membership/time legs, with short-circuit evaluation keeping the time view
-  un-walked on pure-clawback spends. Battery r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
-  proves all 10 rows at default and -O1 (pinned pluc).
-- Net acceptance relation: identical to the source on every tested original-shaped input; the 2-field
-  Constr 0 [beneficiary, deadline] shape the prior form admitted is refused at the 3-field decode, matching the
-  source's rejection.
+  un-walked on pure-clawback spends.
+- Recorded narrowings (both fail-closed; the r37 battery lists every row):
+  (a) ByteArray length strictness — the source types owner/beneficiary as ByteArray of any length (vesting.ak:18-19)
+  while the TimeLockDatum decode demands exactly 28 bytes, so source-accepted spends with a 27-byte, empty, or
+  32-byte key reject here (r37 rows extra-27byte-owner-ben-signs, extra-32byte-beneficiary-owner-signs,
+  extra-empty-owner-ben-signs; funds stay locked);
+  (b) datum-shape strictness — the executed source reads datum fields lazily with no tag/arity/kind check, so
+  source-accepted spends with a tag-1 datum, a 4-field datum, a 2-field datum, an Int beneficiary (owner arm
+  short-circuit), or a bytes lock_until (owner arm) reject at the 3-field decode (r37 rows
+  extra-datum-tag1-owner-signs, extra-datum-4fields-owner-signs, extra-datum-2fields-owner-signs,
+  extra-int-beneficiary-owner-signs, extra-bytes-lock-owner-signs; allowed 2026-11-13 datum-shape strictness,
+  listed here as required).
+- Correction to the prior record: the 2-field Constr 0 [beneficiary, deadline] shape is NOT refused because the
+  source rejects on arity — the source accepts 2-field datums on the owner arm and rejects that row only because
+  field 1 holds I T and the owner arm's unBData fails (executed row 30). The verdict matches; the cause is corrected here.
+- Net acceptance relation: PARTIAL. Battery r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
+  pins 19 original-shaped rows at default and -O1 (pinned pluc): 11 original accepts, 8 original rejects,
+  8 disclosed DIFFs (the narrowings above), 0 wrong-accepts.
+
+## karda-r37 battery (CU-041-cardano-foundation-template-vesting-aike)
+
+- Supersedes the karda-r36 battery record (10 rows, FAITHFUL claim): the r37 battery carries 19 rows with the
+  ORIGINAL's verdict in `expect` — 10 carried rows (all match) plus 9 new rows (8 source-accept/artifact-reject
+  DIFFs from the narrowings above, 1 both-reject Int-owner MATCH). Class PARTIAL; 19 rows tested
+  (default and -O1, pinned pluc), 11 original accepts, 8 original rejects, 0 wrong-accepts.
 - Boundary reading: effective validity start strictly after lock_until (`tx[`validity;`from] > datum`lockUntil`),
   grounded in sidan-lab/vodka 0.1.23 valid_after (closed b -> b > t, open b -> b >= t, non-finite -> False; over
   the effective finite bound both reduce to `F > t`). Deliberate divergence from the locked FC01 fixture's `>=`

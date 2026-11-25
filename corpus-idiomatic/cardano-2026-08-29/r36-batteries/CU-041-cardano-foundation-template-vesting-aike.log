@@ -1,52 +1,91 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
 unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-0041
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/onchain/aiken/validators/vesting.ak", "blob_sha": "d2c8e30a07e5b288b14c44e246505eddba8154f9", "sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef", "note": "spending validator vesting/spend; 3-field VestingDatum datum; vodka valid_after pin"}
-claim: FAITHFUL
+oracle: {"blob_sha": "d2c8e30a07e5b288b14c44e246505eddba8154f9", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending validator vesting/spend; 3-field VestingDatum datum; vodka valid_after pin", "path": "vesting/onchain/aiken/validators/vesting.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef", "source_lines": {"vesting.ak": 139}}
+claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_245_27070
 compile o1 exit=0
   diag: CPS optimizations: 9 substitutions
-row accept-beneficiary-after-lock  expect=accept
+row accept-beneficiary-after-lock  expect=accept artifact=accept
   why: beneficiary signs, closed lower T+1 > T: or{clawback, and{signed,time}} second arm; vodka_validity_range.ak:14 (closed b -> b > t); vesting.ak:34-36
   default=accept o1=accept OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-early-closed  expect=reject
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row reject-early-closed  expect=reject artifact=reject
   why: beneficiary signs, closed lower T: T > T false, owner not signed; vodka_validity_range.ak:14; vesting.ak:32-38
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row accept-beneficiary-open-lower  expect=accept
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row accept-beneficiary-open-lower  expect=accept artifact=accept
   why: beneficiary signs, open lower T: T >= T true; vodka_validity_range.ak:15 (open b -> b >= t); vesting.ak:34-36
   default=accept o1=accept OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-open-lower-early  expect=reject
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row reject-open-lower-early  expect=reject artifact=reject
   why: beneficiary signs, open lower T-1: T-1 >= T false; vodka_validity_range.ak:15
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-neginf-lower  expect=reject
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row reject-neginf-lower  expect=reject artifact=reject
   why: beneficiary signs, NegInf lower: non-finite lower -> False; vodka_validity_range.ak:16; vesting.ak:32-38
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row accept-owner-clawback-neginf  expect=accept
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row accept-owner-clawback-neginf  expect=accept artifact=accept
   why: owner signs, NegInf lower: owner clawback arm, time unchecked (or{...} first arm); vesting.ak:33
   default=accept o1=accept OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-stranger-signs  expect=reject
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row reject-stranger-signs  expect=reject artifact=reject
   why: stranger signs, late: neither owner nor beneficiary signed; vesting.ak:32-38
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-unsigned  expect=reject
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row reject-unsigned  expect=reject artifact=reject
   why: nobody signs, late: no signatories; vesting.ak:32-38
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-minting-purpose  expect=reject
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row reject-minting-purpose  expect=reject artifact=reject
   why: beneficiary signs late, MINTING purpose: non-spending purpose -> else fail; vesting.ak:41-43
   default=reject o1=reject OK
   encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-row reject-two-field-datum  expect=reject
+row reject-two-field-datum  expect=reject artifact=reject
   why: artifact 2-field Constr 0 [B ben, I T] datum: not a VestingDatum (field0 must be Int, 3 fields); vesting.ak:13-20,24,29
   default=reject o1=reject OK
   note: note-Type_mismatch:_unIData((B_#a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1))_failed
   encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
-rows_tested=10 accepts_matched=3 rejects_matched=7
+row extra-datum-tag1-owner-signs  expect=accept artifact=reject
+  why: owner arm reads only field 1 (owner B O): tag-1 datum accepted on the owner arm, executed (vesting.ak:33); artifact 3-field tag-0 decode rejects (allowed datum-shape strictness, 2026-11-13 rule, listed here)
+  default=reject o1=reject OK
+  encode: datum Constr 1 [I T, B O, B A] (tag-1, non-original shape), vesting.ak:13-20; this row uses Constr 1 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-datum-4fields-owner-signs  expect=accept artifact=reject
+  why: owner arm reads only field 1: trailing 4th field never read, executed (vesting.ak:29,33); artifact 3-field decode rejects (allowed datum-shape strictness, listed here)
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I T, B O, B A, B X] (4-field, non-original shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, B A, B X]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-datum-2fields-owner-signs  expect=accept artifact=reject
+  why: owner arm reads field 1 = B O on the 2-field datum, executed (vesting.ak:33); artifact 3-field decode rejects (allowed datum-shape strictness, listed here)
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I T, B O] (2-field, non-original shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-int-owner-ben-signs  expect=reject artifact=reject
+  why: owner: ByteArray (vesting.ak:18) — unBData of I fails on both arms, executed; artifact decode rejects
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_5))_failed
+  encode: datum Constr 0 [I T, I O-as-int, B A] (Int owner, non-original shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, I O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-int-beneficiary-owner-signs  expect=accept artifact=reject
+  why: or{} short-circuits on the owner arm (vesting.ak:32-33); beneficiary never unB-decoded, executed; artifact 3-field kind decode rejects (allowed datum-shape strictness, listed here)
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_5))_failed
+  encode: datum Constr 0 [I T, B O, I A-as-int] (Int beneficiary, non-original shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, I A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-bytes-lock-owner-signs  expect=accept artifact=reject
+  why: lock_until read only in the beneficiary arm (vesting.ak:36), owner arm executed; artifact kind decode rejects (allowed datum-shape strictness, listed here)
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#01))_failed
+  encode: datum Constr 0 [B T-as-bytes, B O, B A] (bytes lock_until, non-original shape), vesting.ak:13-20; this row uses Constr 0 [B T, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-27byte-owner-ben-signs  expect=accept artifact=reject
+  why: owner: ByteArray of any length (vesting.ak:18); 27-byte owner with beneficiary claiming after lock accepted, executed (vesting.ak:34-36); artifact 28-byte decode rejects (fail-closed, funds stay locked)
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I T, B O27, B A] (27-byte owner, original Constr shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O27, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-32byte-beneficiary-owner-signs  expect=accept artifact=reject
+  why: beneficiary: ByteArray of any length (vesting.ak:19); 32-byte beneficiary with owner clawback accepted, executed (vesting.ak:33); artifact 28-byte decode rejects (fail-closed)
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I T, B O, B A32] (32-byte beneficiary, original Constr shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, B A32]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+row extra-empty-owner-ben-signs  expect=accept artifact=reject
+  why: owner ByteArray empty (vesting.ak:18); beneficiary claiming after lock accepted, executed (vesting.ak:34-36); artifact 28-byte decode rejects (fail-closed)
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I T, B empty, B A] (empty owner, original Constr shape), vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B empty, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+rows_tested=19 accepts_matched=11 rejects_matched=8
 
 RESULT: CLAIM-VERIFIED
