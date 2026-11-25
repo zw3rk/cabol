@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanically checked AdaBasic corpus records (lane 99 r28).
+"""Mechanically checked AdaBasic corpus records (lane 99 r31).
 
 Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
   B. .abas header source-commit/sha256/path == SOURCE.md pin == ledger row.
@@ -18,6 +18,11 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      the original datum/redeemer type definitions fixing tag/arity/field
      order, with a KIND declaration -- and at least one row cite falls
      inside each ENCODER range (rows trace to the encoder).
+     Every <orig-basename>:<line> cite in the battery (header rows,
+     tuple comments, WIRE and ENCODER lines) must fall inside the
+     fetched original's line count
+     (scripts/test/family/adabasic_original_spans.json, vendored from
+     pinned sha256-verified bytes; 153/155 units).
   E. RECORDED-GAP: no .uplc artifact under the unit dir; the ledger diagnostic
      is a located refusal (file:line:col error [ABAS-Exxxx]); adabasic-owned
      record text (.abas, LIMITATIONS.md ## adabasic, ledger disclosure/notes)
@@ -45,16 +50,23 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      art=accept); a unit whose original accepts nothing instead carries
      `# ORIGINAL-NO-ACCEPT: <source-file>:<lines> <reason>`.
      FAITHFUL/PARTIAL batteries without dual-verdict 6-tuple rows FAIL.
-     (Gap battery/log fields are historical scratch pointers, grandfathered:
-     the load-bearing gap evidence is the located refusal, re-proved live
-     in --reverify mode, which additionally asserts the live first
-     diagnostic equals the ledger refusal.)
-     WIRE (r30 B6): the battery header declares the ORIGINAL's datum and
-     redeemer wire values the rows must feed:
+     (Gap battery fields are historical scratch pointers, grandfathered;
+     log pointers must be empty (no static logs ship: battery evidence is
+     the live --reverify run) or point at an existing file. The load-bearing
+     gap evidence is the located refusal, re-proved live in --reverify mode,
+     which additionally asserts the live first diagnostic equals the ledger
+     refusal, requires both compile evidence lines in every battery's
+     output (a battery that never compiles proves nothing), and reconciles
+     every ROW datumobj against the fed datum.)
+     WIRE (r30 B6, r31 shapes made explicit): the battery header declares
+     the ORIGINAL's datum and redeemer wire values the rows must feed:
      `# WIRE-DATUM: Constr(tags=0|1;arity=4)|none @ storage.ak:11`
-     with an original-rooted cite; --reverify compares every row's computed
-     shapes against the declaration and fails a battery whose datum shape
-     is the artifact's rather than the original's.
+     with an original-rooted cite (no "*" wildcards: every fed tag is
+     named); --reverify compares every row's COMPUTED fed shapes against
+     the declaration -- the datum shape is read off the script-info datum
+     of the CONTEXT ACTUALLY FED (never the tuple datum_obj), the tuple
+     shape is printed as datumobj=, spending rows with datumobj != fed
+     fail, and every ENCODER KIND Constr tag must be fed by >= 1 row.
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the ledger
      (measure: "fidelity on source-shaped data"); --check verifies the
      committed blocks are byte-identical to generated output, --regen writes
@@ -97,7 +109,13 @@ FORBIDDEN = ("the artifact accepts", "fails OPEN", "accepts exactly",
               # gap records; reword to conditional + unreached/unshipped).
               "accepts some transactions", "accepts without the",
               "accepted without oracle evidence", "accepted with no oracle",
-              "accepts outright", "it also accepts", "covers exactly the")
+              "accepts outright", "it also accepts", "covers exactly the",
+              # r31 B6: paraphrased accept claims (zero false positives over
+              # all gap adabasic texts + ledger disclosure/notes at add time;
+              # source-behavior descriptions like "the source accepts every"
+              # do not contain these phrases).
+              "admits every", "admits any spend", "exactly like the source",
+              "lets the owner spend", "executes the source")
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 REFUSAL_RE_FMT = (r"%s\.abas:\d+:\d+: error: \[ABAS-[A-Z0-9-]+\]")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -117,6 +135,45 @@ def fail(unit, rule, detail):
 def load_jsonl(path):
     with open(path) as f:
         return [json.loads(l) for l in f if l.strip()]
+
+
+_SPANS = None
+
+
+def load_spans(root):
+    """Original-file line counts, vendored from pinned fetched bytes.
+
+    scripts/test/family/adabasic_original_spans.json maps unit ->
+    {file, lines}; every entry was verified sha256 == the unit
+    SOURCE.md at generation. Cite checks resolve original-file cites
+    against these counts (153/155 units; CU-116/CU-129 unfetchable at
+    their pinned paths and skip span enforcement, documented)."""
+    global _SPANS
+    if _SPANS is None:
+        with open(os.path.join(root, "scripts/test/family",
+                               "adabasic_original_spans.json")) as f:
+            _SPANS = json.load(f)
+    return _SPANS
+
+
+def check_cite_spans(u, base, txt, spans, rule, strict):
+    """Fail original-file cites that fall outside the fetched original.
+
+    Every `<base>:<lo>[-<hi>]` cite must satisfy 1 <= lo <= hi <= lines.
+    Units without span coverage skip (documented); batteries require
+    coverage (strict=True fails the missing entry)."""
+    entry = spans.get(u)
+    if entry is None or entry.get("file") != base:
+        if strict:
+            fail(u, rule, "no span coverage for %s" % base)
+        return
+    lines = entry.get("lines", 0)
+    cite_re = r"(?<![A-Za-z0-9_./-])" + re.escape(base) + r":(\d+)(?:-(\d+))?"
+    for m in re.finditer(cite_re, txt):
+        lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+        if not (1 <= lo <= hi <= lines):
+            fail(u, rule, "%s:%d-%d outside fetched %s (%d lines)"
+                 % (base, lo, hi, base, lines))
 
 
 def parse_header(abspath):
@@ -270,6 +327,8 @@ ENCODER_LINE_RE = re.compile(
     r"^#\s+(datum|redeemer):\s+(\S+?):(\d+)-(\d+)\s+KIND\s+(\S.*\S|\S)\s*$")
 ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*(\((.+)\))?\s*$")
 ENCODER_UNKNOWN_RE = re.compile(r"^#\s+(datum|redeemer):\s+unknown\s*(\((.+)\))?\s*$")
+DIRECTIVE_RE = re.compile(
+    r"^#\s+(datum|redeemer|WIRE-DATUM|WIRE-REDEEMER|row\s+\d+\s*:)\b")
 # A none/unknown reason must prove itself with a cite into the fetched
 # original (<orig-basename>:<line>); bare "none", a reason without a
 # cite, or a cite to another file fails (r30 B6: headers must name a
@@ -289,16 +348,17 @@ DUAL_ROW_RE = re.compile(
 NO_ACCEPT_RE = re.compile(
     r"^#\s+ORIGINAL-NO-ACCEPT:\s+(\S+?):(\d+)(?:-(\d+))?\s+(\S.*\S|\S)\s*$")
 # B6 wire-shape declaration: the ORIGINAL's datum/redeemer wire values the
-# rows must feed. Shapes separated by "|"; Constr tags/arity list alternatives
-# with "*" wildcard; "none" for datum-less rows (datum_obj None).
+# rows must feed. Shapes separated by "|"; Constr tags/arity list explicit
+# alternatives (no "*" wildcard: every fed tag is named); "none" for
+# datum-less rows and non-spending purposes (no datum fed in script-info).
 #   # WIRE-DATUM: Constr(tags=0|1;arity=4)|none @ storage.ak:11
 #   # WIRE-REDEEMER: Constr(tags=0;arity=0)|int @ vesting.py:31-32
 WIRE_RE = re.compile(
     r"^#\s+WIRE-(DATUM|REDEEMER):\s*(.+?)\s+@\s*(\S+?):(\d+)(?:-(\d+))?\s*$")
 WIRE_SHAPE_RE = re.compile(
-    r"^(Constr\(tags=[\d*|]+;arity=[\d*|]+\)|none|bytes|int|list|map)$")
+    r"^(Constr\(tags=[\d|]+;arity=[\d|]+\)|none|bytes|int|list|map)$")
 ROW_LINE_RE = re.compile(
-    r"^ROW\s+(\S+)\t(.*)\tdatum=(\S+)\s+redeemer=(\S+)\s+"
+    r"^ROW\s+(\S+)\t(.*)\tdatum=(\S+)\s+datumobj=(\S+)\s+redeemer=(\S+)\s+"
     r"original_verdict=(accept|reject)\s+artifact_verdict=(accept|reject)\s+"
     r"dflt=(\S+)\s+o1=(\S+)(.*)$", re.M)
 RESULT_LINE_RE = re.compile(
@@ -430,6 +490,34 @@ def check_capability_manifest(root, rows, entries):
             fail("-", "capability-manifest",
                  "probe tag %s cited by no RECORDED-GAP adabasic section"
                  % tag)
+    # r31 B6: per-claim pinning. A bare tag cite leaves the pinning probe
+    # implicit, so dropping that probe's manifest entry passes silently.
+    # Gap sections pin claims by probe FILENAME (e.g. ABA-20-let.abas);
+    # every filename cite must resolve to a manifest entry, and every
+    # manifest probe must be filename-cited by at least one gap section.
+    probes_by_file = {probe: (tag, refusal) for tag, probe, refusal in entries}
+    cited_files = set()
+    for r in rows:
+        if r.get("class") != "RECORDED-GAP":
+            continue
+        try:
+            sec = open(os.path.join(
+                root, "examples/corpus-idiomatic/cardano-2026-08-29",
+                r["unit"], "LIMITATIONS.md"), encoding="utf-8").read()
+        except FileNotFoundError:
+            continue
+        m = re.search(r"## adabasic(.*?)(?=\n## |\Z)", sec, re.S)
+        cited_files.update(re.findall(r"ABA-[A-Za-z0-9-]+\.abas",
+                                      m.group(1) if m else ""))
+    for f in sorted(cited_files):
+        if f not in probes_by_file:
+            fail(f, "probe-coverage",
+                 "gap cites probe file %s with no manifest entry" % f)
+    for _tag, probe, _refusal in entries:
+        if probe not in cited_files:
+            fail(probe, "probe-relevance",
+                 "probe %s filename-cited by no gap adabasic section"
+                 % probe)
 
 
 def check_dual_verdict_rows(u, cls, txt, row):
@@ -440,7 +528,7 @@ def check_dual_verdict_rows(u, cls, txt, row):
         m = DUAL_ROW_RE.match(line)
         if m:
             pairs.append((m.group(1), m.group(2)))
-            if base and not re.search(re.escape(base) + r":\d+", line):
+            if base and not re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(base) + r":\d+", line):
                 fail(u, "dual-cite",
                      "dual row lacks a %s:<line> oracle cite: %.80s"
                      % (base, line.strip()))
@@ -499,7 +587,7 @@ def check_battery_encoder(u, txt, orig):
             reason = (m.group(3) or "").strip()
             if not reason and i + 1 < len(lines):
                 nxt = lines[i + 1].strip()
-                if nxt.startswith("#"):
+                if nxt.startswith("#") and not DIRECTIVE_RE.match(nxt):
                     reason = nxt[1:].strip().strip("()")
             if not encoder_reason_ok(reason, base):
                 fail(u, "battery-encoder",
@@ -569,15 +657,23 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
     if (orig.get("blob_sha") or "") not in txt:
         fail(u, "battery", "battery lacks fetched blob sha %s" % orig.get("blob_sha"))
     base = os.path.basename(orig.get("path") or "")
-    cites = re.findall(re.escape(base) + r":\d+", txt) if base else []
+    cites = (re.findall(r"(?<![A-Za-z0-9_./-])" + re.escape(base) + r":\d+", txt)
+             if base else [])
     need = rt if rt > 0 else 1
     if len(cites) < need:
         fail(u, "battery", "battery cites wire shape %dx, need >= %d rows"
              % (len(cites), need))
+    if base:
+        check_cite_spans(u, base, txt, load_spans(root), "battery-cite",
+                         strict=True)
     if row.get("diagnostic"):
         fail(u, "battery", "FAITHFUL/PARTIAL row carries a refusal diagnostic")
-    if not (row.get("log") or "").strip():
-        fail(u, "battery", "empty log pointer")
+    lg = (row.get("log") or "").strip()
+    if lg and not os.path.exists(os.path.join(root, lg)):
+        fail(u, "record-log", "log pointer missing file: %r" % lg)
+    for field in ("disclosure", "notes"):
+        check_cite_spans(u, base, row.get(field) or "", load_spans(root),
+                         "battery-cite", strict=False)
     check_battery_encoder(u, txt, orig)
     check_dual_verdict_rows(u, row.get("class"), txt, row)
     wire = parse_wire(txt, u, orig)
@@ -629,12 +725,20 @@ def check_gap(root, row, u, udir):
     for f in os.listdir(udir):
         if f.endswith(".uplc") or f.endswith(".flat"):
             fail(u, "gap-artifact", "RECORDED-GAP unit ships artifact %s" % f)
-    for name, text in adabasic_texts(root, u, row).items():
+    texts = adabasic_texts(root, u, row)
+    for name, text in texts.items():
         for pat in FORBIDDEN:
             if pat in text:
                 i = text.index(pat)
                 fail(u, "gap-text", "%s contains %r (...%s...)"
                      % (name, pat, text[max(0, i - 60):i + 60].replace("\n", " / ")))
+    base = os.path.basename((row.get("original") or {}).get("path") or "")
+    if base:
+        check_cite_spans(u, base, "\n".join(texts.values()),
+                         load_spans(root), "gap-cite", strict=False)
+    lg = (row.get("log") or "").strip()
+    if lg and not os.path.exists(os.path.join(root, lg)):
+        fail(u, "record-log", "log pointer missing file: %r" % lg)
     if row.get("battery"):
         pass  # historical scratch pointer, grandfathered (see header)
 
@@ -785,11 +889,25 @@ def reverify(root, rows, batteries, probe_entries=()):
         # B6 self-verifying gate: re-run the battery with the release CLI
         # and pluc, then independently reconcile EVERY row (never trust the
         # summary alone): dflt==o1, artifact verdicts match the run,
-        # fed wire shapes match the WIRE declaration, and the live tally
-        # matches the ledger.
+        # fed wire shapes match the WIRE declaration, the tuple datum_obj
+        # matches the fed datum on spending rows, every ENCODER-declared
+        # Constr tag is fed by at least one row, and the live tally
+        # matches the ledger. The battery must print both compile lines
+        # (a battery that never compiles proves nothing).
         p = subprocess.run([sys.executable, bpath, "--terse"],
                            capture_output=True, text=True, timeout=900)
         out = p.stdout or ""
+        if ("compile dflt rc=0" not in out or "compile o1 rc=0" not in out):
+            fail(u, "reverify-battery",
+                 "battery output lacks compile evidence lines")
+        btxt = open(bpath, encoding="utf-8", errors="replace").read()
+        want_tags = {"DATUM": set(), "REDEEMER": set()}
+        for em in ENCODER_LINE_RE.finditer(btxt):
+            tagm = re.search(r"Constr\s+(\d+)", em.group(5))
+            if tagm:
+                want_tags[em.group(1).upper()].add("Constr:%s:"
+                                                  % tagm.group(1))
+        fed_tags = {"DATUM": set(), "REDEEMER": set()}
         m = RESULT_LINE_RE.search(out)
         if p.returncode != 0 or not m or m.group(2) != "PASS":
             tail = out[-400:] + (p.stderr or "")[-400:]
@@ -805,7 +923,12 @@ def reverify(root, rows, batteries, probe_entries=()):
             rm = ROW_LINE_RE.match(line)
             if not rm:
                 continue
-            _tag, name, ds, rs, orig, art, dflt, o1, rest = rm.groups()
+            _tag, name, ds, do, rs, orig, art, dflt, o1, rest = rm.groups()
+            if (ds not in ("none", "unknown") and do not in ("none", "unknown")
+                    and ds != do):
+                fail(u, "reverify-wire",
+                     "row %.60s feeds datum %s but declares datumobj %s"
+                     % (name, ds, do))
             if dflt != o1:
                 fail(u, "reverify-row",
                      "dflt/o1 split on row %.60s: %s vs %s" % (name, dflt, o1))
@@ -822,12 +945,22 @@ def reverify(root, rows, batteries, probe_entries=()):
                     fail(u, "reverify-wire",
                          "row %.60s redeemer shape %s not in declared %s"
                          % (name, rs, wire.get("REDEEMER")))
+            if ds.startswith("Constr:"):
+                fed_tags["DATUM"].add(ds[:ds.rfind(":") + 1])
+            if rs.startswith("Constr:"):
+                fed_tags["REDEEMER"].add(rs[:rs.rfind(":") + 1])
             if orig == "accept" and art == "accept":
                 lb += 1
             elif orig == "reject" and art == "reject":
                 lbd += 1
             else:
                 lbD += 1
+        for which in ("DATUM", "REDEEMER"):
+            for want in sorted(want_tags[which]):
+                if not any(f.startswith(want) for f in fed_tags[which]):
+                    fail(u, "reverify-wire",
+                         "ENCODER %s Constr tag %s fed by no row"
+                         % (which.lower(), want))
         if ((lb, lbd, lbD) != (int(m.group(4)), int(m.group(5)),
                                int(m.group(6)))):
             fail(u, "reverify-tally",
@@ -924,6 +1057,16 @@ def main(argv):
         want_n = render_notes_table(rows)
         if NOTES_BEGIN not in ntxt or want_n not in ntxt:
             fail("-", "generated", "RELEASE-NOTES.md corpus table not current; run --regen")
+        # r31 B6: accept-language belongs in the generated table only.
+        # Prose outside the generated block must not claim AdaBasic
+        # acceptance (a "10 FAITHFUL" sentence next to the table reads as
+        # release truth).
+        outside = ntxt.split(NOTES_BEGIN)[0] + ntxt.split(NOTES_END)[-1] \
+            if NOTES_BEGIN in ntxt and NOTES_END in ntxt else ntxt
+        if re.search(r"AdaBasic[^\n]*FAITHFUL", outside):
+            fail("-", "generated",
+                 "RELEASE-NOTES prose outside the generated block "
+                 "claims AdaBasic acceptance")
     if do_reverify:
         if only is not None:
             batteries = [b for b in batteries if b[0] in only]

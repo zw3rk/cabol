@@ -24,7 +24,7 @@
 #   row 12: real_sc.py:13
 #   row 13: real_sc.py:13-14
 #!/usr/bin/env python3
-"""Battery CU-236-pyscc-prototype-example (cancel pubkeyhash check). Oracle: pinned original examples/real_sc.py @ 252a1e09 (fetched 323 bytes).
+"""Battery CU-236-pyscc-prototype-example (cancel pubkeyhash check). Oracle: pinned original examples/real_sc.py @ 252a1e09 (fetched 323 bytes). The pinned pyscc toolchain cannot compile real_sc.py, so no executed-original verdicts exist; every orig label below is source-intent-derived from the annotations at real_sc.py:9-14 (review-r30 oracle marks each intent row "(intent?)").
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art)."""
 import os, subprocess, sys
 import os as _os

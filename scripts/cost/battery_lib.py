@@ -10,10 +10,14 @@ spend). `orig`/`art` are "accept"/"reject" verdicts: the ORIGINAL's own
 verdict (its execution or a source-derived oracle with a file:line cite in
 the trailing row comment) and the documented artifact verdict.
 
-`run_battery` compiles the unit (default and -O1, approved pluc only),
+`run_cases` compiles the unit (default and -O1, approved pluc only),
 runs every row, prints one machine-readable ROW line per row with the
-ACTUAL fed wire shapes computed from the objects (never author-typed
+ACTUAL fed wire shapes computed from the fed objects (never author-typed
 strings), and prints the BATTERY-RESULT summary the checker parses.
+The datum shape is read off the script-info datum of the CONTEXT
+ACTUALLY FED (spending rows: the embedded datum or none; non-spending
+rows: none); the tuple's datum_obj shape is printed separately as
+datumobj so the checker requires agreement on spending rows.
 The checker tallies rows independently and compares datum/redeemer shapes
 against the battery's `# WIRE-DATUM:` / `# WIRE-REDEEMER:` header
 declaration, so a battery that feeds the artifact's wire shape instead of
@@ -42,6 +46,33 @@ def wire_shape(v):
     if cls == "Map":
         return "map:%d" % len(v.pairs)
     return "unknown"
+
+
+def fed_datum_shape(data):
+    """Wire shape of the datum in the fed ScriptContext's script-info.
+
+    Spending (Constr 1 [ref, Maybe datum]): the embedded datum's shape,
+    or "none" for a datum-less spend. Any non-spending purpose carries no
+    datum in script-info, so "none". "unknown" on malformed input (the
+    checker fails it: no WIRE list admits "unknown")."""
+    try:
+        if data.__class__.__name__ != "Constr" or len(data.fields) != 3:
+            return "unknown"
+        si = data.fields[2]
+        if si.__class__.__name__ != "Constr":
+            return "unknown"
+        if si.tag != 1 or len(si.fields) != 2:
+            return "none"
+        maybe = si.fields[1]
+        if maybe.__class__.__name__ != "Constr":
+            return "unknown"
+        if maybe.tag == 0 and len(maybe.fields) == 1:
+            return wire_shape(maybe.fields[0])
+        if maybe.tag == 1 and len(maybe.fields) == 0:
+            return "none"
+        return "unknown"
+    except Exception:
+        return "unknown"
 
 
 def run(uplc, data, prefix=None):
@@ -100,7 +131,8 @@ def run_cases(tag, unit, cases, arts, prefix=None):
     agree = True
     fails = 0
     for name, data, datum, redeemer, orig, art in cases:
-        ds, rs = wire_shape(datum), wire_shape(redeemer)
+        ds, do, rs = (fed_datum_shape(data), wire_shape(datum),
+                      wire_shape(redeemer))
         got = {lvl: (run(arts[lvl], data, prefix) if arts[lvl]
                      else "NO-ARTIFACT") for lvl in ("dflt", "o1")}
         flag = ""
@@ -116,9 +148,9 @@ def run_cases(tag, unit, cases, arts, prefix=None):
             d += 1
         else:
             disclosed += 1
-        print("ROW %s\t%s\tdatum=%s redeemer=%s original_verdict=%s "
-              "artifact_verdict=%s dflt=%s o1=%s%s"
-              % (tag, name, ds, rs, orig, art, got["dflt"],
+        print("ROW %s\t%s\tdatum=%s datumobj=%s redeemer=%s "
+              "original_verdict=%s artifact_verdict=%s dflt=%s o1=%s%s"
+              % (tag, name, ds, do, rs, orig, art, got["dflt"],
                  got["o1"], flag),
               flush=True)
     ok = (fails == 0 and agree)

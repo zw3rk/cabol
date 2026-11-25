@@ -1,0 +1,615 @@
+{
+ "CU-001-cardano-foundation-template-anonymous-da": {
+  "file": "anonymous-data.ak",
+  "lines": 65
+ },
+ "CU-005-cardano-foundation-template-auction-aike": {
+  "file": "auction.ak",
+  "lines": 406
+ },
+ "CU-006-cardano-foundation-template-auction-scal": {
+  "file": "Auction.scala",
+  "lines": 863
+ },
+ "CU-007-cardano-foundation-template-bet-aiken": {
+  "file": "bet.ak",
+  "lines": 312
+ },
+ "CU-008-cardano-foundation-template-bet-scalus": {
+  "file": "BettingValidator.scala",
+  "lines": 306
+ },
+ "CU-010-cardano-foundation-template-constant-pro": {
+  "file": "AmmValidator.scala",
+  "lines": 212
+ },
+ "CU-011-cardano-foundation-template-crowdfund-ai": {
+  "file": "crowdfund.ak",
+  "lines": 128
+ },
+ "CU-012-cardano-foundation-template-crowdfund-sc": {
+  "file": "Crowdfunding.scala",
+  "lines": 817
+ },
+ "CU-013-cardano-foundation-template-decentralize": {
+  "file": "identity.ak",
+  "lines": 202
+ },
+ "CU-014-cardano-foundation-template-decentralize": {
+  "file": "DecentralizedIdentityValidator.scala",
+  "lines": 385
+ },
+ "CU-016-cardano-foundation-template-editable-nft": {
+  "file": "EditableNftValidator.scala",
+  "lines": 198
+ },
+ "CU-017-cardano-foundation-template-escrow-aiken": {
+  "file": "escrow.ak",
+  "lines": 169
+ },
+ "CU-018-cardano-foundation-template-escrow-scalu": {
+  "file": "EscrowValidator.scala",
+  "lines": 185
+ },
+ "CU-019-cardano-foundation-template-factory-aike": {
+  "file": "factory.ak",
+  "lines": 68
+ },
+ "CU-020-cardano-foundation-template-factory-scal": {
+  "file": "Factory.scala",
+  "lines": 205
+ },
+ "CU-021-cardano-foundation-template-htlc-aiken": {
+  "file": "htlc.ak",
+  "lines": 43
+ },
+ "CU-022-cardano-foundation-template-htlc-scalus": {
+  "file": "HtlcValidator.scala",
+  "lines": 78
+ },
+ "CU-023-cardano-foundation-template-lottery-aike": {
+  "file": "lottery.ak",
+  "lines": 150
+ },
+ "CU-024-cardano-foundation-template-lottery-scal": {
+  "file": "LotteryValidator.scala",
+  "lines": 306
+ },
+ "CU-025-cardano-foundation-template-payment-spli": {
+  "file": "payment-splitter.ak",
+  "lines": 355
+ },
+ "CU-026-cardano-foundation-template-payment-spli": {
+  "file": "PaymentSplitterValidator.scala",
+  "lines": 129
+ },
+ "CU-027-cardano-foundation-template-price-bet-ai": {
+  "file": "bet.ak",
+  "lines": 19
+ },
+ "CU-028-cardano-foundation-template-price-bet-sc": {
+  "file": "PricebetValidator.scala",
+  "lines": 165
+ },
+ "CU-029-cardano-foundation-template-simple-trans": {
+  "file": "simple-transfer.ak",
+  "lines": 14
+ },
+ "CU-030-cardano-foundation-template-simple-trans": {
+  "file": "SimpleTransferValidator.scala",
+  "lines": 100
+ },
+ "CU-031-cardano-foundation-template-simple-walle": {
+  "file": "funds.ak",
+  "lines": 82
+ },
+ "CU-032-cardano-foundation-template-simple-walle": {
+  "file": "SimpleWalletTransactions.scala",
+  "lines": 88
+ },
+ "CU-033-cardano-foundation-template-storage-aike": {
+  "file": "storage.ak",
+  "lines": 18
+ },
+ "CU-035-cardano-foundation-template-token-transf": {
+  "file": "token-transfer.ak",
+  "lines": 218
+ },
+ "CU-037-cardano-foundation-template-upgradable-p": {
+  "file": "proxy.ak",
+  "lines": 281
+ },
+ "CU-038-cardano-foundation-template-upgradable-p": {
+  "file": "UpgradeableProxyValidator.scala",
+  "lines": 105
+ },
+ "CU-039-cardano-foundation-template-vault-aiken": {
+  "file": "vault.ak",
+  "lines": 104
+ },
+ "CU-040-cardano-foundation-template-vault-scalus": {
+  "file": "VaultValidator.scala",
+  "lines": 257
+ },
+ "CU-041-cardano-foundation-template-vesting-aike": {
+  "file": "vesting.ak",
+  "lines": 139
+ },
+ "CU-042-cardano-foundation-template-vesting-scal": {
+  "file": "VestingValidator.scala",
+  "lines": 145
+ },
+ "CU-043-sundaeswap-v3-contracts": {
+  "file": "pool.ak",
+  "lines": 871
+ },
+ "CU-044-minswap-dex-v2": {
+  "file": "pool_validator.ak",
+  "lines": 391
+ },
+ "CU-045-minswap-stableswap": {
+  "file": "pool_validator.ak",
+  "lines": 1198
+ },
+ "CU-046-sundaeswap-yield-farming-v2-freezer": {
+  "file": "freezer.ak",
+  "lines": 69
+ },
+ "CU-047-jpg-store-contracts-v3": {
+  "file": "ask.ak",
+  "lines": 96
+ },
+ "CU-048-nebula": {
+  "file": "nebula.ak",
+  "lines": 57
+ },
+ "CU-050-projected-nft-whirlpool": {
+  "file": "hololocker.ak",
+  "lines": 435
+ },
+ "CU-051-encoins-core-aiken": {
+  "file": "encoins.ak",
+  "lines": 184
+ },
+ "CU-052-cip-113-programmable-tokens-core": {
+  "file": "issuance_mint.ak",
+  "lines": 350
+ },
+ "CU-053-cip-113-programmable-tokens-platform": {
+  "file": "blacklist_mint.ak",
+  "lines": 146
+ },
+ "CU-055-cardano-options": {
+  "file": "cardano-options.ak",
+  "lines": 655
+ },
+ "CU-056-cardano-swaps": {
+  "file": "two_way_swap.ak",
+  "lines": 303
+ },
+ "CU-057-fluidswaps": {
+  "file": "swap.ak",
+  "lines": 130
+ },
+ "CU-058-adasouls-cardano-evm-bridge": {
+  "file": "bridge.ak",
+  "lines": 30
+ },
+ "CU-059-charli3-pull-oracle-contracts": {
+  "file": "oracle.ak",
+  "lines": 541
+ },
+ "CU-060-pyth-crosschain-cardano-components": {
+  "file": "pyth_price.ak",
+  "lines": 214
+ },
+ "CU-061-aiken-upgradable-multisig": {
+  "file": "multisig.ak",
+  "lines": 41
+ },
+ "CU-062-payment-subscription": {
+  "file": "payment-multi-validator.ak",
+  "lines": 149
+ },
+ "CU-063-zklogin-aiken": {
+  "file": "zk_login.ak",
+  "lines": 126
+ },
+ "CU-064-cardano-ambassador-tool-validators": {
+  "file": "spend.ak",
+  "lines": 29
+ },
+ "CU-081-cardano-ctf-aiken-challenges": {
+  "file": "bank.ak",
+  "lines": 167
+ },
+ "CU-082-wingriders-parsing-comparison": {
+  "file": "pool.ak",
+  "lines": 238
+ },
+ "CU-083-withdraw-zero-stake-validator": {
+  "file": "stake-validator.ak",
+  "lines": 77
+ },
+ "CU-084-transaction-level-minting": {
+  "file": "tx-level-minter.ak",
+  "lines": 47
+ },
+ "CU-085-merkleized-validator": {
+  "file": "merkelized-validator.ak",
+  "lines": 121
+ },
+ "CU-086-parameter-validation": {
+  "file": "parameter-validation.ak",
+  "lines": 299
+ },
+ "CU-087-utxo-indexer": {
+  "file": "multi-utxo-indexer.ak",
+  "lines": 132
+ },
+ "CU-088-linked-list": {
+  "file": "linked-list.ak",
+  "lines": 2022
+ },
+ "CU-089-validity-range-handling": {
+  "file": "validity-range-normalization.ak",
+  "lines": 76
+ },
+ "CU-092-mesh-gift-card": {
+  "file": "oneshot.ak",
+  "lines": 164
+ },
+ "CU-094-mesh-marketplace": {
+  "file": "marketplace.ak",
+  "lines": 63
+ },
+ "CU-095-mesh-nft-minting-machine": {
+  "file": "plutus_nft.ak",
+  "lines": 160
+ },
+ "CU-097-mesh-swap": {
+  "file": "swap.ak",
+  "lines": 184
+ },
+ "CU-103-opshin-example-liquidity-pool": {
+  "file": "liquidity_pool.py",
+  "lines": 643
+ },
+ "CU-104-opshin-example-lp-minting-policy": {
+  "file": "lp_minting_policy.py",
+  "lines": 31
+ },
+ "CU-105-opshin-example-marketplace": {
+  "file": "marketplace.py",
+  "lines": 75
+ },
+ "CU-106-opshin-example-micropayments": {
+  "file": "micropayments.py",
+  "lines": 176
+ },
+ "CU-107-opshin-example-nft-marketplace-validator": {
+  "file": "nft_marketplace_validator.py",
+  "lines": 47
+ },
+ "CU-108-opshin-example-nft-minting-policy": {
+  "file": "nft_minting_policy.py",
+  "lines": 30
+ },
+ "CU-110-opshin-example-pool-validator": {
+  "file": "pool_validator.py",
+  "lines": 130
+ },
+ "CU-111-opshin-example-simple-script": {
+  "file": "simple_script.py",
+  "lines": 116
+ },
+ "CU-112-opshin-example-vesting": {
+  "file": "vesting.py",
+  "lines": 38
+ },
+ "CU-113-opshin-example-wrapped-token": {
+  "file": "wrapped_token.py",
+  "lines": 98
+ },
+ "CU-114-steak-protocol": {
+  "file": "stakechain_v1.py",
+  "lines": 730
+ },
+ "CU-115-teddyswap-uada": {
+  "file": "uada.py",
+  "lines": 215
+ },
+ "CU-117-vesting-permissioned-oracle": {
+  "file": "contract.py",
+  "lines": 95
+ },
+ "CU-118-smart-contracts-for-ai-inference-payments": {
+  "file": "contract.py",
+  "lines": 179
+ },
+ "CU-123-plinth-template-auction": {
+  "file": "AuctionValidator.hs",
+  "lines": 257
+ },
+ "CU-124-plinth-faucet-validator": {
+  "file": "FaucetValidator.hs",
+  "lines": 197
+ },
+ "CU-125-hydra-on-chain-scripts": {
+  "file": "deposit.ak",
+  "lines": 231
+ },
+ "CU-127-muesliswap-order-book-contracts": {
+  "file": "OrderValidator.hs",
+  "lines": 182
+ },
+ "CU-128-muesliswap-pool-contracts": {
+  "file": "OnChain.hs",
+  "lines": 698
+ },
+ "CU-130-spectrum-finance-cardano-dex": {
+  "file": "PPool.hs",
+  "lines": 281
+ },
+ "CU-131-littercoin": {
+  "file": "lcValidator.hl",
+  "lines": 175
+ },
+ "CU-132-cardano-options-catalyst-milestone": {
+  "file": "option.ak",
+  "lines": 429
+ },
+ "CU-133-plutus-cardano-samples": {
+  "file": "MathBounty.hs",
+  "lines": 205
+ },
+ "CU-134-plutus-scaffold": {
+  "file": "ExampleContracts.hs",
+  "lines": 103
+ },
+ "CU-135-plutus-apps-use-case-auction": {
+  "file": "Auction.hs",
+  "lines": 372
+ },
+ "CU-136-plutus-apps-use-case-crowdfunding": {
+  "file": "Crowdfunding.hs",
+  "lines": 279
+ },
+ "CU-137-plutus-apps-use-case-currency": {
+  "file": "Currency.hs",
+  "lines": 193
+ },
+ "CU-138-plutus-apps-use-case-escrow": {
+  "file": "Escrow.hs",
+  "lines": 381
+ },
+ "CU-139-plutus-apps-use-case-simple-escrow": {
+  "file": "SimpleEscrow.hs",
+  "lines": 187
+ },
+ "CU-141-plutus-apps-use-case-game": {
+  "file": "Alonzo.hs",
+  "lines": 202
+ },
+ "CU-142-plutus-apps-use-case-game-state-machine": {
+  "file": "GameStateMachine.hs",
+  "lines": 273
+ },
+ "CU-143-plutus-apps-use-case-governance": {
+  "file": "Governance.hs",
+  "lines": 262
+ },
+ "CU-144-plutus-apps-use-case-multisig": {
+  "file": "MultiSig.hs",
+  "lines": 100
+ },
+ "CU-145-plutus-apps-use-case-multisig-state-mach": {
+  "file": "MultiSigStateMachine.hs",
+  "lines": 283
+ },
+ "CU-146-plutus-apps-use-case-ping-pong": {
+  "file": "PingPong.hs",
+  "lines": 186
+ },
+ "CU-147-plutus-apps-use-case-prism": {
+  "file": "StateMachine.hs",
+  "lines": 119
+ },
+ "CU-148-plutus-apps-use-case-pubkey": {
+  "file": "PubKey.hs",
+  "lines": 132
+ },
+ "CU-149-plutus-apps-use-case-sealed-bid-auction": {
+  "file": "SealedBidAuction.hs",
+  "lines": 310
+ },
+ "CU-150-plutus-apps-use-case-stablecoin": {
+  "file": "Stablecoin.hs",
+  "lines": 444
+ },
+ "CU-152-plutus-apps-use-case-token-account": {
+  "file": "TokenAccount.hs",
+  "lines": 231
+ },
+ "CU-153-plutus-apps-use-case-uniswap": {
+  "file": "OnChain.hs",
+  "lines": 318
+ },
+ "CU-154-plutus-apps-use-case-vesting": {
+  "file": "Vesting.hs",
+  "lines": 234
+ },
+ "CU-157-anastasia-yield-farming": {
+  "file": "YieldFarming.hs",
+  "lines": 189
+ },
+ "CU-159-cardano-open-oracle-protocol": {
+  "file": "Plutus.hs",
+  "lines": 682
+ },
+ "CU-160-wsc-programmable-token-proof-of-concept": {
+  "file": "ProgrammableLogicBase.hs",
+  "lines": 1947
+ },
+ "CU-161-plinth-plutarch-comparison-smart-tokens-": {
+  "file": "ProgrammableLogicBase.hs",
+  "lines": 1161
+ },
+ "CU-162-plinth-plutarch-comparison-guardrail-pro": {
+  "file": "ConstitutionSorted.hs",
+  "lines": 276
+ },
+ "CU-163-plinth-plutarch-comparison-crowdfund-spe": {
+  "file": "Crowdfund.hs",
+  "lines": 372
+ },
+ "CU-164-plinth-plutarch-comparison-vesting-spend": {
+  "file": "Vesting.hs",
+  "lines": 251
+ },
+ "CU-165-plinth-plutarch-comparison-sundaeswap-nf": {
+  "file": "Settings.hs",
+  "lines": 422
+ },
+ "CU-166-plinth-plutarch-comparison-certifying-vo": {
+  "file": "Certifying.hs",
+  "lines": 90
+ },
+ "CU-167-plinth-plutarch-comparison-voting-hot-co": {
+  "file": "Voting.hs",
+  "lines": 95
+ },
+ "CU-169-marlowe-example-zero-coupon-bond": {
+  "file": "zero-coupon-bond.yaml",
+  "lines": 215
+ },
+ "CU-170-marlowe-example-escrow": {
+  "file": "escrow.yaml",
+  "lines": 232
+ },
+ "CU-171-marlowe-example-contract-for-difference": {
+  "file": "contract-for-differences.yaml",
+  "lines": 335
+ },
+ "CU-172-marlowe-example-atomic-swap": {
+  "file": "swap-of-ada-for-ada.yaml",
+  "lines": 186
+ },
+ "CU-174-marlowe-example-escrow-with-collateral": {
+  "file": "escrow-with-collateral.yaml",
+  "lines": 327
+ },
+ "CU-175-marlowe-example-guaranteed-coupon-bond": {
+  "file": "coupon-bond-guaranteed.yaml",
+  "lines": 343
+ },
+ "CU-176-marlowe-example-cfd-with-oracle": {
+  "file": "contract-for-differences-with-oracle.yaml",
+  "lines": 344
+ },
+ "CU-181-marlowe-example": {
+  "file": "StructuredProducts.hs",
+  "lines": 175
+ },
+ "CU-182-marlowe-example-financial-swap": {
+  "file": "swap-of-ada-for-ada.yaml",
+  "lines": 186
+ },
+ "CU-183-marlowe-example-zero-coupon-bond-variant": {
+  "file": "zero-coupon-bond-delayed-timeout.yaml",
+  "lines": 203
+ },
+ "CU-201-nft-mint": {
+  "file": "nft.hl",
+  "lines": 28
+ },
+ "CU-203-nft-multisig": {
+  "file": "index.tsx",
+  "lines": 352
+ },
+ "CU-204-vesting": {
+  "file": "vesting.hl",
+  "lines": 35
+ },
+ "CU-205-donation": {
+  "file": "donation.hl",
+  "lines": 77
+ },
+ "CU-207-gimbalabs-helios-faucet": {
+  "file": "faucet.hl",
+  "lines": 61
+ },
+ "CU-208-helios-time-lock": {
+  "file": "validator.hl",
+  "lines": 41
+ },
+ "CU-210-helios-escrow": {
+  "file": "EscrowContract.hl",
+  "lines": 135
+ },
+ "CU-211-pebble-linear-vesting": {
+  "file": "index.pebble",
+  "lines": 105
+ },
+ "CU-212-pebble-two-party-escrow": {
+  "file": "index.pebble",
+  "lines": 96
+ },
+ "CU-213-cardano-masterpiece": {
+  "file": "masterpiece.pebble",
+  "lines": 393
+ },
+ "CU-214-reward-governance-votes": {
+  "file": "index.pebble",
+  "lines": 26
+ },
+ "CU-225-hydrozoa": {
+  "file": "DisputeResolutionScript.scala",
+  "lines": 671
+ },
+ "CU-226-bifrost-bridge": {
+  "file": "peg-in.ak",
+  "lines": 1333
+ },
+ "CU-227-scalus-starter-hello-cardano": {
+  "file": "MintingPolicy.scala",
+  "lines": 124
+ },
+ "CU-228-scalus-merkle-tree": {
+  "file": "MerkleTree.scala",
+  "lines": 56
+ },
+ "CU-229-scalus-merkle-patricia-forestry": {
+  "file": "MerklePatriciaForestry.scala",
+  "lines": 308
+ },
+ "CU-230-scalus-bilinear-accumulators": {
+  "file": "G1Accumulator.scala",
+  "lines": 79
+ },
+ "CU-231-pluto-assembler-examples": {
+  "file": "validator.pluto",
+  "lines": 62
+ },
+ "CU-232-purus-example-contracts": {
+  "file": "Validator.purs",
+  "lines": 53
+ },
+ "CU-233-julc-java-examples": {
+  "file": "VestingValidator.java",
+  "lines": 17
+ },
+ "CU-234-hebi-example-contracts": {
+  "file": "marketplace.py",
+  "lines": 69
+ },
+ "CU-235-imperator-proof-of-concept-contracts": {
+  "file": "validator.pluto",
+  "lines": 1
+ },
+ "CU-236-pyscc-prototype-example": {
+  "file": "real_sc.py",
+  "lines": 14
+ },
+ "_provenance": "Derived lane 99 r31 from review-r29/corpus/orig/<unit>/<file> bytes; every file sha256 == the unit SOURCE.md 'Source sha256' (verified at generation; see T/l99-adabasic/r31/b6-spans.log). CountsBare lines (newline-terminated). Use: fail battery/record cites beyond file line counts."
+}
