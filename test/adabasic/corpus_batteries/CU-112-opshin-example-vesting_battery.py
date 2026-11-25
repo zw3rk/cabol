@@ -1,28 +1,50 @@
 # PROVENANCE (lane 99 r31 B3, mechanically checked):
 #   unit: CU-112-opshin-example-vesting
 #   original: OpShin/opshin @ 870817746fecf13ac7d0bdea99ff3f35702c38ae : examples/smart_contracts/vesting.py
-#   fetched blob sha: 2f3f9bab877b85c0d5ced9beefb668dc355c (origin: github; bytes fetched at the pinned commit)
+#   fetched blob sha: 2f3f9bab877b85c0c7f505ced9beefb668dc355c (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885 (== SOURCE.md / .abas header)
 # WIRE SHAPE (original-encoder shape; tag derived per opshin/type_inference.py:1877-1884
 # and pycardano/plutus.py:541-555, recomputed by review-r30 helper A):
 # ENCODER (original type definitions; datum tag fixed by the original encoder):
 #   datum: vesting.py:5-8 KIND Constr 1441327542 [beneficiary: bytes, deadline: int]
-#   redeemer: vesting.py:31 (validator takes ScriptContext only; redeemer unchecked)
-# WIRE-DATUM: original-encoded Constr 1441327542 [bytes, int]; tag-0/tag-1 rows exercise
-#   the original's tag-blind positional read (r29 type_impls.py:596-617), NOT the encoder.
-# WIRE-REDEEMER: int | Constr(tags=0;arity=0) @ vesting.py:31 (unchecked either way)
+#   redeemer: vesting.py:31-32 KIND any (validator takes ScriptContext only; redeemer unchecked)
+# WIRE-DATUM: Constr(tags=0|1|1441327542;arity=2)|Constr(tags=0;arity=3)|none @ vesting.py:5-8
+# WIRE-REDEEMER: int|Constr(tags=0;arity=0) @ vesting.py:31-32
+# TAG NOTE: tag-0/tag-1 rows exercise the original's tag-blind positional read
+#   (r29 type_impls.py:596-617), NOT the encoder; only tag 1441327542 is encoder-shaped.
 # INPUTS: every spending row carries the spent own input (TXID,0 at the script
 #   address, datum == script-info datum, inline or by-hash with datums map) plus a
 #   fee input, sorted (ledger-realistic per review-r30 helper-A harness). The original
 #   resolves its datum via own_spent_utxo + resolve_datum_unsafe (vesting.py:34-35,
 #   prelude.py:111-119,77-90); input-absent rows would be original-reject, so none remain.
-# ROW CITES (file order): vesting.py:36-37 (A01), vesting.py:37 (A02,A03,A06,A07),
-#   vesting.py:12 (A04), prelude.py:83-84 (A05,A28), vesting.py:31-38 redeemer unread (A06),
-#   prelude.py:111-115 (A08), vesting.py:37 (R01,R06), vesting.py:36 (R03,R04),
-#   vesting.py:12 (R05,R10), vesting.py:33 (R07,R08), prelude.py:88-89 (R09),
-#   tag-blind read (T01,T02,X01), vesting.py:37 (T03), vesting.py:36 (T04),
-#   vesting.py:33 (T05), positional read (X02), interval.py compare_lower_bound (X03),
-#   interval.py open-1000-contained (X04).
+#   row 1: vesting.py:5-8
+#   row 2: vesting.py:37
+#   row 3: vesting.py:37
+#   row 4: vesting.py:12
+#   row 5: prelude.py:83-84
+#   row 6: vesting.py:31-32
+#   row 7: vesting.py:37
+#   row 8: prelude.py:111-115
+#   row 9: vesting.py:37
+#   row 10: vesting.py:37
+#   row 11: vesting.py:36
+#   row 12: vesting.py:36
+#   row 13: vesting.py:12
+#   row 14: vesting.py:37
+#   row 15: vesting.py:33
+#   row 16: vesting.py:33
+#   row 17: prelude.py:88-89
+#   row 18: vesting.py:12
+#   row 19: vesting.py:31-37
+#   row 20: vesting.py:31-37
+#   row 21: vesting.py:37
+#   row 22: vesting.py:36
+#   row 23: vesting.py:33
+#   row 24: vesting.py:31-37
+#   row 25: vesting.py:31-37
+#   row 26: vesting.py:37
+#   row 27: vesting.py:37
+#   row 28: prelude.py:83-84
 #!/usr/bin/env python3
 """Value battery CU-112 vesting spending over VestingParams (beneficiary, deadline) (opshin vesting.py).
 
@@ -119,10 +141,10 @@ cases = [
     ("A02 tag1441327542 ben signs [1000,5000)", ctx(R0, D144, [BEN], iv(1000, 5000)), D144, R0, "accept", "reject"),  # vesting.py:37
     ("A03 tag1441327542 ben signs [1001,1100)", ctx(R0, D144, [BEN], iv(1001, 1100)), D144, R0, "accept", "reject"),  # vesting.py:37
     ("A04 tag1441327542 ben among 3 signers", ctx(R0, D144, [OTH, BEN, bytes([1]) * 28], iv(1500, 2000)), D144, R0, "accept", "reject"),  # vesting.py:12
-    ("A05 tag1441327542 datum by hash", ctx(R0, D144, [BEN], iv(2000, 3000), datums_map=C.Map(((C.b(H), D144),)), own=lambda d: own_by_hash(H)), D144, R0, "accept", "reject"),  # prelude.py:83-84
+    ("A05 tag1441327542 datum by hash", ctx(R0, D144, [BEN], iv(2000, 3000), datums_map=C.Map(((C.b(H), D144),)), own=lambda d: own_by_hash(H)), D144, R0, "accept", "reject"),  # vesting.py:34-35 prelude.py:83-84 datum via hash
     ("A06 tag1441327542 redeemer I 42", ctx(C.i(42), D144, [BEN], iv(2000)), D144, C.i(42), "accept", "reject"),  # vesting.py:31-38 redeemer unread
     ("A07 tag1441327542 realistic deadline", ctx(R0, vd(dl=1735689600000), [BEN], iv(1735689600000, 1735689700000)), vd(dl=1735689600000), R0, "accept", "reject"),  # vesting.py:37
-    ("A08 tag1441327542 multi-input + outputs", ctx(R0, D144, [BEN], iv(2000, 3000), extra_inputs=[other_in], outputs=outs3), D144, R0, "accept", "reject"),  # prelude.py:111-115
+    ("A08 tag1441327542 multi-input + outputs", ctx(R0, D144, [BEN], iv(2000, 3000), extra_inputs=[other_in], outputs=outs3), D144, R0, "accept", "reject"),  # vesting.py:34-35 prelude.py:111-115 own input present
     # ---- reject rows (both reject) ----
     ("R01 tag1441327542 lower 999", ctx(R0, D144, [BEN], iv(999, 5000)), D144, R0, "reject", "reject"),  # vesting.py:37
     ("R02 tag1441327542 lower NegInf", ctx(R0, D144, [BEN], iv(None, 5000)), D144, R0, "reject", "reject"),  # vesting.py:37
@@ -132,21 +154,21 @@ cases = [
     ("R06 tag1441327542 deadline 2001 lower 2000", ctx(R0, vd(dl=2001), [BEN], iv(2000, 9000)), vd(dl=2001), R0, "reject", "reject"),  # vesting.py:37
     ("R07 tag1441327542 minting purpose", ctx(R0, D144, [BEN], iv(2000), purpose="minting"), D144, R0, "reject", "reject"),  # vesting.py:33
     ("R08 tag1441327542 rewarding purpose", ctx(R0, D144, [BEN], iv(2000), purpose="rewarding"), D144, R0, "reject", "reject"),  # vesting.py:33
-    ("R09 datum-less spend", ctx(R0, None, [BEN], iv(2000)), None, R0, "reject", "reject"),  # prelude.py:88-89
+    ("R09 datum-less spend", ctx(R0, None, [BEN], iv(2000)), None, R0, "reject", "reject"),  # vesting.py:34-35 prelude.py:88-89 resolve fails
     ("R10 tag1441327542 29-byte beneficiary", ctx(R0, vd(ben=BEN + b"\x00"), [BEN], iv(2000)), vd(ben=BEN + b"\x00"), R0, "reject", "reject"),  # vesting.py:12
     # ---- tag-0 rows (original reads tag-blind; both agree) ----
-    ("T01 tag0 ben signs [1000,+inf)", ctx(R0, D0, [BEN], iv(1000)), D0, R0, "accept", "accept"),  # tag-blind read
-    ("T02 tag0 ben signs [5000,6000) I-redeemer", ctx(C.i(0), D0, [BEN], iv(5000, 6000)), D0, C.i(0), "accept", "accept"),  # tag-blind read
+    ("T01 tag0 ben signs [1000,+inf)", ctx(R0, D0, [BEN], iv(1000)), D0, R0, "accept", "accept"),  # vesting.py:31-37 tag-blind read
+    ("T02 tag0 ben signs [5000,6000) I-redeemer", ctx(C.i(0), D0, [BEN], iv(5000, 6000)), D0, C.i(0), "accept", "accept"),  # vesting.py:31-37 tag-blind read
     ("T03 tag0 lower 999", ctx(R0, D0, [BEN], iv(999)), D0, R0, "reject", "reject"),  # vesting.py:37
     ("T04 tag0 wrong signer", ctx(R0, D0, [OTH], iv(2000)), D0, R0, "reject", "reject"),  # vesting.py:36
     ("T05 tag0 voting purpose", ctx(R0, D0, [BEN], iv(2000), purpose="voting"), D0, R0, "reject", "reject"),  # vesting.py:33
     # ---- decided rows ----
-    ("X01 tag1 ben signs", ctx(R0, vd(tag=1), [BEN], iv(2000)), vd(tag=1), R0, "accept", "reject"),  # DECIDED datum-shape tag-blind
-    ("X02 tag0 extra field", ctx(R0, vd(tag=0, extra=(C.i(0),)), [BEN], iv(2000)), vd(tag=0, extra=(C.i(0),)), R0, "accept", "reject"),  # DECIDED datum-shape positional read
-    ("X03 tag0 open lower 999 (t+1)", ctx(R0, D0, [BEN], iv(999, 5000, lo_closed=False)), D0, R0, "reject", "accept"),  # DECIDED open-lower t+1 ACCEPT-OF-ORIG-REJECT
-    ("X04 tag0 open lower 1000", ctx(R0, D0, [BEN], iv(1000, 5000, lo_closed=False)), D0, R0, "accept", "accept"),  # interval.py open-1000-contained
+    ("X01 tag1 ben signs", ctx(R0, vd(tag=1), [BEN], iv(2000)), vd(tag=1), R0, "accept", "reject"),  # vesting.py:31-37 DECIDED datum-shape tag-blind
+    ("X02 tag0 extra field", ctx(R0, vd(tag=0, extra=(C.i(0),)), [BEN], iv(2000)), vd(tag=0, extra=(C.i(0),)), R0, "accept", "reject"),  # vesting.py:31-37 DECIDED datum-shape positional read
+    ("X03 tag0 open lower 999 (t+1)", ctx(R0, D0, [BEN], iv(999, 5000, lo_closed=False)), D0, R0, "reject", "accept"),  # vesting.py:37 DECIDED open-lower t+1 ACCEPT-OF-ORIG-REJECT
+    ("X04 tag0 open lower 1000", ctx(R0, D0, [BEN], iv(1000, 5000, lo_closed=False)), D0, R0, "accept", "accept"),  # vesting.py:37 interval.py open-1000-contained
     # ---- tag-0 datum by hash (original resolves via datums map; both accept) ----
-    ("A28 tag0 datum by hash", ctx(R0, D0, [BEN], iv(2000, 3000), datums_map=C.Map(((C.b(H), D0),)), own=lambda d: own_by_hash(H)), D0, R0, "accept", "accept"),  # prelude.py:83-84
+    ("A28 tag0 datum by hash", ctx(R0, D0, [BEN], iv(2000, 3000), datums_map=C.Map(((C.b(H), D0),)), own=lambda d: own_by_hash(H)), D0, R0, "accept", "accept"),  # vesting.py:34-35 prelude.py:83-84 datum via hash
 ]
 
 if __name__ == "__main__":

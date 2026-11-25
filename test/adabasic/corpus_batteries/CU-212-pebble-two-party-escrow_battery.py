@@ -6,8 +6,8 @@
 # WIRE SHAPE (original-encoder shape; recomputed by review-r30 helper A):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: index.pebble:37-38 KIND Constr 0 [deadline: Int] (state Escrow { deadline })
-#   redeemer: index.pebble:41,73,85,92 KIND spend endpoints accept = Constr 0 [] | refund = Constr 1 [] | settle = Constr 2 [] (recover = Constr 0 [] iff datum does not parse, :92-95)
-# WIRE-DATUM: Constr(tags=0;arity=1)|int|none @ index.pebble:37-38,92-95
+#   redeemer: index.pebble:41-92 KIND spend endpoints accept = Constr 0 [] | refund = Constr 1 [] | settle = Constr 2 [] (recover = Constr 0 [] iff datum does not parse, :92-95)
+# WIRE-DATUM: Constr(tags=0;arity=1)|int|none @ index.pebble:37-38
 # WIRE-REDEEMER: Constr(tags=0|1|2|3;arity=0) @ index.pebble:41-95
 #   row 1: index.pebble:76-81
 #   row 2: index.pebble:76-81
@@ -32,7 +32,7 @@
 #   row 21: spend endpoint (certifying)
 #   row 22: index.pebble:76
 #   row 23: index.pebble:61-69
-#   row 24: index.pebble:92-95
+#   row 24: index.pebble:36-38
 #   row 25: index.pebble:92-95
 #   row 26: index.pebble:80-81
 #!/usr/bin/env python3
@@ -140,9 +140,9 @@ cases = [
     ("accept wrong tag index ORIG datum", ctx([K_B], ACC, ORIG, iv(DL - 100000, True, DL, False)), ORIG, ACC, "reject", "reject"),  # index.pebble:69 tag check + fail-closed arm
     ("accept buyer-signed only ORIG datum", ctx([K_A], ACC, ORIG, iv(DL - 100000, True, DL, False)), ORIG, ACC, "reject", "reject"),  # index.pebble:45 seller signs + fail-closed arm
     ("redeemer Constr 3 buyer+seller ORIG datum", ctx([K_A, K_B], R3, ORIG, iv(0, True, 1000000, False)), ORIG, R3, "reject", "reject"),  # index.pebble:41-95 no 4th state endpoint
-    ("refund minting purpose ORIG datum", ctx([K_A], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False), purpose=MINT), ORIG, RFD, "reject", "reject"),  # spend endpoint only
-    ("refund rewarding purpose ORIG datum", ctx([K_A], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False), purpose=C.rewarding_script_info()), ORIG, RFD, "reject", "reject"),  # spend endpoint only
-    ("refund certifying purpose ORIG datum", ctx([K_A], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False), purpose=CERT), ORIG, RFD, "reject", "reject"),  # spend endpoint only
+    ("refund minting purpose ORIG datum", ctx([K_A], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False), purpose=MINT), ORIG, RFD, "reject", "reject"),  # index.pebble:41-70 spend endpoint only
+    ("refund rewarding purpose ORIG datum", ctx([K_A], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False), purpose=C.rewarding_script_info()), ORIG, RFD, "reject", "reject"),  # index.pebble:41-70 spend endpoint only
+    ("refund certifying purpose ORIG datum", ctx([K_A], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False), purpose=CERT), ORIG, RFD, "reject", "reject"),  # index.pebble:41-70 spend endpoint only
     ("refund other-party signs ORIG datum", ctx([OTH], RFD, ORIG, iv(DL + 10, True, DL + 1000010, False)), ORIG, RFD, "reject", "reject"),  # index.pebble:76 buyer must sign
     ("accept missing payout ORIG datum", ctx([K_B], ACC, ORIG, iv(DL - 100000, True, DL, False)), ORIG, ACC, "reject", "reject"),  # index.pebble:61-69 payout legs fail closed
     ("recover datum I 7 tag-0", ctx([], ACC, I7, iv(0, True, 1000000, False)), I7, ACC, "accept", "reject"),  # index.pebble:92-95 datum-arity strictness

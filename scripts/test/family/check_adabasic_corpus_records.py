@@ -648,7 +648,7 @@ def render_status_block(rows):
     short = lambda u: u.split("-", 2)[1]
     lines = []
     lines.append(STATUS_BEGIN)
-    lines.append("## Lane 99 r28 — AdaBasic mechanically checked corpus records")
+    lines.append("## Lane 99 r31 — AdaBasic mechanically checked corpus records")
     lines.append("")
     lines.append("Value-battery classification of all %d AdaBasic corpus units," % len(rows))
     lines.append("checked by `scripts/test/family/check_adabasic_corpus_records.py`")
@@ -679,17 +679,17 @@ def render_notes_table(rows):
     lines.append("")
     lines.append("Tallies: %d FAITHFUL / %d PARTIAL / %d RECORDED-GAP"
                  % (n.get("FAITHFUL", 0), n.get("PARTIAL", 0), n.get("RECORDED-GAP", 0)))
-    lines.append("(184c98139-pinned AdaBasic records, lane 99 r28).")
+    lines.append("(AdaBasic records, lane 99 r31.)")
     lines.append("")
-    lines.append("| Unit | Original | Class | Rows | Accepts | Rejects | dflt/-O1 agree |")
-    lines.append("|------|----------|-------|------|---------|---------|-----------------|")
+    lines.append("| Unit | Original | Class | Rows | Accepts matched | Rejects matched | Disclosed diffs | dflt/-O1 agree |")
+    lines.append("|------|----------|-------|------|---------------|---------------|---------------|-----------------|")
     for r in sorted(rows, key=lambda r: r.get("unit")):
         o = r.get("original") or {}
-        lines.append("| %s | %s@%s | %s | %d | %s | %s | %s |"
+        lines.append("| %s | %s@%s | %s | %d | %s | %s | %d | %s |"
                      % (r.get("unit"), o.get("repo"), (o.get("commit") or "")[:12],
                         r.get("class"), r.get("rows_tested"),
                         r.get("accepts_matched"), r.get("rejects_matched"),
-                        r.get("dflt_o1_agree")))
+                        r.get("disclosed", 0), r.get("dflt_o1_agree")))
     lines.append(NOTES_END)
     return "\n".join(lines) + "\n"
 

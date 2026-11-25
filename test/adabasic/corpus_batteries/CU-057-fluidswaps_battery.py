@@ -6,23 +6,22 @@
 # WIRE SHAPE (original-encoder shape; one cite per battery row, file order,
 # verified against swap.ak @cf50edf8; lane 99 r29 ADDENDUM 16):
 # ENCODER (original type definitions; never self-declared):
-#   datum: Option<Data>, ignored by the validator (swap.ak:20), so any
-#     Option<Data> shape is encoder-valid; rows feed none | I 0 | Constr 0 [bytes].
-#     Constr 5 [] is a beyond-encoder wrong-shape probe the original still accepts.
-#   redeemer: Claim Constr 0 [preimage, signature] / Cancel Constr 1 [] per
-#     SwapRedeemer (lib/redeemer.ak:16-19, outside fetched bytes; imported swap.ak:10).
-#     Constr 1 [I 0], Constr 2 [] are beyond-encoder decoder rejects.
-# WIRE-DATUM (fed shapes; encoder accepts any Option<Data>): none|int|Constr(tags=0|5;arity=0|1) @ swap.ak:20
-# WIRE-REDEEMER (fed shapes; encoder is Claim 0[2] / Cancel 1[0]): Constr(tags=0;arity=2)|Constr(tags=1;arity=0|1)|Constr(tags=2;arity=0) @ swap.ak:10
+#   datum: none (source ignores _datum: Option<Data>, swap.ak:20)
+#   redeemer: unknown (SwapRedeemer Claim 0[2]/Cancel 1[0], imported swap.ak:10; def lib/redeemer.ak:16-19 outside fetched bytes)
+# WIRE-DATUM: none|int|Constr(tags=0|5;arity=0|1) @ swap.ak:20
+# WIRE-REDEEMER: Constr(tags=0;arity=2)|Constr(tags=1;arity=0|1)|Constr(tags=2;arity=0) @ swap.ak:10
+# WIRE NOTE: the datum encoder (swap.ak:20) accepts any Option<Data>, so every
+#   fed datum shape is encoder-valid; Constr 5 [] is a beyond-encoder wrong-shape
+#   probe the original still accepts. The redeemer encoder is Claim 0[2]/Cancel 1[0].
 #   row 1: swap.ak:45-48
 #   row 2: swap.ak:47
 #   row 3: swap.ak:59-60
 #   row 4: swap.ak:45-48
 #   row 5: swap.ak:20
-#   row 6: swap.ak:29,30-41
-#   row 7: swap.ak:29,30-41
-#   row 8: swap.ak:26-43,103-112
-#   row 9: swap.ak:26-43,103-112
+#   row 6: swap.ak:29-41
+#   row 7: swap.ak:29-41
+#   row 8: swap.ak:26-43
+#   row 9: swap.ak:26-43
 #   row 10: swap.ak:20
 #   row 11: swap.ak:20
 #   row 12: swap.ak:59-61
@@ -34,8 +33,8 @@
 #   row 18: swap.ak:30-41
 #   row 19: swap.ak:52-54
 #   row 20: swap.ak:52-54
-#   row 21: Aiken expect fields_empty (gen_uplc.rs)
-#   row 22: redeemer.ak:16-19
+#   row 21: swap.ak:25
+#   row 22: swap.ak:25
 #   row 23: swap.ak:59-61
 #!/usr/bin/env python3
 """Battery CU-057 fluidswaps (PARTIAL r30; typed-PARAMETER rewrite).
@@ -154,8 +153,8 @@ cases = [
     ("claim bad signature datum=Some(bytes)", ctx([], CLB, MARK, iv(5, True, 1000005, False)), MARK, CLB, "reject", "reject"),  # swap.ak:30-41 ECDSA fails
     ("cancel minting purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False), purpose=MINT), MARK, CANCEL, "reject", "reject"),  # swap.ak:52-54 else fail
     ("cancel rewarding purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False), purpose=C.rewarding_script_info()), MARK, CANCEL, "reject", "reject"),  # swap.ak:52-54 else fail
-    ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C1I, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C1I, "reject", "reject"),  # Aiken expect fields_empty (gen_uplc.rs); oracle R09
-    ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C2, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C2, "reject", "reject"),  # redeemer.ak:16-19 two variants only; oracle R11
+    ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C1I, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C1I, "reject", "reject"),  # swap.ak:25 redeemer dispatch rejects Constr 1 [I 0]; Aiken expect fields_empty (gen_uplc.rs); oracle R09
+    ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C2, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C2, "reject", "reject"),  # swap.ak:25 dispatch has Claim/Cancel only (redeemer.ak:16-19); oracle R11
     ("cancel open lower (D,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARK, C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D), False), C.bound(C.finite(D + 1000000), False)))), MARK, CANCEL, "reject", "accept"),  # swap.ak:59-61 raw D>D false; decided LD-A3 corner
 ]
 
