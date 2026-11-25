@@ -5899,31 +5899,20 @@ let constant_depth = function
    var/builtin/error leaf under 1023 lambdas loads, under 1024 it
    fails "Term nesting too deep"). Constants keep their full
    type-tree count above.
-   Lane 91 r14 (controller ruling 2026-11-21, option A): an Apply
-   spine counts ONE level, exactly as the pinned evaluator counts
-   the printed artifact — pluc counts each flat [...] application
-   bracket once, however wide (a 1022-wide flat bracket loads;
-   nested binary brackets refuse at 1023), and the text printer
-   (uplc_pp [collect_args]) spells a left-nested Apply spine as one
-   bracket. The walk below mirrors the printer's spine walk,
-   including its TLocated transparency, so the metric measures what
-   pluc parses: 1 plus the head and every spine argument. *)
+   Lane 94 r31: the r14 spine-collapse assumption is refuted at the
+   encode stage. A 1022-wide flat application bracket loads and a
+   1023-wide one fails "Term nesting too deep in flat encode": each
+   application argument adds one nesting level, i.e. the encoder
+   counts every Apply node with no spine collapsing (the printed
+   one-bracket spelling does not survive into the encoded AST).
+   The metric therefore counts every Apply node, matching the
+   encoder exactly; the 1022/1023 boundary is the calibration. *)
 let rec term_nesting_depth = function
   | TLocated (_, t) -> term_nesting_depth t
   | Var _ | Error | Builtin _ -> 0
   | Constant constant -> constant_depth constant
   | Delay t | Force t | Lambda (_, t) -> 1 + term_nesting_depth t
-  | Apply _ as app ->
-      let rec spine acc = function
-        | TLocated (_, t) -> spine acc t
-        | Apply (f, x) -> spine (x :: acc) f
-        | head -> (head, acc)
-      in
-      let head, args = spine [] app in
-      1
-      + List.fold_left
-          (fun m t -> max m (term_nesting_depth t))
-          (term_nesting_depth head) args
+  | Apply (f, x) -> 1 + max (term_nesting_depth f) (term_nesting_depth x)
   | Case (scrutinee, branches) ->
       1
       + List.fold_left
