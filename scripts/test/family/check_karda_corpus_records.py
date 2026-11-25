@@ -26,15 +26,23 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      that exists in the sha-verified originals cache
      (fetch_karda_originals.py) at the cited lines — line counts come
      from the cache, never from self-declared `source_lines` — and
-     every encoder cite names lines containing an encoder/constructor
-     definition; every spending row whose context carries a datum states
+     every encoder cite names lines containing the encoder's
+     name/constructor (CamelCase names from the cite head and def:
+     quote; generic data-model words count only for library-file
+     cites); every spending row whose context carries a datum states
      `datum_shape` (tag + top-level field kinds; bare datums state the
      kind as tag), verified against the spending ScriptInfo's Just datum
      extracted from the row arg; the unit `wire` (the original's datum
-     type: cite plus tag/field shapes) is verified against the cached
-     original, and a datum-carrying row matches the wire or carries a
-     reviewed PARTIAL-only `non_wire` deviation. Without the cache the
-     D2 rule refuses to run. A battery whose rows were
+     type: cite plus tag/field shapes) is derived from the cited
+     original lines read in the sha-verified cache (per-language datum
+     type parsing; unresolvable types fail closed) and battery
+     wire.shapes must equal the derived set exactly; every unit whose
+     rows carry datums declares the wire; a datum-carrying row matches
+     the derived wire or carries a `non_wire` reason from the fixed
+     list (tag-variant, extra-field, fewer-field, field-kind,
+     bare-instead-of-constr, constr-instead-of-bare, bare-kind,
+     unwired-probe), each verified against the derived set. Without the
+     cache the D2 rule refuses to run. A battery whose rows were
      not generated from the original's encoding fails; tally lines
      parse and add up from ORIGINAL verdicts; every row is
      default==o1==artifact; claim line matches the class; RESULT is
@@ -45,10 +53,14 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      refusal_re matches); prefail triples where present carry provenance
      and wire-shape cites; every karda-owned record text (.karda leading
      comment, LIMITATIONS.md ## karda... sections, VERIFICATION.md
-     ## karda... sections, ledger disclosure) contains none of
-     "the artifact accepts" (except the exact fail-closed sentence "the
-     artifact accepts nothing and rejects nothing") / "fails OPEN" /
-     "accepts exactly".
+     ## karda... sections, ledger disclosure) contains no bare universal
+     acceptance claim by the artifact or its translation (normalised
+     wording: no determiner needed, adverbs skipped, verbs
+     accepts/accept/will-accept/fails-open/accepts-exactly with an
+     every/all/any object), while qualified comparative claims stay
+     benign; the exact fail-closed registration "the artifact accepts
+     nothing and rejects nothing" stays benign unless voided by "but".
+     Bare "fails OPEN" / "accepts exactly" anywhere still fail.
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the
      ledger (measure: "fidelity on source-shaped data"); --check verifies
      the committed blocks are byte-identical to generated output, --regen
@@ -67,7 +79,8 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      bullets describe superseded batteries and stay history.
 
 Usage:
-  check_karda_corpus_records.py [--root R] [--check | --regen] [--reverify]
+  check_karda_corpus_records.py [--root R] [--check | --regen]
+    [--reverify] [--units SUB1,SUB2,...]
 --reverify also recompiles every unit (default and -O1: gaps must refuse
 with a located diagnostic and ship nothing; FAITHFUL/PARTIAL must compile)
 and re-runs every FAITHFUL/PARTIAL battery spec against the built karda
@@ -105,25 +118,44 @@ NOTES_REL = "RELEASE-NOTES.md"
 EXE_REL = "_build/install/default/bin/karda"
 PLUC = ("/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc")
 MEASURE = "fidelity on source-shaped data"
-FORBIDDEN = ("the artifact accepts", "fails OPEN", "accepts exactly")
-# Lane 90 r38 (review r37 B3d): rule E matches case-insensitively and
-# for every determiner (the/this/that artifact accepts ...), so "The
-# artifact accepts every bid" and "this artifact accepts every bid" fail
-# like the lowercase "the" form. The fail-closed registration "the
-# artifact accepts nothing and rejects nothing" stays benign, but only
-# when it does not continue "... but <accept claim>" (negative
-# lookahead), and "<det> artifact accepts nothing" is benign wherever it
-# stands (a gap record registering no acceptance).
-ACCEPT_CLAIM_RE = re.compile(r"(the|this|that)\s+artifact\s+accepts\b",
-                             re.IGNORECASE)
+# Lane 90 r39 (review r38 B3): rule E normalises wording before matching:
+# the text is lowercased with punctuation blanked and whitespace collapsed,
+# the subject needs no determiner, up to three words may stand between the
+# subject and the verb, and the verbs are the accepting-artifact verbs
+# (accept forms incl. will-accept, fails-open, accepts-exactly). The subject
+# is the artifact or its translation. A bare universal object ("every bid",
+# "all spends", "any datum") is required, so qualified comparative claims
+# ("accepts strictly fewer spends than the source", "accepts a subset",
+# "never accepts a spend the source rejects") stay benign while the
+# reviewer's paraphrases ("the compiled artifact accepts every bid", "the
+# artifact also accepts every bid", "Artifact accepts every bid", "the
+# artifact will accept every bid", "the translation fails open on every
+# bid", "the artifact accepts nothing but every bid") all fail. The
+# fail-closed registration stays benign only when its "nothing/no X"
+# object is NOT continued with "but"; a voided registration fails.
+ARTIFACT_SUBJECT_RE = r"(?:artifact|translation)"
+ARTIFACT_VERB_RE = (r"(?:accepts?|will\s+(?:\w+\s+)?accept|"
+                    r"fails?\s+open|accepts?\s+exactly)")
+ARTIFACT_UNIVERSAL_RE = r"(?:every|all|any)\s+\w+"
+ACCEPT_CLAIM_RE = re.compile(
+    r"\b%s\b(?:\s+\w+){0,3}?\s+%s\b(?:\s+\w+){0,4}?\s+%s\b"
+    % (ARTIFACT_SUBJECT_RE, ARTIFACT_VERB_RE, ARTIFACT_UNIVERSAL_RE))
 BENIGN_FAIL_CLOSED_RE = re.compile(
-    r"the artifact accepts nothing and rejects nothing(?!\s+but\b)",
-    re.IGNORECASE)
+    r"\b%s\b(?:\s+\w+){0,3}?\s+(?:accepts?|rejects?)\s+"
+    r"nothing\s+and\s+(?:rejects?|accepts?)\s+nothing(?!\s+but\b)"
+    % ARTIFACT_SUBJECT_RE)
 VOIDED_FAIL_CLOSED_RE = re.compile(
     r"(the|this|that)\s+artifact\s+accepts\s+nothing\s+and\s+rejects\s+nothing\s+but\b",
     re.IGNORECASE)
 BENIGN_ACCEPTS_NOTHING_RE = re.compile(
-    r"(the|this|that)\s+artifact\s+accepts\s+nothing\b", re.IGNORECASE)
+    r"\b%s\b(?:\s+\w+){0,3}?\s+(?:accepts?|rejects?)\s+"
+    r"(?:nothing|no\s+\w+|zero\s+\w*)(?!\s+but\b)" % ARTIFACT_SUBJECT_RE)
+
+
+def norm_ruleE(text):
+    """Lowercase, blank punctuation, collapse whitespace."""
+    return re.sub(r"\s+", " ",
+                  re.sub(r"[^a-z0-9\s]", " ", (text or "").lower())).strip()
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -440,6 +472,520 @@ def def_quote_ok(encoder):
     return any(w in tail for w in CONSTRUCTOR_WORDS)
 
 
+# Lane 90 r39 (review r38 B3): the datum-shape rule is grounded in the
+# ORIGINAL, not in battery-declared metadata. The unit wire's cited lines
+# are read from the sha-verified originals cache and parsed here into the
+# expected datum shapes; battery wire.shapes must equal the derived set
+# exactly, and every datum-carrying row matches it or carries a reviewed
+# non_wire reason from NON_WIRE_REASONS. A forger who rewrites a row's
+# datum, shape, wire entry and log hash consistently (the reviewer's
+# r38_forge_* cases) still fails: the derived set is fixed by the
+# original's type definition and cannot be moved by batteries.
+#
+# Field-type to Data-kind maps below are fixed checker knowledge
+# (reviewable code, identical for every unit): a forger cannot change them
+# through a battery. An unlisted type fails closed ("unresolvable").
+AK_TYPE_KIND = {
+    "Int": "I", "ByteArray": "B", "Data": "Any",
+    "List": "List", "Dict": "Map", "Map": "Map", "Pairs": "Map",
+    # aiken stdlib (cardano/*, aiken/collection/*) aliases used by datum
+    # fields: hashes and key-hashes are bytes, times are ints,
+    # credentials/addresses/output references are Constr nodes.
+    "PubKeyHash": "B", "PaymentPubKeyHash": "B",
+    "VerificationKeyHash": "B", "CurrencySymbol": "B", "TokenName": "B",
+    "PolicyId": "B", "AssetName": "B", "POSIXTime": "I", "PosixTime": "I",
+    "Credential": "Constr", "Address": "Constr",
+    "OutputReference": "Constr", "Transaction": "Constr",
+    "Value": "Constr",
+}
+HS_TYPE_KIND = {
+    "Integer": "I", "Int": "I", "PubKeyHash": "B",
+    "PaymentPubKeyHash": "B", "CurrencySymbol": "B", "TokenName": "B",
+    "BuiltinByteString": "B", "POSIXTime": "I", "PosixTime": "I",
+    "BuiltinData": "Any", "Data": "Any",
+}
+SCALA_TYPE_KIND = {
+    "ByteString": "B", "PubKeyHash": "B", "PosixTime": "I", "BigInt": "I",
+}
+PY_TYPE_KIND = {
+    "bytes": "B", "int": "I", "POSIXTime": "I", "str": "B",
+}
+PEBBLE_TYPE_KIND = {"int": "I", "string": "B", "bytes": "B"}
+
+
+def _strip_comments(text, ext):
+    if ext == ".ak":
+        return re.sub(r"//.*", "", text)
+    if ext in (".hs", ".purs"):
+        return re.sub(r"--.*", "", text)
+    if ext == ".py":
+        return re.sub(r"#.*", "", text)
+    if ext in (".pluto", ".imp", ".pebble"):
+        return re.sub(r"--.*", "", text)
+    if ext in (".scala", ".java"):
+        return re.sub(r"//.*", "", text)
+    return text
+
+
+def _split_top(text, sep):
+    """Split on sep at paren/brace/bracket/angle depth zero."""
+    parts, depth, cur = [], 0, ""
+    pairs = {"(": ")", "[": "]", "{": "}", "<": ">"}
+    stack = []
+    for ch in text:
+        if ch in pairs:
+            stack.append(pairs[ch])
+        elif stack and ch == stack[-1]:
+            stack.pop()
+        if ch == sep and not stack:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def _ak_field_kind(ty):
+    ty = ty.strip()
+    m = re.match(r"^(List|Option|Dict|Map|Pairs)\s*<\s*(.*)\s*>$", ty)
+    if m and m.group(1) in ("List",):
+        return "List"
+    if m and m.group(1) in ("Dict", "Map", "Pairs"):
+        return "Map"
+    if m and m.group(1) == "Option":
+        return "Constr"
+    if ty in AK_TYPE_KIND:
+        return AK_TYPE_KIND[ty]
+    if re.match(r"^[A-Z][\w.]*$", ty):
+        # Custom (possibly qualified) type: a Constr node on the wire.
+        return "Constr"
+    return None
+
+
+def _hs_field_kind(ty):
+    ty = re.sub(r"^!+", "", ty.strip())
+    if re.match(r"^\[.*\]$", ty) or ty.startswith("List "):
+        return "List"
+    if re.match(r"^Maybe\s+", ty):
+        return "Constr"
+    base = ty.split(".")[-1].split()[-1]
+    if base in HS_TYPE_KIND:
+        return HS_TYPE_KIND[base]
+    if re.match(r"^[A-Z]\w*$", base):
+        return "Constr"
+    return None
+
+
+def _generic_field_kind(ty, prim, tyargs=("List", "Maybe", "Option")):
+    ty = ty.strip()
+    if re.match(r"^(List|list)\s*[\[<]", ty) or ty.startswith("["):
+        return "List"
+    if re.match(r"^(Maybe|Option)\s*[\[<\(]", ty):
+        return "Constr"
+    base = re.split(r"[\s\[<\(\.]", ty)[0]
+    if base in prim:
+        return prim[base]
+    if re.match(r"^[A-Z]\w*$", base):
+        return "Constr"
+    return None
+
+
+def _brace_match(text, i):
+    """Index just past the brace matching text[i] == '{'."""
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return None
+
+
+def derive_datum_shapes(cited, ext):
+    """Derive the unit wire shapes from the wire-cited ORIGINAL lines.
+
+    Returns (True, [{tag, fields}]) or (False, reason). `tag` is an int
+    Constr tag or a bare-kind string ('B'); a field kind may be "Any"
+    where the original leaves the field type untyped (e.g. JULC
+    PlutusData fields: tag and arity are enforced, kinds are not)."""
+    text = _strip_comments(cited, ext)
+    # 1. Plutus ValidatorTypes binding: DatumType () is the unit datum.
+    if re.search(r"type\s+instance\s+DatumType\s+\w+\s*=\s*\(\s*\)", text):
+        return (True, [{"tag": 0, "fields": []}])
+    # 2/3. Aiken: a `pub type` declaration, else an ignored Option<Data>.
+    if ext == ".ak":
+        if len(re.findall(r"pub\s+type\s+\w+\s*\{", text)) > 1:
+            return (False, "several aiken decls in cited lines; "
+                    "narrow the wire cite to the datum type")
+        m = re.search(r"pub\s+type\s+(\w+)\s*\{", text)
+        if m:
+            # A wire cite may cover a sub-range of the declaration; parse
+            # the fields present (a truncated cite that drops a field
+            # fails loudly at the wire-equality check, never silently).
+            end = _brace_match(text, m.end() - 1)
+            body = text[m.end():end - 1] if end is not None \
+                else text[m.end():]
+            if ":" in body:
+                fields = []
+                for f in _split_top(body, ","):
+                    fm = re.match(r"^(\w+)\s*:\s*(.+)$", f, re.S)
+                    if not fm:
+                        return (False, "bad aiken field %r" % f)
+                    k = _ak_field_kind(fm.group(2))
+                    if k is None:
+                        return (False, "unresolvable aiken type %r"
+                                % fm.group(2).strip())
+                    fields.append(k)
+                return (True, [{"tag": 0, "fields": fields}])
+            variants = []
+            for v in re.finditer(r"([A-Z]\w*)\s*(\(([^()]*)\))?", body):
+                payload = v.group(3) or ""
+                kinds = []
+                for p in _split_top(payload, ","):
+                    k = _ak_field_kind(p)
+                    if k is None:
+                        return (False, "unresolvable aiken payload %r" % p)
+                    kinds.append(k)
+                variants.append((v.group(1), kinds))
+            if not variants:
+                return (False, "empty aiken enum")
+            seen = set()
+            out = []
+            for name, kinds in variants:
+                if name in seen:
+                    continue
+                seen.add(name)
+                out.append({"tag": len(out), "fields": kinds})
+            return (True, out)
+        if re.search(r"_\w*\s*:\s*Option<Data>", text):
+            # The validator takes an explicitly ignored datum.
+            return (True, [])
+        return (False, "no aiken type or ignored datum in cited lines")
+    # 4. Haskell: a `data` declaration plus its IsData directive.
+    if ext == ".hs":
+        m = re.search(r"\bdata\s+(\w+)\s*=\s*", text)
+        if m is None:
+            return (False, "no haskell data decl in cited lines")
+        # Constructors end at the first non-indented line (a following
+        # IsData directive or next declaration sits at column zero).
+        decl, rest = [text[m.end():].splitlines()[0]], ""
+        for ln in text[m.end():].splitlines()[1:]:
+            if ln.strip() != "" and ln[:1] not in (" ", "\t"):
+                break
+            decl.append(ln)
+        rest = "\n".join(decl)
+        parts = _split_top(rest, "|")
+        indexed = {}
+        for im in re.finditer(
+                r"makeIsDataIndexed\s+''(\w+)\s*\[([^\]]*)\]", text):
+            for cm in re.finditer(r"\(?'?\"?(\w+)'?\"?\s*,?\s*(\d+)\)?",
+                                 im.group(2)):
+                indexed[(im.group(1), cm.group(1))] = int(cm.group(2))
+        unstable = set(re.findall(r"unstableMakeIsData\s+''(\w+)", text))
+        out = []
+        for part in parts:
+            cm = re.match(r"^\s*(\w+)\s*(\{(.*)\})?\s*"
+                          r"(deriving.*)?$", part, re.S)
+            if not cm:
+                # Truncated wire cite: the closing brace sits past the
+                # cited range; parse the fields present.
+                cm = re.match(r"^\s*(\w+)\s*(\{(.*))?\s*$", part, re.S)
+            if not cm:
+                return (False, "bad haskell constructor %r" % part)
+            cname, fields = cm.group(1), []
+            if cm.group(3) is not None:
+                for f in _split_top(cm.group(3), ","):
+                    fm = re.match(r"^\w+\s*::\s*(.+)$", f, re.S)
+                    if not fm:
+                        return (False, "bad haskell field %r" % f)
+                    k = _hs_field_kind(fm.group(1))
+                    if k is None:
+                        return (False, "unresolvable haskell type %r"
+                                % fm.group(1).strip())
+                    fields.append(k)
+            out.append((cname, fields))
+        tname = m.group(1)
+        shapes = []
+        for i, (cname, fields) in enumerate(out):
+            if (tname, cname) in indexed:
+                tag = indexed[(tname, cname)]
+            elif tname in unstable or len(out) == 1:
+                tag = i
+            else:
+                return (False, "no IsData index for %s.%s"
+                        % (tname, cname))
+            shapes.append({"tag": tag, "fields": fields})
+        return (True, shapes)
+    # 5/6. Scala: a case class, else the off-chain "No Plutus contract".
+    if ext == ".scala":
+        if "No Plutus contract" in text:
+            return (True, [])
+        m = re.search(r"case\s+class\s+(\w+)\s*\(([^()]*)\)", text, re.S)
+        if m is None:
+            return (False, "no scala case class in cited lines")
+        aliases = dict(re.findall(r"type\s+(\w+)\s*=\s*(\w+)", text))
+        fields = []
+        for f in _split_top(m.group(2), ","):
+            fm = re.match(r"^\w+\s*:\s*(\w+)", f.strip())
+            if not fm:
+                return (False, "bad scala field %r" % f)
+            ty = aliases.get(fm.group(1), fm.group(1))
+            if ty in SCALA_TYPE_KIND:
+                fields.append(SCALA_TYPE_KIND[ty])
+            elif re.match(r"^[A-Z]\w*$", ty):
+                fields.append("Constr")
+            else:
+                return (False, "unresolvable scala type %r" % ty)
+        return (True, [{"tag": 0, "fields": fields}])
+    # 7. Java record: tag 0; untyped PlutusData fields are kind-Any.
+    if ext == ".java":
+        m = re.search(r"record\s+(\w+)\s*\(([^()]*)\)", text, re.S)
+        if m is None:
+            return (False, "no java record in cited lines")
+        fields = []
+        for f in _split_top(m.group(2), ","):
+            fm = re.match(r"^([\w.<>\[\]]+)\s+\w+\s*$", f.strip())
+            if not fm:
+                return (False, "bad java field %r" % f)
+            ty = fm.group(1)
+            if ty == "PlutusData":
+                fields.append("Any")
+            elif ty in ("int", "long"):
+                fields.append("I")
+            elif ty in ("byte[]", "String"):
+                fields.append("B")
+            elif re.match(r"^[A-Z]\w*$", ty):
+                fields.append("Constr")
+            else:
+                return (False, "unresolvable java type %r" % ty)
+        return (True, [{"tag": 0, "fields": fields}])
+    # 8. Opshin python: explicit CONSTR_ID, else the sha256 default tag.
+    # The cited span may cover several classes (a Union datum): each
+    # class block is parsed separately for its own tag and fields.
+    if ext == ".py":
+        classes = [m for m in
+                   re.finditer(r"^class\s+(\w+)\s*[\(:]", text, re.M)]
+        if not classes:
+            return (False, "no python datum class in cited lines")
+        shapes = []
+        for ci, cm in enumerate(classes):
+            cname = cm.group(1)
+            block = text[cm.start():classes[ci + 1].start()
+                         if ci + 1 < len(classes) else len(text)]
+            tagm = re.search(r"CONSTR_ID\s*=\s*(\d+)", block)
+            fields, ptypes = [], []
+            for fm in re.finditer(r"^\s*(\w+)\s*:\s*([\w\[\], ]+?)\s*$",
+                                  block, re.M):
+                if fm.group(1) in ("CONSTR_ID",):
+                    continue
+                ptypes.append((fm.group(1), fm.group(2).strip()))
+                k = _generic_field_kind(fm.group(2).strip(), PY_TYPE_KIND)
+                if k is None:
+                    return (False, "unresolvable python type %r in %s"
+                            % (fm.group(2).strip(), cname))
+                fields.append(k)
+            if tagm is not None:
+                shapes.append({"tag": int(tagm.group(1)),
+                               "fields": fields})
+                continue
+            # Default constructor: sha256 of the opshin det string over
+            # the pluthon field types, mod 2**32 (RecordReader.extract).
+            # Only primitive field types are supported here.
+            detmap = {"bytes": "bytes", "int": "int", "POSIXTime": "int",
+                      "str": "str"}
+            det = []
+            for fname, fty in ptypes:
+                if fty not in detmap:
+                    return (False, "no CONSTR_ID and non-primitive field "
+                            "%r in %s" % (fty, cname))
+                det.append("%s:%s" % (fname, detmap[fty]))
+            shapes.append({"tag": int(hashlib.sha256(
+                ("cons[%s](_;%s)" % (cname, ",".join(det))
+                 ).encode()).hexdigest(), 16) % 2**32,
+                "fields": fields})
+        if not shapes:
+            return (False, "no python datum class in cited lines")
+        return (True, shapes)
+    # 9. Pebble: a state record is Constr 0 of its fields in order.
+    if ext == ".pebble":
+        m = re.search(r"state\s+(\w+)\s*\{", text)
+        if m is None:
+            return (False, "no pebble state in cited lines")
+        fields = []
+        for fm in re.finditer(r"(\w+)\s*:\s*(\w+)\s*;",
+                              text[m.end():]):
+            if fm.group(2) not in PEBBLE_TYPE_KIND:
+                return (False, "unresolvable pebble type %r"
+                        % fm.group(2))
+            fields.append(PEBBLE_TYPE_KIND[fm.group(2)])
+        return (True, [{"tag": 0, "fields": fields}])
+    # 10. Plutus-core text (.pluto) and imperator (.imp): there is no datum
+    # type definition; a bare key-hash use (no Constr construction) is a
+    # bare-bytes datum. Any Constr token fails closed to manual review.
+    if ext in (".pluto", ".imp"):
+        if "Constr" in text:
+            return (False, "pluto/imp cited lines construct Constr")
+        return (True, [{"tag": "B", "fields": []}])
+    # 11. PureScript: BuiltinData datum position with no data declaration
+    # and no Constr literal is an ignored/opaque datum.
+    if ext == ".purs":
+        if re.search(r"^\s*data\s+\w+", text, re.M):
+            return (False, "purs cited lines declare data")
+        if "Constr" in text:
+            return (False, "purs cited lines mention Constr")
+        if "BuiltinData" in text:
+            return (True, [])
+        return (False, "no purs datum evidence in cited lines")
+    return (False, "unsupported wire extension %s" % ext)
+
+
+NON_WIRE_REASONS = ("tag-variant", "extra-field", "fewer-field",
+                    "field-kind", "bare-instead-of-constr",
+                    "constr-instead-of-bare", "bare-kind", "unwired-probe")
+BARE_KINDS = ("I", "B", "List", "Map", "Any")
+
+
+def _kinds_match(a, b):
+    return len(a) == len(b) and all(
+        x == y or x == "Any" or y == "Any" for x, y in zip(a, b))
+
+
+def check_non_wire_reason(reason, shape, derived):
+    """Verify a non_wire reason against the DERIVED (original) shapes.
+
+    Returns None when the reason holds, else an error string."""
+    if derived == [] and reason != "unwired-probe":
+        return "an empty original wire takes only unwired-probe"
+    tag = shape.get("tag")
+    fields = shape.get("fields", [])
+    dtags = [s.get("tag") for s in derived]
+    if reason == "unwired-probe":
+        if derived == []:
+            return None
+        return "unwired-probe needs an empty original wire"
+    if reason == "tag-variant":
+        if tag not in dtags:
+            return None
+        return "tag %r is a derived tag" % (tag,)
+    sametag = [s for s in derived if s.get("tag") == tag]
+    if reason == "extra-field":
+        if any(len(fields) > len(s.get("fields", [])) for s in sametag):
+            return None
+        return "no derived tag-%r shape with fewer fields" % (tag,)
+    if reason == "fewer-field":
+        if any(len(fields) < len(s.get("fields", [])) for s in sametag):
+            return None
+        return "no derived tag-%r shape with more fields" % (tag,)
+    if reason == "field-kind":
+        if any(len(fields) == len(s.get("fields", [])) and
+               not _kinds_match(fields, s.get("fields", []))
+               for s in sametag):
+            return None
+        return "no derived tag-%r shape of arity %d with other kinds" \
+            % (tag, len(fields))
+    if reason == "bare-instead-of-constr":
+        if tag in BARE_KINDS and dtags and \
+                all(isinstance(t, int) for t in dtags):
+            return None
+        return "not a bare shape against Constr wire"
+    if reason == "constr-instead-of-bare":
+        if isinstance(tag, int) and \
+                all(not isinstance(t, int) for t in dtags):
+            return None
+        return "not a Constr shape against bare wire"
+    if reason == "bare-kind":
+        if tag in BARE_KINDS and tag not in dtags and \
+                all(not isinstance(t, int) for t in dtags):
+            return None
+        return "not a differing bare kind against bare wire"
+    return "unknown non_wire reason %r" % (reason,)
+
+
+# Lane 90 r39 (review r38 B3): encoder cites must point at lines that
+# contain the encoder's name/constructor. Candidate names are the
+# CamelCase identifiers (length 3+) and distinctive lowercase words in
+# the cite head and the def: tail (file:lines spans stripped, matched
+# case-insensitively); data-model and boilerplate words (Constr, Datum,
+# transaction, ...) never count. For a source-file cite at least one
+# strict name must occur in the cited lines themselves (no definition
+# window): the reviewer's irrelevant-lines (else branch) and imports
+# cites carry no encoder name and fail. Cites into a library file
+# (opshin type_impls: the encoder there IS the generic machinery) may
+# use the generic names too.
+# "redeemer" is a constructor-position word (a cite at the redeemer
+# binding is exactly the redeemer encoder); "datum" stays out because
+# it is ubiquitous prose in comments and field names.
+ENCODER_GENERIC_NAMES = ("constr", "datum", "data", "spending", "minting",
+                         "scriptinfo", "scriptcontext", "script", "list",
+                         "map", "int", "integer", "bytes", "validator",
+                         "purpose", "context", "info", "tx")
+ENCODER_NAME_RE = re.compile(r"[A-Z][A-Za-z0-9_]{2,}")
+# Lowercase constructor words (pebble endpoints, redeemer arms) also name
+# an encoder, except boilerplate words that appear in any import block or
+# else branch (a forgery cite at an else branch or import block must not
+# match through them).
+ENCODER_LOWER_RE = re.compile(r"[a-z][a-z0-9_]{3,}")
+ENCODER_LOWER_STOP = ("datum", "data", "state", "valid", "spend", "spending",
+                      "transaction", "validator", "script", "context",
+                      "check", "with", "from", "that", "this", "into",
+                      "uses", "use", "file", "lines", "line", "row",
+                      "rows", "shaped", "shape", "field", "fields", "tag",
+                      "over", "under", "each", "both", "null", "none",
+                      "constr", "test", "tests", "spec", "class", "def",
+                      "return", "import")
+
+
+def encoder_cite_names(encoder):
+    """(strict names, generic names) from an encoder field.
+
+    file:lines spans are stripped first so the file's own basename
+    (e.g. vesting in vesting.ak:13-20) never counts as a name, then
+    CamelCase matches are blanked before lowercase extraction so
+    fragments of a CamelCase word (onstr from Constr) never count."""
+    text = CITE_RE.sub(" ", encoder or "")
+    words = [w.lower() for w in ENCODER_NAME_RE.findall(text)]
+    text = ENCODER_NAME_RE.sub(" ", text)
+    words += [w for w in ENCODER_LOWER_RE.findall(text)
+              if w not in ENCODER_LOWER_STOP]
+    words = list(dict.fromkeys(words))
+    strict = [w for w in words if w not in ENCODER_GENERIC_NAMES]
+    return (strict, words)
+
+
+def encoder_cite_ok(path, cite, names):
+    """The cited lines name the encoder (case-insensitively).
+
+    Returns (ok, lines-or-error). An empty name list fails: every
+    datum-carrying row's encoder cite must name its encoder. Only the
+    cited lines count (no definition window): a cite at an else branch
+    or an import block carries no encoder name even though a definition
+    stands ten lines above it."""
+
+    if not names:
+        return (False, "cite %s names no encoder (no constructor name "
+                "in the cite head or def: quote)" % cite)
+    m = re.match(r"^(.*?):(\d+)(?:-(\d+))?$", cite)
+    if not m:
+        return (False, "malformed cite %r" % cite)
+    try:
+        with open(path, errors="replace") as f:
+            content = f.read().splitlines()
+    except OSError as e:
+        return (False, "cannot read %s: %s" % (path, e))
+    lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
+    if not (1 <= lo <= hi <= len(content)):
+        return (False, "cite %s names no line (file has %d)"
+                % (cite, len(content)))
+    frag = "\n".join(content[lo - 1:hi]).lower()
+    if any(w in frag for w in names):
+        return (True, frag)
+    return (False, "cite %s lines name no encoder (%s)"
+            % (cite, ",".join(names[:6])))
+
+
 def parse_data_sexpr(text):
     """Minimal parser for the `(con data EXPR)` UPLC Data literals the
     batteries carry in spec row args (the `uplc` pretty-printer leaves
@@ -594,6 +1140,13 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
              % (srepo, scommit, u))
         tree = None
     wire = spec.get("wire")
+    # Lane 90 r39 (review r38 B3): the unit wire is grounded in the
+    # original. The wire-cited lines are read from the sha-verified cache
+    # and derived into datum shapes; battery wire.shapes must equal the
+    # derived set exactly (a forged wire entry that is consistent with
+    # the forged rows still fails). A unit whose rows carry datums must
+    # declare the wire.
+    derived = None
     if wire is not None:
         wcite = wire.get("cite", "")
         wfile = find_cited_file(tree, wcite.split(":")[0],
@@ -605,15 +1158,36 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             ok, frag = cited_lines_ok(wfile, wcite)
             if not ok:
                 fail(u, "battery", "wire cite %s: %s" % (wcite, frag))
+            else:
+                dok, dshapes = derive_datum_shapes(
+                    frag, os.path.splitext(wfile)[1])
+                if not dok:
+                    fail(u, "battery", "wire cite %s derives no shapes: %s"
+                         % (wcite, dshapes))
+                else:
+                    derived = dshapes
         for wshape in wire.get("shapes", []):
             if not isinstance(wshape.get("tag"), (int, str)) or \
                     not isinstance(wshape.get("fields"), list):
                 fail(u, "battery", "wire shape %r is not {tag, fields}"
                      % (wshape,))
+        if derived is not None:
+            normshape = lambda s: (s.get("tag"),
+                                   tuple(s.get("fields", [])))
+            if sorted(map(normshape, wire.get("shapes", []))) != \
+                    sorted(map(normshape, derived)):
+                fail(u, "battery", "wire shapes %r != shapes %r derived "
+                     "from the original at %s"
+                     % (wire.get("shapes", []), derived, wcite))
     spec_rows = spec.get("rows", []) if isinstance(spec, dict) else []
     if len(spec_rows) != rt:
         fail(u, "battery", "spec has %d rows, ledger rows_tested=%d"
              % (len(spec_rows), rt))
+    if wire is None and any(isinstance(r.get("datum_shape"), dict)
+                            for r in spec_rows):
+        fail(u, "battery", "datum-carrying rows but no unit wire; declare "
+             "the original's datum wire (shapes derived from the cited "
+             "original lines)")
     for brow in spec_rows:
         name = brow.get("name")
         enc = brow.get("encoder", "") or ""
@@ -621,6 +1195,7 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             fail(u, "battery", "spec row %s lacks encoder cite <%s>:<lines>"
                  % (name, base))
         cites_ok = tree is not None
+        strict_names, all_names = encoder_cite_names(enc)
         for cite in all_cites(enc) if cites_ok else []:
             fp = find_cited_file(tree, cite.split(":")[0],
                                  oracle_path=spath)
@@ -632,6 +1207,18 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             if not ok:
                 fail(u, "battery", "spec row %s encoder cite %s: %s"
                      % (name, cite, frag))
+            # Lane 90 r39 (review r38 B3): a datum-carrying row's cites
+            # must name the encoder. Library-file cites (the generic
+            # PlutusData machinery, not the unit source) may use the
+            # generic names. Datum-less rows test purpose/redeemer paths;
+            # their cites are context cites, existence-checked only.
+            if brow.get("datum_shape") is not None:
+                library = os.path.basename(cite.split(":")[0]) != base
+                ok, why = encoder_cite_ok(
+                    fp, cite, all_names if library else strict_names)
+                if not ok:
+                    fail(u, "battery", "spec row %s encoder cite %s: %s"
+                         % (name, cite, why))
         if not def_quote_ok(enc):
             fail(u, "battery", "spec row %s encoder lacks a def: quote"
                  % name)
@@ -663,10 +1250,12 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         # Lane 90 r38 (review r37 B3c): a spending row whose context
         # carries a datum MUST state its datum_shape (bare datums state
         # the kind as tag with empty fields); the shape must equal the
-        # context datum. Rows with no datum carry no shape. Where the
-        # spec declares the unit wire (wire.shapes from the original's
-        # type definition), a datum-carrying row matches the wire or
-        # carries a reviewed non_wire deviation (PARTIAL only).
+        # context datum. Rows with no datum carry no shape. Lane 90 r39
+        # (review r38 B3): the row shape is verified against the shapes
+        # derived from the original's type definition at the wire-cited
+        # lines: a matching row carries no non_wire flag, any other shape
+        # carries a reason from the fixed NON_WIRE_REASONS list, verified
+        # against the derived set.
         shape = brow.get("datum_shape")
         try:
             datum = spending_datum(brow.get("arg", "") or "")
@@ -700,19 +1289,40 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
                 shape.get("fields", []) != []:
             fail(u, "battery", "spec row %s datum is bare %s, not the "
                  "claimed %r" % (name, data_kind(datum), shape))
-        if wire is not None:
-            wshapes = wire.get("shapes", [])
-            norm = {"tag": shape.get("tag"), "fields": shape.get("fields", [])}
-            if norm not in wshapes:
+        # Lane 90 r39 (review r38 B3): the row shape is checked against
+        # the DERIVED original shapes, not the battery-declared wire. A
+        # matching row carries no non_wire flag; any other shape needs a
+        # reason from the fixed NON_WIRE_REASONS list, verified against
+        # the derived set (no free-text escape: an invented `reviewed`
+        # flag fails).
+        if derived is not None:
+            norm = {"tag": shape.get("tag"),
+                    "fields": list(shape.get("fields", []))}
+            if any(norm["tag"] == d.get("tag") and
+                   _kinds_match(norm["fields"], d.get("fields", []))
+                   for d in derived):
+                if brow.get("non_wire"):
+                    fail(u, "battery", "spec row %s datum shape %r matches "
+                         "the derived original wire yet carries non_wire "
+                         "%r" % (name, norm, brow.get("non_wire")))
+            else:
                 flag = brow.get("non_wire")
-                if not isinstance(flag, str) or not flag:
+                reason = flag.split(";", 1)[0].strip() \
+                    if isinstance(flag, str) else ""
+                if reason not in NON_WIRE_REASONS:
                     fail(u, "battery", "spec row %s datum shape %r is not "
-                         "the unit wire and carries no non_wire disclosure"
-                         % (name, norm))
-                elif row.get("class") == "FAITHFUL" and \
-                        brow.get("expect") != brow.get("artifact"):
-                    fail(u, "battery", "FAITHFUL spec row %s is a DIFF row "
-                         "on a non_wire datum" % name)
+                         "the derived original wire and carries no "
+                         "non_wire reason from %s (got %r)"
+                         % (name, norm, "/".join(NON_WIRE_REASONS), flag))
+                else:
+                    err = check_non_wire_reason(reason, norm, derived)
+                    if err:
+                        fail(u, "battery", "spec row %s non_wire %r: %s"
+                             % (name, reason, err))
+                    elif row.get("class") == "FAITHFUL" and \
+                            brow.get("expect") != brow.get("artifact"):
+                        fail(u, "battery", "FAITHFUL spec row %s is a DIFF "
+                             "row on a non_wire datum" % name)
     m = re.search(r"^claim: (\S+)", logtxt, re.M)
     if not m or m.group(1) != row.get("class"):
         fail(u, "battery", "log claim %r != ledger class %r"
@@ -1029,36 +1639,49 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
     # planted there passed. Lane 90 r38 (review r37 B3d): the match is
     # case-insensitive and determiner-robust ("The ...", "this ..."),
     # and the benign fail-closed registration no longer masks a
-    # continuation ("... rejects nothing but every bid" fails). The
-    # scope is the karda-owned file minus sibling-lane sections (the
-    # .karda header, the ## karda... sections, the ledger disclosure, and
-    # the non-lane remainder: provenance, battery appendices, free-form
-    # notes). Accept-language in a sibling lane's own ## adabasic/cabol/
-    # pascard/cardalog section stays out of scope; a `## notes` plant in
-    # the karda unit's file fails. A fail-closed registration voided by a
-    # `but` continuation fails outright instead of scrubbing clean.
+    # continuation ("... rejects nothing but every bid" fails). Lane 90
+    # r39 (review r38 B3): the match runs on normalised wording
+    # (lowercased, punctuation blanked, whitespace collapsed), needs no
+    # determiner, allows up to three words between subject and verb, and
+    # accepts the accepting-artifact verbs (accepts/accept, will accept,
+    # fails open, accepts exactly) with a bare universal object ("every
+    # bid"): the reviewer's paraphrases ("the compiled artifact accepts
+    # every bid", "the artifact also accepts every bid", "Artifact accepts
+    # every bid", "the artifact will accept every bid", "the translation
+    # fails open on every bid", "the artifact accepts nothing but every
+    # bid") all fail, while qualified comparative claims ("accepts
+    # strictly fewer spends than the source", "never accepts a spend the
+    # source rejects") stay benign. The scope is the karda-owned file
+    # minus sibling-lane sections (the .karda header, the ## karda...
+    # sections, the ledger disclosure, and the non-lane remainder:
+    # provenance, battery appendices, free-form notes). Accept-language in
+    # a sibling lane's own ## adabasic/cabol/pascard/cardalog section
+    # stays out of scope; a `## notes` plant in the karda unit's file
+    # fails. A fail-closed registration voided by a `but` continuation
+    # fails outright instead of scrubbing clean.
     for name, text in karda_texts(root, u, row).items():
-        vm = VOIDED_FAIL_CLOSED_RE.search(text)
+        norm = norm_ruleE(text)
+        vm = VOIDED_FAIL_CLOSED_RE.search(norm)
         if vm:
             i = vm.start()
             fail(u, "gap-text", "%s voids a fail-closed claim with 'but' (...%s...)"
-                 % (name, text[max(0, i - 60):i + 60].replace("\n", " / ")))
+                 % (name, norm[max(0, i - 60):i + 60]))
             continue
         scrubbed = BENIGN_FAIL_CLOSED_RE.sub(
-            "", BENIGN_ACCEPTS_NOTHING_RE.sub("", text))
+            "", BENIGN_ACCEPTS_NOTHING_RE.sub("", norm))
         m = ACCEPT_CLAIM_RE.search(scrubbed)
         if m:
             i = m.start()
             fail(u, "gap-text", "%s contains %r (...%s...)"
                  % (name, m.group(0),
-                    scrubbed[max(0, i - 60):i + 60].replace("\n", " / ")))
+                    scrubbed[max(0, i - 60):i + 60]))
         for pat in ("fails OPEN", "accepts exactly"):
             pm = re.search(pat, scrubbed, re.IGNORECASE)
             if pm:
                 i = pm.start()
                 fail(u, "gap-text", "%s contains %r (...%s...)"
                      % (name, pat,
-                        scrubbed[max(0, i - 60):i + 60].replace("\n", " / ")))
+                        scrubbed[max(0, i - 60):i + 60]))
 
 
 def check_release_manifest(root):
@@ -1585,6 +2208,7 @@ def main(argv):
     root = REPO
     mode = "--check"
     do_reverify = False
+    units = []
     i = 0
     while i < len(argv):
         if argv[i] == "--root":
@@ -1596,9 +2220,12 @@ def main(argv):
         elif argv[i] == "--reverify":
             do_reverify = True
             i += 1
+        elif argv[i] == "--units":
+            units = argv[i + 1].split(",")
+            i += 2
         else:
             print("usage: check_karda_corpus_records.py [--root R] "
-                  "[--check|--regen] [--reverify]")
+                  "[--check|--regen] [--reverify] [--units SUBS]")
             return 2
     ledger_p = os.path.join(root, LEDGER_REL)
     fetch_p = os.path.join(root, FETCH_REL)
@@ -1619,6 +2246,13 @@ def main(argv):
         fail("-", "provenance", "missing fetch manifest %s" % FETCH_REL)
     batteries = []
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
+        # Lane 90 r39 (review r38 B3): --units SUBS limits check_row to
+        # units whose name contains one of the comma-separated
+        # substrings, so the forgery harness runs each case in seconds.
+        # The ledger row count, generated blocks, release manifest and G2
+        # gates still run over the full tree.
+        if units and not any(s in (r.get("unit") or "") for s in units):
+            continue
         check_row(root, r, fetch, batteries)
     check_release_manifest(root)
     check_failopen_content(root, do_reverify)
