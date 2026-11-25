@@ -10,7 +10,9 @@
 
     Same value-level route as the lane-41 suite (real exes, real pluc
     on PATH). Run with OUNIT_RUNNER=sequential (dune stanza sets
-    it). *)
+    it). No hand-set env needed: CABOL_REVIEW_CLI comes from the dune
+    stanza, CABOL_CBL44_MAIN resolves via test/ref_exe.ml (`make
+    reference-exes` cache). *)
 
 open OUnit2
 
@@ -44,7 +46,11 @@ let require_head () =
       failwith
         "CABOL_REVIEW_CLI is required (lane-44 HEAD cabol.exe)"
 
-let main_opt () = Sys.getenv_opt "CABOL_CBL44_MAIN"
+(** The pre-fix MAIN compiler: the pinned lane-41 exe, via
+    test/ref_exe.ml ($CABOL_CBL44_MAIN override, else the `make
+    reference-exes` cache). A missing MAIN FAILS (never silently
+    skips: every MAIN leg is a recorded oracle). *)
+let main_opt () = Some (Ref_exe.resolve Ref_exe.Cbl44_main)
 
 let require_pluc () =
   match Sys.getenv_opt "PATH" with
@@ -417,6 +423,7 @@ let int423 = "(program 1.1.0 (con integer 423))"
 let int603 = "(program 1.1.0 (con integer 603))"
 let int643 = "(program 1.1.0 (con integer 643))"
 let int40 = "(program 1.1.0 (con integer 40))"
+let int42 = "(program 1.1.0 (con integer 42))"
 let int44 = "(program 1.1.0 (con integer 44))"
 let int84 = "(program 1.1.0 (con integer 84))"
 
@@ -1044,10 +1051,16 @@ MAIN-LOGIC.
 END CONTRACT PROBE.
 |}
 
-(** Lane 44 r5 (F3/N6, r2 q2d/w6): the unthreadable-EXIT refusal
-    carries its source location. Pre-fix MAIN refuses on the EXIT
-    position (old scanner text); HEAD3 refuses with the same words
-    but no location. *)
+(** Lane 86 r31 (ex F3/N6 refusal, now repaired): the EXIT PERFORM
+    after a completed inner loop is threadable after all. COBOL
+    oracle, hand-traced: I = 1 runs the inner loop to J = 4, I <> 2;
+    I = 2 runs the inner loop to J = 4, then EXIT PERFORM leaves
+    the outer loop with I = 2; N = J * 10 + I = 4 * 10 + 2 = 42.
+    The r30 join repair (f5ac4a576) threads this shape, so HEAD
+    evaluates 42 at default and -O1 (main-vs-branch evidence
+    lane-86 r31: MAIN refuses / HEAD 42, pluc). MAIN keeps the
+    pre-fix refusal (exit_outside_sub: EXIT PERFORM outside an
+    enclosing PERFORM loop), pinned as the pre-fix record. *)
 let exit_unthreadable_located =
   prog_search
     {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5
@@ -1815,15 +1828,17 @@ let n3_false_when =
        GOBACK RETURNING N.
 |}
 
-(** Lane 44 r7 (N4/P5, KNOWN LIMIT): a trailing write-free inline
-    inner loop (write-free, exit-free) does not thread the inner
-    counter out and drops the body's writes — J reads stale 0 and
-    the ADD is lost, so N = 4 where COBOL gives 44. MAIN gives the
-    same 4: a pre-existing lane-41-class gap that caps the P1
-    repair rather than a regression. This cell documents the
-    limit; fixing it means threading the counter out of
-    unit-valued loops (or splicing the rest as the VARYING outer
-    does). *)
+(** Lane 86 r31 (ex N4/P5 limit, now repaired): a trailing
+    write-free inline inner loop. COBOL oracle, hand-traced: the
+    outer loop runs I = 1,2,3 and exits with I = 4; the inner loop
+    completes each time and exits with J = 4 (its CONTINUE body
+    writes nothing but the counter still advances); N = J * 10 + I
+    = 4 * 10 + 4 = 44. The r30 join repair (f5ac4a576, threading
+    enclosing body-read names as join params) threads the counter
+    out of unit-valued loops, so HEAD evaluates 44 at default and
+    -O1 (main-vs-branch evidence lane-86 r31: MAIN 4 / HEAD 44,
+    pluc). MAIN keeps the old wrong 4, pinned as the pre-fix
+    record. *)
 let n4_writefree =
   prog
     {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
@@ -2139,10 +2154,9 @@ let suite =
                ~sub:"SRC:20:24: Undefined condition name 'NOPE'"
                ~mainsub:"Undefined condition name 'NOPE' for variable '<unknown>'";
         "exit_unthreadable_located"
-        >:: check_refusal "exit_unthreadable_located"
-               ~source:exit_unthreadable_located ~datum:d00
-               ~sub:"SRC:26:8: cannot lower EXIT PERFORM here"
-               ~mainsub:exit_outside_sub;
+        >:: check_value "exit_unthreadable_located"
+               ~source:exit_unthreadable_located ~datum:d00 ~head:int42
+               ~main:(`Refuse exit_outside_sub);
         (* Lane 44 r6 (review R3 B1): handler-bound implicit locals. *)
         "handler_add_not_on_size"
         >:: check_value "handler_add_not_on_size"
@@ -2307,7 +2321,7 @@ let suite =
            inner loop. *)
         "n4_writefree"
         >:: check_value "n4_writefree" ~source:n4_writefree ~datum:d00
-               ~head:int04 ~main:(`Value int04);
+               ~head:int44 ~main:(`Value int04);
         (* Lane 44 r7 (G3 P6): OCCURS element in ADD/SUBTRACT. *)
         "p6_add_dest"
         >:: check_value "p6_add_dest" ~source:p6_add_dest ~datum:d00

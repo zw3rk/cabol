@@ -1130,7 +1130,7 @@
 ; assertions SKIP, never pass.
 (test
  (name reg_CBL44_perform_control)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL44_perform_control)
  (deps ../src/cabol.exe)
  (action
