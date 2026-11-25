@@ -99,5 +99,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "Stated subset: Withdraw leg exact vs source htlc.ak:33-35 (StartsAfter + SignedBy on the PAS-26 script parameters) on every source datum shape (unit datum, no datum, wider datums \u2014 the datum stays unread, exactly like the source). DISCLOSED DIFFERENCE: the Guess leg is dead as instantiated \u2014 the 32-byte sha2_256 secret has no live const/param form on this surface (zero placeholder, fail-closed); a correct preimage the source accepts is rejected here (row reject-guess-correct-disclosed). See unit header + LIMITATIONS.md pascard section (lane l88 r31).",
- "reason": "withdraw leg exact on original-shaped rows; dead Guess leg disclosed"
+ "reason": "withdraw leg exact on original-shaped rows; dead Guess leg disclosed",
+ "superseded_by": "r32-batteries/CU-021.json (lane 88 r32 review-r31 B2(c): Guess leg live with the payload-bound answer and digest literal; every row in the original wire shape; this r31 battery covered the dead-Guess form only)"
 }
