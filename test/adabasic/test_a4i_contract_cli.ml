@@ -1021,6 +1021,150 @@ let test_parallel_check_and_eval _ =
   assert_same (List.hd check_results) check_results;
   assert_same (List.hd eval_results) eval_results
 
+(* Lane 99 r31 C2: a source-named (non-factory) parameterised validator
+   applies its contract policy flags as Plutus Data — the originals'
+   applyCode encoding — instead of silently ignoring them. The Transfer
+   unit below is the CU-029 shape (one PaymentKeyHash parameter, sole
+   signer gate); the TestClaim unit is the FC05 Claim shape. *)
+let transfer_source =
+  "CONTRACT TransferContract\n\
+   TARGET PlutusV3\n\
+   VALIDATOR Transfer SPENDING\n\
+   PARAMETER Receiver AS PaymentKeyHash\n\
+   REQUIRE TRANSACTION_SIGNED_BY(Receiver)\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let testclaim_source =
+  "CONTRACT TestClaimContract\n\
+   TARGET Cardano.PlutusV3\n\
+   VALIDATOR TestClaim SPENDING\n\
+   PARAMETER Beneficiary AS PaymentKeyHash\n\
+   PARAMETER Deadline AS PosixTime\n\
+   PARAMETER MinimumPaid AS Lovelace\n\
+   DIM Paid AS Lovelace\n\
+   FOR EACH Output IN TRANSACTION OUTPUTS\n\
+  \  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN\n\
+  \    SUM Output.Lovelace INTO Paid\n\
+  \  END IF\n\
+   NEXT Output\n\
+   REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)\n\
+   REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\n\
+   REQUIRE Paid >= MinimumPaid\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let noplan_source =
+  "CONTRACT NoPlanContract\n\
+   TARGET PlutusV3\n\
+   VALIDATOR Odd SPENDING\n\
+   PARAMETER Custodian AS PaymentKeyHash\n\
+   PARAMETER Deadline AS PosixTime\n\
+   REQUIRE TRANSACTION_SIGNED_BY(Custodian)\n\
+   REJECT \"never applies\"\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let assert_policy_refusal ~label args needle =
+  let status, stdout, stderr = run args in
+  assert_equal ~msg:(label ^ " status") 1 status;
+  assert_equal ~msg:(label ^ " stdout") "" stdout;
+  assert_bool (label ^ " refuses with [ABAS-CLI-CONTRACT-POLICY]")
+    (contains stderr "[ABAS-CLI-CONTRACT-POLICY]");
+  assert_bool (label ^ " names the cause: " ^ needle)
+    (contains stderr needle)
+
+let test_source_validator_applies_single_param _ =
+  with_temp_dir "a4i-sv-single" (fun directory ->
+      let source = Filename.concat directory "transfer.abas" in
+      let instance = Filename.concat directory "transfer.uplc" in
+      let template = Filename.concat directory "transfer-tpl.uplc" in
+      write source transfer_source;
+      let status, stdout, stderr =
+        run
+          [ "contract"; "compile"; source; "--validator"; "Transfer";
+            "--beneficiary-hex"; one; "-o"; instance ]
+      in
+      assert_equal ~msg:stderr 0 status;
+      assert_bool "applied instance is non-empty"
+        (try (Unix.stat instance).Unix.st_size > 0 with Unix.Unix_error _ -> false);
+      let tpl_status, _, tpl_stderr =
+        run
+          [ "contract"; "compile"; source; "--validator"; "Transfer"; "-o";
+            template ]
+      in
+      assert_equal ~msg:tpl_stderr 0 tpl_status;
+      assert_bool "the flag takes effect: instance differs from template"
+        (read instance <> read template);
+      assert_runtime_case ~label:"applied instance accepts receiver" 0
+        "Accept"
+        (eval_args source "Transfer" [ "--beneficiary-hex"; one ]
+           [ "--tx-signer-hex"; one ]);
+      assert_runtime_case ~label:"applied instance rejects stranger" 2
+        "Reject"
+        (eval_args source "Transfer" [ "--beneficiary-hex"; one ]
+           [ "--tx-signer-hex"; two ]);
+      ignore stdout)
+
+(* Contract eval on a source-named validator only supports signer live
+   context (the CROSS-VALIDATOR rule); the claim legs need validity and
+   outputs, so the applied claim instance is proven at compile level
+   here and at runtime through pluc in the r31 scratch proof. *)
+let test_source_validator_applies_claim_params _ =
+  with_temp_dir "a4i-sv-claim" (fun directory ->
+      let source = Filename.concat directory "testclaim.abas" in
+      let instance = Filename.concat directory "testclaim.uplc" in
+      let template = Filename.concat directory "testclaim-tpl.uplc" in
+      write source testclaim_source;
+      let policy =
+        [ "--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10" ]
+      in
+      let status, compile_stdout, stderr =
+        run
+          ([ "contract"; "compile"; source; "--validator"; "TestClaim" ]
+          @ policy @ [ "-o"; instance ])
+      in
+      assert_equal ~msg:stderr 0 status;
+      let fingerprint = field "build_fingerprint" compile_stdout in
+      assert_bool "applied claim fingerprint is non-empty" (fingerprint <> "");
+      let tpl_status, _, tpl_stderr =
+        run
+          [ "contract"; "compile"; source; "--validator"; "TestClaim"; "-o";
+            template ]
+      in
+      assert_equal ~msg:tpl_stderr 0 tpl_status;
+      assert_bool "the flags take effect: instance differs from template"
+        (read instance <> read template);
+      let check_status, check_stdout, check_stderr =
+        run (check_args source "TestClaim" policy)
+      in
+      assert_equal ~msg:check_stderr 0 check_status;
+      assert_equal "Checked" (field "result" check_stdout))
+
+let test_source_validator_flag_refusals _ =
+  with_temp_dir "a4i-sv-refuse" (fun directory ->
+      let transfer = Filename.concat directory "transfer.abas" in
+      let claim = Filename.concat directory "testclaim.abas" in
+      let noplan = Filename.concat directory "noplan.abas" in
+      let out = Filename.concat directory "x.uplc" in
+      write transfer transfer_source;
+      write claim testclaim_source;
+      write noplan noplan_source;
+      assert_policy_refusal ~label:"extra flag binds nothing"
+        [ "contract"; "compile"; transfer; "--validator"; "Transfer";
+          "--beneficiary-hex"; one; "--deadline"; "100"; "-o"; out ]
+        "--deadline binds no PARAMETER";
+      assert_policy_refusal ~label:"partial coverage refused"
+        [ "contract"; "compile"; claim; "--validator"; "TestClaim";
+          "--beneficiary-hex"; one; "-o"; out ]
+        "but --deadline is not given";
+      assert_policy_refusal ~label:"no application plan refused"
+        [ "contract"; "compile"; noplan; "--validator"; "Odd";
+          "--custodian-hex"; ff; "--deadline"; "100"; "-o"; out ]
+        "matches no factory application plan")
+
 let suite =
   "a4i-contract-cli" >::: [
     "check-all-validators" >:: test_check_all_validators;
@@ -1055,6 +1199,11 @@ let suite =
     >:: test_check_reports_compile_triple_uses_sibling;
     "contract-compile-unchecked-refusal-is-located"
     >:: test_contract_compile_unchecked_refusal_is_located;
+    "source-validator-applies-single-param"
+    >:: test_source_validator_applies_single_param;
+    "source-validator-applies-claim-params"
+    >:: test_source_validator_applies_claim_params;
+    "source-validator-flag-refusals" >:: test_source_validator_flag_refusals;
   ]
 
 let () = run_test_tt_main suite

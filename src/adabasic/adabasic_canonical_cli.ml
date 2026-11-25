@@ -831,9 +831,91 @@ let compile_from_fragment_with_purpose ?requested_optimization
     program parameter as the context, which is true for ordinary validators
     but false for a parameterized validator before its policy arguments have
     been applied. *)
+(* Lane 99 r31 C2: apply resolved Data parameter values to a factory
+   (no-CONTEXT) template. The originals apply parameters as Plutus Data
+   (applyCode); the contract route hands fully-mapped values here in
+   declaration order. Each value is decoded per its declared type through
+   the same element law the CONTEXT params route enforces
+   ([Basic_context_residual.parameter_decode_plan], located refusal for
+   anything outside the scalar channel), and bound to its leading binder
+   as a constant let — the legs keep referencing the binder names, so
+   source maps and the template path are untouched. The caller drops the
+   applied binders from the program entry lambdas, so the emitted
+   program is the deployable instance (takes only [ctx]); with no values
+   this is the identity and the template compiles byte-identically. *)
+let factory_applied_lets (validator : Core.validator)
+    (parameter_vars : string list)
+    (applied : (string * Cabol_uplc.Uplc_ast.data) list)
+    (term : Cabol_cps.Cps_ast.term) :
+    (Cabol_cps.Cps_ast.term, string) result =
+  if applied = [] then Ok term
+  else
+    let declared =
+      List.map
+        (fun (binding : Core.binding) -> binding.Core.declared_name)
+        validator.parameters
+    in
+    let given = List.map fst applied in
+    if
+      List.length applied <> List.length declared
+      || not (List.for_all2 String.equal given declared)
+    then
+      Error
+        "factory parameter application arity/naming mismatch (contract \
+         route supplies every declared PARAMETER in declaration order)"
+    else
+      let* plans =
+        Result.map_error Ctx.error_to_string
+          (Ctx.parameter_decode_plan validator)
+      in
+      let const_of (plan : Ctx.parameter_decode) (name, data) =
+        let sp = Runtime.builder_span plan.Ctx.param_span in
+        match plan.Ctx.param_op, data with
+        | Cabol_cps.Cps_ast.PUnBData, Cabol_uplc.Uplc_ast.B bytes ->
+            Ok (Builder.value sp (Cabol_cps.Cps_ast.VByteString bytes))
+        | Cabol_cps.Cps_ast.PUnIData, Cabol_uplc.Uplc_ast.I z ->
+            Ok (Builder.integer sp z)
+        | _, _ ->
+            Error
+              (Printf.sprintf
+                 "factory parameter %s: applied value shape does not fit \
+                  its declared type"
+                 name)
+      in
+      let* pairs =
+        (try
+           Ok
+             (List.map2
+                (fun binder (plan, value) ->
+                  (binder, (plan, value)))
+                parameter_vars
+                (List.combine plans applied))
+         with Invalid_argument _ ->
+           Error
+             "factory parameter application arity mismatch (binders)")
+      in
+      let* bound =
+        List.fold_left
+          (fun acc (binder, (plan, value)) ->
+            let* pairs = acc in
+            let* const = const_of plan value in
+            Ok ((binder, const) :: pairs))
+          (Ok []) pairs
+      in
+      let term =
+        List.fold_left
+          (fun body (binder, const) ->
+            let sp = Runtime.builder_span validator.Core.span in
+            Builder.let_ sp binder const body)
+          term bound
+      in
+      Ok term
+
 let compile_parameterized_fragment ?requested_optimization
     ?(ledger_checks : Fragment.ledger_checks = `All) ~output_file ~filename
     ~source ~version ~program_name ~parameter_vars ~parameter_bindings
+    ~(validator : Core.validator)
+    ?(applied : (string * Cabol_uplc.Uplc_ast.data) list = [])
     ~operands fragment =
   let span =
     { Syntax.start = { filename; line = 1; column = 1 };
@@ -850,30 +932,51 @@ let compile_parameterized_fragment ?requested_optimization
           parameter_vars parameter_bindings
         @ explicit.loc_map }
   in
-  let program =
-    Builder.program ~name:program_name ~params:(parameter_vars @ [ "ctx" ])
-      ~body:(Fragment.term ~ledger_checks fragment) ()
+  (* Lane 99 r31 C2: with applied values the template's leading
+     parameter binders are dropped from the entry lambdas and bound to
+     the decoded constants instead; without values this is unchanged.
+     [factory_applied_lets] enforces full declaration-order coverage,
+     so a non-empty [applied] always binds every leading binder. *)
+  let entry_vars =
+    if applied = [] then parameter_vars @ [ "ctx" ] else [ "ctx" ]
   in
-  let program, locs =
-    Runtime.Cps_spans.attach_program
-      ~program_loc:(Runtime.Cps_spans.loc_of_span span)
-      ~operands ~explicit ~filename ~source program
+  let (term_result :
+      (Cabol_cps.Cps_ast.term, string) result) =
+    factory_applied_lets validator parameter_vars applied
+      (Fragment.term ~ledger_checks fragment)
   in
-  let input =
-    {
-      Input.program;
-      source_files = [ { path = filename; content = Some source } ];
-      field_strategy = Input.No_fields;
-      language_id = "adabasic";
-      language_version = version;
-      purpose = None;
-      source_map_locs = Some locs;
-    }
-  in
-  Ok
-    (Compile.compile_from_cps ?requested_optimization
-       (backend_config ~version ~residual_mode:Artifacts.Residual)
-       input)
+  match term_result with
+  | Error message ->
+      Error
+        Syntax.
+          { code = "ABAS-CLI-CONTRACT-POLICY";
+            span = validator.Core.span;
+            message }
+  | Ok applied_term -> (
+      let program =
+        Builder.program ~name:program_name ~params:entry_vars
+          ~body:applied_term ()
+      in
+      let program, locs =
+        Runtime.Cps_spans.attach_program
+          ~program_loc:(Runtime.Cps_spans.loc_of_span span)
+          ~operands ~explicit ~filename ~source program
+      in
+      let input =
+        {
+          Input.program;
+          source_files = [ { path = filename; content = Some source } ];
+          field_strategy = Input.No_fields;
+          language_id = "adabasic";
+          language_version = version;
+          purpose = None;
+          source_map_locs = Some locs;
+        }
+      in
+      Ok
+        (Compile.compile_from_cps ?requested_optimization
+           (backend_config ~version ~residual_mode:Artifacts.Residual)
+           input))
 
 (* Lane 96 (R3-N3 option (a)): the plan matchers live in
    [Basic_purpose_read] (the single shared home check and compile both
@@ -890,7 +993,9 @@ let parameterized_structural_plan =
 
 let compile_parameterized_structural ?requested_optimization
     ?(check_policy = Cabol_common.Check_policy.all_on) ~output_file ~filename
-    ~source (contract : Core.contract) (validator : Core.validator) plan =
+    ~source
+    ?(applied : (string * Cabol_uplc.Uplc_ast.data) list = [])
+    (contract : Core.contract) (validator : Core.validator) plan =
   (* D2 (user decision 2026-11-05): the decided kind checks ride the
      level, like the policy's D2 bit. *)
   let d2_checks =
@@ -965,7 +1070,7 @@ let compile_parameterized_structural ?requested_optimization
         compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-cancel"
           ~program_name:(contract.name ^ "-parameterized-cancel")
-          ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
+          ~parameter_vars:[ custodian_var ] ~parameter_bindings:validator.parameters ~validator ~applied ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
     | Basic_purpose_read.Parameterized_refund
         { seller_var; deadline_var; validity_span; signer_span; accept_span } ->
@@ -1023,7 +1128,7 @@ let compile_parameterized_structural ?requested_optimization
         compile_parameterized_fragment ?requested_optimization ~ledger_checks ~output_file ~filename ~source
           ~version:"adabasic-parameterized-refund"
           ~program_name:(contract.name ^ "-parameterized-refund")
-          ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~operands:!operands fragment
+          ~parameter_vars:[ seller_var; deadline_var ] ~parameter_bindings:validator.parameters ~validator ~applied ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
     | Basic_purpose_read.Parameterized_claim
         { beneficiary_var; deadline_var; minimum_var; max_outputs; loop_span;
@@ -1103,7 +1208,7 @@ let compile_parameterized_structural ?requested_optimization
           ~version:"adabasic-parameterized-claim"
           ~program_name:(contract.name ^ "-parameterized-claim")
           ~parameter_vars:[ beneficiary_var; deadline_var; minimum_var ]
-          ~parameter_bindings:validator.parameters ~operands:!operands fragment
+          ~parameter_bindings:validator.parameters ~validator ~applied ~operands:!operands fragment
         |> Result.map_error Syntax.error_to_string
   in
   match result with
@@ -1275,9 +1380,15 @@ let lower_arith_comparison ~fresh ~use env comparison left right ~success span
                k_cmp)))
 
 let compile_parameterized_arithmetic ?requested_optimization ~output_file ~filename ~source
+    ?(applied : (string * Cabol_uplc.Uplc_ast.data) list = [])
     (contract : Core.contract) (validator : Core.validator)
-    (parameters : Core.binding list) : Compile.compile_outcome =
-  let e2401 () = e2401_outcome ~span:validator.span in
+    (parameters : Core.binding list) :
+    (Compile.compile_outcome, Syntax.error) result =
+  let e2401 () = Error
+    Syntax.
+      { code = "ABAS-E2401";
+        span = validator.Core.span;
+        message = "[ABAS-E2401] " ^ e2401_body_message } in
   try
     let counter = ref 0 in
     let fresh label =
@@ -1330,29 +1441,82 @@ let compile_parameterized_arithmetic ?requested_optimization ~output_file ~filen
               (fun (name, span) -> (name, Runtime.backend_loc span))
               !computed_bindings }
     in
-    let program =
-      Builder.program ~name:contract.name
-        ~params:(parameter_vars @ [ "ctx" ]) ~body ()
+    (* Lane 99 r31 C2: with applied values the leading parameter
+       binders leave the entry lambdas and bind the decoded constants
+       instead; without values this is unchanged. *)
+    let entry_vars =
+      if applied = [] then parameter_vars @ [ "ctx" ] else [ "ctx" ]
     in
-    let program, locs =
-      Runtime.Cps_spans.attach_program ~operands:!operands ~explicit
-        ~filename ~source program
-    in
-    let input =
-      { Input.program;
-        source_files = [ { path = filename; content = Some source } ];
-        field_strategy = Input.No_fields;
-        language_id = "adabasic";
-        language_version = "adabasic-parameterized-arithmetic";
-        purpose = None;
-        source_map_locs = Some locs }
-    in
-    Compile.compile_from_cps ?requested_optimization
-      (backend_config ~version:"adabasic-parameterized-arithmetic"
-         ~residual_mode:Artifacts.Residual)
-      input
+    match factory_applied_lets validator parameter_vars applied body with
+    | Error message ->
+        Error
+          Syntax.
+            { code = "ABAS-CLI-CONTRACT-POLICY";
+              span = validator.Core.span;
+              message }
+    | Ok applied_body -> (
+        let program =
+          Builder.program ~name:contract.name ~params:entry_vars
+            ~body:applied_body ()
+        in
+        let program, locs =
+          Runtime.Cps_spans.attach_program ~operands:!operands ~explicit
+            ~filename ~source program
+        in
+        let input =
+          { Input.program;
+            source_files = [ { path = filename; content = Some source } ];
+            field_strategy = Input.No_fields;
+            language_id = "adabasic";
+            language_version = "adabasic-parameterized-arithmetic";
+            purpose = None;
+            source_map_locs = Some locs }
+        in
+        Ok
+          (Compile.compile_from_cps ?requested_optimization
+             (backend_config ~version:"adabasic-parameterized-arithmetic"
+                ~residual_mode:Artifacts.Residual)
+             input))
   with
   | Invalid_argument _ -> e2401 ()
+
+(* Lane 99 r31 C2: the contract route's application entry for factory
+   (no-CONTEXT) parameterised validators. [applied] carries one Plutus
+   Data value per declared PARAMETER, in declaration order, already
+   mapped from the contract policy flags by the caller; the values are
+   decoded per declared type and baked as constants, so the emitted
+   program is the deployable applied instance. A validator that matches
+   no factory plan is a located refusal (there is no application route
+   for it) — never a silently unapplied template. *)
+let compile_contract_parameterized ?requested_optimization ~output_file
+    ~filename source (contract : Core.contract)
+    (validator : Core.validator)
+    (applied : (string * Cabol_uplc.Uplc_ast.data) list) :
+    (Compile.compile_outcome, string) result =
+  match parameterized_structural_plan validator with
+  | Some plan -> (
+      match
+        compile_parameterized_structural ?requested_optimization ~output_file
+          ~filename ~source contract validator plan ~applied
+      with
+      | outcome -> Ok outcome)
+  | None -> (
+      match parameterized_arithmetic_plan validator with
+      | Some parameters -> (
+          match
+            compile_parameterized_arithmetic ?requested_optimization
+              ~output_file ~filename ~source contract validator parameters
+              ~applied
+          with
+          | Ok outcome -> Ok outcome
+          | Error error -> Error (Syntax.error_to_string error))
+      | None ->
+          Error
+            (Printf.sprintf
+               "[ABAS-CLI-CONTRACT-POLICY] validator %s declares PARAMETER \
+                bindings but matches no factory application plan, so \
+                contract policy flags cannot be applied to it"
+               validator.Core.name))
 
 (** Structural non-CONTEXT lowerer: [ACCEPT] (Spending-gated), or one
     signer/validity REQUIRE then ACCEPT. Unsupported shapes are ABAS-E2401.
@@ -1405,9 +1569,14 @@ let compile_structural_validator ?requested_optimization
             plan
       | None -> (
         match parameterized_arithmetic_plan validator with
-        | Some parameters ->
-            compile_parameterized_arithmetic ?requested_optimization ~output_file ~filename ~source
-              contract validator parameters
+        | Some parameters -> (
+            match
+              compile_parameterized_arithmetic ?requested_optimization ~output_file ~filename ~source
+                contract validator parameters
+            with
+            | Ok outcome -> outcome
+            | Error error ->
+                backend_error_outcome (Syntax.error_to_string error))
         | None -> (
       match validator.body with
       | [ { Core.node = Core.Accept; span = accept_span; _ } ] -> (

@@ -29,6 +29,23 @@ val purpose_gate_message : string
     the admission verdict, never the nest itself). *)
 type nest
 
+(** R4-P1 lane A (ABA-35): one decode step per declared script parameter.
+    Lane 99 r31 C2 shares this plan with the factory (no-CONTEXT)
+    parameterised routes: the program's leading binder holds the raw
+    Plutus Data constant (the originals' applyCode encoding); the legs
+    consume the decoded value. *)
+type parameter_decode = {
+  param_binding : Basic_core.binding;
+  param_binder : string;
+  param_decoded : string;
+  param_cont : string;
+  param_op : Cabol_cps.Cps_ast.primop;
+  param_span : Syntax.span;
+}
+
+val parameter_decode_plan :
+  Basic_core.validator -> (parameter_decode list, error) result
+
 (** The route's own nest admission: [Ok nest] when a route owns the
     body, [Error error] with the exact triple compile gives otherwise.
     Shared with the check post-pass ([Basic_purpose_read]) for the

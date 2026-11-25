@@ -900,6 +900,130 @@ let print_contract_warnings (diags : Diagnostic.t list) =
       then prerr_endline (Diagnostic.to_string d))
     diags
 
+(* Lane 99 r31 C2: bind Source_validator policy flags to a factory
+   (no-CONTEXT) validator's declared PARAMETERs as Plutus Data — the
+   originals' applyCode encoding. Hex flags bind PaymentKeyHash
+   parameters, [--deadline] binds PosixTime, [--minimum] binds Integer
+   or Lovelace, all in declaration order with the flag priority
+   beneficiary, custodian, signer_a, signer_b, signer_c. Returns [None]
+   when no flags are given (the template path, unchanged) and
+   [Some values] on full declaration-order coverage. Anything else is a
+   located refusal — a flag that binds no PARAMETER, an unbound
+   PARAMETER, or a type no flag covers — so no flag is silently ignored.
+   CONTEXT validators never reach this mapping: they keep the
+   established route (flags guard the source agreement, values ride the
+   --params sidecar). *)
+let source_validator_params (named : source_validator_policy)
+    (validator : Core.validator) :
+    ((string * Cabol_uplc.Uplc_ast.data) list option, string) result =
+  let hex_flags =
+    [ ("--beneficiary-hex", named.beneficiary);
+      ("--custodian-hex", named.custodian);
+      ("--signer-a-hex", named.signer_a);
+      ("--signer-b-hex", named.signer_b);
+      ("--signer-c-hex", named.signer_c) ]
+  in
+  let given =
+    List.filter_map
+      (fun (flag, is_given) -> if is_given then Some flag else None)
+      ([ ("--deadline", named.deadline <> None);
+         ("--minimum", named.minimum <> None) ]
+      @ List.map (fun (flag, value) -> (flag, value <> None)) hex_flags)
+  in
+  if given = [] then Ok None
+  else if validator.Core.parameters = [] then Ok None
+  else if validator.Core.context <> None then Ok None
+  else
+    let take_hex used =
+      List.find_opt
+        (fun (flag, _) -> not (List.mem flag used))
+        (List.filter_map
+           (fun (flag, value) ->
+             match value with None -> None | Some bytes -> Some (flag, bytes))
+           hex_flags)
+    in
+    let rec bind used acc = function
+      | [] -> Ok (List.rev acc, used)
+      | (binding : Core.binding) :: rest -> (
+          match binding.Core.typ with
+          | Core.PaymentKeyHash -> (
+              match take_hex used with
+              | None ->
+                  Error
+                    (Printf.sprintf
+                       "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
+                        PARAMETER %s AS PaymentKeyHash but no key-hex \
+                        policy flag (--beneficiary-hex, --custodian-hex, \
+                        --signer-a/b/c-hex) is left to bind it"
+                       validator.Core.name binding.Core.declared_name)
+              | Some (flag, bytes) ->
+                  bind (flag :: used)
+                    ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.B bytes)
+                    :: acc)
+                    rest)
+          | Core.PosixTime -> (
+              match named.deadline with
+              | None ->
+                  Error
+                    (Printf.sprintf
+                       "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
+                        PARAMETER %s AS PosixTime but --deadline is not \
+                        given"
+                       validator.Core.name binding.Core.declared_name)
+              | Some _ when List.mem "--deadline" used ->
+                  Error
+                    (Printf.sprintf
+                       "[ABAS-CLI-CONTRACT-POLICY] --deadline is already \
+                        bound and cannot also bind PARAMETER %s of \
+                        validator %s"
+                       binding.Core.declared_name validator.Core.name)
+              | Some z ->
+                  bind ("--deadline" :: used)
+                    ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.I z)
+                    :: acc)
+                    rest)
+          | Core.Integer | Core.Lovelace -> (
+              match named.minimum with
+              | None ->
+                  Error
+                    (Printf.sprintf
+                       "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
+                        PARAMETER %s AS %s but --minimum is not given"
+                       validator.Core.name binding.Core.declared_name
+                       (if binding.Core.typ = Core.Integer then "Integer"
+                        else "Lovelace"))
+              | Some _ when List.mem "--minimum" used ->
+                  Error
+                    (Printf.sprintf
+                       "[ABAS-CLI-CONTRACT-POLICY] --minimum is already \
+                        bound and cannot also bind PARAMETER %s of \
+                        validator %s"
+                       binding.Core.declared_name validator.Core.name)
+              | Some z ->
+                  bind ("--minimum" :: used)
+                    ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.I z)
+                    :: acc)
+                    rest)
+          | _ ->
+              Error
+                (Printf.sprintf
+                   "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
+                    PARAMETER %s of a type no contract policy flag binds; \
+                    pass no flags for the template"
+                   validator.Core.name binding.Core.declared_name))
+    in
+    match bind [] [] validator.Core.parameters with
+    | Error _ as failure -> failure
+    | Ok (values, used) -> (
+        match List.find_opt (fun flag -> not (List.mem flag used)) given with
+        | Some flag ->
+            Error
+              (Printf.sprintf
+                 "[ABAS-CLI-CONTRACT-POLICY] %s binds no PARAMETER of \
+                  validator %s"
+                 flag validator.Core.name)
+        | None -> Ok (Some values))
+
 let prepare_source_validator ?requested_optimization request named source =
   match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
@@ -912,30 +1036,46 @@ let prepare_source_validator ?requested_optimization request named source =
                   (fun (validator : Core.validator) -> validator.name)
                   contract.validators))
       | Some selected -> (
+          let artifacts_of (outcome : Cabol_backend.Compile.compile_outcome) =
+            match outcome.artifacts with
+            | Some artifacts
+              when not (Diagnostic.has_error outcome.diagnostics) ->
+                print_contract_warnings outcome.diagnostics;
+                Ok
+                  (Prepared_source
+                     (request, selected.name, artifacts, source))
+            | _ ->
+                Error
+                  (let text =
+                     String.concat "\n"
+                       (List.map Diagnostic.to_string outcome.diagnostics)
+                   in
+                   if text = "" then
+                     "adabasic compile-contract: source validator did not \
+                      compile"
+                   else text)
+          in
           match agree_beneficiary named.beneficiary selected with
           | Error message -> Error message
           | Ok () -> (
-              let outcome =
-                Canonical.compile_source_for_output_with ?requested_optimization
-                  ~output_file:(compile_output_file request)
-                  ~filename:request.contract_source source
-              in
-              match outcome.artifacts with
-              | Some artifacts
-                when not (Diagnostic.has_error outcome.diagnostics) ->
-                  print_contract_warnings outcome.diagnostics;
-                  Ok
-                    (Prepared_source
-                       (request, selected.name, artifacts, source))
-              | _ ->
-                  Error
-                    (let text =
-                       String.concat "\n"
-                         (List.map Diagnostic.to_string outcome.diagnostics)
-                     in
-                     if text = "" then
-                       "adabasic compile-contract: source validator did not compile"
-                     else text))))
+              match source_validator_params named selected with
+              | Error message -> Error message
+              | Ok None ->
+                  artifacts_of
+                    (Canonical.compile_source_for_output_with
+                       ?requested_optimization
+                       ~output_file:(compile_output_file request)
+                       ~filename:request.contract_source source)
+              | Ok (Some applied) -> (
+                  match
+                    Canonical.compile_contract_parameterized
+                      ?requested_optimization
+                      ~output_file:(compile_output_file request)
+                      ~filename:request.contract_source source contract
+                      selected applied
+                  with
+                  | Error message -> Error message
+                  | Ok outcome -> artifacts_of outcome))))
 
 let prepare_request ?requested_optimization request source =
   match request.policy with

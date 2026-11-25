@@ -117,6 +117,22 @@ val compile_source_for_output_with :
   string ->
   Compile.compile_outcome
 
+(** Lane 99 r31 C2: the contract route's application entry for factory
+    (no-CONTEXT) parameterised validators. The value list carries one
+    Plutus Data value per declared PARAMETER, in declaration order; the
+    values are decoded per declared type and baked as constants, so the
+    emitted program is the deployable applied instance. A validator that
+    matches no factory plan is an [Error] refusal. *)
+val compile_contract_parameterized :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  output_file:string ->
+  filename:string ->
+  string ->
+  Basic_core.contract ->
+  Basic_core.validator ->
+  (string * Cabol_uplc.Uplc_ast.data) list ->
+  (Compile.compile_outcome, string) result
+
 type eval_context = {
   eval_signatories : string list;
   eval_validity_lower : int;
