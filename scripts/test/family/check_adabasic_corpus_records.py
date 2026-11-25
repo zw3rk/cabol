@@ -25,6 +25,25 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      the r29 B4 present-tense set); every ledger refusal code is quoted in
      the unit's own .abas/LIMITATIONS record (E4) and every .abas:L:C cite
      there equals the ledger location (E5).
+  G. (r30) Dual-verdict battery rows. A migrated battery writes one row per
+     line as ("<name>", <data>, "<orig>", "<art>")  # <cite> <why>
+     where <orig> is the ORIGINAL's verdict (its own execution or a
+     source-derived oracle with file:line) and <art> is the artifact's
+     documented verdict; the harness asserts the artifact behaves as <art>
+     at default and -O1 and the summary prints
+     BATTERY-RESULT: <unit> PASS rows=N acc=a/b rej=c/d disclosed=D ... .
+     Ledger convention (checked statically in --check, confirmed live in
+     --reverify): b = #{orig=accept, art=accept}, d = #{orig=reject,
+     art=reject}, D = #{orig != art}; accepts_matched == "b/b",
+     rejects_matched == "d/d", disclosed == D, rows_tested == b+d+D.
+     No auto-pass: disclosed rows are counted differences, never matches.
+     FAITHFUL requires D == 0. Every FAITHFUL/PARTIAL battery needs at
+     least one honored original-shaped accept row (orig=accept,
+     art=accept); a unit whose original accepts nothing instead carries
+     `# ORIGINAL-NO-ACCEPT: <source-file>:<lines> <reason>`.
+     Batteries without dual-verdict rows keep the legacy checks (B/C/D/E4/E5)
+     until migrated; the legacy single-label "disclosed"/"param" form is
+     retired when the last battery migrates.
      (Gap battery/log fields are historical scratch pointers, grandfathered:
      the load-bearing gap evidence is the located refusal, re-proved live
      in --reverify mode, which additionally asserts the live first
@@ -242,6 +261,53 @@ ENCODER_LINE_RE = re.compile(
 ENCODER_NONE_RE = re.compile(r"^#\s+(datum|redeemer):\s+none\s*$")
 ENCODER_UNKNOWN_RE = re.compile(r"^#\s+(datum|redeemer):\s+unknown\s+\((.+)\)\s*$")
 
+# Rule G (r30): one dual-verdict row per line:
+# ("<name>", <data-expr>, "<orig>", "<art>")  # <cite> <why>
+DUAL_ROW_RE = re.compile(
+    r'^\s*\("[^"]*",\s*.+,\s*"(accept|reject)",\s*"(accept|reject)"\)\s*,?\s*(?:#.*)?$')
+NO_ACCEPT_RE = re.compile(
+    r"^#\s+ORIGINAL-NO-ACCEPT:\s+(\S+?):(\d+)(?:-(\d+))?\s+(\S.*\S|\S)\s*$")
+
+
+def check_dual_verdict_rows(u, cls, txt, row):
+    """Rule G: reconcile dual-verdict battery rows with the ledger."""
+    pairs = []
+    for line in txt.splitlines():
+        m = DUAL_ROW_RE.match(line)
+        if m:
+            pairs.append((m.group(1), m.group(2)))
+    if not pairs:
+        return False
+    b = sum(1 for o, a in pairs if o == "accept" and a == "accept")
+    d = sum(1 for o, a in pairs if o == "reject" and a == "reject")
+    disclosed = sum(1 for o, a in pairs if o != a)
+    if row.get("accepts_matched") != "%d/%d" % (b, b):
+        fail(u, "dual-tally", "accepts_matched %r != dual rows %d/%d"
+             % (row.get("accepts_matched"), b, b))
+    if row.get("rejects_matched") != "%d/%d" % (d, d):
+        fail(u, "dual-tally", "rejects_matched %r != dual rows %d/%d"
+             % (row.get("rejects_matched"), d, d))
+    if row.get("disclosed", 0) != disclosed:
+        fail(u, "dual-tally", "disclosed %r != dual diff rows %d"
+             % (row.get("disclosed"), disclosed))
+    if row.get("rows_tested") != b + d + disclosed:
+        fail(u, "dual-tally", "rows_tested %r != %d+%d+%d"
+             % (row.get("rows_tested"), b, d, disclosed))
+    if cls == "FAITHFUL" and disclosed:
+        fail(u, "dual-faithful", "FAITHFUL with %d disclosed diff rows" % disclosed)
+    if not any(o == "accept" and a == "accept" for o, a in pairs):
+        base = os.path.basename((row.get("original") or {}).get("path") or "")
+        ok = False
+        for line in txt.splitlines():
+            m = NO_ACCEPT_RE.match(line)
+            if m and m.group(1) == base:
+                ok = True
+        if not ok:
+            fail(u, "dual-golden",
+                 "no honored original-shaped accept row and no "
+                 "ORIGINAL-NO-ACCEPT: <%s>:<lines> <reason>" % base)
+    return True
+
 
 def check_battery_encoder(u, txt, orig):
     """Rule D4 (r29 ADDENDUM 16): the battery header names the original
@@ -330,6 +396,7 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
     if not (row.get("log") or "").strip():
         fail(u, "battery", "empty log pointer")
     check_battery_encoder(u, txt, orig)
+    check_dual_verdict_rows(u, row.get("class"), txt, row)
     batteries.append((u, bpath))
 
 
