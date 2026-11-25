@@ -28,12 +28,21 @@ Lane uncertainties for the reviewer: Only corner where verdicts could diverge: a
 
 ## cardalog
 
-- Collect-branch upper containment (validity range must end at or before campaignCollectionDeadline; source 124-127, 158) is inexpressible: the locked surface attests only tx_validity_start/2 (CLG-07; same gap as CU-005 BID / CU-123 NewBid / CU-135 Bid) - carried by declared clauseless collection_window_upper_honoured/2 (CLG-17 b), never silently dropped.
-- Source validator parameters (Campaign deadline/collectionDeadline/owner applied into the script and part of the script address; 83-93, 139-143, 163-169) have no locked-surface construct - rendered as clauseless deployment relations campaign_owner/1, campaign_deadline/1, campaign_collection_deadline/1 (CLG-19.3 deployment-fact pattern); datum relocation was rejected because the contributor chooses the datum (209) and would gain control of owner and deadlines - an instance/trust-model change avoided. R4-P2 sharpening (CLG-28/SUB-PARAM-1 landed, 2026-10-13): the two deadline relations are declarable as `:- param(campaign_deadline/1).` / `:- param(campaign_collection_deadline/1).` with their integer values bound at compile from the deployment sidecar (the locked-module compile publication stays the recorded A6/CLG-25 boundary); campaign_owner/1's key-hash value is identity — SUB-PARAM-1 forbids it in source AND sidecars — so it keeps the clauseless deployment-fact convention. This accepted artifact stays byte-frozen (goal §0.7).
-- No deployment facts are fabricated: theCampaign values are offsets from slot-zero time (192-197) and the owner is a mock wallet key with no hex literal in the source, so the artifact as written yields no solutions on either leg - net acceptance stronger than the source (reject-all, CLG-17); once values are deployment-filled, Refund is neither weaker nor stronger (complete leg) and Collect alone would be weaker on the gapped upper containment.
-- Off-chain client logic (contribute/scheduleCollection endpoints 203-254, emulator traces 258-279) has no on-chain locked-surface counterpart and is untranslated (CU-148/CU-135 convention); the two clauses are the complete on-chain policy.
-- Redeemer tag dispatch over tx_redeemer_constr/1 is pre-lock attested (FC05/FC06) and pending-route; LD-D3 directive declarations are authority-sanctioned supplemental forms, not fixture-attested (CLG-12).
-- Schema modules cardano_plutus_v3 and campaign_contributor_datum_v1 are named locked-surface imports but not resolvable products at the campaign base commit - A6 accepted-pending-route applies; today's check route rejects the locked surface; per lane law no build/parser/compiler was run - the controller verifies.
+- r31 (lane 94, review r30 B4): FAITHFUL on the deployed instance (deadlines
+  from the sidecar, owner LD-D4 placeholder). Datum is the original bare
+  contributor byte string (PaymentPubKeyHash newtype, :137): the head binds
+  just(Contributor) with no schema module, the Refund leg tests it against
+  the signer with the locked Data/bytes `=` unwrap (G6; a Constr datum
+  faults fail-closed, as the original's FromData does), and the Collect leg
+  holds the wire shape with datum_as_bytes/2. Bounds are exact: Refund never
+  reads the upper endpoint (Plutus `from` has no upper bound, so +inf validity
+  accepts, :129-132) and Collect requires the effective upper endpoint at most
+  collectionDeadline - 1 (exact for the half-open range in both closure cases
+  at millisecond precision, :124-127). 17-row battery, no disclosed rows.
+- Source validator parameters (Campaign deadline/collectionDeadline/owner applied into the script and part of the script address; 83-93, 139-143, 163-169) have no locked-surface construct - rendered as deployment relations campaign_owner/1 (LD-D4 placeholder fact, SUB-PARAM-1 forbids identity in source AND sidecars), campaign_deadline/1, campaign_collection_deadline/1 (`:- param` with integer values bound at compile from the deployment sidecar, CLG-28; the locked-module compile publication stays the recorded A6/CLG-25 boundary); datum relocation was rejected because the contributor chooses the datum (209) and would gain control of owner and deadlines - an instance/trust-model change avoided.
+- No deployment facts are fabricated: theCampaign values are offsets from slot-zero time (192-197) and the owner is a mock wallet key with no hex literal in the source, so the artifact as written yields no solutions on either leg - net acceptance stronger than the source (reject-all, CLG-17); once values are deployment-filled, both legs are neither weaker nor stronger (complete).
+- Off-chain client logic (contribute/scheduleCollection endpoints 203-254, emulator traces 258-279) has no on-chain locked-surface counterpart and is untranslated (CU-148/CU-135 convention); the entry clause plus the two spend_leg clauses are the complete on-chain policy.
+- Redeemer tag dispatch over tx_redeemer_constr/1 is tag-only (a payload field is accepted, as the original's dispatch is); LD-D3 directive declarations are authority-sanctioned supplemental forms, not fixture-attested (CLG-12).
 
 Lane uncertainties for the reviewer: 1) Datum shape: the source DatumType is a bare PaymentPubKeyHash newtype; I render a one-field lane-declared datum constructor campaign_contributor_datum(Contributor) in campaign_contributor_datum_v1 (name kept distinct from CU-012's crowdfunding_datum_v1 per the CU-135 naming convention). If the future schema product exposes a bare-key datum form, the head spelling may need to follow it. 2) CLG-17 posture: I translated the Collect leg as expressible subset (owner signature + window start enforced) rather than whole-leg fail-closed; because the deployment relations carry no facts and the upper-containment carrier is clauseless, the artifact as written rejects everything (net relation: stronger than source), stated in the header. 3) Deadline relations use mode in with a fresh call-site variable, mirroring accepted CU-135 auction_end_time/1 verbatim rather than re-deriving modes. — R1 L2B update (2026-10-07): uncertainty 3 is resolved by the residual-closure rewrite — the locked route's mode checker (CLOG-E3009) refuses exactly this shape; campaign_deadline/1 and campaign_collection_deadline/1 are re-declared `integer::out` producers (the CLG-21 sanctioned spelling for a deployment constant with no context producer), the clauseless reject-all posture is unchanged, and `cardalog check` now exits 0 (see VERIFICATION.md `## R1 L2B provenance`).
 
@@ -68,3 +77,11 @@ Lane uncertainties for the reviewer: Provenance verified: ran shasum -a 256 on t
 - Class: FAITHFUL, rows=8 accepts=2/2 rejects=6/6 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-136-plutus-apps-use-case-crowdfunding_battery.py.
 - Disclosure: Collect+Refund faithful on deployed instance (deadlines from sidecar, owner LD-D4 placeholder); upper-containment closed via tx_validity_end.
+
+## r31 (lane 94, review r30 B4)
+- Class: FAITHFUL, rows=17 accepts=5/5 rejects=12/12 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-136-plutus-apps-use-case-crowdfunding_battery.py.
+- Disclosure: none. Bare-bytes datum (newtype wire shape), per-leg bound
+  derivation (+inf Refund accepts), exact Collect upper fence
+  (To <= collectionDeadline - 1), datum_as_bytes/2 holds the Collect wire
+  shape, tag-only redeemer dispatch pinned.
