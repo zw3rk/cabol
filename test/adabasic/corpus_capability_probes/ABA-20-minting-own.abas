@@ -1,0 +1,20 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n25-minting-own-asset.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. MINTING CONTEXT + MINTS_OWN_* inspection compiles.
+' r31 probe: MINTING purpose + mint inspection of the own policy (claims: CU-084 LIM:12,15,16; CU-043 LIM:53)
+CONTRACT N25
+TARGET PlutusV3
+TYPE MintPayload AS RECORD
+  TokenName AS ByteString
+  Amount AS Integer
+END TYPE
+VALIDATOR Mint
+    MINTING CONTEXT Ctx
+    WITH PAYLOAD AS MintPayload
+        REQUIRE MINTS_OWN_ASSETS_EXACTLY(1)
+        REQUIRE MINTS_OWN_ASSET_AT_LEAST(TokenName, Amount)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT

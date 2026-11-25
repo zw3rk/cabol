@@ -1,0 +1,15 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: lane-authored r32 B8 (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Scalar redeemer key view elaborates in REQUIRE position (REQUIRE Ctx.Redeemer IN Ctx.Signers); record/indexed access does not.
+CONTRACT RedViewProbe
+TARGET PlutusV3
+USES VestingDatumV1
+VALIDATOR V
+SPENDING CONTEXT Ctx
+DIM D AS VestingDatum = Ctx.Datum
+REQUIRE Ctx.Redeemer IN Ctx.Signers
+REQUIRE D.Beneficiary IN Ctx.Signers
+ACCEPT
+END VALIDATOR
+END CONTRACT

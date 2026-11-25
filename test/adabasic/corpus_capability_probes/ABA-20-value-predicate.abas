@@ -1,0 +1,24 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 r30-rerun/CU-035--v1_value_predicate_forward.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST value predicates compile; only exact per-output pinning is missing.
+' r30 helper-C probe: do value predicates exist on the forward surface?
+CONTRACT ProbeValue1
+TARGET PlutusV3
+TYPE VADatum AS RECORD
+  Beneficiary AS PaymentKeyHash
+  Policy AS ByteString
+  TokenName AS ByteString
+  Min AS Integer
+END TYPE
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS VADatum
+            REQUIRE INPUTS_PAY_ASSET_AT_LEAST(Policy, TokenName, Min)
+            REQUIRE OUTPUTS_PAY_ASSET_AT_LEAST(Beneficiary, Policy, TokenName, Min)
+            ACCEPT
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

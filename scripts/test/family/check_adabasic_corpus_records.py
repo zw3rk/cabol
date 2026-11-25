@@ -110,6 +110,7 @@ NOTES_REL = "RELEASE-NOTES.md"
 BATTERY_DIR_REL = "test/adabasic/corpus_batteries"
 CAPABILITY_PROBES_REL = "test/adabasic/corpus_capability_probes"
 CAPABILITY_MANIFEST = "capability_probes.jsonl"
+POSITIVE_MANIFEST = "capability_probes_positive.jsonl"
 EXE_REL = "_build/install/default/bin/adabasic"
 PLUC = ("/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-"
         "pluc-0.1.0/bin/pluc")
@@ -509,7 +510,35 @@ def load_capability_probes(root):
     return entries
 
 
-def check_capability_manifest(root, rows, entries):
+def load_capability_positives(root):
+    """Read the positive-probe manifest (r32 B8: correct-spelling twins
+    that must COMPILE at default and -O1).
+
+    Returns [(tag, probe, detail)]."""
+    path = os.path.join(root, CAPABILITY_PROBES_REL, POSITIVE_MANIFEST)
+    if not os.path.exists(path):
+        fail("-", "capability-manifest", "missing %s" % path)
+        return []
+    entries = []
+    for i, line in enumerate(open(path, encoding="utf-8")):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            e = json.loads(line)
+        except ValueError:
+            fail("-", "capability-manifest",
+                 "line %d not JSON" % (i + 1))
+            continue
+        if not e.get("tag") or not e.get("probe") or not e.get("detail"):
+            fail("-", "capability-manifest",
+                 "line %d needs tag/probe/detail (r32 B8)" % (i + 1))
+            continue
+        entries.append((e["tag"], e["probe"], e["detail"]))
+    return entries
+
+
+def check_capability_manifest(root, rows, entries, positives=()):
     """Static half: probes tracked, refusal codes well-formed, every tag
     cited by at least one RECORDED-GAP adabasic section (relevance)."""
     if not entries:
@@ -559,6 +588,13 @@ def check_capability_manifest(root, rows, entries):
     # manifest probe must be filename-cited by at least one gap section.
     probes_by_file = {probe: (tag, refusal)
                       for tag, probe, refusal, _ctl, _det in entries}
+    # r32 B8: positive (must-compile) probes resolve filename cites too.
+    for ptag, pprobe, _pdet in positives:
+        if pprobe in probes_by_file:
+            fail(pprobe, "probe-coverage",
+                 "positive probe %s collides with a refusal probe file"
+                 % pprobe)
+        probes_by_file[pprobe] = (ptag, None)
     cited_files = set()
     for r in rows:
         # Filename pins live in any unit's adabasic section (batteries pin
@@ -580,6 +616,50 @@ def check_capability_manifest(root, rows, entries):
         if probe not in cited_files:
             fail(probe, "probe-relevance",
                  "probe %s filename-cited by no gap adabasic section"
+                 % probe)
+
+
+def check_capability_positives(root, rows, positives):
+    """Static half (r32 B8): every positive probe file exists, its tag is
+    cited by at least one RECORDED-GAP adabasic section, and its filename
+    is filename-cited by at least one RECORDED-GAP adabasic section
+    (per-claim pinning, mirroring the refusal-probe rule)."""
+    if not positives:
+        fail("-", "capability-manifest", "no positive probe entries")
+        return
+    gap_secs = []
+    for r in rows:
+        if r.get("class") != "RECORDED-GAP":
+            continue
+        try:
+            sec = open(os.path.join(
+                root, "examples/corpus-idiomatic/cardano-2026-08-29",
+                r["unit"], "LIMITATIONS.md"), encoding="utf-8").read()
+        except FileNotFoundError:
+            continue
+        m = re.search(r"## adabasic(.*?)(?=\n## |\Z)", sec, re.S)
+        gap_secs.append(m.group(1) if m else "")
+    seen = set()
+    for tag, probe, detail in positives:
+        if (tag, probe) in seen:
+            fail("-", "capability-manifest",
+                 "duplicate positive probe %s for %s" % (probe, tag))
+        seen.add((tag, probe))
+        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
+        if not os.path.exists(ppath):
+            fail("-", "capability-manifest",
+                 "positive probe file missing: %s" % probe)
+        if not detail or len(detail) < 8:
+            fail("-", "capability-manifest",
+                 "positive probe %s detail %r too short" % (probe, detail))
+        if not any(re.search(r"(?<![A-Za-z0-9-])" + re.escape(tag)
+                             + r"(?![A-Za-z0-9-])", s) for s in gap_secs):
+            fail("-", "capability-manifest",
+                 "positive probe tag %s cited by no RECORDED-GAP section"
+                 % tag)
+        if not any(probe in s for s in gap_secs):
+            fail(probe, "probe-relevance",
+                 "positive probe %s filename-cited by no RECORDED-GAP section"
                  % probe)
 
 
@@ -1077,7 +1157,35 @@ def reverify_capability_probes(root, entries):
             print("probe %s still refuses (%s)" % (probe, refusal))
 
 
-def reverify(root, rows, batteries, probe_entries=()):
+def reverify_capability_positives(root, positives):
+    """Live half (r32 B8): every positive probe must still compile at
+    default and -O1 (rc 0 AND artifact written). A probe that stops
+    compiling means a 'feature exists' pin broke: FAIL."""
+    exe = os.path.join(root, EXE_REL)
+    for tag, probe, detail in positives:
+        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
+        ok = True
+        for lvl, flag in (("dflt", []), ("o1", ["-O", "1"])):
+            art = os.path.join(root, "_build", "adabasic-corpus-reverify",
+                               "positive-" + lvl + "-" + probe + ".uplc")
+            if os.path.exists(art):
+                os.remove(art)
+            p = subprocess.run([exe, "compile"] + flag + [ppath, "-o", art],
+                               capture_output=True, text=True, timeout=300)
+            blob = p.stdout + p.stderr
+            if p.returncode != 0 or not os.path.exists(art):
+                fail(tag, "capability-positive",
+                     "positive probe %s FAILS at %s (rc=%d artifact=%s): "
+                     "%.160s"
+                     % (probe, lvl, p.returncode, os.path.exists(art),
+                        blob.replace("\n", " / ")))
+                ok = False
+                break
+        if ok:
+            print("positive probe %s still compiles (default, -O1)" % probe)
+
+
+def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
     exe = os.path.join(root, EXE_REL)
     if not os.path.exists(exe):
         fail("-", "reverify", "missing built exe %s; build first" % EXE_REL)
@@ -1122,6 +1230,7 @@ def reverify(root, rows, batteries, probe_entries=()):
                             r.get("diagnostic")[:160]))
     by_unit = {r.get("unit"): r for r in rows}
     reverify_capability_probes(root, probe_entries)
+    reverify_capability_positives(root, positive_entries)
     for u, bpath, wire in sorted(batteries):
         # B6 self-verifying gate: re-run the battery with the release CLI
         # and pluc, then independently reconcile EVERY row (never trust the
@@ -1338,7 +1447,9 @@ def main(argv):
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
         check_row(root, r, fetch, batteries)
     probe_entries = load_capability_probes(root)
-    check_capability_manifest(root, rows, probe_entries)
+    positive_entries = load_capability_positives(root)
+    check_capability_manifest(root, rows, probe_entries, positive_entries)
+    check_capability_positives(root, rows, positive_entries)
     if mode == "--regen":
         sp = os.path.join(root, STATUS_REL)
         new_status = splice(sp, STATUS_BEGIN, STATUS_END,
@@ -1378,7 +1489,7 @@ def main(argv):
     if do_reverify:
         if only is not None:
             batteries = [b for b in batteries if b[0] in only]
-        reverify(root, rows, batteries, probe_entries)
+        reverify(root, rows, batteries, probe_entries, positive_entries)
     if FAILURES:
         print("%d FAILURES:" % len(FAILURES))
         for f in FAILURES:

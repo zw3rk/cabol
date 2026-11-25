@@ -1,0 +1,26 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 r30-rerun/CU-148--r1_unitdatum_const_key.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Zero-field datum decodes: DIM AS pinged = Ctx.Datum through USES PingPongStateV1 compiles.
+' r30 helper-C probe: CU-148 PubKey.hs rewrite with existing features.
+' Unit datum () = Constr 0 [] (PubKey.hs:45) decoded through a mined
+' USES module that records a zero-field tag-0 constructor (pinged,
+' PingPongStateV1); the key (PubKey.hs:38,47-48 parameter) is the
+' instance CONST; unit redeemer () dispatch (PubKey.hs:44).
+CONTRACT ProbePubKeyR1
+TARGET PlutusV3
+USES PingPongStateV1
+TYPE UnitRedeemer AS CONSTR 0 ()
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    DIM UnitDatum AS pinged = Ctx.Datum
+    CONST Key AS PaymentKeyHash = PaymentKeyHash("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
+    SELECT CASE REDEEMER
+        CASE UnitRedeemer
+            REQUIRE Key IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            REJECT "non-unit redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

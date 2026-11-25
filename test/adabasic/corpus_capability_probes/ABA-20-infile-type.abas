@@ -1,0 +1,15 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: lane-authored r32 B8 (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. In-file TYPE declarations (LIST OF Integer MAX 4) compile on the locked route.
+CONTRACT TypeProbe
+TARGET PlutusV3
+TYPE Coins AS LIST OF Integer MAX 4
+USES VestingDatumV1
+VALIDATOR V
+SPENDING CONTEXT Ctx
+DIM D AS VestingDatum = Ctx.Datum
+REQUIRE D.Beneficiary IN Ctx.Signers
+ACCEPT
+END VALIDATOR
+END CONTRACT

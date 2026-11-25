@@ -1,0 +1,27 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n05-let-in-select.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. LET named intermediates + Int arithmetic in a legacy SELECT body compile.
+' r31 probe: LET named intermediate + arithmetic in a SPENDING CONTEXT body with SELECT CASE
+CONTRACT N05
+TARGET PlutusV3
+USES VestingDatumV1
+TYPE Claim AS CONSTR 0 ()
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM D AS VestingDatum = Ctx.Datum
+    LET Split = 90
+    LET Amt = (1000000 * Split) / 100
+    SELECT CASE REDEEMER
+        CASE Claim
+            IF Amt >= 900000 THEN
+                REQUIRE D.beneficiary IN Ctx.Signers
+            ELSE
+                REJECT "low"
+            END IF
+            ACCEPT
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT
