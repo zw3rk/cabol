@@ -193,6 +193,11 @@ def before_cases():
     ]
 
 
+# Module-level cases for the checker's live rules (K1/K5): the per-form
+# tables concatenated in ROW order (sig, after, before).
+cases = sig_cases() + after_cases() + before_cases()
+
+
 def run_all(tag, unit, forms):
     """Run per-form case tables against per-form artifacts; one BATTERY-RESULT."""
     b = d = disclosed = 0

@@ -51,7 +51,7 @@ ART = os.path.join(W, "_build", "cardalog-corpus", UNIT_NAME)
 
 TXID = bytes.fromhex("aa" * 32)
 H = bytes.fromhex("11" * 28)
-UNIT = C.Constr(0, ())
+VOID = C.Constr(0, ())
 UPDATES = C.List((C.b(b"m" * 64),))
 def ctx(redeemer, purpose):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)], signatories=[H])
@@ -60,14 +60,14 @@ def ctx(redeemer, purpose):
 
 CERT = C.certifying_script_info(0, C.tx_cert_reg_staking(H))
 REWARD = C.rewarding_script_info(H)
-SPEND = C.spending_script_info(TXID, 0, UNIT)
+SPEND = C.spending_script_info(TXID, 0, VOID)
 MINT = C.minting_script_info(bytes([5]) * 28)
 cases = [
-    ("publish with RegisterCredential (source ACCEPT; artifact REJECT: disclosed gap)", ctx(UNIT, CERT), UNIT, UNIT, "accept", "reject"),  # pyth_price.ak:17-20
-    ("withdraw no state input (source REJECT; artifact REJECT)", ctx(UPDATES, REWARD), UNIT, UPDATES, "reject", "reject"),  # pyth_price.ak:23-24
-    ("withdraw bad framing (source REJECT; artifact REJECT)", ctx(C.List((C.b(b"zz"),)), REWARD), UNIT, C.List((C.b(b"zz"),)), "reject", "reject"),  # pyth_price.ak:27-40
-    ("spending purpose (source REJECT else-fail; artifact REJECT)", ctx(UNIT, SPEND), UNIT, UNIT, "reject", "reject"),  # pyth_price.ak:42-44
-    ("minting purpose (source REJECT else-fail; artifact REJECT)", ctx(UNIT, MINT), UNIT, UNIT, "reject", "reject"),  # pyth_price.ak:42-44
+    ("publish with RegisterCredential (source ACCEPT; artifact REJECT: disclosed gap)", ctx(VOID, CERT), VOID, VOID, "accept", "reject"),  # pyth_price.ak:17-20
+    ("withdraw no state input (source REJECT; artifact REJECT)", ctx(UPDATES, REWARD), VOID, UPDATES, "reject", "reject"),  # pyth_price.ak:23-24
+    ("withdraw bad framing (source REJECT; artifact REJECT)", ctx(C.List((C.b(b"zz"),)), REWARD), VOID, C.List((C.b(b"zz"),)), "reject", "reject"),  # pyth_price.ak:27-40
+    ("spending purpose (source REJECT else-fail; artifact REJECT)", ctx(VOID, SPEND), VOID, VOID, "reject", "reject"),  # pyth_price.ak:42-44
+    ("minting purpose (source REJECT else-fail; artifact REJECT)", ctx(VOID, MINT), VOID, VOID, "reject", "reject"),  # pyth_price.ak:42-44
 
 ]
 

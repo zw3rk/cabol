@@ -45,20 +45,20 @@ ART = os.path.join(W, "_build", "cardalog-corpus", UNIT_NAME)
 
 TXID = bytes.fromhex("aa" * 32)
 H = bytes.fromhex("11" * 28)
-UNIT = C.Constr(0, ())
+VOID = C.Constr(0, ())
 def ctx(redeemer, purpose=None):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)], signatories=[H])
-    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, UNIT)
+    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, VOID)
     return C.script_context(info, redeemer, si)
 
 
 REWARD = C.rewarding_script_info(H)
 cases = [
-    ("global delegation (source ACCEPT; artifact REJECT: disclosed gap)", ctx(C.Constr(0, (C.i(2),))), UNIT, C.Constr(0, (C.i(2),)), "accept", "reject"),  # ProgrammableLogicBase.hs:818-821
-    ("seize delegation (source ACCEPT; artifact REJECT: disclosed gap)", ctx(C.Constr(1, (C.i(5),))), UNIT, C.Constr(1, (C.i(5),)), "accept", "reject"),  # ProgrammableLogicBase.hs:818-821
-    ("unclaimed credential (source REJECT; artifact REJECT)", ctx(C.Constr(0, (C.i(99),))), UNIT, C.Constr(0, (C.i(99),)), "reject", "reject"),  # ProgrammableLogicBase.hs:818-821
-    ("unknown redeemer tag (source REJECT; artifact REJECT)", ctx(C.Constr(5, (C.i(0),))), UNIT, C.Constr(5, (C.i(0),)), "reject", "reject"),  # ProgrammableLogicBase.hs:791
-    ("rewarding purpose (source REJECT not-base-spend; artifact REJECT)", ctx(C.Constr(0, (C.i(2),)), purpose=REWARD), UNIT, C.Constr(0, (C.i(2),)), "reject", "reject"),  # ProgrammableLogicBase.hs:1374
+    ("global delegation (source ACCEPT; artifact REJECT: disclosed gap)", ctx(C.Constr(0, (C.i(2),))), VOID, C.Constr(0, (C.i(2),)), "accept", "reject"),  # ProgrammableLogicBase.hs:818-821
+    ("seize delegation (source ACCEPT; artifact REJECT: disclosed gap)", ctx(C.Constr(1, (C.i(5),))), VOID, C.Constr(1, (C.i(5),)), "accept", "reject"),  # ProgrammableLogicBase.hs:818-821
+    ("unclaimed credential (source REJECT; artifact REJECT)", ctx(C.Constr(0, (C.i(99),))), VOID, C.Constr(0, (C.i(99),)), "reject", "reject"),  # ProgrammableLogicBase.hs:818-821
+    ("unknown redeemer tag (source REJECT; artifact REJECT)", ctx(C.Constr(5, (C.i(0),))), VOID, C.Constr(5, (C.i(0),)), "reject", "reject"),  # ProgrammableLogicBase.hs:791
+    ("rewarding purpose (source REJECT not-base-spend; artifact REJECT)", ctx(C.Constr(0, (C.i(2),)), purpose=REWARD), VOID, C.Constr(0, (C.i(2),)), "reject", "reject"),  # ProgrammableLogicBase.hs:1374
 
 ]
 

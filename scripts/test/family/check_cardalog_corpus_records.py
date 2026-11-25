@@ -651,7 +651,7 @@ def static_check(root, errors):
 
 
 ROW_RE = re.compile(
-    r"^ROW\s+\S+\t.*?\tdatum=(\S+)\s+redeemer=(\S+)\s+"
+    r"^ROW\s+(\S+)\t.*?\tdatum=(\S+)\s+redeemer=(\S+)\s+"
     r"original_verdict=(accept|reject)\s+"
     r"artifact_verdict=(accept|reject)\s+"
     r"dflt=(accept|reject|UNKNOWN\S*|NO-ARTIFACT)\s+"
@@ -836,10 +836,11 @@ def check_battery_output(errors, unit, dw, rw, text, rc, ledger_row):
     for line in text.splitlines():
         m = ROW_RE.match(line)
         if m:
-            rows.append({"datum": m.group(1), "redeemer": m.group(2),
-                         "orig": m.group(3), "art": m.group(4),
-                         "dflt": m.group(5), "o1": m.group(6),
-                         "flags": m.group(7).strip()})
+            rows.append({"tag": m.group(1), "datum": m.group(2),
+                         "redeemer": m.group(3),
+                         "orig": m.group(4), "art": m.group(5),
+                         "dflt": m.group(6), "o1": m.group(7),
+                         "flags": m.group(8).strip()})
             continue
         m = RESULT_RE.match(line)
         if m:
@@ -1226,8 +1227,11 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
       cardalog CLI (both levels, same sidecar) and re-evaluates every fed
       context with the real pluc; verdicts must equal the reported artifact
       verdicts. A transcript stub or a weakened unit cannot survive this.
+      Multi-form batteries (SIDECARS dict, rows tagged TAG-form) recompile
+      one artifact per form and route rows by tag suffix.
     - K4b/K6: the battery must have produced fresh artifacts during its own
-      subprocess run (freshness vs the run start): proof the real CLI ran.
+      subprocess run (freshness vs the run start): proof the real CLI ran
+      (per ART-<form> dir for multi-form batteries).
     """
     loaded = load_battery_cases(root, bdir, rel, errors, u)
     if loaded[0] is None:
@@ -1287,7 +1291,100 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
         return
     extra = []
     sid = getattr(mod, "SIDECAR", None)
+    sidecars = getattr(mod, "SIDECARS", None)
     sc = r.get("sidecar") or {}
+    if isinstance(sidecars, dict) and len(sidecars) > 0:
+        # Per-form deployment (e.g. CU-111): the battery compiles one
+        # artifact per SIDECARS form and prints rows tagged TAG-form.
+        # The ledger carries no single sidecar for such units.
+        if isinstance(sid, str) \
+                or (isinstance(sc, dict) and sc.get("file")):
+            fail(errors, "%s: SIDECARS with single sidecar set" % u)
+            return
+        tag_prefix = getattr(mod, "TAG", None)
+        if not isinstance(tag_prefix, str) or not tag_prefix:
+            fail(errors, "%s: SIDECARS without battery TAG" % u)
+            return
+        for form, scfile in sidecars.items():
+            if not isinstance(scfile, str) or not os.path.isfile(scfile):
+                fail(errors, "%s: SIDECARS %r missing: %r"
+                     % (u, form, scfile))
+                return
+            if os.path.commonpath([os.path.abspath(scfile),
+                                   os.path.abspath(root)]) \
+                    != os.path.abspath(root):
+                fail(errors, "%s: SIDECARS %r escapes root" % (u, form))
+                return
+        import shutil
+        tmpd = tempfile.mkdtemp(prefix="checker-reverify-")
+        try:
+            farts = {}
+            for form, scfile in sidecars.items():
+                try:
+                    arts = B.compile_levels(exe, src,
+                                            os.path.join(tmpd, form),
+                                            u, u + "-checker", root,
+                                            extra=("--params",
+                                                   os.path.abspath(scfile)))
+                except Exception as e:
+                    fail(errors, "%s: checker recompile failed for "
+                         "form %r: %r" % (u, form, e))
+                    return
+                for lvl in ("dflt", "o1"):
+                    if not arts.get(lvl):
+                        fail(errors, "%s: checker recompile produced no %s "
+                             "artifact for form %r" % (u, lvl, form))
+                        return
+                farts[form] = arts
+            for i, (case, row) in enumerate(zip(cases, rows), 1):
+                rtag = row.get("tag", "")
+                if not rtag.startswith(tag_prefix + "-"):
+                    fail(errors, "%s row %d: tag %r is not TAG-form"
+                         % (u, i, rtag))
+                    continue
+                form = rtag[len(tag_prefix) + 1:]
+                if form not in farts:
+                    fail(errors, "%s row %d: tag %r routes to unknown "
+                         "form" % (u, i, rtag))
+                    continue
+                data, art = case[1], case[5]
+                for lvl in ("dflt", "o1"):
+                    try:
+                        if isinstance(data, str):
+                            got = run_pluc_str(B.PLUC, farts[form][lvl], data)
+                        else:
+                            got = B.run(farts[form][lvl], data)
+                    except Exception as e:
+                        fail(errors, "%s row %d: checker evaluation failed: "
+                             "%r" % (u, i, e))
+                        continue
+                    if got != row["art"]:
+                        fail(errors, "%s row %d: checker-evaluated %s=%s != "
+                             "artifact %s" % (u, i, lvl, got, row["art"]))
+        finally:
+            shutil.rmtree(tmpd, ignore_errors=True)
+        art_base = getattr(mod, "ART", None)
+        unit_name = getattr(mod, "UNIT", None) \
+            or getattr(mod, "UNIT_NAME", None) or u
+        if not isinstance(art_base, str):
+            fail(errors, "%s: battery exposes no ART dir" % u)
+            return
+        if os.path.commonpath([os.path.abspath(art_base),
+                               os.path.abspath(root)]) \
+                != os.path.abspath(root):
+            fail(errors, "%s: battery ART escapes root" % u)
+            return
+        for form in sidecars:
+            for lvl in ("dflt", "o1"):
+                af = os.path.join(art_base + "-" + form,
+                                  "%s.%s.uplc" % (unit_name, lvl))
+                if not os.path.isfile(af):
+                    fail(errors, "%s: battery produced no %s artifact for "
+                         "form %r (transcript stub?)" % (u, lvl, form))
+                elif os.path.getmtime(af) < t0 - 5:
+                    fail(errors, "%s: battery %s artifact for form %r is "
+                         "stale (predates this run)" % (u, lvl, form))
+        return
     if isinstance(sc, dict) and sc.get("file"):
         # Same file, any spelling: the battery computes an absolute path
         # from its own location while the ledger records a repo-relative
@@ -1424,14 +1521,14 @@ def live_reverify(root, ctx, errors, args):
                     m = ROW_RE.match(line)
                     if not m:
                         continue
-                    if m.group(3) == "accept":
+                    if m.group(4) == "accept":
                         n_ora += 1
-                    if m.group(4) == "reject":
+                    if m.group(5) == "reject":
                         n_ara += 1
-                    if m.group(3) == "reject" and m.group(4) == "accept":
+                    if m.group(4) == "reject" and m.group(5) == "accept":
                         n_ra += 1
-                    if code == "REJECT-ALL" and m.group(3) == "accept" \
-                            and m.group(4) == "accept":
+                    if code == "REJECT-ALL" and m.group(4) == "accept" \
+                            and m.group(5) == "accept":
                         fail(errors, "%s: REJECT-ALL gapdemo honors an "
                              "original accept" % u)
                         break

@@ -46,23 +46,23 @@ ART = os.path.join(W, "_build", "cardalog-corpus", UNIT_NAME)
 
 TXID = bytes.fromhex("aa" * 32)
 H = bytes.fromhex("11" * 28)
-UNIT = C.Constr(0, ())
+VOID = C.Constr(0, ())
 T1 = 1929587625000
 T2 = 1961123625000
 def ctx(lower, purpose=None):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)],
                      validity=C.interval_closed_from(lower))
-    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, UNIT)
-    return C.script_context(info, UNIT, si)
+    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, VOID)
+    return C.script_context(info, VOID, si)
 
 
 MINT = C.minting_script_info(bytes([5]) * 28)
 cases = [
-    ("timely ADA deposit (source ACCEPT; artifact REJECT: disclosed gap)", ctx(0), UNIT, UNIT, "accept", "reject"),  # swap-of-ada-for-ada.yaml: Initialize/when
-    ("late ADA deposit (source REJECT; artifact REJECT)", ctx(T1 + 1), UNIT, UNIT, "reject", "reject"),  # swap-of-ada-for-ada.yaml: stage-1 timeout
-    ("timely other deposit (source ACCEPT; artifact REJECT: disclosed gap)", ctx(0), UNIT, UNIT, "accept", "reject"),  # swap-of-ada-for-ada.yaml: stage-2 when
-    ("late other deposit (source REJECT; artifact REJECT)", ctx(T2 + 1), UNIT, UNIT, "reject", "reject"),  # swap-of-ada-for-ada.yaml: stage-2 timeout
-    ("minting purpose (no source entry; both REJECT)", ctx(0, purpose=MINT), UNIT, UNIT, "reject", "reject"),  # swap-of-ada-for-ada.yaml
+    ("timely ADA deposit (source ACCEPT; artifact REJECT: disclosed gap)", ctx(0), VOID, VOID, "accept", "reject"),  # swap-of-ada-for-ada.yaml: Initialize/when
+    ("late ADA deposit (source REJECT; artifact REJECT)", ctx(T1 + 1), VOID, VOID, "reject", "reject"),  # swap-of-ada-for-ada.yaml: stage-1 timeout
+    ("timely other deposit (source ACCEPT; artifact REJECT: disclosed gap)", ctx(0), VOID, VOID, "accept", "reject"),  # swap-of-ada-for-ada.yaml: stage-2 when
+    ("late other deposit (source REJECT; artifact REJECT)", ctx(T2 + 1), VOID, VOID, "reject", "reject"),  # swap-of-ada-for-ada.yaml: stage-2 timeout
+    ("minting purpose (no source entry; both REJECT)", ctx(0, purpose=MINT), VOID, VOID, "reject", "reject"),  # swap-of-ada-for-ada.yaml
 
 ]
 

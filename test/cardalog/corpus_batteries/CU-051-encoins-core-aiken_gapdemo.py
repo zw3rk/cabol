@@ -43,19 +43,19 @@ ART = os.path.join(W, "_build", "cardalog-corpus", UNIT_NAME)
 P = bytes([3]) * 28
 TXID = bytes.fromhex("aa" * 32)
 H = bytes.fromhex("11" * 28)
-UNIT = C.Constr(0, ())
+VOID = C.Constr(0, ())
 MINTKEY = C.Constr(0, (C.b(P),))
 OTHERKEY = C.Constr(0, (C.b(bytes([4]) * 28),))
 def rmap(*keys):
-    return C.Map(pairs=tuple((k, UNIT) for k in keys))
-def ctx(redeemers=None, datum=UNIT):
+    return C.Map(pairs=tuple((k, VOID) for k in keys))
+def ctx(redeemers=None, datum=VOID):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)], redeemers=redeemers)
-    return C.script_context(info, UNIT, C.spending_script_info(TXID, 0, datum))
+    return C.script_context(info, VOID, C.spending_script_info(TXID, 0, datum))
 cases = [
-    ("Mint(policyId) key present (source ACCEPT; artifact REJECT: disclosed gap)", ctx(redeemers=rmap(MINTKEY)), UNIT, UNIT, "accept", "reject"),  # encoins.ak: ledgerValidatorCheck has_key
-    ("redeemers map empty (source REJECT; artifact REJECT)", ctx(redeemers=C.Map(pairs=())), UNIT, UNIT, "reject", "reject"),  # encoins.ak: ledgerValidatorCheck has_key
-    ("foreign Mint key only (source REJECT; artifact REJECT)", ctx(redeemers=rmap(OTHERKEY)), UNIT, UNIT, "reject", "reject"),  # encoins.ak: ledgerValidatorCheck has_key
-    ("non-unit datum (source REJECT decode; artifact REJECT)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT, "reject", "reject"),  # encoins.ak: _datum Void
+    ("Mint(policyId) key present (source ACCEPT; artifact REJECT: disclosed gap)", ctx(redeemers=rmap(MINTKEY)), VOID, VOID, "accept", "reject"),  # encoins.ak: ledgerValidatorCheck has_key
+    ("redeemers map empty (source REJECT; artifact REJECT)", ctx(redeemers=C.Map(pairs=())), VOID, VOID, "reject", "reject"),  # encoins.ak: ledgerValidatorCheck has_key
+    ("foreign Mint key only (source REJECT; artifact REJECT)", ctx(redeemers=rmap(OTHERKEY)), VOID, VOID, "reject", "reject"),  # encoins.ak: ledgerValidatorCheck has_key
+    ("non-unit datum (source REJECT decode; artifact REJECT)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), VOID, "reject", "reject"),  # encoins.ak: _datum Void
 
 ]
 

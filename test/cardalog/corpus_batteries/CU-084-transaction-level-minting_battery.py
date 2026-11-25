@@ -53,24 +53,24 @@ ART = os.path.join(W, "_build", "cardalog-corpus", UNIT_NAME)
 P = bytes([7]) * 28
 TXID = bytes.fromhex("aa" * 32)
 H = bytes.fromhex("11" * 28)
-UNIT = C.Constr(0, ())
+VOID = C.Constr(0, ())
 MINTPURPOSE = C.Constr(0, (C.b(P),))
 def rmap(*keys):
-    return C.Map(pairs=tuple((k, UNIT) for k in keys))
+    return C.Map(pairs=tuple((k, VOID) for k in keys))
 def ctx(mint=None, redeemers=None, purpose=None):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)],
                      signatories=[H], mint=mint, redeemers=redeemers)
-    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, UNIT)
-    return C.script_context(info, UNIT, si)
+    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, VOID)
+    return C.script_context(info, VOID, si)
 
 
 MINTING = C.minting_script_info(P)
 cases = [
-    ("paired mint+purpose (source ACCEPT under const-True callback; artifact ACCEPT: disclosed)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=rmap(MINTPURPOSE)), UNIT, UNIT, "accept", "accept"),  # tx-level-minter.ak:33-39
-    ("no redeemer entry (source REJECT; artifact ACCEPT: disclosed)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=C.Map(pairs=())), UNIT, UNIT, "reject", "accept"),  # tx-level-minter.ak:33
-    ("empty policy tokens (source REJECT; artifact ACCEPT: disclosed)", ctx(), UNIT, UNIT, "reject", "accept"),  # tx-level-minter.ak:45-47
-    ("purpose mismatch (source REJECT; artifact ACCEPT: disclosed)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=rmap(C.Constr(0, (C.b(bytes([8]) * 28),)))), UNIT, UNIT, "reject", "accept"),  # tx-level-minter.ak:35
-    ("minting purpose (source REJECT not-spend; artifact REJECT)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=rmap(MINTPURPOSE), purpose=MINTING), UNIT, UNIT, "reject", "reject"),  # tx-level-minter.ak:18-19
+    ("paired mint+purpose (source ACCEPT under const-True callback; artifact ACCEPT: disclosed)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=rmap(MINTPURPOSE)), VOID, VOID, "accept", "accept"),  # tx-level-minter.ak:33-39
+    ("no redeemer entry (source REJECT; artifact ACCEPT: disclosed)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=C.Map(pairs=())), VOID, VOID, "reject", "accept"),  # tx-level-minter.ak:33
+    ("empty policy tokens (source REJECT; artifact ACCEPT: disclosed)", ctx(), VOID, VOID, "reject", "accept"),  # tx-level-minter.ak:45-47
+    ("purpose mismatch (source REJECT; artifact ACCEPT: disclosed)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=rmap(C.Constr(0, (C.b(bytes([8]) * 28),)))), VOID, VOID, "reject", "accept"),  # tx-level-minter.ak:35
+    ("minting purpose (source REJECT not-spend; artifact REJECT)", ctx(mint=C.mint_value(P, b"t", 3), redeemers=rmap(MINTPURPOSE), purpose=MINTING), VOID, VOID, "reject", "reject"),  # tx-level-minter.ak:18-19
 
 ]
 

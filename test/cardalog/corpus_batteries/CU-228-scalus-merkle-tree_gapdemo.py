@@ -51,22 +51,22 @@ LEAF = b"leaf-element-001"
 SIB = bytes([7]) * 32
 PROOF = bytes([1]) + SIB
 ROOT = _hl.blake2b(SIB + LEAF, digest_size=32).digest()
-UNIT = C.Constr(0, ())
+VOID = C.Constr(0, ())
 def DAT(root=ROOT, elem=LEAF, proof=PROOF):
     return C.Constr(0, (C.b(root), C.b(elem), C.b(proof)))
 def ctx(datum, purpose=None):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)])
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
-    return C.script_context(info, UNIT, si)
+    return C.script_context(info, VOID, si)
 
 
 MINT = C.minting_script_info(bytes([5]) * 28)
 cases = [
-    ("valid depth-1 proof (source ACCEPT; artifact REJECT: disclosed gap)", ctx(DAT()), DAT(), UNIT, "accept", "reject"),  # MerkleTree.scala:34-38
-    ("tampered element (source REJECT; artifact REJECT)", ctx(DAT(elem=b"leaf-element-XXX")), DAT(elem=b"leaf-element-XXX"), UNIT, "reject", "reject"),  # MerkleTree.scala:38
-    ("malformed proof length (source REJECT; artifact REJECT)", ctx(DAT(proof=PROOF + b"zz")), DAT(proof=PROOF + b"zz"), UNIT, "reject", "reject"),  # MerkleTree.scala:35
-    ("wrong root (source REJECT; artifact REJECT)", ctx(DAT(root=bytes([9]) * 32)), DAT(root=bytes([9]) * 32), UNIT, "reject", "reject"),  # MerkleTree.scala:38
-    ("minting purpose (no source entry; both REJECT)", ctx(DAT(), purpose=MINT), DAT(), UNIT, "reject", "reject"),  # MerkleTree.scala:31
+    ("valid depth-1 proof (source ACCEPT; artifact REJECT: disclosed gap)", ctx(DAT()), DAT(), VOID, "accept", "reject"),  # MerkleTree.scala:34-38
+    ("tampered element (source REJECT; artifact REJECT)", ctx(DAT(elem=b"leaf-element-XXX")), DAT(elem=b"leaf-element-XXX"), VOID, "reject", "reject"),  # MerkleTree.scala:38
+    ("malformed proof length (source REJECT; artifact REJECT)", ctx(DAT(proof=PROOF + b"zz")), DAT(proof=PROOF + b"zz"), VOID, "reject", "reject"),  # MerkleTree.scala:35
+    ("wrong root (source REJECT; artifact REJECT)", ctx(DAT(root=bytes([9]) * 32)), DAT(root=bytes([9]) * 32), VOID, "reject", "reject"),  # MerkleTree.scala:38
+    ("minting purpose (no source entry; both REJECT)", ctx(DAT(), purpose=MINT), DAT(), VOID, "reject", "reject"),  # MerkleTree.scala:31
 
 ]
 

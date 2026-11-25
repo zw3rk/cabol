@@ -1,6 +1,8 @@
-% CAP-DATUM-BYTES: an opaque bytes (non-Constr) datum has no locked read.
-% datum_constr_tag/2 and datum_field_bytes/3 assume Constr datums; no
-% datum_as_bytes/2 relation exists. Attempting it refuses (CLOG-E3008).
+% CAP-DATUM-BYTES: an opaque bytes datum reads via datum_as_bytes/2
+% (B4; mirrors redeemer_as_bytes/2). The datum is opaque Data; a Constr
+% datum faults in the unwrap builtin (straight PUnBData, no kind probe),
+% the same failure the original's FromData raises on a non-bytes datum.
+% Needs (datum in, bytes out); semidet. Check and compile accept (rc=0).
 :- module(cap_datum_bytes, [m/1]).
 :- use_module(cardano_plutus_v3).
 :- plutus(v3).
