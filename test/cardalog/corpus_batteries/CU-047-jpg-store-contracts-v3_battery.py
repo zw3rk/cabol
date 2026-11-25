@@ -2,7 +2,7 @@
 #   unit: CU-047-jpg-store-contracts-v3
 #   original: jpg-store/contracts-v3 @ de7365cb3f06421002cb692b1f86631c9e6c1a9e : validators/ask.ak
 #   fetched blob sha: b50aa863a85ed0d5e42d03f11d625672b24dba54 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3 (== SOURCE.md cardalog pin)
+#   source sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; owner rides the spent datum).
 # SOURCE COPY: batch copy rewrite-CU-047-jpg-store-contracts-v3/CU-047-....clog
 # (byte-identical to the repo artifact) plus authored ask_datum_v1.clog

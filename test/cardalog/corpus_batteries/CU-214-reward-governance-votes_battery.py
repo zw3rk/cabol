@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-214-reward-governance-votes
 #   original: HarmonicLabs/reward-gov-votes @ 84b7c677d4c7e31f06b0f7010519b2c656addcb2 : src/index.pebble
-#   fetched blob sha: fda6b6d25039215c99233965c8104d817ba2c4 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00 (== SOURCE.md cardalog pin)
+#   fetched blob sha: fda6b6d25039215c99233965c84b114d817baea2 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (lane 94 r29 ADDENDUM 16 rewrite, disclosed): the source
 # validator is parameterised over govActionId: TxOutRef, expiry: int,
 # ownerPkh: PubKeyHash (index.pebble:4-6, applied per declaration order).

@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-144-plutus-apps-use-case-multisig
 #   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a : plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
-#   fetched blob sha: 7ea4cd23124d52d696510f3ab94baf9135c2bf (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6 (== SOURCE.md cardalog pin)
+#   fetched blob sha: 7ea4cd23124d52d696510f153ab94baf9135c2bf (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (lane 94 r29 ADDENDUM 16 rewrite, disclosed): the source
 # validator is parameterised over MultiSig{signatories, minNumSignatures}
 # (MultiSig.hs:46-54, applied at :71-74 via mkTypedValidatorParam). The

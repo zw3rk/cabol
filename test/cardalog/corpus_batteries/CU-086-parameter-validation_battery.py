@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-086-parameter-validation
 #   original: Anastasia-Labs/aiken-design-patterns @ dab059406035ed30a9464211822b1e5520d21cfc : lib/aiken-design-patterns/parameter-validation.ak
-#   fetched blob sha: 1c75a0e7d4c867291eefa56aa54ee0cbaed195 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b (== SOURCE.md cardalog pin)
+#   fetched blob sha: 1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; artifact is an accept-all spending wrapper).
 # WIRE SHAPE: the source file is a design-pattern LIBRARY (no validator entry
 #   point): apply_*/wrapper* families over PlutusData records

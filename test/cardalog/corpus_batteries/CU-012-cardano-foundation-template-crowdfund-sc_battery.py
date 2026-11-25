@@ -2,7 +2,7 @@
 #   unit: CU-012-cardano-foundation-template-crowdfund-sc
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : crowdfund/fullstack/scalus/Crowdfunding.scala
 #   fetched blob sha: fc10d5efcd2b12a6c75a6f51a2a3883a7a1e6782 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1 (== SOURCE.md cardalog pin)
+#   source sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; recipient/deadlines ride the spent datum).
 # SOURCE COPY: batch copy rewrite-CU-012-cardano-foundation-template-crowdfund-sc/CU-012-....clog
 # (byte-identical to the repo artifact) plus authored crowdfunding_datum_v1.clog carrying

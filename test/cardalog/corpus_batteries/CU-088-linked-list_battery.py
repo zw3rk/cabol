@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-088-linked-list
-#   original: Anastasia-Labs/aiken-design-patterns @ dab059405eda30a946421e1b0e5520d7f0952f : lib/aiken-design-patterns/linked-list.ak
-#   fetched blob sha: 8178453fab96ba138a1a461300fcb73dc0d5b4 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095 (== SOURCE.md cardalog pin)
+#   original: Anastasia-Labs/aiken-design-patterns @ dab059406035ed30a9464211822b1e5520d21cfc : lib/aiken-design-patterns/linked-list.ak
+#   fetched blob sha: 8178453fab9623c9d075eec476f0f971cf8f885b (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: consumer-wired policy P with root key b"root" under the
 #   disclosed callback-true instantiation (see module docstring); no sidecar.
 # WIRE SHAPE (verified row-by-row against the fetched original linked-list.ak):

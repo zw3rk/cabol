@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-103-opshin-example-liquidity-pool
 #   original: OpShin/opshin @ 870817746fecf13ac7d0bdea99ff3f35702c38ae : examples/smart_contracts/liquidity_pool.py
-#   fetched blob sha: efa48c39e1b27d506c58bed3897faab03d4d (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9 (== SOURCE.md cardalog pin)
+#   fetched blob sha: efa48c39e1b27d506e35807bed3897faab03d4d5 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters in artifact; artifact is tag-facts-only reject-all).
 # WIRE SHAPE (verified against fetched liquidity_pool.py):
 # ENCODER: datum PoolState, redeemer PoolAction = Union[AddLiquidity,

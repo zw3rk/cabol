@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-133-plutus-cardano-samples
-#   original: ernius/plutus-cardano-samples @ 3b5476e45725578622889114e1b36d9cf56535 : src/MathBounty.hs
-#   fetched blob sha: 5774ab2b3bc80cc5c90f94b69909e4edb0f5d33 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78 (== SOURCE.md cardalog pin)
+#   original: ernius/plutus-cardano-samples @ 3b5476e45725578622889114e1b36d9a6cf56535 : src/MathBounty.hs
+#   fetched blob sha: 5774ab2b3bc80cc5c90f94b69909e4edb0f5d33c (origin: github; bytes fetched at the pinned commit)
+#   source sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; artifact is clauseless reject-all).
 # WIRE SHAPE (verified against fetched MathBounty.hs):
 # ENCODER: MathBountyDatum {mTarget :: Integer} (MathBounty.hs:50-53, unstableMakeIsData);

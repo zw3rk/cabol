@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-035-cardano-foundation-template-token-transf
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : token-transfer/onchain/aiken/validators/token-transfer.ak
-#   fetched blob sha: 49e21c547ae3dc780336b48c62b0e2f18a3 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02 (== SOURCE.md cardalog pin)
+#   fetched blob sha: 49e21c547ae3dc78023346f00c48d62b0e2f18a3 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (lane 94 r29 ADDENDUM 16, disclosed): the source validator is
 # parameterised over (receiver, policy, assetName) (token-transfer.ak:20-25).
 # The artifact binds receiver via :- param + the batch sidecar

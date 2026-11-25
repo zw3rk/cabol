@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-152-plutus-apps-use-case-token-account
 #   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a : plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
-#   fetched blob sha: d4e4fcca0a100591e10390d750b3222e8cca (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2 (== SOURCE.md cardalog pin)
+#   fetched blob sha: d4e4fcca2d0a100591d29337be1cf3cc4d1f3768 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (lane 94 r29 ADDENDUM 16, disclosed): the source validator is
 # parameterised over Account (TokenAccount.hs:69, 128-133). The battery
 # instantiates the ADA asset class (currency = lovelace symbol + empty name,

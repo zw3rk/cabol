@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-213-cardano-masterpiece
-#   original: HarmonicLabs/the-cardano-masterpiece @ 9b10fa17dd0fbb3cd2e71fe7fc7b1351a4fcab : src/masterpiece.pebble
-#   fetched blob sha: 184e3fc1881c7dad27e8cba010c8a50d6249b (origin: github; bytes fetched at the pinned commit)
-#   source sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c (== SOURCE.md cardalog pin)
+#   original: HarmonicLabs/the-cardano-masterpiece @ 9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab : src/masterpiece.pebble
+#   fetched blob sha: 184e3fc1881c6d622b27ecd8486061a11386ad16 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters in artifact; artifact is tag-facts-only reject-all).
 # WIRE SHAPE (verified against fetched masterpiece.pebble):
 # ENCODER: mint init(...) one-shot genesis asserting the exact mint

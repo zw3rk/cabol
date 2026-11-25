@@ -2,7 +2,7 @@
 #   unit: CU-057-fluidswaps
 #   original: FluidTokens/ft-cardano-fluidswaps-sc @ cf50edf86ffce037a2337ea834bc7d11a7079b56 : validators/swap.ak
 #   fetched blob sha: 9b32675a8d7d28670e8eb281f3474a906f121b38 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02 (== SOURCE.md cardalog pin)
+#   source sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (disclosed): the source validator is parameterised over hashed_password,
 # owner_ada_pubkey_hash, _owner_external_chain_pubkey, deadline,
 # external_user_chain_pubkey (swap.ak:11-17, baked into the script hash). The

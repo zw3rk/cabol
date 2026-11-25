@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-112-opshin-example-vesting
 #   original: OpShin/opshin @ 870817746fecf13ac7d0bdea99ff3f35702c38ae : examples/smart_contracts/vesting.py
-#   fetched blob sha: 2f3f9bab877b85c0d7efb8dc505ce7b868dc355 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885 (== SOURCE.md cardalog pin)
+#   fetched blob sha: 2f3f9bab877b85c0c7f505ced9beefb668dc355c (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (validator takes no parameters; beneficiary/deadline ride the datum).
 # REWRITE (ADDENDUM 16, disclosed): repo SRC failed compile with
 # CLOG-E3102 on `vesting_params_v1` (no such product in src/cardalog/lib).

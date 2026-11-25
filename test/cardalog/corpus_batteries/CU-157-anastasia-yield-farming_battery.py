@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-157-anastasia-yield-farming
-#   original: Anastasia-Labs/yieldfarming @ ec10ce6bbf1c20338c6b856aa51aa35fb042e4 : src/YieldFarming.hs
+#   original: Anastasia-Labs/yieldfarming @ ec10ce6bbf1c20338c6b786555319aa51fb042e4 : src/YieldFarming.hs
 #   fetched blob sha: ca087937519933ed4296a67b3ad57e9405d4a41a (origin: github; bytes fetched at the pinned commit)
-#   source sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08 (== SOURCE.md cardalog pin)
+#   source sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (batcherCS/batcherTN have no locked construct and are not relocated; owner rides the spent datum coarsened to payment_key_hash, CU-017 Address convention, disclosed).
 # SOURCE COPY: batch copy rewrite-CU-157-anastasia-yield-farming/CU-157-....clog
 # (repo artifact minus the clauseless-carrier AddRewards clause/selector/decls,

@@ -2,7 +2,7 @@
 #   unit: CU-106-opshin-example-micropayments
 #   original: OpShin/opshin @ 870817746fecf13ac7d0bdea99ff3f35702c38ae : examples/smart_contracts/micropayments.py
 #   fetched blob sha: 6129882ec5e15810ca2c10dfd35ac1d93610aa5f (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3 (== SOURCE.md cardalog pin)
+#   source sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; parties ride the spent datum).
 # SOURCE COPY: batch copy rewrite-CU-106-opshin-example-micropayments/CU-106-....clog
 # (byte-identical to the repo artifact) plus authored payment_channel_datum_v1.clog

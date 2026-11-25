@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-231-pluto-assembler-examples
-#   original: Plutonomicon/pluto @ e0b3263702329be09a636a16b6425b1e5950 : examples/contracts/sample/validator.pluto
-#   fetched blob sha: feec582e939ebfe342b1bd5b5b9cb9d26027e (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74 (== SOURCE.md cardalog pin)
+#   original: Plutonomicon/pluto @ e0b3263702329be09a636a16b64251b15f5e1590 : examples/contracts/sample/validator.pluto
+#   fetched blob sha: feec5828e939ebfe2cab935b5b9293cb9d26027e (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: the Pluto sample closes over the beneficiary pkh as its first
 # lambda argument (validator.pluto). The artifact relocates it into the
 # gift datum (gift_datum_v1, Constr 0 [payment_key_hash]); the battery's

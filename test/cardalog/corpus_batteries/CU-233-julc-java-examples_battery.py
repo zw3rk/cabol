@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-233-julc-java-examples
-#   original: bloxbean/julc @ 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db : julc-playground/src/main/resources/examples/VestingValidator.java
-#   fetched blob sha: 15016ca7ec3a6e7c65a4ba0cc2f66c0caa88 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5 (== SOURCE.md cardalog pin)
+#   original: bloxbean/julc @ 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6 : julc-playground/src/main/resources/examples/VestingValidator.java
+#   fetched blob sha: 15016ca7ec3a7db95c94478e01a8609336004860 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: no parameters; no sidecar.
 # WIRE SHAPE (verified row-by-row against the fetched original VestingValidator.java):
 # ENCODER (original type definitions fixing tag/arity/field order):

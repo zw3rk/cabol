@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-033-cardano-foundation-template-storage-aike
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : storage/onchain/aiken/validators/storage.ak
-#   fetched blob sha: d095ad6e9c738ec54c8b521eabff743eba76b8 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: b48a15ade7616ae25db081c2a1c034854dd65fff4a15fc2638587ac501b4f3 (== SOURCE.md cardalog pin)
+#   fetched blob sha: d095ad6e9c738ec54d85b5211eabff743eba76b8 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3 (== SOURCE.md cardalog pin and fetch manifest row)
 #   artifact: batches/3/rewrite-CU-033-cardano-foundation-template-storage-aike.clog (batch rewrite:
 #   drops the unresolvable storage_datum_v1 import, CLOG-E3102; no code term references it)
 # DEPLOYMENT: none.

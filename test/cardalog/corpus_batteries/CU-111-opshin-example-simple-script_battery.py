@@ -2,7 +2,7 @@
 #   unit: CU-111-opshin-example-simple-script
 #   original: OpShin/opshin @ 870817746fecf13ac7d0bdea99ff3f35702c38ae : examples/smart_contracts/simple_script.py
 #   fetched blob sha: 3c397221ee25a2d86aafd9098dc292d5707e3560 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 768babf1f304bae2f177fa380131e49123cc6ec31a001966aa8240cb4658c (== SOURCE.md cardalog pin)
+#   source sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c (== SOURCE.md cardalog pin and fetch manifest row)
 #   artifact: batches/3/rewrite-CU-111-opshin-example-simple-script.clog (batch rewrite: adds the
 #   RequireBefore leg over tx_validity_end/2; STALE pilot inexpressibility claim re-verified FALSE)
 # DEPLOYMENT (lane 94 r29 rewrite, disclosed): the source Script parameter is one

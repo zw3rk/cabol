@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-053-cip-113-programmable-tokens-platform
-#   original: cardano-foundation/cip113-programmable-tokens-platform @ e63fa0af433ee39b2561cdd7979e1c91989 : src/substandards/freeze-and-seize/validators/blacklist_mint.ak
-#   fetched blob sha: 001e468b387c4c5873e1a2b7ab87ccf039d65 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327 (== SOURCE.md cardalog pin)
+#   original: cardano-foundation/cip113-programmable-tokens-platform @ e63fa0af433ee39b2069521c2dd7579e1c919f89 : src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+#   fetched blob sha: 001e468b387860ad7c776ce3b7ab87ccf039d65d (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters in artifact; artifact is tag-facts-only reject-all).
 # WIRE SHAPE (verified against fetched blacklist_mint.ak):
 # ENCODER: validator blacklist_mint(utxo_ref, manager_pkh), mint handler with

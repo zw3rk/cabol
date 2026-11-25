@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-234-hebi-example-contracts
-#   original: OpShin/hebi @ c598196f2d20b5a053d1e0ded7e551d74299cac : examples/smart_contracts/marketplace.py
+#   original: OpShin/hebi @ c598196f2d20b5a053d1a0dedd7e551d74299cac : examples/smart_contracts/marketplace.py
 #   fetched blob sha: b79de4ddf0a1498191be009d483f330aea659e23 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe (== SOURCE.md cardalog pin)
+#   source sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; vendor/owner ride the spent datum).
 # SOURCE COPY: batch copy rewrite-CU-234-hebi-example-contracts/CU-234-....clog
 # (byte-identical to the repo artifact) plus authored listing_datum_v1.clog

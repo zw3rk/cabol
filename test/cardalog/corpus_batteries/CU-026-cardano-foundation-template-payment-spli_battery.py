@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-026-cardano-foundation-template-payment-spli
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
-#   fetched blob sha: 3aee74295ca8e59ebb0db301decec7965372ecd13f (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f (== SOURCE.md cardalog pin)
+#   fetched blob sha: 3aee74295ca8e59ebb0db301decec7965372d13f (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; artifact is CLG-17(b) reject-all).
 # WIRE SHAPE (verified against the fetched PaymentSplitterValidator.scala):
 # ENCODER: datum is untyped Option[Data] and ignored; validator is spending-only

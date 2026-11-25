@@ -2,7 +2,7 @@
 #   unit: CU-146-plutus-apps-use-case-ping-pong
 #   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a : plutus-use-cases/src/Plutus/Contracts/PingPong.hs
 #   fetched blob sha: 70db6d0c78c82a21f3dce561d80e891a4d20145a (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f (== SOURCE.md cardalog pin)
+#   source sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; states ride the spent datum).
 # SOURCE COPY: batch copy rewrite-CU-146-plutus-apps-use-case-ping-pong/CU-146-....clog
 # (repo artifact minus the clauseless-carrier Ping/Pong clauses/selectors/decls,

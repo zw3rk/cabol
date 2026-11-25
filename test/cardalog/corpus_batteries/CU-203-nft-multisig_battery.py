@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-203-nft-multisig
-#   original: lley154/helios-examples @ 186166e1a8dff76cdd1a064bc28f322e57150 : nft-multisig/pages/index.tsx
-#   fetched blob sha: 90eed1fea07805807c6a064bd3f913bde4b6ca (origin: github; bytes fetched at the pinned commit)
-#   source sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758 (== SOURCE.md cardalog pin)
+#   original: lley154/helios-examples @ 186166e1a8dff66b1ddc6a064bc28f322e57150d : nft-multisig/pages/index.tsx
+#   fetched blob sha: 90eed1fea7870580d6e6ab0d4913fbd383e4b6ca (origin: github; bytes fetched at the pinned commit)
+#   source sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (lane 94 r29 ADDENDUM 16, disclosed): the Helios minting script
 # closes over runtime buyer/seller/admin key hashes (index.tsx:168-176). The
 # artifact enrolls admin as a source fact

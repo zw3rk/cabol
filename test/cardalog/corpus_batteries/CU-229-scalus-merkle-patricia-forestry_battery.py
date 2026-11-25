@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-229-scalus-merkle-patricia-forestry
-#   original: scalus3/scalus @ ea3f939b3dc3beb9a4609c46420d3a53c8e6 : scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
-#   fetched blob sha: 4b920efcb3bfb5987ae375a07de9fa28ff2ee8769 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 56150c73c41559139a5bb5964eba219696cd225861e1cd0259ac15bebb3 (== SOURCE.md cardalog pin)
+#   original: scalus3/scalus @ ea3f939bdc3beb9e7390b4609c46420d3a53c8e6 : scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+#   fetched blob sha: 4b920efcb3bfb598ea375a07de9fa28ff2ee8769 (origin: github; bytes fetched at the pinned commit)
+#   source sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (library: no validator, no parameters).
 # WIRE SHAPE (verified row-by-row against the fetched original MerklePatriciaForestry.scala):
 # ENCODER (original type definitions fixing tag/arity/field order):

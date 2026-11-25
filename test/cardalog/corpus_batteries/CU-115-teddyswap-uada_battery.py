@@ -2,7 +2,7 @@
 #   unit: CU-115-teddyswap-uada
 #   original: teddy-swap/uada-contracts @ b961f5e9b2516d8aff3956af0bdb610c6e33a5a8 : uada/onchain/uada.py
 #   fetched blob sha: 1e45bde1e254db5c31fc34785308f51efe9fce0b (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a (== SOURCE.md cardalog pin)
+#   source sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a (== SOURCE.md cardalog pin and fetch manifest row)
 #   sibling grounding: uada/onchain/util.py @ same commit (UAdaStakingPosition CONSTR_ID 1, policy_id + token_name)
 # DEPLOYMENT: none (no parameters; auth NFT policy has no call site, CLG-19.3).
 # SOURCE COPY: batch copy rewrite-CU-115-teddyswap-uada/CU-115-....clog

@@ -2,7 +2,7 @@
 #   unit: CU-089-validity-range-handling
 #   original: Anastasia-Labs/aiken-design-patterns @ dab059406035ed30a9464211822b1e5520d21cfc : lib/aiken-design-patterns/validity-range-normalization.ak
 #   fetched blob sha: 74c1314ae8e440327be81a68a5c51a025dda5ba7 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9 (== SOURCE.md cardalog pin)
+#   source sha256: 6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; library module, no validator params).
 # WIRE SHAPE (verified row-by-row against the fetched original validity-range-normalization.ak):
 # ENCODER (original type definitions fixing tag/arity/field order):

@@ -1,8 +1,8 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-166-plinth-plutarch-comparison-certifying-vo
-#   original: seungheonoh/plinth-plutarch-comparison @ e21532661107f5d4feb80f9b1dcdf3ddb3b023f : src/Certifying/Contracts/Certifying.hs
+#   original: seungheonoh/plinth-plutarch-comparison @ e21532661107f5d4feb380f9b1dcdf3ddb3b023f : src/Certifying/Contracts/Certifying.hs
 #   fetched blob sha: 0a2ce09e89edee5a0bb0728a01816b7372831043 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026 (== SOURCE.md cardalog pin)
+#   source sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026 (== SOURCE.md cardalog pin and fetch manifest row)
 #   sibling grounding: scalus3/scalus @ ea3f939bdc3b, onchain/plutus/v3/Contexts.scala (TxCert RegStaking 0, UnRegStaking 1, DelegStaking 2, RegDeleg 3)
 # DEPLOYMENT: none (threshold rides the redeemer per transaction).
 # SOURCE COPY: batch copy rewrite-CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-....clog

@@ -1,7 +1,7 @@
 # PROVENANCE (lane 94 r29, mechanically checked):
 #   unit: CU-129-muesliswap-myield-contracts
 #   original: MuesliSwapTeam/muesliswap-myield-contracts @ ece98ab609a9c11f5329f5532038fb33504aaa73 : src/MuesliSwapMYield/Minting.hs
-#   fetched blob sha: 999fcc0df621db66a1b625f9941c2028963d4013 (origin: software-heritage; recovered copy verified sha256-equal)
+#   fetched blob sha: 999fcc0df621db66a1b625f9941c2028963d4013 (origin: software-heritage; bytes fetched at the pinned commit)
 #   source sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised. MintingParams are compile-time source
 # constants applied at Minting.hs:77-80 (mpTokenName "MYIELD" :59,

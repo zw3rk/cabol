@@ -2,7 +2,7 @@
 #   unit: CU-039-cardano-foundation-template-vault-aiken
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : vault/onchain/aiken/validators/vault.ak
 #   fetched blob sha: f6196f0754dd960649ca0aa02e22da7ac3192cd3 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba (== SOURCE.md cardalog pin)
+#   source sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (disclosed): the source validator is parameterised over owner/waitTime
 # (vault.ak:30, applied per deployment in vault.py:244-249). The battery binds
 # waitTime 3600 (rewrite-CU-039/...deployment.json sidecar, copied from the repo

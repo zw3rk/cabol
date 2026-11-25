@@ -2,7 +2,7 @@
 #   unit: CU-136-plutus-apps-use-case-crowdfunding
 #   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a : plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
 #   fetched blob sha: 645299e42c01d239d8fb8b4e4039056d78117576 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45 (== SOURCE.md cardalog pin)
+#   source sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (disclosed): the source validator is parameterised over Campaign{deadline,
 # collectionDeadline, owner} (Crowdfunding.hs:83-93, applied into the script hash).
 # The battery instantiates deadline 1000 / collectionDeadline 2000
