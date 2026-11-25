@@ -88,12 +88,13 @@
    0, CompletePegIn Constr 1; the pinned validator's match order agrees,
    peg-in.ak:237, :338; PAS-18). An undeclared redeemer matches no arm and
    rejects. The Close payloads (burnt_peg_in_nft_asset_name, proof) and
-   the ten CompletePegIn payloads have no constructor-payload form
-   (PAS-15(3)) and die at the ABI (PAS-13): no operand channel exists for
-   the recipient, the BIP-322 signature, the indices or the sweeping
-   outpoint. The nested ClosePegInProof (NeverSwept = 0, Duplicate = 1,
-   types/peg-in.ak:46-68) is a payload with no nested-dispatch form; its
-   two branches are recorded, not dispatched.
+   the ten CompletePegIn payloads bind via constr for Bytes/Integer
+   fields (CU-022 precedent); the operands stay unread — the BIP-322
+   signature needs secp verification [CAP:SECP], the indices need input
+   enumeration [CAP:INPUT-ENUM] — and no operand channel exists for
+   the recipient or the sweeping outpoint. The nested ClosePegInProof (NeverSwept = 0, Duplicate = 1,
+   types/peg-in.ak:46-68) binds its outer fields via constr but dispatches
+   no inner branches; its two branches are recorded, not dispatched.
 
    Dropped handlers (the disclosed alternative). Mint (:99-212): the
    burn-only arm [] -> True (:109-115) and the single-mint arm's nine

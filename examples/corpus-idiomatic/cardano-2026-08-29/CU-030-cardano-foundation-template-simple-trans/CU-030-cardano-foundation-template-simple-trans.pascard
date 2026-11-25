@@ -8,8 +8,10 @@
     redeemer Action = Deposit(amount: Value) | Withdraw(amount: Value) is
     kept in source constructor order as the payload-less
     TransferAction = (Deposit, Withdraw) — Constr 0 / Constr 1 tag order
-    preserved (PAS-18); the Value payloads have no constructor-payload form
-    on this surface (PAS-15(3)), and the route decodes bare constructors at
+    preserved (PAS-18); payload fields bind for Bytes/Integer
+    (CU-022 precedent) but not for Value-typed fields — the located
+    [PASC-EP-E008] refuses `amount: Value` — and the route decodes bare
+    constructors at
     exact arity 0, so source-shaped payload-bearing redeemers (Constr 0/1
     with one Value field) are rejected at dispatch and never reach the
     signer gates. Expressed policy: Deposit requires the owner signature,

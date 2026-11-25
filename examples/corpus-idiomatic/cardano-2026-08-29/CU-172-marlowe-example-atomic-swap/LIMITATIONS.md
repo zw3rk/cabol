@@ -21,7 +21,7 @@ Lane uncertainties for the reviewer: Sibling divergence resolved by fusion: CU-1
 ## pascard
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (swap fires with neither deposit locked; exact amounts and timeout fences dropped); located refusal, no artifact ships
-- Deposit honest guard AdaDepositLocksThirtyMillionToScript (exact 30M ADA-provider deposit, swap-of-ada-for-ada.yaml:35-47); state threading, exact amounts and the upper-bound fences are inexpressible.
+- Deposit honest guard AdaDepositLocksThirtyMillionToScript (exact 30M ADA-provider deposit, swap-of-ada-for-ada.yaml:35-47): the upper-bound fences spell as EndsBefore over per-instance literals (CU-136 precedent); the gap rests on state threading and the exact-30M deposit check (value sums missing [CAP:VALUE-SUM]).
 - Battery refs: r27 battery CU-172.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: swap with no deposits + wrong-amount deposit) and CU-172.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Both upper-bound timeout fences (1929587625000 outer :88-89, 1961123625000 inner :86-87, timeout_continuation close) dropped: arms fail-open in time — the retired wording claimed only lower-bound Validity predicates were evidenced (retired form, superseded r32); the EndsBefore upper-bound endpoint is evidenced (CU-136 precedent); this artifact renders neither bound on these arms and the timeout_continuation close consequences stay unenforceable for lack of state threading (PAS-15(3)).

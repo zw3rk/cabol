@@ -90,9 +90,9 @@ Lane uncertainties for the reviewer: Posture: kept the single expressible guard 
 - net acceptance relation vs the source: neither weaker nor stronger — Buy accepts anything the redeemer names (strictly weaker on Buy); WithdrawOrUpdate rejects all source-shaped datums (fail-closed / strictly stronger on that leg against the source wire schema)
 - datum_tag blake2b_256 over serialise_data of the spent output reference unexpressible: no arbitrary hash computation or output-reference access; sole evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b)
 - find_payout_outputs redeemer-offset output-list slicing unexpressible: collection iteration/lists (PAS-15(6))
-- per-payout output address match, output-datum equality, ADA-only single-asset unpacking and quantity>=amount checks unexpressible: manual output scans forbidden (PAS-12), Value operations (PAS-15(12)), no equality/boolean operators (PAS-15(11))
+- per-payout output address match, output-datum equality, ADA-only single-asset unpacking and quantity>=amount checks unexpressible: manual output scans forbidden (PAS-12), Value operations missing (PAS-15(12)) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]; =/and/or ship but the compared outputs are unaddressable
 - payout summation and recursion in check_payouts/check_payouts_aux unexpressible: arithmetic and function declarations/recursion (PAS-15(11), PAS-15(7))
-- authorizer-signature discount branch unexpressible: no if/then/else (PAS-15(5)), no disjunction (PAS-15(11)); deliberately NOT approximated by an authorizer require, which would change the policy
+- authorizer-signature discount branch dropped with the payout-amount legs (arithmetic missing [CAP:ARITH] (PAS-15(11))); or-disjunction and the if-expression ship, but keeping the branch while dropping the discounted amounts would change the policy — deliberately NOT approximated by an authorizer require
 - marketplace fee approximation payouts_sum*50/49/50 unexpressible: arithmetic operators (PAS-15(11))
 - marketplace script-address equality unexpressible: Address/ScriptCredential field types not evidenced (PAS-15(10)); ValuePaidToAtLeast's evidenced recipient form is a PaymentKeyHash datum field
 - redeemer payload payout_outputs_offset: Int dropped (constructor payload binding forbidden, PAS-13); constructor kept bare in source order to preserve wire ABI (PAS-18)

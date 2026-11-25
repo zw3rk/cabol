@@ -76,7 +76,7 @@ Lane uncertainties for the reviewer: Lane id spelled exactly as the work order p
 - Join: exactly-one-continuing-output with inline updated BetDatum (bet.ak:88-102) — no output scan or continuing-output datum access (PAS-12, PAS-15(6)/(8))
 - Join: joining player's signature key_signed(new_datum.player2) (bet.ak:108) reads the NEW datum — inaccessible; SignedBy(Datum.player2) was rejected as a guard because it names the pre-join empty sentinel and would fail open on already-joined bets
 - Join: unchanged oracle/player1/expiration in the new datum (bet.ak:109-110, 116) — new datum inaccessible (PAS-15(8))
-- Join: player2=="" sentinel test and joining_player!=player1/!=oracle conflict-of-interest inequalities (bet.ak:106, 112-113) — no equality/inequality operator (PAS-15(11)); empty-bytes sentinel has no surface literal
+- Join: player2=="" sentinel test and joining_player!=player1/!=oracle conflict-of-interest inequalities (bet.ak:106, 112-113) — equality and disequality ship (=, not (x = y)); the guard needs an empty-bytes literal and none of the evidenced literal forms covers one
 - Join: exact pot doubling lovelace_of(output)==2*lovelace_of(input) (bet.ak:115) — no value arithmetic or aggregation (PAS-15(11)/(12))
 - Join/CREATE: valid_before(expiration) (bet.ak:59, 117) — the retired wording denied an upper-bound endpoint (retired form, superseded r32); the EndsBefore upper-bound endpoint is evidenced (CU-136 precedent); the Join arm renders no legs (fail-closed via SignedBy(nobody)), so the bound choice is moot on this arm
 - Join: bet-token identity check, input value carries a token under the script's own policy (bet.ak:82-86) — no token inspection, no own-policy accessor (PAS-15(12); PAS-11 DON'T)

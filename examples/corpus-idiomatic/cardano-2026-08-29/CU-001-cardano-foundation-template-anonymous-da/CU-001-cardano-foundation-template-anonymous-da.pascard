@@ -23,8 +23,10 @@
     list.any(extra_signatories, fn(pkh) { blake2b_256(concat(pkh, nonce))
     == committed_id }) has no evidenced blake2b or byte-concat form
     (PAS-13 names blake2b as a gap; only Context.Redeemer.Sha256 is
-    evidenced), no function literals (PAS-15(7)) and no equality/general
-    operators beyond the evidenced comparison (PAS-15(11)); no fixed pkh
+    evidenced), no function literals (PAS-15(7)); equality itself ships
+    (= over key hashes, bytes and Integers — CU-022/CU-058 precedent)
+    and is not the blocker here: the leg fails on the missing blake2b,
+    byte-concat and value forms above. No fixed pkh
     exists to feed SignedBy — anonymity is the design, nothing binds the
     committer on-chain — so no datum-field or const signer approximation is
     possible (PAS-08; PAS-21(3) forbids invented key hashes). The redeemer

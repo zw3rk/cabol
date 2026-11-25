@@ -26,8 +26,9 @@
    Redeemer ABI: the source enum Action (:39-42) declares Join /
    Win(oracleOut) / Timeout in that order; the artifact keeps all three
    constructors in source order as wire positions 0/1/2 (PAS-18) and
-   drops only Win's payload (oracleOut, the oracle reference-input index)
-   - no constructor payloads on this surface (PAS-15(3)).
+   drops only Win's payload (oracle input index): fields bind via
+   constr (CU-022 precedent); the index use needs reference-input
+   reads [CAP:REF-INPUT].
 
    The PricebetDatum record preserves the source PricebetState field
    order (:30-36): owner/player/deadline/exchange_rate. PubKeyHash maps
@@ -65,8 +66,10 @@
    the CONTINUING output's datum; SignedBy(Datum.player) would name the
    spent datum and fail decode on unjoined bets, so it is not a guard
    (CU-008 adjudication) - and the unchanged
-   owner/deadline/exchange-rate equalities (:93-99; no equality
-   operator, PAS-15(11)). The branch requires the 56-zero const nobody
+   owner/deadline/exchange-rate equalities (:93-99; equality itself
+   spells with =, CU-022 precedent, but the operands live in the
+   continuing-output datum outside surface addressing, PAS-15(6)/(8)).
+   The branch requires the 56-zero const nobody
    to have signed (PAS-21(3) instantiation placeholder, not a source
    value), which no real key satisfies; the typed decode of an unjoined
    (None-shaped) datum rejects independently. Net acceptance relation

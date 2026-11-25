@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: one posture judgment resolved by lane 53 â€
 - Join accepts nothing (strictly stronger, liveness loss): 56-zero nobody signature placeholder plus unjoined-datum decode failure (PAS-19(b)/PAS-21(3), CU-007/CU-008 precedent)
 - Win strictly weaker on the artifact-ABI datum class: any player-signed tx accepted at any time; deadline fence (negated isEntirelyAfter), reference-input view, credential equality, beacon-NFT quantityOf, oracle inline datum, oracle-timestamp fence, and Rational cross-multiplication all inexpressible (two new gaps beyond the PAS-15 register: negated lower-bound validity spelling; reference-input access)
 - Timeout exact on joined datums (SignedBy(owner) + STRICT StartsAfter); strictly stronger on unjoined datums (None-shaped player fails decode, killing the source-accepted unjoined reclaim)
-- Win redeemer payload (oracle input index) dropped - no constructor payloads (PAS-15(3))
+- Win redeemer payload (oracle input index): fields bind via constr (CU-022 precedent); the index use needs reference-input reads [CAP:REF-INPUT]
 - Validator parameter PricebetConfig(oracleScriptHash) unmapped - both consumption sites inexpressible, so neither PAS-21(3) relocation nor placeholder has any use
 - Rational exchange_rate declared but never dereferenced; Option[PubKeyHash] player flattened (PAS-15(8)); PosixTime->Integer (PAS-15(10)); PubKeyHash->PaymentKeyHash nominal coarsening
 - Inline-vs-hashed datum distinction not expressible (CU-040 record); source require(<msg>) error strings dropped (PAS-07); OracleBeaconName/error vals unrendered (PAS-15(7))

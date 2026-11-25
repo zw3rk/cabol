@@ -17,7 +17,7 @@ Lane uncertainties for the reviewer: The parser/compiler was NOT run (the ask fo
 ## pascard
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (oracle reports and settlement fire with no prior margin; price and timeout legs dropped); located refusal, no artifact ships
-- Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin, contract-for-differences.yaml:39-50); state threading, choice values, settlement arithmetic and the upper-bound fences are inexpressible.
+- Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin, contract-for-differences.yaml:39-50): the upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); the gap rests on state threading, choice values and settlement arithmetic [CAP:VALUE-SUM] [CAP:ARITH].
 - Battery refs: r27 battery CU-171.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: unfunded oracle report + unordered settlement) and CU-171.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Deposit exact-amount legs (Semantics.hs:685) unexpressible: no value-received-by-script accessor (PAS-12 bars output scans) - both deposit arms fail-open on amount.
@@ -48,7 +48,7 @@ Lane uncertainties for the reviewer: Parse route not run — prohibited by the w
 ## karda
 
 - No redeemer/action dispatch on the locked surface (KRD-15(4)) - one body serves all arms, redeemer-blind soundness rule applied
-- No upper-bound validity view; only the effective lower bound is documented (KRD-15(5)/(6)) - all six timeout fences inexpressible and datum-carried
+- Upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); this unit renders only the lower-bound checks, so every arm stays fail-open past its upper fence (KRD-15(5)/(6))
 - A minting combinator is sanctioned (KRD-27, R3-MK lane merged 2026-10-08) - role-token mint disclosed, no entry registered for it (recorded gap stands, CU-084/CU-201 posture); re-derivation against the landed boundary is open, not pursued in this lane.
 - No identity-literal spelling (KRD-12/KRD-15(1)) - roles-currency MarloweParams parameter recorded as gap, not relocated, not fabricated (KRD-19(3)). — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's subjects are identity-valued (policy ids / key hashes / credentials / script hashes) and remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged — identity arrives only from the script context). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Datum field types beyond PubKeyHash/POSIXTime have no attested locked spelling; MarloweDataV1 field types are the product datum library's implementation contract

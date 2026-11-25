@@ -62,8 +62,9 @@
    liveness loss, no class loosened); UpgradeProtocol(6) lands on the one
    expressible branch; Constr 0/1 land on fail-closed fillers and reject, matching
    the source. The per-constructor redeemer payloads (state/holder indices, elected
-   slot leader, secret, signature, aux output datum) have no constructor-payload
-   form (PAS-15(3); PAS-13) and carry no operands into the policy.
+   slot leader, secret, signature, aux output datum) bind via constr
+   (CU-022 precedent) but belong to dropped legs, so they carry no
+   operands into the kept UpgradeProtocol policy.
 
    Expressed subset - one leg: the UpgradeProtocol arm (:538-541) is exactly
    check_owner_signed_tx(state.params.upgrade_approval, tx_info), i.e. for a

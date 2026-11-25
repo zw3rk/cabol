@@ -40,12 +40,16 @@
    expiration, the same reduction CU-040 pinned for this helper, and
    the surface validity view fails closed on infinite bounds exactly as
    Scalus does). Dropped legs on this branch: the redeemer payload
-   (winner: PubKeyHash, payoutOutputIdx: BigInt) has no surface form -
-   no constructor payloads (PAS-15(3)), operands ride only through
-   predicate checks (PAS-13) - so payoutOutputIdx >= 0 (163-165) and
-   the winner-identity check winner === player1 || winner === player2
-   (168-171) are unenforceable; the joined-state guard
-   player2.hash.length != 0 (172-175) has no inequality and the
+   (winner: PubKeyHash, payoutOutputIdx: BigInt) binds via
+   `constr 0 (winner: ..., payoutOutputIdx: ...)` (CU-022 precedent),
+   so payoutOutputIdx >= 0 (163-165) spells over the bound Integer
+   and the winner-identity check winner === player1 || winner ===
+   player2 (168-171) spells with = and or over the bound key hashes;
+   the arm stays dropped with the payout-routing leg (no output scan
+   [CAP:OUTPUT-SCAN]). The joined-state guard
+   player2.hash.length != 0 (172-175): disequality ships as
+   not (x = y), but .length has no accessor and the empty-hash
+   literal has no spelling; the
    empty-hash sentinel no literal (PAS-15(11)); the indexed payout
    lookup outputs.at(payoutOutputIdx) (166-167) - the source's V005
    double-satisfaction fix - needs output indexing (no output scan,
@@ -74,7 +78,9 @@
    current-bet-is-open sentinel player2.hash.length === 0 (109-112);
    the input and output bet-token checks (113-121, V002 fix; no token
    inspection); the full-address equality including staking credential
-   (123-126, V016 fix; no equality, PAS-15(11)); the joiner signature
+   (123-126, V016 fix; surface = covers key hashes, CU-022 precedent,
+   while the full Address including staking credential has no surface
+   type, PAS-15(10)); the joiner signature
    isSignedBy(joiningPlayer) (127-130) reads the CONTINUING output's
    datum, not the spent one - SignedBy(Datum.player2) would name the
    pre-join empty sentinel and even fail open on already-joined bets,

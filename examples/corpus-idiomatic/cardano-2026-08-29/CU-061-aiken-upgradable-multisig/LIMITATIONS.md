@@ -90,7 +90,7 @@ Lane uncertainties for the reviewer: singular_utxo_indexer (aiken_design_pattern
 - Source datum field threshold renamed min_signatures — threshold is a reserved word on this surface (source field threshold, types.ak:9); the round-1 artifact's SignatorySet type and signers field were removed as unsanctioned forms
 - Datum record types the four expressible scalar fields in source order (types.ak:7-13 minus signers); all four retained fields (min_signatures, fund_policy_id, fund_asset_name, spending_limit) are declared but not dereferenced on this surface (CU-037 script_pointer pattern)
 - Source signer list unbounded and duplicate-sensitive (has_enough_signers decrements per matched position, utils.ak:56-74); with no datum-carried set and no count over datum operands, none of that discipline renders
-- Redeemer payloads input_index/output_index dropped — no constructor payload binding (PAS-13); only the constructor tag dispatches
+- Redeemer payloads input_index/output_index: fields bind via constr (CU-022 precedent); the index operands stay unread because their uses need input enumeration [CAP:INPUT-ENUM] (PAS-13). Only the constructor tag dispatches
 - singular_utxo_indexer own-input/own-output anchoring (validation.ak:66-115,126-180) inexpressible — no input/output indexing or scan on this surface [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN]
 - Script(own_policy) credential equality on own input and continuing output inexpressible — no output access (PAS-12 DON'T) [CAP:OUTPUT-SCAN]
 - Multisig state-token continuity (quantity 1 under own policy in input and output) inexpressible — no value/token inspection (PAS-15(12)) [CAP:MINT]

@@ -15,8 +15,10 @@
     with its AtLeast semantics preserved (not tightened to equality; the
     CU-040 Finalize precedent). Dropped legs, all balance-, count- or
     datum-preservation conditions this surface cannot reach (no input or
-    output scanning, no equality comparison, no arithmetic — gaps
-    PAS-15(6)/(8)/(11)/(12)): Deposit's exactly-one-contract-output and
+    output scanning [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN], no arithmetic
+    [CAP:ARITH] — gaps PAS-15(6)/(8)/(11)/(12); equality itself spells
+    with = but its operands here are unaddressable counts and sums):
+    Deposit's exactly-one-contract-output and
     exactly-one-buyer-output counts, its contractBalance ===
     initializationAmount precondition, its contract-output sum
     escrowAmount + initializationAmount (a computed balance —

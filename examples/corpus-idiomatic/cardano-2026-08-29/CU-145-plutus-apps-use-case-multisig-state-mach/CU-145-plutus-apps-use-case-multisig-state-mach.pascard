@@ -99,8 +99,9 @@
       newValue = currentValue - paymentAmount (:229) and the Ada.isZero
       Finished/Holding relock (:232-234) need arithmetic, Value
       operations and if/else (PAS-15(5)/(11)/(12)) and are dropped; the
-      Eq Payment / Eq MSState instances (:82-84, :107-112) consumed by
-      the substrate have no equality form.
+      Eq Payment / Eq MSState instances (:82-84, :107-112) the substrate
+      consumes have no Eq-instance mechanism on this surface (= itself
+      ships for key hashes, bytes and Integers, CU-022 precedent).
 
     Not translated: the dead helpers proposalExpired (:167-171),
     valuePreserved (:181-186) and valuePaid (:188-192) - each defined but

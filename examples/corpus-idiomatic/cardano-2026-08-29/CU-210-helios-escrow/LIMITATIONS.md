@@ -68,14 +68,14 @@ Lane uncertainties for the reviewer: Helios TimeRange.contains is recorded as in
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (past-window cancels, payout-less collects, young-UTxO recycles pass); located refusal, no artifact ships
-- Cancel honest guard CancelWindowContainsNowAndRefundsInputValue: cancelWindowEnd > now (trace 1, EscrowContract.hl:88); upper-bound/input-value legs inexpressible.
+- Cancel honest guard CancelWindowContainsNowAndRefundsInputValue: cancelWindowEnd > now (trace 1, EscrowContract.hl:88). The upper-bound leg spells as EndsBefore over a bound Integer (CU-136 precedent); the input-value leg needs value inspection [CAP:VALUE-SUM]; the guard stays dropped on both legs.
 - Complete honest guard CompletePaysEscrowValueAndExactServiceFee (trace 7, EscrowContract.hl:118): exact-fee leg inexpressible.
 - Recycle honest guard RecycledUtxoOlderThanOneYear: now > createdAt + oneYearTime (trace 12, EscrowContract.hl:134); no age-arithmetic spelling.
 - Battery refs: CU-210.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-210.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Redeemer constructor payloads dropped (Cancel txId/utxoIdx; Complete txOutIds []TxOutId; TxOutId struct) — no constructor-payload or list types (PAS-15(3)/(9)); constructor order Cancel=0/Complete=1/Recycle=2 preserved (PAS-18), so redeemer-driven input selection is unexpressible.
+- Redeemer constructor payloads dropped (Cancel txId/utxoIdx; Complete txOutIds []TxOutId; TxOutId struct) — constr payloads bind for Bytes/Integer fields (CU-022 precedent) but List/struct-typed fields do not bind (no list types, PAS-15(9)); constructor order Cancel=0/Complete=1/Recycle=2 preserved (PAS-18). Redeemer-driven input selection needs input enumeration [CAP:INPUT-ENUM].
 - Datum field paymentTokens (String, position 7, tail; unread by source policy) dropped — no String field type (PAS-15(10)); fields 0-6 keep wire positions.
 - Time fields typed Integer POSIX milliseconds, no unit conversion (the surface PosixTime spelling, PAS-15(10)).
 - BETA_TESTER_MPH const and the beta-tester service-fee waiver dropped — no input policy-membership predicate or Value ops (PAS-15(6)/(12)).

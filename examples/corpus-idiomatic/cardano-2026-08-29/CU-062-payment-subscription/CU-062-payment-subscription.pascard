@@ -62,7 +62,9 @@
    Unsubscribe 2, SubscriberWithdraw 3 under this surface's
    first-declared-is-Constr-0 binding (PAS-18): no shift, no drop. The
    per-branch payloads (input/output indices, additional_intervals,
-   installments_withdrawn) have no constructor-payload form (PAS-15(3);
+   installments_withdrawn) bind via constr (CU-022 precedent) but stay
+   unread — installment counting needs arithmetic, index and interval
+   uses need input enumeration (PAS-15(3);
    PAS-13) and carry no operands into the policy.
 
    Recorded capability gaps, branch by branch - every policy leg of every

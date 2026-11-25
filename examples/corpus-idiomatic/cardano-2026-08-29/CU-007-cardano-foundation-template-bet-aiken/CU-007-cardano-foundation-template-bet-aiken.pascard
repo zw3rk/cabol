@@ -37,16 +37,19 @@
    sidan-lab/vodka 0.1.23 helper the source imports
    (cocktail/vodka_validity_range, bet.ak:10; PAS-16; CU-005/CU-041
    precedent: settlement strictly after expiry, no early calls). Recorded
-   gaps on this branch: the constructor payload winner (bet.ak:125) has
-   no surface form - redeemer operands ride only through predicate checks
-   (PAS-13) - so winner in {player1, player2} (bet.ak:133-135) is
-   unenforceable; the joined-state guard player2 != "" (bet.ak:137) has
-   no equality/inequality operator (PAS-15(11)) and the empty-bytes
-   sentinel no literal; the payout leg - exactly one output, NoDatum, to
+   gaps on this branch: the constructor payload winner (bet.ak:125)
+   binds via `constr 0 (winner: ...)` (CU-022 precedent) - redeemer
+   operands ride bound payload fields and predicates - so winner in
+   {player1, player2} (bet.ak:133-135) spells with = over the bound
+   key hashes (CU-022 precedent); the arm stays dropped with the
+   payout leg below. The joined-state guard player2 != "" (bet.ak:137):
+   disequality ships as not (x = y), but the guard needs an
+   empty-bytes literal and none of the evidenced literal forms covers
+   one; the payout leg - exactly one output, NoDatum, to
    from_verification_key(winner) (bet.ak:130-131, 138-139) - has no
-   output scan (PAS-12, PAS-15(6)) and no amount operand: the pot is the
-   spent value, not a datum field, so ValuePaidToAtLeast has nothing to
-   name.
+   output scan (PAS-12, PAS-15(6)) [CAP:OUTPUT-SCAN] and no amount
+   operand: the pot is the spent value, not a datum field, so
+   ValuePaidToAtLeast has nothing to name [CAP:VALUE-SUM].
 
    Join has no expressible leg and its policy is load-bearing (it
    authorizes the pot-doubling datum rewrite), so documented fail-open is

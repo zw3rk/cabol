@@ -71,8 +71,10 @@
    decode gate, the source's `expect pool_redeemer: PoolRedeemer =
    redeemer` downcast plus `let Evolve { request_indices }`
    destructuring (pool.ak:29-30), is inexpressible and stays
-   unrendered. The request_indices payload has no constructor-payload
-   form (PAS-15(3)), and the redeemer stays unconstrained:
+   unrendered. The request_indices payload binds only for
+   Bytes/Integer fields (CU-022 precedent); as a List<Int> it does
+   not bind (no list types, PAS-15(9)), and the redeemer stays
+   unconstrained:
    non-Evolve (non-Constr-0) redeemers, which the source's downcast
    rejects, pass here.
 
