@@ -502,9 +502,8 @@ let compute_int_into_vv _ =
          \           GOBACK RETURNING WS-M.")
     ~expected:(int_result "500")
 
-(* Oracle: field scale feeds the exact intermediate: 9V99 source
-   holding raw 5 means 0.05; into 9V9: 0.5 at the last digit, half
-   away -> 1 (0.1). *)
+(* Oracle (17(1)): MOVE 5 into 9V99 aligns to 5.00 (raw 500);
+   into 9V9 ROUNDED: 5.0 -> 50. *)
 let compute_v99_source _ =
   check_value ~label:"compute-v99-source"
     ~source:
@@ -515,7 +514,7 @@ let compute_v99_source _ =
          \           MOVE 5 TO WS-X.\n\
          \           COMPUTE WS-M ROUNDED = WS-X.\n\
          \           GOBACK RETURNING WS-M.")
-    ~expected:(int_result "1")
+    ~expected:(int_result "50")
 
 (* Oracle: numeric-edited receiver ZZ9.99: 2/3 -> 0.67, stored 67. *)
 let compute_edited_zz _ =
@@ -612,8 +611,9 @@ let compute_mixed_both _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "44")
 
-(* Oracle: mixed scales: A (9) rounds 7/2 -> 4, M (9V9) rounds
-   (7/2)*10 = 35.0 -> 35; return A * 100 + M = 435. *)
+(* Oracle (17(1)): A (9) rounds 7/2 -> 4; M (9V9) rounds 3.5 ->
+   35 (3.5); the fold reads M at its scale: 4 * 100 + 3.5 = 403.5
+   -> 403. *)
 let compute_mixed_scales _ =
   check_value ~label:"compute-mixed-scales"
     ~source:
@@ -625,7 +625,7 @@ let compute_mixed_scales _ =
          \           COMPUTE WS-A ROUNDED WS-M ROUNDED = 7 / 2.\n\
          \           COMPUTE WS-L = WS-A * 100 + WS-M.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "435")
+    ~expected:(int_result "403")
 
 (* Oracle: the unrounded receiver in a mixed statement keeps today's
    truncation exactly: B in `A ROUNDED B = 7/2*2` stores the
@@ -654,8 +654,8 @@ let add_aligns_scale _ =
          \           GOBACK RETURNING WS-M.")
     ~expected:(int_result "10")
 
-(* Oracle: ADD of a V source into an integer: N is 7, X (9V99) holds
-   raw 5 (0.05); 7.05 rounds to 7. *)
+(* Oracle (17(1)): MOVE 5 into 9V99 aligns to 5.00; N is 7;
+   7 + 5.00 = 12.00 rounds to 12. *)
 let add_v_source _ =
   check_value ~label:"add-v-source"
     ~source:
@@ -666,10 +666,10 @@ let add_v_source _ =
          \           MOVE 5 TO WS-X.\n\
          \           ADD WS-X TO WS-N ROUNDED.\n\
          \           GOBACK RETURNING WS-N.")
-    ~expected:(int_result "7")
+    ~expected:(int_result "12")
 
-(* Oracle: ADD at a V receiver: M (9V9) holds raw 4 (0.4);
-   ADD 1 (1.00) gives 1.4 -> 14. *)
+(* Oracle (17(1)): VALUE 4 into 9V9 aligns to 4.0; ADD 1
+   gives 5.0 -> 50. *)
 let add_v_half _ =
   check_value ~label:"add-v-half"
     ~source:
@@ -677,10 +677,10 @@ let add_v_half _ =
          "       MAIN.\n\
          \           ADD 1 TO WS-M ROUNDED.\n\
          \           GOBACK RETURNING WS-M.")
-    ~expected:(int_result "14")
+    ~expected:(int_result "50")
 
-(* Oracle: SUBTRACT aligns too: M (9V9) is 10 (1.0);
-   SUBTRACT 1 (1.00) stores 0. *)
+(* Oracle (17(1)): VALUE 10 into 9V9 aligns to 10.0;
+   SUBTRACT 1 gives 9.0 -> 90. *)
 let subtract_aligns_scale _ =
   check_value ~label:"subtract-aligns-scale"
     ~source:
@@ -688,10 +688,10 @@ let subtract_aligns_scale _ =
          "       MAIN.\n\
          \           SUBTRACT 1 FROM WS-M ROUNDED.\n\
          \           GOBACK RETURNING WS-M.")
-    ~expected:(int_result "0")
+    ~expected:(int_result "90")
 
-(* Oracle: SUBTRACT halfway: M (9V9) is 15 (1.5); SUBTRACT 1 (1.00)
-   gives 0.5 -> 5. *)
+(* Oracle (17(1)): VALUE 15 into 9V9 aligns to 15.0;
+   SUBTRACT 1 gives 14.0 -> 140. *)
 let subtract_v_half _ =
   check_value ~label:"subtract-v-half"
     ~source:
@@ -699,7 +699,7 @@ let subtract_v_half _ =
          "       MAIN.\n\
          \           SUBTRACT 1 FROM WS-M ROUNDED.\n\
          \           GOBACK RETURNING WS-M.")
-    ~expected:(int_result "5")
+    ~expected:(int_result "140")
 
 (* Oracle: 19/2 into PIC 9 with ON SIZE ERROR: 9.5 rounds to 10,
    which overflows; N keeps 0 and the ON body runs (F = 7). *)
@@ -757,9 +757,10 @@ let size_v_overflow _ =
          \           GOBACK RETURNING WS-F.")
     ~expected:(int_result "7")
 
-(* Oracle: 199/200 = 0.995 into 9V9 rounds to 10 (1.0); 10 < 10^2
-   fits (a naive scaled check `10 > 9` would wrongly overflow);
-   M = 10, F = 1; return 101. *)
+(* Oracle (17(1)): 199/200 = 0.995 into 9V9 rounds to 10 (1.0);
+   10 < 10^2 fits (a naive scaled check `10 > 9` would wrongly
+   overflow); M = 10, F = 1; the fold reads M at its scale:
+   1.0 * 10 + 1 = 11. *)
 let size_v_fit _ =
   check_value ~label:"size-v-fit"
     ~source:
@@ -771,7 +772,7 @@ let size_v_fit _ =
          \           NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-F = WS-M * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-F.")
-    ~expected:(int_result "101")
+    ~expected:(int_result "11")
 
 (* Oracle: ADD overflow uses the rounded value: N (9) is 9;
    ADD 1 ROUNDED gives 10 -> overflow; N keeps 9, F = 7; return 97. *)
@@ -896,8 +897,9 @@ let loop_varying_rounded _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "43")
 
-(* Oracle: ROUNDED in an UNTIL loop with a V accumulator: M (9V9) is 0;
-   twice ADD 1 (1.00) then loop ends; M = 20 (2.0); I = 2. *)
+(* Oracle (17(1)): ROUNDED in an UNTIL loop with a V accumulator:
+   M (9V9) is 0; twice ADD 1 (1.0) gives M = 20 (2.0); I = 2;
+   the fold reads M at its scale: 2.0 * 10 + 2 = 22. *)
 let loop_until_add _ =
   check_value_budgets ~timeout_s:600 ~label:"loop-until-add"
     ~source:
@@ -909,7 +911,7 @@ let loop_until_add _ =
          \           PERFORM UNTIL WS-I > 1 ADD 1 TO WS-M ROUNDED ADD 1 TO WS-I END-PERFORM.\n\
          \           COMPUTE WS-L = WS-M * 10 + WS-I.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "202")
+    ~expected:(int_result "22")
 
 (* Oracle: ROUNDED in a TIMES loop: 3 times COMPUTE N ROUNDED = 5/2
    (2.5 -> 3); N = 3. *)
