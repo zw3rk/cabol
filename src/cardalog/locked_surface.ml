@@ -2604,16 +2604,25 @@ let analyze_width_slots (st : check_state) :
           (match seed_nominal_of_ltyp (Locked_schema.ltyp_of_styp expected) with
           | Some nominal -> mark_seed node nominal description
           | None -> (
-              let record_name =
+              (* R30 N1: whole-record binders (the outref itself,
+                 credentials, the tx info) seed with their record
+                 nominal, and so do always-Constr opaque binders
+                 (voter, certificate, proposal): neither can ever be
+                 bytes, so a joined string refuses. `datum` and the
+                 redeemer stay bytes-capable (G6: an inline datum or
+                 redeemer may be raw bytes) and never seed. *)
+              let opaque_name =
                 match expected with
+                | Locked_schema.SNamed "datum"
+                | Locked_schema.SNamed "redeemer" ->
+                    None
                 | Locked_schema.SNamed name -> Some name
                 | Locked_schema.SApp (name, _) -> Some name
                 | _ -> None
               in
-              (match record_name with
-              | Some name when Locked_schema.is_record_head st.schema_env name ->
-                  mark_seed node name description
-              | _ -> ())));
+              (match opaque_name with
+              | Some name -> mark_seed node name description
+              | None -> ())));
           add_place var node)
     | Compound { name; arguments; _ } -> (
         let found = List.length arguments in
@@ -2721,12 +2730,22 @@ let analyze_width_slots (st : check_state) :
         | None -> "a width position")
   in
   (* Eager decode decisions: every named slot and every clause-local
-     variable resolves to its single seed nominal, if exactly one. *)
+     variable resolves to its single width seed nominal, if exactly
+     one. Classless entry-head seeds (records, always-Constr opaque
+     binders) never decode: they only feed the late judge, so a set
+     joining one width slot with a record binder still decodes the
+     width literal (destructure-then-test), while the judge still
+     sees the record join. *)
+  let width_nominals nominals =
+    List.filter
+      (fun nominal -> width_class_of_nominal nominal <> None)
+      nominals
+  in
   let decisions =
     let slot_nominal = Hashtbl.create 16 in
     Hashtbl.iter
       (fun node key ->
-        match set_nominals node with
+        match width_nominals (set_nominals node) with
         | [ nominal ] -> Hashtbl.replace slot_nominal key nominal
         | _ -> ())
       slot_names;
@@ -2734,14 +2753,15 @@ let analyze_width_slots (st : check_state) :
     Hashtbl.iter
       (fun (clause_id, var) nodes ->
         let nominals =
-          List.sort_uniq String.compare
-            (List.concat_map
-               (fun node ->
-                 List.filter_map
-                   (fun (seed_node, nominal, _) ->
-                     if find seed_node = find node then Some nominal else None)
-                   !seeds)
-               nodes)
+          width_nominals
+            (List.sort_uniq String.compare
+               (List.concat_map
+                  (fun node ->
+                    List.filter_map
+                      (fun (seed_node, nominal, _) ->
+                        if find seed_node = find node then Some nominal else None)
+                      !seeds)
+                  nodes))
         in
         (match nominals with
         | [ nominal ] -> Hashtbl.replace var_nominal (clause_id, var) nominal
@@ -2796,22 +2816,44 @@ let analyze_width_slots (st : check_state) :
         else
           match width_class_of_nominal nominal with
           | None -> (
-              (* R30 (review r28 N1): a whole-record binder joined to
-                 a string is a dead check of the same class — a record
-                 compared against a string can never match. *)
+              (* R30 (review r28 N1): a whole-record or always-Constr
+                 opaque binder joined to a string is a dead check of
+                 the same class — neither can ever be bytes, so the
+                 comparison can never match. Classless seeds come
+                 only from the entry-head seeder, which never seeds
+                 the bytes-capable `datum`/redeemer positions (G6).
+                 The arm stays quiet when a width nominal in the same
+                 set accepts the literal: that is a legitimate
+                 destructure-then-test (e.g. the outref's txid through
+                 a declared helper), where the record join is
+                 containment, not equality. *)
               match term.node with
               | String_literal value
-                when Locked_schema.is_record_head st.schema_env nominal ->
+                when not
+                       (String.equal nominal "datum"
+                       || String.equal nominal "redeemer")
+                     && not
+                          (List.exists
+                             (fun other ->
+                               match width_class_of_nominal other with
+                               | Some cls -> width_spelling_ok cls value
+                               | None -> false)
+                             nominals) ->
+                  let kind =
+                    if Locked_schema.is_record_head st.schema_env nominal then
+                      "record"
+                    else "opaque ledger value"
+                  in
                   Some
                     {
                       wr_span = span;
                       wr_code = "CLOG-E3014";
                       wr_message =
                         Printf.sprintf
-                          "%s joins record position %s but carries string \"%s\" (%s): a record compared against a string can never match (ADDENDUM 12(1))"
-                          slot_text
+                          "%s joins %s position %s but carries string \"%s\" (%s): a %s compared against a string can never match (ADDENDUM 12(1))"
+                          slot_text kind
                           (sink_for node nominal)
-                          (shorten value) (hex_width_text value);
+                          (shorten value) (hex_width_text value) kind;
                     }
               | _ -> None)
           | Some cls -> (

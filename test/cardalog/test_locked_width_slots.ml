@@ -9,10 +9,14 @@
     or negation — is one located refusal (CLOG-E3014). Payment-key
     slots keep r24's CLOG-E3011/CLOG-E3012.
 
-    Cells per class (txid 32 / 28-byte hash / token name) and route:
-    accept rows assert the decoded bytes in the artifact (the same 32
-    bytes as the direct route, never the ASCII reading); refusal rows
-    assert the CLOG-E3014 code and the absence of an artifact. *)
+    Cells per class (txid 32 / 28-byte hash / currency-symbol {0,28} /
+    32-byte datum hash / token name) and route: accept rows assert the
+    decoded bytes in the artifact (the same bytes as the direct route,
+    never the ASCII reading); refusal rows assert the CLOG-E3014 code
+    and the absence of an artifact. R30 adds entry-head binder cells
+    (the minting policy and every other entry-head binder join the
+    analysis), whole-record refusal cells, datum-hash 64-hex cells,
+    and Ada empty-spelling cells with a pluc value battery. *)
 
 open OUnit2
 
@@ -556,6 +560,443 @@ let test_token_atom_join _ =
   in
   assert_refused ~label:"token atom join" source
 
+(** {1 R30 entry-head binder cells (review r28 B1/N1)} *)
+
+(* The entry head binds the minting policy at its schema field type,
+   so every route into it decodes a valid spelling and refuses any
+   other known width. `P = "<56 hex>"` (BASE CLOG-E3010) now compiles
+   to the 28 decoded bytes. *)
+let entry_mint_p = {|go(script_context(_, _, minting_script(P))) :-
+|}
+
+let policy28_ascii = String.concat "" (List.init 28 (fun _ -> "61"))
+
+let assert_policy_bytes ~label uplc =
+  assert_bool
+    (label ^ ": artifact lacks the decoded 28 policy bytes")
+    (contains uplc hash56);
+  assert_bool
+    (label ^ ": artifact carries the 56 ASCII bytes reading")
+    (not (contains uplc policy28_ascii))
+
+let test_mint_entry_fact_decodes _ =
+  let source =
+    module_header "width_mint_fact"
+    ^ Printf.sprintf {|mint_fact("%s").
+|} hash56
+    ^ entry_mint_p
+    ^ {|    mint_fact(P).
+|}
+  in
+  match outcome_of ~label:"mint entry fact" source with
+  | `Accepted uplc -> assert_policy_bytes ~label:"mint entry fact" uplc
+  | `Refused code -> assert_failure ("mint entry fact: refused " ^ code)
+
+let test_mint_entry_fact_abc_refused _ =
+  let source =
+    module_header "width_mint_abc"
+    ^ {|mint_fact("abc").
+|}
+    ^ entry_mint_p
+    ^ {|    mint_fact(P).
+|}
+  in
+  assert_refused ~label:"mint entry fact abc" source
+
+let test_mint_entry_fact_64_refused _ =
+  let source =
+    module_header "width_mint_64"
+    ^ Printf.sprintf {|mint_fact("%s").
+|} txid64
+    ^ entry_mint_p
+    ^ {|    mint_fact(P).
+|}
+  in
+  assert_refused ~label:"mint entry fact 64" source
+
+let test_mint_entry_fact_short_refused _ =
+  let source =
+    module_header "width_mint_short"
+    ^ Printf.sprintf {|mint_fact("%s").
+|} (String.make 55 'a')
+    ^ entry_mint_p
+    ^ {|    mint_fact(P).
+|}
+  in
+  assert_refused ~label:"mint entry fact short" source
+
+let test_mint_entry_eq_decodes _ =
+  let source =
+    module_header "width_mint_eq"
+    ^ entry_mint_p
+    ^ Printf.sprintf {|    P = "%s".
+|} hash56
+  in
+  match outcome_of ~label:"mint entry eq" source with
+  | `Accepted uplc -> assert_policy_bytes ~label:"mint entry eq" uplc
+  | `Refused code -> assert_failure ("mint entry eq: refused " ^ code)
+
+let test_mint_entry_eq_abc_refused _ =
+  let source =
+    module_header "width_mint_eq_abc" ^ entry_mint_p ^ {|    P = "abc".
+|}
+  in
+  assert_refused ~label:"mint entry eq abc" source
+
+let test_mint_entry_eq_64_refused _ =
+  let source =
+    module_header "width_mint_eq_64"
+    ^ entry_mint_p
+    ^ Printf.sprintf {|    P = "%s".
+|} txid64
+  in
+  assert_refused ~label:"mint entry eq 64" source
+
+let test_mint_entry_helper_chain _ =
+  let source =
+    module_header "width_mint_chain"
+    ^ Printf.sprintf {|mid_p("%s").
+|} hash56
+    ^ {|hop_p(X) :- mid_p(X).
+go_p(X) :- hop_p(X).
+|}
+    ^ entry_mint_p
+    ^ {|    go_p(P).
+|}
+  in
+  match outcome_of ~label:"mint entry helper chain" source with
+  | `Accepted uplc -> assert_policy_bytes ~label:"mint entry helper chain" uplc
+  | `Refused code -> assert_failure ("mint entry helper chain: refused " ^ code)
+
+let test_mint_entry_helper_chain_short_refused _ =
+  let source =
+    module_header "width_mint_chain_short"
+    ^ Printf.sprintf {|mid_p("%s").
+|} (String.make 55 'a')
+    ^ {|hop_p(X) :- mid_p(X).
+go_p(X) :- hop_p(X).
+|}
+    ^ entry_mint_p
+    ^ {|    go_p(P).
+|}
+  in
+  assert_refused ~label:"mint entry helper chain short" source
+
+let test_mint_entry_count _ =
+  let source =
+    module_header "width_mint_count"
+    ^ Printf.sprintf {|cnt_p("%s").
+|} hash56
+    ^ entry_mint_p
+    ^ {|    count(cnt_p(P), N),
+    N >= 1.
+|}
+  in
+  assert_accepted ~label:"mint entry count" source
+
+let test_mint_entry_count_short_refused _ =
+  let source =
+    module_header "width_mint_count_short"
+    ^ Printf.sprintf {|cnt_p("%s").
+|} (String.make 55 'a')
+    ^ entry_mint_p
+    ^ {|    count(cnt_p(P), N),
+    N >= 1.
+|}
+  in
+  assert_refused ~label:"mint entry count short" source
+
+let test_mint_entry_disj _ =
+  let source =
+    module_header "width_mint_disj"
+    ^ Printf.sprintf {|disj_p("%s").
+disj_p("bc").
+|} hash56
+    ^ entry_mint_p
+    ^ {|    disj_p(P).
+|}
+  in
+  assert_refused ~label:"mint entry disjunction mixed" source
+
+let test_mint_entry_negation _ =
+  (* `not(p(P))` with a valid policy fact compiles to the right
+     check: it rejects the policy context and accepts any other. *)
+  let source =
+    module_header "width_mint_not"
+    ^ Printf.sprintf {|neg_p("%s").
+|} hash56
+    ^ entry_mint_p
+    ^ {|    not(neg_p(P)).
+|}
+  in
+  assert_accepted ~label:"mint entry negation" source
+
+let test_mint_entry_negation_short_refused _ =
+  let source =
+    module_header "width_mint_not_short"
+    ^ {|neg_p("abc").
+|}
+    ^ entry_mint_p
+    ^ {|    not(neg_p(P)).
+|}
+  in
+  assert_refused ~label:"mint entry negation short" source
+
+let outref_header =
+  module_header "width_outref"
+  ^ {|:- predicate(ref_id/2).
+:- argument(ref_id/2, 1, tx_out_ref, in).
+:- argument(ref_id/2, 2, tx_out_id, out).
+:- determinism(ref_id/2, semidet).
+ref_id(tx_out_ref(Id, _), Id).
+
+|}
+
+let outref_body_eq lit =
+  {|go(script_context(_, _, spending_script(Ref, _))) :-
+|}
+  ^ {|    ref_id(Ref, Id),
+|}
+  ^ Printf.sprintf {|    Id = "%s".
+|} lit
+
+let test_spending_outref_txid_eq_decodes _ =
+  let source = outref_header ^ outref_body_eq txid64 in
+  match outcome_of ~label:"spending outref txid eq" source with
+  | `Accepted uplc -> assert_bytes ~label:"spending outref txid eq" uplc
+  | `Refused code -> assert_failure ("spending outref txid eq: refused " ^ code)
+
+let test_spending_outref_txid_short_refused _ =
+  let source = outref_header ^ outref_body_eq hash56 in
+  assert_refused ~label:"spending outref txid short" source
+
+(** {1 R30 whole-record binder cells (review r28 N1)} *)
+
+let test_txoutref_whole_record_eq_refused _ =
+  let source =
+    module_header "width_ref_eq"
+    ^ {|go(script_context(_, _, spending_script(Ref, _))) :-
+|}
+    ^ Printf.sprintf {|    Ref = "%s".
+|} txid64
+  in
+  assert_refused ~label:"whole txoutref eq refused" source
+
+let test_txoutref_whole_record_eq_abc_refused _ =
+  let source =
+    module_header "width_ref_abc"
+    ^ {|go(script_context(_, _, spending_script(Ref, _))) :-
+    Ref = "abc".
+|}
+  in
+  assert_refused ~label:"whole txoutref abc refused" source
+
+let test_credential_whole_record_eq_refused _ =
+  let source =
+    module_header "width_cred_eq"
+    ^ {|go(script_context(_, _, rewarding_script(C))) :-
+|}
+    ^ Printf.sprintf {|    C = "%s".
+|} hash56
+  in
+  assert_refused ~label:"whole credential eq refused" source
+
+let test_voter_whole_record_eq_refused _ =
+  let source =
+    module_header "width_voter_eq"
+    ^ {|go(script_context(_, _, voting_script(V))) :-
+    V = "x".
+|}
+  in
+  assert_refused ~label:"whole voter eq refused" source
+
+let test_proposal_whole_record_eq_refused _ =
+  let source =
+    module_header "width_prop_eq"
+    ^ {|go(script_context(_, _, proposing_script(I, Pr))) :-
+    Pr = "x".
+|}
+  in
+  assert_refused ~label:"whole proposal eq refused" source
+
+let test_cert_whole_record_eq_refused _ =
+  let source =
+    module_header "width_cert_eq"
+    ^ {|go(script_context(_, _, certifying_script(I, Cert))) :-
+    Cert = "x".
+|}
+  in
+  assert_refused ~label:"whole certificate eq refused" source
+
+(** {1 R30 datum-hash cells (review r28 B2)} *)
+
+let dh_header =
+  module_header "width_dh"
+  ^ {|:- predicate(out_dh/2).
+:- argument(out_dh/2, 1, tx_out, in).
+:- argument(out_dh/2, 2, datum_hash, out).
+:- determinism(out_dh/2, semidet).
+out_dh(tx_out(_, _, output_datum_hash(H), _), H).
+
+|}
+
+let hash64dd = String.concat "" (List.init 32 (fun _ -> "dd"))
+let hash32_ascii = String.concat "" (List.init 32 (fun _ -> "64"))
+
+let assert_datum_bytes ~label uplc =
+  assert_bool
+    (label ^ ": artifact lacks the decoded 32 datum-hash bytes")
+    (contains uplc hash64dd);
+  assert_bool
+    (label ^ ": artifact carries the 64 ASCII bytes reading")
+    (not (contains uplc hash32_ascii))
+
+let dh_body_eq lit =
+  entry_tx
+  ^ {|    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    out_dh(Out, H),
+|}
+  ^ Printf.sprintf {|    H = "%s".
+|} lit
+
+let dh_fact lit =
+  Printf.sprintf {|d_dh("%s").
+|} lit
+
+let dh_body_fact =
+  entry_tx
+  ^ {|    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    out_dh(Out, H),
+    d_dh(H).
+|}
+
+let test_dh_eq_64_decodes _ =
+  let source = dh_header ^ dh_body_eq hash64dd in
+  match outcome_of ~label:"dh eq 64" source with
+  | `Accepted uplc -> assert_datum_bytes ~label:"dh eq 64" uplc
+  | `Refused code -> assert_failure ("dh eq 64: refused " ^ code)
+
+let test_dh_eq_56_refused _ =
+  let source = dh_header ^ dh_body_eq hash56 in
+  assert_refused ~label:"dh eq 56" source
+
+let test_dh_eq_abc_refused _ =
+  let source = dh_header ^ dh_body_eq "abc" in
+  assert_refused ~label:"dh eq abc" source
+
+let test_dh_fact_64_decodes _ =
+  let source = dh_header ^ dh_fact hash64dd ^ dh_body_fact in
+  match outcome_of ~label:"dh fact 64" source with
+  | `Accepted uplc -> assert_datum_bytes ~label:"dh fact 64" uplc
+  | `Refused code -> assert_failure ("dh fact 64: refused " ^ code)
+
+let test_dh_fact_56_refused _ =
+  let source = dh_header ^ dh_fact hash56 ^ dh_body_fact in
+  assert_refused ~label:"dh fact 56" source
+
+let test_dh_fact_abc_refused _ =
+  let source = dh_header ^ dh_fact "abc" ^ dh_body_fact in
+  assert_refused ~label:"dh fact abc" source
+
+(** {1 R30 Ada empty currency-symbol cells (review r28 B3)} *)
+
+let test_cs_direct_empty_accepts _ =
+  let source =
+    cs_header ^ entry_mint ^ {|    take_cs("").
+|}
+  in
+  assert_accepted ~label:"cs direct empty" source
+
+let test_cs_fact_empty_accepts _ =
+  let source =
+    cs_header ^ {|cs_empty("").
+|}
+    ^ entry_mint
+    ^ {|    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    cs_empty(X),
+    mints_exactly_one(X, Mint).
+|}
+  in
+  assert_accepted ~label:"cs fact empty" source
+
+let test_cs_eq_empty_accepts _ =
+  let source =
+    cs_header ^ entry_mint
+    ^ {|    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    X = "",
+    mints_exactly_one(X, Mint).
+|}
+  in
+  assert_accepted ~label:"cs eq empty" source
+
+let ada_sum_source =
+  module_header "width_ada"
+  ^ {|c_ada("").
+|}
+  ^ entry_tx
+  ^ {|    c_ada(Cs),
+    sum(tx_output_value(_, Cs, _, Q), Q, S),
+    S >= 5.
+|}
+
+let test_ada_sum_empty_accepts _ =
+  assert_accepted ~label:"ada sum empty" ada_sum_source
+
+(** {1 R30 -O1 twins} *)
+
+let test_mint_entry_fact_decodes_o1 _ =
+  let source =
+    module_header "width_mint_fact_o1"
+    ^ Printf.sprintf {|mint_fact("%s").
+|} hash56
+    ^ entry_mint_p
+    ^ {|    mint_fact(P).
+|}
+  in
+  match
+    outcome_of ~level:Cabol_common.Optimization_level.O1 ~label:"mint entry fact o1"
+      source
+  with
+  | `Accepted uplc -> assert_policy_bytes ~label:"mint entry fact o1" uplc
+  | `Refused code -> assert_failure ("mint entry fact o1: refused " ^ code)
+
+let test_mint_entry_eq_decodes_o1 _ =
+  let source =
+    module_header "width_mint_eq_o1"
+    ^ entry_mint_p
+    ^ Printf.sprintf {|    P = "%s".
+|} hash56
+  in
+  match
+    outcome_of ~level:Cabol_common.Optimization_level.O1 ~label:"mint entry eq o1"
+      source
+  with
+  | `Accepted uplc -> assert_policy_bytes ~label:"mint entry eq o1" uplc
+  | `Refused code -> assert_failure ("mint entry eq o1: refused " ^ code)
+
+let test_dh_eq_64_decodes_o1 _ =
+  let source = dh_header ^ dh_body_eq hash64dd in
+  match
+    outcome_of ~level:Cabol_common.Optimization_level.O1 ~label:"dh eq 64 o1" source
+  with
+  | `Accepted uplc -> assert_datum_bytes ~label:"dh eq 64 o1" uplc
+  | `Refused code -> assert_failure ("dh eq 64 o1: refused " ^ code)
+
+let test_dh_fact_64_decodes_o1 _ =
+  let source = dh_header ^ dh_fact hash64dd ^ dh_body_fact in
+  match
+    outcome_of ~level:Cabol_common.Optimization_level.O1 ~label:"dh fact 64 o1"
+      source
+  with
+  | `Accepted uplc -> assert_datum_bytes ~label:"dh fact 64 o1" uplc
+  | `Refused code -> assert_failure ("dh fact 64 o1: refused " ^ code)
+
 (** {1 Payment-key control and -O1 twins} *)
 
 let test_pkh_keeps_e3011 _ =
@@ -747,6 +1188,79 @@ let test_pluc_negation_accept _ = assert_pluc_accept ~label:"pluc negation" pluc
 let test_pluc_negation_reject _ = assert_pluc_reject ~label:"pluc negation present" pluc_negation_source wrong_ctx
 let test_pluc_decoy_reject _ = assert_pluc_reject ~label:"pluc decoy" pluc_decoy_source accept_ctx
 
+(** {1 R30 pluc value battery (entry policy, Ada sum)} *)
+
+let policy28aa = String.make 28 (Char.chr 0xaa)
+let policy28bb = String.make 28 (Char.chr 0xbb)
+
+let mint_ctx policy =
+  F.to_script_context_data
+    ~mint:(F.data_mint_value [ (policy, [ ("", 1) ]) ])
+    (F.Minting
+       {
+         currency_symbol = policy;
+         redeemer_int = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+       })
+
+let mint_accept_ctx = mint_ctx policy28aa
+let mint_wrong_ctx = mint_ctx policy28bb
+
+let pluc_mint_eq_source =
+  module_header "width_pluc_mint_eq" ^ entry_mint_p
+  ^ Printf.sprintf {|    P = "%s".
+|} hash56
+
+let pluc_mint_fact_source =
+  module_header "width_pluc_mint_fact"
+  ^ Printf.sprintf {|mint_pf("%s").
+|} hash56
+  ^ entry_mint_p
+  ^ {|    mint_pf(P).
+|}
+
+let pluc_mint_not_source =
+  module_header "width_pluc_mint_not"
+  ^ Printf.sprintf {|mint_pn("%s").
+|} hash56
+  ^ entry_mint_p
+  ^ {|    not(mint_pn(P)).
+|}
+
+let test_pluc_mint_eq_accept _ =
+  assert_pluc_accept ~label:"pluc mint eq" pluc_mint_eq_source mint_accept_ctx
+
+let test_pluc_mint_eq_reject _ =
+  assert_pluc_reject ~label:"pluc mint eq wrong" pluc_mint_eq_source mint_wrong_ctx
+
+let test_pluc_mint_fact_accept _ =
+  assert_pluc_accept ~label:"pluc mint fact" pluc_mint_fact_source mint_accept_ctx
+
+let test_pluc_mint_fact_reject _ =
+  assert_pluc_reject ~label:"pluc mint fact wrong" pluc_mint_fact_source
+    mint_wrong_ctx
+
+let test_pluc_mint_not_reject _ =
+  assert_pluc_reject ~label:"pluc mint not policy" pluc_mint_not_source mint_accept_ctx
+
+let test_pluc_mint_not_accept _ =
+  assert_pluc_accept ~label:"pluc mint not other" pluc_mint_not_source mint_wrong_ctx
+
+let ada_accept_ctx =
+  F.to_script_context_data ~output_lovelaces:[ 10 ] ~value_encoding:F.Map_ada
+    spending_fixture
+
+let ada_reject_ctx =
+  F.to_script_context_data ~output_lovelaces:[ 3 ] ~value_encoding:F.Map_ada
+    spending_fixture
+
+let test_pluc_ada_sum_accept _ =
+  assert_pluc_accept ~label:"pluc ada sum" ada_sum_source ada_accept_ctx
+
+let test_pluc_ada_sum_reject _ =
+  assert_pluc_reject ~label:"pluc ada sum poor" ada_sum_source ada_reject_ctx
+
 let suite =
   "locked-width-slots"
   >::: [
@@ -788,6 +1302,53 @@ let suite =
          "token eq free accepts" >:: test_token_eq_free;
          "token eq free odd refused" >:: test_token_eq_free_odd;
          "token atom join refused" >:: test_token_atom_join;
+         "mint entry fact decodes" >:: test_mint_entry_fact_decodes;
+         "mint entry fact abc refused" >:: test_mint_entry_fact_abc_refused;
+         "mint entry fact 64 refused" >:: test_mint_entry_fact_64_refused;
+         "mint entry fact short refused" >:: test_mint_entry_fact_short_refused;
+         "mint entry eq decodes" >:: test_mint_entry_eq_decodes;
+         "mint entry eq abc refused" >:: test_mint_entry_eq_abc_refused;
+         "mint entry eq 64 refused" >:: test_mint_entry_eq_64_refused;
+         "mint entry helper chain decodes" >:: test_mint_entry_helper_chain;
+         "mint entry helper chain short refused"
+         >:: test_mint_entry_helper_chain_short_refused;
+         "mint entry count accepts" >:: test_mint_entry_count;
+         "mint entry count short refused" >:: test_mint_entry_count_short_refused;
+         "mint entry disjunction mixed refused" >:: test_mint_entry_disj;
+         "mint entry negation accepts" >:: test_mint_entry_negation;
+         "mint entry negation short refused"
+         >:: test_mint_entry_negation_short_refused;
+         "spending outref txid eq decodes" >:: test_spending_outref_txid_eq_decodes;
+         "spending outref txid short refused"
+         >:: test_spending_outref_txid_short_refused;
+         "whole txoutref eq refused" >:: test_txoutref_whole_record_eq_refused;
+         "whole txoutref abc refused" >:: test_txoutref_whole_record_eq_abc_refused;
+         "whole credential eq refused" >:: test_credential_whole_record_eq_refused;
+         "whole voter eq refused" >:: test_voter_whole_record_eq_refused;
+         "whole proposal eq refused" >:: test_proposal_whole_record_eq_refused;
+         "whole certificate eq refused" >:: test_cert_whole_record_eq_refused;
+         "dh eq 64 decodes" >:: test_dh_eq_64_decodes;
+         "dh eq 56 refused" >:: test_dh_eq_56_refused;
+         "dh eq abc refused" >:: test_dh_eq_abc_refused;
+         "dh fact 64 decodes" >:: test_dh_fact_64_decodes;
+         "dh fact 56 refused" >:: test_dh_fact_56_refused;
+         "dh fact abc refused" >:: test_dh_fact_abc_refused;
+         "cs direct empty accepts" >:: test_cs_direct_empty_accepts;
+         "cs fact empty accepts" >:: test_cs_fact_empty_accepts;
+         "cs eq empty accepts" >:: test_cs_eq_empty_accepts;
+         "ada sum empty accepts" >:: test_ada_sum_empty_accepts;
+         "mint entry fact decodes o1" >:: test_mint_entry_fact_decodes_o1;
+         "mint entry eq decodes o1" >:: test_mint_entry_eq_decodes_o1;
+         "dh eq 64 decodes o1" >:: test_dh_eq_64_decodes_o1;
+         "dh fact 64 decodes o1" >:: test_dh_fact_64_decodes_o1;
+         "pluc mint eq accept" >:: test_pluc_mint_eq_accept;
+         "pluc mint eq wrong rejects" >:: test_pluc_mint_eq_reject;
+         "pluc mint fact accept" >:: test_pluc_mint_fact_accept;
+         "pluc mint fact wrong rejects" >:: test_pluc_mint_fact_reject;
+         "pluc mint not policy rejects" >:: test_pluc_mint_not_reject;
+         "pluc mint not other accepts" >:: test_pluc_mint_not_accept;
+         "pluc ada sum accept" >:: test_pluc_ada_sum_accept;
+         "pluc ada sum poor rejects" >:: test_pluc_ada_sum_reject;
          "pkh keeps E3011" >:: test_pkh_keeps_e3011;
          "txid direct decodes o1" >:: test_txid_direct_o1;
          "txid fact join decodes o1" >:: test_txid_fact_join_o1;
