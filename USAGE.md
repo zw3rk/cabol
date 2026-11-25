@@ -2122,24 +2122,27 @@ pluc claim.uplc --arg '(con data (Constr 0 [...ScriptContext...]))'
 fixture via `pluc --costs-stdout`; it needs `pluc` on PATH (exit 3 without
 it) and reports `pluc`'s failure when the fixture rejects.
 
-`karda compile` also accepts `--beneficiary PKH --minimum INT --deadline INT`
-(the three must be supplied together). On a locked-surface source the flags
-are accepted but ignored (lane 90 r21 probe, exit 0): `karda compile` prints
-one stderr warning naming the ignored flags (`warning:
---beneficiary/--minimum/--deadline are not honored: this source does not
-take the FC01 live route, so the probe-only specialization does not affect
-the artifact`); the warning changes neither the exit code nor the UPLC. The
-family ports (FC01 claim/port) read beneficiary and deadline from the
-spending datum at run time, so the flags do not reach them either — a
-`--minimum 40` vs `--minimum 60` compile of the FC01 claim is byte-identical
-(lane 90 r21 probes). The FC01 live route that once consumed the
-specialization is retired: compiling the legacy FC01 canonical-array source
-(test/karda/test_fc01_live.ml:17-26) with the flags refuses before any probe
-runs (`KARD-SURFACE-RETIRED line 1, column 1-line 1, column 44: this source
-uses the retired canonical array route (bindings, projections, reductions,
-require guards).`, then the locked-surface rewrite guidance — exit 1, no
-artifact, lane 90 r21 probe `T/l90-karda/r21/fc01live-retired.log`), so no
-compile-time probe runs and no self-inconsistent probe can refuse.
+`karda compile` refuses the retired factory and sidecar flags with the
+located `KARD-E2420` (exit 1, no artifact): `--beneficiary PKH --minimum INT
+--deadline INT` (even all three together), `--params <sidecar>` (even with a
+malformed sidecar, which is never parsed), and `--flagship fc05` (with or
+without the `--beneficiary/--custodian/--minimum/--deadline` overlay). The
+refusal points at the source file (`<FILE>:1:1: error: [KARD-E2420] karda
+compile: <flag> is retired on the locked surface ...`). The same source
+compiles cleanly without the flags; no artifact ever depended on them (lane
+90 r21 byte-identity probes: a `--minimum 40` vs `--minimum 60` compile of
+the FC01 claim was byte-identical). The family ports (FC01 claim/port) read
+beneficiary and deadline from the spending datum at run time. Compiling a
+retired (non-locked) source with the flags keeps its `KARD-SURFACE-RETIRED`
+refusal. The `Surface.compile_auto` OCaml entry keeps accepting (and
+ignoring) these arguments: the OCaml libraries are internal (ADDENDUM 15),
+and only the `karda` executable refuses.
+
+Karda hash builtins: `sha256[x]` and `sha3_256[x]` take one byte-domain
+operand and return the raw 32-byte digest (UPLC `sha2_256` / `sha3_256`;
+FIPS-202 for the latter), compared bytewise like any byte-view result; a
+non-bytes operand is a located `KARD-E2905` (KRD-09). A program lambda
+shadowing `sha256`/`sha3_256` folds as the program defines it (KRD-06).
 
 ### Generate a CIP-57 Plutus blueprint
 ```bash

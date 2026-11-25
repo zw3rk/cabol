@@ -165,12 +165,17 @@ Tallies: 3 FAITHFUL / 16 PARTIAL / 136 RECORDED-GAP
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2 | 4 | yes |
 <!-- KARDA-CORPUS-END -->
 
+## Karda surface (lane 90 r39)
 
-
-
-
-
-
-
-
-
+One forward surface: the locked module form (`imports:` header, policy
+lambda, purpose combinator, `PlutusV3.exportValidator`); every other
+route refuses with the located `KARD-SURFACE-RETIRED`. The retired
+`karda compile` flags (`--beneficiary`/`--minimum`/`--deadline`,
+`--params <sidecar>`, `--flagship fc05` with or without its factory
+overlay) refuse with the located `KARD-E2420` and write no artifact.
+Byte views: `bytes[`len`/`int`/`at`/`concat`/`slice`]`; hash builtins
+`sha256[x]` and `sha3_256[x]` (one byte-domain operand, raw 32-byte
+digest: UPLC `sha2_256` / `sha3_256`, FIPS-202 for the latter). Purpose
+evidence and per-unit fidelity: see the corpus table above (measure:
+fidelity on source-shaped data). Formal proofs: none current
+(ADDENDUM 13(3)).

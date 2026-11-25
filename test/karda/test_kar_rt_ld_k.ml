@@ -11,9 +11,11 @@
    The exit-3 refusal machinery itself stays pinned by test_params_spelling
    ("CLI: eval refuses a parameter-declaring source (exit 3)").
 
-   RT-K2: [karda compile FILE --flagship X] refuses (E2400 wording, as
-   [plan] does) when the source does not itself classify as flagship X,
-   and the honored flagship route keeps working.
+   RT-K2 (lane 90 r39, review r38 N1): the retired [compile] flags
+   ([--params], [--beneficiary]/[--minimum]/[--deadline],
+   [--flagship fc05] with or without the factory overlay) refuse with the
+   located KARD-E2420 and no artifact, even with a malformed sidecar; the
+   same source compiles cleanly without them.
 
    L40: the parse-error arm of the route classifier is its own verdict
    ([Unsupported]) instead of collapsing into [Teaching_vector]. *)
@@ -110,23 +112,66 @@ let test_RT_K1_shared_signer_accepts _ =
     (contains_sub ~sub:"Success(unit)" stdout);
   assert_equal ~printer:string_of_int ~msg:"exit 0" 0 status
 
-(** RT-K2: compile --flagship never ignores silently. GEN-8 pins that a
-    non-FC05 source still compiles under the overlay (probe-only), so the
-    K22 fix is the WO's documented-loudly option: the acceptance prints a
-    stderr warning naming the ignored flag and the KARD-E2400 check. *)
+(** RT-K2 (lane 90 r39, review r38 N1): retired [compile] flags refuse.
+    Every retired flag on a locked source refuses with the located
+    KARD-E2420 and writes no artifact — including a malformed sidecar,
+    which is never parsed. The same source compiles cleanly without the
+    flags. *)
 let test_RT_K2_flagship_not_ignored _ =
-  let status, _stdout, stderr =
-    run_cli
-      [ "compile"; example "shared_signer.karda"; "--flagship"; "fc05" ]
+  let source = example "shared_signer.karda" in
+  let with_output_path f =
+    let out_path =
+      Filename.concat (Filename.get_temp_dir_name ())
+        (Printf.sprintf "karta-rt-k2-%d.uplc" (Unix.getpid ()))
+    in
+    Fun.protect
+      ~finally:(fun () -> (try Sys.remove out_path with _ -> ()))
+      (fun () -> f out_path)
   in
-  assert_equal ~printer:string_of_int ~msg:"K22 compile still succeeds" 0
-    status;
-  assert_bool "warning names the ignored flag"
-    (contains_sub ~sub:"--flagship fc05 is not honored" stderr);
-  assert_bool "warning names the canonical plan check (KARD-E2400)"
-    (contains_sub ~sub:"KARD-E2400" stderr);
-  assert_bool "warning names the flagship program check"
-    (contains_sub ~sub:"this source is not an FC05 program" stderr)
+  let check_refused ~label args =
+    with_output_path (fun out_path ->
+        let status, stdout, stderr =
+          run_cli ([ "compile"; source ] @ args @ [ "-o"; out_path ])
+        in
+        let err = stdout ^ stderr in
+        assert_bool (label ^ ": retired flag must refuse, got: " ^ err)
+          (status <> 0);
+        assert_bool (label ^ ": refusal is KARD-E2420, got: " ^ err)
+          (contains_sub ~sub:"KARD-E2420" err);
+        assert_bool (label ^ ": refusal is located at 1:1, got: " ^ err)
+          (contains_sub ~sub:":1:1:" err);
+        assert_bool (label ^ ": refusal names the flag, got: " ^ err)
+          (contains_sub ~sub:(List.hd args) err);
+        assert_bool (label ^ ": no artifact written")
+          (not (Sys.file_exists out_path)))
+  in
+  check_refused ~label:"flagship-bare" [ "--flagship"; "fc05" ];
+  check_refused ~label:"flagship-overlay"
+    [ "--flagship"; "fc05"; "--beneficiary"; "b"; "--custodian"; "c";
+      "--minimum"; "5"; "--deadline"; "10" ];
+  check_refused ~label:"factory-trio"
+    [ "--beneficiary"; "b"; "--minimum"; "5"; "--deadline"; "10" ];
+  (* A malformed sidecar is refused without being parsed. *)
+  let sidecar =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "karta-rt-k2-%d.sidecar" (Unix.getpid ()))
+  in
+  let oc = open_out_bin sidecar in
+  output_string oc "{\"params\":[{\"name\":\"zzz\",\"data\":\"zz\"}]}";
+  close_out oc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove sidecar with _ -> ()))
+    (fun () ->
+      check_refused ~label:"params-malformed" [ "--params"; sidecar ]);
+  (* The control: the same source compiles cleanly without flags. *)
+  with_output_path (fun out_path ->
+      let status, _stdout, _stderr =
+        run_cli [ "compile"; source; "-o"; out_path ]
+      in
+      assert_equal ~printer:string_of_int ~msg:"flag-free compile exits 0" 0
+        status;
+      assert_bool "flag-free compile writes the artifact"
+        (Sys.file_exists out_path))
 
 (** R reg_RT_K2_flagship_honored — FAM-1 item 5: the canonical FC05 source the
     honored flagship route used to compile is retired; the test now pins

@@ -31,7 +31,6 @@ let usage () =
     \  karda compile FILE [-o OUT.uplc] [--map-output FILE]\n\
     \    [-O LEVEL | --no-optimize]\n\
     \  (no -O and no --no-optimize compiles at O3; -O LEVEL is 0..3; --no-optimize is -O0)\n\
-    \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
     \    [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
     \    (classes: ledger-context, fault-guards, purpose, payload-shape,\n\
     \    purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk,\n\
@@ -729,6 +728,54 @@ let parse_and_compile ~(path : string)
       prerr_endline msg;
       None
 
+(** Lane 90 r39 (review r38 N1): retired compile flags refuse. The
+    older-route specializations and deployment sidecars are retired
+    (ADDENDUM 12): [Surface.compile_auto] ignores them, so accepting them
+    would silently drop user input — even a malformed sidecar. Any presence
+    refuses with the located KARD-E2420 and no artifact; the same source
+    compiles cleanly without the flags (no artifact ever depended on them:
+    lane 90 r21 byte-identity probes). Runs after the migration gate, so a
+    retired source keeps its KARD-SURFACE-RETIRED refusal. *)
+let retired_compile_flag_refusal ~path
+    (requested_flagship : string option)
+    (params_sidecar : (string * string) option)
+    (fc01_specialization : Fc01_live.specialization option)
+    (fc05_specialization : Fc05_live.specialization option) :
+    Diagnostic.t option =
+  (* Only locked-owned sources reach this refusal: a retired source keeps
+     its KARD-SURFACE-RETIRED refusal (some retired sources pass
+     [Migration.detect] and are caught by route ownership instead). *)
+  let at : Diagnostic.loc =
+    { filename = path; line_start = 1; line_end = 1; col_start = 1;
+      col_end = 1 }
+  in
+  let refuse flag_note =
+    Diagnostic.error ~code:"KARD-E2420" ~language_id:"karda"
+      ~origin:Diagnostic.Parser ~primary:at
+      ~message:
+        (Printf.sprintf
+           "karda compile: %s is retired on the locked surface: the flag has \
+            no effect on any route, so it is refused rather than ignored; \
+            compile the same source without it" flag_note)
+      ()
+  in
+  match requested_flagship with
+  | Some flagship -> Some (refuse (Printf.sprintf "--flagship %s" flagship))
+  | None -> (
+      match fc05_specialization with
+      | Some _ ->
+          Some
+            (refuse
+               "--flagship fc05 --beneficiary/--custodian/--minimum/--deadline")
+      | None -> (
+          match fc01_specialization with
+          | Some _ ->
+              Some (refuse "--beneficiary/--minimum/--deadline")
+          | None -> (
+              match params_sidecar with
+              | Some _ -> Some (refuse "--params <sidecar>")
+              | None -> None)))
+
 (** [karda compile FILE] — parse → residual compile → write UPLC (stdout or
     [-o]). The residual's accept/reject outcome is decided on-chain by the
     fold; the host only reads row lovelace amounts. A parse error prints a
@@ -755,50 +802,30 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
          file rather than dropping it. *)
       prerr_endline (Migration.located ~path hit);
       1
+  | None -> (
+  match
+    (if Locked_surface.owns src then
+       retired_compile_flag_refusal ~path requested_flagship params_sidecar
+         fc01_specialization fc05_specialization
+     else None)
+  with
+  | Some diag ->
+      if family_diagnostic then emit_machine_diagnostic [diag]
+      else print_diagnostics [diag];
+      1
   | None ->
   finish_with_check_policy ~filename:path src check_cli (fun check_policy ->
-  (* GEN-8: --flagship always dispatches compile_auto. Factory PKH/int
-     flags remain an optional overlay (fc05_specialization). They take
-     effect only when the source itself classifies as the FC05 vault;
-     they must not force Fc05_live ownership of a GEN-1 signer+paid or
-     other general source. Library [compile_auto ~fc05_specialization]
-     stays probe-only on FC01/FC03. *)
+  (* GEN-8: --flagship always dispatches compile_auto. The retired
+     factory PKH/int flags never reach the lowerer (N1 refuses them
+     above). Library [compile_auto ~fc05_specialization] stays probe-only
+     on FC01/FC03. *)
   let compile_for_cli () =
     Surface.compile_auto_with ?requested_optimization ~path ?fc01_specialization
       ?fc05_specialization ?params_sidecar src
   in
-  (* RT-K2: a requested flagship that the source does not own is never
-     silent. compile proceeds (GEN-8 contract: the overlay is probe-only),
-     but the acceptance prints a loud stderr warning naming the ignored
-     flag. *)
-  (match requested_flagship with
-   | Some flagship
-     when not (Karda_cli_honesty.classifies_as_flagship flagship src) ->
-       prerr_endline
-         (Printf.sprintf
-            "warning: --flagship %s is not honored: this source is not an %s program, so the overlay has no effect (KARD-E2400); compiling via the route that owns the source"
-            flagship (String.uppercase_ascii flagship))
-   | _ -> ());
-  (* R3 (controller decision): a probe-only specialization the source's route
-     ignores is never silent. Compile proceeds unchanged (rc and UPLC are
-     identical with or without the flags); one stderr warning names the
-     ignored flags and states they do not affect the artifact. *)
-  (match fc01_specialization with
-   | Some _
-     when not (Karda_cli_honesty.consumes_fc01_specialization src) ->
-       prerr_endline
-         "warning: --beneficiary/--minimum/--deadline are not honored: this \
-          source does not take the FC01 live route, so the probe-only \
-          specialization does not affect the artifact"
-   | Some _ | None -> ());
-  (match fc05_specialization with
-   | Some _
-     when not (Karda_cli_honesty.consumes_fc05_specialization src) ->
-       prerr_endline
-         "warning: --flagship fc05 --beneficiary/--custodian/--minimum/--deadline \
-          are not honored: this source does not take the FC05 vault route, so \
-          the probe-only specialization does not affect the artifact"
-   | Some _ | None -> ());
+  (* Lane 90 r39 (review r38 N1): the retired flags never reach this
+     point — [retired_compile_flag_refusal] above refuses them with
+     KARD-E2420 before the lowerer runs. *)
   match
     (try Some (compile_for_cli ()) with
      | Invalid_argument msg ->
@@ -862,7 +889,7 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
                  (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                     a.residual_mode);
                print_diagnostics out.diagnostics;
-               0)))
+               0))))
 
 (** [karda check FILE] — parse + compile; diagnostics only (no UPLC emit). *)
 let cmd_check (path : string) ~family_diagnostic : int =
