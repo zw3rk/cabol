@@ -85,3 +85,9 @@ Lane uncertainties for the reviewer: Program name NftMint derived from the unit 
 - Class: PARTIAL, rows=8 accepts=1/1 rejects=5/7 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-201-nft-mint_battery.py.
 - Disclosure: Mint leg exact modulo foreign-policy entries; 3-byte authority-input leg dropped (E3014), both disclosed accept-more.
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL, rows=13 accepts=2/2 rejects=9/11 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-201-nft-mint_battery.py (rewritten: reviewer 13-row table verbatim).
+- Change: count(tx_mint/3) total census added — foreign-policy entries now reject exactly as the source's whole-Value == rejects them (reviewer probe.log: row 8 closed). The r29 foreign-entry accept-more is RETIRED.
+- Disclosure: 3-byte authority-input leg still dropped (unspellable 3-byte txid; no reachable transaction carries it) — rows 2-3 disclosed accept-more. All other rows match.

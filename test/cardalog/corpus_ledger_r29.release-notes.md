@@ -147,7 +147,7 @@
 | CU-181-marlowe-example | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-STRICT-LT-OP,CAP-DATUM-SCHEMA-MODULE |
 | CU-182-marlowe-example-financial-swap | RECORDED-GAP | 5 | 0/2 | 3/3 |  |
 | CU-183-marlowe-example-zero-coupon-bond-variant | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
-| CU-201-nft-mint | PARTIAL | 8 | 1/1 | 5/7 |  |
+| CU-201-nft-mint | PARTIAL | 13 | 2/2 | 9/11 |  |
 | CU-203-nft-multisig | PARTIAL | 6 | 1/1 | 1/5 |  |
 | CU-204-vesting | RECORDED-GAP | 6 | 0/3 | 3/3 | CAP-DATUM-PKH |
 | CU-205-donation | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
