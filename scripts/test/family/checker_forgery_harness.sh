@@ -235,12 +235,12 @@ n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
 rm -f examples/karda/failopen_fmt.karda
 if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_g2_reformatted_examples ($n FAILs)";
 else PASS=$((PASS+1)); MISSED="$MISSED rv_g2_reformatted_examples"; echo "MISSED  rv_g2_reformatted_examples"; fi
-cp "$B/$G05.prefail.karda" "$U/$F235U/extra_fmt.karda"
-created "$U/$F235U/extra_fmt.karda"
-printf '\n/ trailing comment\n' >> "$U/$F235U/extra_fmt.karda"
+cp "$B/$G05.prefail.karda" "$U/$F41U/extra_fmt.karda"
+created "$U/$F41U/extra_fmt.karda"
+printf '\n/ trailing comment\n' >> "$U/$F41U/extra_fmt.karda"
 n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
   --check --reverify 2>&1 | grep -c "^FAIL")
-rm -f "$U/$F235U/extra_fmt.karda"
+rm -f "$U/$F41U/extra_fmt.karda"
 if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_g2_reformatted_in_partial_unit ($n FAILs)";
 else PASS=$((PASS+1)); MISSED="$MISSED rv_g2_reformatted_in_partial_unit"; echo "MISSED  rv_g2_reformatted_in_partial_unit"; fi
 }
