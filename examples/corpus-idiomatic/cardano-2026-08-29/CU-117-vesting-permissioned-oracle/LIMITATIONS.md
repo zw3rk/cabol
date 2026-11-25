@@ -6,6 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
+- Datum shape is strict (ADDENDUM 2): the source's OpShin attribute access ignores the Constr tag and trailing fields (tag-1 and 7-field datums accept, refund arm), while the artifact's DIM accepts only the exact Constr 0 6-field shape -- the two disclosed shape rows reject here.
+- fee_address width is strict: the source types it bytes and never reads it on refund (32-byte and empty values accept), while the artifact decodes it as PaymentKeyHash (28 bytes) -- the two disclosed width rows reject here (review-r29 NOTE-ENCODER-UNREACHABLE).
+- Source-identity width is strict: the source compares 27-byte source bytes by equality and accepts when the same 27 bytes sign, while the locked surface has no sub-28-byte signer width (ledger-impossible) -- the disclosed 27-byte row rejects here.
 - Fee-payment leg (contract.py:70-78) inexpressible: output iteration (ABA-13), output-address payment-credential hash comparison and lovelace-amount comparison (ABA-08/ABA-20) all unexposed; Claim arm fails closed via REJECT after its expressible legs.
 - Oracle-condition leg (contract.py:82-91) inexpressible: reference-input access, resolved output datum, PublishParams decode, and strict info > limit comparison unexposed (ABA-20); covered by the same fail-closed REJECT.
 - PublishParams oracle datum type (contract.py:25-36) has no mapping: no USES schema provides it and in-file type declarations are pre-lock (ABA-20); its owner/deadline fields are unused.

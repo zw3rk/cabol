@@ -93,7 +93,7 @@ Tallies: 1 FAITHFUL / 9 PARTIAL / 145 RECORDED-GAP
 | CU-114-steak-protocol | STEAKProtocol/STEAKProtocol@aee5976e2fd2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-115-teddyswap-uada | teddy-swap/uada-contracts@b961f5e9b251 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
 | CU-116-muesliswap-on-chain-token-verification | MuesliSwapTeam/onchain-token-verification@2714c9955eff | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
-| CU-117-vesting-permissioned-oracle | cardano-apexpool/opshin-smart-contract-examples@686fa1a8fa2b | PARTIAL | 8 | 2/2 | 6/6 | True |
+| CU-117-vesting-permissioned-oracle | cardano-apexpool/opshin-smart-contract-examples@686fa1a8fa2b | PARTIAL | 28 | 3/3 | 17/17 | True |
 | CU-118-smart-contracts-for-ai-inference-payments | unboundedmarket/Smart-Contracts-for-AI@85fd9d2bf263 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-123-plinth-template-auction | IntersectMBO/plinth-template@af68a89b968f | RECORDED-GAP | 4 | 0/0 | 4/4 | True |
 | CU-124-plinth-faucet-validator | lley154/cardano-plinth-examples@3ee4607dc51b | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
@@ -168,6 +168,7 @@ Tallies: 1 FAITHFUL / 9 PARTIAL / 145 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
 <!-- ADABASIC-CORPUS-END -->
+
 
 
 

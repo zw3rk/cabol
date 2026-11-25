@@ -7,17 +7,40 @@
 # contract.py; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
 #   datum: contract.py:5-22 KIND Constr 0 [source: PubKeyHash, beneficiary: PubKeyHash, fee_address: bytes, fee: int, deadline: POSIXTime, limit: int]
-#   redeemer: contract.py:40-47 KIND Constr 0 ClaimRedeemer / Constr 1 RefundRedeemer (CONSTR_ID)
-#   row 1: contract.py:5-22
-#   row 2: contract.py:46-47
+#   redeemer: contract.py:39-48 KIND Constr 0 ClaimRedeemer / Constr 1 RefundRedeemer (CONSTR_ID)
+# WIRE-DATUM: Constr(tags=0|1;arity=6|7)|none @ contract.py:5-22
+# WIRE-REDEEMER: Constr(tags=0|1|2;arity=0)|Constr(tags=1;arity=1)|int @ contract.py:39-48
+#   row 1: contract.py:92-93
+#   row 2: contract.py:93
 #   row 3: contract.py:93
-#   row 4: contract.py:70-78
+#   row 4: contract.py:77
 #   row 5: contract.py:61-63
 #   row 6: contract.py:64-66
 #   row 7: contract.py:94-95
 #   row 8: contract.py:51-55
+#   row 9: contract.py:61-91
+#   row 10: contract.py:61-91
+#   row 11: contract.py:83-90
+#   row 12: contract.py:89
+#   row 13: contract.py:85
+#   row 14: contract.py:87
+#   row 15: contract.py:91
+#   row 16: contract.py:78
+#   row 17: contract.py:77
+#   row 18: contract.py:93
+#   row 19: contract.py:64-66
+#   row 20: contract.py:56
+#   row 21: contract.py:45-48
+#   row 22: contract.py:5-22
+#   row 23: contract.py:5-22
+#   row 24: contract.py:19
+#   row 25: contract.py:19
+#   row 26: contract.py:17
+#   row 27: contract.py:92-93
+#   row 28: contract.py:51-55
 #!/usr/bin/env python3
-"""Battery CU-117 refund/claim spending over VestingParams (vesting_oracle_fee contract.py) (adabasic). Oracle: pinned vesting_oracle_fee/vesting/contract.py (see SOURCE.md)."""
+"""Battery CU-117 refund/claim spending over VestingParams (vesting_oracle_fee contract.py) (adabasic). Oracle: pinned vesting_oracle_fee/vesting/contract.py (see SOURCE.md).
+Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art)."""
 import os, subprocess, sys
 import os as _os
 REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
@@ -25,62 +48,98 @@ REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
 W = REPO
 sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C
-PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+import battery_lib as B
 EXE = os.path.join(W, "_build/install/default/bin/adabasic")
+UNIT = "CU-117-vesting-permissioned-oracle"
+TAG = "cu117"
 ART = os.path.join(REPO, "_build", "adabasic-corpus", "CU-117-vesting-permissioned-oracle")
-os.makedirs(ART, exist_ok=True)
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.abas")
-
-def run(uplc, data):
-    p = subprocess.run([PLUC, "--timeout", "25", uplc, "--arg", C.render_arg(data)],
-                       capture_output=True, text=True, timeout=90)
-    blob = p.stdout + p.stderr
-    if p.returncode == 0 and "(con unit ())" in p.stdout: return "accept"
-    if p.returncode != 0 and ("error" in blob.lower() or "fail" in blob.lower()): return "reject"
-    return "UNKNOWN:" + blob[:160].replace("\n", " ")
-
-arts = {}
-for lvl, flag in (("dflt", []), ("o1", ["-O", "1"])):
-    out = os.path.join(ART, "cu117.%s.uplc" % lvl)
-    if os.path.exists(out): os.remove(out)
-    p = subprocess.run([EXE, "compile"] + flag + [SRC, "-o", out], capture_output=True, text=True, timeout=300, cwd=W)
-    arts[lvl] = out if os.path.exists(out) else None
-    print("compile %s rc=%d %s" % (lvl, p.returncode, (p.stderr.strip().splitlines() or [""])[:1]), flush=True)
-
 
 TXID = bytes.fromhex("aa" * 32)
 SRCKEY = b"s" * 28
 BEN = b"b" * 28
-FEE = b"f" * 28
+FEEK = b"f" * 28
 OTHER = b"x" * 28
+KX = b"e" * 28
 DL = 1000
-def datum():
-    return C.Constr(0, (C.b(SRCKEY), C.b(BEN), C.b(FEE), C.i(5), C.i(DL), C.i(42)))
+FEE_AMT = 5
+LIMIT = 42
+def datum(src=SRCKEY, ben=BEN, fee_addr=FEEK, fee=FEE_AMT, dl=DL, limit=LIMIT, tag=0, extra=()):
+    return C.Constr(tag, (C.b(src), C.b(ben), C.b(fee_addr), C.i(fee), C.i(dl), C.i(limit)) + tuple(extra))
+DAT = datum()
+DAT_TAG1 = datum(tag=1)
+DAT_7 = datum(extra=(C.i(0),))
+DAT_FEE32 = datum(fee_addr=b"\x22" * 32)
+DAT_FEEEMPTY = datum(fee_addr=b"")
+DAT_SRC27 = datum(src=b"\x33" * 27)
 CLAIM, REFUND, ELSE = C.Constr(0, ()), C.Constr(1, ()), C.Constr(2, ())
-def ctx(red, signers, lo, purpose=None):
-    info = C.tx_info(inputs=[], validity=C.interval_closed_from(lo), signatories=list(signers))
-    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum())
-    return C.script_context(info, red, si)
+REFUND_EXTRA = C.Constr(1, (C.i(0),))
+REDEEM_I1 = C.i(1)
 MINT = C.minting_script_info(bytes([5]) * 28)
+REWARD = C.rewarding_script_info()
+
+def ctx(red, signers, lo, dat=DAT, purpose=None):
+    info = C.tx_info(inputs=[], validity=C.interval_closed_from(lo), signatories=list(signers))
+    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, dat)
+    return C.script_context(info, red, si)
+
+# Claim-capable contexts (review-r29 oracle shapes): fee outputs + oracle ref inputs.
+def addr_key(pkh):
+    return C.Constr(0, (C.Constr(0, (C.b(pkh),)), C.nothing()))
+def txout(addr, lovelace, datum=None, refscript=None):
+    od = C.Constr(0, ()) if datum is None else C.Constr(2, (datum,))
+    return C.Constr(0, (addr, C.ada_value(lovelace), od,
+                        C.nothing() if refscript is None else refscript))
+def txin_ref(datum_obj, refscript=None, od=None):
+    return C.Constr(0, (C.tx_out_ref(bytes.fromhex("0f" * 32), 0),
+                        txout(addr_key(KX), 2000000, datum_obj,
+                              refscript if refscript is not None else C.nothing())
+                        if od is None else
+                        C.Constr(0, (addr_key(KX), C.ada_value(2000000), od,
+                                    C.nothing()))))
+PUBLISH = lambda info: C.Constr(0, (C.b(KX), C.i(DL), C.i(info)))
+def fee_out(amount=FEE_AMT):
+    return txout(addr_key(FEEK), amount)
+def ctx_claim(red, signers, lo, dat=DAT, outs=None, refs=None, validity=None):
+    info = C.tx_info(inputs=[],
+                     reference_inputs=[txin_ref(PUBLISH(LIMIT + 1))] if refs is None else refs,
+                     outputs=[fee_out(), txout(addr_key(BEN), 3000000)] if outs is None else outs,
+                     validity=C.interval_closed_from(lo) if validity is None else validity,
+                     signatories=list(signers))
+    si = C.spending_script_info(TXID, 0, dat)
+    return C.script_context(info, red, si)
+
 cases = [
-    ("refund source-signed lower=500 (source ACCEPT)", ctx(REFUND, [SRCKEY], 500), "accept"),
-    ("refund source-signed lower=2000 (source ACCEPT anytime)", ctx(REFUND, [SRCKEY], 2000), "accept"),
-    ("refund wrong-signer (source REJECT)", ctx(REFUND, [OTHER], 500), "reject"),
-    ("claim beneficiary-signed time-ok no-fee-outputs (source REJECT fee leg)", ctx(CLAIM, [BEN], 1500), "reject"),
-    ("claim wrong-signer (source REJECT)", ctx(CLAIM, [OTHER], 1500), "reject"),
-    ("claim beneficiary-signed lower=deadline-1 (source REJECT deadline leg)", ctx(CLAIM, [BEN], 999), "reject"),
-    ("else-redeemer source-signed (source REJECT wrong redeemer)", ctx(ELSE, [SRCKEY], 500), "reject"),
-    ("refund minting-purpose (source REJECT)", ctx(REFUND, [SRCKEY], 500, purpose=MINT), "reject"),
+    ("refund source-signed lower=500 (source ACCEPT)", ctx(REFUND, [SRCKEY], 500), DAT, REFUND, "accept", "accept"),  # contract.py:92-93
+    ("refund source-signed lower=2000 (source ACCEPT anytime)", ctx(REFUND, [SRCKEY], 2000), DAT, REFUND, "accept", "accept"),  # contract.py:93
+    ("refund wrong-signer (source REJECT)", ctx(REFUND, [OTHER], 500), DAT, REFUND, "reject", "reject"),  # contract.py:93
+    ("claim beneficiary-signed no-fee-outputs (source REJECT fee leg)", ctx(CLAIM, [BEN], 1500), DAT, CLAIM, "reject", "reject"),  # contract.py:77
+    ("claim wrong-signer (source REJECT)", ctx(CLAIM, [OTHER], 1500), DAT, CLAIM, "reject", "reject"),  # contract.py:61-63
+    ("claim beneficiary-signed lower=deadline-1 (source REJECT deadline leg)", ctx(CLAIM, [BEN], 999), DAT, CLAIM, "reject", "reject"),  # contract.py:64-66
+    ("else-redeemer source-signed (source REJECT wrong redeemer)", ctx(ELSE, [SRCKEY], 500), DAT, ELSE, "reject", "reject"),  # contract.py:94-95
+    ("refund minting-purpose (source REJECT)", ctx(REFUND, [SRCKEY], 500, purpose=MINT), DAT, REFUND, "reject", "reject"),  # contract.py:51-55
+    ("claim full fee+oracle ok (source ACCEPT; artifact disclosed fail-closed)", ctx_claim(CLAIM, [BEN], DL), DAT, CLAIM, "accept", "reject"),  # contract.py:61-91
+    ("claim full lo=deadline+5000 overpaid oracle-1000 (source ACCEPT; artifact disclosed fail-closed)", ctx_claim(CLAIM, [BEN], DL + 5000, outs=[fee_out(FEE_AMT + 1)], refs=[txin_ref(PUBLISH(1000))]), DAT, CLAIM, "accept", "reject"),  # contract.py:61-91
+    ("claim oracle 2nd-of-2 ref inputs (source ACCEPT any ref input; artifact disclosed fail-closed)", ctx_claim(CLAIM, [BEN], DL, refs=[txin_ref(PUBLISH(1)), txin_ref(PUBLISH(LIMIT + 1))]), DAT, CLAIM, "accept", "reject"),  # contract.py:83-90
+    ("claim oracle info == limit (source REJECT strict >)", ctx_claim(CLAIM, [BEN], DL, refs=[txin_ref(PUBLISH(LIMIT))]), DAT, CLAIM, "reject", "reject"),  # contract.py:89
+    ("claim oracle refscript SomeScriptHash (source REJECT NoScriptHash only)", ctx_claim(CLAIM, [BEN], DL, refs=[txin_ref(PUBLISH(LIMIT + 1), refscript=C.just(C.b(bytes.fromhex("5c" * 28))))]), DAT, CLAIM, "reject", "reject"),  # contract.py:85
+    ("claim oracle datum-hash-only (source REJECT SomeOutputDatum only)", ctx_claim(CLAIM, [BEN], DL, refs=[txin_ref(PUBLISH(LIMIT + 1), od=C.Constr(1, (C.b(b"\x11" * 32),)))]), DAT, CLAIM, "reject", "reject"),  # contract.py:87
+    ("claim no ref inputs (source REJECT)", ctx_claim(CLAIM, [BEN], DL, refs=[]), DAT, CLAIM, "reject", "reject"),  # contract.py:91
+    ("claim fee short by 1 (source REJECT)", ctx_claim(CLAIM, [BEN], DL, outs=[fee_out(FEE_AMT - 1)]), DAT, CLAIM, "reject", "reject"),  # contract.py:78
+    ("claim no fee-address output (source REJECT)", ctx_claim(CLAIM, [BEN], DL, outs=[txout(addr_key(BEN), 9000000)]), DAT, CLAIM, "reject", "reject"),  # contract.py:77
+    ("refund no signers (source REJECT)", ctx(REFUND, [], 500), DAT, REFUND, "reject", "reject"),  # contract.py:93
+    ("claim open lower bound at deadline-1 (source REJECT; artifact agrees)", ctx_claim(CLAIM, [BEN], DL, validity=C.Constr(0, (C.bound(C.finite(DL - 1), False), C.bound(C.pos_inf(), True)))), DAT, CLAIM, "reject", "reject"),  # contract.py:64-66
+    ("redeemer I 1 source-signed (source REJECT non-Constr)", ctx(REDEEM_I1, [SRCKEY], 500), DAT, REDEEM_I1, "reject", "reject"),  # contract.py:56
+    ("redeemer Constr-1-with-extra-field source-signed (source ACCEPT tag-only isinstance)", ctx(REFUND_EXTRA, [SRCKEY], 500), DAT, REFUND_EXTRA, "accept", "accept"),  # contract.py:45-48
+    ("datum tag-1 refund source-signed (source ACCEPT lax access; artifact stricter REJECT)", ctx(REFUND, [SRCKEY], 500, dat=DAT_TAG1), DAT_TAG1, REFUND, "accept", "reject"),  # contract.py:5-22
+    ("datum 7-field refund source-signed (source ACCEPT lax; artifact stricter REJECT)", ctx(REFUND, [SRCKEY], 500, dat=DAT_7), DAT_7, REFUND, "accept", "reject"),  # contract.py:5-22
+    ("datum fee_address-32-bytes refund source-signed (source ACCEPT bytes unread; artifact stricter REJECT width)", ctx(REFUND, [SRCKEY], 500, dat=DAT_FEE32), DAT_FEE32, REFUND, "accept", "reject"),  # contract.py:19
+    ("datum fee_address-empty refund source-signed (source ACCEPT bytes unread; artifact stricter REJECT width)", ctx(REFUND, [SRCKEY], 500, dat=DAT_FEEEMPTY), DAT_FEEEMPTY, REFUND, "accept", "reject"),  # contract.py:19
+    ("datum 27-byte source + same signer (source ACCEPT bytes equality; artifact stricter REJECT)", ctx(REFUND, [b"\x33" * 27], 500, dat=DAT_SRC27), DAT_SRC27, REFUND, "accept", "reject"),  # contract.py:17
+    ("refund no-datum Nothing source-signed (source REJECT V3 wrapper)", ctx(REFUND, [SRCKEY], 500, dat=None), None, REFUND, "reject", "reject"),  # contract.py:92-93
+    ("refund rewarding-purpose (source REJECT)", ctx(REFUND, [SRCKEY], 500, purpose=REWARD), DAT, REFUND, "reject", "reject"),  # contract.py:51-55
 ]
 
-fails = 0
-agree = True
-for name, data, src in cases:
-    got = {lvl: (run(arts[lvl], data) if arts[lvl] else "NO-ARTIFACT") for lvl in ("dflt", "o1")}
-    split = "" if got["dflt"] == got["o1"] else "  <-- DFLT/O1 SPLIT"
-    if got["dflt"] != got["o1"]: agree = False
-    ok = "" if (got["dflt"] == src or src in ("disclosed", "param")) else "  <-- MISMATCH vs source"
-    if ok: fails += 1
-    print("CU-117\t%s\tsource=%s\tdflt=%s\to1=%s%s%s" % (name, src, got["dflt"], got["o1"], split, ok), flush=True)
-print("MISMATCHES:", fails)
-print("BATTERY-RESULT: CU-117-vesting-permissioned-oracle %s rows=%d undisclosed_mismatches=%d dflt_o1_agree=%s" % ("PASS" if fails == 0 and agree else "FAIL", len(cases), fails, agree))
+if __name__ == "__main__":
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))
