@@ -25,6 +25,8 @@ CAUGHT=0
 MISSED=""
 OLD='Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]'
 NEW='Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1672843961000]'
+export U G05 F41 F235 OLD NEW
+export G05U F41U F235U
 
 check_scoped() { # unit-substring...
   timeout 600 python3 -I scripts/test/family/check_karda_corpus_records.py \
@@ -57,19 +59,29 @@ expect_fail() { # name expected-min-fails --units U... | --full
   restore_all
 }
 
-FORGE_BASE='import json,os,hashlib
+forge() { # FORGE_MODE in {plain,append,delete,flag,replace}
+python3 - <<'P'
+import json,os,hashlib
 p=os.environ["F41"]+".json"; j=json.load(open(p)); r=j["rows"][0]
 r["arg"]=r["arg"].replace(os.environ["OLD"],os.environ["NEW"]); r["datum_shape"]={"tag":0,"fields":["B","I"]}
-MODE_HOOK
+mode=os.environ["FORGE_MODE"]
+if mode=="append": j["wire"]["shapes"].append({"tag":0,"fields":["B","I"]})
+elif mode=="delete": j.pop("wire")
+elif mode=="flag": r["non_wire"]="reviewed"
+elif mode=="replace":
+    j["wire"]["shapes"]=[{"tag":0,"fields":["B","I"]}]
+    for x in j["rows"][1:]:
+        if x.get("datum_shape"): x["non_wire"]="x"
 json.dump(j,open(p,"w"),indent=1)
 l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row "+r["name"]+"  "); k=t.index("arg-sha: ",i)
-t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)'
+t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)
+P
+}
 
 run_fast() {
 # --- r37 datum forgeries (consistent fakes incl. log sha) ---
-export F41 OLD NEW
 backup "$F41.json"; backup "$F41.log"
-python3 -c "${FORGE_BASE//MODE_HOOK/}" >/dev/null
+FORGE_MODE=plain forge >/dev/null
 expect_fail d2_consistent_fake_datum 1 "$F41U"
 
 backup "$F41.json"; backup "$F41.log"
@@ -156,16 +168,16 @@ expect_fail notes_table_edit 1 --full
 
 # --- r38 consistent wire forgeries ---
 backup "$F41.json"; backup "$F41.log"
-python3 -c "${FORGE_BASE//MODE_HOOK/j['wire']['shapes'].append({'tag':0,'fields':['B','I']})}" >/dev/null
+FORGE_MODE=append forge >/dev/null
 expect_fail r38_forge_wire_extended 1 "$F41U"
 backup "$F41.json"; backup "$F41.log"
-python3 -c "${FORGE_BASE//MODE_HOOK/j.pop('wire')}" >/dev/null
+FORGE_MODE=delete forge >/dev/null
 expect_fail r38_forge_wire_deleted 1 "$F41U"
 backup "$F41.json"; backup "$F41.log"
-python3 -c "${FORGE_BASE//MODE_HOOK/r['non_wire']='reviewed'}" >/dev/null
+FORGE_MODE=flag forge >/dev/null
 expect_fail r38_forge_non_wire_flag 1 "$F41U"
 backup "$F41.json"; backup "$F41.log"
-python3 -c "${FORGE_BASE//MODE_HOOK/j['wire']['shapes']=[{'tag':0,'fields':['B','I']}]; [x.__setitem__('non_wire','x') for x in j['rows'][1:] if x.get('datum_shape')]}" >/dev/null
+FORGE_MODE=replace forge >/dev/null
 expect_fail r38_forge_wire_replaced 1 "$F41U"
 
 # --- r38 encoder cite forgeries ---
