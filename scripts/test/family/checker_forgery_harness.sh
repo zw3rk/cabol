@@ -9,7 +9,7 @@
 #   skips them. Exit 0 iff every forgery fails (and the clean baseline
 #   passes); any forgery the checker misses fails the harness loudly.
 set -u
-cd "$(dirname "$0")/../.." || exit 2
+cd "$(dirname "$0")/../../.." || exit 2
 ROOT="$PWD"
 export KARDA_ORIGINALS_CACHE="$ROOT/.karda-originals"
 B="$ROOT/corpus-idiomatic/cardano-2026-08-29/r36-batteries"
@@ -82,7 +82,7 @@ P
 expect_fail d2_encoder_fake_def 1 "$F41U"
 
 backup "$F41.json"; backup "$F41.log"
-sed -i 's/vesting.ak:13-20/vesting.ak:9990-9999/g' "$F41.log" "$F41.json"
+sed -i '' 's/vesting.ak:13-20/vesting.ak:9990-9999/g' "$F41.log" "$F41.json"
 expect_fail d2_cites_out_of_file 1 "$F41U"
 
 # --- spec forgeries (json-only) ---
@@ -151,7 +151,7 @@ expect_fail g2_prefail_upper_ext 1 --full
 rm -f docs/karda/CU-996.PREFAIL.karda
 
 backup RELEASE-NOTES.md
-sed -i 's/Tallies: 3 FAITHFUL/Tallies: 4 FAITHFUL/' RELEASE-NOTES.md
+sed -i '' 's/Tallies: 3 FAITHFUL/Tallies: 4 FAITHFUL/' RELEASE-NOTES.md
 expect_fail notes_table_edit 1 --full
 
 # --- r38 consistent wire forgeries ---
@@ -170,10 +170,10 @@ expect_fail r38_forge_wire_replaced 1 "$F41U"
 
 # --- r38 encoder cite forgeries ---
 backup "$F41.json"; backup "$F41.log"
-sed -i 's/vesting.ak:13-20/vesting.ak:41-43/g' "$F41.log" "$F41.json"
+sed -i '' 's/vesting.ak:13-20/vesting.ak:41-43/g' "$F41.log" "$F41.json"
 expect_fail r38_encoder_cite_irrelevant_lines 1 "$F41U"
 backup "$F41.json"; backup "$F41.log"
-sed -i 's/vesting.ak:13-20/vesting.ak:1-2/g' "$F41.log" "$F41.json"
+sed -i '' 's/vesting.ak:13-20/vesting.ak:1-2/g' "$F41.log" "$F41.json"
 expect_fail r38_encoder_cite_imports 1 "$F41U"
 
 # --- r38 rule-E phrasing variants ---
