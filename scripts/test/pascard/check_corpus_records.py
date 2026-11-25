@@ -30,6 +30,15 @@ unit under examples/corpus-idiomatic/cardano-2026-08-29/:
   5. The ledger row class EQUALS the live class; gap rows carry
      0/0/0 tallies; FAITHFUL rows carry >=1 accept and >=1 reject;
      PARTIAL rows carry >=1 tested row; every battery pointer exists.
+  6. The originals-cache rule: the sha-verified cache of fetched
+     originals must exist (refuses to run without it); every pinned
+     cite resolves to the cached file, whose sha256 matches the pin,
+     whose cited lines exist and contain an encoder the citing
+     context names; every keeper-battery accept row's spending datum
+     matches the original's datum type (consumed subset) or a dual
+     disclosure line licenses the divergence. Units whose original is
+     gone at pin (fetch-failures.json, oracle-note precedent) and
+     expect=reject rows (negative probes) are exempt.
 
 The live class store is coverage.jsonl [r27_class] (the r27 ledger
 narrative froze at 6/13/136; conversions update both the coverage row
@@ -751,6 +760,147 @@ def reverify_keepers(root: Path, keeper_batts: list[tuple[str, Path, dict]],
                             fresh["default"], fresh["o1"], want))
 
 
+def _originals_cache_dir() -> Path:
+    import os
+
+    d = os.environ.get("CABOL_ORIGINALS_CACHE", "")
+    return Path(d).expanduser() if d else Path.home() / ".cache/cabol-pascard-originals"
+
+
+def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> None:
+    """Originals-cache rule (family rule).
+
+    The sha-verified cache of fetched originals (SOURCE.md pins) must
+    exist — the rule refuses to run without it. For every unit it
+    checks (a) each pinned cite resolves to the cached file, whose
+    sha256 matches the manifest pin, whose cited line range lies
+    within the file, and whose cited lines contain an encoder the
+    citing context names (contexts naming no code pass on
+    existence+range); (b) each keeper-battery accept row's spending
+    datum matches the original's datum type (consumed subset) or a
+    dual disclosure line licenses the divergence. expect=reject rows
+    are negative probes and exempt. Units recorded in
+    fetch-failures.json (original gone at pin, oracle-note precedent)
+    are exempt with the reason.
+    """
+    import originals_lib as L
+
+    cache = _originals_cache_dir()
+    man_path = cache / "manifest.json"
+    if not man_path.is_file():
+        fail("originals cache missing at %s (refuses to run without it; "
+             "run scripts/test/pascard/fetch_originals.py)" % cache)
+        return
+    try:
+        man = json.loads(man_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        fail("originals manifest unparseable: %s" % e)
+        return
+    ff_path = cache / "fetch-failures.json"
+    ff = (json.loads(ff_path.read_text(encoding="utf-8"))
+          if ff_path.is_file() else {})
+    # --- cite/encoder half, over the live cite universe.
+    units = sorted(ud.name for ud in (root / UNITS).iterdir()
+                   if ud.is_dir() and list(ud.glob("*.pascard")))
+    for unit in units:
+        if unit in ff:
+            continue
+        entry = man.get(unit)
+        if entry is None:
+            fail("originals[%s]: no manifest entry" % unit)
+            continue
+        for cite, contexts in sorted(L.unit_cites(unit, root).items()):
+            r = L.resolve_cite(entry, cite, cache)
+            if r[0] is None:
+                fail("originals[%s]: cite %s %s" % (unit, cite, r[1]))
+                continue
+            _kind, repo, com, path, want = r
+            if _kind == "self":
+                fp = root / path
+                if not fp.is_file():
+                    fail("originals[%s]: self-cite %s missing" % (unit, cite))
+                    continue
+                lines = fp.read_text(encoding="utf-8",
+                                     errors="replace").splitlines()
+            else:
+                fp = cache / repo / com / path
+                if not fp.is_file():
+                    fail("originals[%s]: cached file %s missing" % (unit, path))
+                    continue
+                raw = fp.read_bytes()
+                if want and hashlib.sha256(raw).hexdigest() != want:
+                    fail("originals[%s]: %s sha256 mismatch" % (unit, path))
+                    continue
+                lines = raw.decode("utf-8", errors="replace").splitlines()
+            _fn, lohi = L.cite_file_and_spec(cite)
+            if any(b > len(lines) for _, b in lohi):
+                fail("originals[%s]: cite %s beyond EOF (%d lines)"
+                     % (unit, cite, len(lines)))
+                continue
+            fn0 = cite.split(":")[0]
+            stem = fn0.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
+            drop = {stem} | set(re.split(r"[_.-]+", stem))
+            if not any(L.linkage_in_window(ctx, lines, lohi, drop)[0]
+                       for ctx in contexts):
+                fail("originals[%s]: cite %s names no encoder at cited lines"
+                     % (unit, cite))
+    # --- datum-shape half, over live keeper batteries.
+    for unit, _bp, bj in keepers:
+        if unit in ff:
+            continue
+        entry = man.get(unit, {})
+        udir = root / UNITS / unit
+        if not udir.is_dir():
+            fail("originals[%s]: unit dir missing" % unit)
+            continue
+        srcs = [(p, m) for p, m in entry.get("files", {}).items()
+                if m.get("via") == "SOURCE"]
+        shapes, _bound = L.unit_datum_records(udir)
+        dlines = L.disclosure_lines(udir)
+        dshapes = L.disclosure_shapes(dlines)
+        dual = [ln.strip()[:160] for ln in dlines
+                if L.DATUM_DISC_RX.search(ln) and L.GROUND_RX.search(ln)]
+        licensed = set(shapes.values()) | {(t, a) for t, a, _ in dshapes}
+        got: tuple = ("unknown", "no manifest SOURCE")
+        if srcs:
+            spath = srcs[0][0]
+            ext = spath.rsplit(".", 1)[-1]
+            fbase = cache / entry["repo"] / entry["commit"]
+            try:
+                src = (fbase / spath).read_text(errors="replace")
+            except OSError:
+                src = None
+            if src is None:
+                got = ("unknown", "unreadable SOURCE")
+            else:
+                sibs = []
+                for p, m in entry.get("files", {}).items():
+                    if (p == spath or p.startswith("SELF:")
+                            or m.get("pin_repo")
+                            or p.rsplit(".", 1)[-1] != ext):
+                        continue
+                    try:
+                        sibs.append(((fbase / p).read_text(errors="replace"),
+                                     ext))
+                    except OSError:
+                        pass
+                got = L.datum_type_of(src, ext, sibs)
+        for row in bj.get("rows", []):
+            if row.get("expect") != "accept":
+                continue
+            s = L.scriptinfo_datum(row.get("arg", ""))
+            if s[0] in ("absent", "nondatum"):
+                continue
+            if s[0] == "unparsed":
+                fail("originals[%s]: row %s datum unparsed (%s)"
+                     % (unit, row.get("name"), s[1]))
+                continue
+            verdict, info = L.assess_row(s[1], got, licensed, dual)
+            if verdict == "fail":
+                fail("originals[%s]: row %s datum %s"
+                     % (unit, row.get("name"), info))
+
+
 def check_cite_pins(root: Path) -> None:
     """Review r31 N1 c09/c10: every path:lines source cite in a unit
     header and in any battery row why is pinned in checker_cite_pins.txt.
@@ -945,6 +1095,7 @@ def main() -> int:
                 continue
             if isinstance(bj, dict) and not bj.get("superseded_by") and bj.get("rows"):
                 keepers.append((r["unit"], bp, bj))
+    check_originals_cache(root, keepers)
     reverify_keepers(root, keepers, focus)
 
     for unit, row in coverage.items():
@@ -971,7 +1122,7 @@ def main() -> int:
         for f in FAILURES:
             print("  - " + f)
         return 1
-    print("PASS: every header, battery commit, gap record, claim, log and tally checks out")
+    print("PASS: every header, battery commit, gap record, claim, log, tally and originals-cache check checks out")
     return 0
 
 

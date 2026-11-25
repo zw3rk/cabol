@@ -222,6 +222,89 @@ def code_shaped(tok):
     return False
 
 
+def resolve_cite(entry, cite, cache):
+    """Resolve one cite to cached bytes, offline only.
+
+    Returns ("file", repo, commit, path, sha256) for a cache hit or
+    (None, reason). Resolution order mirrors the fetcher: the SOURCE
+    self-match requires a path suffix (a pathed cite names its
+    directory); reviewed SELF: entries; the exact `via` cite; then a
+    basename match disambiguated by cited-line coverage over cached
+    lengths, same-dir preference, then shortest-lexical path.
+    """
+    fn, lohi = cite_file_and_spec(cite)
+    files = entry.get("files", {})
+    srcs = [p for p, m in files.items() if m.get("via") == "SOURCE"]
+    src = srcs[0] if srcs else None
+    base = fn.rsplit("/", 1)[-1]
+    if src and (("/" in fn and (src == fn or src.endswith("/" + fn)))
+                or ("/" not in fn
+                    and base == src.rsplit("/", 1)[-1])):
+        m = files[src]
+        return ("file", entry["repo"], entry["commit"], src,
+                m.get("sha256"))
+    if ("SELF:" + fn) in files:
+        return ("self", None, None, fn, None)
+    for p, m in files.items():
+        if m.get("via") == cite:
+            return ("file", m.get("pin_repo") or entry["repo"],
+                    m.get("pin_commit") or entry["commit"], p,
+                    m.get("sha256"))
+    cands = [p for p in files
+             if not p.startswith("SELF:")
+             and (p == fn or p.endswith("/" + fn)
+                  or p.rsplit("/", 1)[-1] == base)]
+    if "/" in fn:
+        exact = [p for p in cands
+                 if p == fn or p.endswith("/" + fn)]
+        if len(exact) == 1:
+            p = exact[0]
+            m = files[p]
+            return ("file", m.get("pin_repo") or entry["repo"],
+                    m.get("pin_commit") or entry["commit"], p,
+                    m.get("sha256"))
+        if exact:
+            cands = exact
+    if len(cands) == 1:
+        p = cands[0]
+        m = files[p]
+        return ("file", m.get("pin_repo") or entry["repo"],
+                m.get("pin_commit") or entry["commit"], p,
+                m.get("sha256"))
+    if not cands:
+        return (None, "unresolved (no manifest path matches %s)" % fn)
+    hi = max(b for _, b in lohi) if lohi else 1
+    repo, commit = entry["repo"], entry["commit"]
+    long_enough = []
+    for p in cands:
+        m = files[p]
+        fp = cache / (m.get("pin_repo") or repo) / (
+            m.get("pin_commit") or commit) / p
+        if (fp.is_file() and len(fp.read_text(errors="replace")
+                                  .splitlines()) >= hi):
+            long_enough.append(p)
+    if len(long_enough) == 1:
+        p = long_enough[0]
+        m = files[p]
+        return ("file", m.get("pin_repo") or repo,
+                m.get("pin_commit") or commit, p, m.get("sha256"))
+    pool = long_enough or cands
+    if src and "/" in src:
+        sdir = src.rsplit("/", 1)[0]
+        samedir = [p for p in pool if p.rsplit("/", 1)[0] == sdir]
+        if len(samedir) == 1:
+            p = samedir[0]
+            m = files[p]
+            return ("file", m.get("pin_repo") or repo,
+                    m.get("pin_commit") or commit, p, m.get("sha256"))
+        pool = samedir or pool
+    pool = sorted(pool, key=lambda t: (len(t), t))
+    p = pool[0]
+    m = files[p]
+    return ("file", m.get("pin_repo") or repo,
+            m.get("pin_commit") or commit, p, m.get("sha256"))
+
+
 _EVIDENCE_EXTS = frozenset(
     "tsv csv log txt png svg pdf html xml".split())
 

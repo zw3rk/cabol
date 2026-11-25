@@ -36,7 +36,9 @@ MANIFEST = Path("scripts/test/pascard/checker_cite_pins.txt")
 
 CITE_RX = re.compile(
     r"[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|hs|ak|scala|ts|js|cabal|md|yaml"
-    r"|yml|json|toml|lock|sh|plutus|uplc):\d+(?:-\d+)?")
+    # Lane 88 r33: comma-separated line lists (file:19,29) pin every
+    # listed line; the old tail matched only the first.
+    r"|yml|json|toml|lock|sh|plutus|uplc):\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*")
 
 
 def extract_cites(root: Path) -> list[str]:
