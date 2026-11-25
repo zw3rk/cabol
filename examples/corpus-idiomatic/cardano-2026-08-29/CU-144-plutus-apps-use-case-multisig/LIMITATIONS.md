@@ -70,3 +70,8 @@ Lane uncertainties for the reviewer: 1) Sibling-lane tension: CU-025/CU-026 rule
 Lane uncertainties for the reviewer: none open. Both W1 round-1 judgment calls were adjudicated: the set-typed datum field / dotted `CountUnique … in` operand / datum-field `>=` RHS compositions were ruled unsanctioned (class 2, blocking; a6_confirmed false) and the artifact was corrected to the fail-closed placeholder posture (CU-019 pattern); the PAS-17 shell-2 choice was confirmed. Round-2 review queued.
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(signatory zero-key const). Verdict battery pairs-2.json CU-144-plutus-apps-use-case-multisig agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## karda-r37 battery (CU-144-plutus-apps-use-case-multisig)
+
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 17 rows, 9 original accepts, 8 original rejects, all MATCH except disclosed DIFFs (2-of-N exact; 3 disclosed DIFFs (extra-field redeemer/datum x2, fail-closed) + 2 disclosed relocation wrong-accepts. PARTIAL.), 0 ledger-reachable wrong-accepts at default and -O1.
+- Texts corrected: the source index-only () decode accepts extra-field shapes (MultiSig.hs:74-76) and relocation is instance-matched (KRD-19(3)).

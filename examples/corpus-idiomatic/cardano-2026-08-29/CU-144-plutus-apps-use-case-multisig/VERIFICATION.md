@@ -71,6 +71,10 @@
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-144-plutus-apps-use-case-multisig.cabol: lane `w1-cu-0144-cabol` -> `w1-cu-144-cabol`; CU-144-plutus-apps-use-case-multisig.clog: lane `w1-cu-0144-cardalog` -> `w1-cu-144-cardalog`; CU-144-plutus-apps-use-case-multisig.karda: lane `w1-cu-0144-karda` -> `w1-cu-144-karda`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
 
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 17 rows, 9 original accepts, 8 original rejects, all MATCH except disclosed DIFFs, 0 ledger-reachable wrong-accepts at both levels.
+
 ## lane 90 r36 provenance
 
 - 2026-11-24 (lane 90 r36, batch W-A): artifact rewritten from the spendingValidator form to

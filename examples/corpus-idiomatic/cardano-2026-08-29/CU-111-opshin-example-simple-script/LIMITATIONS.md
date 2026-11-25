@@ -96,3 +96,8 @@ Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 ex
 # lane-90-r36 addendum for CU-111-opshin-example-simple-script
 
 - PARTIAL (Sig leaf + After fence; other constructors unrendered, 16 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-111-opshin-example-simple-script/verdict.md; the rewritten `## karda` section above supersedes the prior section.
+
+## karda-r37 battery (CU-111-opshin-example-simple-script)
+
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 20 rows, 9 original accepts, 11 original rejects, all MATCH except disclosed DIFFs (Sig/After exact on spelled tags; 3 disclosed DIFFs (tag 121, tag canon-1/1441327542-minus... use any-tag rows, fail-closed) + 2 disclosed ledger-unreachable wrong-accepts. PARTIAL.), 0 ledger-reachable wrong-accepts at default and -O1.
+- Texts corrected: the source positional cast accepts any datum tag (simple_script.py:35); artifact matches only tag 0 and canonical.

@@ -69,3 +69,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-111-opshin-example-simple-script.abas: lane `w1-cu-0111-adabasic` -> `w1-cu-111-adabasic`; CU-111-opshin-example-simple-script.clog: lane `w1-cu-0111-cardalog` -> `w1-cu-111-cardalog`; CU-111-opshin-example-simple-script.karda: lane `w1-cu-0111-karda` -> `w1-cu-111-karda`; CU-111-opshin-example-simple-script.pascard: lane `w1-cu-0111-pascard` -> `w1-cu-111-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 20 rows, 9 original accepts, 11 original rejects, all MATCH except disclosed DIFFs, 0 ledger-reachable wrong-accepts at both levels.
