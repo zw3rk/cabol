@@ -887,6 +887,7 @@ let vpic_overflow _ =
          \           GOBACK RETURNING WS-F.")
     ~expected:(int_result "7")
 
+(* Lane 86 r29 (ADDENDUM 17(1)): COMPUTE stores align; 123 into 9(3)V99 is 123.00. *)
 let vpic_fit _ =
   check_value ~label:"vpic-fit"
     ~source:
@@ -896,7 +897,7 @@ let vpic_fit _ =
          \           COMPUTE WS-N = 123 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
           SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           GOBACK RETURNING WS-N.")
-    ~expected:(int_result "123")
+    ~expected:(int_result "12300")
 
 (* PIC repetition counts the preceding symbol only (COBOL picture
    rules, lane 86 r2 review r1 B4): 99(3) is four digit positions,
@@ -1380,6 +1381,7 @@ let neg_div_literal _ =
     ~expected:(int_result "-39")
 
 (* Lane 86 r28 (review r26 B3): 1 / -3 into S9V9: -0.33 rounds to -0.3. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads at its own scale (-0.3), so WS-L is -30 + 1. *)
 let neg_div_v9 _ =
   check_value ~label:"neg-div-v9"
     ~source:
@@ -1391,7 +1393,7 @@ let neg_div_v9 _ =
          \           COMPUTE WS-N ROUNDED = 1 / (0 - 3) ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 100 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "-299")
+    ~expected:(int_result "-29")
 
 (* Lane 86 r28 (review r26 B3): 10 / -4 * 2 = -5: sign survives the multiply. *)
 let neg_div_then_mul _ =
@@ -1468,6 +1470,7 @@ let neg_div_multi_recv _ =
     ~expected:(int_result "-429")
 
 (* Lane 86 r28 (review r26 B4): DB is a sign suffix, not a fraction digit: ZZ9.99DB rounds 1/8 at two places. COBOL 13001. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads 0.13 at scale 2; 0.13 * 1000 + 1 = 131. *)
 let rx_db_fit _ =
   check_value ~label:"rx-db-fit"
     ~source:
@@ -1479,9 +1482,10 @@ let rx_db_fit _ =
          \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "13001")
+    ~expected:(int_result "131")
 
 (* Lane 86 r28 (review r26 B4): Negative twin: 0 - 1/8 rounds to -0.13. COBOL -12999. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads -0.13 at scale 2; -0.13 * 1000 + 1 = -129. *)
 let rx_db_neg _ =
   check_value ~label:"rx-db-neg"
     ~source:
@@ -1493,9 +1497,10 @@ let rx_db_neg _ =
          \           COMPUTE WS-N ROUNDED = 0 - 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "-12999")
+    ~expected:(int_result "-129")
 
 (* Lane 86 r28 (review r26 B4): B is insertion: 9.9B9 rounds 1/8 at two places. COBOL 13001. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads 0.13 at scale 2; 0.13 * 1000 + 1 = 131. *)
 let rx_b_fit _ =
   check_value ~label:"rx-b-fit"
     ~source:
@@ -1507,9 +1512,10 @@ let rx_b_fit _ =
          \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "13001")
+    ~expected:(int_result "131")
 
 (* Lane 86 r28 (review r26 B4): 0 is insertion: 9.90 has one fraction digit, 1/8 rounds to 0.1. COBOL 1001. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads 0.1 at scale 1; 0.1 * 1000 + 1 = 101. *)
 let rx_zero_fit _ =
   check_value ~label:"rx-zero-fit"
     ~source:
@@ -1521,9 +1527,10 @@ let rx_zero_fit _ =
          \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "1001")
+    ~expected:(int_result "101")
 
 (* Lane 86 r28 (review r26 B4): CR control: ZZ9.99CR rounds -1/8 to -0.13. COBOL -12999. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads -0.13 at scale 2; -0.13 * 1000 + 1 = -129. *)
 let rx_cr_neg _ =
   check_value ~label:"rx-cr-neg"
     ~source:
@@ -1535,7 +1542,7 @@ let rx_cr_neg _ =
          \           COMPUTE WS-N ROUNDED = 0 - 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "-12999")
+    ~expected:(int_result "-129")
 
 (* Lane 86 r28 (review r26 B4): Overflow twin: 19999/2000 into 9.99DB runs ON. *)
 let rx_db_ovf _ =
@@ -1566,6 +1573,7 @@ let rx_plain_ovf _ =
     ~expected:(int_result "7")
 
 (* Lane 86 r28 (review r26 B4): / is insertion: 9.9/9 rounds 1/8 at two places. COBOL 13001. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): WS-N reads 0.13 at scale 2; 0.13 * 1000 + 1 = 131. *)
 let rx_slash_fit _ =
   check_value ~label:"rx-slash-fit"
     ~source:
@@ -1577,7 +1585,7 @@ let rx_slash_fit _ =
          \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
          \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "13001")
+    ~expected:(int_result "131")
 
 (* Lane 86 r28 (review r26 B4): Classic (unrounded) store into ZZ9.99DB keeps the DB convention. COBOL 51. *)
 let rx_classic_db_store _ =
@@ -1608,6 +1616,7 @@ let rx_classic_plain_store _ =
     ~expected:(int_result "51")
 
 (* Lane 86 r28 (review r26 B4): ADD ROUNDED into 9.99DB: 0 + 1 rounds at two places to 1.00. COBOL 1001. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): ADD ROUNDED 1 aligns WS-N to 1.00; 1.00 * 10 + 1 = 11. *)
 let rx_add_db_recv _ =
   check_value ~label:"rx-add-db-recv"
     ~source:
@@ -1619,7 +1628,7 @@ let rx_add_db_recv _ =
          \           ADD 1 TO WS-N ROUNDED ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.\n\
          \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "1001")
+    ~expected:(int_result "11")
 
 (* Lane 86 r24 (review r22 B1): a trailing-sign-edited receiver from
    an expression: 0 - 5 fits. *)
@@ -2248,6 +2257,7 @@ let f6_b2_takeless_data_recv _ =
    skipped (F stays 0) and COBOL stores 0 (the 7 falls into the
    assumed-zero P positions), not 70 (raw absolute storage).
    R = N * 10 + F pins the stored 0. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): aligned(-7 at 9PP) is 0, which fits, so the NOT body runs (F = 1, R = 1). *)
 let f6_n3_trailing_p_neg _ =
   check_value ~label:"f6-n3-trailing-p-neg"
     ~source:(prog
@@ -2258,7 +2268,7 @@ let f6_n3_trailing_p_neg _ =
          \           COMPUTE N = 0 - 7 NOT ON SIZE ERROR MOVE 1 TO F END-COMPUTE.\n\
          \           COMPUTE R = N * 10 + F.\n\
          \           GOBACK RETURNING R.")
-    ~expected:(int_result "0")
+    ~expected:(int_result "1")
 
 (* Lane 86 r8 N4: literal-zero divisor in nested loops with ON only.
    The literal zero keeps its size-error arm (STMT002 fires only for
@@ -2457,6 +2467,10 @@ let f6_b3_p_leading_bare _ =
 
 (* Lane 86 r9 (review r8 B3): a negative into an unsigned P picture
    stays a size error (decided rule); N keeps 0, ON runs F = 7. *)
+(* Lane 86 r29 (ADDENDUM 17(1)): the check runs on the ALIGNED value:
+   aligned(-7 at 9PP) is 0, which fits, so no size error fires and the
+   ON body is skipped (N = 0, F = 0, R = 0). The r9 decided rule still
+   holds whenever the aligned value stays negative. *)
 let f6_b3_p_neg_unsigned _ =
   check_value_budgets ~label:"f6-b3-p-neg-unsigned"
     ~source:(prog
@@ -2465,7 +2479,7 @@ let f6_b3_p_neg_unsigned _ =
          \       01 R PIC S9(15) VALUE 0."
        "       MAIN.\n\
          \       COMPUTE N = 0 - 7 ON SIZE ERROR MOVE 7 TO F END-COMPUTE. COMPUTE R = N * 10 + F. GOBACK RETURNING R.")
-    ~expected:(int_result "7")
+    ~expected:(int_result "0")
 
 (* Lane 86 r3: loop-div0-depth1.cabol. A divisor take with no
    enclosing loop lowers locally (the take's own loop handles the
