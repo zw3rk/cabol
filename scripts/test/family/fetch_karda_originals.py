@@ -113,18 +113,22 @@ def main(argv):
     failures = 0
     for (repo, commit), members in sorted(trees.items()):
         if all(m.get("origin") == "swh" for m in members):
+            dest = tree_dir(root, repo, commit)
             for r in members:
-                dest = os.path.join(tree_dir(root, repo, commit), r["path"])
-                if os.path.exists(dest) and sha256_file(dest) == r["sha256"]:
+                fp = os.path.join(dest, r["path"])
+                if os.path.exists(fp) and sha256_file(fp) == r["sha256"]:
                     print("ok %s %s" % (r["unit"], r["path"]))
                     continue
                 print("fetch swh %s ..." % r["unit"])
                 try:
-                    fetch_swh_file(r["sha256"], dest)
+                    fetch_swh_file(r["sha256"], fp)
                     print("ok %s %s" % (r["unit"], r["path"]))
                 except Exception as e:
                     print("FAIL swh %s: %s" % (r["unit"], e))
                     failures += 1
+            with open(os.path.join(dest, "PIN"), "w") as f:
+                f.write("repo: %s\ncommit: %s\nurl: swh-single-file\n"
+                        % (repo, commit))
             continue
         dest = tree_dir(root, repo, commit)
         pin = os.path.join(dest, "PIN")
