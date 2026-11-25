@@ -3377,10 +3377,11 @@ let assert_shared_body_returns ~para ~khead site body =
     | _ -> ());
     Error.raise_located site
       (Printf.sprintf
-         "error: [CBL-86] internal error: shared function body for \
+         "error: [CBL-86] unsupported shape: shared function body for \
           paragraph %s can escape with unit () instead of applying \
-          its return continuation; the loop-exit threading missed a \
-          completion point"
+          its return continuation; the loop-exit threading found no \
+          completion point on that path, so the shared body cannot \
+          return the loop state"
          para))
 
 (** Extend a loop body with the recursive call by sequencing it after

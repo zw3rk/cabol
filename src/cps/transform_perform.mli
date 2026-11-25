@@ -35,9 +35,10 @@ val push_shared_tail :
    loop-kernel exits; a unit inside a sound wrap is protected). *)
 val shared_body_escapes_unit : Cps_ast.var -> Cps_ast.term -> bool
 (* Lane 86 r26 (review r22 B4): fail the compile with a located
-   internal error naming the paragraph when a shared function body
-   can escape with unit instead of applying its return
-   continuation. *)
+   unsupported-shape error naming the paragraph when a shared
+   function body can escape with unit instead of applying its return
+   continuation (r28: states the unsupported shape, not "internal
+   error"). *)
 val assert_shared_body_returns :
   para:string ->
   khead:Cps_ast.var ->

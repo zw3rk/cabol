@@ -1737,9 +1737,11 @@ field:
   receiving a negative result does not fit), it is stored and the
   `NOT ON SIZE ERROR` body runs. The integer digits follow the full
   COBOL picture-editing rules: `9`, `Z` and `*` are digit positions;
-  a floating insertion string (`$$$`, `---`, `+++`) counts its
-  positions minus one as digit positions (`$$$9` holds three digits);
-  `B`, `0`, `/` and `,` are insertion characters, not digits; and the
+  a floating insertion string (`$$$`, `---`, `+++`) counts its float
+  characters minus one as digit positions (`$$$9` holds three digits);
+  `,` and `B` inside a floating string ride inside it — only the float
+  characters count (`$$,$$9` holds four digits); elsewhere `B`, `0`,
+  `/` and `,` are insertion characters, not digits; and the
   `.` editing character (or `V`) is the decimal point, so `ZZ9.99`
   has three integer digits. A picture is signed when it carries `S`,
   a `-`/`+` sign, or the `CR`/`DB` debit symbols (a negative result
@@ -1786,9 +1788,14 @@ phrase rounds half away from zero at the receiver's last digit
 position: integer receivers round to the unit (`7 / 2` into `PIC 9`
 gives `4`; `0 - 7 / 2` into signed `S9` gives `-4`); `V` and
 editing-point (`.`) fraction positions round at the last fraction
-digit (`1 / 3` into `9V9` gives `0.3`, `2 / 3` gives `0.7`, `0.05`
-gives `0.1`); numeric-edited receivers round at their editing decimal
-point (`1 / 8` into `ZZ9.99` gives `0.13`); trailing-`P` receivers
+digit (`1 / 3` into `9V9` gives `0.3`, `2 / 3` gives `0.7`; a `9V99`
+field holding raw `5` (`0.05`) as the source into `9V9` rounds to
+`0.1` — a decimal literal such as `0.05` is a `CABOL-SYNTAX-ERROR`);
+numeric-edited receivers round at their editing decimal
+point (`1 / 8` into `ZZ9.99` gives `0.13`; only `9`/`Z`/`*`/`P`
+positions and floating runs count toward the scale, so `1 / 8` into
+`9.9B9` or `9.9/9` gives `0.13`, into `9.90` gives `0.1`, into
+`ZZ9.99DB` gives `0.13`); trailing-`P` receivers
 round at their last (`10^tp`) position (`750` into `9PP` gives `800`).
 The intermediate result is computed exactly (the full rational value,
 with operand reads at their own picture scale) and rounded once at the
@@ -1807,14 +1814,18 @@ a receiver field name: declaring a field named `ROUNDED`, or writing it
 where a receiver belongs (`COMPUTE ROUNDED = ...`,
 `ADD 1 TO ROUNDED`, a doubled `N ROUNDED ROUNDED`), is a located
 `[CBL-86]` error. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the phrase
-is accepted but not applied (the Midnight lowering keeps the historical
-truncation, like the CBL-86 exemption).
+is refused with a located `TARGET019` diagnostic (`ROUNDED` is not
+supported under `MIDNIGHT-ZKIR-V1`; the Midnight lowering would
+otherwise keep the historical truncation), mirroring the `ON SIZE
+ERROR` `MIDNIGHT-ARITH-001` refusal.
 The checked lowering, the sign/width rules, and the `ZZZ`/`***`
 integer-zero initialisation change codegen only where the review
 found defects: all 803 tracked CABOL sources compile to
 byte-identical UPLC at default and `-O1` against the parent commit
-(tracked-source sweep in the lane report), and the changed behaviour
-is proven by the probe matrix and the regression suite instead.
+except the units the lane report lists as moved (each value-checked
+against its COBOL oracle or corpus original), and the changed
+behaviour is proven by the probe matrix and the regression suite
+instead.
 Statements without the clause keep today's lowering (no
 truncation).
 
@@ -1891,13 +1902,18 @@ form — including a `SEARCH` in an `ON SIZE ERROR` handler inside a
 loop, whose stepped index threads out of the loop like the `NOT`
 body's. A recursive `PERFORM` call is a call edge, not a new inline-loop
 level: the loop-depth count above does not include call edges, and
-handler writes thread through recursive calls. Open, not this round:
-a shared paragraph (over the sharing budget) holding a loop inside an
-`IF`/`EVALUATE` arm can still lower to `(con unit ())`, and state
-written by an earlier loop of a performed paragraph can still be lost
-when a later loop follows (review r22 B4/B5, next round); the
+handler writes thread through recursive calls. Review r22 B4/B5
+(shared-paragraph state) closed this round on the probed shapes:
+performed-paragraph writes thread through loop-exit joins to the
+COBOL value, and a shared body with no threadable completion point
+is refused with a located `[CBL-86] unsupported shape` diagnostic
+naming the paragraph. The remaining boundary is a shared paragraph
+(over the sharing budget) holding a loop inside an `IF`/`EVALUATE`
+arm, which can still lower to `(con unit ())`; the
 triple-nest `[CBL-86]` refusals above are the other boundary.
-`Midnight` targets are unaffected. Register entry: CBL-86 in
+`Midnight` targets are unaffected by the checked-statement lowering;
+`ROUNDED` under `MIDNIGHT-ZKIR-V1` is refused (`TARGET019`).
+Register entry: CBL-86 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Recursive PERFORM uses call/return with shared WORKING-STORAGE

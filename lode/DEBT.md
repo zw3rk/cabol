@@ -2305,13 +2305,18 @@ guards-only plan. A `SEARCH` in an `ON SIZE ERROR` handler inside
 an inline loop now threads its stepped index out of the loop
 (review r22 B3: `s62a`/`s62d` give COBOL 27). After this round no
 code path ignores the `ON SIZE ERROR` body: the historical
-lowering fails loudly if ever reached with an `ON` body. Open,
-not this round: review r22 B4 (shared paragraph with a loop in an
-`IF`/`EVALUATE` arm lowering to `(con unit ())`), B5 (writes from
-an earlier loop of a performed paragraph lost when a later loop
-follows; over-budget `THRU` ranges losing `S` state), and B6
-(`ROUNDED` unimplemented, ADDENDUM 14). Regression:
-test/reg_CBL86_on_size_error.ml (105 tests).
+lowering fails loudly if ever reached with an `ON` body. Review
+r22 B4/B5 closed lane 86 r28 on the probed shapes:
+performed-paragraph writes thread through loop-exit joins to the
+COBOL value, and a shared body with no threadable completion
+point is refused with a located `[CBL-86] unsupported shape`
+diagnostic naming the paragraph; the remaining boundary is the
+over-budget shared-paragraph-with-loop-in-arm `(con unit ())`
+shape. `ROUNDED` ships per ADDENDUM 14 (per-receiver phrase;
+negative divisors keep the sign; edited receivers round at digit
+positions only; refused under Midnight with located `TARGET019`).
+Regression:
+test/reg_CBL86_on_size_error.ml (136 tests).
 
 ### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
 
