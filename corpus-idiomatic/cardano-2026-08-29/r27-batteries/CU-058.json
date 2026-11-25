@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate '(BridgeRedeemerOwnerBinding)'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous fail-closed (zero-key witness rejects source-accepted bridge spends); redeemer hash-binding inexpressible, located refusal, no artifact ships"
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted bridge spends); redeemer hash-binding inexpressible, located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-058.json (lane 88 r32 review-r31 B1: rewritten with the redeemer-payload equality leg; every row in the original wire shape; this r27 battery covered the refusing/vacuous artifact shape only)"
 }
