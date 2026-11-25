@@ -62,7 +62,7 @@ Lane uncertainties for the reviewer: vodka 0.1.23 is not vendored in the corpus 
 - The WITHDRAW arm rejects fail-closed (disclosed): its conservation leg (vault.ak:45-59) and per-continuing-output InlineDatum inspection (vault.ak:60-64) need ledger traversal views outside the locked contract (KRD-15(5),(6)). The CANCEL arm rejects fail-closed (disclosed) for its conservation leg (vault.ak:85-96).
 - The FINALIZE arm states exactly what is statable: owner-signed (key_signed, vault.ak:77) and the strict cool-down fence (valid_after, vault.ak:78), in the source's conjunct order. Open-bound tick: an open lower bound equal to the sum reads effective sum+1 (CU-021/KRD-16 precedent; the CU-211 deviation class).
 - Parameter relocation (KRD-19(3)): owner and waitTime travel as the first two constrType fields of the decoded WithdrawDatum beside lockTime -- parameter selection moves to output-datum configuration; the per-instance script address and baked-in cool-down do not survive (CU-021/CU-144 precedent). The source Option<WithdrawDatum> idle state is unrepresentable (required WithdrawDatum); CANCEL's revert-to-datum-less transition is dropped with its arm.
-- Net acceptance relation: strictly stronger than the source -- FINALIZE accepts here are source FINALIZE accepts under matching datum contents (vault.ak:74-78, no output checks), except tag-1 and extra-field WithdrawDatum variants, which the source's field reads accept and this form's exact-shape gate rejects (disclosed, fail-closed); WITHDRAW schedulings and CANCEL aborts reject here (disclosed); every source rejection rejects here. Claim: PARTIAL.
+- Net acceptance relation: strictly stronger than the source -- FINALIZE accepts here are source FINALIZE accepts under matching datum contents (vault.ak:74-78, no output checks), except tag-1/tag-2 and extra-field WithdrawDatum variants, which the source's field reads accept (any tag) and this form's exact-shape gate rejects (disclosed, fail-closed); WITHDRAW schedulings and CANCEL aborts reject here (disclosed); every source rejection rejects here. Claim: PARTIAL.
 - WithdrawDatumV1 (installed module set) declares WithdrawDatum tag 0 (owner PubKeyHash, waitTime POSIXTime, lockTime POSIXTime); lock_time normalises to lockTime.
 - Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 11-row battery via pluc: 9 match + 2 disclosed DIFFs (crafted conserving WITHDRAW/CANCEL source-accepts rejected fail-closed) at both levels, 0 wrong-accepts.
 
@@ -85,8 +85,9 @@ Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard
 
 ## karda-r37 battery (CU-039-cardano-foundation-template-vault-aiken)
 
-- Supersedes the karda-r36 battery record (11 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 13 rows (11 carried + 2 new tag-1/extra-field rows), 4 original accepts, 9 original rejects, 9 MATCH + 4 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
+- Supersedes the karda-r36 battery record (11 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 13 rows (11 carried + 2 new tag-1/extra-field rows), 5 original accepts, 8 original rejects, 9 MATCH + 4 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
 - Texts corrected: the battery now lists the tag-1 and extra-field WithdrawDatum variants the source accepts (vault.ak:74-78 field reads); the artifact's exact-shape gate rejects them fail-closed.
+- Lane 90 r38 (review r37 B2): 14 rows, 7 original accepts, 7 original rejects, 8 MATCH + 6 disclosed DIFFs (all fail-closed). The withdraw row is rebuilt original-shaped (continuing-output datum unwrapped to the bare Constr the original destructures, vault.ak:60-61 — the Some-wrapped arg the original refuses is gone); the tag disclosure is broadened to any tag with a new tag-2 row (the executed original accepts any tag).
 
 ## karda-r36 battery (CU-039-cardano-foundation-template-vault-aiken)
 
