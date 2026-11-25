@@ -7,15 +7,15 @@
    and on one that must be rejected for the stated reason. Accept
    asserts exit 0 with [(con unit ())] on stdout; reject asserts a
    nonzero exit with [Evaluation error] on stderr. Fixtures are real
-   Plutus V3 encodings: the spending/minting rows build on
-   Ep_karda_purpose (the EP-KARDA M1 six-purpose matrix builders),
-   while the voting, certifying, proposing and rewarding rows use the
-   real ScriptInfo constructors — CommitteeVoter over a
-   ScriptCredential, RegStaking over a ScriptCredential with a real
-   deposit, a ScriptCredential, a ProposalProcedure carrying a real
-   ParameterChange action — over a real-width 16-field TxInfo (32-byte
-   tx ids, 28-byte key hashes) whose own ledger record (txCerts, wdrl,
-   votes, proposals) matches the ScriptInfo. Never synthetic
+   Plutus V3 encodings: every row uses the real ScriptInfo
+   constructors (Spending over an outref with a Just datum, Minting
+   over a CurrencySymbol, CommitteeVoter over a ScriptCredential,
+   RegStaking over a ScriptCredential with a real deposit, a
+   ScriptCredential, a ProposalProcedure carrying a real
+   ParameterChange action) — over a real-width 16-field TxInfo
+   (32-byte tx ids, 28-byte key hashes) whose own ledger record (the
+   spent input at the script address with the inline datum, mint,
+   txCerts, wdrl, votes, proposals) matches the ScriptInfo. Never synthetic
    dictionaries: a program that rejects every authentic encoding is
    false evidence, so each row carries an authentic accept twin and an
    authentic reject twin.
@@ -153,22 +153,6 @@ let teaching_range =
   M.interval_data ~lower_closed:true (M.Finite 2000) ~upper_closed:true
     M.Pos_inf
 
-(* Spending (shared_signer.karda): the ben key must have signed. *)
-let ben_hex =
-  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
-
-let spending_accept =
-  lazy
-    (M.context_of_purpose
-       ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
-       ~signatories:[ M.fb ben_hex ] Purpose.Spending)
-
-let spending_reject =
-  lazy
-    (M.context_of_purpose
-       ~datum:(Some (M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000))
-       ~signatories:[ M.fb M.pkh_b ] Purpose.Spending)
-
 (* Minting (purpose_mint.karda): at most one "nft" of the own policy. *)
 let mint_of policy_bytes assets =
   U.Map
@@ -179,18 +163,6 @@ let mint_of policy_bytes assets =
 
 let policy_bytes = Bytes.of_string M.minting_policy
 let nft_name = Bytes.of_string "nft"
-
-let minting_accept =
-  lazy
-    (M.context_of_purpose
-       ~mint:(Some (mint_of policy_bytes [ (nft_name, 1) ]))
-       Purpose.Minting)
-
-let minting_reject =
-  lazy
-    (M.context_of_purpose
-       ~mint:(Some (mint_of policy_bytes [ (nft_name, 2) ]))
-       Purpose.Minting)
 
 (* Lane 90 r35 (review r33 B3): real Plutus V3 encodings for the four
    rebuilt rows. Every tx id is 32 bytes, every key hash 28 bytes; each
@@ -247,6 +219,98 @@ let real_context ?(certs = []) ?(wdrl = U.Map []) ?(votes = U.Map [])
     [ real_txinfo ~certs ~wdrl ~votes ~proposals ~signatories ~mint ();
       redeemer;
       script_info ]
+
+(* Spending (shared_signer.karda): the ben key must have signed.
+   Lane 90 r37 (review r36 B3): the spending and minting rows build on
+   the same real-width TxInfo as the four rebuilt rows — 32-byte tx
+   ids, and the spent input at the script address carrying the inline
+   datum named by the spending ScriptInfo's Just (no 5-byte outref
+   txid, no 18-byte tx id, no datum-less pubkey input). *)
+let ben_hex =
+  "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let spend_script_hex = String.concat "" (List.init 28 (fun _ -> "5c"))
+
+let spend_datum = M.vesting_datum ~beneficiary:M.pkh_a ~deadline:2000
+
+let script_address_hex hex =
+  M.constr 0 [ script_credential hex; M.nothing ]
+
+let txout_inline_datum address value datum =
+  M.constr P.TxOut.constr_tag
+    [
+      address;
+      value;
+      M.constr P.OutputDatum.inline_datum_tag [ datum ];
+      M.nothing;
+    ]
+
+let spending_script_info =
+  M.constr P.ScriptInfo.spending_tag
+    [ M.constr 0 [ U.B real_txid; M.i 0 ]; M.just spend_datum ]
+
+let spending_txinfo ~signatories ~mint =
+  let script_in =
+    M.constr 0
+      [
+        M.constr 0 [ U.B real_txid; M.i 0 ];
+        txout_inline_datum
+          (script_address_hex spend_script_hex)
+          (M.value_map 10) spend_datum;
+      ]
+  in
+  let pubkey_in =
+    M.constr 0
+      [
+        M.constr 0 [ U.B real_txid; M.i 1 ];
+        M.txout M.pkh_b (M.value_map 5);
+      ]
+  in
+  M.constr P.TxInfo.constr_tag
+    [
+      M.dlist [ script_in; pubkey_in ];
+      M.dlist [];
+      M.dlist [ M.txout M.pkh_b (M.value_map 5) ];
+      M.i 0;
+      mint;
+      M.dlist [];
+      U.Map [];
+      teaching_range;
+      M.dlist signatories;
+      U.Map [];
+      U.Map [];
+      U.B real_txid;
+      U.Map [];
+      M.dlist [];
+      M.nothing;
+      M.nothing;
+    ]
+
+let spending_context ~signatories =
+  M.constr P.ScriptContext.constr_tag
+    [
+      spending_txinfo ~signatories ~mint:(U.Map []);
+      M.i 0;
+      spending_script_info;
+    ]
+
+let spending_accept =
+  lazy (spending_context ~signatories:[ M.fb ben_hex ])
+
+let spending_reject =
+  lazy (spending_context ~signatories:[ M.fb M.pkh_b ])
+
+let minting_context qty =
+  M.constr P.ScriptContext.constr_tag
+    [
+      spending_txinfo ~signatories:[]
+        ~mint:(mint_of policy_bytes [ (nft_name, qty) ]);
+      M.i 0;
+      M.constr P.ScriptInfo.minting_tag [ U.B policy_bytes ];
+    ]
+
+let minting_accept = lazy (minting_context 1)
+let minting_reject = lazy (minting_context 2)
 
 (* Certifying (purpose_certify.karda): the RegStaking certificate's
    registered credential must be the 28-byte 0xbb script hash, with a

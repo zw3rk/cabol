@@ -192,15 +192,15 @@ a pluc ACCEPT and a pluc REJECT on the release build, at default and
 `-O1` (durable test `test/karda/test_karda_purpose_evidence.ml`,
 make target `test-karda-purpose-evidence`). Each program is compiled
 with the CLI with no `CABOL_DEBUG_*` variable set; each fixture is a
-real Plutus V3 encoding — the spending/minting rows build on the
-EP-KARDA M1 matrix builders, while the voting, certifying, proposing
-and rewarding rows use the real ScriptInfo constructors
-(CommitteeVoter over a ScriptCredential, RegStaking over a
-ScriptCredential with a real deposit, ScriptCredential with its
-withdrawal entry, ProposalProcedure carrying a real ParameterChange
-action) over a real-width 16-field TxInfo (32-byte tx ids, 28-byte
-key hashes) whose own ledger record (txCerts, wdrl, votes, proposals)
-matches the ScriptInfo. ACCEPT is exit 0 printing
+real Plutus V3 encoding — every row uses the real ScriptInfo
+constructors (Spending over an outref with a Just datum, Minting over
+a CurrencySymbol, CommitteeVoter over a ScriptCredential, RegStaking
+over a ScriptCredential with a real deposit, ScriptCredential with
+its withdrawal entry, ProposalProcedure carrying a real
+ParameterChange action) over a real-width 16-field TxInfo (32-byte
+tx ids, 28-byte key hashes) whose own ledger record (the spent input
+at the script address with the inline datum, mint, txCerts, wdrl,
+votes, proposals) matches the ScriptInfo. ACCEPT is exit 0 printing
 `(program 1.1.0 (con unit ()))`; REJECT is exit 6 printing
 `Evaluation error: Encountered error term`.
 
