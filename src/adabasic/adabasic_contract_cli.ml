@@ -675,11 +675,21 @@ let missing_validator_message name found =
         "[ABAS-CLI-CONTRACT-VALIDATOR] source has no %s validator (found %s)"
         name (String.concat ", " names)
 
+(* Lane 99 r32 B4: every [ABAS-CLI-CONTRACT-POLICY] refusal carries the
+   validator's file:line:col (review r31 N2). *)
+let policy_refusal (validator : Core.validator) message =
+  let at = validator.Core.span.Syntax.start in
+  Printf.sprintf "%s:%d:%d: [ABAS-CLI-CONTRACT-POLICY] %s" at.Syntax.filename
+    at.Syntax.line at.Syntax.column message
+
+(* Lane 99 r32 B4: the source-agreement refusal is located like every
+   other [ABAS-CLI-CONTRACT-POLICY] refusal (review r31 N2). *)
 let agree_beneficiary beneficiary (validator : Core.validator) =
   match beneficiary, stated_signer_keyhashes validator with
   | Some cli, (src, _) :: _ when not (Bytes.equal cli src) ->
-      cli_error "ABAS-CLI-CONTRACT-POLICY"
-        "--beneficiary-hex does not match the source CONST/literal signer"
+      Error
+        (policy_refusal validator
+           "--beneficiary-hex does not match the source CONST/literal signer")
   | _ -> Ok ()
 
 let compile_output_file request =
@@ -910,9 +920,11 @@ let print_contract_warnings (diags : Diagnostic.t list) =
    [Some values] on full declaration-order coverage. Anything else is a
    located refusal — a flag that binds no PARAMETER, an unbound
    PARAMETER, or a type no flag covers — so no flag is silently ignored.
-   CONTEXT validators never reach this mapping: they keep the
-   established route (flags guard the source agreement, values ride the
-   --params sidecar). *)
+   Lane 99 r32 B4: CONTEXT validators and validators with no PARAMETER
+   never reach this mapping either — a given flag there is a located
+   refusal, never a silent template (ADDENDUM 12(1): a silently ignored
+   input compiles something wrong). Every refusal below carries the
+   validator's file:line:col (review r31 N2). *)
 let source_validator_params (named : source_validator_policy)
     (validator : Core.validator) :
     ((string * Cabol_uplc.Uplc_ast.data) list option, string) result =
@@ -930,9 +942,23 @@ let source_validator_params (named : source_validator_policy)
          ("--minimum", named.minimum <> None) ]
       @ List.map (fun (flag, value) -> (flag, value <> None)) hex_flags)
   in
+  (* CONTEXT and PARAMETER are mutually exclusive on the surface, so a
+     CONTEXT validator always has no PARAMETERs: the CONTEXT refusal is
+     checked first so it names the real reason. *)
   if given = [] then Ok None
-  else if validator.Core.parameters = [] then Ok None
-  else if validator.Core.context <> None then Ok None
+  else if validator.Core.context <> None then
+    Error
+      (policy_refusal validator
+         (Printf.sprintf
+            "CONTEXT validator %s takes no contract policy flags (%s); the \
+             policy it checks is written in the source"
+            validator.Core.name (String.concat ", " given)))
+  else if validator.Core.parameters = [] then
+    Error
+      (policy_refusal validator
+         (Printf.sprintf "%s binds no PARAMETER of validator %s, which \
+                          declares none; pass no policy flags for the template"
+            (String.concat ", " given) validator.Core.name))
   else
     let take_hex used =
       List.find_opt
@@ -950,12 +976,13 @@ let source_validator_params (named : source_validator_policy)
               match take_hex used with
               | None ->
                   Error
-                    (Printf.sprintf
-                       "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
-                        PARAMETER %s AS PaymentKeyHash but no key-hex \
-                        policy flag (--beneficiary-hex, --custodian-hex, \
-                        --signer-a/b/c-hex) is left to bind it"
-                       validator.Core.name binding.Core.declared_name)
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "validator %s declares PARAMETER %s AS \
+                           PaymentKeyHash but no key-hex policy flag \
+                           (--beneficiary-hex, --custodian-hex, \
+                           --signer-a/b/c-hex) is left to bind it"
+                          validator.Core.name binding.Core.declared_name))
               | Some (flag, bytes) ->
                   bind (flag :: used)
                     ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.B bytes)
@@ -965,18 +992,18 @@ let source_validator_params (named : source_validator_policy)
               match named.deadline with
               | None ->
                   Error
-                    (Printf.sprintf
-                       "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
-                        PARAMETER %s AS PosixTime but --deadline is not \
-                        given"
-                       validator.Core.name binding.Core.declared_name)
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "validator %s declares PARAMETER %s AS PosixTime \
+                           but --deadline is not given"
+                          validator.Core.name binding.Core.declared_name))
               | Some _ when List.mem "--deadline" used ->
                   Error
-                    (Printf.sprintf
-                       "[ABAS-CLI-CONTRACT-POLICY] --deadline is already \
-                        bound and cannot also bind PARAMETER %s of \
-                        validator %s"
-                       binding.Core.declared_name validator.Core.name)
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "--deadline is already bound and cannot also bind \
+                           PARAMETER %s of validator %s"
+                          binding.Core.declared_name validator.Core.name))
               | Some z ->
                   bind ("--deadline" :: used)
                     ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.I z)
@@ -986,19 +1013,20 @@ let source_validator_params (named : source_validator_policy)
               match named.minimum with
               | None ->
                   Error
-                    (Printf.sprintf
-                       "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
-                        PARAMETER %s AS %s but --minimum is not given"
-                       validator.Core.name binding.Core.declared_name
-                       (if binding.Core.typ = Core.Integer then "Integer"
-                        else "Lovelace"))
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "validator %s declares PARAMETER %s AS %s but \
+                           --minimum is not given"
+                          validator.Core.name binding.Core.declared_name
+                          (if binding.Core.typ = Core.Integer then "Integer"
+                           else "Lovelace")))
               | Some _ when List.mem "--minimum" used ->
                   Error
-                    (Printf.sprintf
-                       "[ABAS-CLI-CONTRACT-POLICY] --minimum is already \
-                        bound and cannot also bind PARAMETER %s of \
-                        validator %s"
-                       binding.Core.declared_name validator.Core.name)
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "--minimum is already bound and cannot also bind \
+                           PARAMETER %s of validator %s"
+                          binding.Core.declared_name validator.Core.name))
               | Some z ->
                   bind ("--minimum" :: used)
                     ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.I z)
@@ -1006,11 +1034,12 @@ let source_validator_params (named : source_validator_policy)
                     rest)
           | _ ->
               Error
-                (Printf.sprintf
-                   "[ABAS-CLI-CONTRACT-POLICY] validator %s declares \
-                    PARAMETER %s of a type no contract policy flag binds; \
-                    pass no flags for the template"
-                   validator.Core.name binding.Core.declared_name))
+                (policy_refusal validator
+                   (Printf.sprintf
+                      "validator %s declares PARAMETER %s of a type no \
+                       contract policy flag binds; pass no flags for the \
+                       template"
+                      validator.Core.name binding.Core.declared_name)))
     in
     match bind [] [] validator.Core.parameters with
     | Error _ as failure -> failure
@@ -1018,10 +1047,9 @@ let source_validator_params (named : source_validator_policy)
         match List.find_opt (fun flag -> not (List.mem flag used)) given with
         | Some flag ->
             Error
-              (Printf.sprintf
-                 "[ABAS-CLI-CONTRACT-POLICY] %s binds no PARAMETER of \
-                  validator %s"
-                 flag validator.Core.name)
+              (policy_refusal validator
+                 (Printf.sprintf "%s binds no PARAMETER of validator %s" flag
+                    validator.Core.name))
         | None -> Ok (Some values))
 
 let prepare_source_validator ?requested_optimization request named source =

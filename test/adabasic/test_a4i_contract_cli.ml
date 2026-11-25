@@ -1165,6 +1165,93 @@ let test_source_validator_flag_refusals _ =
           "--custodian-hex"; ff; "--deadline"; "100"; "-o"; out ]
         "matches no factory application plan")
 
+(* Lane 99 r32 B4 (review r31 B4): every `contract compile` policy flag
+   either takes effect or is refused located. On a CONTEXT validator and
+   on a validator with no PARAMETER every given flag is a located
+   [ABAS-CLI-CONTRACT-POLICY] refusal (ADDENDUM 12(1): a silently
+   ignored flag compiles something wrong); the no-flag template still
+   compiles. The CONTEXT source below declares no USES module so the
+   temp-dir compile reaches the policy mapping. *)
+let context_flags_source =
+  "CONTRACT CtxFlagsContract\n\
+   TARGET PlutusV3\n\
+   VALIDATOR V\n\
+   SPENDING CONTEXT Ctx\n\
+   CONST Admin AS PaymentKeyHash = PaymentKeyHash(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")\n\
+   REQUIRE Admin IN Ctx.Signers\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let parameterless_source =
+  "CONTRACT OpenContract\n\
+   TARGET PlutusV3\n\
+   VALIDATOR Open SPENDING\n\
+   REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"))\n\
+   ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+let assert_located_policy_refusal ~label ~source ~line args needle =
+  let out = Filename.concat (Filename.dirname source) "b4.uplc" in
+  (try Sys.remove out with Sys_error _ -> ());
+  let status, stdout, stderr =
+    run ([ "contract"; "compile"; source ] @ args @ [ "-o"; out ])
+  in
+  assert_equal ~msg:(label ^ " status") 1 status;
+  assert_equal ~msg:(label ^ " stdout") "" stdout;
+  assert_bool (label ^ " refuses with [ABAS-CLI-CONTRACT-POLICY]")
+    (contains stderr "[ABAS-CLI-CONTRACT-POLICY]");
+  assert_bool (label ^ " is located at the VALIDATOR line")
+    (contains stderr (Printf.sprintf "%s:%d:1: [ABAS-CLI-CONTRACT-POLICY]" source line));
+  assert_bool (label ^ " names the cause: " ^ needle) (contains stderr needle);
+  assert_bool (label ^ " writes no artifact") (not (Sys.file_exists out))
+
+let test_contract_compile_context_flags_refused _ =
+  with_temp_dir "a4i-ctx-flags" (fun directory ->
+      let source = Filename.concat directory "ctx.abas" in
+      write source context_flags_source;
+      (* VALIDATOR V is line 3 of the source above. *)
+      let check args needle =
+        assert_located_policy_refusal ~label:("context " ^ needle) ~source
+          ~line:3 args needle
+      in
+      check [ "--validator"; "V"; "--deadline"; "5" ] "--deadline";
+      check [ "--validator"; "V"; "--custodian-hex"; ff ] "--custodian-hex";
+      (* A non-matching beneficiary-hex refuses at the source-agreement
+         guard; a matching one reaches the CONTEXT mapping refusal. *)
+      check
+        [ "--validator"; "V"; "--beneficiary-hex"; ff ]
+        "does not match the source CONST/literal signer";
+      check
+        [ "--validator"; "V"; "--beneficiary-hex"; String.make 56 'a' ]
+        "CONTEXT validator V takes no contract policy flags";
+      (* The no-flag template still compiles. *)
+      let out = Filename.concat directory "t.uplc" in
+      let status, _, stderr =
+        run [ "contract"; "compile"; source; "--validator"; "V"; "-o"; out ]
+      in
+      assert_equal ~msg:("context template: " ^ stderr) 0 status;
+      assert_bool "context template writes an artifact" (Sys.file_exists out))
+
+let test_contract_compile_parameterless_flags_refused _ =
+  with_temp_dir "a4i-noparam-flags" (fun directory ->
+      let source = Filename.concat directory "open.abas" in
+      write source parameterless_source;
+      (* VALIDATOR Open SPENDING is line 3 of the source above. *)
+      assert_located_policy_refusal ~label:"parameterless --deadline" ~source
+        ~line:3
+        [ "--validator"; "Open"; "--deadline"; "5" ]
+        "--deadline binds no PARAMETER of validator Open";
+      (* The no-flag template still compiles. *)
+      let out = Filename.concat directory "t.uplc" in
+      let status, _, stderr =
+        run [ "contract"; "compile"; source; "--validator"; "Open"; "-o"; out ]
+      in
+      assert_equal ~msg:("parameterless template: " ^ stderr) 0 status;
+      assert_bool "parameterless template writes an artifact"
+        (Sys.file_exists out))
+
 let suite =
   "a4i-contract-cli" >::: [
     "check-all-validators" >:: test_check_all_validators;
@@ -1204,6 +1291,10 @@ let suite =
     "source-validator-applies-claim-params"
     >:: test_source_validator_applies_claim_params;
     "source-validator-flag-refusals" >:: test_source_validator_flag_refusals;
+    "contract-compile-context-flags-refused"
+    >:: test_contract_compile_context_flags_refused;
+    "contract-compile-parameterless-flags-refused"
+    >:: test_contract_compile_parameterless_flags_refused;
   ]
 
 let () = run_test_tt_main suite

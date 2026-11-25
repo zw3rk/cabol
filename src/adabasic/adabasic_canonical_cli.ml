@@ -1511,11 +1511,13 @@ let compile_contract_parameterized ?requested_optimization ~output_file
           | Ok outcome -> Ok outcome
           | Error error -> Error (Syntax.error_to_string error))
       | None ->
+          let at = validator.Core.span.Syntax.start in
           Error
-            (Printf.sprintf
-               "[ABAS-CLI-CONTRACT-POLICY] validator %s declares PARAMETER \
-                bindings but matches no factory application plan, so \
-                contract policy flags cannot be applied to it"
+            (Printf.sprintf "%s:%d:%d: [ABAS-CLI-CONTRACT-POLICY] validator %s \
+                            declares PARAMETER bindings but matches no factory \
+                            application plan, so contract policy flags cannot \
+                            be applied to it"
+               at.Syntax.filename at.Syntax.line at.Syntax.column
                validator.Core.name))
 
 (** Structural non-CONTEXT lowerer: [ACCEPT] (Spending-gated), or one
