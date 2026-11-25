@@ -3754,13 +3754,16 @@ let test_diag_len_view_width _ =
     (w32_any_source
        ("n: bytes[`len(0x" ^ String.make 56 'a' ^ ")] = 28;\n  require[\"t\"; n];"))
 
-(** Lane 90 r35 (review r33 B1): [bytes[`slice(x;from;to_)]] is the
-    half-open range [from,to), not a length. The gate judges
-    [max 0 (min to_ n - from)] bytes (one definition shared with the
-    closed folder and the emitter lowering, [Locked_check.slice_result_len]):
-    a [from] past the start and a [to] past the operand end refuse with
-    the true width, and a 28-byte slice compiles on every fixed-width
-    route. *)
+(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1):
+    [bytes[`slice(x;from;to_)]] is the half-open range [from,to), not a
+    length. The gate judges [max 0 (min (to-from) (n - max 0 from))]
+    bytes (one definition shared with the closed folder and the emitter
+    lowering, [Locked_check.slice_result_len], matching pluc's
+    take-after-drop law on every sign combination): a [from] past the
+    start and a [to] past the operand end refuse with the true width, a
+    negative bound resolves the same way (a negative start drops
+    nothing, a negative length takes nothing), and a 28-byte slice
+    compiles on every fixed-width route. *)
 let test_diag_slice_end_index_width _ =
   let a64 = String.make 64 'a' in
   (* Mint policy: slice(A64;2;28) is 26 bytes, slice("abcdef";2;28) is 4
@@ -3786,6 +3789,43 @@ let test_diag_slice_end_index_width _ =
       "a mint policy id is 28 bytes; this compile-time-known value is 0 \
        bytes, so the check can never match"
     (w32_vec_source "bytes[`slice(\"abcdef\";5;2)]");
+  (* Lane 90 r37 (review r36 B1): negative bounds resolve through the
+     same definition — a negative start drops nothing (the take length
+     stays to-from), a negative length takes nothing. slice(A64;-2;1)
+     is 3 bytes, slice(A64;5;-1) is 0 bytes: both refuse. *)
+  assert_txid_refusal_at ~label:"diag-slice-mint-negfrom" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 3 \
+       bytes, so the check can never match"
+    (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";-2;1)]"));
+  assert_txid_refusal_at ~label:"diag-slice-mint-neglen" ~line:3
+    ~expect:
+      "a mint policy id is 28 bytes; this compile-time-known value is 0 \
+       bytes, so the check can never match"
+    (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";5;-1)]"));
+  assert_txid_refusal_at ~label:"diag-slice-sig-negfrom" ~line:4
+    ~expect:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 3 bytes, so the check can never match"
+    (w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";-2;1)]"));
+  assert_txid_refusal_at ~label:"diag-slice-sig-neglen" ~line:4
+    ~expect:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 0 bytes, so the check can never match"
+    (w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";5;-1)]"));
+  assert_txid_refusal_at ~label:"diag-slice-pkh-negfrom" ~line:4
+    ~expect:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 3 bytes, so the check can never match"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";-2;1)];\n  require[\"t\"; ok];"));
+  (* The negative-bound control stays live: slice(A64;-2;26) is 28
+     bytes and compiles on the mint route at default and -O1. *)
+  assert_check_positive_aux "slice-mint-negfrom-28-ok"
+    (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";-2;26)]"));
+  ignore
+    (compile_o1 ~label:"diag-slice-mint-negfrom-28-o1"
+       (w32_vec_source ("bytes[`slice(\"" ^ a64 ^ "\";-2;26)]")));
   (* A 28-byte slice compiles: slice(A64;2;30), on the mint route at
      default and -O1. *)
   assert_check_positive_aux "slice-mint-2-30-ok"
@@ -3811,6 +3851,97 @@ let test_diag_slice_end_index_width _ =
   assert_check_positive_aux "slice-pkh-2-30-ok"
     (w32_rewarding_source
        ("ok: cred`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";2;30)];\n  require[\"t\"; ok];"))
+
+let test_diag_slice_corner_table _ =
+  (* Lane 90 r37 (review r36 B1): the slice corner table — folder =
+     emitter = pluc on every sign combination, including negatives.
+     Each row compiles a closed R1 program comparing the slice against
+     the hardcoded take-after-drop literal: the compile warns (the
+     folder folds the closed policy exactly), and the pinned pluc
+     accepts the artifact on the unit argument (the emitter lowers
+     what the folder folded). The checker analysis on the same corners
+     is pinned by the refusal widths above ([diag-slice-*-negfrom],
+     [diag-slice-*-neglen], [diag-slice-mint-negfrom-28-ok]) and by the
+     R1 warning battery. *)
+  let pluc_path =
+    "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+  in
+  if not (Sys.file_exists pluc_path) then
+    skip_if true ("slice corner table: pinned pluc missing: " ^ pluc_path);
+  let r1_warns ~label src =
+    match compile_auto ~path:(label ^ ".karda") src with
+    | Ok outcome ->
+        assert_bool
+          (label ^ ": exactly one KARD-W001")
+          (List.length
+             (List.filter
+                (fun (d : Diagnostic.t) ->
+                  String.equal d.Diagnostic.code "KARD-W001")
+                outcome.diagnostics)
+          = 1);
+        (match outcome.artifacts with
+        | Some arts -> arts.Backend_artifacts.uplc_text
+        | None -> assert_failure (label ^ ": no artifacts"))
+    | Error message ->
+        assert_failure (label ^ ": refused: " ^ message)
+  in
+  let pluc_accept ~label uplc =
+    let prog_path = Filename.temp_file "karda_slice_corner_" ".uplc" in
+    let oc = open_out_bin prog_path in
+    Fun.protect
+      ~finally:(fun () -> close_out_noerr oc)
+      (fun () -> output_string oc uplc);
+    Fun.protect
+      ~finally:(fun () ->
+        (try Sys.remove prog_path with Sys_error _ -> ()))
+      (fun () ->
+        let rc =
+          Sys.command
+            (Printf.sprintf "%s %s --arg '(con unit ())' >/dev/null 2>&1"
+               pluc_path (Filename.quote prog_path))
+        in
+        assert_equal ~msg:(label ^ ": pluc accepts") 0 rc)
+  in
+  let corners =
+    [ (* (operand bytes, from, to, expected length) *)
+      (7, -2, 3, 5);
+      (7, 2, -1, 0);
+      (7, 0, 0, 0);
+      (7, 0, 7, 7);
+      (7, 0, 70, 7);
+      (7, 5, 2, 0);
+      (7, -5, -2, 3);
+      (7, -5, 105, 7);
+      (7, 7, 7, 0);
+      (7, 3, 3, 0);
+      (7, -2, 1, 3);
+      (64, -2, 1, 3);
+      (64, 5, -1, 0);
+      (64, -2, 26, 28);
+      (64, 2, 30, 28);
+      (64, 2, 28, 26);
+      (64, 36, 64, 28);
+      (64, 36, 100, 28);
+      (64, 60, 100, 4);
+      (64, 70, 98, 0);
+      (64, 0, 0, 0);
+      (9, -1, 3, 4) ]
+  in
+  List.iter
+    (fun (n, from, to_, expect) ->
+      let label =
+        Printf.sprintf "slice-corner-n%d-%d-%d" n from to_
+      in
+      let operand = String.make n 'a' in
+      let expect_lit = String.make expect 'a' in
+      let src =
+        Printf.sprintf
+          "imports:`PlutusV3;\nalwaysAccept:{[] bytes[`slice(\"%s\";%d;%d)]=\"%s\"};\ncompiledValidator:PlutusV3.validator[alwaysAccept];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+          operand from to_ expect_lit
+      in
+      let uplc = r1_warns ~label src in
+      pluc_accept ~label uplc)
+    corners
 
 let test_diag_key_slot_abstract_value _ =
   (* Lane 90 r35 (review r33 B2): key slots and fixed widths run on the
@@ -3856,6 +3987,31 @@ let test_diag_key_slot_abstract_value _ =
          " };";
          "compiledValidator:PlutusV3.anyValidator[p];";
          "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  (* Lane 90 r37 (review r36 B2): a two-level [first] is the same dead
+     key through every spelling — direct, bound, and helper-wrapped —
+     because the width analysis recurses on the abstract value. *)
+  assert_refusal ~label:"diag-paidto-first2" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (paid_src "first[[first[[\"ben\"]]]]");
+  assert_refusal ~label:"diag-paidto-first2-bound" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (w32_any_source
+       ("k: first[[\"ben\"]];\n  j: first[[k]];\n  paid: ctx`tx[`outputs;`paid_to(j)];\n  ok: paid >= 40;\n  require[\"t\"; ok];"));
+  assert_refusal ~label:"diag-paidto-first2-helper" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "h:{[x] first[[x]]};";
+         "p:{[ctx]";
+         "  require[\"t\"; ctx`tx[`outputs;`paid_to(h[first[[\"ben\"]]])] >= 40];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]);
+  assert_refusal ~label:"diag-paidto-first2-cat" ~code:"KARD-E2827"
+    ~contains:paid_key_3
+    (paid_src
+       "first[[first[[bytes[`concat(\"be\";\"n\")]]]]]");
   (* A quoted string bound to a name keeps the FAM-2 key message. *)
   assert_refusal ~label:"diag-paidto-bound-str" ~code:"KARD-E2827"
     ~contains:"a quoted string, not a key"
@@ -3919,6 +4075,24 @@ let test_diag_key_slot_abstract_value _ =
     ~contains:"this compile-time-known needle is 4 bytes, not 28"
     (w32_any_source
        ("c: bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; &/ ([c] in ctx`tx`signatories)];\n  1b;"));
+  (* Lane 90 r37 (review r36 B2): two-level [first] needles are dead at
+     every depth — direct, bound-list-headed, and scalar. *)
+  assert_refusal ~label:"diag-needle-first2" ~code:"KARD-E2825"
+    ~contains:needle_3
+    (w32_any_source
+       "require[\"t\"; &/ ([first[[first[[\"ben\"]]]]] in ctx`tx`signatories)];\n  1b;");
+  assert_refusal ~label:"diag-needle-first2-scalar" ~code:"KARD-E2823"
+    ~contains:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 3 bytes, so the check can never match"
+    (w32_any_source
+       ("c: first[[first[[\"ben\"]]]];\n  ok: c in ctx`tx`signatories;\n  require[\"t\"; ok];"));
+  assert_refusal ~label:"diag-needle-first2-bound-list" ~code:"KARD-E2823"
+    ~contains:
+      "a transaction signatory is 28 bytes; this compile-time-known \
+       value is 3 bytes, so the check can never match"
+    (w32_any_source
+       ("l: [first[[\"ben\"]]];\n  ok: first[l] in ctx`tx`signatories;\n  require[\"t\"; ok];"));
   (* A list with a live element keeps comparing: a 28-byte computed
      needle next to a dead one is not a dead check. *)
   assert_check_positive_aux "needle-live-mixed-ok"
@@ -3944,9 +4118,85 @@ let test_diag_key_slot_abstract_value _ =
     ~contains:"a declared key hash is 28 bytes; this compile-time-known value is 4 bytes"
     (w32_rewarding_source
        "c: bytes[`concat(\"ab\";\"cd\")];\n  require[\"t\"; c in [cred`beneficiary]];\n  1b;");
+  (* Lane 90 r37 (review r36 B2): the same dead widths refuse through
+     two [first] levels against a declared key — scalar equality,
+     rewarding credential, and mint policy. *)
+  assert_refusal ~label:"diag-pkhlist-first2" ~code:"KARD-E2823"
+    ~contains:pkh_3
+    (w32_rewarding_source
+       "require[\"t\"; first[[first[[\"ben\"]]]] in [cred`beneficiary]];\n  1b;");
+  assert_refusal ~label:"diag-pkhlist-first2-cat" ~code:"KARD-E2823"
+    ~contains:pkh_3
+    (w32_rewarding_source
+       "require[\"t\"; first[[first[[bytes[`concat(\"be\";\"n\")]]]]] in [cred`beneficiary]];\n  1b;");
+  assert_refusal ~label:"diag-pkh-first2-cat" ~code:"KARD-E2823"
+    ~contains:pkh_3
+    (w32_rewarding_source
+       "ok: cred`beneficiary = first[[first[[bytes[`concat(\"be\";\"n\")]]]]];\n  require[\"t\"; ok];");
+  assert_refusal ~label:"diag-mint-first2-cat" ~code:"KARD-E2823"
+    ~contains:
+      "a mint policy id is 28 bytes; this compile-time-known value is 3 \
+       bytes, so the check can never match"
+    (w32_vec_source "first[[first[[bytes[`concat(\"be\";\"n\")]]]]] ");
+  (* Lane 90 r37 (review r36 B2): a haystack holding a 0x key is a
+     28-byte slot — a 0x literal is exactly 28 bytes by parse, so a
+     known needle of another width can never match. The mixed
+     declared-key/0x haystack judges the same way. *)
+  assert_refusal ~label:"diag-haystack-0x-cat" ~code:"KARD-E2823"
+    ~contains:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 3 bytes, so the check can never match"
+    (w32_any_source
+       ("require[\"t\"; bytes[`concat(\"be\";\"n\")] in [0x" ^ String.make 56 'a'
+      ^ "]];\n  1b;"));
+  assert_refusal ~label:"diag-haystack-0x-sha" ~code:"KARD-E2823"
+    ~contains:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 32 bytes, so the check can never match"
+    (w32_any_source
+       ("require[\"t\"; sha256[\"abc\"] in [0x" ^ String.make 56 'a' ^ "; 0x"
+      ^ String.make 56 'b' ^ "]];\n  1b;"));
+  assert_refusal ~label:"diag-haystack-0x-bound" ~code:"KARD-E2823"
+    ~contains:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 3 bytes, so the check can never match"
+    (w32_any_source
+       ("l: [0x" ^ String.make 56 'a'
+      ^ "];\n  require[\"t\"; bytes[`concat(\"be\";\"n\")] in l];\n  1b;"));
+  (* Lane 90 r37 (review r36 B2): the mixed declared-key/0x haystack
+     under spending, and a two-level [first] against a declared datum
+     key — both refuse with the width code. *)
+  let spending_pkh_source body =
+    String.concat "\n"
+      [ "imports:`PlutusV3`BeneficiaryDatumV1;";
+        "p:{[tx;datum]";
+        "  " ^ body;
+        "  1b";
+        " };";
+        "compiledValidator:PlutusV3.spendingValidator[";
+        "  BeneficiaryDatumV1.BeneficiaryDatum;";
+        "  p";
+        " ];";
+        "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+  in
+  assert_refusal ~label:"diag-haystack-mixed-spending" ~code:"KARD-E2823"
+    ~contains:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 3 bytes, so the check can never match"
+    (spending_pkh_source
+       ("require[\"t\"; bytes[`concat(\"be\";\"n\")] in [datum`beneficiary; 0x"
+      ^ String.make 56 'a' ^ "]];"));
+  assert_refusal ~label:"diag-datum-first2" ~code:"KARD-E2823"
+    ~contains:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 3 bytes, so the check can never match"
+    (spending_pkh_source
+       "require[\"t\"; datum`beneficiary = first[[first[[\"ben\"]]]]];");
   (* Declared keys and literal key lists keep comparing bytewise: a
-     declared needle, a declared needle list, and a computed needle
-     against a 0x list all compile. *)
+     declared needle, a declared needle list, and a right-width
+     computed needle against a 0x list all compile. A wrong-width
+     computed needle against a 0x list is a dead check and refuses
+     (lane 90 r37: the 0x haystack is a 28-byte slot). *)
   assert_check_positive_aux "pkhlist-declared-ok"
     (w32_rewarding_source
        "require[\"t\"; cred`beneficiary in [cred`beneficiary]];\n  1b;");
@@ -3954,6 +4204,14 @@ let test_diag_key_slot_abstract_value _ =
     (w32_rewarding_source
        "require[\"t\"; &/ ([cred`beneficiary] in tx`signatories)];\n  1b;");
   assert_check_positive_aux "keylist-literal-haystack-ok"
+    (w32_any_source
+       ("require[\"t\"; bytes[`concat(\"" ^ String.make 14 'a' ^ "\";\""
+      ^ String.make 14 'a' ^ "\")] in [0x" ^ String.make 56 'a'
+      ^ "]];\n  1b;"));
+  assert_refusal ~label:"diag-haystack-0x-cat4" ~code:"KARD-E2823"
+    ~contains:
+      "a declared key hash is 28 bytes; this compile-time-known value \
+       is 4 bytes, so the check can never match"
     (w32_any_source
        ("require[\"t\"; bytes[`concat(\"ab\";\"cd\")] in [0x" ^ String.make 56 'a'
       ^ "]];\n  1b;"));
@@ -4158,6 +4416,23 @@ let test_eval_slice_end_index_verdicts _ =
   assert_accept ~label:"slice-sig-accept-O1" sig_arts_o1 (sig_ctx policy28);
   assert_reject ~label:"slice-sig-reject" sig_arts (sig_ctx other28);
   assert_reject ~label:"slice-sig-reject-O1" sig_arts_o1 (sig_ctx other28);
+  (* Lane 90 r37 (review r36 B1): the negative-bound live side — a
+     slice(A64;-2;26) signatory needle is 28 bytes and accepts exactly
+     that key at default and -O1. *)
+  let negsig_src =
+    w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";-2;26)]")
+  in
+  let negsig_arts =
+    artifacts_of ~label:"slice-negsig-28"
+      (compile_auto ~path:"slice_negsig_28.karda" negsig_src)
+  in
+  let negsig_arts_o1 = compile_o1 ~label:"slice-negsig-28" negsig_src in
+  assert_accept ~label:"slice-negsig-accept" negsig_arts (sig_ctx policy28);
+  assert_accept ~label:"slice-negsig-accept-O1" negsig_arts_o1
+    (sig_ctx policy28);
+  assert_reject ~label:"slice-negsig-reject" negsig_arts (sig_ctx other28);
+  assert_reject ~label:"slice-negsig-reject-O1" negsig_arts_o1
+    (sig_ctx other28);
   (* The declared key read evaluates under a spending hosting too — the
      datum shape is the same Constr 0 [28 bytes; int]. *)
   let pkh_src_spending =
@@ -6750,6 +7025,7 @@ let () =
              "len-view-width" >:: test_diag_len_view_width;
              "key-slot-abstract-value" >:: test_diag_key_slot_abstract_value;
              "slice-end-index-width" >:: test_diag_slice_end_index_width;
+             "slice-corner-table" >:: test_diag_slice_corner_table;
              "token-name-cap" >:: test_diag_token_name_cap;
              "w32-verdicts" >:: test_eval_w32_verdicts;
              "slice-end-index-verdicts" >:: test_eval_slice_end_index_verdicts;

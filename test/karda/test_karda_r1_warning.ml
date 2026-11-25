@@ -59,6 +59,13 @@ let r1_shapes =
       r1_of_policy "alwaysAccept:{[] bytes[`slice(\"ab\";0;1)]=\"a\"};", 3);
     ("slice-clamped",
       r1_of_policy "alwaysAccept:{[] bytes[`slice(\"ab\";0;5)]=\"ab\"};", 3);
+    ("slice-negfrom",
+      r1_of_policy "alwaysAccept:{[] bytes[`slice(\"abcdefg\";-2;3)]=\"abcde\"};",
+      3);
+    ("slice-negfrom-len",
+      r1_of_policy
+        "alwaysAccept:{[] bytes[`len(bytes[`slice(\"abcdefg\";-2;3)])]=5};",
+      3);
     ("at", r1_of_policy "alwaysAccept:{[] bytes[`at(\"ab\";1)]=98};", 3);
     ("count", r1_of_policy "alwaysAccept:{[] count[[\"a\";\"b\"]]=2};", 3);
     ("first", r1_of_policy "alwaysAccept:{[] first[[\"a\";\"b\"]]=\"a\"};", 3);
@@ -97,6 +104,10 @@ let r1_reject_shapes =
     ("at-oob", r1_of_policy "alwaysAccept:{[] bytes[`at(\"ab\";5)]=0};");
     ("and-false",
       r1_of_policy "alwaysAccept:{[] 0b & bytes[`at(\"a\";5)]=0};");
+    ("slice-neg-ne",
+      r1_of_policy "alwaysAccept:{[] bytes[`slice(\"abcdefg\";-2;3)]=\"abc\"};");
+    ("slice-neglen-empty-ne",
+      r1_of_policy "alwaysAccept:{[] bytes[`slice(\"abcdefg\";2;-1)]=\"x\"};");
   ]
 
 let r2_triv =

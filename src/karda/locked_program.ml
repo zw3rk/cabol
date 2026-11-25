@@ -147,19 +147,28 @@ let r1_find_lambda (prog : program) (name : string) : lambda option =
   List.find_opt (fun (l : lambda) -> String.equal l.lname name) prog.plambdas
 
 let r1_slice (s : string) (from_ : Z.t) (to_ : Z.t) : string =
-  (* Lane 90 r35 (review r33 B1): the take is the ONE checker definition
-     [Locked_check.slice_result_len] — analysis and folder agree by
-     construction. The clamps keep the teaching fold total on negative
-     bounds; [slice_result_len] takes non-negative inputs here. *)
+  (* Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1): the fold
+     is the ONE checker definition [Locked_check.slice_result_len] —
+     analysis and folder agree by construction. A negative start drops
+     nothing and a negative take length takes nothing, exactly as pluc
+     evaluates [sliceByteString from (to-from) s]. *)
   let len = String.length s in
-  let clamp x =
-    if Z.lt x Z.zero then 0
-    else if Z.gt x (Z.of_int len) then len
-    else Z.to_int x
+  let drop =
+    if Z.lt from_ Z.zero then 0
+    else if Z.gt from_ (Z.of_int len) then len
+    else Z.to_int from_
   in
-  let start = clamp from_ in
-  let take = Locked_check.slice_result_len ~n:len ~from:start ~to_:(clamp to_) in
-  String.sub s start take
+  (* The take is the ONE checker definition
+     [Locked_check.slice_result_len] in the integer domain: [to-from]
+     is evaluated in [Z] and clamped to the remaining room before the
+     [int] conversion, so absurd bounds stay total (no [Z.Overflow]).
+     [take_z <= room <= len] and [take_z >= 0] at the conversion, hence
+     [take] below equals [slice_result_len ~n:len ~from:drop
+     ~to_:(drop + (to-from))] whenever the difference fits an [int]. *)
+  let room = len - drop in
+  let take_z = Z.min (Z.sub to_ from_) (Z.of_int room) in
+  let take = if Z.lt take_z Z.zero then 0 else Z.to_int take_z in
+  String.sub s drop take
 
 let r1_byteint (s : string) : Z.t =
   let acc = ref Z.zero in

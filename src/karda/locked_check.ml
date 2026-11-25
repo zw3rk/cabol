@@ -374,15 +374,20 @@ let refuse_or_decode_txid ~span (raw : bytes) : lexpr =
           hexadecimal characters (32 bytes), got %d characters"
          len)
 
-(** Lane 90 r35 (review r33 B1): the length of [bytes[`slice(x;from;to_)]].
-    ONE definition shared by the checker ([known_byte_len] below) and the
-    closed folder ([Locked_program.r1_slice]): the emitter lowers slice as
-    [from,to) — [sliceByteString from (to-from) x] — so the result holds
-    [max 0 (min to_ n - from)] bytes when the operand is [n] bytes and the
-    bounds are non-negative (clamped to the operand, empty on an inverted
-    range), exactly as pluc evaluates it. Negative bounds stay outside
-    this function: on-chain they fault, so callers leave them unknown. *)
-let slice_result_len ~n ~from ~to_ : int = max 0 (min to_ n - from)
+(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1): the length
+    of [bytes[`slice(x;from;to_)]]. ONE definition shared by the checker
+    ([known_byte_len] below) and the closed folder
+    ([Locked_program.r1_slice]): the emitter lowers slice as [from,to) —
+    [sliceByteString from (to-from) x] — and pluc evaluates the builtin
+    as take-after-drop (verified against the pinned pluc on every sign
+    combination: a negative start drops nothing, a negative take length
+    takes nothing, an over-long take clamps to the operand). So the
+    result holds [max 0 (min (to-from) (n - max 0 from))] bytes when the
+    operand is [n] bytes, for every sign of the bounds — for
+    non-negative bounds this equals the r35 formula. Callers pass
+    through negative bounds as well as non-negative ones. *)
+let slice_result_len ~n ~from ~to_ : int =
+  max 0 (min (to_ - from) (n - max 0 from))
 
 (** Lane 90 r24: how many bytes a compile-time-known byte value holds.
     [None] means the checker cannot see the value — a ledger or datum
@@ -431,12 +436,17 @@ and known_byte_len ~env ~(prefix : checked_stmt list ref)
       | Some x, Some y -> Some (x + y)
       | _ -> None)
   | LByteSlice (x, f, t), _ -> (
+      (* Lane 90 r37 (review r36 B1): every sign of the bounds resolves
+         through [slice_result_len], whose definition matches pluc's
+         take-after-drop law (a negative start drops nothing, a negative
+         take length takes nothing) — so a dead check with a negative
+         bound refuses exactly like its non-negative twin. *)
       match
         ( known_byte_len ~env ~prefix seen (x, TBytes),
           known_int_of ~env ~prefix seen (f, TInt),
           known_int_of ~env ~prefix seen (t, TInt) )
       with
-      | Some n, Some from, Some to_ when from >= 0 && to_ >= 0 ->
+      | Some n, Some from, Some to_ ->
           Some (slice_result_len ~n ~from ~to_)
       | _ -> None)
   | LSha256 x, _ -> (
@@ -757,21 +767,28 @@ let ledger_field_width_of ~env ~(prefix : checked_stmt list ref)
 (** The known width of the KNOWN side of a width comparison: what
     [known_byte_len] sees, plus a [first] head over a literal list
     (the r30 first-head law — one literal, one meaning: [first[["ab"]]]
-    IS the 2-byte "ab"). Only one level: deeper nestings keep comparing
-    as before. Never used by the txid judge, so r30 messages do not
-    move. *)
-let known_gate_width ~env ~(prefix : checked_stmt list ref)
-    ((e, ty) : lexpr * ty) : int option =
-  match known_byte_len ~env ~prefix [] (e, ty) with
+    IS the 2-byte "ab"). Lane 90 r37 (review r36 B2): the [first]/list
+    walk recurses on the abstract value — bindings, helper results and
+    [first] heads resolve at every level, so nesting depth cannot hide
+    a dead width ([first[[first[["ben"]]]]] judges like ["ben"]).
+    Terminates: each step either resolves a name (the threaded [seen]
+    closes cycles, as in [norm_txid]) or strips one [LFirst]/head
+    constructor off the resolved form. Never used by the txid judge, so
+    r30 messages do not move. *)
+let rec known_gate_width_seen ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) ((e, ty) : lexpr * ty) : int option =
+  match known_byte_len ~env ~prefix seen (e, ty) with
   | Some _ as m -> m
   | None -> (
-      match resolve_origin ~env ~prefix [] e with
-      | LFirst subj -> (
-          match resolve_origin ~env ~prefix [] subj with
-          | LBytesList (head :: _, _) ->
-              known_byte_len ~env ~prefix [] (head, ty)
-          | _ -> None)
+      match resolve_origin ~env ~prefix seen e with
+      | LFirst subj -> known_gate_width_seen ~env ~prefix seen (subj, ty)
+      | LBytesList (head :: _, _) ->
+          known_gate_width_seen ~env ~prefix seen (head, ty)
       | _ -> None)
+
+let known_gate_width ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : int option =
+  known_gate_width_seen ~env ~prefix [] (e, ty)
 
 (** Lane 90 r35 (review r33 B2): whether a key-slot value is dead on
     arrival. Runs on the ABSTRACT value, never the literal syntax: every
@@ -832,18 +849,23 @@ let nominal_field_declared_ty ~env ~(prefix : checked_stmt list ref)
           | _ -> None)
       | _ -> None)
 
-(** Lane 90 r35 (review r33 B2): a declared-key haystack — a key list
-    every element of which resolves to a declared (non-literal) key
-    read: a datum, credential or voter field, or a name, helper result
-    or dispatch-arm rebinding resolving to one. A literal 0x list is
-    user-supplied bytes and keeps comparing bytewise, as does anything
-    the checker cannot see. *)
+(** Lane 90 r35 (review r33 B2), lane 90 r37 (review r36 B2): a
+    declared-key haystack — a key list every element of which is a
+    28-byte key: a declared (non-literal) key read (a datum, credential
+    or voter field, or a name, helper result or dispatch-arm rebinding
+    resolving to one) or a 28-byte literal (a 0x literal is exactly 28
+    bytes by parse, so it can only ever hold a key; a quoted string of
+    another width can never match it). A non-28-byte literal element can
+    never be a key, and an unresolvable name keeps the haystack
+    comparing bytewise, as does anything the checker cannot see. *)
 let declared_key_haystack ~env ~(prefix : checked_stmt list ref)
     (elems : lexpr list) : bool =
   List.for_all
     (fun e ->
       match resolve_origin_typed ~env ~prefix [] (e, TPubKeyHash) with
-      | LBytes _, _ | LName _, _ -> false
+      | LName _, _ -> false
+      | LBytes b, _ when Bytes.length b = 28 -> true
+      | LBytes _, _ -> false
       | _, TPubKeyHash -> true
       | _ -> false)
     elems

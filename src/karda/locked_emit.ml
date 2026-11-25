@@ -3258,10 +3258,12 @@ let rec emit_expr ~(path : string) ~(env : lenv)
   | LByteSlice (operand, from_, to_) ->
       (* The Aiken-corpus reading [from,to): SliceByteString spells
          (start, LENGTH, bytes), so the length is the runtime difference
-         to−from.  Out-of-range corners are the builtin's own law
-         (clamped slicing in the reference evaluator; the CEK's
-         step-failure on a negative-length spelling is the same
-         fail-closed verdict the corpus's short-slice faults record). *)
+         to−from. Out-of-range corners are the builtin's own law,
+         take-after-drop (verified against the pinned pluc: a negative
+         start drops nothing, a negative length takes nothing, an
+         over-long take clamps to the operand) — the same definition
+         the checker ([Locked_check.slice_result_len]) and the closed
+         folder ([Locked_program.r1_slice]) evaluate. *)
       emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
         ~k:(fun xb ->
           emit_as_int ~path ~env ~txinfo ~own_policy from_
