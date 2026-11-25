@@ -9,7 +9,7 @@
   "note": "VestingParams datum (beneficiary, deadline); Spending assert; interval containment via make_from/contains",
   "path": "examples/smart_contracts/vesting.py",
   "repo": "OpShin/opshin",
-  "sha256": "9bff7695d586b202fd1828810d345f957fbfc0c6b1f062bf8eb8dc5c0b33a2885",
+  "sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885",
   "source_lines": {
    "vesting.py": 38
   }

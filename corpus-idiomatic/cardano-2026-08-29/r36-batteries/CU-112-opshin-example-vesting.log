@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-112-opshin-example-vesting.log
 unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
-oracle: {"blob_sha": "2f3f9bab877b85c0c7f505ced9beefb668dc355c", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "VestingParams datum (beneficiary, deadline); Spending assert; interval containment via make_from/contains", "path": "examples/smart_contracts/vesting.py", "repo": "OpShin/opshin", "sha256": "9bff7695d586b202fd1828810d345f957fbfc0c6b1f062bf8eb8dc5c0b33a2885", "source_lines": {"vesting.py": 38}}
+oracle: {"blob_sha": "2f3f9bab877b85c0c7f505ced9beefb668dc355c", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "VestingParams datum (beneficiary, deadline); Spending assert; interval containment via make_from/contains", "path": "examples/smart_contracts/vesting.py", "repo": "OpShin/opshin", "sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885", "source_lines": {"vesting.py": 38}}
 claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_374_21506
