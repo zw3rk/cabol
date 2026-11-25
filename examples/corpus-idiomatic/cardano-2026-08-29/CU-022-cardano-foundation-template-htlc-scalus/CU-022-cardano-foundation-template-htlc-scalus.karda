@@ -67,13 +67,17 @@
 /    fail-closed on both sides (source finiteOrFail rejects,
 /    HtlcValidator.scala:63; the to fence is FALSE on infinite).
 
-/ Net acceptance relation: FAITHFUL (lane 90 r37: the Reveal arm checks
-/ the source's own sha3_256 leg, so the hash-narrowing PARTIAL direction
-/ is gone). The Timeout arm coincides with the source on original-shaped
-/ Timeout spends; the Reveal arm coincides on original-shaped Reveal
-/ spends (signature, time, and the sha3_256 preimage leg); malformed
-/ redeemers and non-spend purposes reject on both sides. The r37 battery
-/ pins every row at default and -O1 (12/3/9).
+/ Net acceptance relation: PARTIAL (lane 90 r38: two disclosed
+/ fail-closed DIFFs). The Timeout arm coincides with the source on
+/ original-shaped Timeout spends, and the Reveal arm on original-shaped
+/ Reveal spends (signature, time, and the sha3_256 preimage leg),
+/ except: (1) a timeout <= 0 with an unbounded/absent lower bound is
+/ accepted by the source via finite(0) and rejected here (battery row
+/ timeout-zero-no-validity); (2) non-28-byte committer/receiver keys
+/ are accepted by the source (PubKeyHash decodes with no length check)
+/ and rejected here (battery row timeout-short-27-receiver). Malformed
+/ redeemers and non-spend purposes reject on both sides. The r38 battery
+/ pins every row at default and -O1 (14/5/9).
 
 imports:`PlutusV3`HtlcConfigV1;
 p:{[ctx]
