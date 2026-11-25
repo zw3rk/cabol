@@ -107,6 +107,143 @@ VACUOUS_UNITS: set[str] = set()
 # original_accepts_nothing:true with a disclosure saying so.
 ORIGINAL_NOTHING_UNITS: set[str] = set()
 
+# Lane 88 r32 missing-feature rule: every "no X / X inexpressible"
+# claim in a gap record must name a capability tag [CAP:TAG], and the
+# checker compiles the tag's probe and FAILS if the probe compiles
+# (the claim would be false). Probes live in
+# test/pascard/capability_probes/ and are verified to refuse; if the
+# surface ever gains the capability, the probe compiles and this rule
+# forces the records to be rewritten.
+CAPABILITY_PROBES = {
+    "ARITH": "cap-arith.pascard",
+    "DATUM-NESTED": "cap-datum-nested.pascard",
+    "DATUM-LIST": "cap-datum-list.pascard",
+    "DATUM-BARE": "cap-datum-bare.pascard",
+    "DATUM-ABSENT": "cap-datum-absent.pascard",
+    "HASH-BLAKE": "cap-hash-blake.pascard",
+    "CONCAT": "cap-concat.pascard",
+    "VALUE-SUM": "cap-value-sum.pascard",
+    "OUTPUT-SCAN": "cap-output-scan.pascard",
+    "MINT": "cap-mint.pascard",
+    "LOOPS": "cap-loops.pascard",
+    "INPUT-ENUM": "cap-input-enum.pascard",
+    "SECP": "cap-secp.pascard",
+    "REF-INPUT": "cap-ref-input.pascard",
+}
+# A line states a capability claim when it denies/limits surface
+# expressiveness: an explicit inexpressible-family word, or a
+# no/has-no/lacks/absence denial mentioning a capability stem. True
+# boundary remarks (PAS-07 reject channel, test forms, off-chain and
+# tooling scope, non-fabrication policy) are not capability claims.
+_CAP_STEMS = ("inexpressib", "unspellable", "not spellable", "cannot be spelled",
+              "equal", "disjunct", "payload", "param", "bound", "posix",
+              "purpose", "cast", "arithmetic", "value", "output", "datum",
+              "hash", "blake", "sha3", "keccak", "concat", "mint", "token",
+              "loop", "aggregat", "input", "secp", "reference", "upper",
+              "lower", "second-precision")
+_CAP_NON_CLAIM = re.compile(
+    r"PAS-07|test form|off-chain|tooling|plumbing|not translated|fabricat|invent",
+    re.IGNORECASE)
+# Shipped features: a claim denying any of these is always false (no tag
+# can rescue it; the sentence must be corrected or retired).
+_CAP_SHIPPED_DENY = [
+    r"no if/then/else", r"no disjunction", r"\bno or\b.{0,20}surface",
+    r"no (validator|script)[- ]parameter (construct|form|spelling)",
+    r"no constructor-payload binding",
+    r"only (>=|lower-bound) .* evidenced",
+    r"no upper-bound (view|endpoint|spelling)",
+    r"no PosixTime",
+    r"no (general )?equality (operator|predicate)",
+    r"(voting|certifying|rewarding|minting|proposing) purpose (unavailable|inexpressible|has no)",
+    r"no SpendingScript cast",
+    r"no (before|negation|after) spelling",
+]
+
+
+def _cap_cli():
+    import shutil
+    exe = REPO / "_build/default/src/pascard/pascard_main.exe"
+    if exe.exists():
+        return str(exe)
+    found = shutil.which("pascard")
+    return found or "pascard"
+
+
+def check_capability_tags(units):
+    import subprocess
+    tag_rx = re.compile(r"\[CAP:([A-Za-z\-]+)\]")
+    deny_rx = re.compile("|".join(_CAP_SHIPPED_DENY), re.IGNORECASE)
+    deny_prefix_rx = re.compile(
+        r"\b(no|has no|lacks|absence of|absent from)\b", re.IGNORECASE)
+    cli = _cap_cli()
+    probe_cache = {}
+
+    def probe_refuses(tag):
+        if tag not in probe_cache:
+            probe = REPO / "test/pascard/capability_probes" / CAPABILITY_PROBES[tag]
+            try:
+                p = subprocess.run(["timeout", "60", cli, "check", str(probe)],
+                                   capture_output=True, text=True, timeout=90)
+            except (OSError, subprocess.TimeoutExpired):
+                p = None
+            probe_cache[tag] = (p is not None and p.returncode != 0)
+        return probe_cache[tag]
+
+    live = {}
+    for line in open(REPO / "corpus-idiomatic/cardano-2026-08-29/coverage.jsonl"):
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        art, cls = r.get("artifact", ""), r.get("r27_class", "")
+        if art and cls:
+            live[art.split("/")[-2]] = cls
+    explicit_rx = re.compile(
+        r"inexpressib|unspellable|not spellable|cannot be spelled",
+        re.IGNORECASE)
+    for unit in sorted(u for u in units if live.get(u) == "RECORDED-GAP"):
+        art = "examples/corpus-idiomatic/cardano-2026-08-29/%s/%s.pascard" % (unit, unit)
+        try:
+            header_lines = open(REPO / art).read().splitlines()
+        except OSError:
+            continue
+        lim = REPO / "examples/corpus-idiomatic/cardano-2026-08-29" / unit / "LIMITATIONS.md"
+        try:
+            sec = lim.read_text().split("## pascard\n", 1)[1].split("\n## ", 1)[0]
+        except (OSError, IndexError):
+            sec = ""
+        # The shipped-feature denylist applies to the whole gap record
+        # (header + pascard section): those sentences are always false.
+        for ln in header_lines + sec.splitlines():
+            s = ln.strip()
+            if not s or GAP_HISTORY.search(s):
+                continue
+            if "neginf" not in s.lower() and deny_rx.search(s):
+                fail("%s: false shipped-feature denial %r" % (unit, s[:120]))
+        # The tag rule applies to LIMITATIONS pascard-section bullets
+        # that state an explicit capability claim.
+        for ln in sec.splitlines():
+            s = ln.strip()
+            if not s.startswith("- ") or GAP_HISTORY.search(s):
+                continue
+            if not explicit_rx.search(s):
+                continue
+            sl = s.lower()
+            if _CAP_NON_CLAIM.search(s):
+                continue
+            if not (deny_prefix_rx.search(s)
+                    and any(stem in sl for stem in _CAP_STEMS)):
+                continue
+            tags = tag_rx.findall(s)
+            if not tags:
+                fail("%s: capability claim names no [CAP:TAG] %r" % (unit, s[:120]))
+                continue
+            for tag in tags:
+                if tag not in CAPABILITY_PROBES:
+                    fail("%s: unknown capability tag [CAP:%s]" % (unit, tag))
+                elif not probe_refuses(tag):
+                    fail("%s: false capability claim [CAP:%s] (probe compiles) %r"
+                         % (unit, tag, s[:100]))
+
 
 def pascard_section(lim_text: str) -> str:
     m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)", lim_text, re.S | re.M)
@@ -440,6 +577,7 @@ def main() -> int:
             if bj.name.endswith(".params.json"):
                 continue  # deployment sidecar, not a battery (r31)
             check_battery(bj, units, live)
+    check_capability_tags([d.name for d in unit_dirs])
     check_status_table(corpus, root)
 
     ledger_rows = [

@@ -1,0 +1,19 @@
+program CapDatumAbsent;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  Ab = record
+    h: PaymentKeyHash;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Ad: Ab;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Ad :=
+    Spend.Datum as Ab;
+  require(DatumIsAbsent(ctx.TxInfo));
+  accept
+end.
