@@ -97,24 +97,36 @@ let pic_expand_repeats s =
   Buffer.contents buf
 
 (** Lane 86 r24 (review r22 B1): digit positions contributed by
-    floating insertion strings: a maximal run of [L >= 2] identical
-    float characters ([$$$], [---], [+++]) counts [L - 1] digit
-    positions (the leftmost is the currency symbol or floating sign,
-    the rest stand in for digits, like [Z]). A single [$] is a fixed
-    insertion symbol and a single [-]/[+] is the sign position: both
-    contribute no digits. Repeats are already expanded (see
-    [pic_expand_repeats]), so runs are literal. *)
+    floating insertion strings: a run of [F >= 2] identical float
+    characters ([$$$], [---], [+++]) counts [F - 1] digit positions
+    (the leftmost is the currency symbol or floating sign, the rest
+    stand in for digits, like [Z]). A single [$] is a fixed insertion
+    symbol and a single [-]/[+] is the sign position: both contribute
+    no digits. Repeats are already expanded (see [pic_expand_repeats]),
+    so runs are literal.
+    Lane 86 r28 (review r26 B2): insertion characters ([,] and [B])
+    inside a floating string do not end it ([$$,$$9] is one run of
+    four [$]): the run extends through them, but only the float
+    characters count toward [F]. *)
 let pic_float_digits intpart =
   let n = String.length intpart in
   let is_float = function '$' | '-' | '+' -> true | _ -> false in
+  let is_float_insertion = function ',' | 'B' -> true | _ -> false in
   let rec go i acc =
     if i >= n then acc
     else if not (is_float intpart.[i]) then go (i + 1) acc
     else
       let c = intpart.[i] in
-      let rec run j = if j < n && intpart.[j] = c then run (j + 1) else j in
+      let floats = ref 1 in
+      let rec run j =
+        if j < n && (intpart.[j] = c || is_float_insertion intpart.[j]) then begin
+          if intpart.[j] = c then incr floats;
+          run (j + 1)
+        end
+        else j
+      in
       let j = run (i + 1) in
-      go j (acc + max 0 (j - i - 1))
+      go j (acc + max 0 (!floats - 1))
   in
   go 0 0
 
