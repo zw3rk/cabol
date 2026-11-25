@@ -59,3 +59,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## lane 90 r37 provenance
+
+- lane 90 r37: battery schema migrated to ORIGINAL-verdict expects (no verdict change); r37 battery: 7 rows, 2/5, all MATCH, 0 wrong-accepts at both levels.

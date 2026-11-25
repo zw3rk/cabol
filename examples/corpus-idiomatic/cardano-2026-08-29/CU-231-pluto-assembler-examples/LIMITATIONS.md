@@ -67,3 +67,7 @@ Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on 
 - Proven: full decision -- beneficiary-signed spends accept (including an I 0 redeemer, which the source ignores); stranger-signed, unsigned, datum-less, Constr-datum, and non-spending-purpose spends reject (exactly the source verdicts, validator.pluto:50-58).
 - Rows: 7 tested (default and -O1, pinned pluc); all match at both levels, 0 wrong-accepts (see spec.json and verdict.md).
 - Supersedes the r31 subset battery (module-datum encoding); the r34 RECORDED-GAP is overturned.
+
+## karda-r37 battery (CU-231-pluto-assembler-examples)
+
+- Schema migration only (no verdict change): the r37 battery carries the ORIGINAL's verdict in `expect` (identical here — every row MATCHes), purpose, source_lines, encoder def: quotes, and datum_shape per the r37 format. 7 rows, 2 original accepts, 5 original rejects, 0 DIFFs, 0 wrong-accepts at default and -O1. bare-key membership exact on any redeemer.

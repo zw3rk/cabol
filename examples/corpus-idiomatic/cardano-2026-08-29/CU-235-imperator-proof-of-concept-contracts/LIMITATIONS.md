@@ -92,3 +92,7 @@ Controller unit-level note (2026-09-30, W7 r1 revise adjudication): the pinned `
 # lane-90-r36 addendum for CU-235-imperator-proof-of-concept-contracts
 
 - FAITHFUL (single sig gate on bare key-hash datum, 7 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-235-imperator-proof-of-concept-contracts/verdict.md; the rewritten `## karda` section above supersedes the prior section.
+
+## karda-r37 battery (CU-235-imperator-proof-of-concept-contracts)
+
+- Schema migration only (no verdict change): the r37 battery carries the ORIGINAL's verdict in `expect` (identical here — every row MATCHes), purpose, source_lines, encoder def: quotes, and datum_shape per the r37 format. 7 rows, 2 original accepts, 5 original rejects, 0 DIFFs, 0 wrong-accepts at default and -O1. membership exact on the original V1 wire shape.
