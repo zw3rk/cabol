@@ -10,13 +10,19 @@
     purpose declared)".
 
     The verdict is computed on the real backend artifact, never on source
-    text: strip the outer lambda spine, check that no spine binder occurs
-    free in the body (binders carry globally-fresh uniques, so structural
-    equality is reference equality), then evaluate the program applied to
-    unit argument(s) with the in-tree reference evaluator. [true] exactly
-    for accept-everything: a program that rejects every transaction
-    (e.g. [(lam ctx (error))]) and a program that inspects its context
-    both classify [false], so purposeful scripts are never warned. *)
+    text. First leg (the R1 form): strip the outer lambda spine, check
+    that no spine binder occurs free in the body (binders carry
+    globally-fresh uniques, so structural equality is reference
+    equality), then evaluate the program applied to unit argument(s)
+    with the in-tree reference evaluator. Second leg (lane 86 r32, the
+    controller ruling under ADDENDUM 15): apply the artifact to one
+    representative well-formed V3 [ScriptContext] per transaction class
+    (spending with/without datum, minting, rewarding, certifying,
+    voting, proposing) and require unit success on every one — so a
+    purpose-agnostic script whose envelope reads the context but whose
+    body accepts unconditionally still warns. A program that rejects on
+    any context classifies [false], so purposeful scripts (whose
+    envelope rejects other purposes) are never warned. *)
 
 module U = Cabol_uplc.Uplc_ast
 
@@ -39,6 +45,78 @@ let rec occurs_free (name : U.name) (term : U.term) : bool =
   | U.Builtin _ -> false
   | U.Error -> false
 
+(** Lane 86 r32 (review r30 B6; controller ruling under ADDENDUM 15):
+    one representative well-formed V3 [ScriptContext] per transaction
+    class. The [TxInfo] is the review's full 16-field value; the
+    redeemer is unit; each [ScriptInfo] carries a minimal payload of
+    the right constructor (Minting 0, Spending 1 with inline datum and
+    with no datum, Rewarding 2, Certifying 3, Voting 4, Proposing 5).
+    The envelope keeps payloads raw by design, so minimal payloads
+    decide exactly what the on-chain check decides. *)
+let z i = Z.of_int i
+
+let review_txinfo : U.data =
+  U.Constr
+    ( z 0,
+      [
+        U.DataList [];
+        U.DataList [];
+        U.DataList [];
+        U.I (z 0);
+        U.Map [];
+        U.DataList [];
+        U.Map [];
+        U.Constr
+          ( z 0,
+            [
+              U.Constr (z 0, [ U.Constr (z 1, [ U.I (z 0) ]); U.Constr (z 1, []) ]);
+              U.Constr (z 0, [ U.Constr (z 2, []); U.Constr (z 1, []) ]);
+            ] );
+        U.DataList [];
+        U.Map [];
+        U.Map [];
+        U.Constr (z 0, [ U.B (Bytes.make 1 '\x00') ]);
+        U.Map [];
+        U.DataList [];
+        U.Constr (z 1, []);
+        U.I (z 0);
+      ] )
+
+let script_context_of_info (info : U.data) : U.constant =
+  U.Data (U.Constr (z 0, [ review_txinfo; U.Constr (z 0, []); info ]))
+
+(** Seven representative well-formed V3 contexts: spending with an
+    inline datum and with no datum, minting, rewarding, certifying,
+    voting, proposing. *)
+let representative_contexts : U.constant list =
+  let outref = U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) in
+  [
+    script_context_of_info
+      (U.Constr
+         (z 1, [ outref; U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) ]));
+    script_context_of_info (U.Constr (z 1, [ outref; U.Constr (z 1, []) ]));
+    script_context_of_info (U.Constr (z 0, [ U.B (Bytes.make 1 '\xaa') ]));
+    script_context_of_info
+      (U.Constr (z 2, [ U.Constr (z 0, [ U.B (Bytes.make 1 '\xbb') ]) ]));
+    script_context_of_info (U.Constr (z 3, []));
+    script_context_of_info (U.Constr (z 4, []));
+    script_context_of_info (U.Constr (z 5, []));
+  ]
+
+(** True iff the artifact, applied to one representative context per
+    class, returns unit on every one. The envelope pre-applies script
+    params, so exactly one argument (the context) remains; a program
+    that faults on, or is not a function of, any context classifies
+    false (silent). Each probe is a small envelope decode, so the
+    seven runs cost milliseconds per compile. *)
+let accepts_on_all_contexts (program : U.program) : bool =
+  List.for_all
+    (fun ctx ->
+      match Cabol_backend.Eval_reference.run_applied program [ ctx ] with
+      | outcome -> Cabol_backend.Eval_reference.is_unit_success outcome
+      | exception _ -> false)
+    representative_contexts
+
 let accepts_everything (program : U.program) : bool =
   let rec strip_spine acc term =
     match term with
@@ -55,6 +133,7 @@ let accepts_everything (program : U.program) : bool =
       (match Cabol_backend.Eval_reference.run_applied program args with
       | outcome -> Cabol_backend.Eval_reference.is_unit_success outcome
       | exception _ -> false))
+  || accepts_on_all_contexts program
 
 (** Emit the located warning on stderr when [uplc_program] accepts
     everything. Located at the PROCEDURE DIVISION header (cabol style:

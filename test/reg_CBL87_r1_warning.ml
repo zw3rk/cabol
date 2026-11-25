@@ -6,8 +6,12 @@
     located warning [CBL-W87] "this script accepts every transaction (no
     purpose declared)" on every compiling path (compile at every -O
     level, blueprint, run, batch). The verdict is artifact semantics, not
-    syntax: REJECT-everything, purposeful ACCEPT, and the ANY-purpose
-    ACCEPT (whose artifact still rejects) all stay silent.
+    syntax: REJECT-everything and purposeful ACCEPT stay silent.
+    Lane 86 r32 (review r30 B6; controller ruling under ADDENDUM 15):
+    the ANY-purpose ACCEPT WARNS — its envelope reads the context but
+    its artifact accepts every well-formed V3 transaction, so the R1
+    warning text fires; the old stay-silent pin is re-pinned below
+    with this reason.
 
     CLI-level test: drives the real [cabol] executable. The path arrives
     via [CABOL_REVIEW_CLI] (set by the dune stanza); fixtures are inline. *)
@@ -220,15 +224,24 @@ let test_spending_accept_stays_silent _ =
       assert_equal ~msg:"no CBL-W87 for purposeful ACCEPT" []
         (warning_lines err))
 
-let test_any_accept_stays_silent _ =
+(* Lane 86 r32 (review r30 B6; controller ruling under ADDENDUM 15):
+   ANY-purpose ACCEPT warns: the artifact accepts every well-formed V3
+   transaction (verified on spending with/without datum, minting,
+   rewarding, certifying, voting, proposing), so the R1 warning text
+   fires at the PROCEDURE DIVISION header. Re-pinned from stay-silent
+   (the r27 pin predates the ruling) with this reason. *)
+let test_any_accept_warns _ =
   let src = write_temp_source any_accept_source in
   Fun.protect
     ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
     (fun () ->
       let code, _, err = compile_to_file [] src in
       assert_equal ~msg:"exit 0" 0 code;
-      assert_equal ~msg:"no CBL-W87 for ANY-purpose ACCEPT" []
-        (warning_lines err))
+      let warns = warning_lines err in
+      assert_equal ~msg:"exactly one CBL-W87 line" 1 (List.length warns);
+      assert_bool "exact located sentence"
+        (ends_with (List.hd warns)
+           (":16:8: warning: [CBL-W87] " ^ warning_sentence)))
 
 let test_blueprint_warns _ =
   let src = write_temp_source r1_source in
@@ -282,7 +295,7 @@ let suite =
          "r1_warns_all_levels" >:: test_r1_warns_all_levels;
          "reject_stays_silent" >:: test_reject_stays_silent;
          "spending_accept_stays_silent" >:: test_spending_accept_stays_silent;
-         "any_accept_stays_silent" >:: test_any_accept_stays_silent;
+         "any_accept_warns" >:: test_any_accept_warns;
          "blueprint_warns" >:: test_blueprint_warns;
          "run_warns" >:: test_run_warns;
          "batch_warns" >:: test_batch_warns;
