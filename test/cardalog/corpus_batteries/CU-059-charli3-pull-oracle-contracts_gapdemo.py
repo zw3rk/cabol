@@ -9,8 +9,8 @@
 #   datum: OracleDatum = AggState | OracleSettings | RewardAccount (datum.ak:55-59, ids 0/1/2)
 #   redeemer: OracleRedeemer = OdvAggregate | OdvAggregateMsg | RedeemRewards | ManageSettings | ScaleDown | DismissRewards (redeemer.ak:35-42, ids 0-5)
 #   validator core: oracle_manager spend validator (oracle.ak:209-541), else fail @"E2" (oracle.ak:538-540)
-# WIRE-DATUM: Constr(tags=1;arity=1) (OracleSettings-shaped) @ datum.ak:55-59
-# WIRE-REDEEMER: Constr(tags=4;arity=0) (ScaleDown); Constr(tags=0;arity=0) (OdvAggregate) @ redeemer.ak:35-42
+# WIRE-DATUM: Constr(tags=1;arity=1) (OracleSettings-shaped) @ datum.ak:55-59 | Constr:0:1 (row 1 AggState datum) @ oracle.ak:399-401 | Constr:5:0 (row 4 malformed datum tag 5) @ oracle.ak:55-59
+# WIRE-REDEEMER: Constr(tags=4;arity=0) (ScaleDown); Constr(tags=0;arity=0) (OdvAggregate) @ redeemer.ak:35-42 | Constr:3:1 (row 1) @ oracle.ak:399-401 | Constr:6:0 (row 5 unknown redeemer tag 6) @ oracle.ak:35-42 | Constr:0:1 (row 6) @ oracle.ak:267-268
 #   row 1: oracle.ak:399-401 (ManageSettings arm needs OracleSettings datum: AggState datum REJECTS)
 #   row 2: oracle.ak:538-540 (minting purpose on spend validator: source REJECT @"E2")
 #   row 3: oracle.ak:322-328 (unsigned ScaleDown: node-multisig leg REJECTS)

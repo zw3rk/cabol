@@ -16,8 +16,8 @@
 #   redeemer: unit; RedeemerType MultiSig = () (MultiSig.hs:66: `type instance RedeemerType MultiSig = ()`)
 #   validator core: validate MultiSig{signatories, minNumSignatures} _ _ p (MultiSig.hs:62)
 #   accept rule: length (filter (txSignedBy info . unPaymentPubKeyHash) signatories) >= minNumSignatures (MultiSig.hs:64-65)
-# WIRE-DATUM: Constr(tags=0;arity=0) @ MultiSig.hs:67
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ MultiSig.hs:66
+# WIRE-DATUM: Constr(tags=0;arity=0) (unit) @ MultiSig.hs:67 | bytes (row 7 non-unit datum) @ MultiSig.hs:66-68
+# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit) @ MultiSig.hs:66 | Constr:5:1 (row 8 non-unit redeemer) @ MultiSig.hs:66-68
 #   row 1: MultiSig.hs:64-65 (two enrolled signatories sign: present=2>=2)
 #   row 2: MultiSig.hs:64-65 (three enrolled signatories sign: present=3>=2)
 #   row 3: MultiSig.hs:64-65 (one enrolled signatory signs: present=1<2)

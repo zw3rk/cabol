@@ -16,7 +16,7 @@
 #   datum: UAdaStakingPosition(policy_id, token_name), CONSTR_ID 1 (util.py:36-45) | Nothing
 #   redeemer: WithdrawUAdaStakingPosition{unique_nft_input_index} = Constr 1 [int] (uada.py:5-8) | ContractInteractionRedeemer = Constr 2 [int, int] (uada.py:11-15)
 #   validator core (uada.py:138-160): spending + UAdaStakingPosition datum + Withdraw redeemer -> withdrawal invoked AND datum NFT present in indexed spent input; minting -> withdrawal invoked; rewarding + ContractInteraction -> supply invariant + reference-input auth + fees
-# WIRE-DATUM: Constr(tags=1;arity=2) @ util.py:36-45
+# WIRE-DATUM: Constr(tags=1;arity=2) (UAdaStakingPosition) @ util.py:36-45 | Constr:0:0 (row 3 malformed datum) @ uada.py:149
 # WIRE-REDEEMER: Constr(tags=1;arity=1) | Constr(tags=2;arity=2) @ uada.py:5-15
 #   row 1: uada.py:138-160 (spending Withdraw, plain ADA context: withdrawal NOT invoked -> source REJECTS, artifact ACCEPTS: disclosed)
 #   row 2: uada.py:213 (spending ContractInteraction combo invalid: both REJECT)

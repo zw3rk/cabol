@@ -10,8 +10,8 @@
 #   spending context. Every spending row is therefore a DISCLOSED difference
 #   (the original defines no accept); only the wrong-purpose row agrees.
 # ENCODER (original type definitions fixing tag/arity/field order): ParameterizedRedeemer<p, redeemer> / ParameterizedRedeemer2<p, q, r> wrapping (p, redeemer) (parameter-validation.ak:170-187); no validator entry, no accept relation (:1-33)
-# WIRE-DATUM: Constr(tags=0;arity=0) @ parameter-validation.ak:170-187
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ parameter-validation.ak:170-187
+# WIRE-DATUM: Constr(tags=0;arity=0) (unit) @ parameter-validation.ak:170-187 | Constr:0:2 (row 4 wrapper record) @ parameter-validation.ak:170-299
+# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit) @ parameter-validation.ak:170-187 | Constr:0:2 (row 4 wrapper record) @ parameter-validation.ak:170-299
 #   row 1: parameter-validation.ak:1-33 (spending, library defines no verdict -> disclosed accept)
 #   row 2: parameter-validation.ak:1-33 (spending with signers -> disclosed accept)
 #   row 3: parameter-validation.ak:1-33 (spending with assets -> disclosed accept)

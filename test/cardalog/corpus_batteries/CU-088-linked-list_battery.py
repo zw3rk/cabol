@@ -21,7 +21,7 @@
 #   accept rule (update leg): one-to-one indexer hit, authenticated element input
 #     (exactly one list NFT + inline Element datum), continuation preserving
 #     address/NFT/link (checks 1-3a/3b), callbacks true (4a/4b).
-# WIRE-DATUM: Constr(tags=0;arity=2) @ linked-list.ak:460-463
+# WIRE-DATUM: Constr(tags=0;arity=2) (Element) @ linked-list.ak:460-463 | int (row 4 non-Element datum) @ linked-list.ak:1249
 # WIRE-REDEEMER: unit @ linked-list.ak:1216-1231
 #   row 1: linked-list.ak:1216-1314 (root update, continuation preserved, callbacks true: ACCEPT)
 #   row 2: linked-list.ak:1216-1314 (root lovelace-only change, callbacks true: ACCEPT)

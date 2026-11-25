@@ -11,7 +11,7 @@
 #   validator core: poolValidatorT (PPool.hs:186-187): self/successor input-output coupling (:222-261)
 #   accept rule: successor output preserves datum/address/value coupling per action (:235-261);
 #     malformed shapes fail (PlutusTypeData decode)
-# WIRE-DATUM: Constr(tags=0;arity=2) (PoolState-shaped) @ PPool.hs:106
+# WIRE-DATUM: Constr(tags=0;arity=2) (PoolState-shaped) @ PPool.hs:106 | Constr:3:0 (row 3 malformed self datum) @ PPool.hs:235-236
 # WIRE-REDEEMER: Constr(tags=0;arity=2) (PoolRedeemer action+selfIx) @ PPool.hs:91-105
 #   row 1: PPool.hs:261 (successor address not preserved: source REJECT)
 #   row 2: PPool.hs:238-244 (successor datum not inline: source REJECT)

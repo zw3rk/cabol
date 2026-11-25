@@ -16,8 +16,8 @@
 #   redeemer: unit; RedeemerType PubKeyContract = () (PubKey.hs:44-45)
 #   validator core: txSignedBy info pk' (PubKey.hs:38-39)
 #   accept rule: the parameter key is among the transaction signatories (PubKey.hs:38-39)
-# WIRE-DATUM: Constr(tags=0;arity=0) @ PubKey.hs:44-45
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ PubKey.hs:44-45
+# WIRE-DATUM: Constr(tags=0;arity=0) (unit) @ PubKey.hs:44-45 | bytes (row 5 non-unit datum) @ PubKey.hs:44-45
+# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit) @ PubKey.hs:44-45 | Constr:5:1 (row 6 non-unit redeemer) @ PubKey.hs:44-45
 #   row 1: PubKey.hs:38-39 (parameter key signs: present=1)
 #   row 2: PubKey.hs:38-39 (parameter key plus a non-member: present=1)
 #   row 3: PubKey.hs:38-39 (nobody signs: present=0)
