@@ -19,8 +19,9 @@
 #   validator core: ParameterChange whose every changed parameter satisfies its sorted
 #   config entry under cross-multiplied rationals (:213-221, :255-262), TreasuryWithdrawals
 #   accepted outright (:263); any other purpose fails (:266)
-# WIRE-DATUM: none @ ConstitutionSorted.hs:272-273
-#   (no spending datum declared: proposing-script validator takes PData config)
+# WIRE-DATUM: none @ ConstitutionSorted.hs:272-273 | Constr(tags=0;arity=0) @ ConstitutionSorted.hs:266
+#   (no spending datum declared: proposing-script validator takes PData config;
+#    row 3 negative control feeds unit datum into a spending purpose: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0;arity=0) (unit, ignored; no tagged ABI in the source) @ ConstitutionSorted.hs:272-273
 #   row 1: ConstitutionSorted.hs:263 (TreasuryWithdrawals: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 2: ConstitutionSorted.hs:225-226,231 (ParameterChange with an unsanctioned parameter: both REJECT)

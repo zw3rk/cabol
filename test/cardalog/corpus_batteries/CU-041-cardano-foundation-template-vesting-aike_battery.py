@@ -13,7 +13,8 @@
 #   datum: VestingDatum{lock_until: Int, owner: ByteArray, beneficiary: ByteArray} = Constr 0 [I, B, B] (vesting.ak:24)
 #   redeemer: unit (vesting.ak:25, ignored)
 #   validator: owner-clawback anytime owner signs (:32-33); beneficiary after lock (:35-36)
-# WIRE-DATUM: Constr(tags=0;arity=3) | Constr(tags=0;arity=2) | Constr(tags=1;arity=3) @ vesting.ak:24
+# WIRE-DATUM: Constr(tags=0;arity=3) | Constr(tags=0;arity=2) | Constr(tags=1;arity=3) @ vesting.ak:24 | none @ vesting.ak:29
+#   (row 11 negative control: absent datum, owner signs: both REJECT)
 #   (relocated datum shapes plus the 2-field and tag-1 negative rows;
 #   the 27-byte-owner tightening row feeds Constr 0 [I, B(27), B])
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | int @ vesting.ak:25

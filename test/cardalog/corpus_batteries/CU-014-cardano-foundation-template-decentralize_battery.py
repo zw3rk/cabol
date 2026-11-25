@@ -9,7 +9,8 @@
 # SOURCE COPY: repo artifact (r31: honest TransferOwnership leg exact;
 # Revoke + all mint legs fail-closed).
 # WIRE SHAPE (verified row-by-row against the fetched original DecentralizedIdentityValidator.scala):
-# WIRE-DATUM: Constr(tags=0;arity=1) | Constr(tags=0;arity=5) @ DecentralizedIdentityValidator.scala:16
+# WIRE-DATUM: Constr(tags=0;arity=1) @ DecentralizedIdentityValidator.scala:16 | Constr(tags=0;arity=5) @ DecentralizedIdentityValidator.scala:19-26 | bytes @ DecentralizedIdentityValidator.scala:273 | none @ DecentralizedIdentityValidator.scala:273
+#   (rows 6/9 negative controls: bare-bytes datum and absent datum: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0..2) @ DecentralizedIdentityValidator.scala:38-46
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datums: IdentityDatum[ownerPkh] (:16); DelegationDatum[5 fields] (:19-26);
@@ -18,8 +19,9 @@
 #     RevokeIdentity ... (:38-43, :46 tag payload decode)
 #   TransferOwnership (:271-307): identity token carried, both owners sign,
 #     datum updated to the new owner
-# WIRE-DATUM: Constr(tags=0;arity=1) | Constr(tags=0;arity=5) @ DecentralizedIdentityValidator.scala:16,19-26
-# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ DecentralizedIdentityValidator.scala:38-46
+# WIRE-DATUM: Constr(tags=0;arity=1) @ DecentralizedIdentityValidator.scala:16 | Constr(tags=0;arity=5) @ DecentralizedIdentityValidator.scala:19-26 | bytes @ DecentralizedIdentityValidator.scala:273 | none @ DecentralizedIdentityValidator.scala:273
+#   (rows 6/9 negative controls: bare-bytes datum and absent datum: both REJECT)
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0..2) @ DecentralizedIdentityValidator.scala:38-46
 #   row 1: DecentralizedIdentityValidator.scala:271-307 (honest TransferOwnership: both ACCEPT)
 #   row 2: DecentralizedIdentityValidator.scala:285-289 (no countersig: disclosed over-accept)
 #   row 3: DecentralizedIdentityValidator.scala:276-277,292-301 (no token carry: disclosed over-accept)

@@ -14,8 +14,10 @@
 #   redeemer: Unlock 0 [I,I] / UpdateSubscription 1 [] / PauseResume 2 [..] (contract.py:62-64,178-179)
 #   update (:68-73): owner signs
 #   unlock (:75-116): model signs, funds/datum gates; pause (:118-146): model signs
-# WIRE-DATUM: Constr(tags=0;arity=8) @ contract.py:50-60
-# WIRE-REDEEMER: Constr(tags=0..2;arity=0..2) @ contract.py:62-64
+# WIRE-DATUM: Constr(tags=0;arity=8) @ contract.py:50-60 | Constr(tags=9;arity=0) @ contract.py:58-60
+#   (row 8 negative control: malformed datum tag 9: both REJECT)
+# WIRE-REDEEMER: Constr(tags=0..3;arity=0..2) @ contract.py:62-64 @ contract.py:178-179
+#   (row 6 negative control: bad redeemer tag 3: both REJECT)
 #   row 1: contract.py:68-73 (update-owner-signs: both ACCEPT)
 #   row 2: contract.py:71 (update-owner-absent: both REJECT)
 #   row 3: contract.py:71 (update-nobody-signs: both REJECT)
