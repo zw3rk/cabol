@@ -241,6 +241,7 @@
    ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog
    ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
    ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.params.json
    ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog)
  (package cabol)
  (action
@@ -325,6 +326,7 @@
              fixtures/fc05_locked_dispatch.clog
              fixtures/fc05_locked_claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.params.json
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
        (package cabol))

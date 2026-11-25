@@ -1376,34 +1376,51 @@ let hl_context ~redeemer ~signatories =
       U_hl.Constr (tag, [ txinfo; redeemer; hl_script_info ])
   | _ -> assert_failure "hl fixture is not a ScriptContext Constr"
 
-let hl_locked_arts ~label path =
-  match Locked_lower.compile ~filename:path (read_file path) with
-  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
-  | Ok lowered -> (
-      match lowered.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
-      | Some arts -> arts
-      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
-
 (** Lane 94 r25: the E2782 body-literal mismatch verdict moves to eval
     over the locked FC06 claim — preimage != digest rejects (script
-    error term, never a type mismatch), matching preimage accepts. *)
+    error term, never a type mismatch), matching preimage accepts.
+    Lane 94 r27 B2: the claim is a parameterised faithful port (raw
+    redeemer bytes, enrolled buyer, deployed hashlock from the sidecar),
+    so the eval runs on the applied instance with raw-bytes redeemers. *)
 let test_fc06_claim_hashlock_body_literal_mismatch_refuses _ =
-  let path =
+  let dir =
     Filename.concat project_root
-      "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog"
+      "examples/family/contracts/FC06-htlc-hashlock/cardalog"
   in
+  let path = Filename.concat dir "claim.clog" in
+  let sidecar = read_file (Filename.concat dir "claim.params.json") in
   assert_locked_compiles ~label:"fc06 claim" path;
-  let arts = hl_locked_arts ~label:"fc06 claim" path in
+  let params =
+    match
+      Cabol_backend.Apply_params.parse_and_bind ~declared:[ "hashlock" ]
+        ~path:"<fc06-sidecar>" ~text:sidecar
+    with
+    | Ok params -> params
+    | Error diagnostics ->
+        assert_failure
+          ("fc06 sidecar bind failed: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string diagnostics))
+  in
+  let arts =
+    match
+      Locked_lower.compile_with ~script_params:params
+        ~filename:(path ^ "+sidecar")
+        (read_file path)
+    with
+    | Error error ->
+        assert_failure ("fc06 claim applied refused " ^ error.code)
+    | Ok lowered -> (
+        match lowered.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure "fc06 claim applied produced no artifacts")
+  in
   let eval redeemer signatories =
     E_hl.evaluate_validator_with_data arts (hl_context ~redeemer ~signatories)
   in
-  let constr0 fields = U_hl.Constr (Z.zero, fields) in
   assert_bool "matching preimage accepts"
-    (E_hl.is_unit_success
-       (eval (constr0 [ U_hl.B hl_preimage ]) [ hl_buyer ]));
-  let mismatch =
-    eval (constr0 [ U_hl.B (Bytes.of_string "guess") ]) [ hl_buyer ]
-  in
+    (E_hl.is_unit_success (eval (U_hl.B hl_preimage) [ hl_buyer ]));
+  let mismatch = eval (U_hl.B (Bytes.of_string "guess")) [ hl_buyer ] in
   assert_bool "mismatched preimage rejects with the script error term"
     (E_hl.is_failure mismatch);
   assert_bool "mismatch is not a type mismatch"
