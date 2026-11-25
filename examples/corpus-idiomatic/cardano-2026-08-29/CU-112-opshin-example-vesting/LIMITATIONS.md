@@ -37,7 +37,7 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 ## karda
 
 - PARTIAL (lane 90 r39 artifact, ADDENDUM 16): the positional route reads the datum fields with no tag/arity check (vesting.py:35), so every tag the source accepts is accepted here: canonical CONSTR_ID 1441327542, tag 0/1/2/121/canonical-minus-1, extra-field and field-kind variants. Dispatched under anyValidator (Spending narrow + Maybe-cell peel + `on[`). Battery r36-batteries/CU-112-opshin-example-vesting.log pins the rows at default and -O1 (pinned pluc).
-- Net acceptance relation: 45/50 MATCH, 0 ledger-reachable wrong-accepts. 5 disclosed DIFFs: 2 ledger-unreachable open-bound one-tick wrong-accepts (source rejects open lower at deadline-1, artifact accepts; interval.py:71,83) and 3 degenerate +inf-lower fail-closed rejects (source contains() returns True; interval.py:32-44).
+- Net acceptance relation: 45 MATCH across 50 rows, 0 ledger-reachable wrong-accepts. 5 disclosed DIFFs: 2 ledger-unreachable open-bound one-tick wrong-accepts (source rejects open lower at deadline-1, artifact accepts; interval.py:71,83) and 3 degenerate +inf-lower fail-closed rejects (source contains() returns True; interval.py:32-44).
 - Non-wire datum shapes are disclosed per row (tag-variant / extra-field / field-kind / bare-datum classes against the original wire Constr 1441327542 [B I], vesting.py:5-8).
 - Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against signatories preserved); deadline: Integer fence against the Posix_time view.
 - opshin test/usage harness absent from the source file; nothing to translate there.

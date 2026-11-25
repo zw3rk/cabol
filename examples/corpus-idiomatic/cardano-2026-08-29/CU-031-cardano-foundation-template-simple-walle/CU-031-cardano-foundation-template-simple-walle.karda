@@ -58,7 +58,9 @@
 / Net acceptance relation: PARTIAL. On datum-carrying Withdraw spends the
 / decision is the source's own; ExecuteTx-shaped and datum-less spends
 / the source accepts reject here (deviations 1-2, disclosed); junk
-/ redeemers and non-spend purposes reject on both sides.
+/ redeemers and non-spend purposes reject on both sides. Battery: 10
+/ original-shaped rows, 6 MATCH + 4 disclosed DIFFs (deviations 1-2),
+/ 0 wrong-accepts at default and -O1.
 
 imports:`PlutusV3`FundsDatumV1;
 p:{[ctx]

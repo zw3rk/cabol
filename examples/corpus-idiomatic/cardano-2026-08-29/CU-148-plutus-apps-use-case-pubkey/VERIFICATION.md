@@ -71,7 +71,7 @@
 
 ## lane 90 r39 provenance
 
-- 2026-11-26 (lane 90 r39, review r38 N9, ADDENDUM 16): artifact rewritten to the review-r38 route probe (Spending-cast + constrTag datum/redeemer gates accept extra-field Constr 0 shapes exactly as the source's index-only () decode does, TH.hs:88-101). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 20-row original-shaped battery via pluc: 8 original accepts, 12 original rejects, 20 MATCH + 0 DIFFs, 0 wrong-accepts at both levels. Header, LIMITATIONS.md karda + karda-r39 battery sections updated; ledger recounts from original verdicts. Claim: FAITHFUL.
+- 2026-11-26 (lane 90 r39, review r38 N9, ADDENDUM 16): artifact rewritten to the review-r38 route probe (Spending-cast + constrTag datum/redeemer gates accept extra-field Constr 0 shapes exactly as the source's index-only () decode does, TH.hs:88-101). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 20-row original-shaped battery via pluc: 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at both levels. Header, LIMITATIONS.md karda + karda-r39 battery sections updated; ledger recounts from original verdicts. Claim: FAITHFUL.
 
 ## lane 90 r37 provenance
 

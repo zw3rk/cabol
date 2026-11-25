@@ -24,7 +24,7 @@
 / wallet-side client code (pubKeyContract, awaitChainIndexSlot,
 / PubKeyError, PubKey.hs:55-122) has no on-chain locked-surface
 / representation; the on-chain validator subset is translated faithfully.
-/ Claim: FAITHFUL (20/20 rows MATCH, 0 DIFF, default and -O1 agree).
+/ Claim: FAITHFUL (20-row battery, 20 MATCH + 0 disclosed DIFFs, default and -O1 agree).
 
 imports:`PlutusV3;
 p:{[ctx]

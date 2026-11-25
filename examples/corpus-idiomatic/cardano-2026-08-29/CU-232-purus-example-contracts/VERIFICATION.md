@@ -35,7 +35,7 @@
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
 - mechanical state: compiled-clean
 - diagnostic: clean (constant-reject route decides; prior SourceStandInKeySigns gap refusal superseded)
-- battery: 12 original-shaped rows via pluc, 3 original accepts, 9 original rejects, 9 MATCH + 3 disclosed ledger-unreachable DIFFs, 0 wrong-accepts at default and -O1
+- battery: 12 original-shaped rows via pluc, 3 original accepts, 9 original rejects, 9 MATCH + 3 disclosed DIFFs (ledger-unreachable 4-byte woop-signatory accepts), 0 wrong-accepts at default and -O1
 
 ## cardalog
 

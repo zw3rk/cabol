@@ -53,6 +53,18 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      ledger (measure: "fidelity on source-shaped data"); --check verifies
      the committed blocks are byte-identical to generated output, --regen
      writes them (STATUS.md lane-90 block + RELEASE-NOTES.md corpus table).
+  H. Disclosure counts (lane 90 r39, review r38 B2): every disclosure
+     count in the CURRENT prose claim — the ledger disclosure, the
+     .karda header comment block, the plain `## karda` section and the
+     newest `## karda-rNN battery` section of LIMITATIONS.md, and the
+     `## karda` section of VERIFICATION.md minus dated-provenance
+     bullets — equals the battery's counts: `<n> disclosed DIFF(s)`
+     (one middle adjective allowed) the DIFF count, `<n> MATCH` the
+     MATCH count, `<n> original accepts/rejects` the ORIGINAL verdict
+     counts, `<n>-row` / `Rows: <n> tested` the row total. A PARTIAL
+     unit with DIFFs states its DIFF count at least once; a PARTIAL
+     unit with no DIFFs states its MATCH count. Dated-provenance
+     bullets describe superseded batteries and stay history.
 
 Usage:
   check_karda_corpus_records.py [--root R] [--check | --regen] [--reverify]
@@ -800,6 +812,122 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if not m or tuple(map(int, m.groups())) != (rt, am, rm):
         fail(u, "battery", "log tally line != ledger %d/%d/%d" % (rt, am, rm))
     batteries.append((u, jsonp))
+    check_disclosure_counts(root, row, u, jsonp, rt, am, rm)
+
+
+# Lane 90 r39 (review r38 B2): every disclosure count in prose equals the
+# battery's DIFF count. The scope is the CURRENT claim only: the ledger
+# disclosure, the .karda header comment block, the plain `## karda`
+# section and the newest `## karda-rNN battery` section of LIMITATIONS.md,
+# and the `## karda` section of VERIFICATION.md minus dated-provenance
+# bullets (dated bullets describe superseded batteries and stay history).
+# In each scope text every `<n> disclosed DIFF(s)` (one middle adjective
+# allowed: "N disclosed fail-closed DIFFs") must equal the battery DIFF
+# count; bare delta phrasing without "disclosed" ("N new DIFF rows") is
+# history, not a total, and stays out of scope,
+# every `<n> MATCH` the MATCH count, `<n> original accepts/rejects` the
+# ORIGINAL verdict counts, and `<n>-row` / `Rows: <n> tested` the row total.
+# A PARTIAL unit states its DIFF count at least once across the scope
+# (hand-written counts with no battery behind them fail here).
+DISC_DIFF_RE = re.compile(r"(\d+)\s+disclosed(?:\s+[\w-]+)?\s+DIFFs?\b")
+DISC_MATCH_RE = re.compile(r"(\d+)\s+MATCH\b", re.IGNORECASE)
+DISC_ACCEPTS_RE = re.compile(r"(\d+)\s+original\s+accepts?\b", re.IGNORECASE)
+DISC_REJECTS_RE = re.compile(r"(\d+)\s+original\s+rejects?\b", re.IGNORECASE)
+DISC_NROW_RE = re.compile(r"(\d+)-row\b")
+DISC_NTESTED_RE = re.compile(r"Rows:\s*(\d+)\s+tested", re.IGNORECASE)
+DISC_DATED_RE = re.compile(r"^\s*-\s+(\d{4}-\d\d-\d\d|lane\b|Lane\b|verdict\b)")
+DISC_SEC_RE = re.compile(r"(?m)^##\s+(karda[^\n]*)\n(.*?)(?=^##\s|\Z)", re.S)
+
+
+def check_disclosure_counts(root, row, u, jsonp, rt, am, rm):
+    try:
+        spec = json.load(open(jsonp))
+    except (OSError, ValueError):
+        return
+    srows = spec.get("rows") or []
+    diff = sum(1 for r in srows if r.get("expect") != r.get("artifact"))
+    match = sum(1 for r in srows if r.get("expect") == r.get("artifact"))
+    texts = []
+    karda = os.path.join(root, UNITS_REL, u, u + ".karda")
+    if os.path.exists(karda):
+        comment = []
+        for line in open(karda, errors="replace"):
+            if line.strip() == "":
+                continue
+            if not line.startswith("/ "):
+                break
+            comment.append(line)
+        texts.append(("karda-header", "".join(comment)))
+    lim = os.path.join(root, UNITS_REL, u, "LIMITATIONS.md")
+    if os.path.exists(lim):
+        sec = open(lim, errors="replace").read()
+        plain, best, best_n = None, None, -1
+        for m in DISC_SEC_RE.finditer(sec):
+            tok = m.group(1).split()[0]
+            if tok == "karda":
+                plain = m.group(2)
+            else:
+                vm = re.match(r"karda-r(\d+)", tok)
+                if vm and int(vm.group(1)) > best_n:
+                    best, best_n = m.group(2), int(vm.group(1))
+        if plain is not None:
+            texts.append(("limitations-##karda", plain))
+        if best is not None:
+            texts.append(("limitations-newest-battery", best))
+    ver = os.path.join(root, UNITS_REL, u, "VERIFICATION.md")
+    if os.path.exists(ver):
+        sec = open(ver, errors="replace").read()
+        for m in DISC_SEC_RE.finditer(sec):
+            if m.group(1).split()[0] == "karda":
+                # Dated-provenance bullets describe superseded batteries and
+                # stay history; a wrapped bullet's continuation lines (not
+                # starting a new bullet) inherit the skip.
+                kept, skipping = [], False
+                for ln in m.group(2).splitlines(keepends=True):
+                    if re.match(r"\s*-\s+", ln):
+                        skipping = bool(DISC_DATED_RE.match(ln))
+                        if not skipping:
+                            kept.append(ln)
+                    elif skipping and re.match(r"\s+\S", ln):
+                        continue
+                    else:
+                        skipping = False
+                        kept.append(ln)
+                texts.append(("verification-##karda", "".join(kept)))
+                break
+    texts.append(("ledger-disclosure", row.get("disclosure") or ""))
+    found_diff = False
+    for name, text in texts:
+        for n in DISC_DIFF_RE.findall(text):
+            found_diff = True
+            if int(n) != diff:
+                fail(u, "disclosure-count",
+                     "%s states %s DIFFs, battery has %d" % (name, n, diff))
+        for n in DISC_MATCH_RE.findall(text):
+            if int(n) != match:
+                fail(u, "disclosure-count",
+                     "%s states %s MATCH, battery has %d" % (name, n, match))
+        for n in DISC_ACCEPTS_RE.findall(text):
+            if int(n) != am:
+                fail(u, "disclosure-count",
+                     "%s states %s original accepts, battery has %d"
+                     % (name, n, am))
+        for n in DISC_REJECTS_RE.findall(text):
+            if int(n) != rm:
+                fail(u, "disclosure-count",
+                     "%s states %s original rejects, battery has %d"
+                     % (name, n, rm))
+        for n in DISC_NROW_RE.findall(text) + DISC_NTESTED_RE.findall(text):
+            if int(n) != rt:
+                fail(u, "disclosure-count",
+                     "%s states %s rows, battery has %d" % (name, n, rt))
+    found_match = any(DISC_MATCH_RE.search(t) for _, t in texts)
+    if row.get("class") == "PARTIAL" and diff > 0 and not found_diff:
+        fail(u, "disclosure-count",
+             "PARTIAL unit states no DIFF count in prose")
+    if row.get("class") == "PARTIAL" and diff == 0 and not found_match:
+        fail(u, "disclosure-count",
+             "PARTIAL unit with no DIFFs states no MATCH count in prose")
 
 
 def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):

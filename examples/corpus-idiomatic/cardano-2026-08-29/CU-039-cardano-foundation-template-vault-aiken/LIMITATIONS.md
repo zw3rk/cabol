@@ -64,7 +64,7 @@ Lane uncertainties for the reviewer: vodka 0.1.23 is not vendored in the corpus 
 - Parameter relocation (KRD-19(3)): owner and waitTime travel as the first two constrType fields of the decoded WithdrawDatum beside lockTime -- parameter selection moves to output-datum configuration; the per-instance script address and baked-in cool-down do not survive (CU-021/CU-144 precedent). The source Option<WithdrawDatum> idle state is unrepresentable (required WithdrawDatum); CANCEL's revert-to-datum-less transition is dropped with its arm.
 - Net acceptance relation: strictly stronger than the source -- FINALIZE accepts here are source FINALIZE accepts under matching datum contents (vault.ak:74-78, no output checks), except tag-1/tag-2 and extra-field WithdrawDatum variants, which the source's field reads accept (any tag) and this form's exact-shape gate rejects (disclosed, fail-closed); WITHDRAW schedulings and CANCEL aborts reject here (disclosed); every source rejection rejects here. Claim: PARTIAL.
 - WithdrawDatumV1 (installed module set) declares WithdrawDatum tag 0 (owner PubKeyHash, waitTime POSIXTime, lockTime POSIXTime); lock_time normalises to lockTime.
-- Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 11-row battery via pluc: 9 match + 2 disclosed DIFFs (crafted conserving WITHDRAW/CANCEL source-accepts rejected fail-closed) at both levels, 0 wrong-accepts.
+- Lane 90 r38: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 14-row battery via pluc: 9 MATCH + 5 disclosed DIFFs (crafted conserving WITHDRAW/CANCEL + tag-1/tag-2/extra-field WithdrawDatum variants, source field reads accept, fail-closed) at both levels, 0 wrong-accepts.
 
 Lane uncertainties for the reviewer: waitTime assumed 1000 (deployment parameter, no source default). Extra-field redeemer/datum shapes tested in the r37 battery (2 new DIFF rows: source accepts, artifact rejects fail-closed). Controller owns accepted-pending-route per A5/A6.
 
@@ -87,7 +87,12 @@ Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard
 
 - Supersedes the karda-r36 battery record (11 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 13 rows (11 carried + 2 new tag-1/extra-field rows), 5 original accepts, 8 original rejects, 9 MATCH + 4 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
 - Texts corrected: the battery now lists the tag-1 and extra-field WithdrawDatum variants the source accepts (vault.ak:74-78 field reads); the artifact's exact-shape gate rejects them fail-closed.
-- Lane 90 r38 (review r37 B2): 14 rows, 7 original accepts, 7 original rejects, 8 MATCH + 6 disclosed DIFFs (all fail-closed). The withdraw row is rebuilt original-shaped (continuing-output datum unwrapped to the bare Constr the original destructures, vault.ak:60-61 — the Some-wrapped arg the original refuses is gone); the tag disclosure is broadened to any tag with a new tag-2 row (the executed original accepts any tag).
+- Lane 90 r38 (review r37 B2): the withdraw row is rebuilt original-shaped and the tag disclosure broadened to any tag (tag-2 row); see the karda-r38 battery section below for the current record.
+
+## karda-r38 battery (CU-039-cardano-foundation-template-vault-aiken)
+
+- Supersedes the karda-r37 battery record (13 rows): the r38 battery carries the ORIGINAL's verdict in `expect` -- 14 rows, 7 original accepts, 7 original rejects, 9 MATCH + 5 disclosed DIFFs (crafted conserving WITHDRAW/CANCEL + tag-1/tag-2/extra-field WithdrawDatum variants; source field reads accept vault.ak:74-78, artifact exact-shape gate rejects fail-closed), 0 wrong-accepts at default and -O1.
+- The withdraw row is rebuilt original-shaped (continuing-output datum unwrapped to the bare Constr the original destructures, vault.ak:60-61 -- the Some-wrapped arg the original refuses is gone); the tag disclosure is broadened to any tag with a new tag-2 row (the executed original accepts any tag).
 
 ## karda-r36 battery (CU-039-cardano-foundation-template-vault-aiken)
 

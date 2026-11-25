@@ -68,7 +68,7 @@
 
 ## lane 90 r37 provenance
 
-- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 10 rows, 4 original accepts, 6 original rejects, all MATCH except disclosed DIFFs (withdraw exact, ExecuteTx fail-closed; 3 disclosed DIFFs (valid intent, no-datum, Int datum, source ignores datum, fail-closed)), 0 wrong-accepts at both levels.
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 10 rows, 5 original accepts, 5 original rejects, 6 MATCH + 4 disclosed DIFFs (withdraw exact, ExecuteTx fail-closed; withdraw-none-datum + valid intent + no-datum + Int datum, source ignores datum funds.ak:22, fail-closed), 0 wrong-accepts at both levels.
 
 ## lane 90 r36 provenance
 

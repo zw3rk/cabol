@@ -51,6 +51,9 @@
 / constructors and malformed shapes fall to other: reject -- the
 / source's assert False, "Invalid simple script passed"
 / (simple_script.py:106-107), carried as the dispatch miss.
+/ Battery: 21 original-shaped rows, 8 MATCH + 13 disclosed DIFFs
+/ (10 fail-closed + 3 wrong-accepts: relocation + 2 ledger-unreachable
+/ open-bound ticks). Claim: PARTIAL.
 
 imports:`PlutusV3;
 p:{[ctx]

@@ -56,9 +56,9 @@ Lane uncertainties for the reviewer: Parse gate NOT run (barred by the ask; cont
 - Locked-form artifact: accepted-pending-route per A6 — today's check route rejects the locked surface; per the work order this lane ran no builds, parsers, or compilers (only shasum -a 256 on the source and printf|xxd|wc on 'woop'), so no check-route verification was run here — the controller verifies.
 
 Lane uncertainties for the reviewer: The unit's sibling lanes split posture: pascard used a disclosed placeholder const, adabasic relocated the key into the datum (its surface has no key literal at all). I followed the cardalog-native CU-148 precedent plus the CLG-19.3 carve-out (datum relocation would change the policy since the source ignores its datum), giving the 56-zero instantiation placeholder with the source's own bytes 776f6f70 recorded in the header — consistent with pascard's recorded reasoning; the controller reconciles per unit (CLG-18). Lane id spelled w6-cu-232-cardalog per CLG-19.2 (adabasic's w6-cu-0232-… slug differs from pascard's w6-cu-232-…; I matched the pascard/pilot pattern).
-## Lane 90 r39 battery (CU-232-purus-example-contracts)
+## karda-r39 battery (CU-232-purus-example-contracts)
 
-- Supersedes the gap record (SourceStandInKeySigns refusal, no artifact): the r39 translation takes the ADDENDUM-16 constant-reject route and decides. 12 rows, 3 original accepts, 9 original rejects, 9 MATCH + 3 disclosed ledger-unreachable DIFFs (4-byte woop-signatory accepts), 0 wrong-accepts at default and -O1 (regenerated r39 battery log).
+- Supersedes the gap record (SourceStandInKeySigns refusal, no artifact): the r39 translation takes the ADDENDUM-16 constant-reject route and decides. 12 rows, 3 original accepts, 9 original rejects, 9 MATCH + 3 disclosed DIFFs (ledger-unreachable 4-byte woop-signatory accepts) (4-byte woop-signatory accepts), 0 wrong-accepts at default and -O1 (regenerated r39 battery log).
 
 ## Lane 90 r31 RECORDED-GAP conversion appendix
 

@@ -22,8 +22,10 @@
 / decoder-leniency shapes (Constr-3/extra-field redeemers, tag-2/over-arity
 / datums) the source accepts and this form rejects (disclosed, fail-closed).
 / Battery r36-batteries/CU-048-nebula.log pins 15 rows at default and -O1
-/ (pinned pluc): 8 original accepts, 7 original rejects, 6 disclosed DIFFs;
-/ dropped legs and leniency corners are disclosed in LIMITATIONS.
+/ (pinned pluc): 9 original accepts, 6 original rejects, 7 disclosed DIFFs
+/ (script-credential owner Cancel dropped + Constr-3/extra-field redeemers
+/ + tag-2/over-arity datums, source accepts, fail-closed); dropped legs
+/ and leniency corners are disclosed in LIMITATIONS.
 
 / Nebula NFT marketplace escrow (spacebudz/nebula, validator spend,
 / nebula.ak:10-57), translated onto the locked Karda surface. The

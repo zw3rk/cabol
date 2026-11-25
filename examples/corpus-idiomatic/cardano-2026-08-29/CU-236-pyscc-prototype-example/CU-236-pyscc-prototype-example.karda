@@ -31,7 +31,9 @@
 / dimension is unmodeled and disclosed, never a match claim. The datum
 / tag/extra-field dimensions are fail-closed here (artifact rejects). No
 / other source check exists (no validity, value, output, or mint
-/ constraint), and none is added. Battery ref: r36 battery spec.json.
+/ constraint), and none is added. Battery: 6 rows, 6 MATCH + 0 disclosed DIFFs
+/ (2 original accepts, 4 original rejects) at default and -O1 (pinned pluc).
+/ Battery ref: r36 battery spec.json. Claim: PARTIAL (no-on-chain-original caveat).
 
 / Signature-gated spending validator from OpShin/pyscc, the Python
 / Smart Contracts for Cardano prototype compiler ("a PoC and not

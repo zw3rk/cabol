@@ -47,7 +47,9 @@
 / ScriptContext carries), all others reject. PARTIAL only for the
 / no-on-chain-original caveat: there is no on-chain validator, datum, or
 / redeemer schema in the source to coincide with, so "original-shaped"
-/ means the datum-less ScriptContext the source model admits.
+/ means the datum-less ScriptContext the source model admits. Battery: 8
+/ original-shaped rows, 7 MATCH + 1 disclosed DIFF
+/ (source-built-no-required-signers), 0 wrong-accepts at default and -O1.
 
 p:{[ctx]
   s: Spending $ ctx`scriptInfo;
