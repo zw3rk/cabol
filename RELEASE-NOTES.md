@@ -59,7 +59,7 @@ Tallies: 1 FAITHFUL / 11 PARTIAL / 143 RECORDED-GAP
 | CU-053-cip-113-programmable-tokens-platform | cardano-foundation/cip113-programmable-tokens-platform@e63fa0af433e | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
 | CU-055-cardano-options | fallen-icarus/cardano-options@b69127fd6db0 | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
 | CU-056-cardano-swaps | fallen-icarus/cardano-swaps@5657d09c2f85 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
-| CU-057-fluidswaps | FluidTokens/ft-cardano-fluidswaps-sc@cf50edf86ffc | PARTIAL | 7 | 1/1 | 5/5 | True |
+| CU-057-fluidswaps | FluidTokens/ft-cardano-fluidswaps-sc@cf50edf86ffc | PARTIAL | 21 | 4/4 | 11/11 | True |
 | CU-058-adasouls-cardano-evm-bridge | AdaSouls/cardano-evm-bridge@ade81ee7a921 | RECORDED-GAP | 6 | 2/2 | 3/4 | True |
 | CU-059-charli3-pull-oracle-contracts | Charli3-Official/charli3-pull-oracle-contracts@b5e1ecdefc6e | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
 | CU-060-pyth-crosschain-cardano-components | pyth-network/pyth-crosschain@465e8dcb5592 | RECORDED-GAP | 6 | 0/2 | 4/4 | True |
@@ -168,6 +168,7 @@ Tallies: 1 FAITHFUL / 11 PARTIAL / 143 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
 <!-- ADABASIC-CORPUS-END -->
+
 
 
 
