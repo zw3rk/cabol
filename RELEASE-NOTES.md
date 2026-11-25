@@ -84,7 +84,7 @@ Tallies: 4 FAITHFUL / 17 PARTIAL / 134 RECORDED-GAP
 | CU-108-opshin-example-nft-minting-policy | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-110-opshin-example-pool-validator | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-111-opshin-example-simple-script | OpShin/opshin@870817746fec | PARTIAL | 21 | 14 | 7 | yes |
-| CU-112-opshin-example-vesting | OpShin/opshin@870817746fec | PARTIAL | 17 | 12 | 5 | yes |
+| CU-112-opshin-example-vesting | OpShin/opshin@870817746fec | PARTIAL | 50 | 29 | 21 | yes |
 | CU-113-opshin-example-wrapped-token | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-114-steak-protocol | STEAKProtocol/STEAKProtocol@aee5976e2fd2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-115-teddyswap-uada | teddy-swap/uada-contracts@b961f5e9b251 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -110,7 +110,7 @@ Tallies: 4 FAITHFUL / 17 PARTIAL / 134 RECORDED-GAP
 | CU-141-plutus-apps-use-case-game | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-142-plutus-apps-use-case-game-state-machine | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-143-plutus-apps-use-case-governance | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-144-plutus-apps-use-case-multisig | IntersectMBO/plutus-apps@dbafa0ffdc1b | PARTIAL | 17 | 9 | 8 | yes |
+| CU-144-plutus-apps-use-case-multisig | IntersectMBO/plutus-apps@dbafa0ffdc1b | PARTIAL | 43 | 20 | 23 | yes |
 | CU-145-plutus-apps-use-case-multisig-state-mach | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-146-plutus-apps-use-case-ping-pong | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-147-plutus-apps-use-case-prism | IntersectMBO/plutus-apps@dbafa0ffdc1b | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -164,6 +164,7 @@ Tallies: 4 FAITHFUL / 17 PARTIAL / 134 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | FAITHFUL | 7 | 2 | 5 | yes |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2 | 4 | yes |
 <!-- KARDA-CORPUS-END -->
+
 
 
 

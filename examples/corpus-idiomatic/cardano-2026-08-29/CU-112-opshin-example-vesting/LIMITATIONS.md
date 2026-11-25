@@ -36,22 +36,11 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 
 ## karda
 
-## karda
-
-- PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the full vesting policy (vesting.py:31-37) on both the canonical OpShin wire shape
-  (default CONSTR_ID 1441327542 for VestingParams, which declares no CONSTR_ID) and the tag-0 shape, dispatched with inline Constr variants under anyValidator (Spending narrow
-  + Maybe-cell peel + `on[`). No module import is needed (inline variants declare the two accepted datum
-  shapes). Battery r36-batteries/CU-112-opshin-example-vesting.log pins the rows at default and -O1 (pinned
-  pluc). The source's positional cast accepts ANY tag (vesting.py:35); only canonical and tag 0 are spelled here -- spends with any other tag are source-accepted and rejected here (fail-closed; r37 extra-tag rows list them).
-- Net acceptance relation: exact on closed finite lower bounds (the only bounds the ledger builds) for the two spelled tags; the prior form's canonical-tag reject is fixed. Disclosed corners: the one-tick permissive open lower
-  bound at exactly deadline-1 is a source-REJECT the artifact accepts (ledger-unreachable disclosed wrong-accept; counted as a reject in the r37 ledger), the degenerate +inf lower-bound reject (source contains() returns True), and the exact-arity
-  miss on extra datum fields (source has no field-count check).
-- Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against
-  signatories preserved); deadline: Integer fence against the Posix_time view (attested bound spelling).
-- Source helper-function structure (signed_by_beneficiary, is_after, deadline_reached) inlined into the two
-  arm guards per the locked fixture idiom (KRD-07); policy decisions and assert messages preserved verbatim.
+- PARTIAL (lane 90 r39 artifact, ADDENDUM 16): the positional route reads the datum fields with no tag/arity check (vesting.py:35), so every tag the source accepts is accepted here: canonical CONSTR_ID 1441327542, tag 0/1/2/121/canonical-minus-1, extra-field and field-kind variants. Dispatched under anyValidator (Spending narrow + Maybe-cell peel + `on[`). Battery r36-batteries/CU-112-opshin-example-vesting.log pins the rows at default and -O1 (pinned pluc).
+- Net acceptance relation: 45/50 MATCH, 0 ledger-reachable wrong-accepts. 5 disclosed DIFFs: 2 ledger-unreachable open-bound one-tick wrong-accepts (source rejects open lower at deadline-1, artifact accepts; interval.py:71,83) and 3 degenerate +inf-lower fail-closed rejects (source contains() returns True; interval.py:32-44).
+- Non-wire datum shapes are disclosed per row (tag-variant / extra-field / field-kind / bare-datum classes against the original wire Constr 1441327542 [B I], vesting.py:5-8).
+- Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against signatories preserved); deadline: Integer fence against the Posix_time view.
 - opshin test/usage harness absent from the source file; nothing to translate there.
-- reviewer header token left 'queued'; no self-acceptance.
 ## pascard
 
 - POSIXTime datum field translated as Integer (PAS-15(10): no PosixTime type on this surface); POSIX-time integer kept verbatim, no unit conversion.
@@ -79,6 +68,11 @@ Lane uncertainties for the reviewer: 1) Register (adjudicated by senior review p
 
 - Supersedes the karda-r36 battery record (14 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 17 rows (14 carried + 3 new any-tag rows), 9 original accepts, 8 original rejects, 13 MATCH + 3 disclosed DIFFs (tag 1, tag 121, tag canonical-minus-1, all fail-closed) + 1 disclosed ledger-unreachable wrong-accept (open-lower at deadline-1, counted as a reject), 0 ledger-reachable wrong-accepts at default and -O1.
 - Texts corrected per the executed source decoder: the source's positional cast accepts any datum tag (vesting.py:35); the artifact matches only canonical and tag 0.
+
+## karda-r39 battery (CU-112-opshin-example-vesting)
+
+- Supersedes the karda-r37 battery record (17 rows, PARTIAL): the r39 translation takes the ADDENDUM-16 positional route. 50 rows (33 own + 17 repo), 29 original accepts, 21 original rejects, 45 MATCH + 5 disclosed DIFFs (2 unreachable one-tick wrong-accepts, 3 degenerate +inf-lower fail-closed), 0 ledger-reachable wrong-accepts at default and -O1 (regenerated r39 battery log).
+- Proven: closed-finite-lower-bound subset on every spelled tag; beneficiary-signed spends at/after the deadline accept; early, unsigned and stranger spends reject (vesting.py:31-37,39).
 
 # lane-90-r36 addendum for CU-112-opshin-example-vesting
 

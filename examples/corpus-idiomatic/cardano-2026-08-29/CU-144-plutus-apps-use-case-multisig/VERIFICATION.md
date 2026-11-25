@@ -33,6 +33,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda
+- lane 90 r39 (review r38 N9, ADDENDUM 16): artifact rewritten to the constrTag route. r39 battery: 43 rows, 20 original accepts, 23 original rejects, 35 MATCH + 8 disclosed DIFFs, 0 other wrong-accepts at both levels.
 
 ## pascard
 
