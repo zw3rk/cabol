@@ -11,23 +11,41 @@
 / lane: w7-cu-0127-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ RECORDED GAP (lane 90 r36): the source datum nests a one-field wrapper
+/ PARTIAL (lane 90 r37, ADDENDUM-16 route): the source datum nests a one-field wrapper
 / -- OrderDatum{odOrder :: Order} (OrderValidator.hs:72-74) around Order
-/ (OrderValidator.hs:48-53) -- so the wire shape is Constr 0 [Constr 0
+/ (OrderValidator.hs:48-52) -- so the wire shape is Constr 0 [Constr 0
 / [creator, buyCurrency, buyToken, buyAmount]] (unstableMakeIsData,
-/ OrderValidator.hs:48-76, declaration order). A flat Constr 0
-/ [creator, buyCurrency, buyToken, buyAmount] datum is source-rejected
-/ (field 0 is Bytes, Order needs Constr; wrapValidator decode,
-/ OrderValidator.hs:76,160-165), yet the pre-gap flat form admitted such
-/ spends (value-proven: r36 prefail battery CU-127.prefail,
-/ CLAIM-NOT-VERIFIED, default and -O1). No nested datum read exists on
-/ this surface (single-key lookups only, KRD-06), and a nominal-typed
-/ nested field has no importable constrType spelling (the module schema
-/ carries scalar-field constructors only, KRD-14), so the guard cannot be
-/ restored on the locked surface and the unit refuses instead of shipping:
-/ the honest guard below names the inexpressible nested projection, and
-/ `karda check` / `karda compile` (default and -O1) refuse with the
-/ located KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ OrderValidator.hs:48-76, declaration order). The locked surface reads the
+/ nest with constrFields/first/field/constrTag/count (no nominal nested
+/ import needed): the OrderDatum wrapper is unwrapped by position,
+/ the Order tag and arity>=4 are gated, the creator key gates the
+/ signatories membership, and the unread Order fields are kind-forced
+/ (bytes, bytes, integer; OrderValidator.hs:48-53) so their malformations
+/ reject like the source.
+/ Recorded narrowings, forced by the locked surface:
+/ 1. Redeemer arity: the source reads the OrderAction tag only
+/    (unsafeFromBuiltinData ignores nullary-constructor fields,
+/    OrderValidator.hs:67-69), so a CancelOrder with extra fields
+/    accepts there; the artifact checks the tag (any arity) and accepts
+/    it too -- MATCH, no narrowing.
+/ 2. FullMatch leg: correctFull (OrderValidator.hs:90,141-146) and
+/    twoParties (OrderValidator.hs:89-91,151-156) need payment outputs,
+/    value views, and a second order input outside the locked contract
+/    (KRD-15(5),(6)), so this form states only the CancelOrder leg and
+/    fails FullMatch closed (disclosed liveness loss, proven by the
+/    fullmatch-proper row: source-accept, artifact-reject).
+/ 3. V1-in-V3 stance: the source is a Plutus V1 validator executed in a
+/    V3 ScriptContext encoding (own input inline datum read as Just for
+/    isOwnScriptInput, OrderValidator.hs:124-129); the battery rows carry
+/    that encoding and the V1-reasoned verdicts are marked as such.
+/ Net acceptance relation: PARTIAL. The CancelOrder leg coincides with
+/ the source on original-shaped nested spends (creator-signed accepts;
+/ wrong-signer, unsigned, malformed-datum/tag/arity/kinds, and flat-datum
+/ spends reject); FullMatch spends reject here (disclosed). No
+/ source-rejected original-shaped spend is accepted. Battery
+/ r36-batteries/CU-127-muesliswap-order-book-contracts.log pins 21 rows
+/ at default and -O1 (pinned pluc): 7 original accepts, 14 original
+/ rejects, 1 disclosed DIFF, 0 wrong-accepts.
 
 / MuesliSwap order-book order validator (order-validator/src/
 / Cardano/MuesliSwapOrderValidator/OrderValidator.hs), translated onto
@@ -38,26 +56,25 @@
 / (151-156). The redeemer is OrderAction = CancelOrder | FullMatch
 / (67-70; unstableMakeIsData constr tags 0 and 1 in declaration order).
 
-imports:`PlutusV3`OrderDatumV1;
-
-orderLogic:{[tx;datum]
-  / CancelOrder (OrderValidator.hs:88) needs the creator nested inside
-  / OrderDatum{odOrder :: Order} (OrderValidator.hs:72-76); no nested datum
-  / read exists on this surface (single-key lookups only, KRD-06), so the
-  / honest guard below names the inexpressible projection and the unit
-  / refuses with located KARD-E2905.
-  require["signature does not match creator in datum (recorded gap: no nested datum read)";
-    NestedOrderCreatorSigns[tx;datum]];
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  od: first[constrFields[raw]];
+  rtag: constrTag[ctx`redeemer];
+  odtag: constrTag[od];
+  order: field[od; 0];
+  otag: constrTag[order];
+  oarity: count[constrFields[order]];
+  creator: field[order; 0];
+  cs: field[order; 1];
+  tn: field[order; 2];
+  amt: field[order; 3];
+  kinds: (bytes[`len(cs)]>=0)&(bytes[`len(tn)]>=0)&((amt+0)=amt);
+  shaped: (odtag=0)&(otag=0)&(oarity>3)&kinds;
+  signed: creator in ctx`tx`signatories;
+  require["signature does not match creator in datum";(rtag=0)&shaped&signed];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type. The source's unstableMakeIsData decode matches the
-/ required-Just OrderDatum decode.
-compiledValidator:PlutusV3.spendingValidator[
-  OrderDatumV1.OrderDatum;
-  orderLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -49,18 +49,12 @@ Lane uncertainties for the reviewer: License recorded exactly as given: 'unknown
 
 ## karda
 
-- Redeemer OrderAction (CancelOrder/FullMatch) has no policy carrier — no redeemer reaches the locked policy (KRD-15(4),(6)); the stated guard is sound because it is exactly the CancelOrder arm (CU-212/CU-138 rule)
-- FullMatch correctFull (OrderValidator.hs:141-146) unstated: needs outputs traversal + toPubKeyHash address resolution (113-118,117), value construction orderedValue (100-102), and lovelaceValueOf thresholds (144-146) — all KRD-15(5)/(6) gaps; net relation strictly stronger, liveness loss on the match path
-- FullMatch twoParties (151-156) unstated: needs the own-script-input scan (isOwnScriptInput 124-129: txOutDatumHash + own-address reads, scriptAddress 120-122) — KRD-15(5)
-- ownInValue via findOwnInput (104-106) belongs to the unstated FullMatch value threshold — recorded, not instantiated
-- 1500000-lovelace match threshold and trace messages 'expected creator to get all of what she ordered' (90), 'only matches of pairs of orders allowed' (91), 'invalid public key hash' (111) recorded in comments, not instantiated (they belong to unstated legs)
-- Datum shape flattened: OrderDatum{odOrder::Order} wrapper + nested Order (72-74, 48-53) collapsed to one 4-field constrType record, leaf order preserved — structural module-owned deviation, disclosed (no nested datum read on this surface, KRD-06)
-- buyCurrency/buyToken (byte strings) and buyAmount (integer) field spellings unattested on the locked contract (KRD-12, KRD-15(1)) — module-owned; declared unread, shape fidelity only
-- txSignedBy mapped to signatories-membership per KRD-10 (complete checked list traversal) — sanctioned mapping, not a deviation
-- Syntax route not run (lane forbids builds/parsers); locked-form verification is A6 accepted-pending-route, controller re-verifies at the wave gate
-- License value 'unknown' taken verbatim from the ask; never upgraded or invented
-
-Lane uncertainties for the reviewer: License recorded exactly as supplied: unknown; CU-127 is a W7 user-ruling promotion row with an empty corpus license record — promotion disclosed here per the ask. Reviewer field is queued; no self-acceptance. Two judgment calls flagged for the queued senior review: (1) the datum wrapper flattening — the alternative (keep OrderDatum{odOrder::Order} nested) leaves the creator unreachable (single-key lookups only, KRD-06) and would force the CU-128 reject-all posture, losing the exactly-faithful cancel leg; (2) the soundness of the signature-only body rests on the source's CancelOrder arm being exactly the signature check (OrderValidator.hs:88,148-149) under the CU-212/CU-138 redeemer-blind soundness rule. Syntax route not run: the lane interlock forbids builds/parsers/compilers, so `dune exec karda -- check` was not executed; locked forms follow the fixture and accepted prior-wave shapes and are verified per A6 accepted-pending-route at the wave's integration gate.
+- Lane 90 r37 PARTIAL rewrite (ADDENDUM-16 route): the r36 RECORDED-GAP (KRD-06 no nested datum read) is closed by reading the nest positionally — OrderDatum wrapper unwrapped by constrFields/first, Order tag + arity>=4 gated by constrTag/count, creator key gating signatories membership, unread Order fields kind-forced (bytes, bytes, integer; OrderValidator.hs:48-53). No nominal nested import needed.
+- CancelOrder leg exact (OrderValidator.hs:88,148-149): creator-signed original-shaped nested spends accept; wrong-signer, unsigned, malformed-datum/tag/arity/kinds, and flat-datum spends reject. Redeemer tag read only (any arity), matching unsafeFromBuiltinData for nullary constructors (OrderValidator.hs:67-69).
+- FullMatch leg fail-closed (disclosed liveness loss): correctFull (OrderValidator.hs:90,141-146) and twoParties (OrderValidator.hs:89-91,151-156) need payment outputs, value views, and a second order input outside the locked contract (KRD-15(5),(6)). Proven by the fullmatch-proper row (V1-reasoned source-accept, artifact-reject).
+- V1-in-V3 stance: the source is a Plutus V1 validator; battery rows carry the V3 ScriptContext encoding (own input inline datum read as Just, OrderValidator.hs:124-129); the fullmatch-proper verdict is V1-reasoned, marked as such.
+- The r36 gap record below is superseded by this PARTIAL form except the prefail triple, which is kept as history of the pre-gap flat form (still listed in NOT-FOR-RELEASE.md). The r36 refusal stub (KARD-E2905) is replaced by the shipping artifact; the ledger KARD-E2826 cite is corrected to KARD-E2905 for the historical refusal.
+- Net acceptance relation: PARTIAL. Claim: PARTIAL.
 
 ## cardalog
 
@@ -89,3 +83,10 @@ Lane uncertainties for the reviewer: License is recorded EXACTLY "unknown" per t
 - Lane 90 r36 converts the unit to RECORDED-GAP: the r34 PARTIAL claim rested on flat artifact-shaped datums, but the source wire shape is nested Constr 0 [Constr 0 [creator, buyCurrency, buyToken, buyAmount]] (OrderValidator.hs:48-76), and flat datums are source-rejected (OrderValidator.hs:76,160-165). No nested datum read exists on the locked surface (KRD-06), and nominal nested fields have no importable constrType spelling (KRD-14).
 - Prefail proof: r36-batteries/CU-127-muesliswap-order-book-contracts.prefail.{karda,json} — 4 original-shaped rows (source rejects, pre-gap form admits) from the reviewer group-C value battery (FLAT/* WRONG-ACCEPT rows), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.
 - The shipped unit refuses: `karda check` / `karda compile` (default and -O1) exit 1 with the located KARD-E2905 (`NestedOrderCreatorSigns`) diagnostic; no artifact ships. Pre-gap karda-section subset claims describe the pre-gap form only and are superseded by this record.
+
+## karda-r37 battery (CU-127-muesliswap-order-book-contracts)
+
+- Supersedes the karda-r36 gap record: the r37 form ships the CancelOrder leg on original-shaped nested datums (no relocation, no flattening).
+- Proven: CancelOrder subset (6 accepts incl. extra-field datums and any-arity redeemer; 13 rejects incl. wrong-signer, malformed tags/arities/kinds, flat datums, 27-byte creator); FullMatch nopay rejects.
+- Disclosed DIFF (fail-closed liveness loss): fullmatch-proper — V1-reasoned source-accept, artifact rejects (FullMatch leg unstated).
+- Rows: 21 tested (default and -O1, pinned pluc); 7 original accepts, 14 original rejects, 1 disclosed DIFF, 0 wrong-accepts.
