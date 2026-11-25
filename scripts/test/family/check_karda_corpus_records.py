@@ -22,11 +22,19 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      definition, test vector, or datum constructor in the fetched
      original, cited as <source-basename>:<lines> with a `def:` quote
      of the definition), and the sibling spec row carries the same cite
-     in its `encoder` field (also with `def:`); every cite names lines
-     within the recorded `source_lines` of the cited file; spending rows
-     claiming an original-shaped datum carry `datum_shape` (tag +
-     top-level field kinds), verified against the spending ScriptInfo's
-     Just datum extracted from the row arg. A battery whose rows were
+     in its `encoder` field (also with `def:`); every cite names a file
+     that exists in the sha-verified originals cache
+     (fetch_karda_originals.py) at the cited lines — line counts come
+     from the cache, never from self-declared `source_lines` — and
+     every encoder cite names lines containing an encoder/constructor
+     definition; every spending row whose context carries a datum states
+     `datum_shape` (tag + top-level field kinds; bare datums state the
+     kind as tag), verified against the spending ScriptInfo's Just datum
+     extracted from the row arg; the unit `wire` (the original's datum
+     type: cite plus tag/field shapes) is verified against the cached
+     original, and a datum-carrying row matches the wire or carries a
+     reviewed PARTIAL-only `non_wire` deviation. Without the cache the
+     D2 rule refuses to run. A battery whose rows were
      not generated from the original's encoding fails; tally lines
      parse and add up from ORIGINAL verdicts; every row is
      default==o1==artifact; claim line matches the class; RESULT is
@@ -60,6 +68,7 @@ built karda exe and the approved pluc; slow. The make coverage gate
 (test-karda-corpus-records) runs --check and then --check --reverify.
 Exit 0 on pass; exit 1 with FAIL lines otherwise.
 """
+import hashlib
 import json
 import os
 import re
@@ -518,9 +527,36 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if spec_purpose not in PURPOSES:
         fail(u, "battery", "spec purpose %r not one of %s"
              % (spec_purpose, "/".join(PURPOSES)))
-    source_lines = (spec.get("oracle") or {}).get("source_lines") or {}
-    if base and base not in source_lines:
-        fail(u, "battery", "spec oracle lacks source_lines for %s" % base)
+    # Lane 90 r38 (review r37 B3c): the D2 rule runs against the
+    # sha-verified cache of fetched originals and refuses without it.
+    # Every cite (encoder and otherwise) names a file that exists in
+    # the cached original at the cited lines; encoder cites name lines
+    # containing an encoder/constructor definition. Line counts come
+    # from the cached files, never from self-declared source_lines.
+    cache = originals_cache_dir(root)
+    tree = original_tree(cache, srepo, scommit)
+    if tree is None:
+        fail(u, "originals-cache", "no sha-verified original for %s@%s; "
+             "run scripts/test/family/fetch_karda_originals.py %s"
+             % (srepo, scommit, u))
+        tree = None
+    wire = spec.get("wire")
+    if wire is not None:
+        wcite = wire.get("cite", "")
+        wfile = find_cited_file(tree, wcite.split(":")[0],
+                                oracle_path=spath) if tree else None
+        if wfile is None:
+            fail(u, "battery", "wire cite %r resolves to no cached file"
+                 % wcite)
+        else:
+            ok, frag = cited_lines_ok(wfile, wcite)
+            if not ok:
+                fail(u, "battery", "wire cite %s: %s" % (wcite, frag))
+        for wshape in wire.get("shapes", []):
+            if not isinstance(wshape.get("tag"), (int, str)) or \
+                    not isinstance(wshape.get("fields"), list):
+                fail(u, "battery", "wire shape %r is not {tag, fields}"
+                     % (wshape,))
     spec_rows = spec.get("rows", []) if isinstance(spec, dict) else []
     if len(spec_rows) != rt:
         fail(u, "battery", "spec has %d rows, ledger rows_tested=%d"
@@ -531,17 +567,32 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
             fail(u, "battery", "spec row %s lacks encoder cite <%s>:<lines>"
                  % (name, base))
-        for cite in wire_cites(enc, base):
-            if not cite_range_ok(cite, base, source_lines):
-                fail(u, "battery", "spec row %s encoder cite %s names no line"
-                     % (name, cite))
+        cites_ok = tree is not None
+        for cite in all_cites(enc) if cites_ok else []:
+            fp = find_cited_file(tree, cite.split(":")[0],
+                                 oracle_path=spath)
+            if fp is None:
+                fail(u, "battery", "spec row %s encoder cite %s names no "
+                     "cached file" % (name, cite))
+                continue
+            ok, frag = cited_lines_ok(fp, cite)
+            if not ok:
+                fail(u, "battery", "spec row %s encoder cite %s: %s"
+                     % (name, cite, frag))
         if not def_quote_ok(enc):
             fail(u, "battery", "spec row %s encoder lacks a def: quote"
                  % name)
-        for cite in wire_cites(brow.get("why", "") or "", base):
-            if not cite_range_ok(cite, base, source_lines):
-                fail(u, "battery", "spec row %s why cite %s names no line"
-                     % (name, cite))
+        for cite in all_cites(brow.get("why", "") or "") if cites_ok else []:
+            fp = find_cited_file(tree, cite.split(":")[0],
+                                 oracle_path=spath)
+            if fp is None:
+                fail(u, "battery", "spec row %s why cite %s names no "
+                     "cached file" % (name, cite))
+                continue
+            ok, frag = cite_lines_exist(fp, cite)
+            if not ok:
+                fail(u, "battery", "spec row %s why cite %s: %s"
+                     % (name, cite, frag))
         if brow.get("expect") not in ("accept", "reject"):
             fail(u, "battery", "spec row %s expect %r not accept/reject"
                  % (name, brow.get("expect")))
@@ -556,33 +607,59 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             fail(u, "battery", "FAITHFUL spec row %s is a DIFF row "
                  "expect=%s artifact=%s" % (name, brow.get("expect"),
                                             brow.get("artifact")))
+        # Lane 90 r38 (review r37 B3c): a spending row whose context
+        # carries a datum MUST state its datum_shape (bare datums state
+        # the kind as tag with empty fields); the shape must equal the
+        # context datum. Rows with no datum carry no shape. Where the
+        # spec declares the unit wire (wire.shapes from the original's
+        # type definition), a datum-carrying row matches the wire or
+        # carries a reviewed non_wire deviation (PARTIAL only).
         shape = brow.get("datum_shape")
-        if shape is not None:
-            if spec_purpose != "spending":
-                fail(u, "battery", "spec row %s datum_shape on %s purpose"
-                     % (name, spec_purpose))
-                continue
-            try:
-                datum = spending_datum(brow.get("arg", "") or "")
-            except ValueError as e:
-                fail(u, "battery", "spec row %s arg is not a context: %s"
-                     % (name, e))
-                continue
-            if datum is None:
+        try:
+            datum = spending_datum(brow.get("arg", "") or "")
+        except ValueError as e:
+            fail(u, "battery", "spec row %s arg is not a context: %s"
+                 % (name, e))
+            continue
+        if datum is None:
+            if shape is not None:
                 fail(u, "battery", "spec row %s claims datum_shape but the "
                      "context carries no datum" % name)
-                continue
+            continue
+        if spec_purpose != "spending":
+            fail(u, "battery", "spec row %s datum on %s purpose"
+                 % (name, spec_purpose))
+            continue
+        if shape is None:
+            fail(u, "battery", "spec row %s carries a datum but states no "
+                 "datum_shape" % name)
+            continue
+        if datum[0] == "Constr":
             want_tag = shape.get("tag")
             want_fields = shape.get("fields", [])
-            got_fields = [data_kind(f) for f in datum[2]] \
-                if datum[0] == "Constr" else []
-            if datum[0] != "Constr" or datum[1] != want_tag \
-                    or got_fields != want_fields:
+            got_fields = [data_kind(f) for f in datum[2]]
+            if datum[1] != want_tag or got_fields != want_fields:
                 fail(u, "battery", "spec row %s datum is Constr %s [%s], "
                      "not the claimed Constr %s [%s]"
-                     % (name, datum[1] if datum[0] == "Constr" else datum[0],
-                        " ".join(got_fields), want_tag,
+                     % (name, datum[1], " ".join(got_fields), want_tag,
                         " ".join(want_fields)))
+        elif shape.get("tag") != data_kind(datum) or \
+                shape.get("fields", []) != []:
+            fail(u, "battery", "spec row %s datum is bare %s, not the "
+                 "claimed %r" % (name, data_kind(datum), shape))
+        if wire is not None:
+            wshapes = wire.get("shapes", [])
+            norm = {"tag": shape.get("tag"), "fields": shape.get("fields", [])}
+            if norm not in wshapes:
+                flag = brow.get("non_wire")
+                if not isinstance(flag, str) or not flag:
+                    fail(u, "battery", "spec row %s datum shape %r is not "
+                         "the unit wire and carries no non_wire disclosure"
+                         % (name, norm))
+                elif row.get("class") == "FAITHFUL" and \
+                        brow.get("expect") != brow.get("artifact"):
+                    fail(u, "battery", "FAITHFUL spec row %s is a DIFF row "
+                         "on a non_wire datum" % name)
     m = re.search(r"^claim: (\S+)", logtxt, re.M)
     if not m or m.group(1) != row.get("class"):
         fail(u, "battery", "log claim %r != ledger class %r"
@@ -596,6 +673,7 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             fail(u, "battery", "log lacks compile %s exit=0" % lvl)
     rows = re.findall(r"^row (\S+)  expect=(accept|reject) artifact=(accept|reject)\n"
                       r"^  why: (.*)\n"
+                      r"^  arg-sha: ([0-9a-f]{64})\n"
                       r"^  (default|o1)=(accept|reject|ERROR[^\n]*) (o1|default)=(accept|reject|ERROR[^\n]*) (OK|MISMATCH)",
                       logtxt, re.M)
     if len(rows) != rt:
@@ -611,10 +689,21 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             fail(u, "battery", "spec has duplicate row %r" % brow.get("name"))
         spec_by_name[brow.get("name")] = brow
     log_by_name = {}
-    for lname, lexpect, lartifact, _why, _l1, _g1, _l2, _g2, _v in rows:
+    for lname, lexpect, lartifact, _why, _sha, _l1, _g1, _l2, _g2, _v in rows:
         if lname in log_by_name:
             fail(u, "battery", "log has duplicate row %r" % lname)
         log_by_name[lname] = (lexpect, lartifact)
+    # Lane 90 r38 (review r37 B3b): the log carries each row's arg sha;
+    # it must equal the spec arg sha (a JSON-only arg swap fails here).
+    for brow in spec_rows:
+        lrow = [r for r in rows if r[0] == brow.get("name")]
+        if not lrow:
+            continue
+        want_sha = hashlib.sha256(
+            (brow.get("arg", "") or "").encode()).hexdigest()
+        if lrow[0][4] != want_sha:
+            fail(u, "battery", "spec row %s arg-sha %s != log arg-sha %s"
+                 % (brow.get("name"), want_sha, lrow[0][4]))
     for sname, brow in sorted(spec_by_name.items()):
         if sname not in log_by_name:
             fail(u, "battery", "spec row %s has no log row" % sname)
@@ -627,7 +716,7 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         if lname not in spec_by_name:
             fail(u, "battery", "log row %s has no spec row" % lname)
     n_acc = n_rej = 0
-    for name, expect, artifact, why, l1, g1, l2, g2, verdict in rows:
+    for name, expect, artifact, why, sha, l1, g1, l2, g2, verdict in rows:
         if verdict != "OK" or g1 != artifact or g2 != artifact:
             fail(u, "battery", "row %s not default==o1==artifact %s"
                  % (name, artifact))
@@ -642,15 +731,23 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if len(encodes) != len(rows):
         fail(u, "battery", "log has %d encode lines for %d rows"
              % (len(encodes), len(rows)))
-    for (name, expect, artifact, why, l1, g1, l2, g2, verdict), enc in \
+    for (name, expect, artifact, why, sha, l1, g1, l2, g2, verdict), enc in \
             zip(rows, encodes + [""] * max(0, len(rows) - len(encodes))):
         if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
             fail(u, "battery", "row %s encode line lacks <%s>:<lines> cite"
                  % (name, base))
-        for cite in wire_cites(enc, base):
-            if not cite_range_ok(cite, base, source_lines):
-                fail(u, "battery", "row %s encode cite %s names no line"
-                     % (name, cite))
+        if tree is not None:
+            for cite in all_cites(enc):
+                fp = find_cited_file(tree, cite.split(":")[0],
+                                     oracle_path=spath)
+                if fp is None:
+                    fail(u, "battery", "row %s encode cite %s names no "
+                         "cached file" % (name, cite))
+                    continue
+                ok, frag = cited_lines_ok(fp, cite)
+                if not ok:
+                    fail(u, "battery", "row %s encode cite %s: %s"
+                         % (name, cite, frag))
         if not def_quote_ok(enc):
             fail(u, "battery", "row %s encode line lacks a def: quote"
                  % name)
@@ -877,6 +974,120 @@ def splice(path, begin, end, block):
         post = txt[txt.index(end) + len(end):]
         return pre + block + post
     return txt + ("" if txt.endswith("\n") or not txt else "\n") + "\n" + block
+
+
+# Lane 90 r38 (review r37 B3c): the sha-verified cache of fetched
+# originals. Layout .karda-originals/<repo-slug>/<commit>/<path...>
+# (populated by fetch_karda_originals.py, gitignored). The D2 rule
+# verifies every encoder cite against the cached original and refuses
+# to run without it.
+CACHE_ENV = "KARDA_ORIGINALS_CACHE"
+CACHE_DIRNAME = ".karda-originals"
+
+DEFINITION_WORDS = ("def", "data", "type", "struct", "class", "constr",
+                    "validator", "datum", "redeemer", "encode", "decode",
+                    "record", "deriving", "derive", "makeisdata", "::",
+                    "contract", "spend", "state", "param", "function")
+
+
+def originals_cache_dir(root):
+    return os.environ.get(CACHE_ENV, os.path.join(root, CACHE_DIRNAME))
+
+
+def original_tree(cache, repo, commit):
+    """The cached tree dir for repo@commit, or None (missing PIN)."""
+    if not repo or not commit:
+        return None
+    dest = os.path.join(cache, repo.replace("/", "__"), commit)
+    pin = os.path.join(dest, "PIN")
+    if not os.path.isdir(dest) or not os.path.exists(pin):
+        return None
+    try:
+        if ("commit: %s\n" % commit) not in open(pin).read():
+            return None
+    except OSError:
+        return None
+    return dest
+
+
+def find_cited_file(treedir, base, oracle_path=None):
+    """Basename lookup in the cached tree. A qualified cite
+    (<dir>/<base>:<lines>) resolves under the tree directly. Otherwise
+    exactly one basename match wins; when several files share the
+    basename, the one in the oracle file's directory wins (the cited
+    definition lives next to the pinned source path); anything still
+    ambiguous resolves to None."""
+    if "/" in base:
+        cand = os.path.join(treedir, base)
+        return cand if os.path.isfile(cand) else None
+    hits = []
+    for dirpath, dirnames, files in os.walk(treedir):
+        if base in files:
+            hits.append(os.path.join(dirpath, base))
+    if len(hits) == 1:
+        return hits[0]
+    if oracle_path:
+        want = os.path.join(treedir, os.path.dirname(oracle_path), base)
+        if want in hits:
+            return want
+    return None
+
+
+CITE_RE = re.compile(r"([A-Za-z0-9_][\w.\-/]*\.\w+):(\d+)(?:-(\d+))?")
+
+
+def all_cites(txt):
+    """Every <file>:<lines> cite in a record string (encoder fields and
+    why alike). Basenames carry an extension so bare ratios, versions
+    and clock times do not match."""
+    return ["%s:%s%s" % (m.group(1), m.group(2),
+                         ("-" + m.group(3)) if m.group(3) else "")
+            for m in CITE_RE.finditer(txt or "")]
+
+
+def read_cite_lines(path, cite):
+    """The cite names lines that exist in the CACHED file. Returns
+    (ok, lines-or-error). Line counts come from the cache, never from
+    self-declared source_lines."""
+    m = re.match(r"^(.*?):(\d+)(?:-(\d+))?$", cite)
+    if not m:
+        return (False, "malformed cite %r" % cite)
+    try:
+        with open(path, errors="replace") as f:
+            content = f.read().splitlines()
+    except OSError as e:
+        return (False, "cannot read %s: %s" % (path, e))
+    lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
+    if not (1 <= lo <= hi <= len(content)):
+        return (False, "cite %s names no line (file has %d)"
+                % (cite, len(content)))
+    return (True, "\n".join(content[lo - 1:hi]))
+
+
+cite_lines_exist = read_cite_lines
+
+
+def cited_lines_ok(path, cite):
+    """The cite names lines that exist in the CACHED file and contain a
+    definition/encoder token — either in the cited lines themselves or
+    in the ten lines above them (the cited usage sits directly under
+    the definition it exercises). Returns (ok, lines-or-error)."""
+    ok, frag = read_cite_lines(path, cite)
+    if not ok:
+        return (False, frag)
+    m = re.match(r"^(.*?):(\d+)(?:-(\d+))?$", cite)
+    lo = int(m.group(2))
+    try:
+        with open(path, errors="replace") as f:
+            content = f.read().splitlines()
+    except OSError as e:
+        return (False, "cannot read %s: %s" % (path, e))
+    window = "\n".join(content[max(0, lo - 11):lo])
+    if not any(w in frag.lower() for w in DEFINITION_WORDS) and \
+            not any(w in window.lower() for w in DEFINITION_WORDS):
+        return (False, "cite %s lines contain no encoder/constructor "
+                "definition" % cite)
+    return (True, frag)
 
 
 BUILTIN_FAIL = re.compile(r"Type mismatch: \w+\(.*\) failed")

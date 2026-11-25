@@ -3,76 +3,93 @@ unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
 oracle: {"blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6", "source_lines": {"MultiSig.hs": 100}}
 claim: PARTIAL
 compile default exit=0
-  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_236_15906
+  diag: 54 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: CPS optimizations: 26 substitutions
+  diag: 160 backend warnings [BE-UPLC-STRUCT-W]
 row 2of3-k2  expect=accept artifact=accept
   why: present=2 >= 2; MultiSig.hs:64-65
+  arg-sha: ebb757d17939b28eae4465563962fce6ea53cb817d72245477eeab2333398492
   default=accept o1=accept OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row 3of3-k2-plus-stranger  expect=accept artifact=accept
   why: present=3 >= 2; MultiSig.hs:64-65
+  arg-sha: 0912bb3aa0c259b5210d74655e2d95c141f79b3eb42ed5ccc0842d5b7d251949
   default=accept o1=accept OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row 1of3-k2  expect=reject artifact=reject
   why: present=1 < 2; MultiSig.hs:65
+  arg-sha: 7067e5b649e5f57d11e9ca83265aee11ab30cc0e29200cc820c6fe68a8ef2c39
   default=reject o1=reject OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row strangers-only-k1  expect=reject artifact=reject
   why: present=0 < 1; MultiSig.hs:65
+  arg-sha: 15808f5f833d04737c770d199048bc00b3e7a4806d69335214ff96d94797541b
   default=reject o1=reject OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row k0-no-signers  expect=accept artifact=accept
   why: present=0 >= 0; MultiSig.hs:65
+  arg-sha: f2cab5b19fcff3d5ae88f65a5ae67ef175b642def599492d228a30f263e5f6cc
   default=accept o1=accept OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row k-negative  expect=accept artifact=accept
   why: 0 >= -1; MultiSig.hs:65
+  arg-sha: d1520ec3e9bbfc85a8fa622e9ef8254377da1d99fa20dc4869e8839917ec0c8f
   default=accept o1=accept OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row k-exceeds-m  expect=reject artifact=reject
   why: present=2 < 3 (docstring invariant not enforced); MultiSig.hs:51-52,65
+  arg-sha: f8405667798b4ce50f0ffe6f59de9a88bd3ea04ee559cafdefeb109fb4992cf3
   default=reject o1=reject OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row dup-configured-signer-k2  expect=accept artifact=accept
   why: filter counts each list element: [S1,S1] with S1 signing -> 2 >= 2; MultiSig.hs:64
+  arg-sha: 3350ae52f287446a0cc5fa68795cb2b2e66579f07c6cb5e5d0f780692bd8dcc3
   default=accept o1=accept OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row dup-tx-signatory-k2  expect=reject artifact=reject
   why: configured [S1,S2], signatories [S1,S1]: filter over configured list -> 1 < 2; MultiSig.hs:64
+  arg-sha: a0df18cbc6d5412241315ad37ab9e412c2f3db0598bab6496e9ec743a164e8a1
   default=reject o1=reject OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row empty-config-k0  expect=accept artifact=accept
   why: 0 >= 0; MultiSig.hs:65
+  arg-sha: 5266c44c10b0249f4ddb900aa6009b62d2dce3eb08f0b9c3fb3907f3aac8c7b1
   default=accept o1=accept OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row redeemer-unit-extra-field  expect=accept artifact=reject
   why: () decode checks constructor index 0 only (TH-derived unsafeFromBuiltinData) (boundary MultiSig.hs:74-76) Artifact rejects on the exact Constr 0 [] gate (disclosed PARTIAL deviation, fail-closed).
+  arg-sha: f6a044df672613a8a63b85d323f30a291d8eba0ae05942d7f4735be03b62b325
   default=reject o1=reject OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; extra-field acceptance depends on plutus-tx () decoder, not re-derived here; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row redeemer-I0-2of3  expect=reject artifact=reject
   why: unsafeFromBuiltinData @() on I 0 fails (mkUntypedValidator, MultiSig.hs:74-76); repo battery uses this redeemer
+  arg-sha: 774af108fb278c7575c35c1354e4a56d8efd92ea8f6d059d42a16dd12324544a
   default=reject o1=reject OK
-  note: note-Type_mismatch:_unConstrData()_failed
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row redeemer-constr1-2of3  expect=reject artifact=reject
   why: unsafeFromBuiltinData @() requires index 0 (MultiSig.hs:68,74-76)
+  arg-sha: 4e02d59d6557aad6b7b07c79b883e09cbeb603fe108bbc88d22cd56f64f5a640
   default=reject o1=reject OK
   encode: datum/redeemer () decoded by mkUntypedValidator unsafeFromBuiltinData, MultiSig.hs:74-76 (unit index 0, MultiSig.hs:68); validate ignores both, MultiSig.hs:62; instance params carried in artifact MultiSigDatum Constr 0 [List, I]; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row extra-red-unit-bytes-list  expect=accept artifact=reject
   why: source index-only () decode accepts extra-field redeemer; artifact exact gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: ba1261b9e32d49aa6f49b5c6250877de2806d45838124d17dc1ce125ed0726ae
   default=reject o1=reject OK
   encode: redeemer Constr 0 [B, List] (MultiSig.hs:74-76); this row uses an extra-field redeemer; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row extra-datum-extra-field  expect=accept artifact=reject
   why: source accepts extra-field datum; artifact shape gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 9e334f1f4eee1952077deedecab634fc1cfd5ae895644dc373109653d8475ea2
   default=reject o1=reject OK
   encode: datum Constr 0 [List, I, I] (MultiSig.hs); this row uses an over-arity datum; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row extra-reloc-strangers-config  expect=reject artifact=accept
   why: foreign configured keys: source rejects (instance-matched comparison); artifact accepts via relocation — disclosed KRD-19(3) relocation wrong-accept
+  arg-sha: 2bf0292868867922905c9da6df34e0abaa2caeb33d2e6b937e3b89dd08ce89f2
   default=accept o1=accept OK
   encode: relocated stranger config; this row uses a foreign instance; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 row extra-reloc-threshold-zero  expect=reject artifact=accept
   why: threshold-zero config: source rejects (instance-matched); artifact accepts via relocation — disclosed KRD-19(3) relocation wrong-accept
+  arg-sha: f2cab5b19fcff3d5ae88f65a5ae67ef175b642def599492d228a30f263e5f6cc
   default=accept o1=accept OK
   encode: relocated zero-threshold config; this row uses a foreign instance; def: MultiSig datum [keys, threshold]; () redeemer index-only (MultiSig.hs:74-76); KRD-19(3) instance relocation disclosed
 rows_tested=17 accepts_matched=9 rejects_matched=8

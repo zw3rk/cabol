@@ -115,7 +115,11 @@
    "encoder": "datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); datum ignored except receiver reads (simple-transfer.ak)",
    "expect": "accept",
    "name": "receiver-signs-datum-I42",
-   "why": "any datum is ignored; simple-transfer.ak:10-11 Artifact role-types the datum field (bytes); source leaves the datum raw and accepts -- disclosed PARTIAL deviation, fail-closed."
+   "why": "any datum is ignored; simple-transfer.ak:10-11 Artifact role-types the datum field (bytes); source leaves the datum raw and accepts -- disclosed PARTIAL deviation, fail-closed.",
+   "datum_shape": {
+    "tag": "I",
+    "fields": []
+   }
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)]), (B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #78, I 1)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
@@ -132,7 +136,14 @@
    "encoder": "extra-field datum (simple-transfer.ak:10); this row uses an over-arity datum; def: SimpleTransfer datum (receiver); datum ignored except receiver reads (simple-transfer.ak)",
    "expect": "accept",
    "name": "extra-datum-extra-field",
-   "why": "extra-field datum accepted by source (decoder reads receiver only); artifact exact-shape gate rejects \u2014 disclosed DIFF (fail-closed)"
+   "why": "extra-field datum accepted by source (decoder reads receiver only); artifact exact-shape gate rejects \u2014 disclosed DIFF (fail-closed)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "B",
+     "I"
+    ]
+   }
   }
  ],
  "unit": "CU-029-cardano-foundation-template-simple-trans"

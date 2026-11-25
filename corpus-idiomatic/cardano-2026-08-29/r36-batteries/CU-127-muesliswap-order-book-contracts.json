@@ -94,7 +94,15 @@
    "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; OrderDatum 2 fields, extra ignored (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
    "expect": "accept",
    "name": "nested-cancel-od-extra-field",
-   "why": "OrderDatum decode reads 1 field, extra ignored (OrderValidator.hs:72-76); CancelOrder leg (OrderValidator.hs:88)"
+   "why": "OrderDatum decode reads 1 field, extra ignored (OrderValidator.hs:72-76); CancelOrder leg (OrderValidator.hs:88)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "Constr",
+     "I"
+    ]
+   },
+   "non_wire": "original and artifact accept this non-wire datum shape (disclosed deviation)"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -172,7 +180,14 @@
    "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; OrderDatum tag 1 (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
    "expect": "reject",
    "name": "nested-od-tag1",
-   "why": "OrderDatum index 0 only (OrderValidator.hs:72-76)"
+   "why": "OrderDatum index 0 only (OrderValidator.hs:72-76)",
+   "datum_shape": {
+    "tag": 1,
+    "fields": [
+     "Constr"
+    ]
+   },
+   "non_wire": "non-wire datum probe: original and artifact reject"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 1 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]]))",
@@ -278,7 +293,17 @@
    "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
    "expect": "reject",
    "name": "flat-cancel-creator-signs",
-   "why": "flat datum: field 0 is Bytes, Order needs Constr (wrapValidator decode, OrderValidator.hs:76,160-165)"
+   "why": "flat datum: field 0 is Bytes, Order needs Constr (wrapValidator decode, OrderValidator.hs:76,160-165)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "B",
+     "B",
+     "B",
+     "I"
+    ]
+   },
+   "non_wire": "non-wire datum probe: original and artifact reject"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 2000000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7, B #abababababababababababababababababababababababababababab, B #4d5545534c49, I 100]]]]))",
@@ -286,8 +311,29 @@
    "encoder": "OrderDatum{odOrder} = Constr 0 [Constr 0 [creator,buyCurrency,buyToken,buyAmount]], OrderValidator.hs:48-76; flat datum (OrderValidator.hs:72-76); def: data OrderDatum = OrderDatum { odOrder :: !Order } (OrderValidator.hs:72-74); data Order = Order { oCreator :: !PubKeyHash, oBuyCurrency :: !CurrencySymbol, oBuyToken :: !TokenName, oBuyAmount :: !Integer } (OrderValidator.hs:48-53); def: data OrderAction = CancelOrder | FullMatch (OrderValidator.hs:67-70)",
    "expect": "reject",
    "name": "flat-cancel-other-signs",
-   "why": "flat datum rejected at decode (OrderValidator.hs:72-76) and no creator signature (OrderValidator.hs:88)"
+   "why": "flat datum rejected at decode (OrderValidator.hs:72-76) and no creator signature (OrderValidator.hs:88)",
+   "datum_shape": {
+    "tag": 0,
+    "fields": [
+     "B",
+     "B",
+     "B",
+     "I"
+    ]
+   },
+   "non_wire": "non-wire datum probe: original and artifact reject"
   }
  ],
- "unit": "CU-127-muesliswap-order-book-contracts"
+ "unit": "CU-127-muesliswap-order-book-contracts",
+ "wire": {
+  "cite": "OrderValidator.hs:72-76",
+  "shapes": [
+   {
+    "tag": 0,
+    "fields": [
+     "Constr"
+    ]
+   }
+  ]
+ }
 }

@@ -33,13 +33,13 @@ Tallies: 4 FAITHFUL / 15 PARTIAL / 136 RECORDED-GAP
 | CU-028-cardano-foundation-template-price-bet-sc | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-029-cardano-foundation-template-simple-trans | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 10 | 7 | 3 | yes |
 | CU-030-cardano-foundation-template-simple-trans | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-031-cardano-foundation-template-simple-walle | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 10 | 4 | 6 | yes |
+| CU-031-cardano-foundation-template-simple-walle | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 10 | 5 | 5 | yes |
 | CU-032-cardano-foundation-template-simple-walle | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 7 | 4 | 3 | yes |
 | CU-033-cardano-foundation-template-storage-aike | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-035-cardano-foundation-template-token-transf | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-037-cardano-foundation-template-upgradable-p | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-038-cardano-foundation-template-upgradable-p | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-039-cardano-foundation-template-vault-aiken | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 13 | 4 | 9 | yes |
+| CU-039-cardano-foundation-template-vault-aiken | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 13 | 5 | 8 | yes |
 | CU-040-cardano-foundation-template-vault-scalus | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-041-cardano-foundation-template-vesting-aike | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 19 | 11 | 8 | yes |
 | CU-042-cardano-foundation-template-vesting-scal | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -83,8 +83,8 @@ Tallies: 4 FAITHFUL / 15 PARTIAL / 136 RECORDED-GAP
 | CU-107-opshin-example-nft-marketplace-validator | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-108-opshin-example-nft-minting-policy | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-110-opshin-example-pool-validator | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-111-opshin-example-simple-script | OpShin/opshin@870817746fec | PARTIAL | 20 | 9 | 11 | yes |
-| CU-112-opshin-example-vesting | OpShin/opshin@870817746fec | PARTIAL | 17 | 9 | 8 | yes |
+| CU-111-opshin-example-simple-script | OpShin/opshin@870817746fec | PARTIAL | 20 | 14 | 6 | yes |
+| CU-112-opshin-example-vesting | OpShin/opshin@870817746fec | PARTIAL | 17 | 12 | 5 | yes |
 | CU-113-opshin-example-wrapped-token | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-114-steak-protocol | STEAKProtocol/STEAKProtocol@aee5976e2fd2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-115-teddyswap-uada | teddy-swap/uada-contracts@b961f5e9b251 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -148,7 +148,7 @@ Tallies: 4 FAITHFUL / 15 PARTIAL / 136 RECORDED-GAP
 | CU-208-helios-time-lock | wowica/helios-time-lock@877a24b54b6d | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-210-helios-escrow | PiotrNap/escrow-smart-contract@e037ac7ea854 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-211-pebble-linear-vesting | HarmonicLabs/pebble@9f1ee2edb7d8 | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-212-pebble-two-party-escrow | HarmonicLabs/pebble@9f1ee2edb7d8 | PARTIAL | 22 | 9 | 13 | yes |
+| CU-212-pebble-two-party-escrow | HarmonicLabs/pebble@9f1ee2edb7d8 | PARTIAL | 22 | 10 | 12 | yes |
 | CU-213-cardano-masterpiece | HarmonicLabs/the-cardano-masterpiece@9b10fa17dd0f | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-214-reward-governance-votes | HarmonicLabs/reward-gov-votes@84b7c677d4c7 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-225-hydrozoa | cardano-hydrozoa/hydrozoa@c75b9d7c0627 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -164,6 +164,8 @@ Tallies: 4 FAITHFUL / 15 PARTIAL / 136 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | FAITHFUL | 7 | 2 | 5 | yes |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2 | 4 | yes |
 <!-- KARDA-CORPUS-END -->
+
+
 
 
 
