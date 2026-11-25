@@ -727,12 +727,13 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;
 batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.
 
-- **Tallies (Karda): 3 FAITHFUL / 16 PARTIAL / 136 RECORDED-GAP.**
-- FAITHFUL (3): 129, 231, 235.
-- PARTIAL (16): 021, 022, 029, 031, 032, 039, 041, 048, 111, 112, 127, 144, 148, 212, 233, 236.
+- **Tallies (Karda): 4 FAITHFUL / 15 PARTIAL / 136 RECORDED-GAP.**
+- FAITHFUL (4): 129, 148, 231, 235.
+- PARTIAL (15): 021, 022, 029, 031, 032, 039, 041, 048, 111, 112, 127, 144, 212, 233, 236.
 - RECORDED-GAP (136): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE90-TALLY-END -->
+
 
 
 

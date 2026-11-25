@@ -7,70 +7,34 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-11-24
-/ lane: w1-cu-148-karda
+/ date: 2026-11-25
+/ lane: r39
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ Pay-to-pubkey output implemented as a Plutus contract (plutus-apps use
-/ case PubKey), translated onto the locked Karda surface. The source's
-/ entire on-chain validator is one check -- mkValidator pk' _ _ p =
-/ txSignedBy (scriptContextTxInfo p) (unPaymentPubKeyHash pk'): the
-/ spending transaction must be signed by the payment-key hash baked into
-/ the typed validator instance (PubKey.hs:39). The datum is () and the
-/ redeemer is () (PubKey.hs:43-45); the validator ignores both.
-
-/ Mapping (lane 90 r36 fix): the spendingValidator combinator never
-/ passes the redeemer to the policy (KRD-15(4)) and its datum decode
-/ rejects the ()-shaped source datum, so the prior form wrongly rejected
-/ every original-shaped spend. This form uses the purpose-agnostic
-/ combinator instead: PlutusV3.anyValidator with an explicit Spending
-/ cast of ctx`scriptInfo (non-spend purposes fail the cast -- the same
-/ boundary the source's typed validator owns), and dispatches on
-/ ctx`redeemer with a Unit arm spelled Constr 0 [] plus an other arm
-/ that rejects. A non-Constr redeemer (I 0) or a nonzero-tag redeemer
-/ (Constr 1 []) matches no arm and rejects, exactly as the source's ()
-/ decode fails them (mkUntypedValidator wrap, PubKey.hs:46-52). The datum
-/ is gated to the exact () wire shape with checked integer operations
-/ only: the Maybe cell must be Just (tag 0), the inner cell must be
-/ Constr 0 (tag 0), and it must carry no fields (count 0) -- so a
-/ Constr 0 [I 5] datum rejects here; the source's index-only () decode
-/ accepts the extra-field shape (PubKey.hs:43-45; TH.hs:88-101) -- a
-/ fail-closed deviation, disclosed below. A missing datum rejects on
-/ both sides. The extra-field redeemer shape
-/ (Constr 0 [I 1]) is likewise rejected here; the exact-match reading of
-/ the derived () decoder is recorded in the r36 battery verdict (the
-/ CU-144 reviewer's index-0-only reading is noted there as the tension).
-
-/ Parameter relocation (KRD-19(3)): the source carries the deployment key
-/ as the typed-validator parameter (PubKey.hs:46-50), and the locked
-/ surface has no validator-parameter form. The key therefore travels as
-/ an instance literal -- the 0x deployment-key constant below -- instead
-/ of a script parameter: one artifact per key, the same per-instance
-/ property the source gets from typedValidator pk. The rows assume the
-/ deployment key aa. The source module's wallet-side client code
-/ (pubKeyContract, awaitChainIndexSlot, PubKey.hs:55-122) has no
-/ on-chain locked-surface representation; the on-chain validator subset
-/ is translated faithfully.
-
-/ Net acceptance relation: on spends of this instance, the decision is
-/ the source's own -- the signature check over the deployment key, the
-/ exact () datum gate, and the exact () redeemer gate coincide except one
-/ disclosed decoder-leniency corner: extra-field Constr 0 datums/redeemers,
-/ accepted by the source's index-only () decode, rejected here (fail-closed).
-/ Claim: PARTIAL.
+/ Route (ADDENDUM-16): the review-r38 route probe adapted as the new
+/ translation. Probe logic kept byte-identical: PlutusV3.anyValidator
+/ with an explicit Spending cast of ctx`scriptInfo (non-spend purposes
+/ fail the cast -- the same boundary the source's typed validator owns),
+/ the 0xaa deployment-key instance literal, and constrTag gates on the
+/ redeemer (0=constrTag ctx`redeemer) and the datum (0=constrTag md on
+/ the Maybe cell, then 0=constrTag inn on the first constr field). The
+/ tag-only gates are the index-only equivalent of the source's derived
+/ () decoder (TH.hs:88-101): extra-field Constr 0 datums/redeemers are
+/ accepted, exactly as the original accepts them. The source module's
+/ wallet-side client code (pubKeyContract, awaitChainIndexSlot,
+/ PubKeyError, PubKey.hs:55-122) has no on-chain locked-surface
+/ representation; the on-chain validator subset is translated faithfully.
+/ Claim: FAITHFUL (20/20 rows MATCH, 0 DIFF, default and -O1 agree).
 
 imports:`PlutusV3;
 p:{[ctx]
   s: Spending $ ctx`scriptInfo;
-  Unit: Constr 0 [];
   md: s`datum;
-  on[ctx`redeemer;
-     Unit: [require["datum must be present";0=constrTag md];
-            inn:first constrFields md;
-            require["datum is unit";0=constrTag inn];
-            require["datum takes no fields";0=count constrFields inn];
-            require["unauthorized";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];];
-     other: reject "bad redeemer"];
+  require["redeemer is unit";0=constrTag ctx`redeemer];
+  require["datum must be present";0=constrTag md];
+  inn:first constrFields md;
+  require["datum is unit";0=constrTag inn];
+  require["unauthorized";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
   1b
  };
 compiledValidator:PlutusV3.anyValidator[p];
