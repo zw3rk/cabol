@@ -99,7 +99,8 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
     - [bytes[`len/`concat]] are total; [`at] faults out of bounds (like
       [indexByteString]); [`slice] clamps (like [sliceByteString]:
       [start] into [[0,len]], [to] into [[start,len]]);
-    - [bytes[`int]] is the big-endian decode; [sha256] is SHA-256;
+    - [bytes[`int]] is the big-endian decode; [sha256] is SHA-256,
+      [sha3_256] is SHA3-256 (FIPS-202, lane 90 r37: the htlc hash leg);
     - scalar [in] over a literal list is bytewise membership;
       list-left [in] is per-needle presence; [+/] counts trues (the
       fused count fold), [&/] tests all-present (the all-match fold);
@@ -179,6 +180,12 @@ let r1_byteint (s : string) : Z.t =
 
 let r1_sha256 (s : string) : string =
   Bytes.to_string (Cabol_common.Sha256.sha256_bytes (Bytes.of_string s))
+
+let r1_sha3_256 (s : string) : string =
+  (* Lane 90 r37 (review r36 B4, CU-022): the closed fold of the
+     sha3_256 byte view — digestif FIPS-202, the same digest pluc's
+     sha3_256 builtin reduces. *)
+  Bytes.to_string (Cabol_common.Sha256.sha3_256_bytes (Bytes.of_string s))
 
 let rec r1_eval (prog : program) (env : (string * r1_value) list)
     (ip : string list) (e : expr) : r1_value option =
@@ -331,6 +338,13 @@ let rec r1_eval (prog : program) (env : (string * r1_value) list)
           | [ a ] -> (
               match r1_eval prog env ip a with
               | Some (RBytes s) -> Some (RBytes (r1_sha256 s))
+              | _ -> None)
+          | _ -> None)
+      | "sha3_256" -> (
+          match args with
+          | [ a ] -> (
+              match r1_eval prog env ip a with
+              | Some (RBytes s) -> Some (RBytes (r1_sha3_256 s))
               | _ -> None)
           | _ -> None)
       | "int" -> (

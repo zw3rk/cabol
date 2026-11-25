@@ -77,7 +77,7 @@ let rec provenance_of_lexpr (env : cenv)
   | LSumVec _
   | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LDataKind _ | LByteLen _
   | LByteAt _
-  | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
+  | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ | LSha3_256 _ ->
       User
   | LBytesList (elems, _) ->
       (* Extension D: a literal is ledger-derived when any element is. *)
@@ -449,7 +449,7 @@ and known_byte_len ~env ~(prefix : checked_stmt list ref)
       | Some n, Some from, Some to_ ->
           Some (slice_result_len ~n ~from ~to_)
       | _ -> None)
-  | LSha256 x, _ -> (
+  | LSha256 x, _ | LSha3_256 x, _ -> (
       match known_byte_len ~env ~prefix seen (x, TBytes) with
       | Some _ -> Some 32
       | None -> None)
@@ -459,6 +459,7 @@ let byte_view_key : lexpr -> string = function
   | LByteConcat _ -> "concat"
   | LByteSlice _ -> "slice"
   | LSha256 _ -> "sha256"
+  | LSha3_256 _ -> "sha3_256"
   | _ -> "bytes"
 
 (** Lane 90 r30 (review r27 B1/B2): the txid abstract value
@@ -537,6 +538,7 @@ let rec norm_txid ~env ~(prefix : checked_stmt list ref)
   | LByteSlice (x, f, t) ->
       LByteSlice (self seen x, self seen f, self seen t)
   | LSha256 s -> LSha256 (self seen s)
+  | LSha3_256 s -> LSha3_256 (self seen s)
   | LSumVec s -> LSumVec (self seen s)
   | LAllVec s -> LAllVec (self seen s)
   | LNot s -> LNot (self seen s)
@@ -592,7 +594,7 @@ let rec txabs_of_norm (n : lexpr) : txabs =
       if txid_inside (self x) || txid_inside (self f)
          || txid_inside (self t) then A_Computed true
       else A_Computed false
-  | LSha256 s | LSumVec s | LAllVec s | LNot s | LConstrTag s | LCount s
+  | LSha256 s | LSha3_256 s | LSumVec s | LAllVec s | LNot s | LConstrTag s | LCount s
   | LDataKind s | LByteLen s | LByteInt s | LPaidTo s ->
       fold1 s
   | LBool _ | LInt _ | LMintAsset _ -> A_Computed false
@@ -633,7 +635,7 @@ let rec judge_txid_side ~env ~(prefix : checked_stmt list ref) ~span
     ((e, ty) : lexpr * ty) : lexpr =
   let refuse_computed (resolved : lexpr) =
     match resolved with
-    | LByteConcat _ | LByteSlice _ | LSha256 _ as view -> (
+    | LByteConcat _ | LByteSlice _ | LSha256 _ | LSha3_256 _ as view -> (
         match known_byte_len ~env ~prefix [] (view, TBytes) with
         | Some n ->
             refuse code_cmp_types span
@@ -966,7 +968,7 @@ let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
       expressions, bound names, and nominal fields (decode-at-the-use).
       Again the only check-passing gap is [`first[…]`]. *)
 let is_bytes_lowerable = function
-  | LBytes _ | LByteSlice _ | LByteConcat _ | LSha256 _ | LName _
+  | LBytes _ | LByteSlice _ | LByteConcat _ | LSha256 _ | LSha3_256 _ | LName _
   | LNominalField _ ->
       true
   | _ -> false
@@ -2998,19 +3000,33 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "`first` reads the head of a data list; this argument is %s"
                 (ty_name other)))
    | "sha256" -> (
-       (* Extension B: the only hash the karda surface supports. The
-          operand gate mirrors the byte views' byte domain (a declared
-          bytes-shaped datum field, a quoted-string byte operand, a key
-          hash, or another byte view's byte result; unchecked decodes
-          fail-closed at the use). The result is raw 32-byte-digest
-          bytes (TBytes, repr RBytes), compared bytewise like any byte
-          view result. *)
+       (* Extension B: SHA-256. The operand gate mirrors the byte
+          views' byte domain (a declared bytes-shaped datum field, a
+          quoted-string byte operand, a key hash, or another byte view's
+          byte result; unchecked decodes fail-closed at the use). The
+          result is raw 32-byte-digest bytes (TBytes, repr RBytes),
+          compared bytewise like any byte view result. *)
        match ty with
        | TBytes | TString | TPubKeyHash | TUnknown -> (LSha256 lx, TBytes)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
                 "`sha256` hashes a byte value — a declared bytes-shaped \
+                 datum field, a quoted-string byte operand, or another \
+                 byte view's byte result; this argument is %s"
+                (ty_name other)))
+   | "sha3_256" -> (
+       (* Lane 90 r37 (review r36 B4, CU-022): SHA3-256 (FIPS-202), the
+          htlc hash leg — Plutus V3 exposes sha3_256 on chain and the
+          backend lowers it, so the locked surface exposes it as a byte
+          view twin of sha256 with the same operand gate and the same
+          raw 32-byte-digest result. *)
+       match ty with
+       | TBytes | TString | TPubKeyHash | TUnknown -> (LSha3_256 lx, TBytes)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`sha3_256` hashes a byte value — a declared bytes-shaped \
                  datum field, a quoted-string byte operand, or another \
                  byte view's byte result; this argument is %s"
                 (ty_name other)))

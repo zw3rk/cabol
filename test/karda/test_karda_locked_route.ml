@@ -385,6 +385,24 @@ let sha256_mismatch_source =
 let test_form_sha256_digest _ =
   assert_check_positive_aux "form-sha256" sha256_source
 
+(* Lane 90 r37 (review r36 B4, CU-022): sha3_256[x] is the raw 32-byte
+   SHA3-256 (FIPS-202) digest of a byte-domain operand — the same
+   checker gate, folder, and lowering shape as sha256, with the
+   FIPS-202 digest (digestif, KAT-pinned in the digest provider tests;
+   the artifact's builtin is pluc's sha3_256). *)
+let sha3_256_source =
+  locked_source
+    ~body:
+      "  h:sha3_256[\"abc\"];\n  require[\"h\";h=sha3_256[\"abc\"]];\n  1b\n"
+    ()
+
+let sha3_256_mismatch_source =
+  locked_source
+    ~body:"  require[\"h\";sha3_256[\"abc\"]=sha3_256[\"abd\"]];\n  1b\n" ()
+
+let test_form_sha3_256_digest _ =
+  assert_check_positive_aux "form-sha3-256" sha3_256_source
+
 (* Extension C (lane 90 r2): redeemer Constr dispatch. [Name: Constr TAG
    [...]] declares a redeemer variant; [on[SCRUT; Name: [...]; ...; other:
    reject "m"]] tests each declared tag with exact arity, binds the
@@ -985,6 +1003,27 @@ let test_eval_sha256_digest _ =
   let reject_arts =
     artifacts_of ~label:(label ^ "-mismatch")
       (compile_auto ~path:(label ^ "-mismatch.karda") sha256_mismatch_source)
+  in
+  assert_reject ~label:(label ^ "-rejects") reject_arts accept_ctx
+
+let test_eval_sha3_256_digest _ =
+  (* Lane 90 r37: the FIPS-202 digest is deterministic (reflexive
+     equality accepts) and preimage-sensitive (a one-byte change
+     rejects fail-closed) — the same value-level shape as sha256. *)
+  let label = "eval-sha3-256" in
+  let accept_ctx =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let accept_arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") sha3_256_source)
+  in
+  assert_accept ~label:(label ^ "-accepts") accept_arts accept_ctx;
+  let reject_arts =
+    artifacts_of ~label:(label ^ "-mismatch")
+      (compile_auto ~path:(label ^ "-mismatch.karda") sha3_256_mismatch_source)
   in
   assert_reject ~label:(label ^ "-rejects") reject_arts accept_ctx
 
@@ -6940,6 +6979,7 @@ let () =
              "validity-strict-fence" >:: test_form_validity_strict_fence;
              "boolean-atoms" >:: test_form_boolean_atoms;
              "sha256-digest" >:: test_form_sha256_digest;
+             "sha3-256-digest" >:: test_form_sha3_256_digest;
              "dispatch-constr" >:: test_form_dispatch_constr;
              "list-literal" >:: test_form_list_literal;
              "field-projection" >:: test_form_field_projection;
@@ -7052,6 +7092,7 @@ let () =
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "multiplication-verdicts" >:: test_eval_multiplication_verdicts;
              "sha256-digest" >:: test_eval_sha256_digest;
+             "sha3-256-digest" >:: test_eval_sha3_256_digest;
              "dispatch-verdicts" >:: test_eval_dispatch_verdicts;
              "list-threshold" >:: test_eval_list_threshold;
              "threshold-count" >:: test_eval_threshold_count;

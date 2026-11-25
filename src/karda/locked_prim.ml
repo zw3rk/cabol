@@ -82,7 +82,7 @@ let view_prim_of_name = function
 (** Calls the checker resolves through the primitive table when no
     lambda or projection of that name is in scope. *)
 let expression_prims =
-  [ "cast"; "constrTag"; "constrFields"; "count"; "first"; "field"; "sha256"; "int" ]
+  [ "cast"; "constrTag"; "constrFields"; "count"; "first"; "field"; "sha256"; "sha3_256"; "int" ]
 
 (** Names no library lambda, type, view or combinator may reuse
     (the expression prims plus the [require] statement form). *)

@@ -433,7 +433,8 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
   | LField (a, _)
   | LByteLen a
   | LByteInt a
-  | LSha256 a ->
+  | LSha256 a
+  | LSha3_256 a ->
       expr_tx_fields a acc
   | LCast { csubject = a; _ } | LNominalField (a, _) | LDataKind a ->
       expr_tx_fields a acc
@@ -493,7 +494,8 @@ let rec expr_tx_fields_counted (e : lexpr) (acc : (int * int) list) :
   | LField (a, _)
   | LByteLen a
   | LByteInt a
-  | LSha256 a ->
+  | LSha256 a
+  | LSha3_256 a ->
       expr_tx_fields_counted a acc
   | LCast { csubject = a; _ } | LNominalField (a, _) | LDataKind a ->
       expr_tx_fields_counted a acc
@@ -2560,6 +2562,7 @@ let rec fused_policy_key (env : lenv) : lexpr -> string option =
   | LByteSlice (a, b, c) -> children "byteslice" "" [ a; b; c ]
   | LByteConcat (a, b) -> children "byteconcat" "" [ a; b ]
   | LSha256 a -> children "sha256" "" [ a ]
+  | LSha3_256 a -> children "sha3_256" "" [ a ]
   | LByteInt a -> children "byteint" "" [ a ]
 
 (** Primitive application whose result continues through [k]. *)
@@ -3288,6 +3291,12 @@ let rec emit_expr ~(path : string) ~(env : lenv)
          value rest — lane 90 r2 3A). *)
       emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
         ~k:(fun xb -> prim_k C.PSha256 [ C.TVar xb ] ~k)
+  | LSha3_256 operand ->
+      (* Lane 90 r37 (review r36 B4, CU-022): the UPLC sha3_256 builtin
+         over the raw operand bytes — the same shape as sha256, with
+         the FIPS-202 digest. *)
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb -> prim_k C.PSha3_256 [ C.TVar xb ] ~k)
   | LByteInt operand ->
       (* Big-endian unsigned decode: ByteStringToInteger(bigEndian, bytes)
          with the flag pinned TRUE — the corpus's decode legs
@@ -3477,7 +3486,7 @@ and emit_as_rawbytes ~(path : string) ~(env : lenv)
          contexts, which a byte view's builtin argument must not take *)
       let v = H.fresh_var "lk_bytes_raw" in
       C.TLet (v, C.TValue (C.VByteString bytes), k v)
-  | LByteSlice _ | LByteConcat _ | LSha256 _ ->
+  | LByteSlice _ | LByteConcat _ | LSha256 _ | LSha3_256 _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RBytes then k (env_var env name)
@@ -3497,7 +3506,7 @@ and emit_as_data ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LByteSlice _ | LByteConcat _ | LSha256 _ ->
+  | LByteSlice _ | LByteConcat _ | LSha256 _ | LSha3_256 _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           let v = H.fresh_var "lk_bytes_data" in
           H.bind_primop C.PBData [ C.TVar raw ] v (k v))

@@ -66,6 +66,11 @@ let r1_shapes =
       r1_of_policy
         "alwaysAccept:{[] bytes[`len(bytes[`slice(\"abcdefg\";-2;3)])]=5};",
       3);
+    ("sha3",
+      r1_of_policy "alwaysAccept:{[] sha3_256[\"a\"]=sha3_256[\"a\"]};", 3);
+    ("sha3-len",
+      r1_of_policy "alwaysAccept:{[] bytes[`len(sha3_256[\"abc\"])]=32};",
+      3);
     ("at", r1_of_policy "alwaysAccept:{[] bytes[`at(\"ab\";1)]=98};", 3);
     ("count", r1_of_policy "alwaysAccept:{[] count[[\"a\";\"b\"]]=2};", 3);
     ("first", r1_of_policy "alwaysAccept:{[] first[[\"a\";\"b\"]]=\"a\"};", 3);
@@ -108,6 +113,10 @@ let r1_reject_shapes =
       r1_of_policy "alwaysAccept:{[] bytes[`slice(\"abcdefg\";-2;3)]=\"abc\"};");
     ("slice-neglen-empty-ne",
       r1_of_policy "alwaysAccept:{[] bytes[`slice(\"abcdefg\";2;-1)]=\"x\"};");
+    ("sha3-ne",
+      r1_of_policy "alwaysAccept:{[] sha3_256[\"a\"]=sha3_256[\"b\"]};");
+    ("sha3-sha-mismatch",
+      r1_of_policy "alwaysAccept:{[] sha3_256[\"a\"]=sha256[\"a\"]};");
   ]
 
 let r2_triv =

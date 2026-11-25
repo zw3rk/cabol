@@ -488,9 +488,10 @@ type lexpr =
                                            SliceByteString(from, to−from) *)
   | LByteConcat of lexpr * lexpr        (* bytes × bytes → bytes:
                                            AppendByteString *)
-  | LSha256 of lexpr                   (* bytes → bytes: Sha2_256 (Extension B:
-                                           the only hash the karda surface
-                                           supports; raw 32-byte digest) *)
+  | LSha256 of lexpr                   (* bytes → bytes: Sha2_256 *)
+  | LSha3_256 of lexpr                 (* bytes → bytes: Sha3_256 (FIPS-202;
+                                           lane 90 r37: the htlc hash leg.
+                                           Both hash to raw 32-byte digests) *)
   | LByteInt of lexpr                   (* bytes → Int, big-endian unsigned:
                                            ByteStringToInteger(true, x) *)
 
@@ -566,7 +567,7 @@ let preferred_repr (e : lexpr) : repr =
       RInt
   | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
-  | LByteSlice _ | LByteConcat _ | LSha256 _ -> RBytes
+  | LByteSlice _ | LByteConcat _ | LSha256 _ | LSha3_256 _ -> RBytes
   | LTxSignatories | LConstrFields _ | LBytesList _ | LInputsTxid
   | LInputsIndex | LMintPolicy | LMintQuantity | LWhere _ ->
       RList
@@ -797,7 +798,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LByteSlice (a, b, c) ->
       expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
   | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
-  | LSha256 a -> expr_mentions_mint a
+  | LSha256 a | LSha3_256 a -> expr_mentions_mint a
   | LBytesList (elems, _) -> List.exists expr_mentions_mint elems
 
 let rec stmt_mentions_mint = function
@@ -838,7 +839,7 @@ let rec free_expr acc = function
   | LByteSlice (a, b, c) ->
       free_expr (free_expr (free_expr acc a) b) c
   | LByteConcat (a, b) -> free_expr (free_expr acc a) b
-  | LSha256 a -> free_expr acc a
+  | LSha256 a | LSha3_256 a -> free_expr acc a
   | LBytesList (elems, _) -> List.fold_left free_expr acc elems
 
 (** Live bind names over a statement tail and final expression: a single
