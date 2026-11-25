@@ -7,3 +7,4 @@
 {"tag": "ABA-03", "probe": "ABA-03-bare-datum.abas", "control": "ABA-03-bare-datum-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering"}
 {"tag": "ABA-08", "probe": "ABA-08-ctx-inputs.abas", "control": "ABA-08-ctx-inputs-control.abas", "refusal": "[ABAS-E2218]", "detail": "unknown ScriptContext field \"TxInputs\""}
 {"tag": "ABA-20", "probe": "ABA-20-bls-pairing.abas", "control": "ABA-20-bls-pairing-control.abas", "refusal": "[ABAS-E2226]", "detail": "unknown function \"BLS12_381_PAIRING_EQ\""}
+{"tag": "ABA-03", "probe": "ABA-03-constr-tag.abas", "control": "ABA-03-constr-tag-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering"}

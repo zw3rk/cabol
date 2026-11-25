@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: Shell: PAS-17(1) clauseless per same-repo s
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-166-plinth-plutarch-comparison-certifying-vo.abas` with [ABAS-E2279] at line 117 (the `DIM CertInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-166-plinth-plutarch-comparison-certifying-vo.abas` with [ABAS-E2279] at line 118 (the `DIM CertInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the certifying envelope plus index dispatch per the line-1 header guard, which the DIM line itself names.
 - CERTIFYING purpose inexpressible on locked surface (ABA-20): owed policy recorded as unshipped REJECT records on a SPENDING shell (record only; nothing ships)
 - Certificate selector unobservable (script-info projection unexposed, ABA-08): the 0-3 index dispatch is recorded, not rendered
@@ -39,7 +39,7 @@ Lane uncertainties for the reviewer: Shell: PAS-17(1) clauseless per same-repo s
 - Deregistration leg content expressible in isolation (Ctx.ValidityStart > expiration) but not rendered: uniform application would reject source-accepted registrations and accept source-rejected non-abstain delegations (policy change, ABA-22)
 - Source's +infinite lower bound passes (:40) where the locked projection rejects infinite bounds (LD-A3) — recorded deviation, never exercised by the repo's own driver
 - Delegation legs' raw Constr field inspection unspellable (ABA-07; in-file CONSTR type declarations pre-lock, ABA-20)
-- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 117; no artifact is produced. The earlier "parse route NOT RUN" expectation is superseded.
+- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 118; no artifact is produced. The earlier "parse route NOT RUN" expectation is superseded.
 - Record provenance: this adabasic section is controller-assembled (the lane wrote the one artifact file only); the limitations record lives in the header comments per W5 sibling convention.
 
 Lane uncertainties for the reviewer: 1) Parse route not run — the ask forbids parsers/compilers ('the controller verifies'); the artifact uses only fixture/authority forms (CONTRACT/TARGET/VALIDATOR/SPENDING CONTEXT/REJECT/END, apostrophe comments) so it should route like sibling W5 reject-all cells, but that is unverified here. 2) No VERIFICATION.md/LIMITATIONS.md written: lane law forbids writing outside the one artifact file, so the limitations record lives in the header comments (same as W5 siblings CU-060/CU-162, whose dirs carry only the 5 language files); the controller may generate the ancillary docs at acceptance. 3) The Delegatee/DRep constr-index reading (DelegVote=1, DRepAlwaysAbstain=1) is grounded in the repo's own driver outcomes (Test/Certifying.hs:75-81, 99-143), not a ledger-tag specification.

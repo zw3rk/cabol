@@ -43,16 +43,20 @@
 '
 ' The source policy never inspects the redeemer, so the empty
 ' redeemer needs no SELECT CASE (the CU-148 unit-redeemer precedent).
-' The artifact therefore constrains no redeemer shape, where the
-' source's typed signature admits only the unit CONSTR_ID-0
-' CancelRedeemer (recorded gap, ABA-20).
+' The artifact therefore constrains no redeemer shape, matching the
+' source: the policy never inspects the redeemer (real_sc.py:13-14
+' checks only the signer), so the source accepts any redeemer shape.
+' The decided unread-data allowance is disclosed here and in battery
+' rows 4-5 (`I 0` source-ACCEPT annotation-only, `Constr 1` source
+' ACCEPT intent with no dynamic check).
 '
 ' Net acceptance relation: neither weaker nor stronger -- both accept
 ' a spend exactly when the datum's pubkey hash is among the
-' transaction's signatories, except for the constructor-tag fidelity
-' classes this surface cannot spell: the redeemer tag (noted above)
-' and the datum tag/arity (DECIDED ADDENDUM 2 -- a Constr-1 datum or
+' transaction's signatories, except for the datum tag/arity class
+' this surface cannot spell (DECIDED ADDENDUM 2 -- a Constr-1 datum or
 ' two-field Constr-0 datum the source intent accepts rejects here).
+' Redeemer shape is not an exception: both sides accept any shape
+' (noted above).
 ' Non-spend (minting) purposes reject at the SPENDING CONTEXT
 ' boundary.
 

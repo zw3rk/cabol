@@ -23,21 +23,22 @@ TARGET PlutusV3
 ' redeemer. Its VestingParams encoder (vesting.py:5-8, derived per
 ' opshin/type_inference.py:1877-1884 and pycardano plutus.py:541-555)
 ' emits Constr tag 1441327542, and the source reads datum fields
-' tag-blind (vesting.py:31-37), so the original accepts tag 0 and tag
+' tag-blind (vesting.py:31-37), so the original accepts tags 0, 1 and
 ' 1441327542 alike — every encoder-shaped original accept carries tag
 ' 1441327542.
 '
 ' The r30-r31 PARTIAL twin below decoded only tag-0 Constr records
-' through the USES module: it rejected all 10 encoder-shaped original
+' through the USES module: it rejected all 8 encoder-shaped original
 ' accepts (inline and by-hash datum, Constr 0/1/2 and integer redeemers,
-' open lower bounds), so the PARTIAL record is withdrawn. The locked
-' DIM decodes only tag-0 Constr records through USES modules; a
-' non-zero source-declared datum tag has no checked lowering — the
+' open lower bounds) plus the tag-1 row, so the PARTIAL record is
+' withdrawn. The locked DIM decodes only tag-0 Constr records through
+' USES modules; a source-declared datum type has no checked lowering
+' (probe ABA-03-constr-tag.abas pins the refused shape) — the
 ' declaration below is refused with [ABAS-E2279] at the DIM line. Do
 ' not "fix" this by deleting the DIM or by retreating to the tag-0
 ' twin: a datum-blind validator would accept spends over datums the
-' source rejects, and the tag-0 twin rejects every original-shaped
-' accept (lane 99 r32 B5).
+' source rejects, and the tag-0 twin rejects the 9 non-tag-0 original
+' accepts (8 encoder-shaped + 1 tag-1; lane 99 r33 B3 recount).
 '
 ' Net acceptance relation: RECORDED GAP — this unit ships no artifact
 ' and claims no acceptance. Every original-shaped accept is unreached,
