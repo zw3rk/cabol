@@ -82,9 +82,10 @@
    while the full Address including staking credential has no surface
    type, PAS-15(10)); the joiner signature
    isSignedBy(joiningPlayer) (127-130) reads the CONTINUING output's
-   datum, not the spent one - SignedBy(Datum.player2) would name the
-   pre-join empty sentinel and even fail open on already-joined bets,
-   so it is not a guard (CU-007 adjudication); the unchanged-field
+   datum, not the spent one - SignedBy(Datum.player2) is not spelled
+   as a guard: it names the pre-join empty sentinel, leaving
+   already-joined bets unguarded (CU-007 adjudication); the
+   unchanged-field
    checks newOracle === oracle / newPlayer1 === player1 /
    newExpiration === expiration (131-138, 151-154); the
    conflict-of-interest inequalities joiningPlayer !== player1 /

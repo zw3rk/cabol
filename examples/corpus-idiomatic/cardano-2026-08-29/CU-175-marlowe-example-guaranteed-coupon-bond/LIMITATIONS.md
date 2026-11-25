@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: Parse NOT run - the work order forbids lane
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Five upper-bound time fences (1929587625000/1961123625000/1992659625000/2024195625000/2055731625000) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling either would invert; all arms fail-open in time; deadlines uncarried as dead fields.
+- Five upper-bound time fences (1929587625000/1961123625000/1992659625000/2024195625000/2055731625000) uncarried as dead fields (CU-171/CU-172 convention): the upper-bound view spells via EndsBefore over the Integer deadline (CU-136 precedent), so the fence values are quotable but unenforced here; all arms fail-open in time.
 - GuarantorDeposit arm fail-open on exact-amount and into-account legs: no value-received-by-script accessor (PAS-12); source matches exact deposits (Semantics.hs:683-694). [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - No state threading (PAS-15(3)/PAS-12): arms fireable in any order; nested-when preconditions and balance-capped partial pays (Semantics.hs:599-616, ReducePartialPay) unenforceable.
 - Payouts demanded to party keys in the input-applying tx at-least; source settles exact balance-capped role payouts at the payout validator with later Withdraws (Transaction.hs:145-156) — disclosed payout-realization deviation and widening.

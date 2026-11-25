@@ -89,7 +89,7 @@
    policy reads it; the guarantee sum 62000000 (yaml:41-47; the
    driver's Prepare states the fold, that_deposits: 62000000,
    yaml:203) is quoted here but NOT declared - the deposit arm's
-   amount leg fails open (below), so a const would be dead (uncarried
+   amount leg stays unguarded (below), so a const is dead (uncarried
    rather than declared as dead consts, the CU-171/CU-172 wave
    convention), and the MulValue(Interest, 3) multiplication folds
    into that quoted literal.

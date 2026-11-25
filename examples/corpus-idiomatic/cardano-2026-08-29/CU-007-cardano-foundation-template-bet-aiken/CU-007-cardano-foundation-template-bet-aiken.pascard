@@ -62,8 +62,8 @@
    access, PAS-12/PAS-15(8)); the joining player's signature
    key_signed(extra_signatories, new_datum.player2) (bet.ak:108) reads
    the CONTINUING output's datum, not the spent one -
-   SignedBy(Datum.player2) would name the pre-join empty sentinel and
-   even fail open on already-joined bets, so it is not a guard; the
+   SignedBy(Datum.player2) is not spelled as a guard: it names the
+   pre-join empty sentinel, leaving already-joined bets unguarded; the
    unchanged-field checks and the conflict-of-interest inequalities
    (bet.ak:109-113); the exact double
    lovelace_of(output_value) == 2 * lovelace_of(input_value) (bet.ak:115;

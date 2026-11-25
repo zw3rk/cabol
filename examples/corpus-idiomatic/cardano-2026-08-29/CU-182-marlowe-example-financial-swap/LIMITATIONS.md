@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Two upper-bound time fences (1929587625000 :88-89, 1961123625000 :86-87) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling one would invert the fence (Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable
+- Two upper-bound time fences (1929587625000 :88-89, 1961123625000 :86-87) dropped (uncarried): the upper-bound view spells via EndsBefore over the Integer timeout (CU-136 precedent, Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable
 - State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612) [CAP:OUTPUT-SCAN]
 - Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source matches EQUAL amounts (Semantics.hs:684-685) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Payout-timing deviation: both counterparty payments demanded in the input-applying tx; source realizes role payouts later via the payout validator (Transaction.hs:147-156) and driver Withdraws (:165-185); AtLeast kept, a recorded widening

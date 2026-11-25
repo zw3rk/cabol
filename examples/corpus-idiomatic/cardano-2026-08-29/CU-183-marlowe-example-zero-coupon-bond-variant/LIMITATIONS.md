@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: The parser could not be run (ask forbids it
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Both relative:240 timeout fences unexpressed: upper-bound requirements with no evidenced upper-bound Validity predicate (CU-139 notLapsed precedent; StartsAtOrAfter/StartsAfter would invert the fence) - arms fail-open in time.
+- Both relative:240 timeout fences unexpressed: the fence base is driver-resolved wall-clock +240s (marlowe-cli Types.hs:672-679) with no source-fixed deadline to carry (bullet below); the deadline-side view itself spells via EndsBefore over the Integer fence (CU-136 precedent) - arms fail-open in time.
 - Relative fence base unexpressable even as a value: marlowe-cli resolves relative:240 to creation wall-clock +240s (Types.hs:672-679); no clock or arithmetic on this surface (PAS-10, PAS-15(11)); no source-fixed deadline exists to carry. [CAP:ARITH]
 - timeout_continuation close stays undeclared - including the row’s tested fail-closed close before the fence (yaml:162-170) and the lender’s 2 ADA refund close after it (yaml:177-186); Close stays outside the artifact’s arm register (Marlowe input-free reduction, not an input constructor).
 - Authorization is incommensurable: datum-party SignedBy replaces role-token presentation (disclosed trust-model substitution, PAS-21(3)).

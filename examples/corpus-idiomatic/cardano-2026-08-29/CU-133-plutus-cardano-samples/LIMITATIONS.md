@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Core policy x*x == y (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the retired form accepted any spend of the bounty output.
 - Integer equality spells with = (CU-022/CU-058); the MathBounty leg stays dropped on its multiplication operator (PAS-15(11)), so x*x == y is not instantiated [CAP:ARITH].
 - Bare-Integer redeemer has no surface form: no action enum declared (would fabricate a redeemer ABI) and no case dispatch written (CU-141/FC02 precedent, PAS-18).
-- Net acceptance relation: strictly weaker than source - the artifact's acceptance set strictly contains the source-accepted set (documented fail-open, PAS-19(c), CU-084/CU-081/CU-159 precedent).
+- Net acceptance relation: strictly weaker than source (relation documented in PAS-19(c); CU-084/CU-081/CU-159 precedent).
 - Source's commented-out deadline leg (mDeadline/deadlineReached, :51, :63-66, :105, :197-198) left untranslated as dead source text; no validity guard added.
 - Off-chain bounty/solution endpoints (:126-172) and emulator trace with target 4 / 10_000_000 lovelace / solution 2 (:188-204) not translated - wallet/host effects (A7, PAS-15(14)).
 - Datum field mTarget renamed target (de-Hungarianed lowercase per PAS-14); same one-field Integer ABI.

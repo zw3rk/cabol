@@ -65,21 +65,25 @@ CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 # A RECORDED-GAP unit ships no artifact, so its PasCard record (the
 # .pascard header and the ## pascard LIMITATIONS section; other
 # languages' sections belong to their lanes) must carry no present-tense
-# claim that an artifact accepts (review r29 B3(b)). CLAIM fires on the
-# order's phrases plus the reviewer's listed variants ("artifact
-# accepts" without "the", "artifact's acceptance set"); the hyphenated
-# "fail-open" record vocabulary ("documented fail-open (PAS-19(c))",
+# claim that an artifact accepts (review r29 B3(b), r31 N1 c11-c14).
+# CLAIM fires on the order's phrases plus the reviewer's listed variants
+# ("artifact accepts" without "the", "artifact's acceptance set",
+# "the compiled program admits", "lets every spend through"); the
+# hyphenated "fail-open" record vocabulary ("documented fail-open (PAS-19(c))",
 # "fail-open proof", past-tense history) is NOT a claim about a shipped
-# artifact and does not fire. "Admit" fires only with the artifact as
-# the subject ("the artifact admits", "artifact's admission",
-# "admitted by the artifact"): the r31 audit found every bare "admit"
+# artifact and does not fire. "Admit" fires with the artifact (or the
+# program/unit standing for it) as the subject ("the artifact admits",
+# "the compiled program admits", "artifact's admission",
+# "admitted by the artifact"): the r31 audit found every other "admit"
 # in a gap record describes the source rule or a hypothetical branch
-# (CU-141:9, CU-203:4, CU-157:71...), so a broad "admit" would false-
-# positive; the narrow form closes the unambiguous hole with zero
-# current hits. VACUOUS exempts statements true of a
+# (CU-141:9, CU-203:4, CU-157:71...), so a broader "admit" would false-
+# positive; these forms close the unambiguous hole with zero clean-tree
+# hits (verified 2026-11-25). VACUOUS exempts statements true of a
 # refusal ("accepts nothing", ...). HISTORY exempts text marked as the
-# retired form or written past-tense/counterfactual (the CU-208 rewrite
-# model: mark the old text "(retired form)" or delete it).
+# retired form or written past-tense (the CU-208 rewrite model: mark the
+# old text "(retired form)" or delete it); r32 drops the "would"
+# exemption (review r31 N1 c14: a counterfactual modal must not rescue
+# a present-tense acceptance claim — reword the sentence instead).
 GAP_CLAIM = re.compile(
     r"(the\s+artifact\s+accepts"
     r"|artifact'?s?\s+accepts"
@@ -87,6 +91,8 @@ GAP_CLAIM = re.compile(
     r"|the\s+artifact\s+admit"
     r"|artifact'?s?\s+admission"
     r"|admitted\s+by\s+the\s+artifact"
+    r"|(artifact|compiled program|the program|this unit)\s+admits?\b"
+    r"|lets?\s+every\b.{0,30}through"
     r"|fails?\s+open"
     r"|accepts\s+exactly)",
     re.IGNORECASE)
@@ -95,7 +101,7 @@ GAP_VACUOUS = re.compile(
     re.IGNORECASE)
 GAP_HISTORY = re.compile(
     r"(retired|superseded|pre-conversion|no\s+artifact|ships\s+no"
-    r"|former\s+|prior\s+|\bwas\b|\bwast\b|\bwere\b|\bhad\b|\bwould\b)",
+    r"|former\s+|prior\s+|\bwas\b|\bwast\b|\bwere\b|\bhad\b)",
     re.IGNORECASE)
 
 # Units whose source arm unconditionally fails (no accept row can exist);
@@ -152,7 +158,7 @@ _CAP_SHIPPED_DENY = [
     r"no constructor[- ]payload",
     r"upper-bound.{0,50}inexpressib|inexpressib.{0,50}upper-bound",
     r"no equality\b",
-    r"only (>=|lower-bound) .* evidenced",
+    r"only lower-bound .* evidenced",
     r"no upper-bound (view|endpoint|spelling)",
     r"no PosixTime",
     r"no (general )?equality (operator|predicate)",
@@ -373,7 +379,7 @@ def check_unit(unit_dir: Path, live_class: str, root: Path) -> tuple[str, str]:
 
 
 def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
-                  live: dict[str, str]) -> None:
+                  live: dict[str, str], root: Path) -> None:
     try:
         batt = json.loads(read(batt_path))
     except json.JSONDecodeError as e:
@@ -431,6 +437,14 @@ def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
             fail("%s: vacuous_source set but accept rows present" % batt_path.name)
         if claim == "PARTIAL" and not batt.get("disclosure"):
             fail("%s: PARTIAL battery needs a disclosure pointer" % batt_path.name)
+        for r in rows:
+            # review r31 N1 c28: expect names the ARTIFACT's verdict, so it
+            # must equal the recorded artifact verdict; flipping expect
+            # (and the log/ledger tallies) consistently is still caught.
+            if r.get("artifact_verdict") and r.get("expect") != r.get("artifact_verdict"):
+                fail("%s: row %s expect=%s != recorded artifact_verdict=%s"
+                     % (batt_path.name, r.get("name", "?"), r.get("expect"),
+                        r.get("artifact_verdict")))
     if batt.get("original_accepts_nothing") is True \
             and "accepts nothing" in (batt.get("disclosure") or "").lower():
         # lane 88 r32 B3: the original accepts nothing on the battery
@@ -463,6 +477,29 @@ def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
                 "compile default exit=1" not in log or "compile -O1 exit=1" not in log):
             fail("%s: gap log lacks refused compiles at both levels" % batt_path.name)
     check_log_body(batt_path, batt, log, is_prefail)
+    if is_prefail:
+        # review r31 N1 c20: a NOT-VERIFIED proof must exhibit its
+        # mismatch; turning every MISMATCH row into a match fails.
+        if not any(ln.startswith("row ") and "MISMATCH" in ln
+                   for ln in log.splitlines()):
+            fail("%s: prefail log shows no MISMATCH row" % batt_path.name)
+    else:
+        check_params_binding(batt_path, batt, log, root)
+
+
+def agreement_tallies(rows: list[dict]) -> tuple[int, int]:
+    """Lane 88 r32 B3: tallies compare the artifact's verdict with the
+    ORIGINAL's verdict per row. Rows without recorded verdicts fall back
+    to the lane expect (legacy keeper batteries)."""
+    if all(r.get("original_verdict") and r.get("artifact_verdict") for r in rows):
+        return (
+            sum(1 for r in rows if r.get("original_verdict") == "accept"
+                and r.get("artifact_verdict") == "accept"),
+            sum(1 for r in rows if r.get("original_verdict") == "reject"
+                and r.get("artifact_verdict") == "reject"))
+    return (
+        sum(1 for r in rows if r.get("expect") == "accept"),
+        sum(1 for r in rows if r.get("expect") == "reject"))
 
 
 def check_log_body(batt_path: Path, batt: dict, log: str, is_prefail: bool) -> None:
@@ -512,18 +549,7 @@ def check_log_body(batt_path: Path, batt: dict, log: str, is_prefail: bool) -> N
         fail("%s: log body rows_tested=%d != battery rows %d"
              % (name, tested, len(rows)))
     if status == "CLAIM-VERIFIED":
-        if all(r.get("original_verdict") and r.get("artifact_verdict") for r in rows):
-            # lane 88 r32 B3: tallies compare the artifact's verdict with
-            # the ORIGINAL's verdict per row.
-            want = (
-                sum(1 for r in rows if r.get("original_verdict") == "accept"
-                    and r.get("artifact_verdict") == "accept"),
-                sum(1 for r in rows if r.get("original_verdict") == "reject"
-                    and r.get("artifact_verdict") == "reject"))
-        else:
-            want = (
-                sum(1 for r in rows if r.get("expect") == "accept"),
-                sum(1 for r in rows if r.get("expect") == "reject"))
+        want = agreement_tallies(rows)
         if (acc, rej) != want:
             fail("%s: log body tallies accept=%d reject=%d do not match battery rows"
                  % (name, acc, rej))
@@ -551,6 +577,43 @@ def check_log_body(batt_path: Path, batt: dict, log: str, is_prefail: bool) -> N
         if status == "CLAIM-VERIFIED" and ("MISMATCH" in tail or "OK" not in tail):
             fail("%s: log body row %s not clean on a CLAIM-VERIFIED log"
                  % (name, row_name))
+        if status in ("CLAIM-VERIFIED", "REFUSAL-VERIFIED"):
+            # review r31 N1 c17: the log's fresh artifact verdicts must
+            # equal the row's expect; flipping a verdict while keeping
+            # the OK tail (and the json expect) is still caught.
+            if default != expect or o1 != expect:
+                fail("%s: log body row %s verdicts default=%s o1=%s != expect=%s"
+                     % (name, row_name, default, o1, expect))
+
+
+def check_params_binding(batt_path: Path, batt: dict, log: str, root: Path) -> None:
+    """Review r31 N1 c08: every params sidecar the log pins must hash to
+    the committed sha, and a battery-level params field must be pinned.
+    Changing the sidecar while keeping the log's old sha fails."""
+    name = batt_path.name
+    rel: str | None = None
+    pinned: list[str] = []
+    for ln in log.splitlines():
+        m = re.match(r"params:\s+(\S+)", ln)
+        if m:
+            rel = None if m.group(1) == "none" else m.group(1)
+            continue
+        m = re.match(r"params sha256:\s+([0-9a-f]{64})$", ln)
+        if m:
+            if rel is None:
+                fail("%s: log pins a params sha with no sidecar line" % name)
+                continue
+            pinned.append(rel)
+            p = root / rel
+            if not p.is_file():
+                fail("%s: log-pinned sidecar %s missing" % (name, rel))
+            elif hashlib.sha256(p.read_bytes()).hexdigest() != m.group(1):
+                fail("%s: log-pinned sidecar %s sha != committed %s"
+                     % (name, rel, m.group(1)[:16]))
+            rel = None
+    want = batt.get("params")
+    if want and want not in pinned:
+        fail("%s: battery params %s has no sha-pinned log line" % (name, want))
 
 
 def check_status_table(corpus: Path, root: Path) -> None:
@@ -644,7 +707,7 @@ def main() -> int:
         for bj in sorted(bp.glob("*.json")):
             if bj.name.endswith(".params.json"):
                 continue  # deployment sidecar, not a battery (r31)
-            check_battery(bj, units, live)
+            check_battery(bj, units, live, root)
     check_capability_tags([d.name for d in unit_dirs])
     check_status_table(corpus, root)
 
@@ -660,6 +723,39 @@ def main() -> int:
         cls = r.get("class", "")
         if cls != live.get(unit, ""):
             fail("ledger %s class %s != live class %s" % (unit, cls, live.get(unit, "")))
+        # review r31 N1 c15: every ledger row discloses its basis.
+        if not (r.get("disclosure") or "").strip():
+            fail("ledger %s disclosure is empty" % unit)
+        # review r31 N1 c25: the battery pointer must name this unit's
+        # own battery log, and both the .log and its .json sibling must
+        # exist (c26: deleting the json while keeping the log fails).
+        short = unit.split("-")[0] + "-" + unit.split("-")[1]
+        batt_rel = r.get("battery", "")
+        stem = batt_rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        if stem != short:
+            fail("ledger %s battery %s names another unit's battery"
+                 % (unit, batt_rel))
+        else:
+            base = batt_rel.rsplit(".", 1)[0]
+            for ext in (".log", ".json"):
+                if not (corpus / (base + ext)).is_file():
+                    fail("ledger %s battery file %s missing" % (unit, base + ext))
+            # review r31 N1 c27: the ledger's tallies are recomputed from
+            # the battery rows (artifact vs original per row); an
+            # off-by-one in the ledger fails even when log and json agree.
+            if cls in ("FAITHFUL", "PARTIAL"):
+                try:
+                    bj = json.loads(read(corpus / (base + ".json")))
+                except (OSError, json.JSONDecodeError):
+                    bj = {}
+                if isinstance(bj, dict) and not bj.get("superseded_by") and bj.get("rows"):
+                    want_acc, want_rej = agreement_tallies(bj["rows"])
+                    have = (r.get("rows_tested"), r.get("accepts_matched"),
+                            r.get("rejects_matched"))
+                    if have != (len(bj["rows"]), want_acc, want_rej):
+                        fail("ledger %s tallies %s != battery rows %s"
+                             % (unit, have,
+                                (len(bj["rows"]), want_acc, want_rej)))
         tested, acc, rej = r.get("rows_tested", -1), r.get("accepts_matched", -1), r.get("rejects_matched", -1)
         if cls == "RECORDED-GAP" and (tested, acc, rej) != (0, 0, 0):
             fail("ledger %s gap tallies must be 0/0/0, got %s" % (unit, (tested, acc, rej)))

@@ -55,7 +55,7 @@ Lane uncertainties for the reviewer: Route conformance NOT verified: the ask for
   PAS-15(3)/(5)/(6)/(7)/(8)/(10)/(12), PAS-11, PAS-13); no key or quantity
   literal is fabricated (PAS-21(3)).
 
-- Mint validator (hololocker.ak:203-247) unmapped: a minting purpose would be a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending.
+- Mint validator (hololocker.ak:203-247) unmapped: a minting purpose is a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending. [CAP:MINT]
 - Owner NFT arm dropped (:119-132): redeemer-indexed input scan plus quantity_of == 1 has no input/value access (PAS-15(6)/(8)/(12)). [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
 - Owner Receipt arm dropped (:134-157): own payment-credential inspection and mint burn(-1)/mint(+1) reads have no credential/mint/value access (PAS-15(6)/(12), PAS-11). [CAP:MINT] [CAP:VALUE-SUM]
 - Locked arm dropped entirely (:163-187): finite-upper-bound expectation (EndsBefore upper-bound view ships per CU-136 precedent; uninstantiated on this dropped arm); Unlocking-datum construction `upper + minimum_lock_time` (arithmetic, PAS-15(11)), find_outputs_offset recursion (PAS-15(6)/(7)), partial/full-withdraw output-shape/ADA-conservation/address checks (:252-358, PAS-15(12)) [CAP:ARITH] [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]

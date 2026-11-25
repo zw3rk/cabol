@@ -91,7 +91,7 @@ Lane uncertainties for the reviewer: The Scalus prelude's isEntirelyAfter/isEnti
 - Join player2-empty sentinel check (109-112): the sentinel tests the stored hash against the empty-hash literal, which lies outside the evidenced literal forms (PAS-15(11))
 - Join input/output bet-token checks (113-121, V002 fix) inexpressible - no token inspection or own-policy accessor (PAS-15(12)/PAS-11) [CAP:MINT]
 - Join full-address equality incl. staking credential (123-126, V016 fix): the surface spells = over Integers and key hashes (CU-022/CU-058), while the full Address with staking credential lies outside the evidenced comparable forms (PAS-15(11))
-- Join joiner signature (127-130) reads the continuing output's datum - SignedBy(Datum.player2) would name the pre-join sentinel and fail open on already-joined bets, so not spelled
+- Join joiner signature (127-130) reads the continuing output's datum - SignedBy(Datum.player2) not spelled as a guard: it names the pre-join sentinel, leaving already-joined bets unguarded
 - Join unchanged-field equalities oracle/player1/expiration (131-138, 151-154) dropped: field equality spells with = (CU-022/CU-058), while the continuing-output datum those fields live in is outside surface addressing (PAS-12/PAS-15(6)/(8))
 - Join conflict-of-interest inequalities (139-146): the source separates self-dealing identities with !=; the evidenced comparison covers >= and = (CU-022/CU-058), excluding the != spelling (PAS-15(11))
 - Join exact pot doubling (147-150) inexpressible - no arithmetic or value operations (PAS-15(11)/(12)) [CAP:ARITH] [CAP:VALUE-SUM]

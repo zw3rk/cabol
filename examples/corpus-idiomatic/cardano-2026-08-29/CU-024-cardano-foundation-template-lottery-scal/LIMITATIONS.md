@@ -96,7 +96,7 @@ the legs cannot read`; `pascard check`, `pascard compile` default and
 - Winning-reveal fence isEntirelyBefore(revealDeadline) (source:196-199,252-255) reads the validity upper bound; the exposed Ends* legs (ADDENDUM 8(1)) cannot help while the datum gate itself is unspellable. [CAP:DATUM-NESTED]
 - Winner determination (len1+len2) mod 2 == 0 (source:200-201,256-257) dropped — no arithmetic operators (PAS-15(11)). [CAP:ARITH]
 - Lose winner-output credential check (source:210-215) and >=own-input-lovelace payout (source:216-219) inexpressible (no output-index addressing, no own-input value accessor); Timeout paysAtLeast payout pin (source:234-237,299-305) likewise inexpressible [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
-- Secrets would type Bytes against source arbitrary-length ByteStrings (source:11-12); revealDeadline Integer against source PosixTime; POSIX-time convention kept, no unit conversion.
+- Secrets type as Bytes for source arbitrary-length ByteStrings (source:11-12); revealDeadline is Integer for source PosixTime; POSIX-time convention kept, values carried one-to-one.
 - Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 reject-all (every source-shaped accept rejected) is gone by refusal. The branch bodies are kept in the refusing source as the documented expressible subset a future variant-datum surface would complete.
 - `pascard parse` still exits 0 (`name: CardanoFoundationTemplateLotteryScal`, `params: [ctx]`, `body: [case]`); the refusal is at check/compile time, located at the program.
 

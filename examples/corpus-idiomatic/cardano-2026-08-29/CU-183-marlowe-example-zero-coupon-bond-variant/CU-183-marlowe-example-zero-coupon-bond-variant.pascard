@@ -105,7 +105,7 @@
    bookkeeping, role-payout outputs, merkleization - is the Marlowe
    compiler's machinery, not translated; this datum record is a
    campaign stand-in ABI, not the Marlowe datum (deadline fields
-   would have been Integer in any case - no PosixTime, PAS-15(10)).
+   are Integer in any case (times are Integers on this surface, PAS-15(10)).
 
    Net acceptance relation vs the source (PAS-19): neither weaker nor
    stronger. On each arm the artifact is strictly weaker in time (the
