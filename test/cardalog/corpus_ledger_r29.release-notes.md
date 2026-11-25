@@ -79,7 +79,7 @@
 | CU-087-utxo-indexer | RECORDED-GAP | 4 | 0/0 | 1/4 |  |
 | CU-088-linked-list | PARTIAL | 6 | 2/2 | 2/4 |  |
 | CU-089-validity-range-handling | PARTIAL | 6 | 3/5 | 0/1 |  |
-| CU-092-mesh-gift-card | RECORDED-GAP | 7 | 1/1 | 2/6 | CAP-OWN-INPUT-REF |
+| CU-092-mesh-gift-card | PARTIAL | 10 | 3/3 | 7/7 |  |
 | CU-094-mesh-marketplace | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE,CAP-SIGNER-TYPED-DATUM-FIELD |
 | CU-095-mesh-nft-minting-machine | RECORDED-GAP | 5 | 0/2 | 3/3 | CAP-BYTE-CONCAT |
 | CU-097-mesh-swap | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
