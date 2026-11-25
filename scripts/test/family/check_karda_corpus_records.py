@@ -807,6 +807,30 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
     if err:
         fail(u, "battery", err)
         return
+    # Lane 90 r38 (review r37 B3d): a gap source that compiles is a
+    # fail-open plant (checker_bite gap_source_now_compiles). Probe it
+    # here in --check: gap sources refuse in milliseconds, so this costs
+    # seconds across all gaps; --reverify keeps the full default/-O1
+    # refusal proof with artifact checks.
+    exe = os.path.join(root, EXE_REL)
+    if not os.path.isfile(exe):
+        fail(u, "gap-refusal", "missing built exe %s; build first" % EXE_REL)
+    else:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "gap.uplc")
+            try:
+                p = subprocess.run([exe, "compile",
+                                    os.path.join(root, UNITS_REL, u,
+                                                 u + ".karda"),
+                                    "-o", out],
+                                   capture_output=True, timeout=300)
+            except subprocess.TimeoutExpired:
+                fail(u, "gap-refusal", "gap compile probe timed out")
+                p = None
+            if p is not None and p.returncode == 0:
+                fail(u, "gap-refusal",
+                     "gap source compiles (fail-open plant?)")
     blob = row.get("blob_sha") or ""
     logtxt, spectxt = check_battery_common(u, logp, jsonp, scommit, blob, ssha)
     if logtxt is None:
