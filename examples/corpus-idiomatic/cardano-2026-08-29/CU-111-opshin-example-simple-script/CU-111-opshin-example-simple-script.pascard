@@ -9,9 +9,9 @@
     finite lower bound = lower >= t (:93-99) spelled StartsAtOrAfter.
     Purpose subset: Spending only (the opshin V3 validator runs for
     every purpose; other purposes fail closed here via the
-    SpendingScript cast). The NegInf-lower-bound AnyOf row is
-    FAIL-CLOSED: StartsAtOrAfter on a NegInf lower bound is a hard
-    surface reject even inside the `or`. Other tree instantiations,
+    SpendingScript cast). The NegInf-lower-bound AnyOf row accepts
+    (lane l88 r33: an absent lower bound is leg-false, composing in
+    the `or`, in agreement with the original). Other tree instantiations,
     RequireBefore leaves, and generic tree interpreters are dropped;
     the millisecond timestamp t rides an Integer parameter (the
     retired r27 claim that it was an unvalued source parameter was
@@ -37,8 +37,8 @@
     lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
     ADDENDUM 16) — single static tree instance over leaf params with
     Spending purpose only; compiles and value-matches the source on
-    all 8 tree-shaped rows plus 2 FAIL-CLOSED rows (NegInf-lower
-    AnyOf, mint purpose) (r32-batteries/CU-111.json, pinned pluc,
+    all 8 tree-shaped rows plus 1 FAIL-CLOSED row (mint purpose;
+    the NegInf-lower AnyOf row now accepts) (r32-batteries/CU-111.json, pinned pluc,
     default and -O1).
 *)
 program OpshinExampleSimpleScript;

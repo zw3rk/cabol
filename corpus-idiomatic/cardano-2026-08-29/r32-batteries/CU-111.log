@@ -18,17 +18,17 @@ compile default exit=0
   warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x43 (post-opt x41, pre-opt x2); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[RESIDUAL-SC] ok
-  CPS optimizations: 46 substitutions
-  CPS optimizations: 81 substitutions
+  CPS optimizations: 53 substitutions
+  CPS optimizations: 95 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1252 (post-opt x626, pre-opt x626); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1420 (post-opt x710, pre-opt x710); rerun with --verbose for the full list
 row acc-ab-after-t                           expect=accept default=accept o1=accept OK
   why: original=accept (MOf 2 (a,b) :70-79; After closed lower 1000 >= 1000 (:96-99)); artifact=accept
 row acc-bc-signed-d-lower-500                expect=accept default=accept o1=accept OK
   why: original=accept (MOf 2 (b,c); After false (500 < 1000) but AnyOf via Sig d (:66-69)); artifact=accept
-row FAILCLOSED-bc-signed-d-neginf-lower      expect=reject default=reject o1=reject FAIL-CLOSED
-  why: original=accept (source: RequireAfter res False on NegInf (:104-105), AnyOf via Sig d accepts; SURFACE: StartsAtOrAfter on a NegInf lower bound is a hard reject even inside 'or' (ep_decode.ml:865 reject_malformed)); artifact=reject
+row bc-signed-d-neginf-lower                 expect=accept default=accept o1=accept OK
+  why: original=accept (RequireAfter res False on NegInf (:104-105), AnyOf via Sig d accepts; SURFACE r33: StartsAtOrAfter on a NegInf lower bound is leg-false, composes in 'or'); artifact=accept
 row acc-ac-after-bounded                     expect=accept default=accept o1=accept OK
   why: original=accept (MOf 2 (a,c); lower 5000 >= 1000 (:99)); artifact=accept
 row rej-ab-before-t                          expect=reject default=reject o1=reject OK
@@ -44,6 +44,6 @@ row rej-foreign                              expect=reject default=reject o1=rej
 row FAILCLOSED-mint-purpose                  expect=reject default=reject o1=reject FAIL-CLOSED
   why: original=accept (opshin V3 validator(script, context) runs for every purpose (:113-116); probe casts Spending); artifact=reject
 
-rows_tested=10 accepts_matched=3 rejects_matched=5
+rows_tested=10 accepts_matched=4 rejects_matched=5
 
 RESULT: CLAIM-VERIFIED PARTIAL

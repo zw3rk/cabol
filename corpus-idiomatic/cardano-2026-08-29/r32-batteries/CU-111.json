@@ -29,11 +29,11 @@
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333, B #22222222222222222222222222222222222222222222222222222222, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
   },
   {
-   "name": "FAILCLOSED-bc-signed-d-neginf-lower",
+   "name": "bc-signed-d-neginf-lower",
    "original_verdict": "accept",
-   "artifact_verdict": "reject",
-   "expect": "reject",
-   "why": "source: source: RequireAfter res False on NegInf (:104-105), AnyOf via Sig d accepts; SURFACE: StartsAtOrAfter on a NegInf lower bound is a hard reject even inside 'or' (ep_decode.ml:865 reject_malformed) // artifact: rejects",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source: RequireAfter res False on NegInf (:104-105), AnyOf via Sig d accepts; SURFACE r33: StartsAtOrAfter on a NegInf lower bound is leg-false, composes in 'or' // artifact: accepts",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333, B #22222222222222222222222222222222222222222222222222222222, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 4, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
   },
   {
@@ -94,6 +94,6 @@
   }
  ],
  "claim": "PARTIAL",
- "disclosure": "PARTIAL: one static tree instance (leaves as params), Spending purpose only; NegInf-bound AnyOf row fail-closed.",
+ "disclosure": "PARTIAL: one static tree instance (leaves as params), Spending purpose only; NegInf-bound AnyOf row accepts (lane l88 r33 leg-false fix, agrees with the original).",
  "reason": "static instance exact; other instantiations/purposes dropped"
 }
