@@ -239,6 +239,7 @@ let rec show_operand = function
       Printf.sprintf "%s OF %s" field (String.concat " OF " records)
   | OpLiteral lit -> Printf.sprintf "%S" lit
   | OpInteger n -> string_of_int n
+  | OpDecimal (v, s) -> Cabol_common.Ast_pp.decimal_literal_text v s
   | OpBool true -> "TRUE"
   | OpBool false -> "FALSE"
   | OpArrayAccess (arr, indices) ->

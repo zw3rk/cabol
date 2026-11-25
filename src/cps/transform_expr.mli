@@ -1013,3 +1013,57 @@ val check_move_literal_width :
   Transform_context.context ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand -> unit
+
+(** Lane 86 r25/r29 (ADDENDUM 14(1), 17(1)): exact-decimal engine and
+    scale helpers shared with [Transform] (ADD/SUBTRACT/COMPUTE/MOVE
+    alignment). [num]/[den] are terms at the exact intermediate,
+    [slots]/[tens] the receiver fraction digits and trailing-P
+    positions, [rvar]/[tvar] the bound result. *)
+val lane86_binop :
+  Cps_ast.primop ->
+  Cps_ast.term -> Cps_ast.term -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_bind_pow10 :
+  int -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_bind_round :
+  Cps_ast.term ->
+  Cps_ast.term ->
+  int -> int -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_bind_trunc :
+  abs:bool ->
+  Cps_ast.term ->
+  Cps_ast.term ->
+  int -> int -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_exact_combine :
+  Cabol_common.Ast.arithmetic_op ->
+  Cps_ast.term ->
+  Cps_ast.term ->
+  bool -> Cps_ast.term -> Cps_ast.term -> bool -> (Cps_ast.term -> Cps_ast.term -> bool -> Cps_ast.term) -> Cps_ast.term
+
+val lane86_operand_scale :
+  Transform_context.context -> Cabol_common.Ast.operand -> int
+
+val lane86_convert_scale :
+  abs:bool ->
+  Cps_ast.term ->
+  int ->
+  int ->
+  int ->
+  Cps_ast.var -> (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+
+val lane86_receiver_rounding :
+  Transform_context.context -> string -> (int * int) option
+
+val lane86_expr_max_scale :
+  Transform_context.context ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> int
+
+val lane86_exact :
+  Transform_context.context ->
+  statement:string ->
+  zero:Cps_ast.term ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  (Cps_ast.term -> Cps_ast.term -> bool -> Cps_ast.term) -> Cps_ast.term

@@ -8808,7 +8808,7 @@ let mentioned_identifier_occurrences statements =
     | OpIdentifier id -> id :: acc
     | OpQualified (f, r) -> f :: r :: acc
     | OpQualifiedMulti (f, rs) -> f :: rs @ acc
-    | OpLiteral _ | OpInteger _ | OpBool _ -> acc
+    | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> acc
     | OpArrayAccess (arr, idxs) ->
         subscripted := arr :: !subscripted;
         operands acc idxs

@@ -138,6 +138,7 @@ let lookup (tbl : sym_table) (name : string) : field_type option =
 let operand_type (tbl : sym_table) (op : operand) : field_type option =
   match op with
   | OpInteger _ -> Some Numeric
+  | OpDecimal _ -> Some Numeric
   | OpLiteral _ -> Some Alphanumeric
   | OpBool _ -> Some Numeric  (* Bool flows through the numeric type slot;
                                  only CALL Bool-arg slots actually consume it. *)
@@ -1113,7 +1114,7 @@ let is_data_item_operand = function
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ ->
       true
-  | OpBool _ | OpInteger _ | OpLiteral _ | OpFunctionCall _ -> false
+  | OpBool _ | OpInteger _ | OpDecimal _ | OpLiteral _ | OpFunctionCall _ -> false
 
 (** The definite UPLC scalar kind of an argument, when the lowering
     fixes it: literals (transform_operand in Cabol_cps.Transform_expr
@@ -1126,6 +1127,7 @@ let definite_arg_kind op : definite_scalar option =
   match op with
   | OpBool _ -> Some SBool
   | OpInteger _ -> Some SInt
+  | OpDecimal _ -> Some SInt
   | OpLiteral _ -> Some SBytes
   | OpFunctionCall (fname, _) -> (
       match function_result_kind (normalise_function_name fname) with
@@ -1167,6 +1169,7 @@ let describe_operand tbl op : string =
   match op with
   | OpBool _ -> "a Boolean literal"
   | OpInteger _ -> "an integer literal"
+  | OpDecimal _ -> "a decimal literal"
   | OpLiteral _ -> "a string literal"
   | OpArrayAccess (id, _) -> Printf.sprintf "a Data array element of %s" id
   | OpQualifiedArray (field, _, _) ->

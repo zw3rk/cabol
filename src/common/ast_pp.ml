@@ -91,6 +91,18 @@ let pp_string_literal s =
     Buffer.contents buf
   end
 
+(** Render a decimal literal back to source text: the scaled value with
+    the point [s] digits from the right ([(15, 1)] is ["1.5"]). *)
+let decimal_literal_text v s =
+  let neg = v < 0 in
+  let mag = abs v in
+  let p =
+    let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
+    go s 1
+  in
+  Printf.sprintf "%s%d.%0*d" (if neg then "-" else "") (mag / p) s
+    (mag mod p)
+
 (** Show operand *)
 let rec show_operand = function
   | OpIdentifier id -> id
@@ -99,6 +111,7 @@ let rec show_operand = function
       Printf.sprintf "%s OF %s" field (String.concat " OF " records)
   | OpLiteral lit -> pp_string_literal lit
   | OpInteger n -> string_of_int n
+  | OpDecimal (v, s) -> decimal_literal_text v s
   | OpBool b -> if b then "TRUE" else "FALSE"
   | OpArrayAccess (arr, indices) ->
       Printf.sprintf "%s(%s)" arr

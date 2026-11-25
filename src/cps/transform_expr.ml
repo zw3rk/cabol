@@ -4170,7 +4170,7 @@ let rec check_cbl77_operand ctx ?loc op =
         List.iter (check_cbl77_operand ctx) idxs
     | OpFunctionCall (_fname, args) ->
         List.iter (check_cbl77_operand ctx) args
-    | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+    | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> ()
 
 (** Refuse an ambiguous 88 condition-name reference, mirroring
     [transform_condition_identifier]'s own branch order: a bare name
@@ -4683,7 +4683,7 @@ let rec refuse_operand_element ctx ?loc op =
         args)
   | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
       List.iter (refuse_operand_element ctx) indices
-  | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> ()
 
 (** The bare spelling an operand reads ([None] for non-identifier
     operands). Shared by the override-holding lookups, which are
@@ -6956,6 +6956,8 @@ let cbl76_value_fallback = function
   | Some (OpLiteral s) -> Printf.sprintf "%S" s
   | Some (OpIdentifier id) -> id
   | Some (Cabol_common.Ast.OpInteger n) -> string_of_int n
+  | Some (Cabol_common.Ast.OpDecimal (v, sc)) ->
+      Cabol_common.Ast_pp.decimal_literal_text v sc
   | Some (Cabol_common.Ast.OpBool b) -> if b then "TRUE" else "FALSE"
   | _ -> "?"
 
@@ -7033,7 +7035,10 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
 let cbl78_violates (desc : data_description) =
   desc.declared_type = Some Cabol_common.Ast.DtByteString
   && (match desc.value with
-     | Some (Cabol_common.Ast.OpInteger _ | Cabol_common.Ast.OpBool _) ->
+     | Some
+         (Cabol_common.Ast.OpInteger _
+         | Cabol_common.Ast.OpDecimal _
+         | Cabol_common.Ast.OpBool _) ->
          true
      | _ -> false)
 
@@ -7099,7 +7104,7 @@ let check_cbl78_bytestring_values ~cbl57_active data_div =
                   byte string cannot hold a number"
                  desc.name pic class_ value_text )))
 
-(** Lane 45 R5: true iff [desc] declares a numeric item (any usage,
+(* Lane 45 R5: true iff [desc] declares a numeric item (any usage,
     any level) with an integer VALUE that does not fit the PIC:
     either the VALUE needs more digits than the picture holds, or it
     is negative while the picture is unsigned. Standard VALUE rules
@@ -7109,18 +7114,60 @@ let check_cbl78_bytestring_values ~cbl57_active data_div =
     fits; a signed picture accepts a negative VALUE whose digits fit.
     (Digit width is [Redefines_utils.pic_length], which skips the S
     and V positions.) *)
+(** Lane 86 r29 (ADDENDUM 17(1)): true iff aligning the literal
+    value [v/10^s_dec] to the receiver unit overflows the 63-bit
+    carrier (the init binding saturates; the violation refuses with
+    a location). *)
+let cbl80_decimal_overflows pic v s_dec =
+  match Transform_perf.pic_decimal_slots pic with
+  | None -> false
+  | Some unit ->
+      Transform_perf.align_init_value ~ptrunc:true v s_dec unit = None
+
+(** Lane 86 r29: the integer-VALUE twin (integer VALUEs skip
+    trailing-P truncation, so [~ptrunc:false], matching the init
+    binding). *)
+let cbl80_violates_int_over63 pic n =
+  match Transform_perf.pic_decimal_slots pic with
+  | None -> false
+  | Some unit ->
+      Transform_perf.align_init_value ~ptrunc:false n 0 unit = None
+
 let cbl80_violates (desc : data_description) =
   (desc.redefines = None || desc.value <> None)
   && (match desc.picture with
      | Some pic when Transform_perf.pic_is_numeric_storage pic -> (
+         let signed =
+           String.contains (String.uppercase_ascii pic) 'S'
+         in
          match desc.value with
-         | Some (Cabol_common.Ast.OpInteger n) ->
+         | Some (Cabol_common.Ast.OpInteger n) -> (
              let digits = String.length (string_of_int (abs n)) in
              let width = Redefines_utils.pic_length pic in
-             let signed =
-               String.contains (String.uppercase_ascii pic) 'S'
+             (* Lane 86 r29: the aligned value must also fit the
+                63-bit carrier (a huge VALUE into a wide V picture
+                passes the digit count but cannot bind). *)
+             let over63 =
+               match Transform_perf.pic_decimal_slots pic with
+               | None -> false
+               | Some unit ->
+                   Transform_perf.align_init_value ~ptrunc:false n 0 unit
+                   = None
              in
-             digits > width || (n < 0 && not signed)
+             digits > width || (n < 0 && not signed) || over63)
+         | Some (Cabol_common.Ast.OpDecimal (v, s)) -> (
+             (* Lane 86 r29: the integer part digits keep the
+                digit-count rule; a negative decimal into an unsigned
+                picture refuses; a scaled value past the 63-bit
+                carrier refuses. Extra fraction digits truncate at
+                init (MOVE rules), they never refuse. *)
+             let int_digits =
+               max 1 (String.length (string_of_int (abs v)) - s)
+             in
+             let width = Redefines_utils.pic_length pic in
+             int_digits > width
+             || (v < 0 && not signed)
+             || cbl80_decimal_overflows pic v s)
          | _ -> false)
      | _ -> false)
 
@@ -7165,6 +7212,8 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
           | None -> (
               match desc.value with
               | Some (Cabol_common.Ast.OpInteger n) -> string_of_int n
+              | Some (Cabol_common.Ast.OpDecimal (v, s)) ->
+                  Cabol_common.Ast_pp.decimal_literal_text v s
               | _ -> "?")
         in
         let pic =
@@ -7180,6 +7229,26 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
               Printf.sprintf
                 "PIC %s is unsigned but the VALUE is negative; add S \
                  to the PIC or use a non-negative VALUE" pic
+          | Some (Cabol_common.Ast.OpDecimal (v, _))
+            when v < 0
+                 && not
+                      (String.contains (String.uppercase_ascii pic) 'S')
+            ->
+              Printf.sprintf
+                "PIC %s is unsigned but the VALUE is negative; add S \
+                 to the PIC or use a non-negative VALUE" pic
+          | Some (Cabol_common.Ast.OpDecimal (v, s))
+            when cbl80_decimal_overflows pic v s ->
+              Printf.sprintf
+                "the VALUE %s aligned to PIC %s exceeds the 63-bit \
+                 integer range; use a smaller VALUE or fewer fraction \
+                 digits" value_text pic
+          | Some (Cabol_common.Ast.OpInteger n)
+            when cbl80_violates_int_over63 pic n ->
+              Printf.sprintf
+                "the VALUE %s aligned to PIC %s exceeds the 63-bit \
+                 integer range; use a smaller VALUE or fewer fraction \
+                 digits" value_text pic
           | Some (Cabol_common.Ast.OpInteger n) ->
               let digits = String.length (string_of_int (abs n)) in
               let width = Redefines_utils.pic_length pic in
@@ -7187,6 +7256,16 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
                               use a wider PIC or a smaller VALUE"
                 value_text digits
                 (if digits = 1 then "" else "s")
+                pic width
+          | Some (Cabol_common.Ast.OpDecimal (v, s)) ->
+              let int_digits =
+                max 1 (String.length (string_of_int (abs v)) - s)
+              in
+              let width = Redefines_utils.pic_length pic in
+              Printf.sprintf "%s needs %d integer digit%s but PIC %s holds %d; \
+                              use a wider PIC or a smaller VALUE"
+                value_text int_digits
+                (if int_digits = 1 then "" else "s")
                 pic width
           | _ -> Printf.sprintf "does not fit PIC %s" pic
         in
@@ -7798,7 +7877,7 @@ let lane37_entry_live writes scope entry =
     through the lowering's own locals instead. *)
 let rec lane37_operand_proofs proofs_of writes ctx scope op =
   match op with
-  | OpInteger _ -> [ `Int ]
+  | OpInteger _ | OpDecimal _ -> [ `Int ]
   | OpLiteral _ -> [ `Bytes ]
   | OpBool _ -> [ `Bool ]
   | OpFunctionCall (fname, _) ->
@@ -8378,7 +8457,7 @@ let lane37_dest_keys ctx dest =
                     last;
                 ]
           | [] -> lane37_write_keys ctx field))
-  | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ | OpArrayAccess _
   | OpQualifiedArray _ | OpFunctionCall _ ->
       []
 
@@ -10625,6 +10704,7 @@ let lane76_reaching_repr ctx op =
       Transform_context.Lane76_data
   | Cabol_common.Ast.OpLiteral _ -> Transform_context.Lane76_bytes
   | Cabol_common.Ast.OpInteger _ -> Transform_context.Lane76_int
+  | Cabol_common.Ast.OpDecimal _ -> Transform_context.Lane76_int
   | Cabol_common.Ast.OpBool _ -> Transform_context.Lane76_unknown
   | Cabol_common.Ast.OpFunctionCall (fname, _) -> (
       match
@@ -10669,7 +10749,7 @@ let ws_desc_is_binary_data_int (d : data_description) =
 let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
   let kind =
     match op with
-    | OpInteger _ -> `Int
+    | OpInteger _ | OpDecimal _ -> `Int
     | OpLiteral _ -> `Bytes
     | OpBool _ -> `Bool
     | OpFunctionCall (fname, _) ->
@@ -11005,6 +11085,7 @@ let operand_check_info ?(site : operand_read_site = `Other) ctx op
   match op with
   | OpLiteral _ -> { kind = KBytes; pic = None }
   | OpInteger _ -> { kind = KInt; pic = None }
+  | OpDecimal _ -> { kind = KInt; pic = None }
   | OpBool _ -> { kind = KBool; pic = None }
   (* N3 (round 8): no separate CURRENT-POLICY-ID / minting-payload
      rows — named operands (identifiers included) take the shared
@@ -11136,6 +11217,9 @@ let describe_cbl67_operand op info =
              (List.map Cabol_common.Ast_pp.show_operand args))
     | OpLiteral s -> Printf.sprintf "Data literal \"%s\"" s
     | OpInteger n -> Printf.sprintf "Data literal %d" n
+    | OpDecimal (v, s) ->
+        Printf.sprintf "Data decimal literal %s"
+          (Cabol_common.Ast_pp.decimal_literal_text v s)
     | OpBool b ->
         Printf.sprintf "Data Boolean literal %s" (if b then "TRUE" else "FALSE")
   else
@@ -11164,6 +11248,9 @@ let describe_cbl67_operand op info =
   | OpQualifiedArray (arr, _, _) -> named arr
   | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
   | OpInteger n -> Printf.sprintf "numeric literal %d" n
+  | OpDecimal (v, s) ->
+      Printf.sprintf "decimal literal %s"
+        (Cabol_common.Ast_pp.decimal_literal_text v s)
   | OpFunctionCall (fname, args) ->
       Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
         (String.concat ", "
@@ -11896,6 +11983,9 @@ let describe_cbl67_l38_operand _ctx op (info : operand_check_info) =
       | Cabol_common.Ast.OpLiteral s ->
           Printf.sprintf "alphanumeric \"%s\"" s
       | Cabol_common.Ast.OpInteger n -> Printf.sprintf "numeric %d" n
+      | Cabol_common.Ast.OpDecimal (v, s) ->
+          Printf.sprintf "numeric %s"
+            (Cabol_common.Ast_pp.decimal_literal_text v s)
       | Cabol_common.Ast.OpFunctionCall (fname, args) when info.kind = KBool ->
           Printf.sprintf "Bool FUNCTION %s(%s)" fname
             (String.concat ", "
@@ -12597,6 +12687,11 @@ and transform_operand ?(whole = None) ?loc ctx op =
          constant" type mismatches at runtime. *)
       mk_value (VByteString (Bytes.of_string s))
   | OpInteger n -> mk_value (VInt n)
+  (* Lane 86 r29 (ADDENDUM 17(1)): a decimal literal lowers to its
+     scaled integer value; the scale travels separately (see
+     [lane86_operand_scale]) so operands align on the decimal
+     point. *)
+  | OpDecimal (v, _) -> mk_value (VInt v)
   | OpBool b -> mk_value (VBool b)
   | OpArrayAccess (arr, indices) -> (
       (* MAP-OF dispatch (#163): if [arr] was declared with a
@@ -14085,6 +14180,9 @@ and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
               TPrimApp (PTailList, [term], k))
         in
         apply_tails cobol_idx list_term
+    | OpDecimal _ ->
+        Error.raise (UnsupportedPattern
+          "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
     | _ ->
         (* Dynamic (non-literal) COBOL 1-based index. Mirrors
            ListUpdate.update_at_dynamic_index: emit a fix that
@@ -14108,7 +14206,7 @@ and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
                  <> None
           | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
           | OpArrayAccess _ -> true
-          | OpLiteral _ | OpInteger _ | OpBool _
+          | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _
           | OpFunctionCall _ -> false
         in
         let bind_idx body =
@@ -14327,6 +14425,9 @@ and lower_direct_occurs_child ctx arr indices
                  "OCCURS-group subfield index %d is not 1-based" n));
           (* COBOL 1-based → 0-based: subtract 1 *)
           walk_to_head (n - 1) source destructure_element
+      | OpDecimal _ ->
+          Error.raise (UnsupportedPattern
+            "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
       | _ ->
           (* DEF-B-04 / D-7: dynamic COBOL 1-based index. This
              path used to fall back to the head element silently.
@@ -14348,7 +14449,7 @@ and lower_direct_occurs_child ctx arr indices
                    <> None
             | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
             | OpArrayAccess _ -> true
-            | OpLiteral _ | OpInteger _ | OpBool _
+            | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _
             | OpFunctionCall _ -> false
           in
           let bind_idx body =
@@ -14480,7 +14581,7 @@ and legacy_flat_qualified_read ctx record field indices =
                ctx.linkage_records ctx.linkage_param_names id <> None
       | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
       | OpArrayAccess _ -> true
-      | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> false
+      | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _ | OpFunctionCall _ -> false
     in
     let bind_idx body =
       if idx_is_data then
@@ -14537,6 +14638,9 @@ and legacy_flat_qualified_read ctx record field indices =
   let access idx acc_term =
     match idx with
     | OpInteger n -> literal_index n acc_term
+      | OpDecimal _ ->
+          Error.raise (UnsupportedPattern
+            "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
     | _ -> dynamic_index idx acc_term
   in
   match indices with
@@ -14640,6 +14744,9 @@ and transform_nested_occurs_read ?loc ctx arr indices
                  (Printf.sprintf
                     "OCCURS-group subfield index %d is not 1-based" n));
              nwalk_to_head (n - 1) (TVar entries) on_head
+         | OpDecimal _ ->
+             Error.raise (UnsupportedPattern
+               "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
          | _ ->
              let idx_term = transform_operand ctx idx in
              let idx_is_data =
@@ -14651,7 +14758,7 @@ and transform_nested_occurs_read ?loc ctx arr indices
                      <> None
                | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
                | OpArrayAccess _ -> true
-               | OpLiteral _ | OpInteger _ | OpBool _
+               | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _
                | OpFunctionCall _ -> false
              in
              let bind_idx body =
@@ -14944,6 +15051,241 @@ let lift_operand_to_data ?(whole = None) ctx op =
     SUBTRACT at the statement hooks in [Transform]); positions
     without a statement (for example arithmetic embedded in a
     condition) use the generic "arithmetic" label. *)
+(** Lane 86 r29 (ADDENDUM 17(1)): decimal-scale engine, moved verbatim from [Transform] except for the noted r29 additions. [find_pic], [find_data_desc], [transform_operand], [maybe_unwrap_int], [is_linkage_field_expr] and [check_cbl75_arith_sides] are the locals of this module; [transform_arith_expr] below joins the same [and] chain. *)
+
+let lane86_receiver_rounding ctx name =
+  match find_pic ctx name with
+  | None -> None
+  | Some pic -> Transform_perf.pic_decimal_slots pic
+
+(** Lane 86 r25 (ADDENDUM 14(1)): fraction-digit scale of one operand
+    read: integer literals, FUNCTION results and LENGTH OF counts are
+    unit values (scale 0); a field read contributes its picture's
+    fraction slots (V / editing-point positions — a 9V99 field holding
+    raw 5 reads as the exact value 0.05; a below-1 PP9 field reads
+    at its 3 fraction slots). Unresolvable or non-numeric operands
+    read at scale 0. *)
+let lane86_operand_scale ctx op =
+  (* Lane 86 r29 (ADDENDUM 17(1)): a decimal literal reads at its own
+     written scale ([0.5] reads as 5/10); USAGE DATA fields read at
+     scale 0 (the DATA route is unaffected). *)
+  match op with
+  | OpDecimal (_, s) -> s
+  | _ -> (
+      let usage_of = function
+        | OpIdentifier id -> (
+            match find_data_desc ctx id with
+            | Some d -> d.usage
+            | None -> None)
+        | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
+            match find_data_desc ctx arr with
+            | Some d -> d.usage
+            | None -> None)
+        | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
+            match find_data_desc ctx field with
+            | Some d -> d.usage
+            | None -> None)
+        | _ -> None
+      in
+      let pic_of = function
+        | OpIdentifier id -> find_pic ctx id
+        | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) ->
+            find_pic ctx arr
+        | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+            find_pic ctx field
+        | OpInteger _ | OpLiteral _ | OpBool _ | OpFunctionCall _ -> None
+        | OpDecimal _ -> None
+      in
+      match usage_of op with
+      | Some Data -> 0
+      | _ -> (
+          match pic_of op with
+          | None -> 0
+          | Some pic -> (
+              match Transform_perf.pic_decimal_slots pic with
+              | None -> 0
+              | Some (slots, _) -> slots)))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): apply a binary primop to two terms,
+    binding the result — direct-style sequencing for the exact and
+    rounding builders below. *)
+let lane86_binop op a b v body =
+  let k = fresh_cont "rnd" in
+  TLetCont (k, [v], body, TPrimApp (op, [a; b], k))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [v] to 10^n. Powers past 18
+    digits exceed the 63-bit integer literal range, so wider powers
+    multiply 18-digit (or smaller) chunks — the same chunking as
+    [bind_size_modulus], which the rounding and exact builders rely
+    on for large fraction scales (e.g. V9(36) receivers). *)
+let lane86_bind_pow10 n v body =
+  if n <= 18 then TLet (v, mk_value (VInt (Utils.int_pow10 n)), body)
+  else
+    let rec chunks n = if n <= 18 then [ n ] else 18 :: chunks (n - 18) in
+    let rec chain acc_var = function
+      | [] -> TLet (v, mk_var acc_var, body)
+      | c :: rest ->
+          let p_var = fresh_var "rndp10" in
+          TLet
+            ( p_var,
+              mk_value (VInt (Utils.int_pow10 c)),
+              lane86_binop PMul (mk_var acc_var) (TVar p_var) acc_var
+                (chain acc_var rest) )
+    in
+    (match chunks n with
+    | [] -> TLet (v, mk_value (VInt 1), body)
+    | c :: rest ->
+        let acc_var = fresh_var "rndacc" in
+        TLet (acc_var, mk_value (VInt (Utils.int_pow10 c)), chain acc_var rest))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): guard one exact division: when the
+    divisor's exact numerator is zero the intermediate is undefined
+    (genuine divide by zero — the hoisted classic guard only sees the
+    truncated divisor value, which can be nonzero here). Routes to
+    [zero] (the ON body on the checked path, a fault off it),
+    otherwise runs [rest]. *)
+let lane86_exact_div_guard n2 zero rest =
+  let is_zero = fresh_var "exzero" in
+  lane86_binop PEq n2 (mk_value (VInt 0)) is_zero
+    (TIf (TVar is_zero, zero, rest))
+
+(* Lane 86 r25 (ADDENDUM 14(1)): the exact intermediate result as a
+    rational [(num, den)] with [den > 0] by construction — the full
+    COBOL intermediate, computed once and rounded once at the store.
+    [k] receives the num term, the den term and a static flag telling
+    whether the den term is the constant 1; every num subterm is
+    referenced exactly once, so the built term stays linear without
+    rebinding below the top level. Den terms are always variable
+    references or the constant 1, hence free to reference twice (the
+    one-sided combinations below reuse the surviving den as the
+    result den). Reads reuse [transform_operand] (with the same
+    linkage-Data unwrap the classic lowering performs) at their
+    picture scale; [AELengthOf] and FUNCTION leaves reuse the classic
+    lowering (unit values). Every [AEBinary] node runs the classic
+    direct-side check, so rounded statements refuse the same operands
+    with the same diagnostics. Division normalises the divisor sign
+    (no division primop runs: the combination is exact); a zero
+    divisor makes [den] zero, which the caller guards — the hoisted
+    truncated guards (checked path) fire first on the classic value,
+    and [lane86_exact_div_guard] below routes an exact-zero divisor
+    (whose classic value can be nonzero) to the zero handler.
+    Lane 86 r25b (compile-time finding): a division-free all-integer
+    chain keeps den 1 throughout, so each Add/Sub/Mul costs one
+    primop bind — the same shape as the classic lowering. Without
+    this, every Add paid four primop binds (plus a constant-den bind
+    per leaf) and the backend's per-binder fixpoint walks turned the
+    over-budget ROUNDED paragraph quadratic (300-term exact chain:
+    ~10x transform, ~30x cps-optimize/codegen/uplc-optimize vs the
+    identical chain without ROUNDED; 1000 terms never finished). *)
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [rvar] to
+    round-half-away-from-zero(num/den) at the receiver unit:
+    [slots] fraction digits and [tens] trailing-P positions, i.e.
+    [r = sign * ((2*|num|*10^slots + den*10^tens)
+    quot (2*den*10^tens)) * 10^tens]. The quotient runs on
+    non-negative integers (floor = exact), so a halfway remainder
+    rounds away from zero. Requires den > 0 (the division guard
+    proves it on the checked path; off it a zero den faults, like
+    the classic division). Powers are chunked past 18 digits (see
+    [lane86_bind_pow10]). *)
+let lane86_bind_round num den slots tens rvar body =
+  let lt = fresh_var "rlt" and negnum = fresh_var "rnegnum" in
+  let abs = fresh_var "rabs" and a = fresh_var "ra" in
+  let d = fresh_var "rd" and two_a = fresh_var "rtwoa" in
+  let up = fresh_var "rup" and lo = fresh_var "rlo" in
+  let q = fresh_var "rq" in
+  let negq = fresh_var "rnegq" and signed = fresh_var "rsigned" in
+  let u = fresh_var "runit" and m = fresh_var "rmult" in
+  lane86_binop PLt num (mk_value (VInt 0)) lt
+    (lane86_binop PSub (mk_value (VInt 0)) num negnum
+       (TLet (abs, TIf (TVar lt, TVar negnum, num),
+        lane86_bind_pow10 slots m
+          (lane86_binop PMul (TVar abs) (TVar m) a
+            (lane86_bind_pow10 tens u
+              (lane86_binop PMul den (TVar u) d
+                (* two_a = 2A; up = 2A + D; lo = 2D;
+                   rounded-abs = (2A + D) quot 2D. *)
+                (lane86_binop PAdd (TVar a) (TVar a) two_a
+                  (lane86_binop PAdd (TVar two_a) (TVar d) up
+                    (lane86_binop PAdd (TVar d) (TVar d) lo
+                      (lane86_binop PQuotient (TVar up) (TVar lo) q
+                        (lane86_binop PSub (mk_value (VInt 0)) (TVar q) negq
+                          (TLet
+                             ( signed,
+                               TIf (TVar lt, TVar negq, (TVar q)),
+                               lane86_binop PMul (TVar signed) (TVar u)
+                                 rvar body )))))))))))))
+
+(** Lane 86 r29 (ADDENDUM 17(1)): bind [tvar] to
+    trunc-toward-zero(num/den) at the receiver unit: [slots] fraction
+    digits and [tens] trailing-P positions, i.e.
+    [t = truncsign(num/den * 10^slots) * 10^tens] where truncsign is
+    truncation toward zero ([abs] takes the absolute value instead —
+    unsigned receivers, COBOL MOVE rules). Requires den > 0 (same
+    provenance as [lane86_bind_round]). The one-sided [tvar] bind
+    mirrors the round binder: with [abs] the rounded-scaled value
+    passes through one absolute-value bind first. *)
+let lane86_bind_trunc ~abs num den slots tens tvar body =
+  let lt = fresh_var "tlt" and negnum = fresh_var "tnegnum" in
+  let absv = fresh_var "tabsv" and a = fresh_var "ta" in
+  let d = fresh_var "td" in
+  let q = fresh_var "tq" in
+  let negq = fresh_var "tnegq" and signed = fresh_var "tsigned" in
+  let u = fresh_var "tunit" and m = fresh_var "tmult" in
+  (* The truncated magnitude lands in [mag]; the sign arm then
+     binds [tvar] to the signed (or absolute, for unsigned receivers)
+     scaled value. *)
+  let mag =
+    if abs then fresh_var "tmag"
+    else tvar
+  in
+  let finish =
+    if not abs then body
+    else
+      let isneg = fresh_var "tabsn" and negt = fresh_var "tabst" in
+      lane86_binop PLt (TVar mag) (mk_value (VInt 0)) isneg
+        (lane86_binop PSub (mk_value (VInt 0)) (TVar mag) negt
+           (TLet (tvar, TIf (TVar isneg, TVar negt, TVar mag), body)))
+  in
+  lane86_binop PLt num (mk_value (VInt 0)) lt
+    (lane86_binop PSub (mk_value (VInt 0)) num negnum
+       (TLet (absv, TIf (TVar lt, TVar negnum, num),
+        lane86_bind_pow10 slots m
+          (lane86_binop PMul (TVar absv) (TVar m) a
+            (lane86_bind_pow10 tens u
+              (lane86_binop PMul den (TVar u) d
+                (* quot on non-negatives is floor = truncation. *)
+                (lane86_binop PQuotient (TVar a) (TVar d) q
+                  (lane86_binop PSub (mk_value (VInt 0)) (TVar q) negq
+                    (TLet (signed, TIf (TVar lt, TVar negq, TVar q),
+                      lane86_binop PMul (TVar signed) (TVar u) mag
+                        finish))))))))))
+
+(** Lane 86 r29 (ADDENDUM 17(1)): the maximum fraction-digit scale of
+    the leaves of an arithmetic expression (fields by picture,
+    decimal literals by written scale, everything else 0). A zero
+    result keeps the historical lowering; a nonzero result routes
+    through the exact engine. *)
+let rec lane86_expr_max_scale ctx expr =
+  match expr.node with
+  | AEOperand op -> lane86_operand_scale ctx op
+  | AELengthOf _ -> 0
+  | AEBinary (l, _, r) ->
+      max (lane86_expr_max_scale ctx l) (lane86_expr_max_scale ctx r)
+
+(** Lane 86 r29 (ADDENDUM 17(1)): bind [vvar] to [src_term] (a raw
+    integer at fraction scale [s]) converted to receiver
+    [(slots, tens)] by truncation toward zero; [abs] takes the
+    absolute value (unsigned receivers, COBOL MOVE rules). [k]
+    receives the bound variable. Callers keep the verbatim path when
+    no conversion is needed; this builder always binds (fresh code
+    only). *)
+let lane86_convert_scale ~abs src_term s slots tens vvar k =
+  let cv = fresh_var "mcraw" in
+  let d = fresh_var "mcden" in
+  TLet (cv, src_term,
+    lane86_bind_pow10 s d
+      (lane86_bind_trunc ~abs (TVar cv) (TVar d) slots tens vvar (k vvar)))
+
 let rec transform_arith_expr ?(statement = "arithmetic") ctx expr =
   TLocated (expr.loc, transform_arith_expr_body ~statement ctx expr)
 
@@ -15093,7 +15435,7 @@ and transform_arith_expr_body ~statement ctx expr =
     Data values, and PEqualsData compares two Data values
     type-agnostically — works for List of B (bytestrings),
     List of I (integers), List of Constr (records), etc. *)
-let cond_contains_walker ctx list_id item_data =
+and cond_contains_walker ctx list_id item_data =
   (* DEF-B-09: freshen the self binder. *)
   let self_v = fresh_var "self" in
   let check_fn = fresh_var "check_contains" in
@@ -15149,7 +15491,7 @@ let cond_contains_walker ctx list_id item_data =
 (** First data_description named [name] anywhere in the linkage
     records (classify_occurs_group's scan): the leaf declaration the
     IS [NOT] OMITTED probe reads its shape from. *)
-let find_datum_description linkage_records name =
+and find_datum_description linkage_records name =
   let rec scan entries =
     List.find_map
       (fun entry ->
@@ -15168,7 +15510,7 @@ let find_datum_description linkage_records name =
     a comparison read of it is bound exactly as main compiled it; a
     wrong-purpose read is refused by [require_scriptinfo_name_purpose]
     on the normal path, which this refusal must not preempt. *)
-let is_scriptinfo_name id =
+and is_scriptinfo_name id =
   List.exists
     (fun (n, _, _) -> same_ident n id)
     scriptinfo_name_purposes
@@ -15181,6 +15523,144 @@ let is_scriptinfo_name id =
     it); the list only exempts them from the undeclared-comparison
     refusal, which must not newly refuse a name the DATA DIVISION
     binds. *)
+and lane86_exact ctx ~statement ~zero expr k =
+  match expr.node with
+  | AEOperand op ->
+      let raw = transform_operand ~loc:expr.loc ctx op in
+      let is_data = is_linkage_field_expr ctx expr in
+      let scale = lane86_operand_scale ctx op in
+      if scale = 0 then
+        (* Denominator one: no pow10 bind. A variable or constant
+           operand needs no read bind either (free to reference);
+           anything else is bound once so it still evaluates once. *)
+        let den = mk_value (VInt 1) in
+        (match raw with
+        | TVar y ->
+            maybe_unwrap_int is_data y (fun u ->
+                k (TVar u) den true)
+        | TValue _ when not is_data -> k raw den true
+        | _ ->
+            let x = fresh_var "ex" in
+            TLet
+              ( x,
+                raw,
+                maybe_unwrap_int is_data x (fun u ->
+                    k (TVar u) den true) ))
+      else
+        let x = fresh_var "ex" in
+        let d = fresh_var "exden" in
+        TLet
+          ( x,
+            raw,
+            maybe_unwrap_int is_data x (fun u ->
+                lane86_bind_pow10 scale d (k (TVar u) (TVar d) false)) )
+  | AEBinary (l, (Add | Subtract | Multiply as op), r) ->
+      check_cbl75_arith_sides ctx ~statement l r;
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 one1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 one2 ->
+              lane86_exact_combine op n1 d1 one1 n2 d2 one2 k))
+  | AEBinary (l, Divide, r) ->
+      check_cbl75_arith_sides ctx ~statement l r;
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 one1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 one2 ->
+              (* Normalise the divisor sign (d2 > 0 invariant): when
+                 n2 < 0 use -n2. The guard then proves den > 0: a
+                 genuine exact-zero divisor routes to [zero], which
+                 the hoisted classic guard misses when the truncated
+                 divisor value is nonzero. Lane 86 r28 (review r26
+                 B3): negating the divisor alone flips the quotient
+                 sign (7 / -2 gave +4), so negate the numerator too:
+                 both arms select the negated value under [neg]. *)
+              let neg = fresh_var "exneg" and n2n = fresh_var "exn2n" in
+              let n2_neg = fresh_var "exn2neg" in
+              let n1n = fresh_var "exn1n" and n1_neg = fresh_var "exn1neg" in
+              lane86_binop PLt n2 (mk_value (VInt 0)) neg
+                (lane86_binop PSub
+                   (mk_value (VInt 0))
+                   n2 n2_neg
+                   (lane86_binop PSub
+                      (mk_value (VInt 0))
+                      n1 n1_neg
+                      (TLet
+                         ( n2n,
+                           TIf (TVar neg, TVar n2_neg, n2),
+                           TLet
+                             ( n1n,
+                               TIf (TVar neg, TVar n1_neg, n1),
+                               lane86_exact_div_guard (TVar n2n) zero
+                                 (lane86_exact_combine Divide (TVar n1n)
+                                    d1 one1 (TVar n2n) d2 one2 k) ) ))))))
+  | AELengthOf _ ->
+      let t = transform_arith_expr ~statement ctx expr in
+      k t (mk_value (VInt 1)) true
+
+and lane86_exact_combine op n1 d1 one1 n2 d2 one2 k =
+  match op with
+  | Add | Subtract ->
+      let add = match op with Add -> PAdd | _ -> PSub in
+      if one1 && one2 then
+        (* (n1/1) +/- (n2/1): one primop, den stays 1. *)
+        let nv = fresh_var "exn" in
+        lane86_binop add n1 n2 nv (k (TVar nv) (mk_value (VInt 1)) true)
+      else if one1 then
+        (* (n1/1) +/- (n2/d2) = (n1*d2 +/- n2)/d2. *)
+        let t1 = fresh_var "exa" and nv = fresh_var "exn" in
+        lane86_binop PMul n1 d2 t1
+          (lane86_binop add (TVar t1) n2 nv (k (TVar nv) d2 false))
+      else if one2 then
+        (* (n1/d1) +/- (n2/1) = (n1 +/- n2*d1)/d1. *)
+        let t2 = fresh_var "exb" and nv = fresh_var "exn" in
+        lane86_binop PMul n2 d1 t2
+          (lane86_binop add n1 (TVar t2) nv (k (TVar nv) d1 false))
+      else
+        let t1 = fresh_var "exa" and t2 = fresh_var "exb" in
+        let nv = fresh_var "exn" and dv = fresh_var "exd" in
+        lane86_binop PMul n1 d2 t1
+          (lane86_binop PMul n2 d1 t2
+             (lane86_binop add (TVar t1) (TVar t2) nv
+                (lane86_binop PMul d1 d2 dv
+                   (k (TVar nv) (TVar dv) false))))
+  | Multiply ->
+      let nv = fresh_var "exn" in
+      if one1 && one2 then
+        lane86_binop PMul n1 n2 nv
+          (k (TVar nv) (mk_value (VInt 1)) true)
+      else if one1 then
+        (* (n1/1) * (n2/d2): den survives. *)
+        lane86_binop PMul n1 n2 nv (k (TVar nv) d2 false)
+      else if one2 then
+        lane86_binop PMul n1 n2 nv (k (TVar nv) d1 false)
+      else
+        let dv = fresh_var "exd" in
+        lane86_binop PMul n1 n2 nv
+          (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv) false))
+  | Divide ->
+      (* The divisor arrives normalised with den > 0 (see the walker):
+         the combination is exact with no division primop. *)
+      let nv = fresh_var "exn" and dv = fresh_var "exd" in
+      lane86_binop PMul n1 d2 nv
+        (lane86_binop PMul d1 n2 dv (k (TVar nv) (TVar dv) false))
+
+(** Lane 86 r29 (ADDENDUM 17(1)): scale-aware comparison of two
+    arithmetic sides: both sides lower through the exact intermediate
+    ([lane86_exact], which also runs the classic operand checks), an
+    exact-zero divisor faults like a classic division by zero, and
+    [finish] receives the cross-product variables ([c1 = n1*d2],
+    [c2 = n2*d1], dens positive by construction) to emit the decision
+    — the caller mirrors the classic arm's primop/negation shapes. *)
+let lane86_compare_scaled ctx ~statement left right finish =
+  let fault =
+    let k0 = fresh_cont "cmpdiv0" in
+    let dead = fresh_var "cmpdead" in
+    TLetCont (k0, [dead], mk_value VUnit,
+      TPrimApp (PDiv, [mk_value (VInt 1); mk_value (VInt 0)], k0))
+  in
+  lane86_exact ctx ~statement ~zero:fault left (fun n1 d1 _one1 ->
+      lane86_exact ctx ~statement ~zero:fault right (fun n2 d2 _one2 ->
+          let c1 = fresh_var "cmpc1" and c2 = fresh_var "cmpc2" in
+          lane86_binop PMul n1 d2 c1
+            (lane86_binop PMul n2 d1 c2 (finish c1 c2))))
+
 let rec collect_indexed_by_entries acc entries =
   List.fold_left
     (fun acc entry ->
@@ -15511,9 +15991,21 @@ and transform_condition_body ~position ctx cond =
          (CBL-74 in a FUNCTION argument, purpose gates, the txoutref
          ordering gate above: all fire first) — and allocates nothing
          itself. *)
+      (* Lane 86 r29 (ADDENDUM 17(1)): when either side carries a
+         fraction scale (V-pictured field or decimal literal), the
+         raw-integer comparison would compare unaligned magnitudes, so
+         both sides lower through the exact intermediate and the
+         decision compares cross products. Byte/data/linkage sides
+         stay on the historical path, as do scale-free sides. *)
+      let scaled =
+        (not either_txoutref) && (not both_data) && (not either_bs)
+        && (lane86_expr_max_scale ctx left > 0
+           || lane86_expr_max_scale ctx right > 0)
+      in
       let cmp_term =
         TLetCont (k, [cmp_result], TVar cmp_result,
-        TLet (x, transform_arith_expr ctx left,
+        (if not scaled then
+          TLet (x, transform_arith_expr ctx left,
           TLet (y, transform_arith_expr ctx right,
             wrap_operands (fun x_ref y_ref ->
               let xv = TVar x_ref and yv = TVar y_ref in
@@ -15536,7 +16028,34 @@ and transform_condition_body ~position ctx cond =
                   let gt_result = fresh_var "gt_result" in
                   TLet (gt_result, TPrimApp (lt_op, [yv; xv], k),
                     TIf (TVar gt_result, mk_value (VBool false),
-                      mk_value (VBool true))))))) in
+                      mk_value (VBool true))))))
+        else
+          TLetCont (k, [cmp_result], TVar cmp_result,
+          (* GreaterThan/NotGreaterThan swap the sides so the single
+             PLt decision keeps the historical operand order. *)
+          let (l, r) =
+            match op with
+            | GreaterThan | NotGreaterThan -> (right, left)
+            | _ -> (left, right)
+          in
+          let negate =
+            match op with
+            | NotEqual | NotLessThan | NotGreaterThan -> true
+            | _ -> false
+          in
+          let prim =
+            match op with
+            | Equal | NotEqual -> PEq
+            | _ -> PLt
+          in
+          lane86_compare_scaled ctx ~statement:"IF" l r (fun c1 c2 ->
+            let c1v = TVar c1 and c2v = TVar c2 in
+            if not negate then TPrimApp (prim, [c1v; c2v], k)
+            else
+              let ne_result = fresh_var "cmpneg_result" in
+              TLet (ne_result, TPrimApp (prim, [c1v; c2v], k),
+                TIf (TVar ne_result, mk_value (VBool false),
+                  mk_value (VBool true))))))) in
       check_cbl67_bool_utxo ctx left right;
       cmp_term
   | CondIdentifier (cond_name, var_name) ->

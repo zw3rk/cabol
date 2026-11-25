@@ -841,6 +841,7 @@ let r4p1c_validate_script_parameters env data_div params section_startpos
 %token <string> IDENTIFIER
 %token <string> STRING_LITERAL
 %token <int> INTEGER_LITERAL
+%token <int * int> DECIMAL_LITERAL
 %token <string> PICTURE_STRING
 %token EOF
 
@@ -1631,6 +1632,11 @@ value_item:
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
   | MINUS n = INTEGER_LITERAL { OpInteger (- n) }
+  (* Lane 86 r29 (ADDENDUM 17(1)): decimal VALUE literals align on
+     the decimal point at init (VALUE 1.5 into 9V99 binds 150). *)
+  | d = DECIMAL_LITERAL { let v, s = d in OpDecimal (v, s) }
+  | MINUS d = DECIMAL_LITERAL
+    { let v, s = d in OpDecimal (-v, s) }
   | ZERO { OpInteger 0 }
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
@@ -3779,6 +3785,13 @@ operand:
       op }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
+  (* Lane 86 r29 (ADDENDUM 17(1)): decimal literals align on the
+     decimal point; the (scaled value, scale) pair travels in the
+     operand. A leading MINUS is already folded by the lexer (or
+     arrives as a separate MINUS, negated below). *)
+  | d = DECIMAL_LITERAL { let v, s = d in OpDecimal (v, s) }
+  | MINUS d = DECIMAL_LITERAL
+    { let v, s = d in OpDecimal (-v, s) }
   (* TRUE / FALSE in operand position — needed so CALL can pass Bool
      flags to UPLC builtins (integer-to-bytestring's endianness etc.). *)
   | TRUE  { OpBool true }

@@ -40,3 +40,23 @@ val pic_float_digits : string -> int
 (** Lane 86 r24 (review r22 B1/B2): true iff [pic] carries at least
     one digit position in the COBOL picture-editing sense. *)
 val pic_has_digit_positions : string -> bool
+
+(** Lane 86 r29 (ADDENDUM 17(1)): trailing-P count of an integer
+    picture part (moved verbatim from [Transform]). *)
+val pic_trailing_p : string -> int
+
+(** Lane 86 r29 (ADDENDUM 17(1)): decimal-scale parameters of one
+    numeric picture: [(slots, trailing)] where [slots] counts the
+    fraction digit positions (after V / the editing point; a
+    leading-P block without an explicit point makes every intpart
+    slot fractional) and [trailing] counts trailing-P positions.
+    [None] for non-numeric pictures. Moved verbatim from
+    [Transform.lane86_pic_slots] so VALUE init, the exact engine and
+    the receiver checks share one definition. *)
+val pic_decimal_slots : string -> (int * int) option
+
+(** Lane 86 r29 (ADDENDUM 17(1)): align a literal value [v/10^s_dec]
+    to the receiver unit: [Some] of the truncated raw integer, or
+    [None] when the aligned value exceeds the 63-bit carrier. *)
+val align_init_value :
+  ptrunc:bool -> int -> int -> int * int -> int option

@@ -108,6 +108,15 @@ let fresh_var prefix =
    | None -> ());
   name
 
+(** Lane 86 r29 (ADDENDUM 17(1)): exact-power-of-10 by integer
+    arithmetic (a float [10.0 **] would round above 2^53; [n] is at
+    most 18 at literal sites — wider powers are chunked by the
+    binders). Moved verbatim from [Transform.lane86] so the exact
+    engine in [Transform_expr] and the capacity binders share it. *)
+let int_pow10 n =
+  let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
+  go n 1
+
 (** Lane 38 R6 R1: recorded lane-38 refusals (CBL-74/75 and the
     CBL-67 extension). During lowering the checks only RECORD
     (check-only: no fresh variables, no term change). If the lowering

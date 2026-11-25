@@ -161,6 +161,158 @@ let pic_is_numeric_storage pic =
   (not (has 'X' || has 'x' || has 'A' || has 'a'))
   && pic_has_digit_positions pic
 
+(** Lane 86 r29 (ADDENDUM 17(1)): trailing-P count of an integer
+    picture part. Moved verbatim from [Transform.size_trailing_p]. *)
+let pic_trailing_p intpart =
+  let intpart = pic_expand_repeats intpart in
+  let n = String.length intpart in
+  let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+  let last_dig = ref (-1) in
+  for i = 0 to n - 1 do
+    if is_digit intpart.[i] then last_dig := i
+  done;
+  if !last_dig < 0 then 0
+  else
+    let rec count_p i pacc =
+      if i >= n then pacc
+      else if i <= !last_dig then count_p (i + 1) pacc
+      else if intpart.[i] = 'P' then
+        let reps, next =
+          if i + 1 < n && intpart.[i + 1] = '(' then
+            let close =
+              match String.index_from_opt intpart (i + 2) ')' with
+              | Some j -> j
+              | None -> n
+            in
+            let k =
+              match
+                int_of_string_opt (String.sub intpart (i + 2) (close - i - 2))
+              with
+              | Some k when k > 0 -> k
+              | _ -> 1
+            in
+            (k, min n (close + 1))
+          else (1, i + 1)
+        in
+        count_p next (pacc + reps)
+      else count_p (i + 1) pacc
+    in
+    count_p 0 0
+
+(** Lane 86 r29 (ADDENDUM 17(1)): fraction-digit scale of one numeric
+    picture part. Moved verbatim from [Transform.lane86_frac_slots]. *)
+let pic_frac_slots frac =
+  let frac = pic_expand_repeats frac in
+  (* Lane 86 r28 (review r26 B4): a trailing CR/DB is a sign symbol,
+     not fraction digits — strip it before counting (the fraction
+     substring of ZZ9.99DB is 99DB). *)
+  let frac =
+    let n = String.length frac in
+    if n >= 2 then
+      let tail = String.sub frac (n - 2) 2 in
+      if tail = "CR" || tail = "DB" then String.sub frac 0 (n - 2) else frac
+    else frac
+  in
+  let n = String.length frac in
+  (* Lane 86 r28 (review r26 B4): only 9/Z/*/P and floating symbols
+     hold fraction digits. B, 0 and / are insertion characters (9.9B9
+     and 9.9/9 round at two places, 9.90 at one); the r24 shared
+     picture helper [pic_float_digits] counts the floating runs. *)
+  let is_digit = function '9' | 'Z' | '*' | 'P' -> true | _ -> false in
+  let rec go i acc =
+    if i >= n then acc
+    else if is_digit frac.[i] then go (i + 1) (acc + 1)
+    else go (i + 1) acc
+  in
+  go 0 0 + pic_float_digits frac
+
+(** Lane 86 r29 (ADDENDUM 17(1)): the fraction substring of a picture
+    (after [V], else after [.]), or [None] when the whole picture is
+    integral for rounding purposes. Moved verbatim from
+    [Transform.lane86_frac_part]. *)
+let pic_frac_part pic =
+  let upper = String.uppercase_ascii pic in
+  match String.index_opt upper 'V' with
+  | Some i -> Some (String.sub upper (i + 1) (String.length upper - i - 1))
+  | None -> (
+      match String.index_opt upper '.' with
+      | Some i -> Some (String.sub upper (i + 1) (String.length upper - i - 1))
+      | None -> None)
+
+(** Lane 86 r29 (ADDENDUM 17(1)): align a literal value [v/10^s_dec]
+    to the receiver unit [(slots, tens)]: the stored raw integer is
+    [trunc(v * 10^slots / 10^s_dec)] truncated toward zero, then
+    truncated to a multiple of [10^tens] when [ptrunc] (trailing-P
+    receivers). Returns [None] when the aligned value exceeds the
+    63-bit carrier (the callers saturate and the CBL-80 check refuses
+    with a location). A zero value always aligns to zero. *)
+let align_init_value ~ptrunc v s_dec (slots, tens) =
+  if v = 0 then Some 0
+  else
+    let aligned =
+      if slots >= s_dec then
+        let e = slots - s_dec in
+        if e > 18 then None
+        else
+          let p = Transform_utils.int_pow10 e in
+          if abs v > max_int / p then None else Some (v * p)
+      else
+        let e = s_dec - slots in
+        if e >= 19 then Some 0 else Some (v / Transform_utils.int_pow10 e)
+    in
+    match aligned with
+    | None -> None
+    | Some a ->
+        if (not ptrunc) || tens <= 0 then Some a
+        else if tens >= 19 then Some 0
+        else
+          let pt = Transform_utils.int_pow10 tens in
+          Some (a / pt * pt)
+
+(** Lane 86 r29 (ADDENDUM 17(1)): decimal-scale parameters of one
+    numeric picture. Moved verbatim from [Transform.lane86_pic_slots]. *)
+let pic_decimal_slots pic =
+  let upper = String.uppercase_ascii pic in
+  if String.contains upper 'X' || String.contains upper 'A' then None
+  else
+    let intpart =
+      match String.index_opt upper 'V' with
+      | Some i -> String.sub upper 0 i
+      | None -> (
+          match String.index_opt upper '.' with
+          | Some i -> String.sub upper 0 i
+          | None -> upper)
+    in
+    let tp = pic_trailing_p intpart in
+    if tp > 0 then Some (0, tp)
+    else
+      let slots =
+        match pic_frac_part pic with
+        | Some frac -> pic_frac_slots frac
+        | None ->
+            let intpart_e = pic_expand_repeats intpart in
+            let n = String.length intpart_e in
+            let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+            let first_dig =
+              let rec find i =
+                if i >= n then n
+                else if is_digit intpart_e.[i] then i
+                else find (i + 1)
+              in
+              find 0
+            in
+            let leading_p =
+              first_dig < n
+              && (let rec any i =
+                    i < first_dig
+                    && (intpart_e.[i] = 'P' || any (i + 1))
+                  in
+                  any 0)
+            in
+            if leading_p then pic_frac_slots intpart else 0
+      in
+      Some (slots, 0)
+
 (** Compute the default initial value for a data description based on
     its USAGE, VALUE, and PIC clauses. Returns a CPS term suitable as
     the RHS of a TLet binding for the variable.
@@ -194,9 +346,38 @@ let scalar_default (desc : Cabol_common.Ast.data_description) =
         | _ -> false)
     | _ -> false
   in
+  (* Lane 86 r29 (ADDENDUM 17(1)): align an integer/decimal VALUE
+     on the picture's decimal point via [align_init_value] (VALUE 2
+     into 9V99 binds 200; VALUE 1.5 into 9V99 binds 150), truncated
+     toward zero; decimal VALUEs additionally truncate to
+     trailing-P multiples, while integer VALUEs into trailing-P
+     pictures keep the raw binding (their low-order truncation
+     happens at stores). USAGE DATA items keep the unscaled literal
+     (the DATA route is unaffected). Overflow of the 63-bit carrier
+     saturates to 0 here and is refused with a location by
+     [Transform_expr.check_cbl80_numeric_value_fits] (saturation is
+     unreachable in an accepted program). *)
+  let scale_init_value ~ptrunc v s_dec =
+    match desc.usage with
+    | Some Cabol_common.Ast.Data -> v
+    | _ -> (
+        match desc.picture with
+        | Some pic -> (
+            match pic_decimal_slots pic with
+            | Some unit -> (
+                match align_init_value ~ptrunc v s_dec unit with
+                | Some a -> a
+                | None -> 0 (* saturate: refused by CBL-80 *))
+            | None -> v)
+        | None -> v)
+  in
   match desc.value with
   | Some (Cabol_common.Ast.OpInteger n) ->
-      Transform_utils.mk_value (Cps_ast.VInt n)
+      Transform_utils.mk_value
+        (Cps_ast.VInt (scale_init_value ~ptrunc:false n 0))
+  | Some (Cabol_common.Ast.OpDecimal (v, s)) ->
+      Transform_utils.mk_value
+        (Cps_ast.VInt (scale_init_value ~ptrunc:true v s))
   | Some (Cabol_common.Ast.OpLiteral s) -> bs_of_string s
   | Some value when is_low_values value -> empty_bs ()
   | Some _ -> Transform_utils.mk_value (Cps_ast.VInt 0)

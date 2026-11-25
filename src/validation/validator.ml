@@ -33,6 +33,51 @@ end
 let is_midnight_boolean_picture pic =
   String.equal (String.uppercase_ascii (String.trim pic)) "BOOLEAN"
 
+(** Lane 86 r29 (ADDENDUM 17(1)): true iff [pic] carries a decimal
+    scale — an explicit V, or an editing point over a numeric
+    picture. The Midnight route drops scales (Uint<64> storage), so a
+    scaled picture would silently miscompile aligned Cardano
+    arithmetic; the Midnight target refuses it located instead (see
+    TARGET020). Alphanumeric pictures with dots (no digit positions)
+    are unaffected. *)
+let midnight_has_decimal_scale pic =
+  let upper = String.uppercase_ascii pic in
+  String.contains upper 'V'
+  || (String.contains upper '.'
+      && String.exists
+           (function '9' | 'Z' | '*' | 'S' | 'P' -> true | _ -> false)
+           upper)
+
+(** Lane 86 r29: decimal literals in operands/expressions/conditions
+    (the ADDENDUM 17(1) syntax the Midnight route cannot align —
+    same TARGET020 refusal as scaled pictures). *)
+let rec operand_has_decimal = function
+  | OpDecimal _ -> true
+  | OpArrayAccess (_, idx) | OpQualifiedArray (_, _, idx) ->
+      List.exists operand_has_decimal idx
+  | OpFunctionCall (_, args) -> List.exists operand_has_decimal args
+  | _ -> false
+
+let rec arith_has_decimal expr =
+  match expr.node with
+  | AEOperand op -> operand_has_decimal op
+  | AEBinary (l, _, r) -> arith_has_decimal l || arith_has_decimal r
+  | AELengthOf _ -> false
+
+let rec cond_has_decimal cond =
+  match cond.node with
+  | CondCompare (l, _, r) -> arith_has_decimal l || arith_has_decimal r
+  | CondNot c -> cond_has_decimal c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      cond_has_decimal a || cond_has_decimal b
+  | CondContainsOp (_, op) | CondIn (op, _) -> operand_has_decimal op
+  | _ -> false
+
+let value_or_cond_has_decimal = function
+  | ValueCond op -> operand_has_decimal op
+  | Condition c -> cond_has_decimal c
+  | RangeCond (lo, hi) -> operand_has_decimal lo || operand_has_decimal hi
+
 (** Check if an identifier follows naming conventions *)
 let check_identifier_naming id loc collector =
   (* COBOL-style identifiers should use hyphens, not underscores *)
@@ -170,6 +215,11 @@ let rec validate_statement collector stmt =
         | AEBinary (left, Divide, right) ->
             (match right.node with
              | AEOperand (OpInteger 0) ->
+                 ErrorCollector.add_error collector stmt.loc "STMT002"
+                   "Division by zero"
+             (* Lane 86 r29: a decimal zero divisor ([0.0]) is the
+                same literal zero. *)
+             | AEOperand (OpDecimal (0, _)) ->
                  ErrorCollector.add_error collector stmt.loc "STMT002"
                    "Division by zero"
              | _ -> ());
@@ -554,6 +604,16 @@ let validate_target_compatibility collector program =
               (Printf.sprintf
                  "%s usage is only supported for COMPILER-TARGET. CARDANO-UPLC-V3; use PIC/OCTET-VECTOR/ZK-FIELD-ELEMENT types under MIDNIGHT-ZKIR-V1."
                  (string_of_usage (Blockchain usage)))
+        | DataDescription { picture = Some pic; _ }
+          when midnight_has_decimal_scale pic ->
+            (* Lane 86 r29 (ADDENDUM 17(1)): the Midnight route drops
+               fraction scales (Uint<64> storage), so a V/.-edited
+               picture would silently miscompile decimal-aligned
+               arithmetic. Refused located; target CARDANO-UPLC-V3. *)
+            ErrorCollector.add_error collector entry.loc "TARGET020"
+              (Printf.sprintf
+                 "PIC %s carries a decimal scale (V or editing point), which MIDNIGHT-ZKIR-V1 does not align: the Midnight route stores integers without a decimal point. Use an integer picture or target CARDANO-UPLC-V3."
+                 pic)
         | _ -> ());
       iter_procedure_statements proc (fun stmt ->
         (match stmt.node with
@@ -568,6 +628,40 @@ let validate_target_compatibility collector program =
           when List.exists Fun.id extra_rounded ->
             ErrorCollector.add_error collector stmt.loc "TARGET019"
               "ROUNDED is not supported under MIDNIGHT-ZKIR-V1; the Midnight route truncates at the receiver scale. Remove ROUNDED or target CARDANO-UPLC-V3."
+        | _ -> ());
+        (* Lane 86 r29 (ADDENDUM 17(1)): decimal literals need
+           decimal-point alignment, which the Midnight route does not
+           implement. Refused located (same code as scaled pictures);
+           the arithmetic itself stays a Midnight lowering concern. *)
+        (match stmt.node with
+        | AddStmt { source; dest; _ }
+          when operand_has_decimal source.node
+               || operand_has_decimal dest ->
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
+        | SubtractStmt { source; dest; _ }
+          when operand_has_decimal source.node
+               || operand_has_decimal dest ->
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
+        | ComputeStmt { expr; _ } when arith_has_decimal expr ->
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
+        | MoveStmt (source, dest)
+        | MoveDisclosureStmt (source, dest)
+          when operand_has_decimal source.node
+               || operand_has_decimal dest ->
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
+        | IfStmt { condition; _ } when cond_has_decimal condition ->
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
+        | EvaluateStmt { when_clauses; _ }
+          when List.exists
+                 (fun (wc, _) -> value_or_cond_has_decimal wc.node)
+                 when_clauses ->
+            ErrorCollector.add_error collector stmt.loc "TARGET020"
+              "Decimal literals (ADDENDUM 17(1)) need decimal-point alignment, which MIDNIGHT-ZKIR-V1 does not implement. Use integer operands or target CARDANO-UPLC-V3."
         | _ -> ());
         match cardano_only_statement_message stmt with
         | Some message ->

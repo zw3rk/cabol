@@ -100,6 +100,12 @@ and operand =
       identifier * identifier list (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
+  | OpDecimal of integer * integer
+    (** Decimal literal with an explicit decimal point ([1.5] is
+        [OpDecimal (15, 1)]): the scaled integer value and its fraction
+        scale. Lane 86 r29 (ADDENDUM 17(1)): literals align on the
+        decimal point, so the scale travels with the literal. The
+        scaled value always lies within +/- (2^62-1). *)
   | OpBool of bool
     (** Bool literal. Accepted in operand position so [CALL] can pass
         TRUE/FALSE to UPLC builtins that take a Bool flag (e.g.

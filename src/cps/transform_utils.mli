@@ -11,6 +11,9 @@ val with_compiler_state_lock : (unit -> 'a) -> 'a
 
 (** Generate fresh variable names *)
 val fresh_var : string -> var
+
+(** Lane 86 r29: exact 10^n by integer arithmetic. *)
+val int_pow10 : int -> int
 val fresh_cont : string -> cont
 val reset_var_counter : unit -> unit
 
