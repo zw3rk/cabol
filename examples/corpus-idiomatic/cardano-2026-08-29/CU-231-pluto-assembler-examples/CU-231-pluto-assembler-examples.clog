@@ -55,39 +55,37 @@
 % Offchain.hs sha256 12ef87af54bc2db73927961b09f2b9de063e06f42c9af501348b6fe3097644e1,
 % Haskell.hs sha256 4310d3659b887ecd1b55dd75f1079da3c4bbe4007a210762d09bf894c68110dd.
 %
-% Datum shape (the one deviation). The source datum is a single Data
-% value - the beneficiary key hash as Data - while this surface's datum
-% schemas are constructor compounds only (CLG-15: datum schemas come
-% only from imported datum modules; campaign-wide sweep this session:
-% zero bare-variable payloads in any artifact's just() position). The
-% imported datum module gift_datum_v1 therefore carries the datum as
-% the one-field product gift_datum(Beneficiary), Beneficiary typed
-% payment_key_hash (the CU-038 owner: PubKeyHash convention); datum
-% schema modules are not yet resolvable products at the base commit
-% (accepted-pending-route, A6, CLG-15). This is the CU-141 shape
-% coarsening with that row's recorded wording (its karda/pascard
-% siblings: the bare-bytestring datum becomes the one-field record; the
-% CU-138 combinator boundary): the wrap changes the datum ABI, not the
-% policy. Net acceptance relation (CLG-17): the whole on-chain policy
-% is expressible, so the posture is rung (a), the faithful one-clause
-% translation - on the wrapped datum shape neither weaker nor stronger
-% than the source (the same single membership leg over the same operand
-% pair); on the source's own bare datum encoding strictly stronger (a
-% bare Data datum fails the wrapped head where the source conditionally
-% accepts), and nothing is accepted where the source rejects. The bare
-% single-Data reading is grounded in the driver's toBuiltinData round
-% trip (Offchain.hs:47 with the twin's unsafeFromBuiltinData parse,
-% Haskell.hs:25) and matches the campaign's CU-141 reading of
-% newtype-over-BuiltinByteString datums as bare on-chain bytestrings;
-% the pin's own derivation (plutus ae5f8b3ff64766717694bdca3d0385e717a963b8,
-% stack.yaml:176-185) is not locally checked out, so the instance line
-% is not verifiable here - disclosed for review. The CU-148 alternative
-% (ignored datum plus a deployment-placeholder pkh fact) is refused on
-% trust-model grounds: the key is chosen per gift by the giver (the
-% give endpoint's PubKeyHash argument, Offchain.hs:39, :43-48), and
-% freezing it at deployment or dropping it to an ignore would change
-% who can authorize a grab; rung (a) is available, so CLG-17 requires
-% it.
+% Datum shape (exact, no deviation). The source datum is a single Data
+% value - the beneficiary key hash as Data. Newtypes over
+% BuiltinByteString derive ToData/FromData as a newtype, so the datum
+% on chain is bare `B #pkh` (REVIEW.md:80, the CU-136 newtype reading;
+% the lane kernel fixture models signatories as a DataList of [B pkh],
+% W6-001). The head therefore binds just(Beneficiary) with Beneficiary
+% datum-typed and NO datum schema module imported - the CU-136
+% Refund-leg shape. The body unwraps with the locked Data/bytes `=`
+% (G6): tx_signer(TxInfo, Signer) binds the key hash, then
+% Signer = Beneficiary compares the raw bytes and faults fail-closed on
+% a Constr datum, exactly as the original's EqualsData does (source
+% :33). Measured on the locked compiler at default AND -O1
+% (verify_CU-231.py): the bare-bytes datum accepts iff its key signs;
+% Constr0[bytes], integer, absent and non-member datums reject exactly
+% as the source does; non-unit redeemers (Constr1[I5], I7, Constr0[])
+% accept exactly as the source's ignored second argument does (source
+% :50, pkh-datum with ignored redeemer and ctx). The bare single-Data
+% reading is grounded in the
+% driver's toBuiltinData round trip (Offchain.hs:47 with the twin's
+% unsafeFromBuiltinData parse, Haskell.hs:25);
+% Net acceptance relation (CLG-17): rung (a), the faithful one-clause
+% translation - neither weaker nor stronger than the source except one
+% decided tightening (disclosed, CU-112 N2 precedent): a 27-byte datum
+% key with a matching 27-byte signatory is accepted by the source (raw
+% Data comparison, no width check) but rejected by the artifact
+% (tx_signer yields bytes(28) keys only). All other width-mismatched
+% rows agree (reject both sides). The CU-148 alternative (ignored datum
+% plus a deployment-placeholder pkh fact) stays refused on trust-model
+% grounds: the key is chosen per gift by the giver (the give endpoint's
+% PubKeyHash argument, Offchain.hs:39, :43-48); rung (a) is available,
+% so CLG-17 requires it.
 %
 % Low-level authoring content (the row's subject), construct by
 % construct. (1) The positional product decode - products via
@@ -136,39 +134,33 @@
 % constant exists anywhere in the source and none is fabricated
 % (CLG-10); nothing relocates (the datum already carries the key).
 %
-% Sibling note (CLG-18, controller reconciliation): the four concurrent
-% sibling lanes (pascard, adabasic, cabol, karda - all present in the
-% unit directory as this lane finished) read the same ABI (datum-borne
-% beneficiary key, spending purpose, ignored unit redeemer) and render
-% the same wrapped one-field datum with the same bare-encoding
-% deviation and net-relation shape - the unit tells one policy story;
-% per-language datum-module spellings differ as usual (locked per
-% artifact, CLG-02).
+% Sibling note (CLG-18, controller reconciliation): r31 re-verification
+% on the locked compiler supersedes the wrapped one-field datum: post-B1
+% a single-field fact literal decodes by its own Constr form, so the old
+% gift_datum_v1 wrap rejects the true bare-bytes grab and accepts a
+% foreign Constr wire (measured). The CU-136 bare-datum shape above is
+% the exact carrier; no datum schema module is imported or needed.
 %
-% Skeleton notes (CLG-02): the datum module gift_datum_v1 is imported
-% for the head's datum shape (see the datum-shape note above);
-% traversal_bound/2 is declared because the single body goal enumerates
-% signatories (fixture:7, CLG-13); no LD-D3 directives are declared -
-% the body defines no user-defined relations and the imported relation
-% carries its own contract (LD-D3); no redeemer tag facts are kept -
-% the redeemer is ignored unit Data with no tagged ABI (source :50;
-% Offchain.hs:61; the CU-227 note). Locked-form artifact:
-% accepted-pending-route per A6 - today's check route still rejects the
-% locked fixture surface (style guide read-first item 1, HARNESS.md
-% baseline 2026-09-22); per the work order this lane ran no builds,
-% parsers, or compilers - the controller verifies.
+% Skeleton notes (CLG-02): no datum module is imported (see the
+% datum-shape note above); traversal_bound/2 is declared because the
+% body goal enumerates signatories (fixture:7, CLG-13); no LD-D3
+% directives are declared - the body defines no user-defined relations
+% and the imported relation carries its own contract (LD-D3); no
+% redeemer tag facts are kept - the redeemer is ignored Data with no
+% tagged ABI (source :50; Offchain.hs:61; the CU-227 note). The
+% Data/bytes `=` unwrap (G6) is the locked comparison primitive.
 
 :- module(cu231_pluto_assembler_examples, [beneficiary_grab/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(gift_datum_v1).
 
 :- plutus(v3).
 :- export_validator(beneficiary_grab/1).
 :- traversal_bound(tx_signer/2, signatories_of(1)).
 
 % The head exposes the complete outer V3 path used by this validator
-% (CLG-04): the datum-borne beneficiary key binds in the head and flows
-% into the imported signer relation - the fixture's tx_signer leg
+% (CLG-04): the datum-borne beneficiary key binds in the head (bare
+% bytes, datum-typed, no schema) and is tested against the signatory
+% enumeration with the locked unwrap - the fixture's tx_signer leg
 % (fixture:18) minus the deadline leg this source does not have.
 % _Redeemer and _TxOutRef are named ignores, schema-checked completely
 % (LD-D1, CLG-05). Acceptance is exactly the source's single leg: the
@@ -178,7 +170,7 @@ beneficiary_grab(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(gift_datum(Beneficiary)))
-    )
+                        just(Beneficiary)))
 ) :-
-    tx_signer(TxInfo, Beneficiary).
+    tx_signer(TxInfo, Signer),
+    Signer = Beneficiary.

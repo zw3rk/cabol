@@ -66,3 +66,9 @@ Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on 
 - Class: PARTIAL, rows=6 accepts=1/3 rejects=3/3 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-231-pluto-assembler-examples_battery.py.
 - Disclosure: Beneficiary relocated into gift datum (just(bytes) wire, measured); datum-ignoring source accepts disclosed on 2 non-gift-datum rows, 3 rejects matched.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL, rows=12 accepts=3/4 rejects=8/8 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-231-pluto-assembler-examples_battery.py (rewritten: verify 12-row table).
+- Change: bare-datum unwrap rewrite (just(Beneficiary) + locked `=` unwrap, CU-136 shape); the r29 gift_datum_v1 wrap is refuted (disjoint accept sets) and superseded.
+- Disclosure: r29 oracle corrected (datum IS the compared value, rows 4-5 now Reject); 27-byte datum key disclosed tightening (row 11, CU-112 N2).

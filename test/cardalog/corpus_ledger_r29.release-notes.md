@@ -164,7 +164,7 @@
 | CU-228-scalus-merkle-tree | RECORDED-GAP | 5 | 0/1 | 4/4 |  |
 | CU-229-scalus-merkle-patricia-forestry | PARTIAL | 3 | 0/0 | 3/3 |  |
 | CU-230-scalus-bilinear-accumulators | RECORDED-GAP | 3 | 0/2 | 1/1 | CAP-BLS12-381-PAIRING,CAP-FOLD |
-| CU-231-pluto-assembler-examples | PARTIAL | 6 | 1/3 | 3/3 |  |
+| CU-231-pluto-assembler-examples | PARTIAL | 12 | 3/4 | 8/8 |  |
 | CU-232-purus-example-contracts | RECORDED-GAP | 6 | 0/1 | 3/5 |  |
 | CU-233-julc-java-examples | FAITHFUL | 6 | 2/2 | 4/4 |  |
 | CU-234-hebi-example-contracts | PARTIAL | 15 | 4/4 | 10/11 |  |
