@@ -756,3 +756,77 @@ RECORDED-GAP (143): see the ledger for the per-unit record
 - **B3b:** CU-022 "nowhere else" withdrawn; strict-shape boundary disclosed as decided behaviour (exact-arity datum decode + two-arm redeemer Case; off-shape rejects value-proven at both levels in r30-batteries/cu022_strictshape.r30.log; the source's derived-reader acceptance of off-arity datums is not re-run).
 - **B3c:** USAGE.md and examples/pascard/README.md corrected — R2 bare DOES warn PASC-W001 since r28 (value-proven).
 - **B3d (verified non-findings):** the review's CU-089 "vanilla vesting / 8/8 / forged deadline" and CU-236 "+25/+26 swap" texts do not exist at r29 HEAD — CU-089 already records PARTIAL total-module 5/5 with the hypothetical-consumer disclosure; CU-236's battery has 6 rows matching its 6/6 claim and its source has no deadline/premium concept. Nothing to change; recorded here so the next review does not re-raise them.
+
+## Lane 88 r31 (2026-11-25) — Opus review r30 REVISE, original-shaped proof
+
+Closes review r30 REVISE in one class (ADDENDUM 16: rewrite with
+surface features rather than leave gaps). All seven compiled PARTIAL
+units rebuilt from the ORIGINAL's encoding with value proof on
+original-shaped data (approved pluc, default and -O1); batteries live
+in corpus-idiomatic/cardano-2026-08-29/r31-batteries/ (params sidecars
+r31-batteries/CU-*.params.json). Live split 4/8/143.
+
+- **Ledger moves (B1):** CU-148/CU-154/CU-021/CU-057 PARTIAL, rewritten
+  with typed script parameters (PAS-26) carrying the instance values
+  off the datum (reviewer helpers as base, value-verified per row):
+  CU-148 9 rows (4+5), CU-154 11 rows (4+7, incl value-covered
+  partial), CU-021 14 rows (4+10, Guess leg dead disclosed), CU-057 11
+  rows (2+9, Claim leg dead disclosed). CU-112 PARTIAL, 10 rows (4+6):
+  OpShin hash-tag datum as `record constr 1441327542` (value-verified
+  vs the pinned compiler; open-bound corner pinned). CU-127/CU-136
+  PARTIAL -> RECORDED-GAP: nested-record reads (E008/E009) and bare
+  key-hash binds (E005) have no surface spelling (value-proven via
+  pascard check/compile probes); honest guards DatumHasNestedOrder /
+  DatumIsBareKeyHash give located refusals, same class as CU-231.
+- **B2:** all 18 tracked gap-proof logs re-pointed at the tracked
+  retired-form sources (r27-batteries/CU-*.head.pascard, incl CU-227
+  and CU-234) and regenerated — all CLAIM-NOT-VERIFIED, zero
+  OPERATIONAL-ERROR. The checker parses every log body (setup-failure,
+  missing-row, verdict, tally, claim rules) and fails on any
+  operational error or claim mismatch (bite-proven 6/6).
+- **B3a:** CU-089 is a purpose-pinned accept-all spending validator
+  (r29 finding re-read, real claim fixed); 5 original-shaped rows, no
+  rebuild. **B3b:** CU-022 15-row battery (1+14): 9 original-shaped +
+  6 strict-shape rows stated as source-accept/artifact-reject per the
+  ADDENDUM 2 strictness decision. **B3c:** CU-013/023/025/086/111
+  LIMITATIONS reworded to retired-form past tense (comment-only;
+  5 artifact pins re-pinned); CU-112/148/154/041 false surface claims
+  fixed. **Audit keepers:** CU-033/041/233/236 SHAPED (no rebuild);
+  CU-232 r31 battery (6/6) with honest why-labels (dual-signing
+  impossible on the surface; N6 unsatisfiable-ledger wording).
+- **N1 checker holes (mechanical, all in
+  scripts/test/pascard/check_corpus_records.py):** (1) STATUS.md
+  release table must equal regen_corpus_table.py output byte-for-byte
+  (bite-proven: fired on the stale 4/10/141 block at first run);
+  (2) GAP_CLAIM extended with narrow artifact-subject admit forms
+  (bite proof 4 fire / 4 silent; full-tree admit audit: every bare
+  admit in a gap record describes the source or a hypothetical branch,
+  so the broad form would false-positive); (3) new
+  make test-pascard-gap-refusal gate
+  (scripts/test/pascard/check_gap_refusal.py): every RECORDED-GAP unit
+  must refuse `pascard compile` with no artifact written (143/143
+  PASS). **N2 purpose fixtures:** sc_fixture gains optional ?wdrl
+  (TxInfo field 6, Map; default empty); test_ep_rewarding supplies both
+  reward credentials as map keys — every rewarding row ledger-shaped
+  (9/9 OK, verdicts unchanged).
+- **Round knock-on (test, not corpus):** the r31 PAS-26 params broke
+  the two enrolled OUnit value tests — they compiled the rewrites
+  without --params, evaluating the non-deployable curried audit form,
+  whose unevaluated body textually contains the unit term (Accept
+  misfire); fixed by deploying the sidecars in-tree, calibrating
+  signatories to the deployed param owner, failing loudly on unapplied
+  lambdas and on empty compile output, and resolving the checkout root
+  from the test executable (dune runs each test in its own build
+  subdir). Fixed suites green under exact alias conditions.
+- **CHECKS (all via heavy.sh, all signed):**
+  make test-pascard-corpus-records PASS (155 units, 4/8/143);
+  make test-pascard-purpose-evidence PASS (16 tests);
+  coverage self-test + audit PASS;
+  test/pascard + test/family runtest --force PASS (incl. the two fixed
+  enrolled suites 11/11 + 7/7);
+  route sweep 775 HOLD / 0 REGRESS;
+  test-pascard-gap-refusal 143/143.
+  Non-corpus tracked sources byte-identical to r30 HEAD (5c5e0f9f1):
+  the r30-to-tip diff touches only corpus dirs, scripts/test/pascard/,
+  src/kernel/sc_fixture.*, test_ep_rewarding.ml, the two enrolled
+  tests, and the Makefile gap-refusal target.
