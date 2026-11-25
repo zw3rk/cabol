@@ -174,6 +174,7 @@ def main():
     trees = {}
     failures = []
     failed_units = set()
+    processed_units = set()
     fetched = 0
     for ud in unit_dirs:
         if not ud.is_dir():
@@ -185,6 +186,7 @@ def main():
         meta = parse_source_md(root / UNITS / unit)
         if not (meta["repo"] and meta["commit"] and meta["path"] and meta["sha256"]):
             failures.append("%s: SOURCE.md pin incomplete" % unit)
+            processed_units.add(unit)
             continue
         entry = {"repo": meta["repo"], "commit": meta["commit"], "files": {}}
         # The SOURCE file itself.
@@ -193,10 +195,12 @@ def main():
         except RuntimeError as e:
             failures.append("%s: %s" % (unit, e))
             failed_units.add(unit)
+            processed_units.add(unit)
             continue
         if hashlib.sha256(raw).hexdigest() != meta["sha256"]:
             failures.append("%s: SOURCE sha256 mismatch for %s" % (unit, meta["path"]))
             failed_units.add(unit)
+            processed_units.add(unit)
             continue
         dest = cache / meta["repo"] / meta["commit"] / meta["path"]
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -337,15 +341,26 @@ def main():
                                     "via": cite, "resolved": how}
             fetched += 1
         manifest[unit] = entry
+        processed_units.add(unit)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     # Units whose SOURCE original is unfetchable (repo gone at the pin)
     # are recorded here; the checker exempts exactly these units (their
-    # oracle notes independently record the fetch failure).
+    # oracle notes independently record the fetch failure). Merge with
+    # the existing record so a --unit run never wipes other units, and
+    # drop units that fetch cleanly now.
     ff_path = cache / "fetch-failures.json"
-    ff_path.write_text(
-        json.dumps({u: {"reason": "SOURCE original unfetchable"} for u in sorted(failed_units)},
-                   indent=1) + "\n", encoding="utf-8")
+    try:
+        ff_old = json.loads(ff_path.read_text(encoding="utf-8"))
+        if not isinstance(ff_old, dict):
+            ff_old = {}
+    except (OSError, json.JSONDecodeError):
+        ff_old = {}
+    for u in processed_units:
+        ff_old.pop(u, None)
+    for u in sorted(failed_units):
+        ff_old[u] = {"reason": "SOURCE original unfetchable"}
+    ff_path.write_text(json.dumps(ff_old, indent=1) + "\n", encoding="utf-8")
     print("fetched files: %d units: %d cache: %s" % (fetched, len(manifest), cache))
     if failures:
         print("FAIL %d:" % len(failures))
