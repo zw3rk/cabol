@@ -170,4 +170,5 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 ## karda-r37 battery (CU-048-nebula)
 
 - Supersedes the karda-r36 battery record (9 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 15 rows (9 carried + 6 new old-decoder-leniency rows), 8 original accepts, 7 original rejects, 9 MATCH + 6 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
+- Lane 90 r38 (review r37 B2): the script-owner row is rebuilt original-shaped (extra input address un-double-wrapped; the wrapped arg the original refuses is gone) and renamed disclosed-cancel-script-owner-input — 15 rows, 9 original accepts, 6 original rejects, 8 MATCH + 7 disclosed DIFFs (all fail-closed).
 - Texts corrected: the Sell-row encoder label now says TradeAction Sell = Constr 0 [] (was the copy-pasted Cancel label); the decoder-leniency corners are enumerated above instead of the stale "unresolved arity sensitivity" framing.

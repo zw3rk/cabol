@@ -48,7 +48,7 @@ Tallies: 3 FAITHFUL / 16 PARTIAL / 136 RECORDED-GAP
 | CU-045-minswap-stableswap | minswap/minswap-stableswap@0f093d57f158 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-046-sundaeswap-yield-farming-v2-freezer | SundaeSwap-finance/sundae-yield-v2@2c17e3005eab | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-047-jpg-store-contracts-v3 | jpg-store/contracts-v3@de7365cb3f06 | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-048-nebula | spacebudz/nebula@4226eae252f3 | PARTIAL | 15 | 8 | 7 | yes |
+| CU-048-nebula | spacebudz/nebula@4226eae252f3 | PARTIAL | 15 | 9 | 6 | yes |
 | CU-050-projected-nft-whirlpool | PaimaStudios/projected-nft-whirlpool@53f8840c2535 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-051-encoins-core-aiken | encryptedcoins/encoins-core-aiken@76f05275cf4b | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-052-cip-113-programmable-tokens-core | cardano-foundation/cip113-programmable-tokens@9db7e0629a15 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -164,6 +164,7 @@ Tallies: 3 FAITHFUL / 16 PARTIAL / 136 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | FAITHFUL | 7 | 2 | 5 | yes |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2 | 4 | yes |
 <!-- KARDA-CORPUS-END -->
+
 
 
 

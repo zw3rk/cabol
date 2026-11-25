@@ -21,9 +21,9 @@ row reject-cancel-stranger  expect=reject artifact=reject
   arg-sha: b840c862a9957771549c863ce602b5128401ac359e6b464a2abf37341b6fe187
   default=reject o1=reject OK
   encode: TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
-row reject-cancel-script-owner-input  expect=reject artifact=reject
-  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): Cancel with Listing(script S) + same-script input; source accepts via script-credential arm; nebula.ak:53; utils.ak:47,51-66 (inputs traversal dropped fail-closed)
-  arg-sha: 7f36d9b2c6dca8a9c3c638b394fdcc028d03e03e9374abbabf5ce138f97148da
+row disclosed-cancel-script-owner-input  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts; r38 rebuild): Cancel with Listing(script S) + same-script input; source accepts via script-credential arm (nebula.ak:53; utils.ak:47,51-66); the artifact inputs traversal is dropped fail-closed. Rebuilt with the extra input address un-double-wrapped (the wrapped arg the original refuses is gone).
+  arg-sha: a3481056f450b945942c9cbf935b61caf35589f18fd8b649518575f0306f978a
   default=reject o1=reject OK
   encode: TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
 row reject-sell-listing  expect=reject artifact=reject
@@ -83,6 +83,6 @@ row extra-datum-bid-arity  expect=accept artifact=reject
   arg-sha: 83e8e3750684357d9e17a05c2fef6f5b90899e6231f9454dc671446b756e5efb
   default=reject o1=reject OK
   encode: datum BiddingDetails arity 3; oracle: extra field ignored; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
-rows_tested=15 accepts_matched=8 rejects_matched=7
+rows_tested=15 accepts_matched=9 rejects_matched=6
 
 RESULT: CLAIM-VERIFIED
