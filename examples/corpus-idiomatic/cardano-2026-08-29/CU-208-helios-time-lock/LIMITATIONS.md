@@ -109,7 +109,7 @@ posture: concrete first-order instances, per-language spellings above.
 
 - Value battery CU-208-helios-time-lock.json (4 rows, source-shaped ScriptContext data, 2 source-accept + 2 source-reject rows) ends
   CLAIM-VERIFIED at compile default and -O1: every row matches at both levels.
-- Net relation vs the source: strictly stronger - the artifact accepts exactly the source's beneficiary after-lock arm and rejects the owner before-lock arm the source accepts.
+- Net relation vs the source: strictly stronger - beneficiary after-lock spends here match the source; the owner before-lock arm the source accepts is refused here.
 - Prover log: r34-batteries/CU-208-helios-time-lock.log
 
 ## karda-r36 battery (CU-208-helios-time-lock)

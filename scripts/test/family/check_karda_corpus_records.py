@@ -107,6 +107,9 @@ ACCEPT_CLAIM_RE = re.compile(r"(the|this|that)\s+artifact\s+accepts\b",
 BENIGN_FAIL_CLOSED_RE = re.compile(
     r"the artifact accepts nothing and rejects nothing(?!\s+but\b)",
     re.IGNORECASE)
+VOIDED_FAIL_CLOSED_RE = re.compile(
+    r"(the|this|that)\s+artifact\s+accepts\s+nothing\s+and\s+rejects\s+nothing\s+but\b",
+    re.IGNORECASE)
 BENIGN_ACCEPTS_NOTHING_RE = re.compile(
     r"(the|this|that)\s+artifact\s+accepts\s+nothing\b", re.IGNORECASE)
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
@@ -184,6 +187,40 @@ def karda_sections(sec):
     ]
 
 
+SIBLING_LANES = ("adabasic", "cabol", "pascard", "cardalog")
+KARDA_HEADS = ("## karda", "## lane 90", "## lane-90", "## r31", "## r34")
+OTHER_HEADS = ("## adabasic", "## cabol", "## pascard", "## cardalog",
+               "## rc ", "## r4", "## r1 ", "## lane ", "## m3", "## r2 ",
+               "## controller", "## round", "## compile-examples",
+               "## ledger", "## not ", "## proposed", "## expressibility",
+               "## fidelity")
+
+
+def nonlane_text(sec):
+    """The file minus other-lane spans: `## ` sections are attributed by
+    span to their lane (a free-form heading inherits the enclosing span).
+    Spans owned by sibling lanes or other-lane provenance are dropped;
+    karda spans, lane-90/r31/r34 records, unheaded prose and unclassified
+    headings in a karda span stay in scope. Lane 90 r38 (review r37 B3d):
+    accept-language planted in a non-karda, non-lane section (e.g. the
+    `## notes` bite, which inherits the trailing karda span) must fail,
+    while sibling lanes' own disclosures stay out of scope."""
+    parts = re.split(r"(?m)^(?=## )", sec)
+    keep = []
+    karda_span = True
+    for p in parts:
+        m = re.match(r"## ", p)
+        if m:
+            low = p[:32].lower()
+            if low.startswith(KARDA_HEADS):
+                karda_span = True
+            elif low.startswith(OTHER_HEADS):
+                karda_span = False
+        if karda_span:
+            keep.append(p)
+    return "".join(keep)
+
+
 def karda_texts(root, unit, row):
     """Karda-owned record text for the forbidden-phrase rule."""
     texts = {}
@@ -202,11 +239,13 @@ def karda_texts(root, unit, row):
         sec = open(lim, errors="replace").read()
         for i, body in enumerate(karda_sections(sec)):
             texts["limitations-karda-%d" % i] = body
+        texts["limitations-nonlane"] = nonlane_text(sec)
     ver = os.path.join(root, UNITS_REL, unit, "VERIFICATION.md")
     if os.path.exists(ver):
         sec = open(ver, errors="replace").read()
         for i, body in enumerate(karda_sections(sec)):
             texts["verification-karda-%d" % i] = body
+        texts["verification-nonlane"] = nonlane_text(sec)
     texts["ledger-disclosure"] = row.get("disclosure") or ""
     return texts
 
@@ -839,10 +878,20 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
     # case-insensitive and determiner-robust ("The ...", "this ..."),
     # and the benign fail-closed registration no longer masks a
     # continuation ("... rejects nothing but every bid" fails). The
-    # scope stays karda-owned sections (the .karda header, ## karda...
-    # sections, the ledger disclosure): accept-language in other lanes'
-    # sections or free-form notes is out of scope by design.
+    # scope is the karda-owned file minus sibling-lane sections (the
+    # .karda header, the ## karda... sections, the ledger disclosure, and
+    # the non-lane remainder: provenance, battery appendices, free-form
+    # notes). Accept-language in a sibling lane's own ## adabasic/cabol/
+    # pascard/cardalog section stays out of scope; a `## notes` plant in
+    # the karda unit's file fails. A fail-closed registration voided by a
+    # `but` continuation fails outright instead of scrubbing clean.
     for name, text in karda_texts(root, u, row).items():
+        vm = VOIDED_FAIL_CLOSED_RE.search(text)
+        if vm:
+            i = vm.start()
+            fail(u, "gap-text", "%s voids a fail-closed claim with 'but' (...%s...)"
+                 % (name, text[max(0, i - 60):i + 60].replace("\n", " / ")))
+            continue
         scrubbed = BENIGN_FAIL_CLOSED_RE.sub(
             "", BENIGN_ACCEPTS_NOTHING_RE.sub("", text))
         m = ACCEPT_CLAIM_RE.search(scrubbed)
