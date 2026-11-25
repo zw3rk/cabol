@@ -137,10 +137,15 @@ let compile_cli ~label ~opt ?params src =
              with End_of_file -> ());
             Buffer.contents buf)
       in
+      (* Lane 88 r31: temp_file pre-creates uplc_path, so a failed
+         compile leaves an empty file behind — surface the compile
+         log instead of feeding an empty program to pluc. *)
       if Sys.file_exists uplc_path then (
         let uplc = read_file uplc_path in
         (try Sys.remove uplc_path with Sys_error _ -> ());
-        uplc)
+        if String.trim uplc = "" then
+          assert_failure (label ^ " compiled empty: " ^ log)
+        else uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
