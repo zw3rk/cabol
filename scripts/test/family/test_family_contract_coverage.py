@@ -61,6 +61,36 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("inventory=159", result.stdout)
 
+    def test_source_ids_are_stable(self):
+        # B1 (lane-99 r33): census source ids are assigned once and never
+        # renumbered. The committed map is the authority; the manifest must
+        # agree with it row for row, and the cross-language oracle ids pinned
+        # by test/karda/test_enrolled_bounds_purpose.ml must keep resolving
+        # to the same enrolled paths.
+        import json as _json
+        id_map = _json.loads(law.SOURCE_ID_MAP.read_text())
+        manifest = law.load_manifest()
+        rows = manifest["source_rows"]
+        self.assertEqual(len(rows), len(id_map))
+        for row in rows:
+            self.assertEqual(id_map[row[1]], row[0])
+        self.assertEqual(
+            {row[0] for row in rows}, set(id_map.values()))
+        oracle = {
+            "source-038": "examples/family/contracts/FC00-always-accept/karda/port.karda",
+            "source-047": "examples/family/contracts/FC01-vesting/karda/claim.karda",
+            "source-048": "examples/family/contracts/FC01-vesting/karda/port.karda",
+            "source-049": "examples/family/contracts/FC01-vesting/karda/refund.karda",
+            "source-056": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+            "source-061": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+            "source-066": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+            "source-077": "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+            "source-088": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+            "source-094": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
+        }
+        for sid, path in oracle.items():
+            self.assertEqual(id_map[path], sid)
+
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
         self.assertEqual(len(rows), 77)
@@ -603,8 +633,8 @@ class CensusTests(unittest.TestCase):
         relabeled_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-092" else role)]
-                for source_id, role in rows if source_id != "source-091"
+                             if source_id == "source-086" else role)]
+                for source_id, role in rows if source_id != "source-085"
             ])
         with self.assertRaisesRegex(
                 ValueError,
@@ -616,7 +646,7 @@ class CensusTests(unittest.TestCase):
         duplicate_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-092" else role)]
+                             if source_id == "source-086" else role)]
                 for source_id, role in rows
             ])
         with self.assertRaisesRegex(

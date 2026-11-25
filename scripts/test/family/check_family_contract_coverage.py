@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "test/family/family_contract_coverage.json"
+SOURCE_ID_MAP = ROOT / "test/family/family_contract_coverage_ids.json"
 REPORT = ROOT / "lode/language-family/FAMILY-CONTRACT-COVERAGE.md"
 DOCS = [ROOT / "examples/family/README.md", ROOT / "examples/family/PORTFOLIO.md",
         ROOT / "examples/family/DEFECTS.md", ROOT / "examples/family/EXPOSE.md"]
@@ -1255,14 +1256,46 @@ def is_karda_table(path, data):
     return False
 
 
+# STABLE CENSUS-ID RULE (family-wide, 2026-11-26, lane-99 r33 B1).
+# Census source ids are assigned ONCE and never renumbered: positional ids
+# broke other languages' tests every time a lane enrolled rows (Karda
+# test_enrolled_bounds_purpose pins e.g. FC00/always-accept = source-038).
+# The committed map test/family/family_contract_coverage_ids.json is the
+# authority: path -> id, seeded from the 2026-11-25 inventory.
+# To enroll a NEW source: append its path to the map with the next free id
+# (one past the current maximum; never reuse a retired id), append its row
+# at the END of source_rows, and keep the rows listed in ascending numeric
+# id order. Never reorder, delete, or reassign an existing row: the checker
+# below (`source_rows`) rejects any drift, and the Karda enrolled-bounds
+# suite pins the cross-language oracle ids.
+def load_source_id_map():
+    try:
+        mapping = json.loads(SOURCE_ID_MAP.read_text())
+    except OSError:
+        fail("SOURCE-ID-MAP-MISSING")
+    if not isinstance(mapping, dict): fail("SOURCE-ID-MAP-SHAPE")
+    seen = set()
+    for path, sid in mapping.items():
+        if not isinstance(path, str) or not isinstance(sid, str) \
+           or not re.fullmatch(r"source-\d{3}", sid): fail("SOURCE-ID-MAP-SHAPE")
+        if sid in seen: fail("SOURCE-ID-MAP-DUP")
+        seen.add(sid)
+    return mapping
+
+
 def source_rows(manifest, tracked):
     expected = source_paths(tracked); rows = manifest["source_rows"]
+    id_map = load_source_id_map()
     if not isinstance(rows, list) or len(rows) != len(expected): fail("SOURCE-ROWS")
-    paths, result = [], []
+    if set(id_map) != set(expected): fail("SOURCE-ID-MAP-COVERAGE")
+    paths, result, prev_num = [], [], -1
     for n, row in enumerate(rows):
         if not isinstance(row, list) or len(row) != 14: fail("SOURCE-WIDTH")
         sid, path, byte_count, sha, classification, policy, variants, true_form, group, route, invalid, artifact, level, gate = row
-        if sid != f"source-{n:03d}" or path in paths or path not in expected: fail("SOURCE-ID-PATH")
+        if path in paths or id_map.get(path) != sid: fail("SOURCE-ID-PATH")
+        number = int(sid[len("source-"):])
+        if number <= prev_num: fail("SOURCE-ID-ORDER")
+        prev_num = number
         actual = (ROOT / path).read_bytes(); lang, scope, kind = derived_identity(path)
         if len(actual) != byte_count or hashlib.sha256(actual).hexdigest() != sha: fail("SOURCE-DIGEST")
         if path.endswith("/CABOL.md") and (scope != "reference" or classification != "reference"): fail("CABOL-CLASS")
@@ -1271,7 +1304,7 @@ def source_rows(manifest, tracked):
             if table and (classification, policy, variants, true_form, level) != ("deprecated", None, [], False, "L0"): fail("KARDA-TABLE-OWNERSHIP")
             if not table and classification == "deprecated": fail("KARDA-COMPAT-OWNERSHIP")
         paths.append(path); result.append((path, lang, scope, kind, row))
-    if paths != expected: fail("SOURCE-INVENTORY")
+    if set(paths) != set(expected): fail("SOURCE-INVENTORY")
     return result
 
 
