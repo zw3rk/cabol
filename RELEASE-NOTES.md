@@ -152,7 +152,7 @@ Tallies: 1 FAITHFUL / 11 PARTIAL / 143 RECORDED-GAP
 | CU-208-helios-time-lock | wowica/helios-time-lock@877a24b54b6d | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-210-helios-escrow | PiotrNap/escrow-smart-contract@e037ac7ea854 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-211-pebble-linear-vesting | HarmonicLabs/pebble@9f1ee2edb7d8 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
-| CU-212-pebble-two-party-escrow | HarmonicLabs/pebble@9f1ee2edb7d8 | PARTIAL | 7 | 2/2 | 5/5 | True |
+| CU-212-pebble-two-party-escrow | HarmonicLabs/pebble@9f1ee2edb7d8 | PARTIAL | 22 | 4/4 | 12/12 | True |
 | CU-213-cardano-masterpiece | HarmonicLabs/the-cardano-masterpiece@9b10fa17dd0f | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
 | CU-214-reward-governance-votes | HarmonicLabs/reward-gov-votes@84b7c677d4c7 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-225-hydrozoa | cardano-hydrozoa/hydrozoa@c75b9d7c0627 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
@@ -168,6 +168,7 @@ Tallies: 1 FAITHFUL / 11 PARTIAL / 143 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
 <!-- ADABASIC-CORPUS-END -->
+
 
 
 

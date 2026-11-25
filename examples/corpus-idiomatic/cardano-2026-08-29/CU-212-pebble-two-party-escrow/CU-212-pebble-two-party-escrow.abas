@@ -1,3 +1,4 @@
+' RECORDED PARTIAL (lane 99 r30 B3): buyer/seller are typed PARAMETERs; the datum is the source one-field deadline.
 ' unit-id: CU-212-pebble-two-party-escrow
 ' corpus-row: CC-0212
 ' source-repo: HarmonicLabs/pebble
@@ -72,46 +73,36 @@
 ' exactly the source's policy. recover renders the source's
 ' check-free accept.
 '
-' Parameter relocation (ABA-24(3)): this surface has no PARAMETER
-' construct (ABA-20) and no sanctioned key-hash constant spelling
-' (ABA-16, FAM-2), so buyer, seller, and price relocate into the
-' decoded datum -- an instance/trust-model change: parameter
-' selection moves from compile time to output-datum configuration,
-' and the script address no longer proves who the counterparties
-' are. Relocation also makes the DIM reject the source's own
-' one-field state datums: no arm, recover included, can fire on a
-' source-shaped deposit; per-arm comparisons with the source only
-' align on relocated four-field deposits. The DIM likewise rejects
-' the malformed and missing datums the recover endpoint exists to
-' sweep, so recover is stronger than the source there.
+' Buyer and seller are typed PARAMETERs (lane 99 r30 B3 rewrite of
+' the r27 relocation): the instance keys travel in the --params
+' deployment sidecar, never in source text and never in the datum.
+' Price is consumed only by the inexpressible accept arm and is not
+' declared. The r27 four-field relocation is withdrawn: the datum is
+' the source's one-field deadline again, so refund/settle fire on
+' source-shaped deposits and the script address proves the pair.
+' Relocated four-field datums now reject at the arity-strict gate
+' (disclosed datum-arity strictness); the recover sweeps of
+' malformed/missing datums reject at the same gate (disclosed).
 '
-' Net acceptance relation: neither weaker nor stronger overall.
-' Stronger: accept accepts nothing where the source accepts a
-' non-empty class; recover rejects malformed/missing-datum sweeps
-' the source accepts; the four-field decode is stricter than the
-' source's one-field state decode. Weaker: refund accepts the
-' open-bound-at-deadline tick the source's raw-point strict >
-' rejects.
-' Configuration-dependent: buyer, seller, and price are datum-
-' selected rather than compile-time-selected, so comparisons only
-' align when the deposit datum names the true parties.
+' Net acceptance relation: PARTIAL. Refund matches the source
+' wherever a datum is present (buyer signature plus the
+' strictly-past-deadline fence, index.pebble:73-82); settle matches
+' wherever a datum is present (both signatures, :85-89). Accept
+' fails closed (value/input/output legs inexpressible, :41-70).
+' Recover's malformed/missing-datum sweeps reject at the datum gate
+' (:92-95). Refund accepts the open-bound-at-deadline tick the
+' source's raw-point strict > rejects (decided LD-A3 corner,
+' disclosed). Over-long datums reject at the arity-strict gate
+' where the source reads positionally (disclosed strictness).
 '
-' Schema note: USES TwoPartyEscrowDatumV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products
-' resolve at this base). Shape: Buyer and Seller PaymentKeyHash
-' (the source's PubKeyHash parameters), Price Int (lovelace; no
-' artifact leg reads it -- its checking leg is the inexpressible
-' payment output), Deadline PosixTime (the source's POSIX-
-' millisecond int) -- PascalCased per house style, as are the
-' endpoint names (accept/refund/settle/recover become AcceptTrade/
-' Refund/Settle/Recover; the accept arm label takes the CU-017
-' compound-label house form because the bare Accept is the
+' Schema note: USES TwoPartyEscrowDatumV1 is kept for the datum
+' census (named for the source state); no DIM resolves through it
+' since the datum is the source-declared one-field deadline record
+' below. Endpoint names keep the house form (accept/refund/settle
+' become AcceptTrade/Refund/Settle; the accept arm label takes the
+' CU-017 compound-label house form because the bare Accept is the
 ' case-insensitive ACCEPT keyword (ABA-18) and cannot head a CASE
 ' label -- R1 A1 rename, spelling only, no policy change).
-' Requiring and decoding the datum mirrors
-' the source's typed state decode on the arms that read it: a
-' missing or malformed datum rejects at the DIM, before any policy
-' statement runs.
 
 CONTRACT FamilyPebbleTwoPartyEscrow
 TARGET PlutusV3
@@ -120,66 +111,54 @@ TYPE Refund AS CONSTR 1 ()
 TYPE Settle AS CONSTR 2 ()
 USES TwoPartyEscrowDatumV1
 
+' The source datum is the one-field deadline state (escrow.ts:4-17:
+' Constr 0 [I deadline]); buyer, seller, price are script parameters
+' (index.pebble:33-35). The declaration below mirrors the source
+' datum exactly; buyer/seller travel in the sidecar.
+TYPE EscrowDatum AS RECORD
+  deadline AS PosixTime
+END TYPE
+
 VALIDATOR TwoPartyEscrow
     SPENDING CONTEXT Ctx
-    DIM EscrowState AS TwoPartyEscrowDatum = Ctx.Datum
+    PARAMETER Buyer AS PaymentKeyHash
+    PARAMETER Seller AS PaymentKeyHash
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS EscrowDatum
 
-    SELECT CASE REDEEMER
-        CASE AcceptTrade
-            ' The seller completes the trade and is paid. The
-            ' source owes this arm: the seller must sign
-            ' (index.pebble:45); the tx must be incapable of
-            ' landing after the deadline -- a Finite upper bound
-            ' at or before it (index.pebble:49-50); exactly one
-            ' escrow input counted by payment credential
-            ' (index.pebble:54-56); a payment output to the
-            ' seller of at least price (index.pebble:61-64); and
-            ' that output carrying an inline datum holding the
-            ' spent UTxO's own ref (index.pebble:66-69). Upper-
-            ' bound, input/output, value, and output-datum access
-            ' are all unexposed on the locked surface, so the arm
-            ' cannot be enforced.
-            ' Folded into this arm: source spend recover() on no
-            ' state (index.pebble:92-95) shares outer wire tag
-            ' Constr 0 with accept at the same empty payload --
-            ' escrow.ts:13 accept = Constr(0, []), escrow.ts:16
-            ' recover = Constr(0, []) reached only when the datum
-            ' does not parse as a state (r4 A1 verified against
-            ' the pinned driver; no invented or merged tags, B3
-            ' rule satisfied) -- so tag dispatch cannot name them
-            ' separately (tags must be distinct within one SELECT,
-            ' CU-213 precedent). The driver dispatches a
-            ' tag-0 spend with a parsing datum to the accept path
-            ' (recover fires only when the datum does not parse as
-            ' a state, escrow.ts:16-17), and the DIM already rejects
-            ' the malformed/missing datums recover exists to sweep
-            ' -- so the merged arm keeps the accept fail-closed
-            ' REJECT; recover's standalone ACCEPT on decodable
-            ' datums (which the source's accept path would refuse
-            ' without its five legs) is not rendered.
-            REJECT "accept cannot be verified"
-        CASE Refund
-            ' Buyer reclaims the funds once the seller has run
-            ' out of time (index.pebble:73-82): the buyer must
-            ' sign, and the tx cannot be on-chain before its
-            ' lower bound, so that bound must already be past
-            ' the deadline -- strictly, per the source's own >.
-            REQUIRE EscrowState.Buyer IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart > EscrowState.Deadline
-            ACCEPT
-        CASE Settle
-            ' Both parties agree on an outcome -- any split, any
-            ' time (index.pebble:85-89). Both must sign; the
-            ' source adds no other check.
-            REQUIRE EscrowState.Buyer IN Ctx.Signers
-            REQUIRE EscrowState.Seller IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            ' The source defines exactly four spend endpoints
-            ' (index.pebble:41,73,85,95); CASE ELSE is the
-            ' sanctioned totality spelling (LD-A4) and is
-            ' unreachable for the source's own redeemer type.
-            REJECT "unsupported redeemer"
-    END SELECT
+        MATCH Ctx.REDEEMER
+            WHEN AS Refund
+                    ' Buyer reclaims the funds once the seller has run
+                    ' out of time (index.pebble:73-82): the buyer must
+                    ' sign, and the tx cannot be on-chain before its
+                    ' lower bound, so that bound must already be past
+                    ' the deadline -- strictly, per the source's own >.
+                    ' Buyer is the instance key from the sidecar.
+                    REQUIRE TRANSACTION_SIGNED_BY(Buyer)
+                    REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(deadline)
+                    ACCEPT
+                WHEN AS Settle
+                    ' Both parties agree on an outcome -- any split, any
+                    ' time (index.pebble:85-89). Both must sign; the
+                    ' source adds no other check. Keys from the sidecar.
+                    REQUIRE TRANSACTION_SIGNED_BY(Buyer)
+                    REQUIRE TRANSACTION_SIGNED_BY(Seller)
+                    ACCEPT
+            WHEN OTHER
+                ' Tag 0 (accept with a parsing datum, recover without
+                ' one: index.pebble:41-70,92-95; escrow.ts:13,16-17)
+                ' is deliberately unrouted: the accept legs
+                ' (upper-bound fence, input census, seller payment,
+                ' inline-datum tag) are inexpressible, and MATCH arms
+                ' must end with ACCEPT, so no honest WHEN AS
+                ' AcceptTrade arm exists. Do not add one. Tag-0
+                ' spends reject here; the source's accept path would
+                ' need its five legs and its recover path needs an
+                ' unparsable datum the gate already rejects.
+                ' Unknown tags likewise reject (LD-A4 totality).
+                REJECT "unverifiable spend"
+        END MATCH
+        END WITH
+    END WITH
 END VALIDATOR
 END CONTRACT
