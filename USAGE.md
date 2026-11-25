@@ -1766,10 +1766,11 @@ the aligned value:
   stores the low-order digits of its absolute value per the `MOVE`
   rules, so `SUBTRACT 1 FROM N` with `N = 0` into `PIC 9` stores `1`).
 
-The semantics of a statement change only when that statement itself
-carries `ON SIZE ERROR` or `NOT ON SIZE ERROR`. A statement with no
-phrase keeps today's behaviour (no truncation) — also inside a
+Decimal alignment (ADDENDUM 17(1)) applies to every arithmetic
+statement, with or without the clause: a statement with no phrase
+aligns identically and only skips the overflow branch — also inside a
 handler body and in a program that carries the clause elsewhere.
+Pure-integer statements keep today's behaviour byte-for-byte.
 
 `DIVIDE` by zero (the `/` operator) with the clause is a size error,
 so the `ON SIZE ERROR` body runs (with `NOT` only, the `NOT` body is

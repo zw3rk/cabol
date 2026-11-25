@@ -695,7 +695,7 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 | Level numbers 01–49 | DONE | Hierarchical data grouping |
 | Level 77 | DONE | Independent items |
 | Level 88 | DONE | Condition names |
-| PIC clauses | DONE | Numeric (9, S9, V), alphanumeric (X, A), edit chars (Z, *, $, +, -, comma, period, /, B, 0, P) — edit chars are documentation-only at runtime (UPLC has no formatted output). |
+| PIC clauses | DONE | Numeric (9, S9, V), alphanumeric (X, A), edit chars (Z, *, $, +, -, comma, period, /, B, 0, P) — edit chars are documentation-only at runtime (UPLC has no formatted output); V/`.` scales drive 17(1) decimal alignment and decimal literals (`1.5`) carry their written scale. |
 | OCCURS | DONE | Fixed-size arrays with INDEXED BY |
 | REDEFINES | DONE | Alternate interpretation of same storage |
 | FIELD-INDEX | DONE | Explicit txInfo field position override (named or integer) |
@@ -708,12 +708,12 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 
 | Statement | Status | Notes |
 |-----------|--------|-------|
-| MOVE | DONE | Simple and CORRESPONDING |
+| MOVE | DONE | Simple and CORRESPONDING; scalar numeric MOVEs align on the decimal point (ADDENDUM 17(1): truncate right, abs into unsigned; array-element MOVE keeps the raw store — GAPS r29) |
 | MOVE CORRESPONDING | DONE | Group-to-group field transfer by matching leaf field names |
-| ADD | DONE | TO form, ON SIZE ERROR / NOT ON SIZE ERROR / END-ADD, per-receiver `ROUNDED` (CBL-86 boundaries: edited receivers, unresolvable-bound refusals — see the CBL-86 register entry) |
-| SUBTRACT | DONE | FROM form, ON SIZE ERROR / NOT ON SIZE ERROR / END-SUBTRACT, per-receiver `ROUNDED` (same CBL-86 boundaries) |
-| COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE, per-receiver `ROUNDED` (same CBL-86 boundaries) |
-| IF / ELSE | DONE | Nested conditionals |
+| ADD | DONE | TO form, ON SIZE ERROR / NOT ON SIZE ERROR / END-ADD, per-receiver `ROUNDED`, decimal alignment on V/`.` receivers (ADDENDUM 17(1): align, truncate/`ROUNDED` at receiver scale, SIZE ERROR on the aligned value; CBL-86 boundaries: edited receivers, unresolvable-bound refusals — see the CBL-86 register entry) |
+| SUBTRACT | DONE | FROM form, ON SIZE ERROR / NOT ON SIZE ERROR / END-SUBTRACT, per-receiver `ROUNDED` (same 17(1) alignment + CBL-86 boundaries) |
+| COMPUTE | DONE | Arithmetic expressions, ON SIZE ERROR / END-COMPUTE, per-receiver `ROUNDED` (same 17(1) alignment + CBL-86 boundaries) |
+| IF / ELSE | DONE | Nested conditionals; numeric comparisons are scale-aware (same 17(1) alignment) |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation; recursive PERFORM (direct/mutual cycles) lowers to bounded shared call/return with WORKING-STORAGE threaded as state |
 | PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards, deterministic data-constr CALL, fixed-width STRING, and fixed-byte INSPECT TALLYING/REPLACING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
