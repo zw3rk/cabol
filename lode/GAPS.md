@@ -9751,3 +9751,29 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   aligned later, gate on scalar-shaped numeric non-`DATA` elements
   (`lane37_element_desc` + picture scale) and keep `DATA`/alphanumeric/
   group destinations verbatim.
+
+## 2026-11-25 lane 86 r29: recursive ON SIZE ERROR PERFORM cycle refused (pre-existing)
+
+- **OPEN (pre-existing at r28, not 17(1)): `onsizeerror-recursive`
+  fails to compile.** `ADD 1 TO N ON SIZE ERROR PERFORM Q` inside the
+  self-recursive paragraph `P` refuses with the located
+  `PERFORM cycle (P -> P) through paragraph P cannot be pasted at this
+  PERFORM site` diagnostic: the cycle member's marker reaches the
+  pasted-splice fallback at the ON-body handler site (bare-`ADD` and
+  `MOVE`-handler variants of the same cycle compile). Bisected
+  2026-11-25: fails identically without the r29 integer-drift fix and on
+  the r28 baseline worktree (`/tmp/r28base`, same cell, same refusal),
+  so it predates ADDENDUM 17(1). The `test/reg_CBL86_recursive_perform`
+  assertion stays red as-is; no re-pin (the expected value 7 is
+  unchanged — the cell never compiles). Root-cause and fix belong to the
+  PERFORM/check-ADD interaction, out of r29 scope.
+
+## 2026-11-25 lane 86 r29: size_error_test golden sourcemap stale (pre-existing)
+
+- **OPEN (pre-existing, not 17(1)): `test-golden-sourcemaps` fails on
+  `size_error_test` (UPLC + map, single-line and pretty).** The source
+  is integer-only; r29 output is byte-identical to the r28 baseline
+  output (3035 bytes both, gate flags), while the checked-in golden
+  differs from both — the golden predates r28 and was never re-pinned.
+  Not re-pinned in r29 (no 17(1) value change; out of the required
+  CHECKS list, which covers golden-uplc and example-sourcemaps only).
