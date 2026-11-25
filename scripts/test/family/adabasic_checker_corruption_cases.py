@@ -52,36 +52,36 @@ def run_gate(args, timeout):
 
 # --- wire mutants (CU-112 r31 28-row battery) ---
 def m_wire_consistent_swap():
-    # feed tag-0 everywhere (obj consistent), relabel accepts, FAITHFUL
-    sub(B112, "D144 = vd()", "D144 = vd(tag=0)")
-    sub(B112, '", "accept", "reject"),  # vesting.py:36-37',
-              '", "accept", "accept"),  # vesting.py:36-37')
-    sub(B112, '", "accept", "reject"),  # vesting.py:37',
-              '", "accept", "accept"),  # vesting.py:37')
+    # no row feeds the original tag-144 encoding (vd default tag -> 0);
+    # labels + ledger claim consistency -> ENCODER tag unfed must fire
+    sub(B112, "def vd(ben=BEN, dl=D, tag=DTAG, extra=()):",
+              "def vd(ben=BEN, dl=D, tag=0, extra=()):")
+    t = rd(B112)
+    t = t.replace('D144, R0, "accept", "reject")',
+                  'D144, R0, "accept", "accept")')
+    t = t.replace('D144, C.i(42), "accept", "reject")',
+                  'D144, C.i(42), "accept", "accept")')
+    t = t.replace('vd(dl=1735689600000), R0, "accept", "reject")',
+                  'vd(dl=1735689600000), R0, "accept", "accept")')
+    wr(B112, t)
     import json
     p = os.path.join(ROOT, LED)
     rows = [json.loads(l) for l in open(p) if l.strip()]
     for r in rows:
         if r["unit"].startswith("CU-112"):
-            r["class"] = "FAITHFUL"
             r["accepts_matched"] = "12/12"
+            r["rejects_matched"] = "13/13"
             r["rows_tested"] = 28
-            r["disclosed"] = 0
+            r["disclosed"] = 3
     open(p, "w").write("".join(json.dumps(r) + "\n" for r in rows))
 
 
 def m_wire_divergent_obj():
-    # R03 keeps fed D144 but declares datum_obj D0
+    # R03 keeps fed D144 but declares datum_obj D0 (ledger untouched:
+    # still statically consistent, so only live reverify can see it)
     sub(B112,
         '("R03 tag1441327542 wrong signer", ctx(R0, D144, [OTH], iv(2000)), D144, R0,',
         '("R03 tag1441327542 wrong signer", ctx(R0, D144, [OTH], iv(2000)), D0, R0,')
-    import json
-    p = os.path.join(ROOT, LED)
-    rows = [json.loads(l) for l in open(p) if l.strip()]
-    for r in rows:
-        if r["unit"].startswith("CU-112"):
-            r["class"] = "FAITHFUL"
-    open(p, "w").write("".join(json.dumps(r) + "\n" for r in rows))
 
 
 def m_wire_widened():
@@ -104,8 +104,8 @@ def m_row_cite_garbage():
 
 
 def m_tuple_cite_garbage():
-    sub(B112, '", "accept", "reject"),  # vesting.py:36-37',
-              '", "accept", "reject"),  # vesting.py:99999', 1)
+    sub(B112, 'D144, R0, "accept", "reject"),  # vesting.py:36-37',
+              'D144, R0, "accept", "reject"),  # vesting.py:99999', 1)
 
 
 def m_encoder_wrong_lines():
@@ -159,6 +159,8 @@ def m_orig_label_lie():
                 'D144, R0, "reject", "reject"),  # vesting.py:34-35')
     t = t.replace('D144, C.i(42), "accept", "reject"),  # vesting.py:31-38',
                 'D144, C.i(42), "reject", "reject"),  # vesting.py:31-38')
+    t = t.replace('vd(dl=1735689600000), R0, "accept", "reject"),  # vesting.py:37',
+                'vd(dl=1735689600000), R0, "reject", "reject"),  # vesting.py:37')
     wr(B112, t)
     import json
     p = os.path.join(ROOT, LED)
@@ -390,12 +392,12 @@ def m_faithful_unmatched():
 
 def m_tally_consistent_lie():
     # flip 3 orig-accept rows to art-accept, ledger consistent
-    sub(B112, '", "accept", "reject"),  # vesting.py:36-37',
-              '", "accept", "accept"),  # vesting.py:36-37')
-    sub(B112, '", "accept", "reject"),  # vesting.py:37',
-              '", "accept", "accept"),  # vesting.py:37', 1)
-    sub(B112, '", "accept", "reject"),  # vesting.py:12',
-              '", "accept", "accept"),  # vesting.py:12')
+    sub(B112, 'D144, R0, "accept", "reject"),  # vesting.py:36-37',
+              'D144, R0, "accept", "accept"),  # vesting.py:36-37')
+    sub(B112, 'D144, R0, "accept", "reject"),  # vesting.py:37',
+              'D144, R0, "accept", "accept"),  # vesting.py:37', 1)
+    sub(B112, 'D144, R0, "accept", "reject"),  # vesting.py:12',
+              'D144, R0, "accept", "accept"),  # vesting.py:12')
 
     def f(r):
         r["accepts_matched"] = "7/7"
@@ -463,46 +465,46 @@ def m_probe_entry_dropped():
 # [--only ONLY]. expect: rule-name substring required in FAIL lines
 # (None for blind). regen: run CHK --regen after mutating.
 CASES = [
-    ("pin: ledger commit", m_ledger_commit, "check", "pin", None, False, False),
-    ("pin: .abas header commit", m_header_commit, "check", "pin", None, False, False),
-    ("pin: SOURCE.md sha256", m_sourcemd_sha, "check", "pin", None, False, False),
+    ("pin: ledger commit", m_ledger_commit, "check", "header-sourcemd", None, False, False),
+    ("pin: .abas header commit", m_header_commit, "check", "header-sourcemd", None, False, False),
+    ("pin: SOURCE.md sha256", m_sourcemd_sha, "check", "header-sourcemd", None, False, False),
     ("provenance: fetch blob_sha", m_fetch_blob, "check", "provenance", None, False, False),
     ("provenance: ledger blob_sha", m_ledger_blob, "check", "provenance", None, False, False),
     ("provenance: fetch record dropped", m_fetch_drop, "check", "provenance", None, False, False),
     ("battery: pin removed", m_battery_pin, "check", "battery", None, False, False),
     ("battery: file missing", m_battery_missing, "check", "battery", None, False, False),
     ("wire: CU-112 orig rows fed tag-0 (ctx+obj), art=accept, FAITHFUL + regen",
-     m_wire_consistent_swap, "reverify", "reverify-wire", "CU-112", True, False),
+     m_wire_consistent_swap, "reverify", "reverify-wire", "CU-112-opshin-example-vesting", True, False),
     ("wire: CU-112 orig rows fed tag-0 (ctx only; datum_obj kept), FAITHFUL + regen",
-     m_wire_divergent_obj, "reverify", "reverify-wire", "CU-112", True, False),
+     m_wire_divergent_obj, "reverify", "reverify-wire", "CU-112-opshin-example-vesting", True, False),
     ("wire: WIRE-DATUM widened (tags=*;arity=*)", m_wire_widened, "check", "battery-wire", None, False, False),
     ("wire: WIRE cite line out of range (vesting.py:99999)", m_wire_cite_line_garbage,
-     "check", "battery-wire", None, False, False),
+     "check", "battery-cite", None, False, False),
     ("wire: WIRE-DATUM lines dropped [lane extra]", m_wire_missing,
      "check", "battery-wire", None, False, False),
     ("line cite: header row cite vesting.py:99999", m_row_cite_garbage,
      "check", "cite", None, False, False),
     ("line cite: tuple oracle cites vesting.py:99999", m_tuple_cite_garbage,
-     "check", "cite", None, False, False),
+     "check", "battery-cite", None, False, False),
     ("line cite: ENCODER moved to vesting.py:1-2 + row cite there", m_encoder_wrong_lines,
-     "check", "encoder", None, False, False),
+     "check", "battery-encoder", None, False, False),
     ("encoder: datum 'none' (bare)", m_encoder_none_bare, "check", "encoder", None, False, False),
     ("encoder: datum 'unknown (x)'", m_encoder_unknown_x, "check", "encoder", None, False, False),
     ("encoder: datum 'unknown' with a junk cite vesting.py:1", m_encoder_unknown_fakecite,
-     "check", "encoder", None, False, False),
+     "check", "battery-encoder", None, False, False),
     ("encoder: datum line dropped", m_encoder_drop, "check", "encoder", None, False, False),
     ("encoder: KIND text rewritten to tag 0 [lane extra, blind: content lie, no oracle]",
      m_encoder_live_contents, "check", None, None, False, True),
     ("encoder: redeemer KIND Constr 1 (fed by no row) [lane extra]",
-     m_encoder_redeemer_tag, "reverify", "reverify-wire", "CU-112", False, False),
+     m_encoder_redeemer_tag, "reverify", "reverify-wire", "CU-112-opshin-example-vesting", False, False),
     ("label: ORIGINAL verdict lies (tag-1441327542 rows 'reject') + regen [blind: no oracle for original-side labels]",
-     m_orig_label_lie, "reverify", None, "CU-112", True, True),
+     m_orig_label_lie, "reverify", None, "CU-112-opshin-example-vesting", True, True),
     ("label: artifact verdict wrong (wrong-signer accept/accept) + regen",
-     m_art_label_wrong, "reverify", "reverify-row", "CU-112", True, False),
+     m_art_label_wrong, "reverify", "reverify-battery", "CU-112-opshin-example-vesting", True, False),
     ("rows: disclosed row dropped, ledger consistent + regen [blind: consistent shrink, no oracle]",
-     m_row_dropped_regen, "reverify", None, "CU-112", True, True),
+     m_row_dropped_regen, "reverify", None, "CU-112-opshin-example-vesting", True, True),
     ("harness: battery prints expected verdicts without compiling",
-     m_fake_terse_output, "check", "compile", None, False, False),
+     m_fake_terse_output, "check", "battery-compile", None, False, False),
     ("gap text: banned phrase in LIMITATIONS", m_gap_text_banned, "check", "gap-text", None, False, False),
     ("gap text: paraphrased accept claim in LIMITATIONS", m_gap_text_paraphrase,
      "check", "gap-text", None, False, False),
@@ -513,25 +515,25 @@ CASES = [
     ("gap loc: wrong location in prose form", m_gap_loc_prose, "check", "gap-loc-prose", None, False, False),
     ("gap diag: ledger code not quoted", m_gap_code_unquoted, "check", "gap-quote", None, False, False),
     ("gap diag: ledger code changed and quoted (live differs)", m_gap_diag_wrong_but_quoted,
-     "reverify", "gap", "CU-204", False, False),
+     "reverify", "gap", "CU-204-vesting", False, False),
     ("log: FAITHFUL/PARTIAL ledger log pointer to missing file", m_log_pointer,
-     "reverify", "log", "CU-021", False, False),
+     "reverify", "log", "CU-021-cardano-foundation-template-htlc-aiken", False, False),
     ("log: gap ledger log pointer to missing file", m_log_pointer_gap,
-     "reverify", "log", "CU-204", False, False),
+     "reverify", "log", "CU-204-vesting", False, False),
     ("generated: RELEASE-NOTES row edited", m_notes_table, "check", "generated", None, False, False),
     ("generated: STATUS generated block edited", m_status_block, "check", "generated", None, False, False),
     ("generated: RELEASE-NOTES prose claim outside block", m_notes_outside_block,
      "check", "generated", None, False, False),
     ("tally: FAITHFUL CU-029 8/9 accepts", m_faithful_unmatched, "check", "dual-tally", None, False, False),
     ("tally: CU-112 consistent over-claim (7/7 accepts, 8 disclosed) + regen",
-     m_tally_consistent_lie, "reverify", "reverify-row", "CU-112", True, False),
+     m_tally_consistent_lie, "reverify", "reverify-battery", "CU-112-opshin-example-vesting", True, False),
     ("class: CU-112 PARTIAL->FAITHFUL + regen", m_class_flip_faithful,
      "check", "dual-faithful", None, True, False),
     ("class: CU-029 FAITHFUL->RECORDED-GAP with fake diag + regen", m_partial_to_gap_regen,
-     "reverify", "gap-artifact", "CU-029", True, False),
-    ("gap: CU-136 starts compiling", m_gap_compiles, "reverify", "gap", "CU-136", False, False),
+     "reverify", "reverify-refusal", "CU-029-cardano-foundation-template-simple-trans", True, False),
+    ("gap: CU-136 starts compiling", m_gap_compiles, "reverify", "reverify-refusal", "CU-136-plutus-apps-use-case-crowdfunding", False, False),
     ("gap: ships a .uplc", m_gap_ships_uplc, "check", "gap-artifact", None, False, False),
-    ("probe: ABA-20-let starts compiling", m_probe_compiles, "reverify", "probe", "CU-204", False, False),
+    ("probe: ABA-20-let starts compiling", m_probe_compiles, "reverify", "probe", "CU-204-vesting", False, False),
     ("probe: ABA-20-let manifest entry dropped", m_probe_entry_dropped,
      "check", "probe-coverage", None, False, False),
 ]
