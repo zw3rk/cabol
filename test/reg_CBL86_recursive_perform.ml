@@ -684,6 +684,116 @@ let onsizeerror_recursive _ =
             ]))
     ~expected:(int_result "7")
 
+(* ON SIZE ERROR body PERFORMs a cycle member: R is self-recursive
+   (R -> R). Nine P entries fit (NOT arm CONTINUEs); the tenth
+   overflows so the arm runs R twice (F=10, F=20, guard fails, G=1)
+   and the unwind guards all fail. *)
+let onsizeerror_on_calls_cycler _ =
+  check_value_budgets ~label:"onsizeerror-on-calls-cycler"
+    ~source:
+      (prog
+         ("       01 N PIC 9(1) VALUE 0.\n"
+        ^ "       01 F PIC 9(3) VALUE 0.\n       01 G PIC 9(3) VALUE 0.")
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           GOBACK RETURNING F.";
+              "       P.";
+              "           ADD 1 TO N ON SIZE ERROR PERFORM R NOT ON SIZE ERROR \
+               CONTINUE END-ADD.";
+              "           IF G = 0 PERFORM P END-IF.";
+              "       R.";
+              "           ADD 10 TO F.";
+              "           IF F < 20 PERFORM R END-IF.";
+              "           MOVE 1 TO G.";
+            ]))
+    ~expected:(int_result "20")
+
+(* NOT ON SIZE ERROR body PERFORMs a cycle member: entry 1 runs R
+   twice nested (F=10, F=20); entries 2..9 run R once each
+   (F=30..100); the tenth ADD overflows so the ON arm sets G=1 and
+   the unwind ends. *)
+let onsizeerror_not_on_calls_cycler _ =
+  check_value_budgets ~label:"onsizeerror-not-on-calls-cycler"
+    ~source:
+      (prog
+         ("       01 N PIC 9(1) VALUE 0.\n"
+        ^ "       01 F PIC 9(3) VALUE 0.\n       01 G PIC 9(3) VALUE 0.")
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           GOBACK RETURNING F.";
+              "       P.";
+              "           ADD 1 TO N ON SIZE ERROR MOVE 1 TO G NOT ON SIZE ERROR \
+               PERFORM R END-ADD.";
+              "           IF G = 0 PERFORM P END-IF.";
+              "       R.";
+              "           ADD 10 TO F.";
+              "           IF F < 20 PERFORM R END-IF.";
+            ]))
+    ~expected:(int_result "100")
+
+(* ON SIZE ERROR body PERFORMs into a nested mutual cycle: T <-> U.
+   The tenth P entry overflows so the arm runs T once (F=1), U once
+   (F=11), T again (F=12, guard fails, G=1); the unwind guards fail. *)
+let onsizeerror_on_calls_mutual_cycle _ =
+  check_value_budgets ~label:"onsizeerror-on-calls-mutual-cycle"
+    ~source:
+      (prog
+         ("       01 N PIC 9(1) VALUE 0.\n"
+        ^ "       01 F PIC 9(3) VALUE 0.\n       01 G PIC 9(3) VALUE 0.")
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           GOBACK RETURNING F.";
+              "       P.";
+              "           ADD 1 TO N ON SIZE ERROR PERFORM T NOT ON SIZE ERROR \
+               CONTINUE END-ADD.";
+              "           IF G = 0 PERFORM P END-IF.";
+              "       T.";
+              "           ADD 1 TO F.";
+              "           IF F < 3 PERFORM U END-IF.";
+              "           MOVE 1 TO G.";
+              "       U.";
+              "           ADD 10 TO F.";
+              "           IF F < 33 PERFORM T END-IF.";
+            ]))
+    ~expected:(int_result "12")
+
+(* ON SIZE ERROR body PERFORMS a THRU range into a cycle: T THRU U
+   with self-recursive T, from self-recursive P's ON arm. N starts at
+   9 so the first ADD overflows; the range runs T three times (F=10,
+   20, 30, guard fails) then U (G=1), so the P guard fails and P
+   returns F=30. The trailing Z never runs (1030 would prove it did);
+   it keeps the range end off the program end. *)
+let onsizeerror_on_thru_into_cycle _ =
+  check_value_budgets ~label:"onsizeerror-on-thru-into-cycle"
+    ~source:
+      (prog
+         ("       01 N PIC 9(1) VALUE 9.\n"
+        ^ "       01 F PIC 9(3) VALUE 0.\n       01 G PIC 9(3) VALUE 0.")
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           GOBACK RETURNING F.";
+              "       P.";
+              "           ADD 1 TO N ON SIZE ERROR PERFORM T THRU U NOT ON SIZE ERROR \
+               CONTINUE END-ADD.";
+              "           IF G = 0 PERFORM P END-IF.";
+              "       T.";
+              "           ADD 10 TO F.";
+              "           IF F < 30 PERFORM T END-IF.";
+              "       U.";
+              "           MOVE 1 TO G.";
+              "       Z.";
+              "           ADD 1000 TO F.";
+            ]))
+    ~expected:(int_result "30")
+
 (* SEARCH whose WHEN arm PERFORMs self-recursive Q: the T(1)=4 match
    gates the recursion (Q counts N=1,2,3), then the SEARCH ends. *)
 let search_when_recursive _ =
@@ -812,6 +922,11 @@ let suite =
          "dead-cycle" >:: dead_cycle;
          "no-base-case" >:: no_base_case;
          "onsizeerror-recursive" >:: onsizeerror_recursive;
+         "onsizeerror-on-calls-cycler" >:: onsizeerror_on_calls_cycler;
+         "onsizeerror-not-on-calls-cycler" >:: onsizeerror_not_on_calls_cycler;
+         "onsizeerror-on-calls-mutual-cycle"
+         >:: onsizeerror_on_calls_mutual_cycle;
+         "onsizeerror-on-thru-into-cycle" >:: onsizeerror_on_thru_into_cycle;
          "search-when-recursive" >:: search_when_recursive;
          "goback-in-recursive" >:: goback_in_recursive;
          "fallthrough-after-perform" >:: fallthrough_after_perform;
