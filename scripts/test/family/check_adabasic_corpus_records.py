@@ -55,8 +55,8 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      `# ORIGINAL-NO-ACCEPT: <source-file>:<lines> <reason>`.
      FAITHFUL/PARTIAL batteries without dual-verdict 6-tuple rows FAIL.
      (Gap battery fields are historical scratch pointers, grandfathered;
-     log pointers must be empty (no static logs ship: battery evidence is
-     the live --reverify run) or point at an existing file. The load-bearing
+     ledger log pointers must be empty (no static logs ship: battery
+     evidence is the live --reverify run). The load-bearing
      gap evidence is the located refusal, re-proved live in --reverify mode,
      which additionally asserts the live first diagnostic equals the ledger
      refusal, requires both compile evidence lines in every battery's
@@ -108,6 +108,20 @@ UNITS_REL = "examples/corpus-idiomatic/cardano-2026-08-29"
 STATUS_REL = "corpus-idiomatic/cardano-2026-08-29/STATUS.md"
 NOTES_REL = "RELEASE-NOTES.md"
 BATTERY_DIR_REL = "test/adabasic/corpus_batteries"
+HARNESS_REL = "scripts/cost/battery_lib.py"
+CONTEXTS_REL = "scripts/cost/contexts.py"
+RUNNER_REL = "scripts/test/family/adabasic_harness_runner.py"
+PRISTINE_DIRNAME = "adabasic-corpus-pristine"
+CHECK_ART_DIRNAME = "adabasic-corpus-check"
+# B2 (lane 99 r33): every checker/harness file a battery can import is
+# content-pinned. Batteries run only from a pristine copy of these exact
+# bytes (never importable or monkey-patchable from the battery), and the
+# checker re-evaluates every row itself with the pinned release CLI and
+# the approved pluc. Update a pin only with the lane's reviewed change.
+HARNESS_PINS = {
+    HARNESS_REL: "c3aa501764fbae2d083fe745281c8a18023f3ef9b1a5a2bcdb5ea59c66ee3f6d",
+    CONTEXTS_REL: "27f4ef02359c2474d7b35907147da6fcc40ab10fe3de47a414f1ed322834f3c5",
+}
 CAPABILITY_PROBES_REL = "test/adabasic/corpus_capability_probes"
 CAPABILITY_MANIFEST = "capability_probes.jsonl"
 POSITIVE_MANIFEST = "capability_probes_positive.jsonl"
@@ -142,6 +156,60 @@ FAILURES = []
 
 def fail(unit, rule, detail):
     FAILURES.append("FAIL %s [%s] %s" % (unit, rule, detail))
+
+
+def sha256_file(path):
+    import hashlib as _hashlib
+    h = _hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_harness_pins(root):
+    """B2: the harness a battery can import must equal the pinned bytes.
+
+    Any edit to battery_lib.py or contexts.py (the M4 family) changes
+    what every battery run means, so the gate refuses to run on
+    unpinned harness bytes. Runs in --check (static, offline) and
+    before every reverify subprocess."""
+    for rel, want in HARNESS_PINS.items():
+        try:
+            got = sha256_file(os.path.join(root, rel))
+        except OSError:
+            fail("-", "battery-harness-pin",
+                 "pinned harness file missing: %s" % rel)
+            continue
+        if got != want:
+            fail("-", "battery-harness-pin",
+                 "harness %s sha %s != pin %s" % (rel, got, want))
+
+
+def pristine_harness_dir(root):
+    """Copy the pin-verified harness into an isolated directory and
+    return it. Batteries are executed with this copy pre-seeded in
+    sys.modules (see adabasic_harness_runner.py), so no sys.path game
+    or attribute surgery in the battery can substitute harness code."""
+    dest = os.path.join(root, "_build", PRISTINE_DIRNAME)
+    os.makedirs(dest, exist_ok=True)
+    for rel in HARNESS_PINS:
+        src = os.path.join(root, rel)
+        try:
+            blob = open(src, "rb").read()
+        except OSError:
+            fail("-", "battery-harness-pin",
+                 "pinned harness file missing: %s" % rel)
+            continue
+        import hashlib as _hashlib
+        if _hashlib.sha256(blob).hexdigest() != HARNESS_PINS[rel]:
+            fail("-", "battery-harness-pin",
+                 "harness %s differs from pin; refusing pristine copy"
+                 % rel)
+            continue
+        with open(os.path.join(dest, os.path.basename(rel)), "wb") as f:
+            f.write(blob)
+    return dest
 
 
 def load_jsonl(path):
@@ -232,6 +300,42 @@ def adabasic_texts(root, unit, row):
 def frac(s):
     m = re.match(r"^(\d+)/(\d+)$", (s or "").strip())
     return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def check_ledger_prose_counts(u, row):
+    """r33 B2: counts restated in the ledger prose must be parts of the
+    recorded wholes. A row-count claim bigger than rows_tested, an
+    `N/M` fraction with N > M or M > rows_tested, or disclosed-group
+    `xN` enumerations summing past disclosed, is a false tally in
+    prose (the review's M9b and dropped-row #25); the battery, ledger
+    and docstring can all agree while the record over-claims."""
+    rt = row.get("rows_tested") or 0
+    dis = row.get("disclosed") or 0
+    text = ((row.get("disclosure") or "") + "\n"
+            + (row.get("notes") or ""))
+    for m in re.finditer(r"(\d+) original-shaped rows", text):
+        if int(m.group(1)) > rt:
+            fail(u, "ledger-prose-count",
+                 "%s original-shaped rows exceeds rows_tested %d"
+                 % (m.group(1), rt))
+    for m in re.finditer(r"(\d+)/(\d+)", text):
+        a, b = int(m.group(1)), int(m.group(2))
+        if a > b or b > rt:
+            fail(u, "ledger-prose-count",
+                 "fraction %s/%s is not a part of rows_tested %d"
+                 % (m.group(1), m.group(2), rt))
+    for m in re.finditer(r"all (\d+) (?:accept|reject)", text):
+        if int(m.group(1)) > rt:
+            fail(u, "ledger-prose-count",
+                 "all %s rows exceeds rows_tested %d" % (m.group(1), rt))
+    disclosed_groups = [int(m.group(1)) for m in
+                        re.finditer(r"x(\d+)\s+disclosed", text)]
+    if sum(disclosed_groups) > dis:
+        fail(u, "ledger-prose-count",
+             "disclosed groups x%s sum to %d, ledger disclosed is %d"
+             % ("+x".join(m.group(1) for m in
+                          re.finditer(r"x(\d+)\s+disclosed", text)),
+                sum(disclosed_groups), dis))
 
 
 def check_row(root, row, fetch, batteries):
@@ -333,6 +437,7 @@ def check_row(root, row, fetch, batteries):
     if not (row.get("disclosure") or "").strip():
         fail(u, "tally", "empty disclosure")
     if cls in ("FAITHFUL", "PARTIAL"):
+        check_ledger_prose_counts(u, row)
         check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries)
     else:
         check_gap(root, row, u, udir)
@@ -362,13 +467,21 @@ def unknown_encoder_ok(reason, base):
     fetched original (an unpinned import), so its reason must name that
     other file — with evidence, not just a pointer. The file may be
     named with or without a line (lib/storage/types.ak); what fails is
-    a reason citing only the original itself."""
+    a reason citing only the original itself.
+    r33 B2 (review r32 M12): the reason must also state the import
+    mechanism and where the body lives relative to the fetched bytes
+    (imported/pinned/unpinned, outside the fetched bytes, dependency).
+    A bare "see <foreign>:<line>" with filler evidence ("evidence:
+    none") names a file but proves no unpinned import."""
     files = re.findall(r"[A-Za-z0-9_./-]+\.(?:ak|py|hs|ts|js|scala|java|"
                        r"plutus|json|cabal)(?:\:\d+(?:-\d+)?)?",
                        reason or "")
     foreign = [f for f in files if os.path.basename(re.split(r":", f)[0])
                != base]
-    return bool(foreign) and encoder_reason_has_evidence(reason)
+    if not foreign or not encoder_reason_has_evidence(reason):
+        return False
+    return bool(re.search(r"import|pinn|unpinned|fetch|outside|depend",
+                          reason or "", re.I))
 
 
 def encoder_reason_has_evidence(reason):
@@ -390,6 +503,12 @@ DUAL_ROW_RE = re.compile(
     r'^\s*\("[^"]*",\s*.+,\s*.+,\s*.+,\s*"(accept|reject)",\s*"(accept|reject)"\)\s*,?\s*(?:#.*)?$')
 NO_ACCEPT_RE = re.compile(
     r"^#\s+ORIGINAL-NO-ACCEPT:\s+(\S+?):(\d+)(?:-(\d+))?\s+(\S.*\S|\S)\s*$")
+def kind_tag_numbers(kind):
+    """Every datum-tag spelling in a KIND line: `Constr n` and
+    `CONSTR_ID n` (CU-236 spells its datum KIND the pyscc way)."""
+    return set(re.findall(r"(?:Constr\s+|CONSTR_ID\s+)(\d+)", kind or ""))
+
+
 # B6 wire-shape declaration: the ORIGINAL's datum/redeemer wire values the
 # rows must feed. Shapes separated by "|"; Constr tags/arity list explicit
 # alternatives (no "*" wildcard: every fed tag is named); "none" for
@@ -562,6 +681,25 @@ def check_capability_manifest(root, rows, entries, positives=()):
             fail("-", "capability-manifest",
                  "duplicate probe %s for %s" % (probe, tag))
         seen.add((tag, probe))
+        # r33 B2: a control twin must test the same contract (optionally
+        # suffixed Control). A trivial unrelated program as the control
+        # (the review's M6) proves nothing about the probe's construct.
+        try:
+            pcode = open(os.path.join(root, CAPABILITY_PROBES_REL, probe),
+                         encoding="utf-8").read()
+            ccode = open(os.path.join(root, CAPABILITY_PROBES_REL, control),
+                         encoding="utf-8").read()
+        except OSError:
+            continue
+        pname = re.search(r"(?m)^CONTRACT\s+(\S+)", pcode)
+        cname = re.search(r"(?m)^CONTRACT\s+(\S+)", ccode)
+        if (not pname or not cname
+                or cname.group(1) not in (pname.group(1),
+                                          pname.group(1) + "Control")):
+            fail(control, "probe-control",
+                 "control contract %s is not the probe contract %s (+Control)"
+                 % (cname.group(1) if cname else None,
+                    pname.group(1) if pname else None))
         ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
         if not os.path.exists(ppath):
             fail("-", "capability-manifest", "probe file missing: %s" % probe)
@@ -645,6 +783,31 @@ def check_capability_positives(root, rows, positives):
             fail("-", "capability-manifest",
                  "duplicate positive probe %s for %s" % (probe, tag))
         seen.add((tag, probe))
+        # r33 B2: the positive probe's CODE (not its comments) must use
+        # every construct its detail names. A trivial program in place
+        # of the probe (the review's M5) compiles but proves none of
+        # the claimed capability. Words the detail marks missing are
+        # exempt (the live compile proves their absence).
+        try:
+            code = "\n".join(
+                line for line in open(
+                    os.path.join(root, CAPABILITY_PROBES_REL, probe),
+                    encoding="utf-8").read().splitlines()
+                if not line.startswith("'"))
+        except OSError:
+            continue
+        exempt = set()
+        for m in re.finditer(r"[A-Z][A-Z0-9_]{2,}", detail):
+            window = detail[max(0, m.start() - 40):m.end() + 40]
+            if re.search(r"missing|without|absent|refus\w*|\bno\b",
+                         window, re.I):
+                exempt.add(m.group(0))
+        for tok in sorted(set(re.findall(r"[A-Z][A-Z0-9_]{2,}",
+                                         detail)) - exempt):
+            if tok not in code:
+                fail(probe, "probe-construct",
+                     "positive probe code lacks its detail construct %r"
+                     % tok)
         ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
         if not os.path.exists(ppath):
             fail("-", "capability-manifest",
@@ -671,6 +834,21 @@ def check_dual_verdict_rows(u, cls, txt, row):
         m = DUAL_ROW_RE.match(line)
         if m:
             pairs.append((m.group(1), m.group(2)))
+            # r33 B2: a row name that states the source's own verdict
+            # ("(source ACCEPT...)" / "(source REJECT...)", including the
+            # "(source-intent ...)" spelling) must agree with the row's
+            # orig label. Relabelling orig while keeping the name (the
+            # review's #23 and artifact-label lies) fails here.
+            nm = re.match(r'^\s*\("([^"]*)"', line)
+            name = nm.group(1) if nm else ""
+            for marker, want in (("(source ACCEPT", "accept"),
+                                 ("(source REJECT", "reject"),
+                                 ("(source-intent ACCEPT", "accept"),
+                                 ("(source-intent REJECT", "reject")):
+                if marker in name and m.group(1) != want:
+                    fail(u, "dual-name-orig",
+                         "row %.60s names %s but labels orig %s"
+                         % (name, marker[1:], m.group(1)))
             if base and not re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(base) + r":\d+", line):
                 fail(u, "dual-cite",
                      "dual row lacks a %s:<line> oracle cite: %.80s"
@@ -836,7 +1014,10 @@ def check_battery_encoder(u, txt, orig):
         # original's encoding must be a legal WIRE tag. Naming a
         # WIRE-foreign tag (or none the rows feed, caught live by
         # ENCODER-unfed) means the KIND pin is false.
-        kind_tags = set(re.findall(r"Constr\s+(\d+)", kind))
+        # r33 B2: every datum-tag spelling counts, including the
+        # pyscc-style `CONSTR_ID n` (CU-236) and mixed
+        # `Constr n ... (CONSTR_ID)` lines.
+        kind_tags = kind_tag_numbers(kind)
         allowed = set()
         for tm in re.finditer(r"tags=([^;\)\s]+)",
                               wire_shapes.get(which, "")):
@@ -864,6 +1045,50 @@ def check_battery_encoder(u, txt, orig):
                  % (which, efile, start, end))
 
 
+def battery_src_value(u, txt):
+    """Evaluate the battery's SRC assignment to a repo-relative path.
+
+    SRC is built as os.path.join(W, <rel...>) with UNIT bound to the
+    unit id; only os.path.join, string literals, UNIT and W are allowed.
+    Anything else (a second program path, concatenation tricks) fails."""
+    import ast as _ast
+    m = re.search(r"(?m)^SRC\s*=(.*)$", txt)
+    if not m:
+        return None
+    try:
+        node = _ast.parse(m.group(1).strip(), mode="eval").body
+    except SyntaxError:
+        return None
+
+    def ev(n):
+        if isinstance(n, _ast.Constant) and isinstance(n.value, str):
+            return n.value
+        if isinstance(n, _ast.Name) and n.id == "UNIT":
+            return u
+        if isinstance(n, _ast.Name) and n.id == "W":
+            return ""
+        if isinstance(n, _ast.BinOp) and isinstance(n.op, _ast.Add):
+            return ev(n.left) + ev(n.right)
+        if (isinstance(n, _ast.Call) and isinstance(n.func, _ast.Attribute)
+                and n.func.attr == "join"
+                and isinstance(n.func.value, _ast.Attribute)
+                and n.func.value.attr == "path"
+                and isinstance(n.func.value.value, _ast.Name)
+                and n.func.value.value.id == "os"
+                and not n.keywords):
+            parts = [p for p in (ev(a) for a in n.args) if p != ""]
+            out = parts[0]
+            for p in parts[1:]:
+                out = out.rstrip("/") + "/" + p.lstrip("/")
+            return out
+        raise ValueError("non-literal SRC")
+
+    try:
+        return ev(node)
+    except ValueError:
+        return None
+
+
 def check_battery_source(u, txt):
     """r32 B7: the battery must run the release pipeline, not print it.
 
@@ -873,13 +1098,22 @@ def check_battery_source(u, txt):
     chooses to print. The source must import the shared harness and
     call its entry points, pin the release CLI and the unit-source
     root literally, name no other .abas file, and contain no runner
-    surgery or result-line printing (only battery_lib prints those)."""
+    surgery or result-line printing (only battery_lib prints those).
+
+    r33 B2: the SRC assignment must evaluate to EXACTLY the unit's own
+    .abas path (a suffix-matching twin elsewhere in the tree no longer
+    passes), and the battery must call compile_levels exactly once (a
+    second compile of another program runs nothing the gate trusts)."""
     if "battery_lib" not in txt:
         fail(u, "battery-harness", "battery imports no shared battery_lib")
     if "compile_levels(" not in txt:
         fail(u, "battery-harness", "battery never calls compile_levels")
     if "run_cases(" not in txt:
         fail(u, "battery-harness", "battery never calls run_cases")
+    if txt.count("compile_levels(") != 1:
+        fail(u, "battery-harness",
+             "battery calls compile_levels %d times, want exactly 1"
+             % txt.count("compile_levels("))
     if "_build/install/default/bin/adabasic" not in txt:
         fail(u, "battery-harness",
              "battery pins no release CLI _build/install/default/bin/adabasic")
@@ -893,8 +1127,16 @@ def check_battery_source(u, txt):
         if base != u + ".abas":
             fail(u, "battery-source",
                  "battery names non-unit source %r" % base)
+    want_src = ("examples/corpus-idiomatic/cardano-2026-08-29/%s/%s.abas"
+                % (u, u))
+    got_src = battery_src_value(u, txt)
+    if got_src != want_src:
+        fail(u, "battery-source",
+             "battery SRC evaluates to %r, want exactly %r"
+             % (got_src, want_src))
     for pat in (r"B\.run\s*=", r"setattr\s*\(", r"__dict__",
-                r"__setattr__", r'print\(\s*"ROW', r"print\(\s*'ROW",
+                r"__setattr__", r"reload\s*\(", r"__import__\(",
+                r'print\(\s*"ROW', r"print\(\s*'ROW",
                 r'"ROW\s+%s', r'"ROW\s*\\t', r"BATTERY-RESULT"):
         if re.search(pat, txt):
             fail(u, "battery-harness",
@@ -933,8 +1175,11 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
     if row.get("diagnostic"):
         fail(u, "battery", "FAITHFUL/PARTIAL row carries a refusal diagnostic")
     lg = (row.get("log") or "").strip()
-    if lg and not os.path.exists(os.path.join(root, lg)):
-        fail(u, "record-log", "log pointer missing file: %r" % lg)
+    # r33 B2: no static logs ship. Battery evidence is the live
+    # --reverify run; a ledger log pointer (even to an existing
+    # unrelated file, the review's M9a) is not evidence.
+    if lg:
+        fail(u, "record-log", "ledger carries a log pointer: %r" % lg)
     for field in ("disclosure", "notes"):
         check_cite_spans(u, base, row.get(field) or "", load_spans(root),
                          "battery-cite", strict=False)
@@ -997,6 +1242,38 @@ def check_gap(root, row, u, udir):
                          "%s claims line %s column %s, ledger has %s:%d:%d"
                          % (name, m.group(1), m.group(2), u,
                             want[0], want[1]))
+    # --- rules E5c/E5d (r33 B2): degraded refusal-location claims must
+    # still be checked. A line-only `.abas:L` cite (E5c) or a prose
+    # "line L (of <unit>.abas)" claim (E5d) on the same line as a
+    # refusal code or "ledger diagnostic" IS a refusal-location claim:
+    # its line must equal the ledger line. (Content cites elsewhere in
+    # the record stay unchecked; a line that also carries the ledger
+    # L:C cite documents history, e.g. a superseded expectation.)
+    if want is not None:
+        for name, txt in adabasic_texts(root, u, row).items():
+            for line in txt.splitlines():
+                if ".abas" not in line:
+                    continue
+                if ("ledger diagnostic" not in line
+                        and not re.search(r"\[ABAS-[A-Za-z0-9-]+\]",
+                                          line)):
+                    continue
+                if re.search(r"\.abas:%d:%d\b" % (want[0], want[1]),
+                             line):
+                    continue
+                for m in re.finditer(
+                        r"(?:[A-Za-z0-9_.-]+\.abas):(\d+)(?![:\d])",
+                        line):
+                    if int(m.group(1)) != want[0]:
+                        fail(u, "gap-loc-line",
+                             "%s claims refusal at %s, ledger has line %d"
+                             % (name, m.group(0), want[0]))
+                for m in re.finditer(
+                        r"[Ll]ine (\d+)(?![,\s]*column)(?![\d:])", line):
+                    if int(m.group(1)) != want[0]:
+                        fail(u, "gap-loc-prose-line",
+                             "%s claims refusal at line %s, ledger has line %d"
+                             % (name, m.group(1), want[0]))
     for f in os.listdir(udir):
         if f.endswith(".uplc") or f.endswith(".flat"):
             fail(u, "gap-artifact", "RECORDED-GAP unit ships artifact %s" % f)
@@ -1012,8 +1289,11 @@ def check_gap(root, row, u, udir):
         check_cite_spans(u, base, "\n".join(texts.values()),
                          load_spans(root), "gap-cite", strict=False)
     lg = (row.get("log") or "").strip()
-    if lg and not os.path.exists(os.path.join(root, lg)):
-        fail(u, "record-log", "log pointer missing file: %r" % lg)
+    # r33 B2: no static logs ship. Battery evidence is the live
+    # --reverify run; a ledger log pointer (even to an existing
+    # unrelated file, the review's M9a) is not evidence.
+    if lg:
+        fail(u, "record-log", "ledger carries a log pointer: %r" % lg)
     if row.get("battery"):
         pass  # historical scratch pointer, grandfathered (see header)
 
@@ -1291,9 +1571,8 @@ def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
         btxt = open(bpath, encoding="utf-8", errors="replace").read()
         want_tags = {"DATUM": set(), "REDEEMER": set()}
         for em in ENCODER_LINE_RE.finditer(btxt):
-            for tagm in re.finditer(r"Constr\s+(\d+)", em.group(5)):
-                want_tags[em.group(1).upper()].add("Constr:%s:"
-                                                  % tagm.group(1))
+            for tag in kind_tag_numbers(em.group(5)):
+                want_tags[em.group(1).upper()].add("Constr:%s:" % tag)
         fed_tags = {"DATUM": set(), "REDEEMER": set()}
         m = RESULT_LINE_RE.search(out)
         if p.returncode != 0 or not m or m.group(2) != "PASS":
