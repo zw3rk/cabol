@@ -33,18 +33,31 @@
 %   source reads the raw boundary ignoring isInclusive, so the locked
 %   opened-bound mapping (B -> B-1) discloses a 1-tick accept-more
 %   (battery row, same class as the refund leg's recorded slack).
-% - kept as recorded gaps (re-verified refusing this session):
-%   exactly-one-own-credential input count (CAP-INPUT-COUNT refuses;
-%   no input-count relation attests), the spent-ref inline-datum
-%   payment pin (CAP-DATUM-EQ refuses; no datum-equality or ref-field
-%   relation attests), and first-match seller-output selection
-%   (CAP-OUTPUT-INDEX refuses; no positional output read attests).
+% - the accept leg gains the own-credential input count
+%   `own_script_hash(H), count(tx_input_value_at_script(H, "", "", _),
+%   Inputs), Inputs <= 1`: the pilot CAP-INPUT-COUNT claim is FALSE -
+%   rewritten, not gapped (row A10 now rejects).
+% - recover-on-nothing: an absent datum (the `nothing` constructor at
+%   the datum position) with the Constr-0 redeemer accepts, rendering
+%   the source's missing-datum recover accept (row V1). A malformed
+%   PRESENT datum still matches no head and rejects (row A12,
+%   disclosed narrower recover: the surface has no negation for
+%   "present but malformed").
+% - kept as recorded gaps (re-verified refusing this session): the
+%   spent-ref inline-datum payment pin (CAP-DATUM-EQ refuses; no
+%   datum-equality or ref-field relation attests; rows A8/A9/A13-A15)
+%   and first-match seller-output selection (CAP-OUTPUT-INDEX refuses;
+%   no positional output read attests; row A11).
 %
-% Net acceptance relation (CLG-17, rung (a)): neither weaker nor
-% stronger overall - accept is a superset on the three disclosed gap
-% dimensions; refund is exact for closed bounds (disclosed 1 ms
-% open-bound slack both sides); settle is exact; recover is strictly
-% narrower (rejects where the source conditionally accepts).
+% Net acceptance relation (CLG-17, rung (a)), r31: refund exact for
+% closed bounds (disclosed 1-tick open-bound slack both sides, rows
+% A3/R3); settle exact; recover accepts absent-datum spends and is
+% strictly narrower on malformed present datums (row A12, fail-closed);
+% accept matches except the disclosed spent-ref datum pin (rows
+% A8/A9/A13-A15), first-match selection (row A11), and 1-tick open-bound
+% slack (row A3). Battery
+% CU-212-pebble-two-party-escrow_battery.py: 17/26 match + 9 disclosed,
+% default and -O1.
 
 :- module(cu212_pebble_two_party_escrow, [escrow_spend/1]).
 :- use_module(cardano_plutus_v3).
@@ -136,6 +149,9 @@ escrow_spend(
     escrow_price(Price),
     tx_validity_end(TxInfo, To),
     To <= Deadline,
+    own_script_hash(Own),
+    count(tx_input_value_at_script(Own, "", "", _), Inputs),
+    Inputs <= 1,
     tx_output(Seller, Paid),
     Paid >= Price.
 
@@ -176,11 +192,22 @@ escrow_spend(
     tx_signer(TxInfo, Seller),
     escrow_seller(Seller).
 
-% Recover (source lines 92-95): recover_tag(0) is kept above, but no
-% clause selects it and no head matches an absent or malformed datum -
-% the surface can require a present, well-formed datum (just(D)) or
-% ignore the position (_), but cannot require an absent datum, and a
-% _Datum clause would fail-open every spend on this script (the
-% CU-011 record), while "malformed present datum" needs a negation the
-% surface does not have (CLG-15). Every recover-eligible spend rejects
-% (no solution rejects, LD-D1).
+% Recover (source lines 92-95, escrow.ts:16-17): r31 renders the
+% missing-datum accept via the maybe(T) `nothing` constructor at the
+% datum position with the Constr-0 redeemer (row V1 accepts). A malformed
+% PRESENT datum still matches no head and rejects (row A12, disclosed
+% narrower recover: "present but malformed" needs a negation the surface
+% does not have, CLG-15; fail-closed, LD-D1).
+:- predicate(selected_recover/1).
+:- argument(selected_recover/1, 1, integer, out).
+:- determinism(selected_recover/1, semidet).
+selected_recover(Action) :-
+    tx_redeemer_constr(Action),
+    recover_tag(Action).
+escrow_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, nothing))
+) :-
+    selected_recover(Action).

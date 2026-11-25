@@ -155,7 +155,7 @@
 | CU-208-helios-time-lock | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE,CAP-SIGNER-TYPED-DATUM-FIELD |
 | CU-210-helios-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PKH-BIND |
 | CU-211-pebble-linear-vesting | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-212-pebble-two-party-escrow | PARTIAL | 16 | 3/4 | 7/12 | CAP-INPUT-COUNT,CAP-DATUM-EQ,CAP-OUTPUT-INDEX |
+| CU-212-pebble-two-party-escrow | PARTIAL | 26 | 5/6 | 12/20 | CAP-DATUM-EQ,CAP-OUTPUT-INDEX |
 | CU-213-cardano-masterpiece | PARTIAL | 6 | 0/2 | 4/4 |  |
 | CU-214-reward-governance-votes | PARTIAL | 10 | 2/2 | 6/8 | CAP-TX-VOTES |
 | CU-225-hydrozoa | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |

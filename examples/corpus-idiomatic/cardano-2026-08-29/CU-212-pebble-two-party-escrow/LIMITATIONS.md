@@ -81,3 +81,9 @@ Lane uncertainties for the reviewer: Redeemer ABI (accept=0/refund=1/settle=2, r
 - Class: PARTIAL, rows=16 accepts=3/4 rejects=7/12 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-212-pebble-two-party-escrow_battery.py.
 - Disclosure: Accept fenced + refund/settle exact; sibling-input/datum-pin/first-match accept-more disclosed; recover fail-closed; 1-tick open-bound slack disclosed.
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL, rows=26 accepts=5/6 rejects=12/20 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-212-pebble-two-party-escrow_battery.py (rewritten: reviewer 23+3-row table).
+- Changes: own-credential input count added (CAP-INPUT-COUNT retired, row A10 closed); absent-datum recover accepts (row V1 closed, `nothing` head).
+- Disclosure: 1-tick open-bound slack x2 (A3/R3), spent-ref datum pin x5 (A8/A9/A13/A14/A15), first-match x1 (A11) accept-more; malformed-present-datum recover x1 (A12) fail-closed. CAP-DATUM-EQ + CAP-OUTPUT-INDEX stand.
