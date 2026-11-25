@@ -382,7 +382,6 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
   (* Source-wins: the ScriptInfo cast states the purpose; a caller
      override never changes the checked program. *)
   let _ = purpose in
-  let _ = output_file in
   let refuse diagnostics =
     { B.Compile.artifacts = None; diagnostics }
   in
@@ -443,6 +442,26 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                   residual_mode = Some B.Backend_artifacts.Residual;
                 }
               in
+              (* Lane 88 r34 (B4): the locked route records the
+                 accepted output argv token in the v3 map (the R1
+                 receipt contract test_live_d123_composition.ml:397
+                 pins map "file" to the -o token): without locs the
+                 backend falls back to [filename ^ ".uplc"], which no
+                 staged route passes. Empty loc tables keep every
+                 mapping/name/source byte identical; only "file" moves
+                 to the caller's -o (default: the previous fallback,
+                 byte-identical when -o is absent). *)
+              let source_map_locs =
+                Some
+                  {
+                    B.Backend_input.loc_map = [];
+                    B.Backend_input.use_locs = [];
+                    B.Backend_input.use_site_names = [];
+                    B.Backend_input.output_file =
+                      Option.value output_file
+                        ~default:(filename ^ ".uplc");
+                  }
+              in
               let input : B.Backend_input.t =
                 {
                   B.Backend_input.program = cps;
@@ -454,7 +473,7 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                     Option.map
                       (fun (p, _, _) -> Ep_units.kernel_purpose p)
                       checked.Ep_check.purpose_gate;
-                  source_map_locs = None;
+                  source_map_locs;
                 }
               in
               let out =
