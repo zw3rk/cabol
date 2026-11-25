@@ -88,3 +88,12 @@ Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard
 - Class: PARTIAL, rows=7 accepts=1/1 rejects=4/6 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-039-cardano-foundation-template-vault-aiken_battery.py.
 - Disclosure: FINALIZE faithful via int_add/3 rewrite; WITHDRAW/CANCEL drop conservation (disclosed); owner is LD-D4 placeholder, waitTime from sidecar.
+
+## r31 (lane 94, review r30 B5)
+- Class: PARTIAL, rows=28 accepts=6/6 rejects=17/22 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-039-cardano-foundation-template-vault-aiken_battery.py.
+- Disclosure: WITHDRAW/CANCEL conservation + continuing-output drops (6 rows,
+  disclosed); the r30 arity over-accepts (Some(I 5), Constr 0 [I 1],
+  Constr 1 [I 5] + 2 CANCEL analogues) are closed with B1 arity gates
+  (`not(redeemer_field_value(Redeemer, 0, _))` on all three legs) and the
+  `nothing` | `just(vault_datum(_))` head split matching Option<WithdrawDatum>.
