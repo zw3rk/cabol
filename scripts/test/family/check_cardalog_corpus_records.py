@@ -703,8 +703,13 @@ def parse_shape_alt(alt):
         m = try_shape_alt(alt)
         if m is not None:
             return m
-        new = re.sub(r"\s*\(?@\s*\S+\s*$", "", alt)
-        new = re.sub(r"\s*\([^()]*\)\s*$", "", new)
+        # Parenthetical prose first: it is anchored at the end, so a
+        # trailing "@ cite" shields a Constr(...) shape from this strip.
+        # The cite strip then runs on the prose-free remainder, and the
+        # bare shape parses on the next pass. (@-first would expose the
+        # bare Constr(...) to the paren strip and destroy it.)
+        new = re.sub(r"\s*\([^()]*\)\s*$", "", alt)
+        new = re.sub(r"\s*\(?@\s*\S+\s*$", "", new)
         new = new.strip()
         if new == alt:
             return None
@@ -926,11 +931,201 @@ def fetch_original_bytes(unit, o, cache_dir, errors):
     return blob
 
 
+def str_shape(s):
+    """Machine wire shape of one fed shell-DATA string.
+
+    Same grammar the batteries' own ROW print uses: Constr tag + arity,
+    int bytes list map, None for no object. Implemented here (not imported
+    from a battery helper) so the checker never depends on the code it
+    audits for its own measuring stick.
+    """
+    if s is None:
+        return "none"
+    s = str(s).strip()
+    if s.startswith("Constr"):
+        parts = s.split(None, 2)
+        tag = parts[1] if len(parts) > 1 else "?"
+        try:
+            inner = s[s.index("[") + 1:s.rindex("]")]
+        except ValueError:
+            return "unknown"
+        if not inner.strip():
+            return "Constr:%s:0" % tag
+        depth = 0
+        n = 1
+        for ch in inner:
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                n += 1
+        return "Constr:%s:%d" % (tag, n)
+    if s.startswith("I "):
+        return "int"
+    if s.startswith("B #"):
+        return "bytes"
+    if s.startswith("Map"):
+        return "map"
+    if s.startswith("List"):
+        return "list"
+    return "unknown"
+
+
+def split_top(s):
+    """Split a shell-DATA string on top-level commas."""
+    parts, depth, cur = [], 0, ""
+    for ch in s:
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def norm_data(s):
+    return re.sub(r"\s+", " ", str(s)).strip()
+
+
+PURPOSE_ARITY = {"0": 1, "1": 2, "2": 1, "3": 2, "4": 1, "5": 2}
+
+
+def fed_shapes_from_str(ctxstr, datumstr, redstr):
+    """K1 for shell-DATA (old-style rows) batteries: extract the shapes
+    actually fed to pluc from the row's ScriptContext string and prove the
+    reported datum/redeemer metadata names the same objects.
+
+    Returns (maybe_shape, inner_shape, red_shape, is_spending), or None
+    when the context is not a recognizable ScriptContext, the redeemer
+    field differs from the reported redeemer object, or a spending
+    purpose's datum slot differs from the reported datum object.
+    """
+    try:
+        t = norm_data(ctxstr)
+        if not (t.startswith("(con data (") and t.endswith("))")):
+            return None
+        body = t[len("(con data ("):-2].strip()
+        m = re.match(r"^Constr\s+(\d+)\s*\[(.*)\]$", body, re.S)
+        if not m or m.group(1) != "0":
+            return None
+        fields = split_top(m.group(2))
+        if len(fields) != 3:
+            return None
+        _info, ctx_red, purpose = fields
+        if norm_data(ctx_red) != norm_data(redstr):
+            return None
+        red_shape = str_shape(redstr)
+        pm = re.match(r"^Constr\s+(\d+)\s*\[(.*)\]$", norm_data(purpose),
+                      re.S)
+        if not pm:
+            return None
+        ptag, pfields = pm.group(1), split_top(pm.group(2))
+        if ptag not in PURPOSE_ARITY or len(pfields) != PURPOSE_ARITY[ptag]:
+            return None
+        if ptag != "1":
+            return ("none", "none", red_shape, False)
+        maybe = norm_data(pfields[1])
+        mm = re.match(r"^Constr\s+(\d+)\s*\[(.*)\]$", maybe, re.S)
+        if not mm:
+            return None
+        if mm.group(1) == "0":
+            if datumstr is None or norm_data(mm.group(2)) != norm_data(
+                    datumstr):
+                return None
+            return (str_shape(maybe), str_shape(datumstr), red_shape, True)
+        if mm.group(1) == "1" and not mm.group(2).strip():
+            if datumstr is not None:
+                return None
+            return (str_shape(maybe), "none", red_shape, True)
+        return None
+    except Exception:
+        return None
+
+
+def fed_shapes_from_data(C, B, data):
+    """K1 for Data-object (new-style cases) batteries: extract the shapes
+    actually fed to pluc from the row's ScriptContext Data object.
+
+    Returns (maybe_shape, inner_shape, red_shape, is_spending), or None
+    when the object is not a recognizable ScriptContext. Fail-closed: a
+    forged slot returns None, never a matching shape.
+    """
+    try:
+        if data.__class__.__name__ != "Constr" or data.tag != 0:
+            return None
+        if len(data.fields) != 3:
+            return None
+        _info, redeemer, si = data.fields
+        try:
+            red_shape = B.wire_shape(redeemer)
+        except Exception:
+            return None
+        if si.__class__.__name__ != "Constr":
+            return None
+        tag, n = si.tag, len(si.fields)
+        tag_names = {0: "minting", 1: "spending", 2: "rewarding",
+                     3: "certifying", 4: "voting", 5: "proposing"}
+        counts = getattr(C, "PURPOSE_FIELD_COUNTS", None)
+        if isinstance(counts, dict):
+            want = None
+            for _name, (t, k) in counts.items():
+                if t == tag:
+                    want = k
+            if want is None or n != want:
+                return None
+        elif tag not in tag_names or n < 1:
+            return None
+        if tag != 1:
+            return ("none", "none", red_shape, False)
+        maybe = si.fields[1]
+        if maybe.__class__.__name__ != "Constr":
+            return None
+        if maybe.tag == 0 and len(maybe.fields) == 1:
+            try:
+                inner = B.wire_shape(maybe.fields[0])
+            except Exception:
+                return None
+            return (B.wire_shape(maybe), inner, red_shape, True)
+        if maybe.tag == 1 and len(maybe.fields) == 0:
+            return (B.wire_shape(maybe), "none", red_shape, True)
+        return None
+    except Exception:
+        return None
+
+
+def run_pluc_str(pluc, uplc, arg):
+    """Re-evaluate one fed shell-DATA context with the real pluc.
+
+    Same verdict rule the old-style battery runners use (accept on exit 0
+    with unit; reject on exit 6), lowercased to the ROW vocabulary.
+    """
+    import subprocess
+    p = subprocess.run([pluc, "--timeout", "120", str(uplc), "--arg", arg],
+                       capture_output=True, text=True, timeout=300)
+    if p.returncode == 0 and "(con unit ())" in p.stdout:
+        return "accept"
+    if p.returncode == 6:
+        return "reject"
+    return "ERR%d" % p.returncode
+
+
 def load_battery_cases(root, bdir, rel, errors, u):
     """Import a battery module WITHOUT running it (all batteries guard
     execution under `if __name__ == "__main__"`) and return (mod, cases).
     A battery that exposes no importable cases (e.g. a captured-transcript
-    stub) fails here: there is nothing the checker could re-evaluate."""
+    stub) fails here: there is nothing the checker could re-evaluate.
+
+    New-style batteries expose `cases` (Data objects); old shell-DATA
+    batteries expose `rows` with the fed (ctx, datum, redeemer) strings,
+    which are normalized to the same 6-tuple so both styles face the same
+    live rules.
+    """
     cost_dir = os.path.join(root, "scripts/cost")
     if cost_dir not in sys.path:
         sys.path.insert(0, cost_dir)
@@ -940,7 +1135,6 @@ def load_battery_cases(root, bdir, rel, errors, u):
     try:
         import contexts as C
         import battery_lib_cardalog as B
-        import ctx28 as LANE_CTX
     except ImportError as e:
         fail(errors, "%s: cannot import toolchain modules: %s" % (u, e))
         return None, None
@@ -959,16 +1153,38 @@ def load_battery_cases(root, bdir, rel, errors, u):
         return None, None
     cases = getattr(mod, "cases", None)
     if not isinstance(cases, list) or not cases:
-        fail(errors, "%s: battery exposes no importable cases "
-             "(transcript stub?)" % u)
-        return None, None
+        rows_attr = getattr(mod, "rows", None)
+        if isinstance(rows_attr, list) and rows_attr:
+            cases = []
+            for r in rows_attr:
+                if not (isinstance(r, tuple) and len(r) == 5):
+                    fail(errors, "%s: battery row %d malformed "
+                         "(want 5-tuple)" % (u, len(cases) + 1))
+                    return None, None
+                name, o, a, fed, _cite = r
+                if not (isinstance(fed, tuple) and len(fed) == 3):
+                    fail(errors, "%s: battery row %d fed malformed"
+                         % (u, len(cases) + 1))
+                    return None, None
+                cases.append((name, fed[0], fed[1], fed[2],
+                              str(o).lower(), str(a).lower()))
+        if not cases:
+            fail(errors, "%s: battery exposes no importable cases "
+                 "(transcript stub?)" % u)
+            return None, None
+    norm = []
     for i, case in enumerate(cases, 1):
-        if not (isinstance(case, tuple) and len(case) == 6
+        if not (isinstance(case, tuple) and len(case) in (6, 7)
                 and case[4] in ("accept", "reject")
-                and case[5] in ("accept", "reject")):
+                and case[5] in ("accept", "reject")
+                and (len(case) == 6 or isinstance(case[6], str))):
             fail(errors, "%s: battery case %d malformed" % (u, i))
             return None, None
-    return (mod, cases), (C, B, LANE_CTX)
+        # A 7th element is the row's own oracle cite (documentation, also
+        # recorded in the header's row cites); the live rules use the
+        # leading 6-tuple.
+        norm.append(case[:6])
+    return (mod, norm), (C, B)
 
 
 def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
@@ -991,7 +1207,7 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
     loaded = load_battery_cases(root, bdir, rel, errors, u)
     if loaded[0] is None:
         return
-    (mod, cases), (C, B, LANE_CTX) = loaded
+    (mod, cases), (C, B) = loaded
     if len(cases) != len(rows):
         fail(errors, "%s: importable cases=%d != reported rows=%d"
              % (u, len(cases), len(rows)))
@@ -1001,7 +1217,10 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
         if row["orig"] != orig or row["art"] != art:
             fail(errors, "%s row %d: reported %s/%s != battery cases %s/%s"
                  % (u, i, row["orig"], row["art"], orig, art))
-        fed = LANE_CTX.fed_shapes(C, B, data)
+        if isinstance(data, str):
+            fed = fed_shapes_from_str(data, datum_obj, red_obj)
+        else:
+            fed = fed_shapes_from_data(C, B, data)
         if fed is None:
             fail(errors, "%s row %d: fed context is not a recognizable "
                  "ScriptContext (forged datum slot?)" % (u, i))
@@ -1067,7 +1286,10 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
             data, art = case[1], case[5]
             for lvl in ("dflt", "o1"):
                 try:
-                    got = B.run(arts[lvl], data)
+                    if isinstance(data, str):
+                        got = run_pluc_str(B.PLUC, arts[lvl], data)
+                    else:
+                        got = B.run(arts[lvl], data)
                 except Exception as e:
                     fail(errors, "%s row %d: checker evaluation failed: %r"
                          % (u, i, e))
