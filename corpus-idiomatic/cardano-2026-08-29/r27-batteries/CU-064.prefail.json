@@ -2,7 +2,7 @@
  "unit": "CU-064-cardano-ambassador-tool-validators",
  "corpus_row": "CC-0064",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard",
- "artifact_sha256": "851acc9eebea4a72647412047969acb9856dfa80a2533c9f37e40ad79d352ca2",
+ "artifact_sha256": "84d44d40a1ef75754a1ce7f2eb85b207cb6a1ad9598877a8dfc5183ceae06bbf",
  "oracle": {
   "repo": "cardano-foundation/cardano-ambassador-tool",
   "commit": "77297436704b93ba53887a0284203a4b264e64ad",
@@ -20,7 +20,7 @@
   {
    "name": "reject-missing-oracle-input",
    "expect": "reject",
-   "why": "source rejects: no reference input carries the oracle datum so get_oracle_nft_datum fails (spend.ak:19-24)",
+   "why": "source rejects: no reference input carries the oracle datum so get_oracle_nft_datum fails (spend.ak:17-24)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #544f4b454e31, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
   },
   {

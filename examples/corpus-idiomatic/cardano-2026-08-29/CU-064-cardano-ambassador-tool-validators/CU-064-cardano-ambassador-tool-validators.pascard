@@ -18,7 +18,7 @@
     (spend.ak:21-22 value_policy_info); and the mint field must burn
     exactly -1 of that token and nothing else under any other policy
     (spend.ak:23 policy_only_minted_token), with the explicit rejection arm
-    `else(_) { fail }` at spend.ak:26-28. Purpose stays spending and is not
+    `else(_) { fail }` at spend.ak:23-28. Purpose stays spending and is not
     swapped (A9); the unit's sibling mint policies lie outside the pinned
     path.
 

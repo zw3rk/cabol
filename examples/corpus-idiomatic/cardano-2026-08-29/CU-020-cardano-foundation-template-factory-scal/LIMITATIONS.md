@@ -33,7 +33,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/bui
 - Inline-datum ProductDatum decode + tag match + creator signature (Factory.scala:121-126) dropped: minted-output datum stays unreachable from a minting policy; tag: ByteString field type is unevidenced (PAS-15(10)); the tag payload binds via constr (CU-022 precedent) with uses needing output-datum traversal [CAP:OUTPUT-SCAN].
 - ProductDatum declared nowhere: a minting policy has no spent datum to bind; the datum ABI (tag: ByteString, creator: PubKeyHash) is unrendered. [CAP:DATUM-ABSENT]
 - FactoryAction enum and Create/Destroy case dispatch dropped: case is canonical-Spending-only (PASC-P5-E013; the minting teaching route rejects V2_case, v2_teaching_core.ml:233) — the artifact discriminates among redeemer shapes never, accepting every redeemer label where the source fails unknown labels.
-- Destroy exactly-one-burn leg (Factory.scala:150-154) unrendered: no burn/quantity predicate (PAS-11); MintsExactlyOne demands qty +1 and would reject all source-valid burns — Destroy posture is fail-closed except a Destroy-labeled tx minting exactly one token, which passes here and fails in source (the one fail-open corner). [CAP:MINT]
+- Destroy exactly-one-burn leg (Factory.scala:145-154) unrendered: no burn/quantity predicate (PAS-11); MintsExactlyOne demands qty +1 and would reject all source-valid burns — Destroy posture is fail-closed except a Destroy-labeled tx minting exactly one token, which passes here and fails in source (the one fail-open corner). [CAP:MINT]
 - validateSpend (spending leg) dropped entirely as the disclosed purpose alternative (I-6/PAS-01; CU-005/CU-006/CU-008 pattern): its creator-sign check has no route form outside the exact [beneficiary, deadline] teaching shortcut (v2_teaching_core.ml:484-489) and its token/burn checks have no value or mint forms. [CAP:VALUE-SUM] [CAP:MINT]
 - validateDestroy's cross-purpose authorization note (Destroy is effectively gated by the spending validator's creator check) stays without rendering once the spending leg is dropped.
 - Source error-message strings (Factory.scala:193-204) dropped: a failed require aborts silently; no reject channel (PAS-07).
@@ -81,7 +81,7 @@ Lane uncertainties for the reviewer: purpose token: source file carries BOTH end
 - validateCreate product-output search at spendingScriptHash with NFT qty 1 (Factory.scala:110-116) untranslated: no output-enumeration/script-credential relation.
 - validateCreate inline-datum decode + tag match (Factory.scala:121-124) untranslated: continuing-output datum unreachable.
 - validateCreate creator-signs (Factory.scala:125) untranslated as written: tx_signer/2 is attested but its operand (creator from the gapped output-datum decode) is unreachable.
-- validateDestroy exactly-one-burn qty -1 (Factory.scala:150-154) untranslated: no mint relation.
+- validateDestroy exactly-one-burn qty -1 (Factory.scala:145-154) untranslated: no mint relation.
 - validateSpend own-input exactly-one-factory-token extraction (Factory.scala:182-186) untranslated: no own-input value relation.
 - validateSpend burn qty -1 of the extracted token name (Factory.scala:189-190) untranslated: no mint relation.
 - factoryPolicyId/spendingScriptHash validator parameters have no locked spelling; they feed only gapped checks so they have no call site and no literal is fabricated (CU-019 precedent, CLG-19.3).

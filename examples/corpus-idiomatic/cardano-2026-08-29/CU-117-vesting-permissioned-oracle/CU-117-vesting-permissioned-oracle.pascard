@@ -13,6 +13,12 @@
     (source reads datum.source without an arity check, :93). A
     redeemer outside the declared constructors matches no case branch
     and rejects, as the source assert False (contract.py:94-95).
+    Battery rows (r32-batteries/CU-117.json, 9 rows): Refund
+    acc-refund-source-signed, acc-refund-source-among-signers accept
+    and rej-refund-beneficiary-signed, rej-refund-unsigned reject,
+    all agreeing with the source; Claim rej-claim-no-oracle and
+    FAILCLOSED-claim-full-valid both reject; redeemer
+    rej-redeemer-constr2 rejects as source.
 
     unit-id: CU-117-vesting-permissioned-oracle
     corpus-row: CC-0117
@@ -36,7 +42,12 @@
     compiles and value-matches the source on all 7 non-Claim rows
     plus 2 FAILCLOSED rows (source-accept full-valid Claim,
     7-field-datum strictness) (r32-batteries/CU-117.json, pinned pluc,
-    default and -O1).
+    default and -O1: rows acc-refund-source-signed,
+    acc-refund-source-among-signers, rej-refund-beneficiary-signed,
+    rej-refund-unsigned, rej-redeemer-constr2,
+    FAILCLOSED-strict-decode-refund-7field-datum,
+    rej-mint-purpose-twin, FAILCLOSED-claim-full-valid,
+    rej-claim-no-oracle).
 *)
 program VestingPermissionedOracle;
 uses PlutusV3;

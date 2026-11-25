@@ -20,13 +20,13 @@
   {
    "name": "accept-insert-valid",
    "expect": "accept",
-   "why": "PROBE for mismatch: source accepts a manager-signed Insert with ordered nodes + single key mint (blacklist_mint.ak:77-96); artifact rejects (zero-key)",
+   "why": "PROBE for mismatch: source accepts a manager-signed Insert with ordered nodes + single key mint (blacklist_mint.ak:16); artifact rejects (zero-key)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
   },
   {
    "name": "reject-remove-no-sig",
    "expect": "reject",
-   "why": "source rejects: manager signature missing on Remove (blacklist_mint.ak:92-96); artifact rejects",
+   "why": "source rejects: manager signature missing on Remove (blacklist_mint.ak:90-96); artifact rejects",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
   }
  ],

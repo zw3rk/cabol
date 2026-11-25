@@ -52,7 +52,9 @@
     acceptance relation against the source: the commit arm and the time
     dimension of the reveal arm are preserved on every ledger-shaped
     bound; the reveal arm is neither weaker nor stronger on the preimage
-    (different hash family). Time/signature divergences are the two
+    (different hash family; battery rows reject-reveal-late,
+    reject-reveal-nosig, reject-reveal-badhash, reject-reveal-unbounded
+    agree). Time/signature divergences are the two
     disclosed non-ledger corners (closed upper at timeout: artifact
     one tick stricter; open lower: artifact one tick looser per LD-A3)
     plus the degenerate timeout <= 0 corner, plus the decided

@@ -18,8 +18,8 @@
    policy: redeemer Buy/Close over datum MarketplaceDatum [seller:
    Address, price: Int, policy: ByteArray, tokenName: ByteArray]; Buy
    demands exactly one transaction input at the script's own address
-   (marketplace.ak:35-39), proceeds to the seller of at least price
-   plus the Lovelace held by the spent script input
+   (marketplace.ak:32-39), proceeds to the seller of at least price
+   plus the lovelace held by the spent script input
    (marketplace.ak:41-45), and a fee to the validator-parameter owner
    of at least price * fee_percentage_basis_point / 10000
    (marketplace.ak:46-50); Close requires the seller's signature via
@@ -68,7 +68,7 @@
     battery pairs-4.json agrees (pinned pluc, default and -O1).
     r27 lane-88 C6 refusal: the corpus Buy arm is fail-open (drops the
     one-script-input condition, the proceeds step-up over the spent input's
-    Lovelace, and the owner fee leg, marketplace.ak:35-50; a fee-less
+    Lovelace, and the owner fee leg, marketplace.ak:32-50; a fee-less
     double-spend Buy the source rejects is accepted, value-proven by r27
     battery CU-094.prefail), so the unit refuses instead of shipping the
     weakened Buy: the arm keeps its corpus ValuePaidToAtLeast floor and

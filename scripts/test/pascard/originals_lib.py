@@ -178,7 +178,20 @@ STOPWORDS = frozenset(
     "tails fine fail failed fails failure pass passed passes failopen "
     "failclosed open closed finite infinite non plus minus equal equals "
     "exactly strict strictly looser tighter weaker stronger wider older "
-    "newer above below".split())
+    "newer above below "
+    "family foundation recorded smart dropped".split())
+
+# Implementation-language, product and ecosystem names are prose
+# adjectives ("the Aiken validator", "the HeliosLang compiler"),
+# never encoder/constructor names (r34 B6): the cited range cannot be
+# expected to spell them. Compared lowered (as all STOPWORDS);
+# "plutus" already sits in STOPWORDS above. Arm and type names
+# ("Refund", "Collect") are NOT here: a moved cite must still bind
+# them (reviewer n04/n04b bite).
+LANG_STOPWORDS = frozenset(
+    "aiken helios helioslang plutarch plinth scalus opshin lucid mesh "
+    "meshjs marlowe pebble python haskell typescript javascript "
+    "language cardano".split())
 
 
 def why_tokens(why):
@@ -309,14 +322,29 @@ _EVIDENCE_EXTS = frozenset(
     "tsv csv log txt png svg pdf html xml".split())
 
 
+def title_token(tok):
+    """A Titlecase word ("Refund", "Collect"): a single leading capital,
+    the rest lowercase letters, longer than 2. These are arm/type
+    names in Cardano code and count as named encoder tokens — unlike
+    a merely sentence-initial common word, whose lowercase is a
+    stopword ("Source", "Lane", "Claim" never bind).
+    """
+    return (len(tok) > 2 and tok[0].isupper() and tok[1:].islower()
+            and tok.isalpha())
+
+
 def code_tokens(why, drop=()):
-    """Code-shaped tokens of a context (raw case for shape, lowered
-    for matching). Trailing possessive 's is stripped first, so
-    "RemoveDelegate's" binds "RemoveDelegate". Evidence-artifact names
-    ("cu022_shape.tsv") never bind: they are lane files, not source
-    encoders. A filename stem dropped as bare location ("htlc" in
-    "htlc.ak:19") is kept when qualified ("ValidityInterval.from"):
-    the qualifier names the namespace, so the token identifies code.
+    """Named encoder/constructor tokens of a context, RAW case for
+    matching (r34 B6: the cite range itself must contain the token the
+    context names, compared case-sensitively). Trailing possessive 's
+    is stripped first, so "RemoveDelegate's" binds "RemoveDelegate".
+    A token binds when it is code-shaped (snake_case, CamelCase with
+    an interior capital) or a Titlecase arm/type name whose lowercase
+    is not a stopword. Evidence-artifact names ("cu022_shape.tsv")
+    never bind: they are lane files, not source encoders. A filename
+    stem dropped as bare location ("htlc" in "htlc.ak:19") is kept
+    when qualified ("ValidityInterval.from"): the qualifier names the
+    namespace, so the token identifies code.
     """
     out = []
     # Evidence-artifact filenames ("cu022_shape.tsv") never bind: they
@@ -337,14 +365,14 @@ def code_tokens(why, drop=()):
         if t.endswith("'s") or t.endswith("'S"):
             t = t[:-2]
         tl = t.lower().strip("'")
-        if tl in STOPWORDS or tl in ev:
+        if tl in STOPWORDS or tl in LANG_STOPWORDS or tl in ev:
             continue
-        if not code_shaped(t):
+        if not code_shaped(t) and not title_token(t):
             continue
         if tl in drop or stem(tl) in drop:
             if tl not in qualified and stem(tl) not in qualified:
                 continue
-        out.append(tl)
+        out.append(t)
     return out
 
 
@@ -419,6 +447,28 @@ def plain_tokens(why, drop=()):
             continue
         out.append(tl)
     return out
+
+
+def linkage_in_range(why, lines, lohi, drop=()):
+    """r34 B6: the cited range itself must contain the encoder.
+
+    The haystack is exactly the cited lines: the +-5 window and the
+    plain-word leniency tier are gone (the plain tier admitted
+    cite-spoofing: reviewer n04 passed on unstemmed "datum" overlap).
+    A context naming no encoder/constructor token still passes on
+    existence+range. Each cited sub-range is tried independently, and
+    matching is case-sensitive on the raw token: "Collect" binds the
+    Collect arm only where the range spells it.
+    """
+    toks = code_tokens(why, drop)
+    if not toks:
+        return True, "no encoder named (existence+range)"
+    for lo1, hi1 in lohi:
+        rng = "\n".join(lines[max(0, lo1 - 1):hi1])
+        good = [t for t in toks if t in rng]
+        if good:
+            return True, "in-range encoder: " + ",".join(good[:3])
+    return False, "no named encoder in the cited range itself"
 
 
 def linkage_in_window(why, lines, lohi, drop=(), width=LINK_WINDOW):
@@ -825,7 +875,13 @@ def _opsin_types(text):
         name, bases, body = m.group(1), m.group(2), m.group(3)
         if "PlutusData" not in bases and "PlutusData" not in body[:200]:
             continue
-        fields = [ln for ln in body.splitlines()
+        # r34 B6: docstring attribute docs ("source: the published,
+        # ...") are not fields — strip triple-quoted blocks first, or
+        # the arity is inflated (CU-117 VestingParams counted 12 for 6
+        # real fields, hiding the equality the rows actually meet).
+        code = re.sub(r'"""(.*?)"""', "", body, flags=re.S)
+        code = re.sub(r"'''(.*?)'''", "", code, flags=re.S)
+        fields = [ln for ln in code.splitlines()
                   if re.match(r"\s+\w+\s*:", ln) and "def " not in ln]
         cid = re.search(r"CONSTR_ID\s*=\s*(\d+)", body)
         # No explicit CONSTR_ID: the compiler assigns the tag (opshin
@@ -1027,9 +1083,148 @@ GROUND_RX = re.compile(
     r"|[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|hs|ak|scala|ts|js|hl|pebble"
     r"|pluto|purs|java):\d+")
 
-_NUMWORD = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-            "eleven": 11, "twelve": 12}
+_NUMWORD = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4,
+            "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+            "ten": 10, "eleven": 11, "twelve": 12}
+
+
+# A dual disclosure line cites the decided subset rule when it names
+# it: the consumed-subset stand-in convention or the review r31 B2(a)
+# decided nullary strictness. Only such lines can license a row datum
+# narrower than the original's type field count.
+SUBSET_RULE_RX = re.compile(
+    r"consumed-subset|decided subset|review r31 B2\(a\)", re.I)
+
+
+# A behavioural accepts/rejects sentence about the shipped artifact
+# (r34 B3 behaviour-cite rule). The subject must be the artifact or a
+# part of it standing for it; source-side claims ("the source accepts
+# ...") are out of scope and carry their own cites. Bare terminal
+# verbs ("body: [...; accept") are the language keyword, not a claim:
+# a verb needs a complement (or one of the posture nouns) to count.
+BEHAV_RX = re.compile(
+    r"\b(artifacts?|programs?|units?|bod(?:y|ies)|shells?|renderings?|"
+    r"branch(?:es)?|arms?|legs?|claims?|"
+    r"refunds?|teardowns?|micropayments|bids?|wins?|joins?|timeouts?|"
+    r"announcewinners?|settles?|executetx|spends?|mints?|collects?|"
+    r"withdraws?|updates?|pauses?|redeemers?|guards?|checks?)\b"
+    r"[^.]{0,120}?"
+    r"(accepts?\s+(every|any|all|nothing|no\b|each\b)|"
+    r"rejects?\s+(every|any|all|nothing|no\b|each\b)|"
+    r"bare\s+accept|guard-free|fail-?open|fail-?closed|"
+    r"strictly\s+(weaker|stronger)|"
+    r"neither\s+weaker\s+nor\s+stronger|"
+    r"net\s+acceptance\s+relation|acceptance[\s-](relation|set|power|is)|"
+    r"acceptance-power|"
+    r"requires?\s+(a\s+well-formed|no\s|every|any|all\b)|"
+    # Acceptance-exactness only: a bare "exactly" (follows X exactly,
+    # keeps its exact meaning) is not an acceptance claim. The claim
+    # must relate the artifact to the source/battery verdicts.
+    r"exact(ly)?\s+(with\s+the\s+source|like\s+the\s+source|on\s+battery|"
+    r"the\s+source)|"
+    r"matches?[^.]{0,40}?\bexact\b|exact[^.]{0,40}?(agree|match|identical))"
+    r"|\bit\s+accepts\s+every\b"
+    r"|\baccepting\s+any\b"
+    r"|(?<!source\s)(?<!sources\s)(?<!source:\s)\baccepts\s+(every|any)\b"
+    # Subjectless posture claims (the posture noun phrase is itself the
+    # subject: "Net acceptance relation: strictly weaker ...").
+    r"|net\s+acceptance\s+relation[^.]{0,80}?"
+    r"(strictly\s+(weaker|stronger)|neither\s+weaker\s+nor\s+stronger)"
+    r"|\bneither\s+weaker\s+nor\s+stronger\b"
+    # Bare terminal verbs with a narrow artifact subject ("unmatched
+    # redeemers reject", "the artifact accepts ...").
+    r"|\b(redeemers?|arms?|branch(?:es)?|legs?)\b[^.]{0,30}?\brejects?\b"
+    r"|\b(artifacts?|programs?|branch(?:es)?|arms?|legs?)\b\s+"
+    r"[^.]{0,30}?\baccepts?\b",
+    re.IGNORECASE)
+BEHAV_HISTORY_RX = re.compile(
+    r"(retired form|retired verdict|superseded|pre-conversion|"
+    r"no\s+artifact|ships\s+no|former|prior|\bwas\b|\bwere\b|\bhad\b|"
+    r"would\s+have|used\s+to)",
+    re.IGNORECASE)
+BEHAV_ROW_RX = re.compile(r"[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+")
+
+
+def _bullet_blocks(text):
+    """Split markdown into bullet blocks: a line starting with "- "
+    begins a new block, continuation lines join it, blank lines reset.
+    A history marker on one bullet must not exempt its neighbour, and
+    a row cite in one bullet must not cover another."""
+    blocks, cur = [], []
+    for line in text.splitlines():
+        if not line.strip():
+            if cur:
+                blocks.append(" ".join(cur))
+                cur = []
+        elif re.match(r"\s*-\s", line):
+            if cur:
+                blocks.append(" ".join(cur))
+            cur = [line.strip()]
+        else:
+            cur.append(line.strip())
+    if cur:
+        blocks.append(" ".join(cur))
+    return [b for b in blocks if b]
+
+
+def behavior_paragraphs(unit_dir):
+    """(origin, paragraph) record texts holding behaviour claims: the
+    .pascard header (blank-line paragraphs), the LIMITATIONS.md
+    pascard section and VERIFICATION.md (bullet blocks). Newlines are
+    folded, so a sentence split over physical lines is still one
+    sentence."""
+    out = []
+    for p in sorted(Path(unit_dir).glob("*.pascard")):
+        head = p.read_text(encoding="utf-8",
+                           errors="replace").split("*)")[0]
+        for para in re.split(r"\n[ \t]*\n", head):
+            para1 = " ".join(para.split())
+            if para1:
+                out.append((p.name + " header", para1))
+    lim = Path(unit_dir) / "LIMITATIONS.md"
+    if lim.is_file():
+        m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)",
+                      lim.read_text(encoding="utf-8", errors="replace"),
+                      re.S | re.M)
+        if m:
+            for b in _bullet_blocks(m.group(1)):
+                out.append(("LIMITATIONS.md", b))
+    ver = Path(unit_dir) / "VERIFICATION.md"
+    if ver.is_file():
+        for b in _bullet_blocks(ver.read_text(
+                encoding="utf-8", errors="replace")):
+            out.append(("VERIFICATION.md", b))
+    return out
+
+
+def behavior_violations(unit_dir, row_names):
+    """Paragraphs carrying a behavioural sentence that cites no live
+    battery row. Returns [(origin, sentence)]. A paragraph is covered
+    when it names at least one row of the unit's live battery."""
+    out = []
+    for origin, para in behavior_paragraphs(unit_dir):
+        # A bullet explicitly marked retired at its start is fully
+        # retired history. (Mixed bullets — retired premise plus a live
+        # shipped-form coda — still fall through to sentence scrutiny.)
+        if BEHAV_HISTORY_RX.search(para[:160]) and re.match(
+                r"\s*(-\s+)?\(retired|retired form,|retired verdict,|"
+                r"retired premise,|superseded|pre-conversion", para,
+                re.I):
+            continue
+        for m in BEHAV_RX.finditer(para):
+            if len(m.group(0)) < 25:
+                continue
+            # History exempts only the match's own sentence: a retired
+            # marker elsewhere in the paragraph (e.g. a withdrawn-wording
+            # note) must not cover a live claim. The window covers the
+            # match plus the sentence framing before it.
+            window = para[max(0, m.start() - 160):m.end()]
+            if BEHAV_HISTORY_RX.search(window):
+                continue
+            if not (set(BEHAV_ROW_RX.findall(para)) & set(row_names)):
+                out.append((origin, m.group(0).strip()[:200]))
+                break
+    return out
 
 
 def _arity_word(w):
@@ -1093,25 +1288,39 @@ def shape_licensed(shape, licensed):
     return False
 
 
-def assess_row(shape, orig, licensed, dual_quotes):
+def assess_row(shape, orig, licensed, dual_quotes, subset_quotes=()):
     """One accept-row datum verdict.
 
     shape: (tag, arity) or ("raw", kind). orig: datum_type_of result.
     licensed: set of (tag|None, arity|None) from declared records plus
     disclosure shapes. dual_quotes: disclosure lines that both disclose
-    and ground (for the exemption quote).
+    and ground (for the exemption quote). subset_quotes: dual lines
+    that additionally cite the decided subset rule (SUBSET_RULE_RX).
 
     Returns ("pass", kind) | ("exempt", quote) | ("fail", reason).
-    R1 (license) binds only rows the original does not cover: honest
-    unit-datums and consumed subsets always pass via the original.
+    r34 B6: the row datum field count must EQUAL the original type
+    field count. A strictly narrower row (same tag, fewer fields)
+    passes only as a cited consumed subset: a dual disclosure line
+    must both license the exact narrower shape and cite the decided
+    subset rule. Wider shapes keep the old dual+license path.
     """
     taglike = isinstance(shape, tuple) and shape[0] != "raw"
-    covered = (orig[0] == "concrete" and taglike and any(
-        (t is None or t == shape[0]) and shape[1] <= a
+    exact = (orig[0] == "concrete" and taglike and any(
+        (t is None or t == shape[0]) and shape[1] == a
         for (t, _n, a) in orig[1]))
-    if orig[0] == "generic" or covered:
+    narrower = (orig[0] == "concrete" and taglike and not exact and any(
+        (t is None or t == shape[0]) and shape[1] < a
+        for (t, _n, a) in orig[1]))
+    if orig[0] == "generic" or exact:
         return ("pass", "generic-original" if orig[0] == "generic"
-                else "consumed-subset")
+                else "exact-shape")
+    if narrower:
+        if subset_quotes and taglike and shape_licensed(shape, licensed):
+            return ("exempt", subset_quotes[0])
+        return ("fail", "shape %s narrower than %s without a cited "
+                "consumed-subset disclosure"
+                % (shape, orig[1] if orig[0] == "concrete"
+                   else "unknown-original"))
     # Beyond the original: a dual disclosure line must exist, and a
     # constructor shape must additionally be licensed (declared record
     # or disclosure-named shape).

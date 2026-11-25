@@ -1,5 +1,5 @@
 (** Family CU-236 pyscc prototype example: signature-gated spending
-    validator from OpShin/pyscc, the Python Smart Contracts for Cardano
+    validator from OpShin/pyscc, the Python smart contracts for Cardano
     prototype compiler ("a PoC and not ready for use", README.md:8), in
     one artifact under the locked PasCard surface, route-register forms
     (FC07 shell). The source validator is
@@ -14,7 +14,10 @@
     the source's raw-bytes field is rendered with the surface's evidenced
     key-hash nominal type (PAS-15(10)), and since the source check passes
     only when the bytes equal a real signatory's key hash, the acceptance
-    relation is unchanged. CancelRedeemer (CONSTR_ID 0, no fields) renders
+    relation is unchanged (battery rows accept-pubkeyhash-signed,
+    accept-pubkeyhash-signed-extra-signer, reject-wrong-signer,
+    reject-missing-signer, reject-malformed-datum,
+    reject-mint-purpose-twin — all agreeing with the source). CancelRedeemer (CONSTR_ID 0, no fields) renders
     as the unconstrained redeemer, no case dispatch (the CU-148
     unit-redeemer precedent); the source constrains nothing about the
     redeemer payload either. The datum carries the signer key natively, so

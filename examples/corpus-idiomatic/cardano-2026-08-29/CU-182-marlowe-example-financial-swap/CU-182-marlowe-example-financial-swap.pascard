@@ -29,7 +29,7 @@
    swap-of-ada-for-ada.yaml:3-31, :91-185) are wallet and harness
    effects with no on-chain form (PAS-15(14)); the on-chain policy
    the row contains is the Marlowe swap contract inlined in the
-   Initialize source block (swap-of-ada-for-ada.yaml:36-89) - a
+   Initialize source block (swap-of-ada-for-ada.yaml:31-89) - a
    spending state machine - and that contract is what this
    single-program artifact renders: the Ada provider deposits 30 ADA
    into their own role account (the source's folded
@@ -65,8 +65,7 @@
    over once timeout <= interval start, and a straddling interval
    is an AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 -
    a pay leg transfers exactly min(balance, amountToPay)
-   (ReducePartialPay); src/Language/Marlowe/Analysis/Safety/
-   Transaction.hs:147-156 - a role-party payment settles at the
+   (ReducePartialPay); Transaction.hs:147-156 (selectAsset, lovelaceToValue imports) - a role-party payment settles at the
    payout address carrying the (rolesCurrency, role) datum, and
    :167-171 - a role-party input carries one (rolesCurrency, role)
    token among the tx inputs.
@@ -89,7 +88,7 @@
 
    Roles: the two role tokens (currency RoleTokenCurrency, minted
    and distributed by the driver at :21-27; role names "Ada
-   provider", "Other provider") relocate to datum PaymentKeyHash
+   provider", "Other provider" of RoleTokenCurrency) relocate to datum PaymentKeyHash
    fields adaProvider/otherProvider (PAS-21(3)): authorization
    changes from role-token presentation (swap-of-ada-for-ada.yaml:21-27)
    to the tx signature of the datum-named party - a disclosed
@@ -121,8 +120,8 @@
    the source arm pays, the payout as
    Context.Tx.ValuePaidToAtLeast (PAS-12, AtLeast kept, never
    tightened to equality): AdaProviderDeposit SignedBy(adaProvider)
-   - a pure deposit arm: the source matches an EQUAL 30000000
-   deposit into the depositor's own role account (:37-47,
+   - a pure deposit arm: the source applyAction matches an EQUAL 30000000 IDeposit
+   into the depositor's own role account (:37-47,
    Semantics.hs:684-685), and this surface has no
    value-received-by-script accessor (PAS-12 bars output scans),
    so the arm is fail-open on amount (the CU-170 Deposit
@@ -134,7 +133,7 @@
    pay from Other provider's role account to Ada provider,
    :74-84) - a disclosed payout-timing deviation: the source
    realizes role payouts at the payout validator
-   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221) and
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:708) and
    the driver's later Withdraw
    operations (:165-185), for which this single-program surface
    has no second program (PAS-01) and no script-address accessor

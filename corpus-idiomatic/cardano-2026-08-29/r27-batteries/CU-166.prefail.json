@@ -2,7 +2,7 @@
  "unit": "CU-166-plinth-plutarch-comparison-certifying-vo",
  "corpus_row": "CC-0166",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.pascard",
- "artifact_sha256": "7c1b1e199b32a9e382e7ffbbbd9f4bb301b19528bb9b888124df2307e7b5b53b",
+ "artifact_sha256": "08712790c291914206150439d344f4082e75c960970d178f8c27e0474c03172a",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
@@ -20,13 +20,13 @@
   {
    "name": "accept-unexpired-delegation",
    "expect": "accept",
-   "why": "PROBE vacuous: source accepts a delegation cert while pisEntirelyAfter holds (Certifying.hs:40-46); artifact rejects",
+   "why": "PROBE vacuous: source accepts a delegation cert while pisEntirelyAfter holds (Certifying.hs:30); artifact rejects",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 5], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {
    "name": "reject-wrong-purpose-spend",
    "expect": "reject",
-   "why": "source errors on any non-certifying ScriptInfo (`_ -> perror`, Certifying.hs:90); artifact rejects too",
+   "why": "source errors on any non-certifying ScriptInfo (`_ -> perror` past the PCertifyingScript arm, Certifying.hs:88-90); artifact rejects too",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   }
  ],

@@ -2,7 +2,7 @@
  "unit": "CU-048-nebula",
  "corpus_row": "CC-0048",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard",
- "artifact_sha256": "56faf680c0518cc8556d749f8a29c78c04b96c0672ae5941f5d5694c60262f2b",
+ "artifact_sha256": "b62e2bae1c370aaa0902e09f35e3cd140baed7dc515854ee702c36e265f7e7e4",
  "oracle": {
   "repo": "spacebudz/nebula",
   "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1",

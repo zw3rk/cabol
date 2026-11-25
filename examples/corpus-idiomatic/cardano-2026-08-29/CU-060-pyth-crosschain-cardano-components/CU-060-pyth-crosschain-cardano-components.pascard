@@ -6,7 +6,7 @@
     Subject and purposes. The pinned file is the Pyth Lazer price-update
     withdrawal validator, a dual-purpose Aiken validator parameterized over
     pyth_id: StateId (pyth_price.ak:16; lib/state.ak:14-15 — StateId =
-    PolicyId, the state NFT policy): publish (pyth_price.ak:17-20) is the
+    PolicyId, the state NFT policy): publish (pyth_price.ak:14-20) is the
     CERTIFYING leg — a Never redeemer with a certificate argument
     pattern-matched against RegisterCredential, then True; withdraw
     (pyth_price.ak:22-40) is the REWARDING leg carrying the data-feed policy;
@@ -27,12 +27,12 @@
     (lib/state.ak:17-33); this surface has no reference-input access, no
     collection iteration or lookup, and no Option/Some plumbing
     (PAS-15(6), (8)). (2) Withdraw-script currency — expect Script(hash) =
-    credential (pyth_price.ak:25) plus is_active_withdraw_script (:26,
+    credential, is_active_withdraw_script-gated (pyth_price.ak:25-26) plus is_active_withdraw_script (:26,
     :47-58): accept when the credential hash equals the state's current
     withdraw_script, or equals a deprecated_withdraw_scripts entry whose
     recorded validity interval includes the transaction's validity range (the
     upgrade trail GovernanceAction.UpgradeWithdrawScript leaves behind,
-    lib/pyth/governance.ak:21-24); this needs hash equality (only >= is
+    lib/pyth/governance.ak:17-24); this needs hash equality (only >= is
     evidenced, PAS-15(11)), disjunction (PAS-15(11)), list.any over
     validity/hash pairs (PAS-15(6)), an interval-includes verb (the evidenced
     interval forms are the Validity endpoint checks, PAS-10), and inspection
@@ -62,7 +62,7 @@
     lib/state.ak (StateId, find) and lib/pyth/governance.ak
     (UpdateTrustedSigner(VerificationKey, Option<ValidityRange>), :18) are
     present and ground the readings above. The subtree's Wormhole VAA path
-    verifies off-chain-recovered secp256k1 keys (lib/secp256k1.ak:52-59;
+    verify_ecdsa-verifies off-chain-recovered secp256k1 keys (lib/secp256k1.ak:52-59;
     DESIGN.md "recover keys off-chain"); the price-message signature scheme
     itself is not evidenced in the snapshot — the file's own tests bind
     32-byte (64-hex) verification keys with validity windows

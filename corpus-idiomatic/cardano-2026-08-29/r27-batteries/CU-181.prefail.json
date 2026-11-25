@@ -2,7 +2,7 @@
  "unit": "CU-181-marlowe-example",
  "corpus_row": "CC-0181",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.pascard",
- "artifact_sha256": "975a8b2400032d8259a9cf05e7ed438d7afe4712f80e3f69b58455ca4ce28d3a",
+ "artifact_sha256": "a90df4f9b20ac88662c286d1eca9afcb8e8bf1b0a689de1ad01ac88687051325",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
@@ -32,7 +32,7 @@
   {
    "name": "reject-issue-arm-wrongparty",
    "expect": "reject",
-   "why": "source rejects: investor-owned issue leg authorized by bondProvider (StructuredProducts.hs:100) via the depositAndPay leg (Options.hs:148-155); artifact rejects: SignedBy(investor) fails",
+   "why": "source rejects: investor-owned issue leg authorized by BondProvider Role (StructuredProducts.hs:100) via the depositAndPay leg (Options.hs:148-155); artifact rejects: SignedBy(investor) fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #66666666666666666666666666666666666666666666666666666666], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #69696969696969696969696969696969696969696969696969696969, B #66666666666666666666666666666666666666666666666666666666, B #65656565656565656565656565656565656565656565656565656565, I 100, I 110, I 10, I 5000]]]]))"
   }
  ],

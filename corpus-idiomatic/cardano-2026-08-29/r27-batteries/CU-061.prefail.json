@@ -2,7 +2,7 @@
  "unit": "CU-061-aiken-upgradable-multisig",
  "corpus_row": "CC-0061",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard",
- "artifact_sha256": "5be5e2ad40381ae2877b3d5455dabdcbd416312856b498edfe25ac37e0443e69",
+ "artifact_sha256": "c6e24011e1416dc7076ae6233b48c619f51f80f40ddc4ce0f13c555b73b31157",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-upgradable-multisig",
   "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458",

@@ -1,4 +1,4 @@
-(** Family CU-063 zkLogin (eryxcoop/zklogin-aiken, validator zk_login,
+(** Family CU-063 zklogin (eryxcoop/zklogin-aiken, validator zk_login,
     backend/validators/zk_login.ak) under the locked PasCard surface,
     params-before-purpose shell 2 of style-guide PAS-17 (the
     CU-027/CU-061 W1/W5 sibling shape), spending purpose (source spend

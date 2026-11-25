@@ -1,10 +1,12 @@
 (** Family CU-021 HTLC: hash-timelock contract (Cardano Foundation Aiken
     template, spend validator) under the locked PasCard surface. Two
     redeemer legs in source constructor order GUESS/WITHDRAW: Guess
-    accepts anyone who reveals a sha2_256 preimage — no signature or
+    accepts anyone who reveals a sha2_256 preimage (battery rows
+    accept-guess-correct, accept-guess-correct-nodatum accept;
+    reject-guess-wrong, reject-guess-nofield reject) — no signature or
     address constraint, per the source comment ("anyone who reveals a
     valid preimage can take the funds", htlc.ak:29); Withdraw is the
-    owner refund, requiring a validity lower bound strictly after
+    owner refund (WITHDRAW valid_after key_signed), requiring a validity lower bound strictly after
     expiration and the owner's signature (htlc.ak:33-35). Strictness
     follows the pinned dependency sidan-lab/vodka 0.1.23 valid_after
     (STRICT, PAS-16), and the source's own comment states the intent:
@@ -43,13 +45,13 @@
     lane: w1-cu-021-pascard
     reviewer: queued
 
-    r2 locked-surface rewrite (lane 88, capability 7): the body is the
-    locked spelling of the same checks — case dispatch on Guess/Withdraw
-    in source constructor order (constr 0/1), the placeholder-const
-    Sha256 Guess leg (dead as instantiated, fail-closed), and the
-    Withdraw StartsAfter + SignedBy legs over the SpendingScript-cast
-    datum. The datum expiration stays typed Integer (capability 7
-    makes Integer datum fields readable); verdicts preserved.
+    r2 locked-surface rewrite (lane 88, capability 7 — retired form,
+    superseded r32): the body was the locked spelling of the same
+    checks — case dispatch on Guess/Withdraw in source constructor
+    order (constr 0/1), the placeholder-const Sha256 Guess leg (dead
+    as instantiated, fail-closed), and the Withdraw StartsAfter +
+    SignedBy legs over the SpendingScript-cast datum (retired: the
+    r32 Guess leg is live over the instance digest literal).
     lane l88 r31 (2026-11-25): expiration and owner are the typed script
     parameters they are (review r30 B1); the datum stays unread, so every
     source datum shape verifies. r31 battery r31-batteries/CU-021.json

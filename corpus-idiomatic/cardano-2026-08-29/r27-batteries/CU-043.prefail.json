@@ -14,7 +14,7 @@
   {
    "name": "accept-authorized-scoop",
    "expect": "accept",
-   "why": "source accepts: authorized, correctly priced post-market-open PoolScoop with well-formed remainder (pool.ak:243-255 scooper leg, :261 fence; market_open=1000 t=2000)",
+   "why": "source accepts: authorized, correctly priced post-market-open PoolScoop with well-formed remainder (scooper leg authorized_scoopers, pool.ak:243-255, :261 fence; market_open=1000 t=2000)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 0, I 1, I 2, I 3, I 4]]]]))"
   },
   {

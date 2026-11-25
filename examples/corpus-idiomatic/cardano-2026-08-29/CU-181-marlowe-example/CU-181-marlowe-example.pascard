@@ -26,8 +26,8 @@
    variant's own documentation calls "similar to" - fully expanded
    in-session through the same-repo pinned-commit helpers it delegates
    to (read for grounding, outside the row-pinned hash):
-   zeroCouponBond' (ZeroCouponBond.hs:60-68) and option / exercise /
-   depositAndPay (Options.hs:88-97, :118-132, :148-155).
+   zeroCouponBond' (ZeroCouponBond.hs:60-68 transfer Close composition) and option / exercise /
+   depositAndPay (waitUntil European, Options.hs:88-97, :118-132, :148-155).
    barrierReverseConvertible is the disclosed dropped sibling subject
    (the CU-055/CU-056 dropped-alternative wording): its delta is the
    barrier wrapper - foldl over the observationDates list
@@ -53,11 +53,11 @@
    matches the choice id and inBounds; Transaction.hs:145-153 - party
    payments are paid out directly to the party address (:145-146) and
    role payments settle at a role-payout address carrying the
-   (rolesCurrency, role) datum (:147-153); Transaction.hs:167-171 -
+   (rolesCurrency, role) datum (:147-153); Transaction.hs:968 -
    each role-party input carries one role token.
 
    The rendered composition, expanded through Common.hs `both` (:12-21),
-   transfer (:130-132), deposit (:105-112) and waitUntil (:61-68),
+   transfer (:130-132), deposit (:105-112) and waitUntil Close (:61-68),
    ZeroCouponBond.hs:60-68 and Options.hs:88-97 (European), :129/:132
    (put exercise), :148-155 (depositAndPay): the investor deposits the
    issue price in currency inside the fixing fence, which is paid
@@ -89,7 +89,7 @@
    (:100) and Role "OptionCounterparty" (:111) literals - relocate to
    datum PaymentKeyHash fields investor/bondProvider/optionCounterparty
    in first-mention order (PAS-21(3)): authorization changes from
-   Marlowe role-token presentation (Transaction.hs:167-171) to the tx
+   Marlowe role-token presentation (Transaction.hs:968) to the tx
    signature of the datum-named party - a disclosed trust-model change,
    incommensurable (neither subsumes the other; the CU-169 wording).
    The amounts issuePrice/strike/ratio relocate to datum Integer fields
@@ -133,7 +133,7 @@
    input-applying tx (the CU-169 LenderDeposit idiom).
    ProviderFaceDeposit SignedBy(bondProvider) only - a pure deposit
    arm: the source matches an EQUAL strike deposit into the investor's
-   account (ZeroCouponBond.hs:62-68; Semantics.hs:684-694 exact), and
+   account (Close, ZeroCouponBond.hs:62-68; Semantics.hs:684-694 exact), and
    this surface has no value-received-by-script accessor (PAS-12 bars
    output scans), so the arm is fail-open on amount and into-account
    (the CU-175 GuarantorDeposit precedent). CounterpartyExercise

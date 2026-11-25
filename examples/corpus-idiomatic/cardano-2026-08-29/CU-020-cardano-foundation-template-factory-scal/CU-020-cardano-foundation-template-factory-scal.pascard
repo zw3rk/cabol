@@ -22,7 +22,7 @@
     content on this surface is nil.
 
     Create's expressible subset: exactly 1 token minted under this policy
-    (Factory.scala:101-107) spelled Context.Tx.MintsExactlyOne() (FC04
+    (Factory.scala:34) spelled Context.Tx.MintsExactlyOne() (FC04
     idiom): the guard reads the script context's own CurrencySymbol and
     demands exactly one token name at quantity exactly 1 under it.
     Dropped Create legs: the one-shot seed consumption
@@ -44,7 +44,7 @@
     spelled in Create. ProductDatum is therefore declared nowhere: a minting
     policy has no spent datum to bind.
 
-    Destroy (Factory.scala:150-154: exactly one token burned, qty = -1) has
+    Destroy (Factory.scala:145-154: exactly one token burned, qty = -1) has
     no branch: case dispatch is canonical-Spending-only (PASC-P5-E013) and
     the teaching route the minting purpose takes rejects V2_case, so no
     FactoryAction declaration is emitted and the artifact discriminates no

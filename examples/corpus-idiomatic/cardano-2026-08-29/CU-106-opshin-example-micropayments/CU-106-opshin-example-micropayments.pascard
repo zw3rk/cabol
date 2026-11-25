@@ -1,6 +1,14 @@
 (** OpShin micropayments channel (examples/smart_contracts/micropayments.py)
     under the locked PasCard surface, spending purpose. PARTIAL:
-    TearDown arm (micropayments.py:66-84) exact with the source's
+    TearDown arm (micropayments.py:65-85) near-exact (9 of 12 rows
+    agree: acc-teardown-distinct-alice-signed,
+    acc-teardown-bob-signed-split-outputs,
+    acc-teardown-samekey-bob-zero,
+    acc-teardown-alice-output-with-token, rej-teardown-bob-underpaid,
+    rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
+    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field;
+    FAILCLOSED-teardown-negative-bob-balance and
+    FAILCLOSED-teardown-script-cred-output fail closed) with the source's
     if/elif per-key crediting: alice != bob -> both payout floors,
     alice = bob -> every output credits alice and bob receives 0, so
     balance_bob <= 0 is required — spelled `if D.alice = D.bob then
@@ -33,9 +41,16 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
     lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
-    ADDENDUM 16) — TearDown exact incl the same-key case via
-    if D.alice = D.bob; Micropayments arm dropped fail-closed;
-    redeemer-extra-field row DISCLOSED (verdicts match, kept name)
+    ADDENDUM 16) — TearDown near-exact incl the same-key case via
+    if D.alice = D.bob (rows acc-teardown-distinct-alice-signed,
+    acc-teardown-samekey-bob-zero, acc-teardown-alice-output-with-token,
+    acc-teardown-bob-signed-split-outputs, rej-teardown-bob-underpaid,
+    rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
+    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field
+    agree; FAILCLOSED-teardown-negative-bob-balance,
+    FAILCLOSED-teardown-script-cred-output fail closed);
+    Micropayments arm dropped fail-closed (row
+    FAILCLOSED-micropayments-empty-list)
     (r32-batteries/CU-106.json, pinned pluc, default and -O1).
 *)
 program OpshinExampleMicropayments;

@@ -7,7 +7,7 @@
     a reference input carrying the config policy's CONFIG token
     (bank.ak:23-24, utils.ak:12-26); exactly one bank script input and one
     bank script output must exist (bank.ak:29-35); account UTxOs are filtered
-    by that credential (bank.ak:40-58) and dispatched by count - two account
+    by that account_script_credential (bank.ak:40-58) and dispatched by count - two account
     inputs: transfer flow (no account tokens minted, summed balance
     conservation, fund_difference == 0, bank.ak:72-110); one: deposit or
     withdraw (no account tokens minted, balance + fund_difference,
@@ -33,7 +33,7 @@
     spending, no policy-id literal is fabricated, and datum relocation is
     impossible (no byte-string datum field type, PAS-15(10)) - dropped and
     recorded (PAS-21(3); CU-152 precedent). The source constants
-    account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22,25)
+    account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22-26)
     have no expressible use and are not fabricated into checks. The
     expressible subset is the spending program shell alone; its bare accept
     failed OPEN (retired form) where the source rejects every accounting violation - a

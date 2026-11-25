@@ -39,7 +39,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     (:89-95) whose own-input resolution pattern-matches the Spending purpose -
     findOwnInputV2 (ConstantProductPool/Utils.hs:94-102) matches
     V2.Spending txOutRef and yields Nothing otherwise, which both branches
-    turn into error () (OnChain.hs:172-174, :295-297); the declared
+    turn into error () (OnChain.hs:336, :295-297); the declared
     `purpose spending` clause is this surface's structural form of that leg -
     a non-spending invocation never reaches a purpose-spending program (the
     CU-110/CU-112 reading). The redeemer dispatch becomes the two-arm case in
@@ -54,7 +54,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     the output value flattened and counted (4/5/6 entries by LP presence and
     ADA-side), Value length/lookup algebra (PAS-15(12)); (2) pool NFT identity
     between input and output (poolNFTOf errors unless exactly one quantity-1
-    token under the NFT policy, PoolNFT/Utils.hs:14-20, read at :178, :193);
+    token under the NFT policy, ConstantProductPoolNFT/Utils.hs:14-20, read at :178, :193);
     (3)-(4) factory coin quantity 1 in input and output (:194, :198);
     (5) LP quantity unchanged (:195-197) - all asset-class quantity lookups
     over input/output values (PAS-15(12)); (6) no mint - txInfoMint ==

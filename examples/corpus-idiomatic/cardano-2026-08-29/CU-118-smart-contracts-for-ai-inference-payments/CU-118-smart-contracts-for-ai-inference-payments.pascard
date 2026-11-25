@@ -37,9 +37,13 @@
     unknown-predicate diagnostic.
     lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
     — the 8-field wire-width record binds the source datum; the
-    UpdateSubscription arm is exact; the Pause arm and the 6-field strict
-    row are dropped fail-closed (2 FC). Battery
-    r32-batteries/CU-118.json (pinned pluc, default and -O1). Disclosure:
+    UpdateSubscription arm is exact (rows acc-update-owner-signed,
+    acc-update-owner-signed-paused agree); the Pause arm and the 6-field
+    strict row are dropped fail-closed (rows
+    FAILCLOSED-pause-model-owner-valid and
+    FAILCLOSED-strict-decode-6field-datum reject where the source
+    accepts).
+    Battery r32-batteries/CU-118.json (pinned pluc, default and -O1). Disclosure:
     Pause arm dropped; datum strictness (the exact-arity 8-field record
     rejects the source-accepted 6-field datum shape).
 *)

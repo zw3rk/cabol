@@ -2,7 +2,7 @@
  "unit": "CU-055-cardano-options",
  "corpus_row": "CC-0055",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.pascard",
- "artifact_sha256": "70e9e58e583c72e4ada7cbcfa72c4efab4e8feac7adfcf447707a514c1a88851",
+ "artifact_sha256": "96fd9e52e974e33aadd7e36cf8665a0f884743d74254b0374b47229060c7abdf",
  "oracle": {
   "repo": "fallen-icarus/cardano-options",
   "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8",
@@ -20,13 +20,13 @@
   {
    "name": "reject-execute-no-beacon",
    "expect": "reject",
-   "why": "source REJECTS ExecuteContract without beacon co-execution (cardano-options.ak:135-142); artifact accepts \u2014 MISMATCH proves fail-open",
+   "why": "source REJECTS ExecuteContract without beacon co-execution (cardano-options.ak:111); artifact accepts \u2014 MISMATCH proves fail-open",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
   },
   {
    "name": "reject-close-expired-no-evidence",
    "expect": "reject",
-   "why": "source REJECTS CloseExpiredContract without beacon co-execution + expiry evidence (cardano-options.ak:169-182); artifact accepts \u2014 MISMATCH proves fail-open",
+   "why": "source REJECTS CloseExpiredContract without beacon co-execution + expiry evidence (cardano-options.ak:146); artifact accepts \u2014 MISMATCH proves fail-open",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
   },
   {

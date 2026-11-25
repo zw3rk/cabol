@@ -38,7 +38,7 @@
   {
    "name": "reject-locked-openupper",
    "expect": "reject",
-   "why": "source rejects on the Locked reading: expect Finite(upper) fails on the positive-infinity upper bound (hololocker.ak:164-166); artifact accepts on signature plus fence (FAIL-OPEN probe)",
+   "why": "source rejects on the Locked reading: expect Finite(upper) fails on the positive-infinity upper bound (hololocker.ak:163-166); artifact accepts on signature plus fence (FAIL-OPEN probe)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, I 1000]]]]))"
   },
   {

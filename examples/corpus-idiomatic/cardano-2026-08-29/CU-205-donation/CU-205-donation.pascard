@@ -35,7 +35,7 @@
    const/field arguments per FC05-claim:6 and CU-031:73.
 
    Dropped as capability gaps, never silenced: the split arithmetic —
-   getDonationAmt's multiply/divide (donation.hl:40), the merchant
+   getDonationAmt's multiply/divide (donation.hl:39-40), the merchant
    remainder orderAmount - donationAmt, and the conditional min-Ada
    floor (donation.hl:42-46) — no arithmetic operators on this surface
    (PAS-15(11); comparison covers >= and =, CU-022/CU-058), no function
@@ -53,7 +53,7 @@
    field where the source has three; the source consts SPLIT = 90
    (donation.hl:31, only use is the dropped arithmetic) and version = 2
    (donation.hl:37, never read); the merchantPkh const itself
-   (donation.hl:15, its only use is the dropped merchant leg; CU-011
+   (donation.hl:15-16, its only use is the dropped merchant leg; CU-011
    goal precedent); and the trace labels DN1..DN5 (donation.hl:63-73,
    no trace form; a failed require aborts silently). The source states
    no validity-interval constraint; none is added.

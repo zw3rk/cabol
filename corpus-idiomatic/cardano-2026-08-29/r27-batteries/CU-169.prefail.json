@@ -2,7 +2,7 @@
  "unit": "CU-169-marlowe-example-zero-coupon-bond",
  "corpus_row": "CC-0169",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.pascard",
- "artifact_sha256": "6746a818d2d0ce9278f4d110c868bdd925f52ff18d6f3c800e49f74bc3bc70b5",
+ "artifact_sha256": "f89df40a2f4768b98da449a689a97b5c39eff1cf2e449886a93d95c835a6a09c",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
@@ -14,7 +14,7 @@
   {
    "name": "accept-repay-without-deposit",
    "expect": "reject",
-   "why": "PROBE fail-open: source outer When has no LenderDeposit case match, so BorrowerRepay with no prior deposit is rejected (zero-coupon-bond.yaml:29-56); artifact arm 1 accepts on borrower sig + 53M payment",
+   "why": "PROBE fail-open: source outer when has no LenderRoleToken-deposit case match, so BorrowerRoleToken repay with no prior deposit is rejected (zero-coupon-bond.yaml:29-56); artifact arm 1 accepts on borrower sig + 53M payment",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 53000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 50000000, I 3000000, I 53000000, I 1929587625000, I 1961123625000]]]]))"
   },
   {

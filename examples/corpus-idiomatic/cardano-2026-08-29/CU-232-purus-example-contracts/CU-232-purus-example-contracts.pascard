@@ -71,7 +71,10 @@
    4-byte signatory fails the surface key decode; a zero-signed spend
    is accepted here and rejected there). Every accepting path is
    guarded by the signature require (fail-closed on a missing
-   signature); no source leg is dropped. (Lane l88 r31, review r30
+   signature); no source leg is dropped (battery r31-batteries/CU-232.json
+   rows accept-owner-signed, accept-owner-signed-datum-present,
+   reject-missing-signature, reject-wrong-signer, reject-mint-purpose,
+   reject-reward-purpose). (Lane l88 r31, review r30
    N4: the retired "both accept exactly the pinned-key transactions"
    wording is withdrawn.)
     lane l88 (2026-11-13): ported from the retired route-register shape

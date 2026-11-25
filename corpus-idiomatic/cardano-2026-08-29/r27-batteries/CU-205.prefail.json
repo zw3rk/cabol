@@ -2,7 +2,7 @@
  "unit": "CU-205-donation",
  "corpus_row": "CC-0205",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard",
- "artifact_sha256": "7fe3f58399398f54640857cc4ecd78f2945b7dac44f95a12e73e172db97102c5",
+ "artifact_sha256": "d382b151fa2c8d583531d2a43dc664c238141a6a7258a207d389cea378637d4a",
  "oracle": {
   "repo": "lley154/helios-examples",
   "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",

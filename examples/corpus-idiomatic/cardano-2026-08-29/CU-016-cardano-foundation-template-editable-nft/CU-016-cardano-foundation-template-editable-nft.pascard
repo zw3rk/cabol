@@ -31,9 +31,13 @@
    one).
    Byte-string concatenation, Value and mint lookups, output indexing,
    and address/credential inspection have no form here (PAS-15(6),
-   (10)-(12)). Net acceptance: this artifact is weaker than the source
-   - it accepts every spending execution, including every execution the
-   source rejects; a recorded deviation, not a silence. The source
+   (10)-(12)). Net acceptance (pre-conversion refused body, evidenced by
+   r27-batteries/CU-016.prefail.json rows accept-spend-valid,
+   accept-burn-valid, reject-spend-no-user-token,
+   reject-spend-sealed-changed, reject-burn-noburn): the source is
+   stronger than the refused body - the refused body accepts every
+   spending execution, including every execution the source rejects; a
+   recorded deviation, not a silence. No artifact ships. The source
    datum ReferenceNftDatum carries only ByteString and Boolean fields,
    none declarable here (evidenced field types are PaymentKeyHash and
    Integer only, PAS-15(10)), so no datum record is declared and the

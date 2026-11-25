@@ -71,7 +71,7 @@ Lane uncertainties for the reviewer: Provenance verified by running shasum -a 25
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (bare accept: every SPV1..SPV6 rejection passes); located refusal, no artifact ships
-- Honest guard WithdrawalConservesContractBalanceAndAccessToken: conservation (SPV1 faucet.hl:47) plus access-token legs; the corpus body is a bare accept, so every source rejection (SPV1 wrong number of outputs / conservation :44, SPV5, SPV6 non-Withdraw redeemer :59, draining drips) passes.
+- Honest guard WithdrawalConservesContractBalanceAndAccessToken: conservation (SPV1 faucet.hl:44-47) plus access-token legs; the corpus body is a bare accept, so every source rejection (SPV1 wrong number of outputs / conservation :44, SPV5, SPV6 non-Withdraw redeemer :59, draining drips) passes.
 - Conservation/output/datum legs inexpressible; located refusal, no artifact ships.
 - Battery refs: CU-207.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-207.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).

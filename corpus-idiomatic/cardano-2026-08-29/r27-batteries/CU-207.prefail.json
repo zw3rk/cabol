@@ -26,13 +26,13 @@
   {
    "name": "reject-wrong-redeemer",
    "expect": "reject",
-   "why": "PROBE fail-open: source rejects a non-Withdraw redeemer (SPV6 else=>false faucet.hl:59); artifact redeemer is unconstrained and accepts Constr 9",
+   "why": "PROBE fail-open: source rejects a non-Withdraw redeemer (SPV6 else=>false, Withdraw arm, faucet.hl:25,59); artifact redeemer is unconstrained and accepts Constr 9",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
   },
   {
    "name": "reject-drains-everything",
    "expect": "reject",
-   "why": "PROBE fail-open: source rejects a drip that drains the contract without conserving withdrawalAmount (SPV1 faucet.hl:47); artifact accepts",
+   "why": "PROBE fail-open: source rejects a drip that drains the contract without conserving withdrawalAmount (SPV1 faucet.hl:44-47); artifact accepts",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
   }
  ],

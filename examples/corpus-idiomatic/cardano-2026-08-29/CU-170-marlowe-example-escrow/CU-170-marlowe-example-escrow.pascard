@@ -22,7 +22,7 @@
    Initialize source block (escrow.yaml:36-136) - a spending state machine
    - and that contract is what this single-program artifact renders.
 
-   Input ABI: Marlowe's redeemer is a dynamic input list, not a static
+   The input-list ABI: Marlowe's redeemer is a dynamic input list, not a static
    constructor enum, so this surface's Constr binding is an artifact-side
    ABI: the seven inputs the contract can consume - the opening deposit
    (escrow.yaml:42-50) and the six choices, each choose_between a

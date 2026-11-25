@@ -2,7 +2,7 @@
  "unit": "CU-174-marlowe-example-escrow-with-collateral",
  "corpus_row": "CC-0174",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.pascard",
- "artifact_sha256": "ca9db974a5cddc034b3a14ebff6d610005210294404c399782fd8ce6f3791e8f",
+ "artifact_sha256": "4fbe853f95557b09d50021f67885ba01f914688e660aca0efc9576699af4adee",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
@@ -20,7 +20,7 @@
   {
    "name": "reject-seller-collateral-past-fence",
    "expect": "reject",
-   "why": "PROBE fail-open: source rejects past timeout 1929587625000 (timeout_continuation close takes over, Semantics.hs:620-630); artifact arm0 has no fence and accepts",
+   "why": "PROBE fail-open: source rejects past timeout 1929587625000 (past-timeout close takes over: Reduced ReduceNoWarning ReduceNoPayment, Semantics.hs:620-630); artifact arm0 has no fence and accepts",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #73737373737373737373737373737373737373737373737373737373, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
   },
   {

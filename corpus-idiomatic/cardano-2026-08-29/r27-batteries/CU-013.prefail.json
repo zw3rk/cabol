@@ -2,7 +2,7 @@
  "unit": "CU-013-cardano-foundation-template-decentralize",
  "corpus_row": "CC-0013",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.pascard",
- "artifact_sha256": "befa28f944ac5a42f713247e65646d4222d124c127d53222d8a3b7dcdb7c4888",
+ "artifact_sha256": "875a96f542a3168b5b5801c193a72b05986c6fc92c0afceb4daeca9b8b2c9281",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -20,7 +20,7 @@
   {
    "name": "reject-transfer-drain",
    "expect": "reject",
-   "why": "PROBE fail-open: owner-signed transfer with no continuing output (value drained); source rejects (expects exactly one continuing UTxO, identity.ak:62); artifact accepts",
+   "why": "PROBE fail-open: owner-signed transfer with no continuing output (value drained); source rejects (expects exactly one continuing UTxO, identity.ak:60-62); artifact accepts",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
   },
   {

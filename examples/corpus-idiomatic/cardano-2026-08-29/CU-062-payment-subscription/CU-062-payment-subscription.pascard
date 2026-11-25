@@ -77,14 +77,14 @@
    = where the operands are comparable Integers or key hashes
    (CU-022/CU-058) - the spent-input identity and own-credential legs stay
    dropped on token possession and index-addressed access (PAS-15(12)/(6)/
-   (8)); quantity and fee arithmetic is barred (PAS-15(11)/(12)). Extend
+   (8)); quantity and fee arithmetic is barred (PAS-15(11)/(12)). Extend validate_extend_subscription
    (validation.ak:223-312) dies on these: the
    spent-input identity and own-credential conjuncts (:241-243) are the
    spending boundary itself, structural here (the CU-112/CU-113 own-input
    reading); the service-token leg (:253-258), the service reference datum
    with its is_active gate (:245-259, types.ak:103), the continuing-output
    address/datum/value equality (:261-271), the fee-composition scan
-   calculate_service_fee_in_value (:50-93) and the extension-datum arithmetic
+   calculate_service_fee_in_value (payment-multi-validator/validation.ak:50-93) and the extension-datum arithmetic
    (utils.ak:44-103) have no form; the source's Penalty arm returns False
    (:310). MerchantWithdraw (:315-480) additionally dies on the merchant's
    service-owner token possession (:378-385, the branch's authorization), the

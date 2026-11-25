@@ -2,7 +2,7 @@
  "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
  "corpus_row": "CC-0012",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard",
- "artifact_sha256": "2134c524a53d19edbf67835eafc1b1777f63fdb2c55d9e3aab520c471918daa8",
+ "artifact_sha256": "0aab4e93c5cb655d836f04f4e0ce27ca9433fc5e7c65558b032022e8328420a5",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

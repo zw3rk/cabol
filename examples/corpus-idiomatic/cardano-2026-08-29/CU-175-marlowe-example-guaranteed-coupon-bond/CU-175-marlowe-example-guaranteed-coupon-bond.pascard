@@ -15,8 +15,8 @@
    Marlowe example guaranteed coupon bond under the locked PasCard
    surface, shell 2 of style-guide PAS-17 (params before purpose, no
    era clause; the CU-170 clause order params / purpose / consts /
-   datum record / input enum, the CU-139/CU-170 redeemer dispatch).
-   Subject choice (PAS-20): the pinned file is a marlowe-cli CLI test
+   datum record / input enum, the CU-139/CU-170 redeemer dispatch),
+   under subject choice (PAS-20): the pinned file is a marlowe-cli CLI test
    driver (coupon-bond-guaranteed.yaml:3-342, CreateWallet/Mint/
    Initialize/Prepare/AutoRun/CheckBalance/Withdraw operations); its
    only on-chain content is the Marlowe contract embedded in the
@@ -70,7 +70,7 @@
    lender, borrower in contract appearance order (first mention
    GuarantorRoleToken yaml:40, then LenderRoleToken yaml:42,
    BorrowerRoleToken yaml:64) per PAS-21(3): authorization changes
-   from role-token presentation (Safety/Transaction.hs:167-175) to the tx
+   from role-token presentation (findRole Role over IDeposit/IChoice inputs, Safety/Transaction.hs:167-175) to the tx
    signature of the datum-named party - a disclosed trust-model
    change, incommensurable (neither subsumes the other); no key
    literals are invented (the source fixes no keys; the wallets are
@@ -129,7 +129,7 @@
    disclosed payout-realization deviation: the payout carries the
    (rolesCurrency, role) datum (Safety/Transaction.hs:171). Role
    payments settle at the payout address
-   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221),
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222),
    realized to the wallets by the
    driver's later Withdraw operations (yaml:245, :328, :336), for
    which this single-program surface has no second program (PAS-01,

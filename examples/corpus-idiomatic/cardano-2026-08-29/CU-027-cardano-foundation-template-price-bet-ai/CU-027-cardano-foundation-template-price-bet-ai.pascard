@@ -124,7 +124,7 @@
    oracle library's PriceData/GenericData price-map structure
    (oracle_datum.ak:6-17) is unrendered - its getters are the
    inexpressible oracle-read legs recorded above. The Aiken test
-   blocks (validators/price_bet_test.ak, oracle_datum.ak:117-195) are
+   blocks (validators/price_bet_test.ak create_oracle_datum blocks, oracle_datum.ak:117-195) are
    host-side harness code, not policy; not translated (A7).
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:

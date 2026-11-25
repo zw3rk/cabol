@@ -22,7 +22,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
 - RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN: it accepted a drained bank (no bank
   script output) and an empty transaction, both rejected by the source's
-  expects (bank.ak:36, :30-34) — value-proven by r27 battery CU-081.prefail
+  expects (bank.ak:35-38, :30-34) — value-proven by r27 battery CU-081.prefail
   (reject rows mismatch at -O1: retired form accepted, source rejects).
 - The whole policy is inexpressible: no reference-input access [CAP:REF-INPUT] [CAP:MINT] [CAP:OUTPUT-SCAN] [CAP:ARITH] [CAP:VALUE-SUM] [CAP:LOOPS],
   token-quantity predicate, or output scanning/counting (PAS-15(6)/(8)/(12);
@@ -52,7 +52,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
 - Account-open mint leg (name == "A", quantity == 1 under the account policy, bank.ak:134-153) and empty-mint checks of the other flows unexpressible (PAS-11 forbids invented mint accessors; PAS-15(9)/(12)); Context.Tx.MintsExactlyOne() deliberately NOT reused - it would also reject the source-legal mint-free deposit/withdraw/transfer flows (CU-084 recorded non-reuse)
 - Balance conservation equations (bank.ak:106,108,131,151) and final balance >= 0 (bank.ak:160) unexpressible: no + or == operators (PAS-15(11)) and the operands live on other outputs' datums [CAP:ARITH] [CAP:OUTPUT-SCAN]
 - Validator parameter config_policy_id unrepresentable: no consuming form exists under spending; neither fabricated as a hex literal nor relocated to the datum (no byte-string field type, PAS-15(10)) - dropped and recorded (PAS-21(3); CU-152 precedent)
-- Source consts account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22,25) have no expressible use; not fabricated into checks
+- Source consts account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22-26) have no expressible use; not fabricated into checks
 - Aiken else(_) { fail } (bank.ak:164-166) pins spending; the single-purpose artifact carries the CU-019 purpose-pinning convention.
 - Parse gate not run by this lane (ask forbids parsers/builds); shell-4 route-register forms only, expected to parse; controller verifies per A5/A6
 
@@ -64,7 +64,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Validator parameter config_policy_id dropped, not datum-relocated: its only consumer is the inexpressible reference-input lookup; a datum field would be dead payload (ABA-24(3); CU-152 precedent).
 - No USES module / datum DIM: the source ignores its own datum (bank.ak:16) and ConfigDatum/AccountDatum sit on a reference input and other outputs this surface cannot reach - no stand-in datum module fabricated (ABA-03).
 - No SELECT CASE REDEEMER: source redeemer is Void and dispatch is on transaction shape (account-input count); casing would fabricate a redeemer ABI the source lacks (ABA-20).
-- Source constants account_token_name "A" / config_token_name "CONFIG" (types.ak:22,25) have no expressible use and are not fabricated into checks.
+- Source constants account_token_name "A" / config_token_name "CONFIG" (types.ak:22-26) have no expressible use and are not fabricated into checks.
 - Source legs transfer (bank.ak:72-110), deposit/withdraw (:111-133), account opening (:134-153), the >2-input guard (:154) and balance >= 0 (:160) are each disclosed inexpressible under the single REJECT rather than separately spelled.
 - Parse route (dune exec adabasic -- parse <file>) not run - barred by the ask; verification is controller-owned; locked-surface artifact is expected to need the accepted-pending-route protocol.
 - No semantic-equivalence claim (campaign law): the artifact must not be deployed in the source's place.
@@ -84,7 +84,7 @@ Lane uncertainties for the reviewer: Source sha256 verified by my own run: shasu
 - Per-flow legs: summed balance conservation, balance+fund_difference, balance==fund_difference, minted name=="A"/quantity==1, fund_difference>=0, balance>=0 (bank.ak:106-161) unexpressed.
 - Parameter config_policy_id relocated to datum field configPolicyId (KRD-19(3)) — instance/trust-model change (per-UTxO datum instead of script creation); PolicyId byte-string field type has no sanctioned constrType spelling (KRD-12/KRD-15(1)); field unread (CU-149/CU-152 precedent).
 - Datum-presence deviation: a spend requires a Just datum decoding to BankDatum; the source accepted any Option<Data> and ignored it (bank.ak:16; KRD-15(3)).
-- Constants account_token_name="A" and config_token_name="CONFIG" (types.ak:22,25) unrepresented — no byte-array literal spelling (KRD-12); their only consumers are unexpressed constructs (CU-021/CU-207 precedent).
+- Constants account_token_name="A" and config_token_name="CONFIG" (types.ak:22-26) unrepresented — no byte-array literal spelling (KRD-12); their only consumers are unexpressed constructs (CU-021/CU-207 precedent).
 - account.ak account validator and AccountRedeemer (types.ak:16-19) not translated — a different script outside this unit's source path.
 
 Lane uncertainties for the reviewer: License GPL-3.0 is recorded verbatim as the work order gives it (W7 user-ruling promotion; caveat disclosed). I additionally confirmed the pinned source states it: bank_10_transfer/aiken.toml carries license = "GPL-3.0". Reviewer is `queued`; senior review pending — never self-accepted. Syntax route NOT run by this lane (lane law: no builds/parsers; controller verifies); the artifact carries the A6 accepted-pending-route note since the style guide's verification note (2026-09-22) records the campaign-base route rejecting locked forms — same-wave CU-083 karda does the same. BankDatumV1 follows the CU-152/CU-207 convention of a stand-in datum module resolved from the installed module set; its constrType contents are described in comments (KRD-14 convention), never declared inline. types.ak/utils.ak are cited for facts only, off-surface.
@@ -102,7 +102,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 is recorded verbatim as the
 - Account balance equations (bank.ak:106, 131, 151, 160) - combine the gapped value algebra and the gapped other-output datum decodes.
 - List-shape dispatch over 2/1/0 account inputs and the >2 fail (bank.ak:71-154) - no list-pattern/length dispatch; dispatch is transaction-shape-driven and the redeemer is Void, so no redeemer tag facts exist to carry.
 - config_policy_id validator parameter has no locked construct - recorded per CLG-19.3/CU-152: no call site, no fabricated policy-id literal; datum relocation refused because the source ignores its own Option<Data> datum (bank.ak:16).
-- Source constants account_token_name "A" and config_token_name "CONFIG" (types.ak:22,25) feed only gapped checks - recorded in the header, not fabricated into checks.
+- Source constants account_token_name "A" and config_token_name "CONFIG" (types.ak:22-26) feed only gapped checks - recorded in the header, not fabricated into checks.
 - Fail diagnostics (bank.ak:154, 165) are message-less ordinary failure here - presentation deviation only (CU-033 reading).
 - Net acceptance relation: strictly stronger than the source - every deposit/withdrawal/transfer/account-opening context rejects; recorded in the header per CLG-17.
 - Accepted-pending-route per A6: locked forms not checkable by today's pre-lock route; route not exercised in-lane (prohibited by the work order; controller verifies).

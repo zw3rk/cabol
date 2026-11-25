@@ -2,7 +2,7 @@
  "unit": "CU-016-cardano-foundation-template-editable-nft",
  "corpus_row": "CC-0016",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
- "artifact_sha256": "248a0f5eb218e0b5bccdb8318c2c7d9b96356c205d3d8cdb2872e2718ed3e5c9",
+ "artifact_sha256": "27a73776f006c94865e23ebcafe38d2f9c604d6e630354e56596178bab1e60bb",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -38,7 +38,7 @@
   {
    "name": "accept-burn-valid",
    "expect": "accept",
-   "why": "source accepts: both NFTs burned qty -1 (EditableNftValidator.scala:162-171); artifact constr-1 bare-accepts",
+   "why": "source accepts: Burn with both NFTs burned qty -1 (EditableNftValidator.scala:162-171); artifact constr-1 bare-accepts",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #757365722d746f6b, I -1), (B #7265662d746f6b, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   }
  ],

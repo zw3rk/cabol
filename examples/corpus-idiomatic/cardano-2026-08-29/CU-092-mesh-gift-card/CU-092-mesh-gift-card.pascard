@@ -25,7 +25,7 @@
    carries the row's policy content (one-shot authority reference plus
    exact mint quantity), while every conjunct of redeem - reading the
    tx's mint field and demanding exactly -1 of the named token
-   (oneshot.ak:12-17) - is below the surface regardless (PAS-11 forbids
+   (oneshot.ak:30) - is below the surface regardless (PAS-11 forbids
    invented mint accessors; PAS-15(12)). The source's else(_) { fail }
    arms (oneshot.ak:20-22,47-49) are the purpose pinning of this
    artifact (CU-019 wording).

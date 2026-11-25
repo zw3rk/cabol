@@ -14,7 +14,7 @@
    no artifact. The r22 form carried require(SignedBy(nobody)) in every
    arm, which is VACUOUS: it rejects every source-shaped transaction,
    including the source-accepted correctly licensed, correctly priced
-   swaps, deposits, withdrawals, admin-fee withdrawals and amp updates
+   swaps, deposits, withdrawals, admin-fee withdrawals and amp updates (UpdateAmpOrStakeCredential)
    (pool_validator.ak:30-56,140-165,248-256,308-352,412-452 —
    value-proven on source-shaped data at default and -O1, r27 battery
    CU-045.prefail). The guards cannot be restored on the locked

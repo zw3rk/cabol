@@ -7,7 +7,7 @@
     — the r27 "parameters relocate into the datum (PAS-21(3))" premise was
     false and the datum relocation (which made source-shaped one-field
     datums malformed) is retired. The datum is the one-state Escrow =
-    Constr 0 [deadline] (index.pebble:37-39). Kept arms, in source order:
+    Constr 0 [deadline] (index.pebble:37-39), whose kept arms in source order are:
     refund (constr 1, index.pebble:73-82: buyer signs, validity strictly
     after the deadline) and settle (constr 2, :85-89: buyer and seller
     sign). Dropped fail-closed: the accept arm (constr 0, :41-70 — no
@@ -37,9 +37,15 @@
     AcceptPinsSellerPaymentToSpentRef plus the EndsBefore upper fence.
     lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
     16) — buyer/seller/price ride typed script parameters and the datum
-    is the source-shaped one-field Escrow; refund + settle kept exact,
-    accept arm dropped fail-closed (probe/CU-212, 11 + 2 rows). Battery
-    r32-batteries/CU-212.json; disclosed: accept arm dropped; Pebble
+    is the source-shaped one-field Escrow; refund + settle kept exact
+    (rows acc-refund-after-deadline, acc-refund-after-deadline-openub,
+    acc-settle-both, rej-refund-at-deadline, rej-refund-neginf,
+    rej-refund-datum-wrong-tag, rej-refund-seller-signed,
+    rej-settle-buyer-only, rej-settle-wrong-pair, rej-redeemer-constr3,
+    rej-mint-purpose-twin — all agreeing with the source); accept arm dropped
+    fail-closed (rows FAILCLOSED-accept-arm-dropped,
+    FAILCLOSED-recover-malformed-datum-constr0). Battery
+    r32-batteries/CU-212.json (13 rows); disclosed: accept arm dropped; Pebble
     redeemer tag order assumed (header caveat).
 *)
 program PebbleTwoPartyEscrow;

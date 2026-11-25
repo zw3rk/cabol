@@ -9,7 +9,7 @@
     inline MultisigDatum whose signer set and threshold are validated
     against the tx signatories (validation.ak:25-42, utils.ak:23-54);
     EndMultiSig burns every policy token at quantity -1,
-    validation.ak:52-57) and a spend handler (MultisigRedeemer
+    validate_end (validation.ak:52-57)) and a spend handler (MultisigRedeemer
     Sign / Update / Remove, multisig.ak:21-36, validation.ak:59-223).
     Purpose preservation: this single-purpose artifact renders the
     spending leg (Sign, Update, Remove in source constructor order)
@@ -45,10 +45,10 @@
     are all unenforceable. Value arithmetic and token inspection do
     not exist on this surface (PAS-15(11)/(12)), so Sign's spending
     limit in_funds - out_funds <= spending_limit (validation.ak:96-100),
-    Update's frozen fund identity + fully-resigned new signer set +
+    updated_datum's frozen fund identity + fully-resigned new signer set +
     unchanged non-ADA value + non-decreasing ADA (validation.ak:149-170),
     and Remove's own-ref identity, in-token quantity 1 and burn amount
-    -1 (validation.ak:195-215) are unenforceable. The redeemer payload
+    -1 (token_destroyed, validation.ak:195-215) are unenforceable. The redeemer payload
     indices are dropped; only the constructor tag dispatches
     (MultisigAction = (Sign, Update, Remove) keeps source wire order,
     PAS-18; the source type name MultisigRedeemer is renamed

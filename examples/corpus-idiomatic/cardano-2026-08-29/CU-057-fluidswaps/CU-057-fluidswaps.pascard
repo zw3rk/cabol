@@ -16,7 +16,8 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     (validators/swap.ak) under the locked PasCard surface, route register
     shell 2 (params-before-purpose, no era clause; the CU-021 twin shape).
     Spending purpose from the spend(...) entry; purpose: spending pins the
-    source's else(_) { fail }, which rejects every non-spend purpose.
+    source's else(_) { fail }, which rejects every non-spend purpose
+    (battery row reject-mint-purpose-twin rejects as source).
 
     Two redeemer legs kept in source constructor order Claim/Cancel
     (PAS-18; lib/redeemer.ak SwapRedeemer = Claim { preimage, signature } |
@@ -69,7 +70,7 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     route (CU-019/CU-021): the const below is an instantiation
     placeholder, NOT a source value, and as instantiated no preimage can
     satisfy it, so the Claim leg accepts nothing (fail-closed as
-    instantiated). external_user_chain_pubkey (33-byte compressed
+    instantiated; battery row reject-claim-any rejects). external_user_chain_pubkey (33-byte compressed
     secp256k1 key) is not instantiated: its only consumer is the gapped
     signature verb, and a typed placeholder const would type a non-Cardano
     key as a key hash and feed no check (the CU-060 pyth_id device,
@@ -84,7 +85,8 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     acceptance relation against the source: on Claim, weaker in predicate
     content (the signature conjunct is absent) but, as instantiated,
     accepting a strict subset — the empty set — of the source's claim
-    transactions via the placeholder digest; on Cancel, neither weaker nor
+    transactions via the placeholder digest (battery row reject-claim-any
+    rejects; no Claim accept row exists); on Cancel, neither weaker nor
     stronger, with one recorded one-tick divergence: the surface verb
     reads the effective lower bound (closed t -> t, open t -> t+1ms,
     infinite/malformed reject — Phase 8 authority) while the source tests
@@ -101,7 +103,8 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     r2 locked-surface rewrite (lane 88, capability 6): the body is the
     locked spelling of the same checks — case dispatch on Claim/Cancel
     in source constructor order (constr 0/1), the placeholder-const
-    Sha256 Claim leg (dead as instantiated, fail-closed), and the
+    Sha256 Claim leg (dead as instantiated, fail-closed — battery row
+    reject-claim-any), and the
     Cancel StartsAfter + SignedBy legs over the SpendingScript-cast
     datum. The datum deadline is typed PosixTime (Integer datum fields
     are unreadable on the locked surface until capability 7; wire

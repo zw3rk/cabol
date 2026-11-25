@@ -45,14 +45,14 @@
    continuing-output datum read, no list equality, no redeemer payload
    binding (PAS-13); AddDelegate's owner-unchanged, no-duplicate,
    present-in-new, length+1 and delegate != owner legs
-   (identity.ak:89-93) — list membership needs iteration (PAS-15(6)),
+   (identity.ak:86-93) — list membership needs iteration (PAS-15(6)),
    length arithmetic needs operators (PAS-15(11)); AddDelegate's
    valid_before(validity_range, expires) fence (identity.ak:94) — the
    redeemer payload expires is not bindable (PAS-13) and the upper-bound
    fence has no spelling: only StartsAfter/StartsAtOrAfter lower-bound
    predicates are evidenced and no Ends* predicate exists in any fixture
    or example (CU-022 precedent, grep-verified); RemoveDelegate's
-   membership and length-1 legs (identity.ak:104-106); the has_delegate
+   membership and length-1 legs (identity.ak:100-106); the has_delegate
    helper (identity.ak:36-38) — no function declarations (PAS-15(7));
    and the two Aiken test blocks (identity.ak:116-202) — no test form.
    VerificationKeyHash is coarsened to PaymentKeyHash, the surface's

@@ -17,8 +17,8 @@
     PAS-15(12) and a mint-field accessor is a PAS-11 DON'T, so the leg is
     recorded as a capability gap, never silenced; its loss makes the
     artifact fail-open on minted amounts and token names.
-    Context.Tx.MintsExactlyOne() is deliberately NOT added: the source mints
-    k token names with per-name amounts and k may be 0 (Currency.hs:148-152),
+    The source mints
+    k token names with per-name amounts and k may be 0 (Currency.hs:148-152); Context.Tx.MintsExactlyOne() is deliberately NOT added,
     so a one-token count is a non-source leg that would overconstrain every
     k != 1 instance while underconstraining amounts. Net acceptance relation
     (PAS-19): neither weaker nor stronger than the source policy family —

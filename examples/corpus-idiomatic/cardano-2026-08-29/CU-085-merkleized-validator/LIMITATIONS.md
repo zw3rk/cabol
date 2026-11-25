@@ -61,7 +61,7 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
 - Pairs<ScriptPurpose, Redeemer> argument type not declarable (PAS-15(9)).
 - Caller-supplied coercer/computation/validation callbacks (fn(Data) -> a, fn(a) -> b) undeclarable (PAS-15(7)); the wrapped function/validation bodies are callback parameters not present in the source file.
 - Input-identity and result checks (source :73, :98, :110) need an equality operator — the '=' comparison form ships (CU-058 precedent); the input-identity side (tx-input resolution) stays unmapped [CAP:INPUT-ENUM] (PAS-15(11)).
-- Posture: bare accept, documented fail-open (PAS-19(c), CU-084 precedent); net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
+- Posture of the refused pre-conversion body: bare accept, documented fail-open (PAS-19(c), CU-084 precedent; evidenced by r27-batteries/CU-085.prefail.json rows accept-delegated-result, reject-no-delegation, reject-key-credential-side); no artifact ships; net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
 - utils.ak dependency's fuzzers/off-chain test scaffolding lie outside the pinned source path and are not translated; its get_withdraw_scripts_redeemer_at lookup legs are covered in the header analysis.
 - Doc-comment summation example ([1,2,3,4,5] -> 15, source :26-36) is illustrative prose, not policy — not translated.
 - Parse gate not run (lane law bars parsers/compilers); route-register shell 1 expected to parse per the style guide — controller verifies.

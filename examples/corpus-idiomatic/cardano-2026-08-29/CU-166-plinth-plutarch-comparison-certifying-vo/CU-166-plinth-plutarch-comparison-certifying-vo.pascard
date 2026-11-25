@@ -7,7 +7,8 @@
     accepts outright (:66); index 1 (deregistration class) requires the tx
     validity range to lie entirely after the expiration (pisEntirelyAfter,
     :30-40); indexes 2/3 (delegation classes) require a vote delegation to
-    the abstain DRep (pisDelegateToAbstain) — dropped fail-closed here (no
+    the abstain DRep (pisDelegateToAbstain) — dropped fail-closed here (battery
+    row FAILCLOSED-deleg-abstain; no
     delegatee read on this surface); every other index fails (:77). The
     expiration is carried as the typed script parameter it is (PAS-26
     `expiration: Integer`, valued per instance from the deployment sidecar

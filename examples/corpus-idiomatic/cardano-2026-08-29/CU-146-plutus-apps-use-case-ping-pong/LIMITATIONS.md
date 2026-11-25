@@ -19,7 +19,7 @@ Lane uncertainties for the reviewer: 1) With no thread token and no init check, 
 
 ## pascard
 
-- Lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): Stop-from-Pinged exact (Pinged datum cast, Stop redeemer arm); Ping, Pong, and Stop-from-Ponged/Stopped dropped fail-closed (no case branch). Battery r32-batteries/CU-146.json (pinned pluc, default and -O1). Disclosure: only the (Pinged, Stop) transition is kept.
+- Lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): Stop-from-Pinged exact (Pinged datum cast, Stop redeemer arm; rows acc-stop-from-pinged, acc-stop-from-pinged-signed-ranged accept, agreeing with the source); Ping, Pong, and Stop-from-Ponged/Stopped dropped fail-closed (no case branch; rows FAILCLOSED-stop-from-ponged, FAILCLOSED-pong-from-pinged-continued reject where the source accepts; rej-ping-from-pinged, rej-stop-malformed-datum, rej-stop-nodatum, rej-redeemer-constr3, rej-mint-purpose-twin reject as source). Battery r32-batteries/CU-146.json (pinned pluc, default and -O1). Disclosure: only the (Pinged, Stop) transition is kept.
 - (retired form, superseded r32) Lane l88 r27 (batch E2, verified centrally):
 - RECORDED GAP: Fail-open (bare accepts admit wrong-state turns and malformed-datum spends); state gate + continuing checks inexpressible; located refusal, no artifact ships
 - Honest guards per arm: PingFollowsPongedWithContinuedValue / PongFollowsPingedWithContinuedValue (current-state gate + continued value/datum, PingPong.hs:88-94) and StopClosesMachineFromDecodedState (typed PingPongState decode + final-state close); none has a surface form (no state enum, no output scan, no Value ops).
@@ -56,7 +56,7 @@ Lane uncertainties for the reviewer: 1) CASE Stop revised r4 A1 from rung (a) to
 - No in-policy constructor dispatch: Pinged/Ponged/Stopped datum discrimination (source :53, :90-93) is unstatable (KRD-15(4)).
 - Machine-value preservation on both turns and the emptied final value (:91-93) need whole-Value/output views (KRD-15(5)); they are also the library's S3/S5 checks (OnChain.hs:130,137-139), replaced at the combinator boundary.
 - Source states no signer or validity condition, so no spellable redeemer-blind guard exists; posture KRD-17(b) fail-closed — the body rejects all.
-- Net acceptance relation: strictly stronger — the artifact rejects every transaction, accepting nothing the source accepts.
+- Net acceptance relation: strictly stronger on the continued-state class — Stop-from-pinged exact (rows acc-stop-from-pinged, acc-stop-from-pinged-signed-ranged accept, agreeing with the source) while every other transition rejects, including the source-accepted continued-state ones (rows FAILCLOSED-stop-from-ponged, FAILCLOSED-pong-from-pinged-continued reject where the source accepts; rej-ping-from-pinged, rej-stop-malformed-datum, rej-stop-nodatum, rej-redeemer-constr3, rej-mint-purpose-twin reject as source).
 - All-nullary datum sum has no single-tag constrType spelling; module PingPongStateV1 owns the tag distinction and the policy reads no datum field (CU-040 Status / CU-135 AuctionState precedent) — gap recorded.
 - Off-chain machinery (endpoints :119-152, run driver :122-134, combined :154-163, simplePingPong :176-181, simplePingPongAuto :165-174, 1/2-lovelace seeding :120/:168) has no representation — the locked surface expresses on-chain validators only.
 - No source validator parameters exist to relocate (mkStateMachine Nothing :98, no thread token — ThreadToken.hs:81); nothing owed under KRD-19(3) and no literal fabricated (KRD-12).

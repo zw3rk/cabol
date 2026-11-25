@@ -31,7 +31,7 @@
     unenforceable — Update accepts a strict superset of the source's UPDATE
     acceptance (weaker). SPEND's two conditions — the spent UTxO must NOT
     carry the state token and a withdrawal from the datum-pointed logic
-    script must be included (proxy.ak:241-274) — are both inexpressible
+    script must be included (proxy.ak:237-274) — are both inexpressible
     (no token inspection of the spent value, no reference-input access, no
     withdrawal access), and accepting would authorize unverified extraction
     of proxy funds, so the branch takes the fail-closed rung (PAS-19(b)):

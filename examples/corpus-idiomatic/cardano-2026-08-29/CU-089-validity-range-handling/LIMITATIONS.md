@@ -89,13 +89,13 @@ Lane uncertainties for the reviewer: purpose token: source has no script purpose
 - resolve_lower/resolve_upper +/-1 inclusive normalization and the lower>=upper InvalidRange re-check need arithmetic — PAS-15(11) (only >= evidenced, never on two context-derived bounds).
 - Private helpers undeclarable — PAS-15(7) function/return gap; NormalizedTimeRange values cannot be constructed or returned.
 - Library/module form absent — PAS-15(1); module rendered as one entry program.
-- Real claim (lane l88 r31, review r29 B3(e) via review r30 B3a): the artifact accepts every spending transaction regardless of validity range — fail-open (PAS-19(c)) vs a hypothetical consumer validator rejecting InvalidRange — and rejects every non-spending purpose via the cast, which the library source defines no relation for. The retired "aborts for none / neither stronger nor weaker" wording was false once the cast was added.
+- Real claim (lane l88 r31, review r29 B3(e) via review r30 B3a): the artifact accepts every spending transaction regardless of validity range (rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value) — fail-open (PAS-19(c)) vs a hypothetical consumer validator rejecting InvalidRange — and rejects every non-spending purpose via the cast, which the library source defines no relation for. The retired "aborts for none / neither stronger nor weaker" wording was false once the cast was added.
 - Source's phase-1-duplicated well-formedness check (ak:47-49) cannot be asserted on this surface; recorded, not silenced (A2).
 - aiken/interval and cardano/transaction imports untranslated as library plumbing, not policy (CU-084 precedent).
 
 Lane uncertainties for the reviewer: none open — the purpose pinning, the accept-all spending behavior and the untranslatable classifier are value-proven in r27-batteries/CU-089.json (5/5 shape rows accept at default and -O1, pinned pluc).
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-089-validity-range-handling agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-- Lane l88 r31 (2026-11-25): real-claim fix (review r30 B3a) — no enum in the file; purpose-pinned accept-all spending validator stated exactly.
+- Lane l88 r31 (2026-11-25): real-claim fix (review r30 B3a) — no enum in the file; purpose-pinned accept-all spending validator stated exactly (battery rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value — all accept, agreeing with the source).
 
 ## karda — R1 K1 residual disposition (2026-10-07, lane K1)
 

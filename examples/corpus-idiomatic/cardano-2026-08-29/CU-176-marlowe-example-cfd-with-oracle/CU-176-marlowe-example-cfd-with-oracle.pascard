@@ -22,7 +22,7 @@
    wallet and harness effects with no on-chain form (PAS-15(14)); the
    on-chain policy the row contains is the Marlowe oracle CFD contract
    inlined in the Initialize source block
-   (contract-for-differences-with-oracle.yaml:41-191) - a spending state
+   (contract-for-differences-with-oracle.yaml:36-191) - a spending state
    machine - and that contract is what this single-program artifact
    renders: three values are let-bound before the state machine (the
    100000000-lovelace notional ADA asset :41-42 and the two margins,

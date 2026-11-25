@@ -2,7 +2,7 @@
  "unit": "CU-137-plutus-apps-use-case-currency",
  "corpus_row": "CC-137",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.pascard",
- "artifact_sha256": "41babef4286924909210bd45be950f3aa5a884ef73c6a96bd73556974b181a11",
+ "artifact_sha256": "8c6097701892e7a543e4fcc396f904998b256529b6224f8d6569b7e1e5433490",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

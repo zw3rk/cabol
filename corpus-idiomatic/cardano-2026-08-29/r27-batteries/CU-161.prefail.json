@@ -14,7 +14,7 @@
   {
    "name": "accept-base-withdrawal-present",
    "expect": "accept",
-   "why": "PROBE vacuous: source base validator accepts when the stake credential appears in the withdrawals (SmartTokens ProgrammableLogicBase.hs:1043-1058); artifact rejects every tx (zero-key signer)",
+   "why": "PROBE vacuous: source base validator accepts when the stake credential appears in the withdrawals (mkProgrammableLogicBase withdraw-zero check ProgrammableLogicBase.hs:1037-1058); artifact rejects every tx (zero-key signer)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #61616161616161616161616161616161616161616161616161616161], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

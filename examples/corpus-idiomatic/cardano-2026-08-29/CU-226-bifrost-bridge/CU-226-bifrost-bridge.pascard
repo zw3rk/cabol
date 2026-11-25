@@ -6,7 +6,7 @@
    source-path: onchain/validators/bitcoin/peg-in.ak
    source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
    license: unknown
-   purpose: minting/rewarding/spending (one Aiken multi-purpose validator, peg-in.ak:95-524; this artifact renders the withdraw handler - the rewarding script whose CompletePegIn leg mints the bridged token and whose Close leg burns dead requests - under the clauseless shell with the purpose in this header only, gap 13, never swapped to spending; the mint and spend handlers are the disclosed dropped alternative)
+   purpose: minting/rewarding/spending (one Aiken multi-purpose peg_in_validator, peg-in.ak:95-524; this artifact renders the withdraw handler - the rewarding script whose CompletePegIn leg mints the bridged token and whose Close leg burns dead requests - under the clauseless shell with the purpose in this header only, gap 13, never swapped to spending; the mint and spend handlers are the disclosed dropped alternative)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-30
    lane: w7-cu-0226-pascard
@@ -40,7 +40,7 @@
    Context.Tx.SignedBy(Datum.owner_auth) (the CU-037
    key_signed-to-SignedBy mapping). The other four AuthorizationMethod arms
    - spend-script input presence, withdrawal presence, non-zero mint, NFT
-   ownership (authorizer.ak:48-89) - have no rendering and reject here
+   ownership (authorizer.ak:7) - have no rendering and reject here
    (fail-closed on those methods). Fail-open remainder, recorded: every
    load-bearing Close gate is inexpressible - the never-swept timeout
    (validity entirely after created + peg_in_close_timeout_ms =

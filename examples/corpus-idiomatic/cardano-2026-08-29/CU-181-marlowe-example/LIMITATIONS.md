@@ -40,7 +40,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Token identities (currency, underlying parameters) uncarried — no token-identity form; ValuePaidToAtLeast carries no token, so payouts in any token satisfy the demands. [CAP:MINT] [CAP:VALUE-SUM]
 - priceFeed Just (oracle) instantiation unpinned: the artifact pins the Nothing manual-choice owner (Options.hs:129); the oracle-owned choice with 0..100000000000 bounds and ValueGT test (Options.hs:132, :186-189) is a recorded gap.
 - Role-literal payees' payouts settle at the Marlowe role-payout address (Transaction.hs:147-153); the artifact demands them in the input-applying tx instead — disclosed realization deviation (single-program law, PAS-01).
-- Authorization substituted: datum-named key signatures replace Marlowe role-token presentation (Transaction.hs:167-171) — incommensurable trust model, disclosed per PAS-21(3).
+- Authorization substituted: datum-named key signatures replace Marlowe role-token presentation (Transaction.hs:968) — incommensurable trust model, disclosed per PAS-21(3).
 - Marlowe state machinery (account bookkeeping, contract/state hash, merkleization) untranslated; the datum record is a campaign stand-in ABI [Constr 0 [investor, bondProvider, optionCounterparty, issuePrice, strike, ratio, maturity]], not the Marlowe datum.
 - Payout demands widened exact-to-at-least (PAS-12) versus the source's exact balance-capped pays (Semantics.hs:607, :612) — recorded widening, never a silent tighten.
 - fixing and settlement fence values not carried as dead datum fields (CU-171/CU-175 convention); only maturity is carried because it gates the exercise arm from below.

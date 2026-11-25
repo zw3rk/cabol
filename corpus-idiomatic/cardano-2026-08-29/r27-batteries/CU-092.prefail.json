@@ -2,7 +2,7 @@
  "unit": "CU-092-mesh-gift-card",
  "corpus_row": "CC-0092",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.pascard",
- "artifact_sha256": "b882b5956ed9b08a51247e22a7abc36a8db5ab11e7eeb08fb3f61ad74b8e7018",
+ "artifact_sha256": "6a96cf6bba1f13135483ed9513afa22c1b67e88a4d791c79faeee2a8425737da",
  "oracle": {
   "repo": "MeshJS/mesh",
   "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",

@@ -102,7 +102,7 @@
    wording).
 
    Parameters: options_script itself takes none beyond the
-   datum/redeemer/ctx trio (cardano-options.ak:33). The sibling
+   datum/redeemer/ctx trio (cardano-options.ak:33-34). The sibling
    validators' parameters - proxy_hash, options_script_hash,
    address_observer_script_hash, active_beacon_id (:238, :316, :541) -
    belong to the dropped subjects; recorded, not relocated or

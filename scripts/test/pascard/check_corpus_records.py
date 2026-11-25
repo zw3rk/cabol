@@ -33,12 +33,22 @@ unit under examples/corpus-idiomatic/cardano-2026-08-29/:
   6. The originals-cache rule: the sha-verified cache of fetched
      originals must exist (refuses to run without it); every pinned
      cite resolves to the cached file, whose sha256 matches the pin,
-     whose cited lines exist and contain an encoder the citing
-     context names; every keeper-battery accept row's spending datum
-     matches the original's datum type (consumed subset) or a dual
-     disclosure line licenses the divergence. Units whose original is
+     whose cited line range exists and itself contains a
+     code-shaped encoder/constructor token the citing context names
+     (r34 B6: the +-5 window and the plain-word tier are gone); every
+     keeper-battery accept row's spending datum has EXACTLY the
+     original type's field count, unless a dual disclosure line both
+     licenses the narrower shape and cites the decided subset rule
+     (consumed-subset / review r31 B2(a)). Units whose original is
      gone at pin (fetch-failures.json, oracle-note precedent) and
      expect=reject rows (negative probes) are exempt.
+  7. The behaviour-cite rule (r34 B3): every behavioural
+     accepts/rejects sentence about the shipped artifact in a keeper
+     unit's record (header, LIMITATIONS.md pascard section,
+     VERIFICATION.md) must cite at least one row of the unit's live
+     battery by row name in the same paragraph; gap units carry no
+     rows, so any present-tense artifact-accept sentence there fails
+     under rule 3 instead.
 
 The live class store is coverage.jsonl [r27_class] (the r27 ledger
 narrative froze at 6/13/136; conversions update both the coverage row
@@ -109,7 +119,15 @@ GAP_CLAIM = re.compile(
     r"|(artifact|compiled program|the program|this unit)\s+admits?\b"
     r"|lets?\s+every\b.{0,30}through"
     r"|fails?\s+open"
-    r"|accepts\s+exactly)",
+    r"|accepts\s+exactly"
+    # r34 B3: the r33 review showed the rule missing "accepting any
+    # datum" (CU-025:77) and "it accepts every ..." (CU-016:39)
+    # present-tense claims. The wider bare-accept / guard-free /
+    # fail-open posture vocabulary stays the campaign's recorded
+    # PAS-19(c) convention (controller-owned); these two additions
+    # cover the review-named misses.
+    r"|accepting\s+any\b"
+    r"|\bit\s+accepts\s+every\b)",
     re.IGNORECASE)
 GAP_VACUOUS = re.compile(
     r"(accepts\s+nothing|accepts\s+no\s+\w+|nothing\s+the\s+artifact\s+accepts)",
@@ -777,12 +795,14 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
     exist — the rule refuses to run without it. For every unit it
     checks (a) each pinned cite resolves to the cached file, whose
     sha256 matches the manifest pin, whose cited line range lies
-    within the file, and whose cited lines contain an encoder the
-    citing context names (contexts naming no code pass on
-    existence+range); (b) each keeper-battery accept row's spending
-    datum matches the original's datum type (consumed subset) or a
-    dual disclosure line licenses the divergence. expect=reject rows
-    are negative probes and exempt. Units recorded in
+    within the file, and whose cited range itself contains a
+    code-shaped encoder/constructor token the citing context names
+    (contexts naming no code pass on existence+range; r34 B6 drops
+    the +-5 window and the plain-word tier); (b) each keeper-battery
+    accept row's spending datum has exactly the original type's
+    field count, unless a dual disclosure line both licenses the
+    narrower shape and cites the decided subset rule. expect=reject
+    rows are negative probes and exempt. Units recorded in
     fetch-failures.json (original gone at pin, oracle-note precedent)
     are exempt with the reason.
     """
@@ -843,8 +863,18 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
             fn0 = cite.split(":")[0]
             stem = fn0.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
             drop = {stem} | set(re.split(r"[_.-]+", stem))
-            if not any(L.linkage_in_window(ctx, lines, lohi, drop)[0]
-                       for ctx in contexts):
+            # r34 B6: a context naming no encoder makes no linkable
+            # claim (existence+range suffices), but it must not excuse a
+            # sibling context that DOES name an encoder the range lacks
+            # (reviewer n04b: the moved Collect claim shared its cite
+            # string with tokenless prefail fragments). A cite fails
+            # when it carries at least one encoder claim and none of
+            # its encoder claims bind in the cited range itself.
+            tokened = [ctx for ctx in contexts
+                       if L.code_tokens(ctx, drop)]
+            if tokened and not any(
+                    L.linkage_in_range(ctx, lines, lohi, drop)[0]
+                    for ctx in tokened):
                 fail("originals[%s]: cite %s names no encoder at cited lines"
                      % (unit, cite))
     # --- datum-shape half, over live keeper batteries.
@@ -863,6 +893,12 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
         dshapes = L.disclosure_shapes(dlines)
         dual = [ln.strip()[:160] for ln in dlines
                 if L.DATUM_DISC_RX.search(ln) and L.GROUND_RX.search(ln)]
+        # The subset marker may sit past the 160-char quote window, so
+        # match it on the untruncated line.
+        subset = [ln.strip()[:160] for ln in dlines
+                  if L.DATUM_DISC_RX.search(ln)
+                  and L.GROUND_RX.search(ln)
+                  and L.SUBSET_RULE_RX.search(ln)]
         licensed = set(shapes.values()) | {(t, a) for t, a, _ in dshapes}
         got: tuple = ("unknown", "no manifest SOURCE")
         if srcs:
@@ -898,10 +934,28 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
                 fail("originals[%s]: row %s datum unparsed (%s)"
                      % (unit, row.get("name"), s[1]))
                 continue
-            verdict, info = L.assess_row(s[1], got, licensed, dual)
+            verdict, info = L.assess_row(s[1], got, licensed, dual,
+                                         subset)
             if verdict == "fail":
                 fail("originals[%s]: row %s datum %s"
                      % (unit, row.get("name"), info))
+
+
+def check_behavior_cites(root: Path,
+                       keepers: list[tuple[str, Path, dict]]) -> None:
+    """Review r33 B3 (r34): every behavioural accepts/rejects sentence
+    about the shipped artifact in a keeper unit's record (header,
+    LIMITATIONS.md pascard section, VERIFICATION.md) must cite at
+    least one row of the unit's live battery by row name in the same
+    paragraph. The battery rows are the only evidence a behaviour
+    sentence may rest on."""
+    import originals_lib as L
+    for unit, _bp, bj in keepers:
+        udir = root / UNITS / unit
+        names = [r.get("name", "") for r in bj.get("rows", [])]
+        for origin, sent in L.behavior_violations(udir, names):
+            fail("behavior[%s]: %s claims behaviour but cites no "
+                 "battery row: %r" % (unit, origin, sent))
 
 
 def check_cite_pins(root: Path) -> None:
@@ -1099,6 +1153,7 @@ def main() -> int:
             if isinstance(bj, dict) and not bj.get("superseded_by") and bj.get("rows"):
                 keepers.append((r["unit"], bp, bj))
     check_originals_cache(root, keepers)
+    check_behavior_cites(root, keepers)
     reverify_keepers(root, keepers, focus)
 
     for unit, row in coverage.items():
@@ -1125,7 +1180,7 @@ def main() -> int:
         for f in FAILURES:
             print("  - " + f)
         return 1
-    print("PASS: every header, battery commit, gap record, claim, log, tally and originals-cache check checks out")
+    print("PASS: every header, battery commit, gap record, claim, log, tally, behaviour cite and originals-cache check checks out")
     return 0
 
 

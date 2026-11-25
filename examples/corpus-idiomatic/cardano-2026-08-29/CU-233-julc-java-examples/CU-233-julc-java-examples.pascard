@@ -42,7 +42,7 @@
    PosixTime type on this surface, PAS-15(10); no unit conversion).
    A typing seam is recorded, not silently smoothed: the example
    passes the PlutusData datum field to the byte[]-parameterized
-   stdlib helper (ContextsLib.java:107 is the only signedBy
+   stdlib helper (ContextsLib.java:267 is the only signedBy
    overload); the stdlib's own comment (:103-106) and body fix the
    intended semantics as byte-string-equality membership, which is
    the reading translated here.
@@ -66,7 +66,11 @@
    nor stronger - each accepts a spend iff the transaction is
    signed by the datum-carried beneficiary key, with an ignored
    redeemer, an unread deadline, and no other constraint; given
-   corresponding datum encodings the accept sets are identical.
+   corresponding datum encodings the accept sets are identical
+   (battery r27-batteries/CU-233.json rows accept-beneficiary-signed,
+   accept-beneficiary-signed-past-deadline, reject-wrong-signer,
+   reject-missing-signature, reject-malformed-datum,
+   reject-mint-purpose).
    Malformed datum shapes reject on both sides (source: the record
    decode; artifact: the typed Datum binding).
     lane l88 (2026-11-13): ported from the retired route-register shape

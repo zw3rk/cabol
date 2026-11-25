@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Lane 88 r32 checker bite regression (review r31 N1 Q2, kept in tree).
+"""Lane 88 r34 checker bite regression (review r31 N1 Q2, kept in tree).
 
 Corrupts scratch overlay copies of the corpus (the reviewer's 30 cases
 c01-c30, ported from T/l88-pascard/review-r31/scripts/q2_checker_bite.py,
-plus the r33 originals-cache bites c31-c33)
+the r33 originals-cache bites c31-c33, and the r33 B6 reviewer bites
+n01 (datum half) / n04+n04b (cite half))
 and asserts the shipped checker (check_corpus_records.py, same gate the
 release runs, plus the gap-refusal gate for c16) fails every one while
 the pristine overlay passes.
@@ -16,7 +17,7 @@ _build copy is needed.
 Usage: checker_bite_regression.py MAIN OUT_TSV [--cases c01,c02,...]
   MAIN: lane worktree root (pristine source).
   OUT_TSV: evidence file the case table is written to.
-  --cases: subset to run (default: c00 plus all c01-c33).
+  --cases: subset to run (default: c00 plus all c01-c33, n01, n04, n04b).
 Env: PASCARD_CLI / PASCARD_BIN (default: MAIN/_build/.../pascard_main.exe),
   BITETMP (overlay parent, default /tmp), CASES (same as --cases).
 Each case gets a fresh overlay; overlays are removed afterwards.
@@ -424,6 +425,95 @@ def c33(t):
             "bite must present shape (0, 9)"
         hit[0]["arg"] = a2
     jedit(R32(t, "CU-118.json"), fn)
+
+
+def repin_prefail(t, short):
+    """Re-pin every prefail json whose artifact lives under a unit dir
+    starting with short (same sha rule the checker enforces)."""
+    for p in (t / C).glob("r*-batteries/*.prefail.json"):
+        j = json.loads(p.read_text())
+        art = j.get("artifact") or ""
+        if ("/" + short + "-") not in ("/" + art):
+            continue
+        t_art = t / art
+        assert t_art.is_file(), (p, art)
+        j["artifact_sha256"] = hashlib_sha256_file(t_art)
+        p.write_text(json.dumps(j, indent=1))
+
+
+def regen_pins(t):
+    r = subprocess.run(
+        [sys.executable, "-I", "scripts/test/pascard/regen_checker_pins.py",
+         "--root", str(t), "--write"],
+        capture_output=True, text=True, timeout=300, cwd=str(t))
+    assert r.returncode == 0, r.stderr[-500:]
+
+
+@case("CU-041", "datum half (review r33 B6 n01): record narrowed to 2 fields, rows narrowed, coverage re-pinned — original encoder makes 3")
+def n01(t):
+    p = pas(t, "CU-041")
+    s = p.read_text()
+    s2 = s.replace("    owner: PaymentKeyHash;\n", "")
+    assert s2 != s and "owner: PaymentKeyHash;" not in s2
+    p.write_text(s2)
+    pat = re.compile(
+        r"Constr 0 \[I 1000, B #[0-9a-f]{56}, (B #[0-9a-f]{56})\]")
+    n = [0]
+
+    def fn(j):
+        for r in j.get("rows", []):
+            a = r.get("arg") or ""
+            a2, k = pat.subn(r"Constr 0 [I 1000, \1]", a)
+            assert k == 1, (r.get("name"), k)
+            r["arg"] = a2
+            n[0] += 1
+
+    jedit(B27(t, "CU-041.json"), fn)
+    assert n[0] == 4, "rows narrowed: %d" % n[0]
+    repin(t, "CU-041")
+
+
+@case("CU-117", "cite half (review r33 B6 n04): Refund cite moved to the oracle PublishParams lines in header and battery, pins regenerated")
+def n04(t):
+    sub(pas(t, "CU-117"), "contract.py:92-93", "contract.py:25-26")
+    n = [0]
+
+    def fn(j):
+        for r in j.get("rows", []):
+            w = r.get("why", "")
+            if "contract.py:92-93" in w:
+                r["why"] = w.replace("contract.py:92-93",
+                                     "contract.py:25-26")
+                n[0] += 1
+
+    jedit(R32(t, "CU-117.json"), fn)
+    assert n[0] >= 1, "Refund why moved"
+    repin(t, "CU-117")
+    repin_prefail(t, "CU-117")
+    regen_pins(t)
+
+
+@case("CU-136", "cite half (review r33 B6 n04b): every Crowdfunding.hs cite moved to the module header in header and batteries, pins regenerated")
+def n04b(t):
+    pat = re.compile(
+        r"Crowdfunding\.hs:\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*")
+
+    def move_file(p):
+        s = p.read_text()
+        s2, k = pat.subn("Crowdfunding.hs:1-2", s)
+        assert k >= 1, p
+        p.write_text(s2)
+        return k
+
+    n = move_file(pas(t, "CU-136"))
+    for b in (B31(t, "CU-136.json"), R32(t, "CU-136.json"),
+              B27(t, "CU-136.prefail.json")):
+        if b.is_file():
+            n += move_file(b)
+    assert n >= 5, "cites moved: %d" % n
+    repin(t, "CU-136")
+    repin_prefail(t, "CU-136")
+    regen_pins(t)
 
 
 def run_checker(t, focus):

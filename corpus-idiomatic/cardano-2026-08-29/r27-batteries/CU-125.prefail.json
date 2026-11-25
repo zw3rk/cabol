@@ -44,7 +44,7 @@
   {
    "name": "reject-malformed-scriptinfo",
    "expect": "reject",
-   "why": "source rejects: scriptInfo not Spend (deposit.ak:80-82); artifact rejects: SpendingScript cast fails",
+   "why": "source rejects: scriptInfo not Spend (deposit.ak:80-82,98); artifact rejects: SpendingScript cast fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], I 0]))"
   }
  ],

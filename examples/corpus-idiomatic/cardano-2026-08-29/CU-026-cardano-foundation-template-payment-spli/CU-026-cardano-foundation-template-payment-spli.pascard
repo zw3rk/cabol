@@ -2,7 +2,7 @@
     (NaivePaymentSplitterValidator.spend) under the locked PasCard surface,
     spending purpose, minimal sanctioned shell with bare accept (CU-084
     precedent; sibling CU-025 renders the same template's Aiken validator).
-    The source splits the contract UTxOs' lovelace equally among a
+    The source splits the contract UTxO lovelace equally among a
     parameter-fixed payee set: the paying transaction may contain only
     contract inputs, each lovelace-only
     (PaymentSplitterValidator.scala:63-71), plus exactly one input from a

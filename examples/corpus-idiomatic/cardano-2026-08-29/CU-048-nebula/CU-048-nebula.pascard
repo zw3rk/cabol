@@ -90,7 +90,7 @@
    artifact's re-spelled ABI: Sell strictly weaker (accepts unconditionally);
    Buy neither weaker nor stronger (strictly stronger on the seller amount,
    strictly weaker on every dropped conjunct); Cancel matches the source's
-   key-credential arm, and is strictly stronger over the source's full owner
+   key-credential arm (signed_with_input), and is strictly stronger over the source's full owner
    domain, which additionally admits script owners through the
    same-script-input mechanism (utils.ak:51-66) that a key-hash-typed owner
    field cannot represent. The source states no validity-interval or mint

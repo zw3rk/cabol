@@ -48,7 +48,7 @@
    pool.ak:169 - the repo's own summary: "the upper range limit of
    the transaction must be before the request deadline",
    README.md:70); the request input's payment-credential script hash
-   equal to the pool datum's request_hash (pool.ak:137, :171); all
+   equal to the pool datum's request_hash (pool.ak:81, :171); all
    four A/B policy-id/asset-name equalities against the pool datum
    (pool.ak:172-179); the compensation datum to be the config's
    enforced_script_output_datum_hash for script beneficiaries and
@@ -115,7 +115,7 @@
    field types beyond PaymentKeyHash and Integer (PAS-15(10)). No
    expressible guard consumes any field, so per the
    CU-110/CU-044/CU-016 convention no datum record is declared and
-   the Option<Data> spent-datum decode (pool.ak:27-28) drops with it
+   the Option<Data> spent-datum decode (pool.ak:21) drops with it
    (the CU-112 reading).
 
    Parameters: the four PoolConfig fields are recorded, not relocated

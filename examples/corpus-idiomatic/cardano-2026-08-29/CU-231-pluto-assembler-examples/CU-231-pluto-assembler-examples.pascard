@@ -16,7 +16,7 @@
    the unit refuses at check time with a located diagnostic and ships
    no artifact. The source locks the bare key-hash Data as the datum
    (Offchain.hs:47 toBuiltinData pkh) and its on-chain body compares
-   that Data against the signatory entries (validator.pluto:50-62).
+   that Data against the signatory entries (txInfoSignatories isBeneficiary, validator.pluto:50-62).
    The surface's datum cast decodes a Constr-0 record only and has no
    bare key-hash spelling — a scalar `as PaymentKeyHash` bind refuses
    with [PASC-EP-E005] (lane 88 r30 probe) — so the retired r27

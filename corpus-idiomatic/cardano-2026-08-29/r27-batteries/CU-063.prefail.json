@@ -2,7 +2,7 @@
  "unit": "CU-063-zklogin-aiken",
  "corpus_row": "CC-0063",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard",
- "artifact_sha256": "53b1ac6de4fabd688c6e7d544dcee31be9fbdbbf015c3457785bc804041af1e2",
+ "artifact_sha256": "493104de063a8c9b9d10802d2f5182c11c609b22861b55be69b36ea5050618ea",
  "oracle": {
   "repo": "eryxcoop/zklogin-aiken",
   "commit": "315893c64eb782634906992d47191489eb0f01c8",
@@ -26,7 +26,7 @@
   {
    "name": "reject-no-signature",
    "expect": "reject",
-   "why": "source rejects: no signatory carries blake2b_224(ephemeral key) so verifies_ephemeral_signature is False and the conjunction fails (zk_login.ak:29,35); artifact rejects too",
+   "why": "source rejects: no signatory carries blake2b_224(ephemeral key) so verifies_ephemeral_signature is False and the conjunction fails (zk_login.ak:28-35); artifact rejects too",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 0 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 5000, B #5050505050505050505050505050505050505050505050505050505050505050], List [Constr 0 [I 1]]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 5000, B #9f6232bc001b851f54d774e69c90822f8759180c4c54c942212a4a29, I 7]]]]))"
   }
  ],

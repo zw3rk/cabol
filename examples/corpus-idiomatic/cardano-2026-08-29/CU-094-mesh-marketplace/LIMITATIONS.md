@@ -57,7 +57,7 @@ Lane uncertainties for the reviewer: vodka_* helper bodies (address_pub_key, key
 
 ## pascard
 - Lane l88 r27 (batch C6, verified centrally):
-- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the corpus Buy drops the one-script-input condition, the proceeds step-up over the spent input's Lovelace, and the owner fee leg (marketplace.ak:35-50) -- a fee-less double-spend Buy the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the corpus Buy drops the one-script-input condition, the proceeds step-up over the spent input's Lovelace, and the owner fee leg (marketplace.ak:32-50) -- a fee-less double-spend Buy the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
 - exactly-one-script-input condition (inputs_at == [_], :35-39) inexpressible -- no input enumeration or counting (PAS-15(6)) [CAP:INPUT-ENUM].
 - proceeds step-up over the spent script input's Lovelace (:41-45) inexpressible -- no own-input value access (PAS-15(8) FindOutput family) [CAP:VALUE-SUM].
 - owner fee leg (value to owner >= price * fee_bp / 10000, :46-50) inexpressible -- needs integer * and / (PAS-15(11)) plus the owner parameter, which ships as a typed script parameter (CU-148/PAS-26) but is not instantiated here (CU-029 non-instantiation precedent); no fee literal fabricated.
@@ -68,7 +68,7 @@ Lane uncertainties for the reviewer: vodka_* helper bodies (address_pub_key, key
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
 - Buy proceeds floor weakened to Datum.price: no own-input value access on this surface (find_input own-input lookup, PAS-15(8) FindOutput family; Lovelace extraction); source demands price + spent-input Lovelace. [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
-- Buy exactly-one-script-input condition (inputs_at(tx.inputs, own_address) == [_], marketplace.ak:35-39) dropped: no input enumeration or counting (PAS-15(6)). [CAP:INPUT-ENUM]
+- Buy exactly-one-script-input condition (inputs_at(tx.inputs, own_address) == [_], marketplace.ak:32-39) dropped: no input enumeration or counting (PAS-15(6)). [CAP:INPUT-ENUM]
 - Buy owner-fee leg (value to owner >= price * fee_bp / 10000, marketplace.ak:46-50) dropped — fail-open on fee: requires integer * and / (PAS-15(11)) plus the owner parameter; net Buy acceptance strictly weaker than source (stated in header per PAS-19).
 - Validator parameters owner: Address and fee_percentage_basis_point: Int have no script-parameter form (CU-029 precedent); recorded in header, not instantiated — no key hash or fee literal fabricated (CU-047 precedent); datum relocation of owner was rejected because it would hand the seller control of the fee destination.
 - Datum fields policy and tokenName (ByteArray) dropped: ByteArray field types stay unevidenced (PAS-04) and the source validator never reads them — zero behavioral impact; datum ABI narrowed 4 -> 2 fields with seller/price positions preserved.
