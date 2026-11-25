@@ -41,12 +41,12 @@ row reject-unsigned  expect=reject artifact=reject
 row reject-minting-purpose  expect=reject artifact=reject
   why: beneficiary signs late, MINTING purpose: non-spending purpose -> else fail; vesting.ak:41-43
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20); def: validator vesting spend path (vesting.ak:29-39)
 row reject-two-field-datum  expect=reject artifact=reject
   why: artifact 2-field Constr 0 [B ben, I T] datum: not a VestingDatum (field0 must be Int, 3 fields); vesting.ak:13-20,24,29
   default=reject o1=reject OK
   note: note-Type_mismatch:_unIData((B_#a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1))_failed
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:14-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
 row extra-datum-tag1-owner-signs  expect=accept artifact=reject
   why: owner arm reads only field 1 (owner B O): tag-1 datum accepted on the owner arm, executed (vesting.ak:33); artifact 3-field tag-0 decode rejects (allowed datum-shape strictness, 2026-11-13 rule, listed here)
   default=reject o1=reject OK
