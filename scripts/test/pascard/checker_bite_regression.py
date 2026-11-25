@@ -2,7 +2,8 @@
 """Lane 88 r32 checker bite regression (review r31 N1 Q2, kept in tree).
 
 Corrupts scratch overlay copies of the corpus (the reviewer's 30 cases
-c01-c30, ported from T/l88-pascard/review-r31/scripts/q2_checker_bite.py)
+c01-c30, ported from T/l88-pascard/review-r31/scripts/q2_checker_bite.py,
+plus the r33 originals-cache bites c31-c33)
 and asserts the shipped checker (check_corpus_records.py, same gate the
 release runs, plus the gap-refusal gate for c16) fails every one while
 the pristine overlay passes.
@@ -15,7 +16,7 @@ _build copy is needed.
 Usage: checker_bite_regression.py MAIN OUT_TSV [--cases c01,c02,...]
   MAIN: lane worktree root (pristine source).
   OUT_TSV: evidence file the case table is written to.
-  --cases: subset to run (default: c00 plus all c01-c30).
+  --cases: subset to run (default: c00 plus all c01-c33).
 Env: PASCARD_CLI / PASCARD_BIN (default: MAIN/_build/.../pascard_main.exe),
   BITETMP (overlay parent, default /tmp), CASES (same as --cases).
 Each case gets a fresh overlay; overlays are removed afterwards.
@@ -36,7 +37,7 @@ _cli = os.environ.get("PASCARD_CLI") or os.environ.get("PASCARD_BIN")
 CLI = _cli or "pascard"
 U = "examples/corpus-idiomatic/cardano-2026-08-29"
 C = "corpus-idiomatic/cardano-2026-08-29"
-COPY_DIRS = (U, C, "scripts/test/pascard", "test")
+COPY_DIRS = (U, C, "scripts/test/pascard", "test", "USAGE.md", "README.md")
 
 
 def unit_dir(t, short):
@@ -370,6 +371,61 @@ def c30(t):
     repin(t, "CU-148")
 
 
+@case("CU-029", "invented encoder text: every context of one real pinned cite names phantom FooBazValidator")
+def c31(t):
+    phantom = ("The FooBazValidator quux (simple-transfer.ak:10-11) "
+               "zotifies blorps.")
+    n = [0]
+
+    def fn(j):
+        for r in j.get("rows", []):
+            if "simple-transfer.ak:10-11" in (r.get("why") or ""):
+                r["why"] = phantom
+                n[0] += 1
+
+    # Every live context of the anchor cite must go phantom: the keeper
+    # row (r32) AND both r27 prefail rows, else the honest context links.
+    jedit(R32(t, "CU-029.json"), fn)
+    jedit(B27(t, "CU-029.prefail.json"), fn)
+    assert n[0] == 3, "anchor contexts: %d" % n[0]
+
+
+@case("CU-029", "inflated cite: row cite range exceeds file length + cite pins re-pinned")
+def c32(t):
+    def fn(j):
+        hit = [r for r in j["rows"]
+               if "simple-transfer.ak:10-11" in r.get("why", "")]
+        assert hit, "anchor row missing"
+        hit[0]["why"] = hit[0]["why"].replace("simple-transfer.ak:10-11",
+                                              "simple-transfer.ak:10-9999")
+    jedit(R32(t, "CU-029.json"), fn)
+    r = subprocess.run(
+        [sys.executable, "-I", "scripts/test/pascard/regen_checker_pins.py",
+         "--root", str(t), "--write"],
+        capture_output=True, text=True, timeout=300, cwd=str(t))
+    assert r.returncode == 0, r.stderr[-500:]
+
+
+@case("CU-118", "swapped datum shape: row arg datum gains a ninth field, beyond the original arity (datum rule fires first; re-run secondarily mismatches)")
+def c33(t):
+    # Widen ONLY the row arg's datum (artifact untouched: coverage stays
+    # green; the validator projects fields, so the re-run verdict stays
+    # accept and the datum-shape rule fires alone). Both datum copies
+    # (consumed input + script context) widen together, as in a real tx.
+    def fn(j):
+        hit = [r for r in j.get("rows", [])
+               if r.get("name") == "acc-update-owner-signed-paused"]
+        assert hit, "anchor row missing"
+        a = hit[0].get("arg") or ""
+        assert a.count("Constr 1 [I 0]]") == 2, "anchor datum moved"
+        a2 = a.replace("Constr 1 [I 0]]", "Constr 1 [I 0], I 0]")
+        import originals_lib as L
+        assert L.scriptinfo_datum(a2) == ("datum", (0, 9)), \
+            "bite must present shape (0, 9)"
+        hit[0]["arg"] = a2
+    jedit(R32(t, "CU-118.json"), fn)
+
+
 def run_checker(t, focus):
     env = dict(os.environ)
     env["PASCARD_CLI"] = CLI
@@ -405,7 +461,7 @@ def main() -> int:
     ap.add_argument("--cases", default=os.environ.get("CASES", ""))
     args = ap.parse_args()
     global MAIN, OUT, CLI
-    MAIN = Path(args.main)
+    MAIN = Path(args.main).resolve()
     OUT = Path(args.out)
     if not (os.environ.get("PASCARD_CLI") or os.environ.get("PASCARD_BIN")):
         CLI = str(MAIN / "_build/default/src/pascard/pascard_main.exe")

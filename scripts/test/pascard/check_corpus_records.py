@@ -58,9 +58,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 REPO = Path(__file__).resolve().parents[3]
 # Unit records (.pascard header, SOURCE.md, LIMITATIONS.md) live here ...
