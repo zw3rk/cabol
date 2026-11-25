@@ -22,17 +22,17 @@ Lane uncertainties for the reviewer: Parse/build verification is the controller'
 ## pascard
 - Lane l88 r27 (batch E5, verified centrally):
 - RECORDED GAP: Fail-open (bare accept vs abort/false-returning pairing gates); located refusal, no artifact ships
-- Honest guard AccumulatorPairingVerifiesMembership: the membership pairing equation e(acc, g2) == e(proof, getG2Commitment(setup, subset)) (:41-44) and the non-membership product equation (:68-74); the BLS12-381 builtins (millerLoop, mulMlResult, finalVerify) have no surface spelling.
-- Curve-element parameter types G1Element/G2Element (:36-40, :66-71) are inexpressible (PAS-15(10)); the (G2Element, G1Element) proof pair with projection (:73-74) needs tuples; setup !! 0 indexing (:41, :68) and the commitment fold need list-index/fold (PAS-15(7)).
+- Honest guard AccumulatorPairingVerifiesMembership: the membership pairing equation e(acc, g2) == e(proof, getG2Commitment(setup, subset)) (:41-44) and the non-membership product equation (:68-74); the BLS12-381 builtins (millerLoop, mulMlResult, finalVerify) stay off-surface.
+- Curve-element parameter types G1Element/G2Element (:36-40, :66-71) are inexpressible (PAS-15(10)); the (G2Element, G1Element) proof pair with projection (:73-74) needs tuples; setup !! 0 indexing (:41, :68) and the commitment fold need list-index/fold (PAS-15(7)). [CAP:DATUM-LIST] [CAP:LOOPS]
 - Battery refs: CU-230.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-230.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- G1Element/G2Element curve-element parameter types (G1Accumulator.scala:36-40,66-71) inexpressible: PAS-15(10) — evidenced field types are PaymentKeyHash and Integer only.
-- BLS12-381 builtins bls12_381_millerLoop/finalVerify/mulMlResult (:42-44,:73-77) and Poly's bls12_381_G2_scalarMul/G2_add (Poly.scala:68,70) have no surface spelling — only evidenced crypto predicates are SignedBy and Context.Redeemer.Sha256 (PAS-08/PAS-13); grep over all prior-wave pascard artifacts finds bls/pairing/miller only in header prose (sole hit CU-087:53).
+- G1Element/G2Element curve-element parameter types (G1Accumulator.scala:36-40,66-71) stay off-surface: PAS-15(10) — evidenced field types are PaymentKeyHash and Integer only.
+- BLS12-381 builtins bls12_381_millerLoop/finalVerify/mulMlResult (:42-44,:73-77) and Poly's bls12_381_G2_scalarMul/G2_add (Poly.scala:68,70) stay off-surface — only evidenced crypto predicates are SignedBy and Context.Redeemer.Sha256 (PAS-08/PAS-13); grep over all prior-wave pascard artifacts finds bls/pairing/miller only in header prose (sole hit CU-087:53).
 - CRS head element setup !! 0 (:41,:72) is positional list indexing — PAS-15(6).
 - Non-membership proof pair (G2Element, G1Element) with ._1/._2 projection (:61,:73-74): the surface record forms exclude tuple projection (PAS-15(9) covers sets only).
 - Poly.getG2Commitment is foldLeft recursion over lambda arguments with List.map2 and BigInt polynomial arithmetic (Poly.scala:27-30,62-70) — PAS-15(7) functions/recursion, PAS-15(6) iteration, PAS-15(11) arithmetic beyond the one evidenced >= comparison.
 - No source parameter instantiated (A7): setup/acc/subset/proof/g1/disjointSet carry no literal values in the source, and no G1/G2/BigInt literal form exists on this surface (PAS-15(10)); nothing fabricated.
-- Whole module inexpressible → bare accept, documented fail-open (PAS-19(c)), net acceptance relation stated in header: neither stronger nor weaker against the module itself (function library, never a transaction gate), strictly weaker (accepts a strict superset) against any validator calling verifyMembership/verifyNonMembership and rejecting on false.
+- Whole module off-surface → bare accept, documented fail-open (PAS-19(c)), net acceptance relation stated in header: neither stronger nor weaker against the module itself (function library, never a transaction gate), strictly weaker (accepts a strict superset) against any validator calling verifyMembership/verifyNonMembership and rejecting on false.
 - Parse gate not run by this lane (ask forbids parsers/builds) — controller runs 'dune exec pascard -- parse' and writes VERIFICATION.md (A5/A6).
 - Header reviewer left literal 'queued' per PAS-21(1); reviewer identity filled only by the controller after senior review.
 

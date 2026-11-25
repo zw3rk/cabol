@@ -61,17 +61,17 @@ Lane uncertainties for the reviewer: vodka_* helper bodies (address_pub_key, key
 - exactly-one-script-input condition (inputs_at == [_], :35-39) inexpressible -- no input enumeration or counting (PAS-15(6)) [CAP:INPUT-ENUM].
 - proceeds step-up over the spent script input's Lovelace (:41-45) inexpressible -- no own-input value access (PAS-15(8) FindOutput family) [CAP:VALUE-SUM].
 - owner fee leg (value to owner >= price * fee_bp / 10000, :46-50) inexpressible -- needs integer * and / (PAS-15(11)) plus the owner parameter, which ships as a typed script parameter (CU-148/PAS-26) but is not instantiated here (CU-029 non-instantiation precedent); no fee literal fabricated.
-- datum policy/tokenName ByteArray fields dropped -- the source validator never reads them (no behavioral impact); seller/owner Address retyped PaymentKeyHash (Close already restricted to pubkey sellers via address_pub_key).
+- datum policy/tokenName ByteArray fields dropped -- the source validator never reads them (zero behavioral impact); seller/owner Address retyped PaymentKeyHash (Close already restricted to pubkey sellers via address_pub_key).
 - Honest guard: require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price)) in the Buy arm spells the source's full Buy proceeds-plus-fee check (:35-50); no key is fabricated.
 - faithful Close arm (SignedBy seller for key_signed, :53-56) kept byte-identical -- the refusal trips only on the Buy arm gate.
 - parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
-- Buy proceeds floor weakened to Datum.price: no own-input value access on this surface (find_input own-input lookup, PAS-15(8) FindOutput family; Lovelace extraction); source demands price + spent-input Lovelace.
-- Buy exactly-one-script-input condition (inputs_at(tx.inputs, own_address) == [_], marketplace.ak:35-39) dropped: no input enumeration or counting (PAS-15(6)).
+- Buy proceeds floor weakened to Datum.price: no own-input value access on this surface (find_input own-input lookup, PAS-15(8) FindOutput family; Lovelace extraction); source demands price + spent-input Lovelace. [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
+- Buy exactly-one-script-input condition (inputs_at(tx.inputs, own_address) == [_], marketplace.ak:35-39) dropped: no input enumeration or counting (PAS-15(6)). [CAP:INPUT-ENUM]
 - Buy owner-fee leg (value to owner >= price * fee_bp / 10000, marketplace.ak:46-50) dropped — fail-open on fee: requires integer * and / (PAS-15(11)) plus the owner parameter; net Buy acceptance strictly weaker than source (stated in header per PAS-19).
 - Validator parameters owner: Address and fee_percentage_basis_point: Int have no script-parameter form (CU-029 precedent); recorded in header, not instantiated — no key hash or fee literal fabricated (CU-047 precedent); datum relocation of owner was rejected because it would hand the seller control of the fee destination.
-- Datum fields policy and tokenName (ByteArray) dropped: no ByteArray field type evidenced (PAS-04) and the source validator never reads them — no behavioral impact; datum ABI narrowed 4 -> 2 fields with seller/price positions preserved.
+- Datum fields policy and tokenName (ByteArray) dropped: ByteArray field types stay unevidenced (PAS-04) and the source validator never reads them — zero behavioral impact; datum ABI narrowed 4 -> 2 fields with seller/price positions preserved.
 - seller/owner retyped Address -> PaymentKeyHash: stake/script-address sellers unexpressible; source expect Some(address_pub_key) already restricted Close to pubkey-address sellers, which the field typing makes structural.
 - Close leg matches the source exactly on expressible datums; header states the net relation (Close exact, Buy strictly weaker) per PAS-19.
 - Source has no validity-interval constraint; none added.

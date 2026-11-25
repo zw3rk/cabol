@@ -21,14 +21,14 @@ Lane uncertainties for the reviewer: Provenance: shasum -a 256 on the pinned Plu
 ## pascard
 - Lane l88 r27 (batch E2, verified centrally):
 - RECORDED GAP: Fail-open (bare accept admits unsigned/early/auth-less spends the source FsMp/CertV gates reject); Fs basket authorization inexpressible; located refusal, no artifact ships
-- Honest guard FsVSpendAuthorisedByFsMp: the Fs basket (submitter signature, time validation, mint currency, auth-input validation, Coop/Plutus.hs:60-138; CertV gates :396-530; FsV delegates to FsMp, :64); no joint sig/time/mint/auth-input form exists.
-- Whole-body single guard; the file carries no datum (source spending entries take no datum).
+- Honest guard FsVSpendAuthorisedByFsMp: the Fs basket (submitter signature, time validation, mint currency, auth-input validation, Coop/Plutus.hs:60-138; CertV gates :396-530; FsV delegates to FsMp, :64); no joint sig/time/mint/auth-input form exists. [CAP:MINT] [CAP:INPUT-ENUM]
+- Whole-body single guard; datum handling is vacuous here (source spending entries are datum-free).
 - Battery refs: CU-159.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-159.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - fsV's burn check (pmustBurnOwnSingletonValue, Aux.hs:419-457) unrenderable: no Value/mint access [CAP:VALUE-SUM] [CAP:MINT] (PAS-15(12), PAS-11) - bare accept, PAS-19(c); posture for whole-policy-inexpressible entries is review-set per PAS-19
-- No input iteration (PAS-15(6)), input-datum or reference-input access, output scans (PAS-12), blake2b hashing (PAS-13), map lookups (PAS-15(8)), list/constr introspection, or interval containment - every entry of the source rests on these
+- No input iteration (PAS-15(6)), input-datum or reference-input access, output scans (PAS-12), blake2b hashing (PAS-13), map lookups (PAS-15(8)), list/constr introspection, or interval containment - every entry of the source rests on these [CAP:INPUT-ENUM] [CAP:REF-INPUT] [CAP:OUTPUT-SCAN] [CAP:HASH-BLAKE] [CAP:LOOPS]
 - Minting purposes of mkFsMp/mkCertMp/mkAuthMp unmapped: one purpose clause per program (PAS-17), one program per file (PAS-01); their Burn=0/Mint=1 redeemer ABIs recorded in prose only
-- FsDatum fd'fs/fsId fields dropped (no Data/ByteString field type, PAS-15(10)); kept fields bind at positions 0/1 vs source wire 2/3 - record is unread so no runtime misread, shift disclosed
+- FsDatum fd'fs/fsId fields dropped (Data/ByteString field types stay unevidenced, PAS-15(10)); kept fields bind at positions 0/1 vs source wire 2/3 - record is unread so the shift causes zero runtime misreads, shift disclosed
 - No CurrencySymbol const or parameter type: exampleConsumer's trustedCs has no placeholder form (PAS-15(10), PAS-21(3)); nothing fabricated
 - Unit LIMITATIONS.md not written by this lane (single-artifact lane law); the gap record lives in the artifact header for controller consolidation
 - Parse gate (dune exec pascard -- parse) not run per ask; not a substitute-checked gate - reported as not run

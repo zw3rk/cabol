@@ -21,17 +21,17 @@ Lane uncertainties for the reviewer: Parse NOT run - the work order forbids lane
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (guarantor arm accepts with no 62M escrow, every arm drops its fence); located refusal, no artifact ships
 - Guarantor honest guard GuarantorPostsSixtyTwoAdaEscrowDeposit: the guarantor-role 62M escrow leg (coupon-bond-guaranteed.yaml:40-42); no escrow-amount spelling.
-- Principal/interest honest guards LenderAdvancesFiftyAdaPrincipalExactly, BorrowerPaysFirstFourAdaInterestExactly, BorrowerPaysSecondFourAdaInterestExactly, BorrowerRepaysFiftyFourAdaPrincipalPlusInterest (yaml:152, :176): exact-amount legs inexpressible; timeout fences dropped on every arm.
+- Principal/interest honest guards LenderAdvancesFiftyAdaPrincipalExactly, BorrowerPaysFirstFourAdaInterestExactly, BorrowerPaysSecondFourAdaInterestExactly, BorrowerRepaysFiftyFourAdaPrincipalPlusInterest (yaml:152, :176): exact-amount legs inexpressible; timeout fences dropped on every arm. [CAP:VALUE-SUM]
 - Battery refs: CU-175.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-175.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Five upper-bound time fences (1929587625000/1961123625000/1992659625000/2024195625000/2055731625000) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling either would invert; all arms fail-open in time; deadlines uncarried as dead fields.
-- GuarantorDeposit arm fail-open on exact-amount and into-account legs: no value-received-by-script accessor (PAS-12); source matches exact deposits (Semantics.hs:683-694).
+- GuarantorDeposit arm fail-open on exact-amount and into-account legs: no value-received-by-script accessor (PAS-12); source matches exact deposits (Semantics.hs:683-694). [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - No state threading (PAS-15(3)/PAS-12): arms fireable in any order; nested-when preconditions and balance-capped partial pays (Semantics.hs:599-616, ReducePartialPay) unenforceable.
 - Payouts demanded to party keys in the input-applying tx at-least; source settles exact balance-capped role payouts at the payout validator with later Withdraws (Transaction.hs:145-156) — disclosed payout-realization deviation and widening.
 - Authorization trust model changed: datum key signatures replace role-token presentation (Transaction.hs:167-175) — incommensurable, disclosed (PAS-21(3)).
-- Role-token Mint operation (yaml:17-24) and close/escrow-refund payout distributions untranslated: one program per file (PAS-01), no script-address payment form.
+- Role-token Mint operation (yaml:17-24) and close/escrow-refund payout distributions untranslated: one program per file (PAS-01), no script-address payment form. [CAP:MINT] [CAP:OUTPUT-SCAN]
 - Driver operations and balance assertions (yaml:3-342) untranslated as off-chain test-harness machinery (PAS-15(14)).
 - Parse gate NOT run — the ask forbids running parsers/builds; controller verifies. Mechanical textual checks (shell-2 clause order, branch punctuation, 9 requires, forbidden-construct scan, header fields) all executed and passing this session; shell 2 is the CU-169/170/171/172/174 wave arrangement expected to parse.
 

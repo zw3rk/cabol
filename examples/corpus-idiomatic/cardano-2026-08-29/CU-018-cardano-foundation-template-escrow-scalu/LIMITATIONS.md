@@ -72,15 +72,15 @@ Lane uncertainties for the reviewer: Utils.getAdaFromInputs/getAdaFromOutputs ar
 
 - Pay seller payout of exactly escrowAmount+initializationAmount dropped: needs + arithmetic (PAS-15(11)) and output-sum equality; ValuePaidToAtLeast not used for a computed balance (CU-042 precedent)
 - Deposit contract-output sum escrowAmount+initializationAmount dropped: same arithmetic gap (PAS-15(11))
-- Deposit contractBalance === initializationAmount precondition dropped: input scanning + equality inexpressible (PAS-15(6)/(11))
+- Deposit contractBalance === initializationAmount precondition dropped: input scanning stays off-surface (PAS-15(6)/(11)), so the equality over the scanned inputs stays unspelled
 - Pay/Refund fully-funded precondition contractBalance === escrowAmount+initializationAmount dropped: same gaps
-- Deposit exactly-one-contract-output and exactly-one-buyer-output counts dropped: no output counting on this surface
-- Pay seller-outputs-nonEmpty (source :127-130), Pay buyer-outputs-nonEmpty, and Refund seller-outputs-nonEmpty dropped: no output-existence predicate (Refund's paid-buyer nonEmpty subsumed by AtLeast except at escrowAmount = 0; Pay's seller-outputs-nonEmpty is NOT subsumed - the artifact's Pay arm keeps no seller-payout leg, so this drop weakens the Pay arm beyond the zero-amount corner)
+- Deposit exactly-one-contract-output and exactly-one-buyer-output counts dropped: no output counting on this surface [CAP:OUTPUT-SCAN]
+- Pay seller-outputs-nonEmpty (source :127-130), Pay buyer-outputs-nonEmpty, and Refund seller-outputs-nonEmpty dropped: no output-existence predicate (Refund's paid-buyer nonEmpty subsumed by AtLeast except at escrowAmount = 0; Pay's seller-outputs-nonEmpty is NOT subsumed - the artifact's Pay arm keeps no seller-payout leg, so this drop weakens the Pay arm beyond the zero-amount corner) [CAP:OUTPUT-SCAN]
 - Refund buyer payout loosened from === escrowAmount to ValuePaidToAtLeast (AtLeast semantics kept, not tightened; strictly weaker on amount)
-- Deposit inline-OutputDatum-preserved check dropped: no continuing-output datum read, no Data equality (PAS-15(8))
-- Utils.getAdaFromInputs/Outputs (Scalus prelude, definition not in pinned repo) have no surface counterpart: no input/output scanning
+- Deposit inline-OutputDatum-preserved check dropped: no continuing-output datum read, no Data equality (PAS-15(8)) [CAP:OUTPUT-SCAN]
+- Utils.getAdaFromInputs/Outputs (Scalus prelude, definition not in pinned repo) have no surface counterpart: no input/output scanning [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN]
 - 18 inline error strings dropped: no reject channel on this surface (PAS-15(4)); a failed require aborts without a message
-- Net acceptance relation vs source: strictly weaker - every arm accepts a superset of its source arm, no source-accepted tx rejected; every accepting path still requires a datum-party signature (recorded in header per PAS-19)
+- Net acceptance relation vs source: strictly weaker - every arm accepts a superset of its source arm, with zero source-accepted tx rejected; every accepting path still requires a datum-party signature (recorded in header per PAS-19)
 - Lovelace typed Integer and PubKeyHash typed PaymentKeyHash: nominal ledger types absent (PAS-15(10))
 - Parse gate not executed by this lane (lane law forbids parsers/builds); controller-owned verification pending
 

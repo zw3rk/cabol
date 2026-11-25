@@ -26,10 +26,10 @@ Lane uncertainties for the reviewer: Constructor tags for MintingRegistryProof w
 - Batteries: CU-052.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-052.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
 - minting_logic_invoked withdrawal-scan leg dropped — no withdrawal vocabulary or collection iteration on the surface (PAS-15(6)/(7); PAS-11 forbids invented accessors); the arm carrying it fails closed via the unsatisfiable nobody signature (PAS-19(b)).
-- OutputIndex proof leg dropped: registry-node lookup at outputs[index] (list.at + expect Some, PAS-15(8)) and verify_registry_node (has_nft_strict + inline RegistryNode datum key==own_policy, PAS-15(12)/(8)) unspellable.
-- no_escape custody leg dropped: output scan, payment-credential equality, inline-stake and seizable-shape demands, own_policy token-membership/emptiness checks have no form (PAS-15(6)/(10)/(11)/(12)).
-- RefInput proof leg dropped: reference_inputs lookup and the delegate-or-local-custody or-structure (PAS-15(8)/(11)) unspellable.
-- Delegation leg dropped: coordination-UTxO find by params NFT, unconstr_fields datum decode, find_transfer/find_tp redeemer recursion, transfer_scope_covers TokenExists{node_idx} walk (PAS-15(6)/(7)/(8)) unspellable.
+- OutputIndex proof leg dropped: registry-node lookup at outputs[index] (list.at + expect Some, PAS-15(8)) and verify_registry_node (has_nft_strict + inline RegistryNode datum key==own_policy, PAS-15(12)/(8)) unspellable. [CAP:OUTPUT-SCAN] [CAP:DATUM-LIST]
+- no_escape custody leg dropped: output scan, payment-credential equality, inline-stake and seizable-shape demands, own_policy token-membership/emptiness checks have no form (PAS-15(6)/(10)/(11)/(12)). [CAP:OUTPUT-SCAN] [CAP:MINT]
+- RefInput proof leg dropped: reference_inputs lookup and the delegate-or-local-custody or-structure (PAS-15(8)/(11)) unspellable. [CAP:REF-INPUT]
+- Delegation leg dropped: coordination-UTxO find by params NFT, unconstr_fields datum decode, find_transfer/find_tp redeemer recursion, transfer_scope_covers TokenExists{node_idx} walk (PAS-15(6)/(7)/(8)) unspellable. [CAP:OUTPUT-SCAN] [CAP:LOOPS]
 - Four validator parameters (programmable_logic_base, registry_node_cs, minting_logic_cred, params_policy) recorded, not relocated or instantiated — no credential or policy-id literal fabricated (PAS-21(3); CU-048 precedent).
 - Constructor payloads index:Int dropped (PAS-15(3)); both constructors kept as dead branches in source declaration order so wire positions RefInput=0/OutputIndex=1 survive (PAS-18).
 - Net acceptance relation vs the source, on the artifact's re-spelled redeemer ABI: strictly stronger on every path — both proof modes carry an unsatisfiable SignedBy(nobody) require (56-zero placeholder const, PAS-21(3); CU-063 precedent) and fail closed (PAS-19(b)); a bare accept would let anyone mint with no registry proof, custody, or withdrawal invocation.

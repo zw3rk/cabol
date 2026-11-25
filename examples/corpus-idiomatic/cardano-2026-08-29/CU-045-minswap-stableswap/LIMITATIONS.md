@@ -30,23 +30,23 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row (copy
 - Lane l88 r27 (batch C3, verified centrally):
 - RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The prior nobody-key body was vacuous (it rejected the source-accepted licensed swaps, deposits, withdrawals, admin-fee withdrawals and amp updates the battery names).
 - ApplyPool order engine (pool_validator.ak:30-40,454-616): input_indexes/license_index are redeemer payloads with no operand channel (PAS-15(3), PAS-13); OrderDatum decode, OrderStep dispatch, apply_orders fold inexpressible (loops/recursion PAS-15(6)/(7), variants PAS-15(3), Option PAS-15(8)) [CAP:LOOPS].
-- Stableswap invariant solvers (get_d/get_d_mem/get_y/get_y_d) inexpressible: arithmetic (PAS-15(11)), if/else (PAS-15(5)).
+- Stableswap invariant solvers (get_d/get_d_mem/get_y/get_y_d) inexpressible: arithmetic (PAS-15(11)) — branches spell as if-expressions. [CAP:ARITH]
 - License fence (:151-165, :1191-1198): input-by-index reads, value.tokens lookup, bytearray_to_int and deadline-window arithmetic inexpressible (PAS-15(6)/(11)/(12)); no deadline const fabricated.
-- Value algebra, address/credential comparisons, datum continuation checks, redeemers-dict single-script census (:95-149, :275-340, :310, :412) inexpressible (PAS-15(6)/(8)/(10)/(12)).
+- Value algebra, address/credential comparisons, datum continuation checks, redeemers-dict single-script census (:95-149, :275-340, :310, :412) inexpressible (PAS-15(6)/(8)/(10)/(12)). [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Honest guards: require(StableSwapInvariantHolds(ctx.TxInfo, ctx.Redeemer)), require(AdminFeeWithdrawalValid(ctx.TxInfo, ctx.Redeemer)), require(AmpUpdateLicensed(ctx.TxInfo, ctx.Redeemer)) spell the source's per-arm policy legs. None has a surface predicate, so check/compile refuse located [PASC-EP-E008] naming the ApplyPool guard (the redeemer stands in as a shape placeholder; no license deadline, admin key or asset policy fabricated, PAS-21(3)).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is all pool liveness. Review sets the posture (PAS-19).
 
-- Redeemer constructor payloads (input_indexes, license_index, admin_index, fee_to_index) have no operand channel on this surface (PAS-15(3), PAS-13); every index-driven input/output selection leg is dropped.
-- ApplyPool's order engine — apply_orders fold, OrderDatum decode, OrderStep dispatch (pool_validator.ak:454-616) — inexpressible: loops/recursion (PAS-15(6)/(7)), variant payloads (PAS-15(3)), Option (PAS-15(8)).
-- Stableswap invariant math (get_d/get_d_mem/get_y/get_y_d, pool_utils.ak:4-140; calculate_exchange/deposit/withdraw_one_coin, pool_validator.ak:618-1092) inexpressible: arithmetic (PAS-15(11)), if/else (PAS-15(5)).
-- Value algebra — quantity_of/flatten/from_minted_value/tokens; NFT quantity-1 identity, check_pool_value, balances mapping, mint==LP-delta — inexpressible (PAS-15(12)).
+- Redeemer constructor payloads (input_indexes, license_index, admin_index, fee_to_index) have constructor-payload carriers on this surface; every index-driven input/output selection leg is dropped — no input enumeration or output scan form (PAS-15(6), PAS-12) [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN].
+- ApplyPool's order engine — apply_orders fold, OrderDatum decode, OrderStep dispatch (pool_validator.ak:454-616) — inexpressible: loops/recursion (PAS-15(6)/(7)), variant payloads (PAS-15(3)), Option (PAS-15(8)). [CAP:LOOPS] [CAP:DATUM-NESTED]
+- Stableswap invariant math (get_d/get_d_mem/get_y/get_y_d, pool_utils.ak:4-140; calculate_exchange/deposit/withdraw_one_coin, pool_validator.ak:618-1092) inexpressible: arithmetic (PAS-15(11)) — branches spell as if-expressions. [CAP:ARITH]
+- Value algebra — quantity_of/flatten/from_minted_value/tokens; NFT quantity-1 identity, check_pool_value, balances mapping, mint==LP-delta — inexpressible (PAS-15(12)). [CAP:VALUE-SUM] [CAP:MINT]
 - License fence — license_idx-th input, single license token, bytearray_to_int name decode, deadline window vs validity range (:151-165, :1191-1198) — inexpressible (PAS-15(6)/(11)/(12)); no deadline const fabricated.
-- Address/credential comparisons — pool address identity, order_hash script-input filter, payment-credential-only output match — inexpressible (PAS-15(10)).
-- Datum continuation checks (record equality, inline-or-hash resolution via must_find_script_datum) inexpressible (PAS-15(8)/(11)).
+- Address/credential comparisons — pool address identity, order_hash script-input filter, payment-credential-only output match — stay off-surface (PAS-15(10)).
+- Datum continuation checks (record equality, inline-or-hash resolution via must_find_script_datum) inexpressible (PAS-15(8)/(11)). [CAP:OUTPUT-SCAN] [CAP:DATUM-NESTED]
 - dict.size(redeemers)==1 single-script uniqueness (:310, :412): the artifact constrains the spending leg without enumerating redeemers.
-- PoolDatum/OrderDatum undeclared: List<Int>/ValidatorHash/Address/Option/variant fields undeclarable (PAS-15(3)/(8)/(10)); no expressible guard consumes a datum (CU-016/CU-110 convention).
+- PoolDatum/OrderDatum undeclared: List<Int>/ValidatorHash/Address/Option/variant fields undeclarable (PAS-15(3)/(8)/(10)); no expressible guard consumes a datum (CU-016/CU-110 convention). [CAP:DATUM-NESTED] [CAP:DATUM-LIST]
 - Compile-time PoolParams (nft/lp/admin assets, license_symbol, assets, multiples, fee, admin_fee, fee_denominator, maximum_deadline_range) have no const form and feed only inexpressible legs — nothing fabricated (PAS-21(3)).
-- Source pins no signer (authorization is token-gated); the per-branch require Context.Tx.SignedBy(nobody) is the PAS-19(b) fail-closed mechanism (CU-106/CU-103 line), not a translated signer.
+- Source pins zero signers (authorization is token-gated); the per-branch require Context.Tx.SignedBy(nobody) is the PAS-19(b) fail-closed mechanism (CU-106/CU-103 line), not a translated signer.
 - Net acceptance: strictly stronger — the artifact accepts nothing; all pool liveness (swaps, deposits, withdrawals, admin-fee withdrawal, amp/stake-credential update) is unreachable (disclosed, not silent).
 - Assert/expect message strings dropped — no reject channel (PAS-07).
 

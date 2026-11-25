@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: 1) VALIDATE SIGNATURE OF <WS-item> USING TX
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (single-token mint of another name passes NFT1); located refusal, no artifact ships
-- Honest guard MintedEqualsExactlyOneUnitOfPolicyNameAsset: NFT1 demands minted == AssetClass(mph,name),1; MintsExactlyOne does not pin the name and policy identity is inexpressible (PAS-15(12)).
+- Honest guard MintedEqualsExactlyOneUnitOfPolicyNameAsset: NFT1 demands minted == AssetClass(mph,name),1; MintsExactlyOne does not pin the name and policy identity is inexpressible (PAS-15(12)). [CAP:MINT]
 - Admin signature leg (NFT5 index.tsx:194) stays expressible; the name/policy legs trip the refusal.
 - Battery refs: CU-203.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-203.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).

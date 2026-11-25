@@ -18,7 +18,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (any solution accepted, no arithmetic on the surface); located refusal, no artifact ships
-- Honest guard SolutionSquaresToTarget: solution* solution == target (MathBounty.hs:60-62); no multiplication/arithmetic on this surface (PAS-15(11)).
+- Honest guard SolutionSquaresToTarget: solution* solution == target (MathBounty.hs:60-62); no multiplication/arithmetic on this surface (PAS-15(11)). [CAP:ARITH]
 - Battery refs: CU-133.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-133.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Source's commented-out deadline leg (mDeadline/deadlineReached, :51, :63-66, :105, :197-198) left untranslated as dead source text; no validity guard added.
 - Off-chain bounty/solution endpoints (:126-172) and emulator trace with target 4 / 10_000_000 lovelace / solution 2 (:188-204) not translated - wallet/host effects (A7, PAS-15(14)).
 - Datum field mTarget renamed target (de-Hungarianed lowercase per PAS-14); same one-field Integer ABI.
-- No signer, validity-interval, value, output or mint constraint added - the source has none active; the bare accept is the whole body.
+- Signer, validity-interval, value, output and mint constraints: the source activates none of them; the bare accept is the whole body.
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (Apache-2.0) per the W7 user-ruling promotion caveat; I corroborated the pinned snapshot's plutus-cardano-samples.cabal 'License: Apache-2.0' field but the snapshot contains no LICENSE text file to read, and I did not audit upstream licensing beyond that. Program name PlutusCardanoSamplesMathBounty is my derivation (PAS-14 unit slug + subject, CU-081 pattern); the work order pinned none. Shell 2 with the explicit purpose clause follows the CU-159 structural twin; a reviewer could prefer CU-141's shell 1 (purpose in header only) - policy content identical. The parse gate was NOT run by this lane (ask forbids parsers/builds; controller verifies); per the style guide this shell-2 route-register form is expected to parse, but that is unverified here.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-133-plutus-cardano-samples agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.

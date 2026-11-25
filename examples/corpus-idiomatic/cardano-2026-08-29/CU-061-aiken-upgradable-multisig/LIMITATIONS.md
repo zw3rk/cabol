@@ -89,16 +89,16 @@ Lane uncertainties for the reviewer: singular_utxo_indexer (aiken_design_pattern
 - All three spend branches fail closed (PAS-19(b), per round-1 review): each requires the 56-zero const nobody to have signed (PAS-21(3) instantiation placeholder, not a source value); no real key satisfies it. Documented fail-open (rung (c)) barred: an unthresholded Sign would authorize unverified fund extraction (the spending limit is also unenforceable)
 - Source datum field threshold renamed min_signatures — threshold is a reserved word on this surface (source field threshold, types.ak:9); the round-1 artifact's SignatorySet type and signers field were removed as unsanctioned forms
 - Datum record types the four expressible scalar fields in source order (types.ak:7-13 minus signers); all four retained fields (min_signatures, fund_policy_id, fund_asset_name, spending_limit) are declared but not dereferenced on this surface (CU-037 script_pointer pattern)
-- Source signer list unbounded and duplicate-sensitive (has_enough_signers decrements per matched position, utils.ak:56-74); with no datum-carried set and no count over datum operands, none of that discipline renders
+- Source signer list unbounded and duplicate-sensitive (has_enough_signers decrements per matched position, utils.ak:56-74); with no datum-carried set and no count over datum operands, none of that discipline renders [CAP:DATUM-LIST] [CAP:LOOPS]
 - Redeemer payloads input_index/output_index: fields bind via constr (CU-022 precedent); the index operands stay unread because their uses need input enumeration [CAP:INPUT-ENUM] (PAS-13). Only the constructor tag dispatches
 - singular_utxo_indexer own-input/own-output anchoring (validation.ak:66-115,126-180) inexpressible — no input/output indexing or scan on this surface [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN]
 - Script(own_policy) credential equality on own input and continuing output inexpressible — no output access (PAS-12 DON'T) [CAP:OUTPUT-SCAN]
 - Multisig state-token continuity (quantity 1 under own policy in input and output) inexpressible — no value/token inspection (PAS-15(12)) [CAP:MINT]
 - Sign's spending limit in_funds - out_funds <= spending_limit (validation.ak:96-100) inexpressible — no arithmetic operators (PAS-15(11)) [CAP:ARITH]
 - Sign's continuing-output datum == input datum immutability inexpressible — no continuing-output datum read [CAP:DATUM-NESTED]
-- Update's controlled-mutation checks inexpressible: frozen fund id, fully-resigned new signer set, signers_nr >= threshold, threshold > 0 on the output datum (validation.ak:149-154)
-- Update's value checks inexpressible: unchanged non-ADA assets, non-decreasing ADA (validation.ak:162-170)
-- Remove's own-ref identity (own_ref == inputs[input_index]), in-token quantity 1, and burn amount -1 inexpressible (validation.ak:206-215)
+- Update's controlled-mutation checks inexpressible: frozen fund id, fully-resigned new signer set, signers_nr >= threshold, threshold > 0 on the output datum (validation.ak:149-154) [CAP:OUTPUT-SCAN]
+- Update's value checks inexpressible: unchanged non-ADA assets, non-decreasing ADA (validation.ak:162-170) [CAP:VALUE-SUM]
+- Remove's own-ref identity (own_ref == inputs[input_index]), in-token quantity 1, and burn amount -1 inexpressible (validation.ak:206-215) [CAP:INPUT-ENUM] [CAP:MINT]
 - fund_policy_id/fund_asset_name typed PaymentKeyHash — recorded nominal coarsening (PAS-15(10))
 - State-token name derivation blake2b_256(cbor(out_ref)) (utils.ak:90-98) unrenderable — blake2b/CBOR not evidenced (PAS-13); affects the dropped mint leg
 - Source else(_) { fail } default (multisig.ak:38-40) implicit — single-purpose spending program never runs at other purposes

@@ -77,9 +77,9 @@ Lane uncertainties for the reviewer: ProxyDatumV1 is imported, not inlined (KRD-
 - Continuation-output lookup and inline-datum requirement (:61-69) inexpressible — no output scanning (PAS-15(6)/(8)) [CAP:OUTPUT-SCAN]
 - Value preservation (:71-74) inexpressible — no Value ops (PAS-15(12)); ValuePaidToAtLeast deliberately not substituted (different policy) [CAP:VALUE-SUM]
 - Call-branch state checks (:83-84) inexpressible — no continuation-datum access, no record-field equality (PAS-15(11)) [CAP:DATUM-NESTED]
-- Upgrade redeemer payload newLogicHash (:31) has no carrier — constructor payloads are PAS-15(3); target-hash check (:91) unenforceable
+- Upgrade redeemer payload newLogicHash (:31) has a constructor-payload carrier on this surface; target-hash check (:91) stays unspelled [CAP:HASH-BLAKE]
 - Source failure-message strings (:95-104) are diagnostics with no carrier on this surface (PAS-15(4): no reject(...)); no policy lost
-- Source constructor Call (UpgradeableProxyValidator.scala:29) is unspellable on this surface — call is a reserved word of the PasCard lexer (src/pascard/lexer.mll:38); rendered Invoke at declaration position 0, so the wire ABI (Call=0, Upgrade=1) is unchanged
+- Source constructor Call (UpgradeableProxyValidator.scala:29) stays renamed on this surface — call is a reserved word of the PasCard lexer (src/pascard/lexer.mll:38); rendered Invoke at declaration position 0, so the wire ABI (Call=0, Upgrade=1) is unchanged
 - Upgrade branch net weaker than source: any owner-signed tx accepted, including value-extracting ones (:88 kept; :91-92 dropped)
 - Call branch net stronger than source: rejects all, including source-valid Calls (fail-closed nobody, PAS-19(b)) — liveness loss recorded
 - Nominal coarsening: ValidatorHash→PaymentKeyHash (logic_hash) and PubKeyHash→PaymentKeyHash (owner) — 28-byte 56-hex shape kept, nominal type not

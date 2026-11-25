@@ -76,7 +76,7 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
   and the typed parameter decode) — value-proven by r27 battery
   CU-086.prefail (reject rows mismatch at -O1: retired form accepted, consumer
   rejects).
-- Every leg is inexpressible: the wrapper needs blake2b_224 (PAS-13 names
+- Every leg is inexpressible [CAP:HASH-BLAKE] [CAP:CONCAT]: the wrapper needs blake2b_224 (PAS-13 names
   blake2b a gap; only Context.Redeemer.Sha256 is evidenced), ByteArray
   concat and integer_to_bytearray with no byte-builtins (PAS-15(11)), and
   higher-order serializer/validator callbacks with generic type parameters
@@ -95,9 +95,9 @@ Lane uncertainties for the reviewer: Byte layout (version byte before prefix) gr
   recorded cost is the authorization-hygiene check's liveness. Review sets
   the posture (PAS-19).
 
-- Whole policy inexpressible: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.
-- apply_param/_prehashed_param/_2/_3 (:73-168) untranslated: function declarations (PAS-15(7)), ByteArray concat and integer_to_bytearray (no byte-builtin evidence; PAS-15(11)), and blake2b_224 (PAS-13) have no locked-surface form.
-- ByteArray consts param_header_28_bytes (004c011e581c, :38) and postfix (0001, :40) preserved in header prose only — no ByteArray literal form on this surface.
+- Whole policy off-surface: source is a lib/ module, not a validator; artifact is the PAS-17 shell-4 spending shell with bare accept — documented fail-open (PAS-19(c)); net relation: strictly weaker, accepts a strict superset of the source wrapper policy.
+- apply_param/_prehashed_param/_2/_3 (:73-168) untranslated: function declarations (PAS-15(7)), ByteArray concat and integer_to_bytearray (no byte-builtin evidence; PAS-15(11)), and blake2b_224 (PAS-13) have no locked-surface form. [CAP:CONCAT] [CAP:HASH-BLAKE]
+- ByteArray consts param_header_28_bytes (004c011e581c, :38) and postfix (0001, :40) preserved in header prose only — ByteArray literals stay off-surface.
 - wrapper/_2/_3 and wrapper_no_redeemer/_2/_3 (:179-299) untranslated: blake2b_224 commitment (PAS-13), higher-order parameter_serialiser/validator_function callbacks and generic type parameters (PAS-15(7), PAS-04); a Context.Redeemer.Sha256 stand-in was rejected as a commitment-scheme substitution, not a faithful spelling.
 - Generic records ParameterizedRedeemer{,2,3} / Parameter{,2,3} (:171-174, :190-194, :212-217, :239-241, :255-258, :276-280) not declared: generics unexpressible (PAS-04) and concrete field types would be fabricated.
 - validator_function delegated policy (:187, :209, :235, :252, :273, :298) is absent from the source file; not fabricated (A7).

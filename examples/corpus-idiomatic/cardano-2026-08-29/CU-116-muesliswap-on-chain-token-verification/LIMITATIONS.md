@@ -19,17 +19,17 @@ Lane uncertainties for the reviewer: The double CURRENT-POLICY-ID in one USING l
 ## pascard
 - Lane l88 r27 (batch F1, verified centrally):
 - RECORDED GAP: Vacuous (fail-closed nobody rejects every source-shaped input, including signer-signed revocations the source accepts); located refusal, no artifact ships
-- Output-loop honest guards TrustedTokensReturnToContractOrBurn + SuccessorDatumNamesConsentingSignerOrMinter: per-output trusted-token scan (:28-33), output-datum resolution (:37-43), successor-datum gate (:44-48) - no iteration, Value/dict lookups, or datum-resolution forms (PAS-15(6)/(8)/(12))
+- Output-loop honest guards TrustedTokensReturnToContractOrBurn + SuccessorDatumNamesConsentingSignerOrMinter: per-output trusted-token scan (:28-33), output-datum resolution (:37-43), successor-datum gate (:44-48) - no iteration, Value/dict lookups, or datum-resolution forms (PAS-15(6)/(8)/(12)) [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Oracle derived from SOURCE.md + LIMITATIONS.md quotes of the original (upstream repo gone: fetch 404 at pin and branches)
 - Battery refs: CU-116.prefail.json (vacuous-reject proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-116.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
-- Minting leg dropped: one dual-purpose source validator (`opshin build any`, build_contracts.sh:7) whose Minting arm (token_trust.py:17-19) has no surface-expressible content and no declarable datum; rendered leg is spending (PAS-17 one purpose per file).
+- Minting leg dropped: one dual-purpose source validator (`opshin build any`, build_contracts.sh:7) whose Minting arm (token_trust.py:17-19) has no surface-expressible content and no declarable datum; rendered leg is spending (PAS-17 one purpose per file). [CAP:MINT]
 - Purpose else-arm `assert False, 'Wrong purpose'` (:26-27) held structurally: non-spending invocations never reach a purpose-spending program.
 - Shared per-output scan `for utxo in ctx.tx_info.outputs` (:28) untranslatable (PAS-15(6)); both loop bodies dropped.
 - Trusted-token-to-contract check (:32-33, TOKENNAME=b"trusted" :12, mint-or-burn rule :29-31): Value/dict lookups + address comparison (PAS-15(11)/(12)) — dropped; TOKENNAME recorded in header, not instantiated (CU-048/CU-051 precedent).
 - Own-address output datum requirement (:35-45): SomeOutputDatumHash/SomeOutputDatum resolution plus ctx.tx_info.data hash lookup (PAS-15(8)) — dropped.
 - Successor-datum gate `out_datum.signer in signatories or out_datum.signer in mint.keys()` (:46-48): or-operator (PAS-15(11)) and mint-map membership (PAS-15(12)/PAS-11) — dropped.
-- Own-address/policy-id derivation (:24-25, util.py:4-11; minting arm :18): no credential/address/OwnPolicyId form (PAS-15(10), PAS-11) — held structurally as the spending boundary.
+- Own-address/policy-id derivation (:24-25, util.py:4-11; minting arm :18): credential/address/OwnPolicyId forms stay off-surface (PAS-15(10), PAS-11) — held structurally as the spending boundary.
 - Datum ABI narrowed to the one consumed field: subject (policy-id+token-name struct) and metadata (Union[CIP68Datum, Nothing]) undeclarable (PAS-15(3)/(8)/(10)); the policy never reads them.
 - Assert message strings dropped — no reject channel on this surface (PAS-07).
 - Net acceptance relation vs the source spending leg: strictly stronger — the arm carries the expressed signer gate plus an unsatisfiable SignedBy(nobody) require (56-zero placeholder const, PAS-21(3); CU-063 precedent) and fails closed (PAS-19(b)); the dropped output/successor legs above are inexpressible (loops, value/dict lookups, output-datum resolution), and the expressed signer subset alone would admit source-rejected spends.

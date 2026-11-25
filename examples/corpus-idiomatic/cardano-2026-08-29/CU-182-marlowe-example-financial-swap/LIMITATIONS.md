@@ -21,18 +21,18 @@ Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (first arm accepts with no 30M deposit, both arms drop fences); located refusal, no artifact ships
 - Deposit honest guard AdaProviderDepositsThirtyAdaExactly: Ada-provider-owned 30M leg (swap.yaml:39-41); no deposit-amount spelling.
-- Settlement honest guard SwapPaysThirtyAdaAndTwentyFiveAdaExactly (30M/25M payouts): exact-amount legs inexpressible; both arms drop their timeout fences (1929587625000 / 1961123625000 timeout_continuation close).
+- Settlement honest guard SwapPaysThirtyAdaAndTwentyFiveAdaExactly (30M/25M payouts): exact-amount legs inexpressible; both arms drop their timeout fences (1929587625000 / 1961123625000 timeout_continuation close). [CAP:VALUE-SUM]
 - Battery refs: CU-182.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-182.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Two upper-bound time fences (1929587625000 :88-89, 1961123625000 :86-87) dropped: only lower-bound validity views are evidenced (PAS-16) and spelling one would invert the fence (Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable
-- State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612)
-- Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source matches EQUAL amounts (Semantics.hs:684-685)
+- State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612) [CAP:OUTPUT-SCAN]
+- Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source matches EQUAL amounts (Semantics.hs:684-685) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Payout-timing deviation: both counterparty payments demanded in the input-applying tx; source realizes role payouts later via the payout validator (Transaction.hs:147-156) and driver Withdraws (:165-185); AtLeast kept, a recorded widening
 - Authorization trust-model change: role-token presentation (Transaction.hs:167-171) relocated to datum-named key signatures (PAS-21(3)), incommensurable; no key literals invented
-- Role-token mint and close-payout distribution untranslated: no second program on this surface (PAS-01); driver ops and balance checks are harness effects (PAS-15(14))
-- ADA token identity (currency_symbol ''/token_name '') implicit: no token-identity form on this surface
+- Role-token mint and close-payout distribution untranslated: no second program on this surface (PAS-01); driver ops and balance checks are harness effects (PAS-15(14)) [CAP:MINT]
+- ADA token identity (currency_symbol ''/token_name '') implicit: no token-identity form on this surface [CAP:MINT]
 - Net acceptance relation (PAS-19): neither weaker nor stronger in general — weaker on time/state/amount legs, stronger on the swap-tx payment shape, incommensurable on authorization
 
 Lane uncertainties for the reviewer: Parse gate not run — the ask forbids parsers/builds; controller verifies. Artifact follows PAS-17 shell 2 whose route-register parse posture is evidenced by accepted shell-2 precedents (CU-019/CU-029/CU-041/CU-112). Twin-row fact: row CC-0182 pins the identical file as CC-0172 (verified via my ask's provenance and the CU-172 artifact header, which pins the same path+sha256); disclosed in the header — controller reconciles per unit. Wave-sibling headers cited as precedent (CU-170/CU-172) are themselves reviewer-queued; a senior review may still amend W6 Marlowe conventions. Marlowe semantics citations re-verified in-session at the pinned repo's real paths (marlowe/src/...), which differ from the sibling headers' 'src/...' shorthand.

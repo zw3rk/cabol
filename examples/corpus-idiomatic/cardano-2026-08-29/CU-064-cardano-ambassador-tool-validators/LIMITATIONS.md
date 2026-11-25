@@ -16,8 +16,8 @@ Lane uncertainties for the reviewer: cocktail's own source (policy_only_minted_t
 
 ## pascard
 
-- Whole source policy inexpressible on the locked pascard surface; expressible subset is the spending program shell alone (header records this per PAS-19).
-- Oracle leg dropped: no reference-input accessor, no find-with-predicate scan, no Option handling (PAS-15(6), (8)); no Value quantity lookup (PAS-15(12)); no inline-datum decode form.
+- Whole source policy stays off-surface on the locked pascard surface; expressible subset is the spending program shell alone (header records this per PAS-19).
+- Oracle leg dropped: no reference-input accessor, no find-with-predicate scan, no Option handling (PAS-15(6), (8)); no Value quantity lookup (PAS-15(12)); no inline-datum decode form. [CAP:REF-INPUT] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Own-input lookup by output reference (find_input, spend.ak:19) dropped: inputs scan + Option (PAS-15(6), (8)).
 - Token-identity recovery (value_policy_info, spend.ak:21-22) dropped: Value operation (PAS-15(12)).
 - Mint burn check (policy_only_minted_token with -1, spend.ak:23) dropped: no evidenced mint accessor (PAS-11; PAS-15(11), (12)); negative quantity and no-other-policy confinement unspellable; FC04 MintsExactlyOne/AuthoritySpent are minting-purpose forms, not reused under spending (CU-084 twin disposition) [CAP:MINT].

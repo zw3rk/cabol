@@ -66,9 +66,9 @@ Lane uncertainties for the reviewer: SplitDatumV1 is named by sibling convention
 - Equal-split leg (Scala:94-107) untranslated: runtime payee-list membership/length PAS-15(9), Option state PAS-15(8); `=` is evidenced per CU-022/CU-058 precedent (the retired wording claimed only >= (retired form, superseded r32)); the membership/length legs are the remaining blockers.
 - All-paid check payees.length === nPayed (Scala:109) and remainder bound [0, nPayed) (Scala:110-127) untranslated: + - < arithmetic PAS-15(11), getOrFail Option unwrap PAS-15(8).
 - Payees validator parameter (payeesData: Data, Scala:37,40) has no surface form: not instantiated, not relocated to datum, no key hashes fabricated (PAS-21(3)); the CU-025 sibling resolution for the same template.
-- findOwnInputOrFail own-credential lookup (Scala:51-52) untranslated: no self-inspection form on this surface; the purpose spending clause is the closest sanctioned pinning.
-- Datum (Option[Data], Scala:41) and redeemer (Data, Scala:42) are unused in source: left unconstrained — no decode or redeemer dispatch added (source passes absent and present datums alike).
-- No explicit signature, deadline, or minimum amount exists in the source policy; none added (the fee payer authorizes only via ledger-level key-locked input).
+- findOwnInputOrFail own-credential lookup (Scala:51-52) untranslated: no self-inspection form on this surface; the purpose spending clause is the closest sanctioned pinning. [CAP:INPUT-ENUM]
+- Datum (Option[Data], Scala:41) and redeemer (Data, Scala:42) are unused in source: left unconstrained — decode and redeemer dispatch stay unadded (source passes absent and present datums alike).
+- Explicit signature, deadline, and minimum amount are all missing from the source policy; none added (the fee payer authorizes only via the ledger-level key-locked input).
 - PAS-19 posture: the artifact renders the source leg as bare accept; rung (c) textual conditions are not met (source leg is restrictive, not no-op); ruling deferred to queued senior review per CU-025 precedent.
 - Parse gate not run — the ask forbids running parsers/compilers; controller verifies (route-register shell expected to parse per style-guide parse-gate note).
 

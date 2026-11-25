@@ -32,11 +32,11 @@ Lane uncertainties for the reviewer: Parser/build not run (the ask prohibits run
 
 - Whole swap_script policy inexpressible: all four redeemer branches are bare-accept dead branches (PAS-19(c) documented fail-open); net acceptance relation strictly weaker on the spending subject - every source-accepted spending tx is accepted and source-rejected ones (wrong price, no swap output, no staking approval, no beacon execution, missing datum) also pass [CAP:OUTPUT-SCAN].
 - beacon_script (two_way_swap.ak:200-303) unmapped entirely - certifying publish (:201-209), minting (:212-253), rewarding withdraw (:256-302) - one program/one purpose per file (PAS-01/PAS-17); certifying/rewarding are additionally unexercised purposes (PAS-15(13)).
-- Staking-credential-approval leg (common/utils.ak:36-59): the staking key hash is runtime-derived from the input address, unreachable by SignedBy; the artifact carries no approval leg.
+- Staking-credential-approval leg (common/utils.ak:36-59): the staking key hash is runtime-derived from the input address, outside SignedBy's reach; the approval leg stays uncarried.
 - Beacon mint-execution leg (common/utils.ak:71-76) inexpressible: no mint-value access (PAS-15(12)); MintsExactlyOne deliberately not reused - it would fabricate a quantity condition the source never states (CU-104 wording).
 - Beacon stake-execution leg (common/utils.ak:78-86): the artifact carries no beacon-execution leg; spends invoking the beacon path pass unconstrained.
 - TakeAsset corresponding-output search (two_way_swap/utils.ak:401-477) inexpressible: output iteration/recursion (PAS-15(6)/(7)), datum construction prev_input=Some(input_ref) (PAS-15(8), no OutputReference type), address equality (PAS-15(10)) [CAP:OUTPUT-SCAN].
-- Swap value-flux and price legs (utils.ak:79-212 extraction, :563-591 checks) inexpressible: Value operations and arithmetic beyond >= (PAS-15(11)/(12)).
+- Swap value-flux and price legs (utils.ak:79-212 extraction, :563-591 checks) inexpressible: Value operations and arithmetic beyond >= (PAS-15(11)/(12)). [CAP:VALUE-SUM] [CAP:ARITH]
 - Expiration fence invalid-hereafter <= expiration (utils.ak:517-522): the artifact renders no time fence on this arm (expiration Option<Int> has no surface type); the arm stays time-unconstrained, fail-open.
 - 1-minute expiration-interval rule expir % 60000 == 0 (utils.ak:256-262) unmapped (modulo arithmetic, PAS-15(11)); sits in the unmapped beacon path.
 - Datum record dropped: all twelve SwapDatum fields (types.ak:5-20) are typed outside {PaymentKeyHash, Integer} (PAS-15(10)) and none feeds an expressible guard - nothing fabricated (PAS-21(3), CU-104/CU-113 wording); the expect Some(SwapDatum) missing/malformed-datum rejection (two_way_swap.ak:28/50/94-107/160-173) is not carried.
@@ -44,7 +44,7 @@ Lane uncertainties for the reviewer: Parser/build not run (the ask prohibits run
 - Aiken trace message strings (trace_if_false diagnostics) dropped - no reject channel (PAS-07).
 
 Lane uncertainties for the reviewer: Subject selection: the pinned file holds two validators; I rendered the spending swap_script (the row's DeFi subject; CU-050 precedent) and dropped the beacon_script's three legs - a reviewer could prefer the minting beacon leg (the W3-token-shaped half); the dual-validator split is disclosed in the header for controller reconciliation. Form choice: an all-accept exhaustive case (mirrors the source's total when, pins the 4-constructor ABI) vs a redeemer-unconstrained bare accept (CU-113 shape) are semantically identical; I chose the dispatch. Datum: a coerced `expiration: Integer` field could document part of the ABI but would invent a None-sentinel; I kept nothing (PAS-21(3)). Parse gate NOT run by this lane (lane law: controller verifies); the sha256 check ran and matched.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 4-arm constr dispatch. Verdict battery pairs-3.json CU-056 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: none (accept-all); 4-arm constr dispatch. Verdict battery pairs-3.json CU-056 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 
 ## adabasic
 

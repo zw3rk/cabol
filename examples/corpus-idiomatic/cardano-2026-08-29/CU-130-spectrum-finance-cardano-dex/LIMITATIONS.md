@@ -22,10 +22,10 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (deposit/swap/destroy/stake-change arms bare-accept source-rejects); located refusal, no artifact ships
-- Deposit arm honest guard DepositPreservesPoolSuccessor: exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:165-175, :221); no successor-scan spelling.
-- Swap arm honest guard SwapHoldsConstantProductInvariant: fee-adjusted constant-product legs (PPool.hs:263-274); no arithmetic/invariant spelling (PAS-15(11)).
+- Deposit arm honest guard DepositPreservesPoolSuccessor: exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:165-175, :221); no successor-scan spelling. [CAP:OUTPUT-SCAN]
+- Swap arm honest guard SwapHoldsConstantProductInvariant: fee-adjusted constant-product legs (PPool.hs:263-274); no arithmetic/invariant spelling (PAS-15(11)). [CAP:ARITH]
 - Destroy arm honest guard DestroyBurnsAboveLockedFloor: burnLqInitial floor on outstanding liquidity with successor burn (PPool.hs:214-215); no liquidity-amount spelling.
-- Stake-change arm honest guard StakeChangeMintsAdminToken: single head-policy mint on transitions outside 0..3 (PPool.hs:77-89, :177-184, :275); no mint-name spelling on this entry.
+- Stake-change arm honest guard StakeChangeMintsAdminToken: single head-policy mint on transitions outside 0..3 (PPool.hs:77-89, :177-184, :275); no mint-name spelling on this entry. [CAP:MINT]
 - Battery refs: CU-130.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-130.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
@@ -34,7 +34,7 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 - Integer arithmetic and <= comparisons (liquidity = maxLqCap - negLq :156, dx/dy/dlq :231-233, swap bounds :267-273, deposit/redeem bounds :278, lqBound floor :247, destroy lq0<=burnLqInitial :215) below the surface - arithmetic and strict/order comparisons beyond the evidenced >= and = (CU-022/CU-058, PAS-15(11)).
 - findPoolOutput successor scan with early return (:165-175) and selfIx input indexing (:198) need loops/functions/partial lookups (PAS-15(6)/(7)/(8)).
 - Datum/address/token-set-size preservation equalities (:246,:256,:261): the surface spells = over comparable Integers and key hashes (CU-022/CU-058), while these legs compare whole datums, full addresses, and token sets outside the evidenced comparable forms (PAS-15(11)), dropped.
-- No datum record declared: PoolConfig fields are asset classes / a currency-symbol list / integers; evidenced datum field types are PaymentKeyHash and Integer only, no nested-record or list form (PAS-04/PAS-15(10)); config-preservation leg drops with the policy.
+- No datum record declared: PoolConfig fields are asset classes / a currency-symbol list / integers; evidenced datum field types are PaymentKeyHash and Integer only, no nested-record or list form (PAS-04/PAS-15(10)); config-preservation leg drops with the policy. [CAP:DATUM-NESTED] [CAP:DATUM-LIST]
 - Constants maxLqCap (0x7fffffffffffffff), burnLqInitial (1000), feeDen (1000), stake-change token name '746e' feed only inexpressible legs - described in header, not declared (PAS-21(3), no fabricated constants).
 - Redeemer wire-shape deviation: source 2-field record (action:int, selfIx:int) -> artifact bare Constr 0..4 preserving source action order (PAS-18); source-ABI record does not decode into the declared enum; fail direction set by senior review.
 - Source action decode defaults every integer outside 0..3 to ChangeStakingPool (pmatch' PPool.hs:77-89); artifact rejects those values (stricter on that sub-domain; net relation still weaker).
@@ -44,7 +44,7 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 - Parse gate (dune exec pascard -- parse) NOT run - ask forbids parsers/builds for this lane; artifact mirrors CU-110's accepted PAS-17 shell-2 clause order and is expected to be route-clean, controller verifies.
 
 Lane uncertainties for the reviewer: Redeemer wire shape: the source redeemer is a two-field Constr record (action:int, selfIx:int); the artifact binds bare constructors to Constr 0..4 by action order, so a source-ABI record does not decode into the declared enum - recorded ABI deviation whose fail direction is set by senior review (CU-110's precedent wording). The source's action decode defaults every integer outside 0..3 to ChangeStakingPool (pmatch' :77-89); the artifact rejects those values, so it is stricter on that sub-domain while weaker overall - a reviewer could weigh that differently. Constant values (maxLqCap, burnLqInitial, feeDen, '746e') were read from PConstants.hs/PApi.hs in the same pinned checkout and appear only in the header narrative. Parse gate not run (ask forbids parsers/builds; controller verifies).
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-130 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: none (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-130 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 
 ## adabasic
 

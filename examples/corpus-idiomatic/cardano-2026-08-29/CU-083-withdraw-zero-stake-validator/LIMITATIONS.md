@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling make
   credential, both rejected by a consumer built on validate_withdraw_minimal
   (stake-validator.ak:74, :76) — value-proven by r27 battery CU-083.prefail
   (reject rows mismatch at -O1: retired form accepted, consumer rejects).
-- Every leg is inexpressible: positional redeemer/withdrawals lookups
+- Every leg is inexpressible: positional redeemer/withdrawals lookups [CAP:INPUT-ENUM] [CAP:DATUM-LIST]
   behind expect Some need collection access and Option partial lookups
   (PAS-15(6)/(8)); ScriptPurpose construction/equality and
   credential equality stays unrendered (`=` is evidenced per CU-022/CU-058
@@ -54,9 +54,9 @@ Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling make
   posture (PAS-19).
 
 - Library module with no validator entry: rendered as one entry program shell; this surface has no library/module form (PAS-15(1)) — subject choice disclosed in header.
-- validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only.
+- validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only. [CAP:DATUM-LIST]
 - ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st: the artifact pins the spending clause and carries this check as narrative only; the ScriptPurpose and Credential operand types sit below the locked surface (PAS-15(10)).
-- Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential inexpressible (PAS-15(10); CU-088 same-repo precedent) — narrative only.
+- Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential stay unspelled (PAS-15(10); CU-088 same-repo precedent) — narrative only.
 - Generic Pairs<ScriptPurpose, Redeemer> / Pairs<Credential, Lovelace> parameter types undeclarable (PAS-15(9)) — narrative only.
 - Higher-order callbacks fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool undeclarable (PAS-15(7)) — the withdrawal-side logic stays outside the artifact, as it already does in the source.
 - No evidenced accessor exposes the transaction's redeemer map or withdrawals list; invented accessors barred (PAS-11) — none invented.
