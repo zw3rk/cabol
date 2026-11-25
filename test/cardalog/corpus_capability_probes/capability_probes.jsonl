@@ -1,0 +1,2 @@
+{"capability": "CAP-DATUM-IMPORT", "claim": "a datum schema module that resolves to no file cannot be compiled; the import is check-accepted by inference but lowering refuses", "check_rc": 0, "compile_code": "CLOG-E3102", "compile_rc": 1, "file": "CAP-DATUM-IMPORT.clog"}
+{"capability": "CAP-PARAM-CLAUSELESS", "claim": "a declared relation with no clauses that is called refuses at check time unless declared :- param(p/n)", "check_code": "CLOG-E3013", "check_rc": 1, "compile_code": "CLOG-E3013", "compile_rc": 1, "file": "CAP-PARAM-CLAUSELESS.clog"}
