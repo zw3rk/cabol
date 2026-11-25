@@ -68,3 +68,7 @@
 ## compile-examples provenance
 
 - 2026-10-15 (lane family/compile-examples): RECEIVER placeholder re-spelled `VALUE SPACES` per CBL-30(3) (banner updated); the 24-byte TO_BE_FILLED_BY_COMPILER literal was refused as narrower than PIC X(28), and the per-instance 28 bytes do not occur in the source template (banner). LIMITATIONS.md cabol bullet refreshed. Artifact now compiles at -O 1.
+
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 10 rows, 7 original accepts, 3 original rejects, all MATCH except disclosed DIFFs (receiver-gated exact; 3 disclosed DIFFs (no-datum, Int datum, extra-field datum, source reads receiver only, fail-closed)), 0 wrong-accepts at both levels.

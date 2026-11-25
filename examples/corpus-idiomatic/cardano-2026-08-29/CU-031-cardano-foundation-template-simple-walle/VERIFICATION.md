@@ -66,6 +66,10 @@
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-031-cardano-foundation-template-simple-walle.abas: lane `w1-cu-0031-adabasic` -> `w1-cu-031-adabasic`; CU-031-cardano-foundation-template-simple-walle.cabol: lane `w1-cu-0031-cabol` -> `w1-cu-031-cabol`; CU-031-cardano-foundation-template-simple-walle.clog: lane `w1-cu-0031-cardalog` -> `w1-cu-031-cardalog`; CU-031-cardano-foundation-template-simple-walle.karda: lane `w1-cu-0031-karda` -> `w1-cu-031-karda`; CU-031-cardano-foundation-template-simple-walle.pascard: lane `w1-cu-0031-pascard` -> `w1-cu-031-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
 
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 10 rows, 4 original accepts, 6 original rejects, all MATCH except disclosed DIFFs (withdraw exact, ExecuteTx fail-closed; 3 disclosed DIFFs (valid intent, no-datum, Int datum, source ignores datum, fail-closed)), 0 wrong-accepts at both levels.
+
 ## lane 90 r36 provenance
 
 - 2026-11-24 (lane 90 r36): artifact rewritten from the redeemer-blind spendingValidator form to the anyValidator + on[redeemer] dispatch form (ExecuteTx Constr 0 [] rejects fail-closed via 0b; Withdraw Constr 1 [] with owner signature; other arm rejects). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 7-row original-shaped battery via the pinned pluc (/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc): 6 MATCH, 1 source-accept/artifact-reject (datum presence) at both levels, 0 wrong-accepts. LIMITATIONS.md karda section rewritten (fix bullets + disclosed deviations); header banner rewritten.

@@ -58,6 +58,10 @@
 
 - 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, placeholder-const Sha256, strict StartsAfter over the Integer expiration, SignedBy) with the same verdicts as the canonical original (Guess arm dead fail-closed as instantiated on both; Withdraw arm follows the strict bound over the Integer expiration and the owner signature on both; unmatched/non-Constr redeemers reject on both). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (placeholder instantiation, parameter relocation, GUESS payload binding) persist. Mechanical bullets above re-baselined from the route result.
 
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 14 rows, 8 original accepts, 6 original rejects, all MATCH except disclosed DIFFs (GUESS/WITHDRAW exact; 4 disclosed DIFFs (no-datum x2, Int datum, tag-1 datum, source ignores datum, fail-closed)), 0 wrong-accepts at both levels.
+
 ## lane 90 r36 provenance
 
 - 2026-11-24 (lane 90 r36, batch W-A): artifact rewritten from the withdraw-only

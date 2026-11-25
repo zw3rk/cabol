@@ -73,3 +73,7 @@ Lane uncertainties for the reviewer: The source declares no explicit script purp
 - Supersedes the karda-r34 battery record: the r36 datumless anyValidator form replaces the datum-requiring pre-gap form (converted RECORDED-GAP overturned by the fix pattern).
 - Proven: owner-signed datum-less spends accept across validity windows, redeemer shapes, and datum presence/absence; stranger-signed, unsigned, and minting-purpose spends reject.
 - Rows: 7 tested (default and -O1, pinned pluc); 7 match at both levels, 0 wrong-accepts.
+
+## karda-r37 battery (CU-032-cardano-foundation-template-simple-walle)
+
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 7 rows, 4 original accepts, 3 original rejects, all MATCH except disclosed DIFFs (owner-gated exact, 0 DIFFs), 0 wrong-accepts at default and -O1.

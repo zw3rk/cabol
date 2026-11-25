@@ -61,6 +61,10 @@
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-032-cardano-foundation-template-simple-walle.abas: lane `pilot-cu-0032-adabasic` -> `pilot-cu-032-adabasic`; CU-032-cardano-foundation-template-simple-walle.cabol: lane `pilot-cu-0032-cabol` -> `pilot-cu-032-cabol`; CU-032-cardano-foundation-template-simple-walle.clog: lane `pilot-cu-0032-cardalog` -> `pilot-cu-032-cardalog`; CU-032-cardano-foundation-template-simple-walle.karda: lane `pilot-cu-0032-karda` -> `pilot-cu-032-karda`; CU-032-cardano-foundation-template-simple-walle.pascard: lane `pilot-cu-0032-pascard` -> `pilot-cu-032-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
 
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 7 rows, 4 original accepts, 3 original rejects, all MATCH except disclosed DIFFs (owner-gated exact, 0 DIFFs), 0 wrong-accepts at both levels.
+
 ## lane 90 r36 provenance
 
 - 2026-11-24 (lane 90 r36): artifact rewritten from the datum-requiring spendingValidator form to the datumless anyValidator form (explicit Spending cast, no datum decode, no redeemer dispatch, owner pinned as instance 0x literal). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 7-row original-shaped battery via the pinned pluc (/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc): 7 MATCH at both levels, 0 wrong-accepts. LIMITATIONS.md karda section rewritten (fix bullets + disclosed deviations); header banner rewritten.

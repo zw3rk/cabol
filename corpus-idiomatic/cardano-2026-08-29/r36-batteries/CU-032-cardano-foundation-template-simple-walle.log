@@ -1,39 +1,39 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-032-cardano-foundation-template-simple-walle.log
 unit: CU-032-cardano-foundation-template-simple-walle  corpus-row: CC-0032
-oracle: {"blob_sha": "3a83e6ce5df2dff0f1f98340266cf6162fdb6744", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359"}
+oracle: {"blob_sha": "3a83e6ce5df2dff0f1f98340266cf6162fdb6744  # r37: was stale, pin fetched", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359", "source_lines": {"SimpleWalletTransactions.scala": 88}}
 claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_163_8426
 compile o1 exit=0
   diag: CPS optimizations: 20 substitutions
-row owner-spends  expect=accept
+row owner-spends  expect=accept artifact=accept
   why: source model accepts: owner-signed transfer/withdrawAll; owner's signature is the only authorization (SimpleWalletTransactions.scala:35)
   default=accept o1=accept OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); datum None = the only source-compatible shape
-row owner-spends-late  expect=accept
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); datum None = the only source-compatible shape; def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row owner-spends-late  expect=accept artifact=accept
   why: source model accepts: same owner authorization, later validity window; no time policy in source
   default=accept o1=accept OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; SimpleWalletTransactions.scala:21-33
-row owner-spends-constr-redeemer  expect=accept
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; SimpleWalletTransactions.scala:21-33; def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row owner-spends-constr-redeemer  expect=accept artifact=accept
   why: source model accepts: no on-chain redeemer exists (SimpleWalletTransactions.scala:11-13); policy ignores redeemer shape
   default=accept o1=accept OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-constr-redeemer)
-row owner-spends-with-datum  expect=accept
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-constr-redeemer); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row owner-spends-with-datum  expect=accept artifact=accept
   why: source model accepts: owner-signed; policy never reads datum (datumless form)
   default=accept o1=accept OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-with-datum)
-row stranger-spends  expect=reject
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-with-datum); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row stranger-spends  expect=reject artifact=reject
   why: source model rejects: stranger cannot spend the owner's UTxOs (owner's signature is the only authorization, SimpleWalletTransactions.scala:35)
   default=reject o1=reject OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; no datum/redeemer schema exists (SimpleWalletTransactions.scala:11-13)
-row unsigned-spends  expect=reject
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; no datum/redeemer schema exists (SimpleWalletTransactions.scala:11-13); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row unsigned-spends  expect=reject artifact=reject
   why: source model rejects: no owner signature (SimpleWalletTransactions.scala:35)
   default=reject o1=reject OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (unsigned-spends)
-row minting-purpose  expect=reject
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (unsigned-spends); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row minting-purpose  expect=reject artifact=reject
   why: source defines no minting path (off-chain TxBuilder only, SimpleWalletTransactions.scala:11-13,21-44); artifact pins spending purpose
   default=reject o1=reject OK
-  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (minting-purpose)
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (minting-purpose); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
 rows_tested=7 accepts_matched=4 rejects_matched=3
 
 RESULT: CLAIM-VERIFIED
