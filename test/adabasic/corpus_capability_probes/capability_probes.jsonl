@@ -1,0 +1,6 @@
+{"refusal": "[ABAS-E2218]", "probe": "ABA-08-ctx-outputs.abas", "tag": "ABA-08"}
+{"refusal": "[ABAS-A4G-UNSUPPORTED-BODY]", "probe": "ABA-13-foreach.abas", "tag": "ABA-13"}
+{"refusal": "[ABAS-E2316]", "probe": "ABA-16-const-key.abas", "tag": "ABA-16"}
+{"refusal": "[ABAS-E2226]", "probe": "ABA-20-crypto-sha3.abas", "tag": "ABA-20"}
+{"refusal": "[ABAS-E2101]", "probe": "ABA-20-let.abas", "tag": "ABA-20"}
+{"refusal": "[ABAS-E2230]", "probe": "ABA-20-recursion.abas", "tag": "ABA-20"}

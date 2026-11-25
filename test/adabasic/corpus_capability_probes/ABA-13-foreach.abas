@@ -1,0 +1,12 @@
+' Capability probe ABA-13: no loop on the locked surface.
+' The pre-lock scan spelling from the ABA-13 rule. Must refuse; if it ever
+' compiles, every ABA-13 iteration-gap claim is false.
+CONTRACT Probe13
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
+        REQUIRE Output IN Ctx.Signers
+    NEXT Output
+END VALIDATOR
+END CONTRACT

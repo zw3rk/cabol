@@ -1,0 +1,11 @@
+' Capability probe ABA-20/crypto: no SHA3-256 predicate on the locked
+' surface (only pre-lock FC06 SHA2_256_EQ, a different hash). Mirrors the
+' attested sha2 spelling with the sha3 name. Must refuse; if it ever
+' compiles, the CU-022 sha3 gap claim is false.
+CONTRACT ProbeCrypto
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    REQUIRE SHA3_256_EQ(Digest, Image)
+END VALIDATOR
+END CONTRACT

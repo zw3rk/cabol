@@ -84,6 +84,8 @@ UNITS_REL = "examples/corpus-idiomatic/cardano-2026-08-29"
 STATUS_REL = "corpus-idiomatic/cardano-2026-08-29/STATUS.md"
 NOTES_REL = "RELEASE-NOTES.md"
 BATTERY_DIR_REL = "test/adabasic/corpus_batteries"
+CAPABILITY_PROBES_REL = "test/adabasic/corpus_capability_probes"
+CAPABILITY_MANIFEST = "capability_probes.jsonl"
 EXE_REL = "_build/install/default/bin/adabasic"
 PLUC = ("/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-"
         "pluc-0.1.0/bin/pluc")
@@ -367,6 +369,67 @@ def wire_shape_ok(actual, declared):
     return False
 
 
+def load_capability_probes(root):
+    """Read the capability-probe manifest. Returns [(tag, probe, refusal)]."""
+    path = os.path.join(root, CAPABILITY_PROBES_REL, CAPABILITY_MANIFEST)
+    if not os.path.exists(path):
+        fail("-", "capability-manifest", "missing %s" % path)
+        return []
+    entries = []
+    for i, line in enumerate(open(path, encoding="utf-8")):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            e = json.loads(line)
+        except ValueError:
+            fail("-", "capability-manifest", "line %d not JSON" % (i + 1))
+            continue
+        if not e.get("tag") or not e.get("probe") or not e.get("refusal"):
+            fail("-", "capability-manifest",
+                 "line %d needs tag/probe/refusal" % (i + 1))
+            continue
+        entries.append((e["tag"], e["probe"], e["refusal"]))
+    return entries
+
+
+def check_capability_manifest(root, rows, entries):
+    """Static half: probes tracked, refusal codes well-formed, every tag
+    cited by at least one RECORDED-GAP adabasic section (relevance)."""
+    if not entries:
+        fail("-", "capability-manifest", "no probe entries")
+        return
+    cited = set()
+    for r in rows:
+        if r.get("class") != "RECORDED-GAP":
+            continue
+        try:
+            sec = open(os.path.join(
+                root, "examples/corpus-idiomatic/cardano-2026-08-29",
+                r["unit"], "LIMITATIONS.md"), encoding="utf-8").read()
+        except FileNotFoundError:
+            continue
+        m = re.search(r"## adabasic(.*?)(?=\n## |\Z)", sec, re.S)
+        cited.update(re.findall(r"ABA-\d+", m.group(1) if m else ""))
+    seen = set()
+    for tag, probe, refusal in entries:
+        if (tag, probe) in seen:
+            fail("-", "capability-manifest",
+                 "duplicate probe %s for %s" % (probe, tag))
+        seen.add((tag, probe))
+        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
+        if not os.path.exists(ppath):
+            fail("-", "capability-manifest", "probe file missing: %s" % probe)
+        if not re.match(r"^\[ABAS-[A-Za-z0-9-]+\]$", refusal):
+            fail("-", "capability-manifest",
+                 "probe %s refusal %r not an [ABAS-...] code" % (probe,
+                                                                  refusal))
+        if tag not in cited:
+            fail("-", "capability-manifest",
+                 "probe tag %s cited by no RECORDED-GAP adabasic section"
+                 % tag)
+
+
 def check_dual_verdict_rows(u, cls, txt, row):
     """Rule G: reconcile dual-verdict battery rows with the ledger."""
     base = os.path.basename((row.get("original") or {}).get("path") or "")
@@ -638,7 +701,40 @@ def splice(path, begin, end, block):
     return txt + ("" if txt.endswith("\n") or not txt else "\n") + "\n" + block
 
 
-def reverify(root, rows, batteries):
+def reverify_capability_probes(root, entries):
+    """Live half: every capability probe must still refuse with its recorded
+    code. A probe that compiles (rc 0 or artifact written) or refuses
+    differently means a 'feature missing' claim is false: FAIL."""
+    exe = os.path.join(root, EXE_REL)
+    for tag, probe, refusal in entries:
+        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
+        art = os.path.join(root, "_build", "adabasic-corpus-reverify",
+                           probe + ".uplc")
+        if os.path.exists(art):
+            os.remove(art)
+        outs = []
+        ok = True
+        for lvl, flag in (("dflt", []), ("o1", ["-O", "1"])):
+            p = subprocess.run([exe, "compile"] + flag + [ppath, "-o", art],
+                               capture_output=True, text=True, timeout=300)
+            blob = p.stdout + p.stderr
+            outs.append(blob)
+            if p.returncode == 0 or os.path.exists(art):
+                fail(tag, "capability-probe",
+                     "probe %s COMPILES at %s; every %s gap claim is false"
+                     % (probe, lvl, tag))
+                ok = False
+                break
+            if refusal not in blob:
+                fail(tag, "capability-probe",
+                     "probe %s at %s refuses without %s: %.160s"
+                     % (probe, lvl, refusal, blob.replace("\n", " / ")))
+                ok = False
+        if ok:
+            print("probe %s still refuses (%s)" % (probe, refusal))
+
+
+def reverify(root, rows, batteries, probe_entries=()):
     exe = os.path.join(root, EXE_REL)
     if not os.path.exists(exe):
         fail("-", "reverify", "missing built exe %s; build first" % EXE_REL)
@@ -682,6 +778,7 @@ def reverify(root, rows, batteries):
                             live.group(3), live_codes[:len(want_codes)],
                             r.get("diagnostic")[:160]))
     by_unit = {r.get("unit"): r for r in rows}
+    reverify_capability_probes(root, probe_entries)
     for u, bpath, wire in sorted(batteries):
         # B6 self-verifying gate: re-run the battery with the release CLI
         # and pluc, then independently reconcile EVERY row (never trust the
@@ -793,6 +890,8 @@ def main(argv):
     batteries = []
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
         check_row(root, r, fetch, batteries)
+    probe_entries = load_capability_probes(root)
+    check_capability_manifest(root, rows, probe_entries)
     if mode == "--regen":
         sp = os.path.join(root, STATUS_REL)
         new_status = splice(sp, STATUS_BEGIN, STATUS_END,
@@ -820,7 +919,7 @@ def main(argv):
         if NOTES_BEGIN not in ntxt or want_n not in ntxt:
             fail("-", "generated", "RELEASE-NOTES.md corpus table not current; run --regen")
     if do_reverify:
-        reverify(root, rows, batteries)
+        reverify(root, rows, batteries, probe_entries)
     if FAILURES:
         print("%d FAILURES:" % len(FAILURES))
         for f in FAILURES:

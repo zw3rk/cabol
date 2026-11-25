@@ -1,0 +1,16 @@
+' Capability probe ABA-20/let: LET bindings have no locked-surface
+' spelling ([ABAS-E2101] malformed declaration). Named intermediates must
+' inline. Must refuse; if it ever compiles, every named-intermediate gap
+' claim is false.
+CONTRACT ProbeLet
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    LET x AS Int = 5
+    IF x = 5 THEN
+        REJECT "no"
+    ELSE
+        REJECT "no"
+    END IF
+END VALIDATOR
+END CONTRACT
