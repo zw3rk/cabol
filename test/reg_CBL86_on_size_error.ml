@@ -1321,6 +1321,152 @@ let edited_float_minus_b_fit _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "-49999")
 
+(* Lane 86 r28 (review r26 B3): COBOL -3.5 rounds to -4: 7 / -2 with a variable divisor keeps the sign. *)
+let neg_div_7d_var _ =
+  check_value ~label:"neg-div-7d-var"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-D PIC S9 VALUE -2."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 7 / WS-D ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-39")
+
+(* Lane 86 r28 (review r26 B3): -6 / -2 = +3: double negation stays positive. *)
+let neg_div_neg_over_neg _ =
+  check_value ~label:"neg-div-neg-over-neg"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = (0 - 6) / (0 - 2) ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "31")
+
+(* Lane 86 r28 (review r26 B3): -7 / -2 = +3.5 rounds to +4. *)
+let neg_div_neg_num _ =
+  check_value ~label:"neg-div-neg-num"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-D PIC S9 VALUE -2."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = (0 - 7) / WS-D ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "41")
+
+(* Lane 86 r28 (review r26 B3): Literal negative divisor twin of nd1. *)
+let neg_div_literal _ =
+  check_value ~label:"neg-div-literal"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 7 / (0 - 2) ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-39")
+
+(* Lane 86 r28 (review r26 B3): 1 / -3 into S9V9: -0.33 rounds to -0.3. *)
+let neg_div_v9 _ =
+  check_value ~label:"neg-div-v9"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9V9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 1 / (0 - 3) ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 100 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-299")
+
+(* Lane 86 r28 (review r26 B3): 10 / -4 * 2 = -5: sign survives the multiply. *)
+let neg_div_then_mul _ =
+  check_value ~label:"neg-div-then-mul"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 10 / (0 - 4) * 2 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-49")
+
+(* Lane 86 r28 (review r26 B3): Control without ROUNDED: 7 / -2 truncates to -3. *)
+let neg_div_classic_twin _ =
+  check_value ~label:"neg-div-classic-twin"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-D PIC S9 VALUE -2."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 7 / WS-D ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-29")
+
+(* Lane 86 r28 (review r26 B3): -4 into unsigned PIC 9 runs ON and keeps 7. *)
+let neg_div_unsigned_recv _ =
+  check_value ~label:"neg-div-unsigned-recv"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-D PIC S9 VALUE -2."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 7 / WS-D ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r28 (review r26 B3): No clause: -4 stores directly. *)
+let neg_div_no_clause _ =
+  check_value ~label:"neg-div-no-clause"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC S9 VALUE 0.\n\
+         \       01 WS-D PIC S9 VALUE -2."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 7 / WS-D.\n\
+         \           COMPUTE WS-L = WS-N.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-4")
+
+(* Lane 86 r28 (review r26 B3): Multi-receiver: A and B both take -4, F stays 1. COBOL -429. *)
+let neg_div_multi_recv _ =
+  check_value ~label:"neg-div-multi-recv"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-A PIC S9 VALUE 0.\n\
+         \       01 WS-B PIC S9 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-D PIC S9 VALUE -2."
+         "       MAIN.\n\
+         \           COMPUTE WS-A ROUNDED WS-B = 7 / WS-D ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-A * 100 + WS-B * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-429")
+
 (* Lane 86 r24 (review r22 B1): a trailing-sign-edited receiver from
    an expression: 0 - 5 fits. *)
 let edited_trailing_sign_expr _ =
@@ -3378,6 +3524,16 @@ let suite =
          "edited-float-minus-comma-ovf" >:: edited_float_minus_comma_ovf;
          "edited-float-plus-comma-fit" >:: edited_float_plus_comma_fit;
          "edited-float-minus-b-fit" >:: edited_float_minus_b_fit;
+         "neg-div-7d-var" >:: neg_div_7d_var;
+         "neg-div-neg-over-neg" >:: neg_div_neg_over_neg;
+         "neg-div-neg-num" >:: neg_div_neg_num;
+         "neg-div-literal" >:: neg_div_literal;
+         "neg-div-v9" >:: neg_div_v9;
+         "neg-div-then-mul" >:: neg_div_then_mul;
+         "neg-div-classic-twin" >:: neg_div_classic_twin;
+         "neg-div-unsigned-recv" >:: neg_div_unsigned_recv;
+         "neg-div-no-clause" >:: neg_div_no_clause;
+         "neg-div-multi-recv" >:: neg_div_multi_recv;
          "edited-trailing-sign-expr" >:: edited_trailing_sign_expr;
          "edited-point-neg-unsigned" >:: edited_point_neg_unsigned;
          "edited-no9-zzz-overflow" >:: edited_no9_zzz_overflow;

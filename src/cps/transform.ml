@@ -2821,19 +2821,29 @@ let rec lane86_exact ctx ~statement ~zero expr k =
                  n2 < 0 use -n2. The guard then proves den > 0: a
                  genuine exact-zero divisor routes to [zero], which
                  the hoisted classic guard misses when the truncated
-                 divisor value is nonzero. *)
+                 divisor value is nonzero. Lane 86 r28 (review r26
+                 B3): negating the divisor alone flips the quotient
+                 sign (7 / -2 gave +4), so negate the numerator too:
+                 both arms select the negated value under [neg]. *)
               let neg = fresh_var "exneg" and n2n = fresh_var "exn2n" in
               let n2_neg = fresh_var "exn2neg" in
+              let n1n = fresh_var "exn1n" and n1_neg = fresh_var "exn1neg" in
               lane86_binop PLt n2 (mk_value (VInt 0)) neg
                 (lane86_binop PSub
                    (mk_value (VInt 0))
                    n2 n2_neg
-                   (TLet
-                      ( n2n,
-                        TIf (TVar neg, TVar n2_neg, n2),
-                        lane86_exact_div_guard (TVar n2n) zero
-                          (lane86_exact_combine Divide n1 d1 one1
-                             (TVar n2n) d2 one2 k) )))))
+                   (lane86_binop PSub
+                      (mk_value (VInt 0))
+                      n1 n1_neg
+                      (TLet
+                         ( n2n,
+                           TIf (TVar neg, TVar n2_neg, n2),
+                           TLet
+                             ( n1n,
+                               TIf (TVar neg, TVar n1_neg, n1),
+                               lane86_exact_div_guard (TVar n2n) zero
+                                 (lane86_exact_combine Divide (TVar n1n)
+                                    d1 one1 (TVar n2n) d2 one2 k) ) ))))))
   | AELengthOf _ ->
       let t = Transform_expr.transform_arith_expr ~statement ctx expr in
       k t (mk_value (VInt 1)) true
