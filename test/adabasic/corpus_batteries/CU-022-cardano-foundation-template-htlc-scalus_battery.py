@@ -1,7 +1,7 @@
 # PROVENANCE (lane 99 r28, mechanically checked):
 #   unit: CU-022-cardano-foundation-template-htlc-scalus
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : htlc/fullstack/scalus/HtlcValidator.scala
-#   fetched blob sha: f405e07f44fffdf449fe4cfe4a5f1c655fea08 (origin: github; bytes fetched at the pinned commit)
+#   fetched blob sha: f405e07f44fffdf449fcfe4cfa1fd655fea08dff (origin: github; bytes fetched at the pinned commit)
 #   source sha256: a5e945cfa5bb41aca44b7dcc8daeffeb0bdd9ca6efeb0bdd9c04afb414aac618 (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # HtlcValidator.scala; one cite per battery row, file order):
