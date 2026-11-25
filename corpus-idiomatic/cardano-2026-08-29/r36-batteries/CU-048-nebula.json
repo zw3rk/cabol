@@ -26,7 +26,7 @@
     ],
     "tag": 0
    },
-   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
    "expect": "accept",
    "name": "accept-cancel-listing-owner",
    "why": "Cancel with Listing(vk O), O signs: owner is ListingDetails.owner, VK arm -> keyhash in extra_signatories; nebula.ak:48-53; utils.ak:44-46"
@@ -40,7 +40,7 @@
     ],
     "tag": 1
    },
-   "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+   "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
    "expect": "accept",
    "name": "accept-cancel-bid-owner",
    "why": "Cancel with Bid(vk O), O signs: owner is BiddingDetails.owner, VK arm; nebula.ak:48-53; utils.ak:44-46"
@@ -54,7 +54,7 @@
     ],
     "tag": 0
    },
-   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
    "expect": "reject",
    "name": "reject-cancel-stranger",
    "why": "Cancel with Listing(vk O), X signs: owner O not among signatories; nebula.ak:53; utils.ak:46"
@@ -68,7 +68,7 @@
     ],
     "tag": 0
    },
-   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
    "expect": "accept",
    "name": "disclosed-cancel-script-owner-input",
    "why": "DISCLOSED DIVERGENCE (artifact rejects, source accepts; r38 rebuild): Cancel with Listing(script S) + same-script input; source accepts via script-credential arm (nebula.ak:53; utils.ak:47,51-66); the artifact inputs traversal is dropped fail-closed. Rebuilt with the extra input address un-double-wrapped (the wrapped arg the original refuses is gone)."
@@ -82,7 +82,7 @@
     ],
     "tag": 0
    },
-   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+   "encoder": "TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
    "expect": "reject",
    "name": "reject-sell-listing",
    "why": "Sell with Listing datum: expect Bid(...) = datum fails on tag 0; nebula.ak:22"
@@ -96,7 +96,7 @@
     ],
     "tag": 1
    },
-   "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:20,22 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
+   "encoder": "TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)",
    "expect": "reject",
    "name": "reject-sell-bid",
    "why": "ARTIFACT rejects at Sell dispatch (payment legs dropped); source rejects on this context (paid_fee expect fails, no royalty settlement); nebula.ak:23-27"
@@ -114,7 +114,7 @@
    "expect": "reject",
    "name": "reject-artifact-single-field-cancel",
    "why": "Constr 0 [B O] + Cancel: datum matches no TradeDatum constructor; source cannot decode it; nebula.ak:49-50; types.ak:16-20,71-74",
-   "non_wire": "non-wire datum probe: original and artifact reject"
+   "non_wire": "field-kind; types.ak:71-74"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]]]]))",
@@ -129,7 +129,7 @@
    "expect": "reject",
    "name": "reject-artifact-single-field-sell",
    "why": "Constr 0 [B O] + Sell: datum shape as above; Sell additionally expects Bid; nebula.ak:22",
-   "non_wire": "non-wire datum probe: original and artifact reject"
+   "non_wire": "field-kind; types.ak:71-74"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], I 0)], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]]]]))",
@@ -144,7 +144,7 @@
    "expect": "reject",
    "name": "reject-artifact-single-field-int-redeemer",
    "why": "Constr 0 [B O] + redeemer I 0: I 0 is not a TradeAction (when action is); nebula.ak:20",
-   "non_wire": "non-wire datum probe: original and artifact reject"
+   "non_wire": "field-kind; types.ak:71-74"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 3 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 []]]]]]))",
@@ -187,7 +187,7 @@
    "expect": "accept",
    "name": "extra-datum-tag2",
    "why": "oracle accepts: TradeDatum index 2 (types.ak:71-74); artifact shape gate rejects \u2014 disclosed DIFF",
-   "non_wire": "original accepts this datum shape; artifact rejects (disclosed fail-closed DIFF)"
+   "non_wire": "tag-variant; types.ak:71-74"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 [], I 9]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 2 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], I 50000000, Constr 1 [], I 9]]]]]))",
@@ -234,7 +234,7 @@
  ],
  "unit": "CU-048-nebula",
  "wire": {
-  "cite": "types.ak:71-80",
+  "cite": "types.ak:71-74",
   "shapes": [
    {
     "tag": 0,

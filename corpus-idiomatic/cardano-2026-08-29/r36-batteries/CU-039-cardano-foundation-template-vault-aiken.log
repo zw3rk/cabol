@@ -56,7 +56,7 @@ row reject-redeemer-I0  expect=reject artifact=reject
   arg-sha: 05db93ca4f3cf0b4a56d40b5e85950db8d19dab858c6e1264ac3c28d0b85d256
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: non-Constr redeemer matches no Action arm (`when redeemer is`, vault.ak:38); constructors vault.ak:20-23; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+  encode: non-Constr redeemer matches no Action arm (spend sig takes redeemer: Action, vault.ak:32-33); constructors vault.ak:20-23; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
 row reject-minting-purpose  expect=reject artifact=reject
   why: spending validator vault/spend (vault.ak:30-31); Minting ScriptInfo fails the Spending cast (else fail, vault.ak:101-103)
   arg-sha: 0e7efdab0e244f700dfe434f8ca617cb80802c6e88d706699270a35e682fe8d7

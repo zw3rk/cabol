@@ -28,7 +28,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:3of5-k3-unordered",
@@ -43,7 +44,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:2of5-k3",
@@ -58,7 +60,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:k0-empty-sigs",
@@ -73,7 +76,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-unit-extra-int",
@@ -88,7 +92,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-unit-extra-bytes-list",
@@ -103,7 +108,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-unit-extra-constr",
@@ -118,7 +124,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-constr1",
@@ -133,7 +140,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-int0",
@@ -148,7 +156,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-list",
@@ -163,7 +172,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-map",
@@ -178,7 +188,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:red-bytes",
@@ -193,7 +204,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:datum-tag1",
@@ -209,7 +221,7 @@
           "I"
         ]
       },
-      "non_wire": "non-wire datum shape: tag-variant (tag 1, original wire Constr 0 [List, I] MultiSig.hs:46-52; relocated instance params, KRD-19(3))"
+      "non_wire": "tag-variant; MultiSig.hs:67-69"
     },
     {
       "name": "own:datum-extra-field",
@@ -226,7 +238,7 @@
           "I"
         ]
       },
-      "non_wire": "non-wire datum shape: extra-field (original wire Constr 0 [List, I] MultiSig.hs:46-52; relocated instance params, KRD-19(3))"
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:datum-int",
@@ -239,7 +251,7 @@
         "tag": "I",
         "fields": []
       },
-      "non_wire": "non-wire datum shape: bare-datum (original wire Constr 0 [List, I] MultiSig.hs:46-52; relocated instance params, KRD-19(3))"
+      "non_wire": "tag-variant; MultiSig.hs:67-69"
     },
     {
       "name": "own:datum-unit-original-shape",
@@ -251,8 +263,7 @@
       "datum_shape": {
         "tag": 0,
         "fields": []
-      },
-      "non_wire": "non-wire datum shape: field-kind (unit datum, original wire Constr 0 [List, I] MultiSig.hs:46-52; relocated instance params, KRD-19(3))"
+      }
     },
     {
       "name": "own:datumless",
@@ -275,7 +286,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:reloc-strangers-config",
@@ -290,7 +302,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:reloc-threshold-zero",
@@ -305,7 +318,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:r38-red-unit-extra-map",
@@ -320,7 +334,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:r38-red-unit-extra-below-threshold",
@@ -335,7 +350,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:r38-red-constr121",
@@ -350,7 +366,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:r38-dup-configured-k2",
@@ -365,7 +382,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:r38-reloc-dup-configured-k2",
@@ -380,7 +398,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "own:mint-purpose",
@@ -403,7 +422,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:3of3-k2-plus-stranger",
@@ -418,7 +438,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:1of3-k2",
@@ -433,7 +454,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:strangers-only-k1",
@@ -448,7 +470,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:k0-no-signers",
@@ -463,7 +486,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:k-negative",
@@ -478,7 +502,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:k-exceeds-m",
@@ -493,7 +518,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:dup-configured-signer-k2",
@@ -508,7 +534,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:dup-tx-signatory-k2",
@@ -523,7 +550,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:empty-config-k0",
@@ -538,7 +566,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:redeemer-unit-extra-field",
@@ -553,7 +582,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:redeemer-I0-2of3",
@@ -568,7 +598,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:redeemer-constr1-2of3",
@@ -583,7 +614,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:extra-red-unit-bytes-list",
@@ -598,7 +630,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:extra-datum-extra-field",
@@ -615,7 +648,7 @@
           "I"
         ]
       },
-      "non_wire": "non-wire datum shape: extra-field (original wire Constr 0 [List, I] MultiSig.hs:46-52; relocated instance params, KRD-19(3))"
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:extra-reloc-strangers-config",
@@ -630,7 +663,8 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     },
     {
       "name": "repo:extra-reloc-threshold-zero",
@@ -645,18 +679,16 @@
           "List",
           "I"
         ]
-      }
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
     }
   ],
   "wire": {
-    "cite": "MultiSig.hs:46-52",
+    "cite": "MultiSig.hs:67-69",
     "shapes": [
       {
         "tag": 0,
-        "fields": [
-          "List",
-          "I"
-        ]
+        "fields": []
       }
     ]
   }

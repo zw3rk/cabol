@@ -62,24 +62,24 @@ row datum-Constr0-extra-field  expect=accept artifact=accept
   why: extra-field Constr 0 datum: source index-only () decode accepts (the () datum type PubKey.hs:43-45 via the typed-validator wrap PubKey.hs:48-52); probe constrTag gates accept the same
   arg-sha: 9d8ac07edf5959712b33149a04bafa51ab4ea3b6d04cc3c9859759b51e82c415
   default=accept o1=accept OK
-  encode: this row uses datum Constr 0 [I 5]; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
+  encode: this row uses datum Constr 0 [I 5]; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
 row datum-Constr1  expect=reject artifact=reject
   why: tag 1 datum fails the () decode; PubKey.hs:43-45
   arg-sha: 8d71dd519815d14d9dc46c74c93b57c65ede39fd42dd4d222c5a5905d6fe8e42
   default=reject o1=reject OK
-  encode: this row uses datum Constr 1 []; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
+  encode: this row uses datum Constr 1 []; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
 row datum-I5  expect=reject artifact=reject
   why: non-Constr datum fails the () decode; PubKey.hs:43-45
   arg-sha: d1439372e592d6e001ff38b9efabc433ee260bff8195302bcbfcb751af83873b
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: this row uses datum I 5; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
+  encode: this row uses datum I 5; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
 row datum-bytes  expect=reject artifact=reject
   why: non-Constr datum fails the () decode; PubKey.hs:43-45
   arg-sha: 755cac3efb0d20bac3f1c5a09dc606dacc159ee2511268ce4b085f6c23abbd4f
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: this row uses datum B (empty); () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
+  encode: this row uses datum B (empty); () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
 row no-datum  expect=reject artifact=reject
   why: missing datum (Nothing) fails the datum gate; PubKey.hs:43-45
   arg-sha: 78eba3cd65d2e70abf86ebaf90b627c8edaed637eb22ad79e15ebcea8953424a
@@ -89,7 +89,7 @@ row r37-datum-extra-field-stranger  expect=reject artifact=reject
   why: extra-field Constr 0 datum accepted on both sides (index-only () decode PubKey.hs:43-45, wrap PubKey.hs:48-52); stranger signs, so the signature check rejects; PubKey.hs:39
   arg-sha: 083934954a1e17c7047601230312973d862ccb9d76ce64a3c47cc3730ea8f8ab
   default=reject o1=reject OK
-  encode: this row uses datum Constr 0 [I 5]; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
+  encode: this row uses datum Constr 0 [I 5]; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
 row r37-redeemer-extra-field-unsigned  expect=reject artifact=reject
   why: extra-field Constr 0 redeemer accepted on both sides; unsigned, so the signature check rejects; PubKey.hs:39
   arg-sha: 78681d08f61354ed5ff69942ecdf2f276f301ce1c4529330684438d1a147832b
@@ -104,7 +104,7 @@ row r37-datum-Constr0-list-field-owner  expect=accept artifact=accept
   why: list-field Constr 0 datum accepted on both sides (index-only () decode PubKey.hs:43-45, wrap PubKey.hs:48-52); owner signs; PubKey.hs:39
   arg-sha: 48daf327b4d4d62f77c6b92902997166f5204ef6dd1796f828ab4c9b87e34ea5
   default=accept o1=accept OK
-  encode: this row uses datum Constr 0 [List []]; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
+  encode: this row uses datum Constr 0 [List []]; () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder DatumType () via mkTypedValidator checks constr-shaped () (PubKey.hs:48-52)
 row minting-purpose  expect=reject artifact=reject
   why: minting ScriptInfo fails the Spending cast; the typed validator is spending-only (PubKey.hs:46-50)
   arg-sha: e2306e2168002a781bf0f6eb7bb3403282fbd2cb1db50159ea1676ba8a5c904f

@@ -15,17 +15,17 @@ row executetx-owner-signed  expect=reject artifact=reject
   why: PARTIAL-direction: source ExecuteTx rejects (no intent input, exact payment, or burn; funds.ak:36-67); artifact rejects fail-closed
   arg-sha: 859eec65209224900a50aa59867d7969f23339e839efe784ea4be427dbed89fb
   default=reject o1=reject OK
-  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-16; violated legs funds.ak:36-67; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-17; violated legs funds.ak:36-67; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
 row executetx-cosigned  expect=reject artifact=reject
   why: source ExecuteTx rejects: co-signature supplies no intent, payment, or burn (funds.ak:36-67)
   arg-sha: db67206ea7664ca3f900b1b327e25f619e03fde5f7392aadb9ac00498f23dc17
   default=reject o1=reject OK
-  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-16; violated legs funds.ak:36-67; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-17; violated legs funds.ak:36-67; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
 row withdraw-stranger  expect=reject artifact=reject
   why: key_signed(owner) fails (funds.ak:75); ExecuteTx likewise needs owner (funds.ak:67)
   arg-sha: 2844646115626c41b166a294f73a3203340c2e09d5e3ba3a2f766d2503ebf26f
   default=reject o1=reject OK
-  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15,17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
 row junk-redeemer  expect=reject artifact=reject
   why: I(7) is not Action-shaped (funds.ak:15-17); validator expects ExecuteTx | Withdraw
   arg-sha: 09bbdcb85afb149d77317ccb9ff31b6d4d85964ab68a1f337e458723cb04794a
@@ -36,12 +36,12 @@ row minting-purpose  expect=reject artifact=reject
   why: non-spend purpose: else(_) { fail } (funds.ak:78-80)
   arg-sha: ae23b7440b4744d59a1ff94455f07a865024ffe3482d6f9119b5999321282687
   default=reject o1=reject OK
-  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15,17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
 row withdraw-none-datum  expect=accept artifact=reject
   why: PARTIAL-direction: source accepts (datum ignored, funds.ak:22,75); artifact requires FundsDatum and rejects Artifact requires a decodable FundsDatum; source ignores the datum (funds.ak:22) and accepts the owner sweep -- disclosed PARTIAL deviation, fail-closed.
   arg-sha: 307785be44dc07e90c4bd6a14e187fecc09fc89eb06b0ca11367a97719cbd164
   default=reject o1=reject OK
-  encode: datum None (source ignores datum funds.ak:22); redeemer Withdraw Constr 1 [] funds.ak:15,17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+  encode: datum None (source ignores datum funds.ak:22); redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
 row extra-executetx-valid-intent  expect=accept artifact=reject
   why: valid ExecuteTx intent: one marker input, exact payment, marker burned, owner signs (funds.ak:34-67); artifact ExecuteTx arm is fail-closed (no value/input views) — disclosed DIFF
   arg-sha: 10f673b986b33bce754e0f4414bce587a69fb86fb82edc61ecee1e6a1159618f

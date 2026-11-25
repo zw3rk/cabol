@@ -218,7 +218,7 @@
      "I"
     ]
    },
-   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:15-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:15-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
    "why": "Timeout arm: absent validity interval presents a NegInf lower bound; finite(0) maps it to 0 and 0 <= 0 (HtlcValidator.scala:57-59), committer signs (:60): the original accepts; the artifact rejects (checked from-view fails on unbounded ranges)"
   },
   {
@@ -235,13 +235,13 @@
      "I"
     ]
    },
-   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:15-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:15-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
    "why": "Timeout reads the committer only; the receiver is 27 bytes: the original decodes PubKeyHash with no length check and accepts (review-r37); the artifact requires exactly 28-byte keys and rejects"
   }
  ],
  "unit": "CU-022-cardano-foundation-template-htlc-scalus",
  "wire": {
-  "cite": "HtlcValidator.scala:15-20",
+  "cite": "HtlcValidator.scala:10-20",
   "shapes": [
    {
     "tag": 0,

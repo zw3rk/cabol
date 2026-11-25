@@ -285,7 +285,7 @@
     "tag": "I",
     "fields": []
    },
-   "non_wire": "original accepts this datum shape; artifact rejects (disclosed fail-closed DIFF)"
+   "non_wire": "tag-variant; index.pebble:37-38"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [I 1000]]]]))",
@@ -300,7 +300,7 @@
      "I"
     ]
    },
-   "non_wire": "original accepts this datum shape; artifact rejects (disclosed fail-closed DIFF)"
+   "non_wire": "tag-variant; index.pebble:37-38"
   },
   {
    "name": "disclosed-settle-datum-extra-field",
@@ -314,7 +314,7 @@
      "I"
     ]
    },
-   "non_wire": "original accepts this datum shape (lazy field read ignores the extra field); artifact rejects at the 1=count gate (disclosed fail-closed DIFF)",
+   "non_wire": "extra-field; index.pebble:37-38",
    "encoder": "endpoint index settle=2, index.pebble:85; datum Constr 0 [I deadline] plus one extra I field (source wire shape, index.pebble:37-38); def: state Escrow { deadline: int; } \u2014 datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)",
    "why": "settle arm accepts: both instance signatures (index.pebble:85-89); the source reads datum fields lazily and ignores the extra field (ExpressifyCtx.ts:370-401; review r37: constructor-index dispatch, ExpressifyCtx.ts:344-401); the artifact 1=count gate rejects \u2014 disclosed DIFF"
   },

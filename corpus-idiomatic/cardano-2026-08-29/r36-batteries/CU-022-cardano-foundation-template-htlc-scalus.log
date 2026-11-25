@@ -71,12 +71,12 @@ row timeout-zero-no-validity  expect=accept artifact=reject
   why: Timeout arm: absent validity interval presents a NegInf lower bound; finite(0) maps it to 0 and 0 <= 0 (HtlcValidator.scala:57-59), committer signs (:60): the original accepts; the artifact rejects (checked from-view fails on unbounded ranges)
   arg-sha: 52566e63ee8cf06497218196c218c01d2378164cea4a69e1a0e7a90315bc3329
   default=reject o1=reject OK
-  encode: datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:15-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:15-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
+  encode: datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
 row timeout-short-27-receiver  expect=accept artifact=reject
   why: Timeout reads the committer only; the receiver is 27 bytes: the original decodes PubKeyHash with no length check and accepts (review-r37); the artifact requires exactly 28-byte keys and rejects
   arg-sha: b53c11aa9be45ae272f96153500af7deb7215ca005f93c938f35e75f94fa2ab1
   default=reject o1=reject OK
-  encode: datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:15-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:15-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
+  encode: datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)
 rows_tested=14 accepts_matched=5 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED

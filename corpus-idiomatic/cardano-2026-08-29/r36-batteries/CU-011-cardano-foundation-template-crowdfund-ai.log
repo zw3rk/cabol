@@ -41,17 +41,17 @@ row SRC/withdraw-below-goal  expect=reject artifact=reject
   why: below-goal withdraw rejected by the WITHDRAW gate; crowdfund.ak:48
   arg-sha: 8d8d8dae9df587370e4d818ab6179137d4507c8c0d9c8dca13e04c569b841a7a
   default=reject o1=reject OK
-  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate, crowdfund.ak:48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate, crowdfund.ak:46-48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
 row RELOC/withdraw-below-goal  expect=reject artifact=reject
   why: relocated datum shape rejected; below-goal withdraw rejected by the WITHDRAW gate; crowdfund.ak:48
   arg-sha: dff47c64af8bea6a30d9decdeefa31431244296e46edb9f47da46d9276a033a6
   default=reject o1=reject OK
-  encode: relocated 4-field datum (wallets map plus key/goal/deadline fields), crowdfund.ak:48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
+  encode: relocated 4-field datum (wallets map plus key/goal/deadline fields), crowdfund.ak:46-48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
 row SRC/withdraw-not-ben  expect=reject artifact=reject
   why: non-beneficiary withdraw rejected by the WITHDRAW gate; crowdfund.ak:49
   arg-sha: 8c94c551e687ae2e91471c1b9bbdfb1b591f6fd9331cf13285b62f91e6be9b34
   default=reject o1=reject OK
-  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate needs beneficiary signature, crowdfund.ak:49; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate needs beneficiary signature, crowdfund.ak:46-49; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
 row MINT/else-fail  expect=reject artifact=reject
   why: minting purpose rejected by else(_) fail; crowdfund.ak:125-127
   arg-sha: cf182c5d299aff6c608fd5e1376425348de8da47ad1b4a0641af8596a13c3e37

@@ -27,7 +27,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "stranger-signs",
@@ -41,7 +42,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "datum-key-signs",
@@ -55,7 +57,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "many-signers-incl-datum-key",
@@ -69,7 +72,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "datumless-owner-signs",
@@ -89,7 +93,8 @@
       "datum_shape": {
         "tag": "I",
         "fields": []
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "woop-prefixed-28-byte-key",
@@ -103,7 +108,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "redeemer-any-owner-signs",
@@ -117,7 +123,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "minting-purpose-owner-signs",
@@ -139,7 +146,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "woop-plus-owner(LEDGER-IMPOSSIBLE)",
@@ -153,7 +161,8 @@
         "fields": [
           "B"
         ]
-      }
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
     },
     {
       "name": "woop-datumless(LEDGER-IMPOSSIBLE)",
@@ -163,5 +172,9 @@
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #776f6f70], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
       "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)"
     }
-  ]
+  ],
+  "wire": {
+    "cite": "Validator.purs:42-43",
+    "shapes": []
+  }
 }
