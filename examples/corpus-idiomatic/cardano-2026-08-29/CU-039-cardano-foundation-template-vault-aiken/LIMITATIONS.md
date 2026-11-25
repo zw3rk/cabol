@@ -62,11 +62,11 @@ Lane uncertainties for the reviewer: vodka 0.1.23 is not vendored in the corpus 
 - The WITHDRAW arm rejects fail-closed (disclosed): its conservation leg (vault.ak:45-59) and per-continuing-output InlineDatum inspection (vault.ak:60-64) need ledger traversal views outside the locked contract (KRD-15(5),(6)). The CANCEL arm rejects fail-closed (disclosed) for its conservation leg (vault.ak:85-96).
 - The FINALIZE arm states exactly what is statable: owner-signed (key_signed, vault.ak:77) and the strict cool-down fence (valid_after, vault.ak:78), in the source's conjunct order. Open-bound tick: an open lower bound equal to the sum reads effective sum+1 (CU-021/KRD-16 precedent; the CU-211 deviation class).
 - Parameter relocation (KRD-19(3)): owner and waitTime travel as the first two constrType fields of the decoded WithdrawDatum beside lockTime -- parameter selection moves to output-datum configuration; the per-instance script address and baked-in cool-down do not survive (CU-021/CU-144 precedent). The source Option<WithdrawDatum> idle state is unrepresentable (required WithdrawDatum); CANCEL's revert-to-datum-less transition is dropped with its arm.
-- Net acceptance relation: strictly stronger than the source -- FINALIZE accepts here are source FINALIZE accepts under matching datum contents (vault.ak:74-78, no output checks); WITHDRAW schedulings and CANCEL aborts reject here (disclosed); every source rejection rejects here. Claim: PARTIAL.
+- Net acceptance relation: strictly stronger than the source -- FINALIZE accepts here are source FINALIZE accepts under matching datum contents (vault.ak:74-78, no output checks), except tag-1 and extra-field WithdrawDatum variants, which the source's field reads accept and this form's exact-shape gate rejects (disclosed, fail-closed); WITHDRAW schedulings and CANCEL aborts reject here (disclosed); every source rejection rejects here. Claim: PARTIAL.
 - WithdrawDatumV1 (installed module set) declares WithdrawDatum tag 0 (owner PubKeyHash, waitTime POSIXTime, lockTime POSIXTime); lock_time normalises to lockTime.
 - Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 11-row battery via pluc: 9 match + 2 disclosed DIFFs (crafted conserving WITHDRAW/CANCEL source-accepts rejected fail-closed) at both levels, 0 wrong-accepts.
 
-Lane uncertainties for the reviewer: waitTime assumed 1000 (deployment parameter, no source default). Extra-field redeemer/datum shapes untested (exact-shape dispatch rejects; source structural match agrees on balance of evidence). Controller owns accepted-pending-route per A5/A6.
+Lane uncertainties for the reviewer: waitTime assumed 1000 (deployment parameter, no source default). Extra-field redeemer/datum shapes tested in the r37 battery (2 new DIFF rows: source accepts, artifact rejects fail-closed). Controller owns accepted-pending-route per A5/A6.
 
 ## pascard
 
@@ -83,9 +83,14 @@ Lane uncertainties for the reviewer: waitTime assumed 1000 (deployment parameter
 Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard while PAS-21(2) retires CC-row lane ids for wave-<unit-slug>-pascard; I followed the ask, matching same-wave sibling CU-037 (w1-cc-0037-pascard) — controller to reconcile. 2) reviewer token written verbatim 'queued (a senior review is pending; you never self-accept)', matching CU-037's identical header value. 3) Parse gate NOT run — lane law forbids parsers/builds; shell 2 is route-register, expected to parse per the style-guide parse-gate note; controller verifies. 4) owner-as-const vs owner-in-datum is a disclosed posture choice (PAS-21(3) carve-out); a reviewer could prefer CU-032/CU-148-style datum relocation. 5) waitTime >= 0 assumed (cool-down); a negative waitTime would flip limitation 4's direction.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), StartsAfter(lock_time); 3-arm constr dispatch. Verdict battery pairs-3.json CU-039 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
 
+## karda-r37 battery (CU-039-cardano-foundation-template-vault-aiken)
+
+- Supersedes the karda-r36 battery record (11 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 13 rows (11 carried + 2 new tag-1/extra-field rows), 4 original accepts, 9 original rejects, 9 MATCH + 4 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
+- Texts corrected: the battery now lists the tag-1 and extra-field WithdrawDatum variants the source accepts (vault.ak:74-78 field reads); the artifact's exact-shape gate rejects them fail-closed.
+
 ## karda-r36 battery (CU-039-cardano-foundation-template-vault-aiken)
 
 - Proven: FINALIZE subset -- owner-signed strictly-past-cool-down spends accept (closed and open bounds); boundary-exact, stranger, None-datum, datum-less, junk-redeemer (Constr 3, I 0), and non-spending-purpose spends reject (exactly the source verdicts, vault.ak:74-78).
-- Disclosed drops (source-accepts rejected fail-closed): crafted conserving WITHDRAW scheduling and CANCEL abort (owner-signed, past locks) reject at their arms (vault.ak:45-67,85-97 legs inexpressible, KRD-15(5),(6)).
-- Rows: 11 tested (default and -O1, pinned pluc); 9 match + 2 disclosed DIFFs at both levels, 0 wrong-accepts (see spec.json and verdict.md).
+- Disclosed drops (source-accepts rejected fail-closed): crafted conserving WITHDRAW scheduling and CANCEL abort (owner-signed, past locks) reject at their arms (vault.ak:45-67,85-97 legs inexpressible, KRD-15(5),(6)); tag-1 and extra-field WithdrawDatum variants reject at the exact-shape gate (source field reads accept).
+- Rows: 13 tested (default and -O1, pinned pluc); 9 MATCH + 4 disclosed DIFFs at both levels, 0 wrong-accepts (see spec.json and T/l90-karda/r37/CU-039-cardano-foundation-template-vault-aiken/).
 - Supersedes the r34 FINALIZE-subset battery; the r34 RECORDED-GAP is overturned to PARTIAL.

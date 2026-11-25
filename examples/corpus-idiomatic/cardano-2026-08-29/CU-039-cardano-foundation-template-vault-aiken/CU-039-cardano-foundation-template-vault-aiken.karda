@@ -70,10 +70,12 @@
 
 / Net acceptance relation: strictly stronger than the source. FINALIZE
 / accepts here are source FINALIZE accepts under matching datum contents
-/ (vault.ak:74-78, no output checks); WITHDRAW schedulings and CANCEL
-/ aborts reject here (disclosed); every source rejection (early or
-/ stranger FINALIZE, wrong purpose, junk redeemer) rejects here.
-/ Claim: PARTIAL.
+/ (vault.ak:74-78, no output checks) -- except tag-1 and extra-field
+/ WithdrawDatum variants, which the source's field reads accept and this
+/ form's exact-shape gate rejects (disclosed, fail-closed); WITHDRAW
+/ schedulings and CANCEL aborts reject here (disclosed); every source
+/ rejection (early or stranger FINALIZE, wrong purpose, junk redeemer)
+/ rejects here. Claim: PARTIAL.
 
 imports:`PlutusV3`WithdrawDatumV1;
 p:{[ctx]
