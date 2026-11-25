@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - Source has no validator/purpose; SPENDING CONTEXT is the artifact vehicle (ABA-20) — no purpose swapped because none exists.
 - NormalizedTimeRange datatype (.ak:16-22) untranslated: in-file type declarations are an ABA-20 gap; variants named in comments only.
-- Function abstraction (normalize_time_range, resolve_lower, resolve_upper) untranslated: FUNCTION is an ABA-20 gap; only resolve_lower's semantics are re-expressed, via the Ctx.ValidityStart checked view.
+- Function abstraction (normalize_time_range, resolve_lower, resolve_upper) kept as comments, not helpers: named FUNCTIONs exist, but the helpers range over the untranslated NormalizedTimeRange datatype; only resolve_lower's semantics are re-expressed, via the Ctx.ValidityStart checked view.
 - Upper-bound half untranslatable: full-validity-interval access is named-but-unspelled (ABA-20) — resolve_upper, the Always/FromNegInf/ToPosInf arms, and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) are not expressed.
 - Fail-closed reject-all posture (ABA-22, CU-017 precedent): single REJECT; no branch points exist on this surface for per-leg messages.
 - Forced fail-closed deviation: NegativeInfinity-lower ranges, valid in source (.ak:41-43), reject at the DIM because the checked view rejects infinite lower bounds (LD-A3).

@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Output/value verification inexpressible: tx.outputs_sent_to(pkh).head.value == Value::lovelace(n) legs (donation.hl:60-65,69-73) have no locked-surface construct (ABA-08/ABA-20); both arms fail closed -- net acceptance: the artifact rejects every input, strictly stronger than the source.
-- Split arithmetic untranslated: getDonationAmt, SPLIT=90, minAda=1000000 floor (donation.hl:31-47) -- no FUNCTION/constant/arithmetic statements exist on the locked surface (ABA-20); the policy each arm owes is recorded in comments.
+- Split arithmetic untranslated as helpers: getDonationAmt, SPLIT=90, minAda=1000000 floor (donation.hl:31-47) have no named-constant spelling (literals inline) -- Int arithmetic and named FUNCTIONs exist, but the unit ships no artifact for the outputs legs; the policy each arm owes is recorded in comments.
 - Merchant/donor/refund baked key hashes (donation.hl:15-24) not carried into the datum: they appear only in inexpressible payout legs, and no CONST spelling exists (ABA-16/FAM-2).
 - AdminPkh relocation to the datum (donation.hl:27-28) is an instance/trust-model change: the admin identity is chosen by whoever creates the output datum rather than baked at compile time (ABA-24(3), CU-029 pattern).
 - Datum fields OrderId and AdaUsdPrce (donation.hl:5-6) are carried in the stand-in schema but the source's own policy never reads them; the upstream typo spelling adaUsdPrce is preserved as AdaUsdPrce.

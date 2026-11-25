@@ -44,11 +44,11 @@ Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promo
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 40 of the .abas. Needs source guard per line-1 comment.
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.withdrawals + redeemer-pair lookup per the header.
-- Source is a library of three functions, not a validator: FUNCTION definitions are unattested on the locked surface (ABA-20); rendered as one SPENDING validator (CU-084/CU-085/CU-087 same-repo posture) - intentional deviation.
+- Source is a library of three functions, not a validator: named FUNCTIONs exist, but validate_withdraw* take withdrawals/redeemer structures with no locked-surface spelling (ABA-08, no indexed access); rendered as one SPENDING validator (CU-084/CU-085/CU-087 same-repo posture) - intentional deviation.
 - validate_withdraw's redeemers lookup (list.at + expect Some at withdraw_redeemer_index; utils.ak:23, stake-validator.ak:54-55) inexpressible: no redeemers-list context projection (ABA-08) and no indexed list access.
 - ScriptPurpose equality Withdraw(Script(withdraw_script_hash)) (utils.ak:24, stake-validator.ak:57) inexpressible: no script-purpose value, no Script credential construction, no equality form on the locked surface.
 - validate_withdraw_with_amount's withdrawals lookup and credential equality (:59, :61) inexpressible: no withdrawals context projection, no Credential values.
-- Higher-order withdraw_redeemer_validator callback (:31, :50; applied :38, :63) unrepresented: no functions/closures (ABA-20); the delegated policy is carried in comments only.
+- Higher-order withdraw_redeemer_validator callback (:31, :50; applied :38, :63) unrepresented: no closures/higher-order application (named FUNCTIONs exist but cannot receive logic as arguments); the delegated policy is carried in comments only.
 - validate_withdraw_minimal (:69-77) gets no separate entry; all three helpers collapse into one validator's owed-policy comments (CU-084 precedent for validate_mint_minimal).
 - The withdrawal (staking) endpoint of the trick has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20 non-spending purposes); that leg is also not defined in this source file.
 - withdraw_script_hash has no spelling: no script-hash constant literal exists (FAM-2 open decision, ABA-16); carried as a documented parameter, never fabricated.

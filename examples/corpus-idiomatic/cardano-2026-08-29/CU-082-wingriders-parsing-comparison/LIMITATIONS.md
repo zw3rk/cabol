@@ -56,13 +56,13 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - lic
 - No iteration (ABA-13): list.map over request_indices and the zip walk (pool.ak:62-69, :111; utils.ak:80-91) untranslatable
 - Validity-range upper bound unspelled (ABA-20): the deadline gate reads validity END (:57-58, :169); no deadline REQUIRE written -- comparing against Ctx.ValidityStart would swap the bound
 - Redeemer payload request_indices unreadable (ABA-12/ABA-20): bare SELECT CASE constructor selection only
-- No quantity/lovelace arithmetic: oil/fee legs (request_oil_ada + agent_fee_ada = 4000000 vs 2000000; utils.ak:36-63) untranslatable
+- Oil/fee legs (request_oil_ada + agent_fee_ada = 4000000 vs 2000000; utils.ak:36-63) untranslatable: the operands live in iterated request datums (no iteration ABA-13, no datum access ABA-08) -- Int arithmetic itself is expressible
 - No address/payment-credential inspection: script_hash_from_address / is_script_address (utils.ak:65-75) untranslatable
 - No sha3_256: share_class_asset_name share identity (utils.ak:155-171) untranslatable
 - No hash/datum-variant equality: expected DatumHash vs NoDatum compensation-datum check (:139-146, :181) untranslatable
-- No boolean AND chains (ABA-20): nine-conjunct block (:165-184) and staking-rewards conjunction (:215-219) untranslatable
+- Nine-conjunct block (:165-184) and staking-rewards conjunction (:215-219) untranslatable: AND/OR keywords exist, but the conjuncts read iterated inputs/datums (ABA-08, ABA-13)
 - Four PoolConfig parameters not carried (ABA-16/FAM-2/ABA-24(3), CU-044/CU-128 posture): no sanctioned constant-literal spelling; datum relocation would distort trust model
-- No FUNCTION construct (ABA-20): helper structure (validate_pool_evolve, parse_requests..., is_authorized..., unsafe_request_datum) flattened into owed-policy comments
+- Helper structure (validate_pool_evolve, parse_requests..., is_authorized..., unsafe_request_datum) flattened into owed-policy comments: the helpers range over request lists and datum structures (no iteration ABA-13; no Data-typed FUNCTION params) -- named scalar FUNCTIONs exist but cannot carry these shapes
 - Source trace @"Pool run" (:26) dropped: diagnostic only, no policy content
 - CASE ELSE "invalid redeemer" is the artifact-side spelling of the source's typed decode failure (:29); the else(_) { fail } arm (:34-36) is subsumed by the fail-closed ladder
 - Parse route not executed by this lane (ask forbade compiler runs); conformance verified statically against fixture/authority forms only

@@ -49,7 +49,7 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 - Withdrawal ("computation staking") half of the coupling has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20), so computation_withdrawal_wrapper/validation_withdrawal_wrapper endpoints are unwritable
 - No redeemers-list access or indexed pair lookup: get_withdraw_scripts_redeemer_at (utils.ak:18-26), including its expect-Some index-range failure, is inexpressible (locked context exposes no redeemers, ABA-08)
 - No script-purpose value or equality test and no Withdraw(Script(hash)) spelling: the purpose-match leg of the pattern is inexpressible
-- No functions/higher-order callbacks: the delegated computation, input/output coercers and validations are caller-supplied and unrepresentable (ABA-20 FUNCTION row)
+- No higher-order callbacks: the delegated computation, input/output coercers and validations are caller-supplied and unrepresentable (named FUNCTIONs exist but cannot receive caller-supplied logic; ABA-20 FUNCTION row)
 - No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable; in-file type declarations are a locked-surface gap (ABA-20)
 - Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unattested, so input_arg/result payloads are unreadable; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
 - No USES schema declared: source is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-086 posture)

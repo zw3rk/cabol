@@ -55,7 +55,7 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
 - Artifact accepts nothing: net relation vs the source spend arm is strictly stronger (accepts strictly fewer transactions); mint and manage endpoints not exercised; must not be deployed in the source's place (ABA-22)
 - All PoolScoop conjuncts inexpressible: context projections beyond Ctx.Signers/Ctx.ValidityStart (outputs, reference inputs, mint, withdrawals, datums, extra signatories, input-by-outref) unspellable (ABA-08)
 - count_orders and the process_orders batch recursion inexpressible: no loop construct on the locked surface (ABA-13)
-- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: no FUNCTION/LET and no value/address predicates sanctioned (ABA-20)
+- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: no LET (named intermediates inline) and no value/address predicates sanctioned (ABA-20); named FUNCTIONs exist but the legs need LET+predicates+flattening
 - Authorized-scooper check (pool.ak:243-255) has no expressible operand: identity indexes extra_signatories and the settings list by redeemer fields, not a decoded-datum field (ABA-15; CU-128 posture)
 - Market-open check (pool.ak:261 interval.is_entirely_after) not rendered: sole expressible conjunct of a conjunction, rendering it alone would accept unverified scoops; no ABA-21 helper pin for the aiken helper, so no boundary reading spelled (ABA-22 rung b)
 - Output-datum pins (identifier/assets/fees/market_open unchanged, stake credential, pool.ak:295-303) unspellable: output-datum access is a context-projection gap (ABA-08)

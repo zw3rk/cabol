@@ -38,7 +38,7 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM ProofInputs AS Integer = Ctx.Inputs); the gap is membership (blake2b_256, bytestring ops, merkleUp walk) per the line-1 header guard.
 - Hashing: no locked-surface hash builtin — blake2b_256 (:31,:52-54) unspellable; crypto predicates are pre-lock (ABA-20; CU-086 record).
 - Byte-string primitives: lengthOfByteString/indexByteString/sliceByteString/appendByteString (:32,:50-51,:53-54) have no surface spelling — no byte-string type, length read, indexing, slicing, or append exists.
-- Iteration/recursion: merkleUp is a tail-recursive function (:42-55); no FUNCTION form (ABA-20), no loop (ABA-13), and the trip count is data-derived (proof length), so constant-bound unrolling cannot spell it either.
+- Iteration/recursion: merkleUp is a tail-recursive function (:42-55); no recursion (E2230) and no loop (ABA-13) -- named non-recursive FUNCTIONs exist but cannot spell the data-derived trip count (proof length), so constant-bound unrolling cannot spell it either.
 - Mod-33 length gate (:33): needs a bytestring length read and an integer modulus — neither attested on the surface (comparison >= and membership IN only, per the fixture).
 - Root equality (:35): equality operator unattested in code across accepted adabasic artifacts (CU-085 record); moot here — neither side is computable.
 - Parameters root/element/proof: caller-supplied, no parameter construct; recorded, not relocated to a datum — relocation would be a trust-model change (ABA-24(3); CU-063/CU-085 posture); no constant-literal spelling exists (FAM-2/ABA-16).
