@@ -465,7 +465,7 @@ def m_probe_entry_dropped():
 # [--only ONLY]. expect: rule-name substring required in FAIL lines
 # (None for blind). regen: run CHK --regen after mutating.
 CASES = [
-    ("pin: ledger commit", m_ledger_commit, "check", "header-sourcemd", None, False, False),
+    ("pin: ledger commit", m_ledger_commit, "check", "ledger-sourcemd", None, False, False),
     ("pin: .abas header commit", m_header_commit, "check", "header-sourcemd", None, False, False),
     ("pin: SOURCE.md sha256", m_sourcemd_sha, "check", "header-sourcemd", None, False, False),
     ("provenance: fetch blob_sha", m_fetch_blob, "check", "provenance", None, False, False),
@@ -515,7 +515,7 @@ CASES = [
     ("gap loc: wrong location in prose form", m_gap_loc_prose, "check", "gap-loc-prose", None, False, False),
     ("gap diag: ledger code not quoted", m_gap_code_unquoted, "check", "gap-quote", None, False, False),
     ("gap diag: ledger code changed and quoted (live differs)", m_gap_diag_wrong_but_quoted,
-     "reverify", "gap", "CU-204-vesting", False, False),
+     "reverify", "reverify-diag", "CU-204-vesting", False, False),
     ("log: FAITHFUL/PARTIAL ledger log pointer to missing file", m_log_pointer,
      "reverify", "log", "CU-021-cardano-foundation-template-htlc-aiken", False, False),
     ("log: gap ledger log pointer to missing file", m_log_pointer_gap,
