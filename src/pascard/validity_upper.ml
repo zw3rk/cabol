@@ -286,13 +286,18 @@ let rec ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
      referenced, not duplicated, at each site: splicing the raw
      continuation twice doubled the term — and compile time — per
      chained fence. A 0-arity continuation application is a pure jump,
-     so verdicts are unchanged.
-     NOTE: the backend copies multi-use continuations per use at
-     codegen unless the sweep shares them, so this binding is
-     necessary but not sufficient — see the r34 report. *)
+     so verdicts are unchanged. The "shared_k_" stem enrolls the
+     binding in the sweep/codegen sharing gate, so the two use sites
+     share one lambda instead of a freshened copy each. *)
   let share t k =
-    let fk = Vp.fresh b "vu_sh" in
-    C.TLetCont (fk, [], t, k (C.TContApp (fk, [])))
+    (* Same "shared_k_" gate as ep_lower share_fail: without it the
+       two use sites below each get a freshened copy of the rest of
+       the chain and `or`-chained fences go exponential. The dummy
+       unit parameter keeps the binding lazy-sound (a 0-arity body
+       would run eagerly at the strict apply site). *)
+    let fk = Vp.fresh b "shared_k_vu" in
+    let u = Vp.fresh b "shared_k_u" in
+    C.TLetCont (fk, [ u ], t, k (C.TContApp (fk, [ Vp.unit_t b ])))
   in
   share leg_false (fun leg_false ->
       share success (fun success ->

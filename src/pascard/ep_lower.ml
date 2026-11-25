@@ -1479,9 +1479,26 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     and share_fail ~fail ~top (k : C.term -> C.term) : C.term =
       if top then k fail
       else
-        let fk = D.fresh b "legfail" in
+        (* Lane 88 r34 (B7): the "shared_k_" stem enrolls the bound
+           continuation in the sweep/codegen sharing gate
+           (codegen_textual.ml: the profit test shares a multi-use
+           "shared_k_" continuation as one lambda instead of a
+           freshened copy per use). Without it every `or`-chained
+           validity leg duplicates the rest of the chain per use
+           site and compile time goes exponential.
+           The dummy unit parameter keeps the binding lazy-sound: a
+           0-arity TLetCont body would be evaluated eagerly at the
+           strict apply site, running a possibly-failing [fail] on
+           paths that never invoke it; the lambda takes effect only
+           when applied (r34 verdict probe: 120 accept->reject flips
+           without it). *)
+        let fk = D.fresh b "shared_k_legfail" in
+        let u = D.fresh b "shared_k_u" in
         C.TLetCont
-          (fk, [], fail, k (B.Cps_builder.cont_app (D.span_of b) fk []))
+          ( fk,
+            [ u ],
+            fail,
+            k (B.Cps_builder.cont_app (D.span_of b) fk [ D.unit_t b ]) )
 
     and with_bool ~cond ~ok ~fail ~top : C.term =
       match cond with
