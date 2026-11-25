@@ -107,3 +107,7 @@ Whole-policy gap under PAS-19. The file declares the three-field record and no s
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE; header-documents this), so the verdict rule is vacuous — HEAD-only evaluation agrees with the documented accept-all-under-spending at default and -O1 (pinned pluc) on 9 contexts.
 
 - Lane 88 r19 (2026-11-22): the recorded-gap above is retired — gate r111 route sweep shows IMPROVE (the recorded parse-rejected prelock row now parses clean). Re-measured at HEAD: `pascard parse` exit 0 (name: HydraOnChainScripts), `pascard check` exit 0, compiles at default (BE-UPLC-STRUCT-W warnings only). The old E010-at-44:12 refusal described the retired route-register artifact; the enrolled rewrite carries no datum record (purpose-gated accept-all). r19 pinned-pluc probe (default and -O1): a spending context accepts, a minting-purpose context rejects at the SpendingScript cast. Coverage row re-recorded parsed-clean/accepted with artifact_sha256 re-pinned to the lane-88 r2 rewrite bytes.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
+- Re-verified on the locked compiler (agent verify_CU-125.py, fails=0): Spend-redeemer map lookup + output serialise-hash unspellable; claim/recover source-ACCEPTs disclosed.

@@ -129,3 +129,7 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
+- Re-verified on the locked compiler (agent verify_CU-110.py, fails=0): int-redeemer read + int_mul unspellable; swap/deposit/withdraw source-ACCEPTs disclosed.

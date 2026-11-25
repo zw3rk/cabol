@@ -161,3 +161,7 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (E3102 at :169 stands), rows=0.
+- Re-verified on the locked compiler (agent verify_CU-132.py): check passes, compile refuses dflt/-O1; sha2_256 token-name derivation + reference-input fee config + cross-multiplication gate all three legs, so no artifact (legs would over-accept).
