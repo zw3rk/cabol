@@ -44,10 +44,10 @@ reject-all-plus-fail-open is gone by refusal:
 
 - Datum wire shape: the GameState variant (discriminant plus mph/tn/secret payloads) lies outside the declarable record forms; the one-field flattening is removed, not kept as a coarsening.
 - The expressed Guess-leg digest check (checkGuess, :176-177,207) is kept in the refusing source as the documented policy core: the current secret would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
-- MintToken leg unexpressible as a whole: mint-quantity guard (mustMintCurrency mph tn 1, :199; MintsExactlyOne needs a Minting cast unusable here, ADDENDUM 6(3)), Initialised-state gate (no variant datum or comparison, PAS-15(3)/(11)), Locked-continuation same-secret/same-value (:201-205, no continuing-output datum check).
+- MintToken leg unexpressible as a whole: mint-quantity guard (mustMintCurrency mph tn 1, :199; MintsExactlyOne needs a Minting cast unusable here, ADDENDUM 6(3)), Initialised-state gate (no variant datum or comparison, PAS-15(3)/(11)), Locked-continuation same-secret/same-value (:201-205, no continuing-output datum check). [CAP:MINT] [CAP:DATUM-NESTED] [CAP:OUTPUT-SCAN]
 - Guess-leg payment mustPayToAddress recipient (token mph tn 1) (:208) inexpressible — redeemer-payload recipient (PAS-13) plus policy-symbol singleton with no Value/token form (PAS-15(12)); zero-mint (:209), value continuation and Ada.isZero relock (:210-217) inexpressible (PAS-15(11)/(12)); nextSecret payload has no channel [CAP:VALUE-SUM] [CAP:MINT].
-- isFinal Finished (:225-227) and the Eq GameState instance (:167-172) untranslated (no terminal-state or state-equality form); thread-token/input-shape checks untranslated (no input accessor; CU-087/CU-088 precedent).
-- Forwarding minting policy (:240-241) not rendered — one program per file (PAS-01), no independent policy content; dual purpose disclosed in header, never swapped.
+- isFinal Finished (:225-227) and the Eq GameState instance (:167-172) untranslated (no terminal-state or state-equality form); thread-token/input-shape checks untranslated (no input accessor; CU-087/CU-088 precedent). [CAP:DATUM-NESTED] [CAP:INPUT-ENUM]
+- Forwarding minting policy (:240-241) not rendered — one program per file (PAS-01), no independent policy content; dual purpose disclosed in header, never swapped. [CAP:MINT]
 - Token name literal "guess" (:251) and policy-symbol identity have no surface form — dropped, nothing invented.
 - GameParam payeePkh/startTime (:72-77) dropped — source documents it as script-address parameterization only (:189-190); no literal invented (CU-141 precedent).
 - Off-chain lock/guess endpoints, SecretArgument/escape_sha2_256 handling, runInitialise/runStep, selectList loop (:145-146, :247-263), GuessToken wrapper, covIdx (:265-266) are wallet/PAB plumbing — untranslated (PAS-15(14), A7).
@@ -55,8 +55,6 @@ reject-all-plus-fail-open is gone by refusal:
 - `pascard parse` still exits 0 (`name: PlutusAppsUseCaseGameStateMachine`, `params: [ctx]`, `body: [case]`); the refusal is at check/compile time, located at the program.
 
 Lane uncertainties for the reviewer: the Guess leg's token-payment recipient is a redeemer payload; datum-relocating it would change the trust model (recipient pre-committed at lock time), so it stays a gap (PAS-13 bars payload binding; PAS-21(3) relocation targets validator parameters, not redeemer payloads). Route measured this session (parse/check/compile exits above).
-
-
 ## adabasic
 
 - Whole policy fails closed (ABA-22 rung b reject-all, CU-017/CU-141 posture): net acceptance relation is strictly stronger — the artifact accepts nothing; the source accepts the MintToken step from Initialised and the Guess step from Locked when the clear guess hashes to the stored digest.

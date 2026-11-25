@@ -33,8 +33,8 @@ Lane uncertainties for the reviewer: Subject selection: the row pins one file co
 - All five redeemer branches are recorded fail-open accepts; net acceptance relation vs source options_script: strictly weaker on every path (stated in header, PAS-19).
 - Writer-approval leg (spent input's staking credential must approve; utils.ak:60-77) inexpressible: no input scan/lookup, no Address/StakeCredential form, no withdrawals vocabulary, SignedBy binds datum/const only [CAP:INPUT-ENUM] (PAS-15(6)/(8)/(10), PAS-08).
 - Beacon cross-check legs (redeemer-map dict.get by other scripts' Mint purposes :107/:142; script_executed_with_redeemer/observer_script_executed) inexpressible: PAS-11 forbids invented accessors, PAS-13 bounds redeemer predicates to own redeemer.
-- Tokens-present conditional guards (:69-79, :177-184) inexpressible: value-membership scans (PAS-15(12), PAS-11).
-- Datum-variant re-derivation (ProposalDatum vs ActiveDatum, :56-59 etc.) inexpressible: data variants with payloads are PAS-15(3).
+- Tokens-present conditional guards (:69-79, :177-184) inexpressible: value-membership scans (PAS-15(12), PAS-11). [CAP:VALUE-SUM] [CAP:MINT]
+- Datum-variant re-derivation (ProposalDatum vs ActiveDatum, :56-59 etc.) inexpressible: data variants with payloads are PAS-15(3). [CAP:DATUM-NESTED]
 - No datum record declared: OptionsDatum's shared fields 0/1 are PolicyId-typed (no field type, PAS-15(10)); flattening would fabricate a shape neither variant has; Int fields (offer_quantity, contract_deposit, expiration) policy-inert, recorded in header only.
 - Redeemer payloads dropped (desired_terms_index: Int; new_address: Address + deposit_increase: Int): PAS-15(3); constructors kept bare in source order (PAS-18).
 - Sibling validator parameters (proxy_hash, options_script_hash, address_observer_script_hash, active_beacon_id) recorded, not relocated or instantiated — no hash/policy-id literal fabricated (PAS-21(3), CU-048 precedent).
@@ -43,8 +43,7 @@ Lane uncertainties for the reviewer: Subject selection: the row pins one file co
 - Parse gate not run by this lane (lane law: no parsers/builds — controller verifies); artifact is PAS-17 shell 2 route-register shape.
 
 Lane uncertainties for the reviewer: Row-subject selection is the main judgment call: the pinned path holds four validators spanning spending/minting/staking; I rendered options_script (the hub whose hash the other three take as parameter, the file's namesake, the only validator with in-file approval policy) and disclosed the rest per the CU-051 dual-purpose precedent; a reviewer could prefer the active-beacon mint subject (W3 token precedent) — controller reconciles per unit (PAS-20 consistency). The parse gate was NOT run by this lane (ask forbids parsers/builds); shell 2 is a route-register shape expected to parse, controller verifies. Helper modules off the pinned path were read for ABI facts/citations only, never translated.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-055 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
-
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: zero kept (accept-all); 5-arm constr dispatch. Verdict battery pairs-3.json CU-055 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 ## adabasic
 
 - Only the spending endpoint renders: address_observer_script (REWARDING/CERTIFYING), active_beacon_script (MINTING), proposal_beacon_script (MINTING/REWARDING/CERTIFYING) have no sanctioned boundary (ABA-20); carried in header, never re-headed as spending.

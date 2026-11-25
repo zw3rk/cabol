@@ -26,23 +26,22 @@ Lane uncertainties for the reviewer: Qualified references (R0 OF POOL-DATUM) ins
 - RECORDED GAP: Fail-open (guard-free arms accept invariant-violating swaps/redeems/deposits); located refusal, no artifact ships
 - Deposit arm honest guard DepositKeepsRatioAndBindsReserves: positive amounts, ratio, LP math, datum update, reserve binding (AmmValidator.scala:113-152).
 - Redeem arm honest guard RedeemBindsReservesToPoolOutput; Swap arm honest guard SwapKeepsInvariantAndBindsReserves (AmmValidator.scala:154-208).
-- Source redeemer payloads (amounts/indices) have no surface form; datum schema (r0,r1,lp_supply) is preserved.
+- Source redeemer payloads (amounts/indices) bind via constr (CU-022 precedent); the amount/index operands stay unread because every use is arithmetic over datum/payloads (sqrt/min/div) with the handler legs dropped [CAP:ARITH].
 - Battery refs: CU-010.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-010.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Minting endpoint dropped (:66-86): one-artifact law (I-6, PAS-01); its LP-delta==minted-quantity check is inexpressible (input scan by script credential, mint/value lookups - PAS-15(6)/(12), PAS-11).
-- All three spending branches bare accept: every policy leg is arithmetic over datum/payloads (sqrt/min/div at :133-144, :164-175, :191-207) - no + - * div on this surface, only >= evidenced (PAS-15(11)).
+- Minting endpoint dropped (:66-86): one-artifact law (I-6, PAS-01); its LP-delta==minted-quantity check is inexpressible (input scan by script credential, mint/value lookups - PAS-15(6)/(12), PAS-11). [CAP:INPUT-ENUM] [CAP:MINT] [CAP:VALUE-SUM]
+- All three spending branches bare accept: every policy leg is arithmetic over datum/payloads (sqrt/min/div at :133-144, :164-175, :191-207) - no + - * div on this surface, only >= evidenced (PAS-15(11)). [CAP:ARITH]
 - Redeemer payloads (x0,x1)/lp/(t0In,amountIn,minAmountOut) dropped — the constructor-payload binding form ships (CU-022 precedent); slippage (:203) and positivity (:133,:164,:191) checks go with them, every one arithmetic below the expressive subset [CAP:ARITH] (PAS-13, PAS-15(3), PAS-15(11)).
-- findPoolOutput unique-continuing-output lookup (:57-63) and datum-transition equalities (:151,:175,:207) unmapped - no output scan or partial lookup (PAS-15(6)/(8)).
-- Reserve binding quantityOf(t0)==r0 / quantityOf(t1)==r1 (:116-123) unmapped - no Value operations (PAS-15(12)); the source's own anti-drain guard (:113-115) is unrendered.
+- findPoolOutput unique-continuing-output lookup (:57-63) and datum-transition equalities (:151,:175,:207) unmapped - no output scan or partial lookup (PAS-15(6)/(8)). [CAP:OUTPUT-SCAN]
+- Reserve binding quantityOf(t0)==r0 / quantityOf(t1)==r1 (:116-123) unmapped - no Value operations (PAS-15(12)); the source's own anti-drain guard (:113-115) is unrendered. [CAP:VALUE-SUM]
 - AmmParams(t0,t1,feeNumerator,feeDenominator) (:14-20) unconsumed — the validator-parameter form ships (declaration plus datum relocation carry parameters, CU-148 precedent); neither parameter feeds an expressible guard, so the artifact carries them nowhere and fabricates no placeholder (PAS-21(3)).
 - Net acceptance relation vs the source spending validator: weaker - accepts every source-valid Deposit/Redeem/Swap and every source-invalid one (forged datums, ratio/slippage/invariant violations, reserve drains); documented fail-open, PAS-19(c) CU-084 precedent.
-- AmmDatum record is ABI-only: acceptance is datum-independent beyond the redeemer label (no branch reads any field).
+- AmmDatum record is ABI-only: acceptance stays datum-independent beyond the redeemer label (every branch accepts regardless of field values).
 - Source error strings ReserveT0Mismatch/ReserveT1Mismatch (:210-211) dropped - no reject channel (PAS-07).
 - Parse gate 'dune exec pascard -- parse' NOT run by this lane (ask forbids parsers/compilers here); controller verifies.
 
 Lane uncertainties for the reviewer: Render-leg choice: the spending leg over the minting leg, grounded in the source's own line 45; a reviewer could prefer the minting leg (it would render as a purpose-minting bare accept, the CU-104 shape). Sibling-language artifacts (.abas/.clog/.karda) already exist in the unit directory; I did not read them - cross-language consistency is the controller's reconciliation. Parse gate not run: the ask forbids this lane from running parsers/compilers, so today's-route parseability is asserted from form-match with accepted CU-005/CU-006 shell-1 artifacts, not executed. Purpose field uses the compound 'spending/minting' (CU-020/CU-037/CU-061 precedent); CU-006 used bare 'spending' for the same dual-purpose source shape - minor precedent divergence.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-010 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
-
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: zero kept (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-010 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
 ## adabasic
 
 - Minting endpoint (AmmValidator.scala:66-86) unrendered - only SPENDING CONTEXT is sanctioned (ABA-20); the LP-delta mint policy is a capability gap.

@@ -19,22 +19,21 @@ Lane uncertainties for the reviewer: 1) The chain-level role-coverage and locked
 ## pascard
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (funded-state payments fire with no prior deposit; amounts and timeout fences dropped); located refusal, no artifact ships
-- Deposit honest guard BuyerDepositLocksFiftyMillionToScript (exact 50M buyer deposit into the seller account, escrow.yaml:39-55); state threading, amount legs and the four timeout fences are inexpressible.
+- Deposit honest guard BuyerDepositLocksFiftyMillionToScript (exact 50M buyer deposit into the seller account, escrow.yaml:39-55); state threading, amount legs and the four timeout fences are inexpressible. [CAP:VALUE-SUM]
 - Battery refs: r27 battery CU-170.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: seller payment with no deposit + unfunded mediator payment) and CU-170.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Four per-state timeout fences (1929587625000/:135, 1961123625000/:133, 1992659625000/:131, 2024195625000/:129) dropped: upper-bound requirements with a shipped spelling (EndsBefore, CU-136); the arms stay dropped on state threading and amount legs, so the fences are not instantiated and every arm is fail-open in time; not carried as dead datum fields (CU-142 precedent).
 - No state threading: no state discriminator or continuation-datum check (PAS-15(3), PAS-12) — arms fireable out of order and without a prior deposit (CU-142 precedent).
-- Deposit arm fail-open on amount: the 50000000 into-Seller-account legs (:45, :49-50) have no value-received-by-script accessor (PAS-12 bars output scans).
-- Close payout via the marlowe payout validator and Seller Withdraw (:221-223) untranslated: no second program (PAS-01), no script-address payment form; paying arms instead demand the at-least payment in the input tx (disclosed timing deviation).
+- Deposit arm fail-open on amount: the 50000000 into-Seller-account legs (:45, :49-50) have no value-received-by-script accessor (PAS-12 bars output scans). [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- Close payout via the marlowe payout validator and Seller Withdraw (:221-223) untranslated: single-program law (PAS-01) with script-address payment outside the locked views; paying arms instead demand the at-least payment in the input tx (disclosed timing deviation).
 - Role tokens relocate to datum-named signers (PAS-21(3)): trust-model change from role-token possession to tx signature; no key literals invented (the source fixes none, wallets created at test time :5-21).
-- ADA token identity (empty currency_symbol/token_name, :46-48) implicit: no token-identity form on the surface.
-- Driver operations and their balance expectations (:140-231) untranslated: test-harness effects (PAS-15(14)); the role-token mint (:23-32) carries no policy content in the pinned contract.
+- ADA token identity (empty currency_symbol/token_name, :46-48) implicit: no token-identity form on the surface. [CAP:MINT]
+- Driver operations and their balance expectations (:140-231) untranslated: test-harness effects (PAS-15(14)); the role-token mint (:23-32) carries policy content never in the pinned contract.
 - Constr binding of Marlowe's dynamic input list is an artifact-side ABI (flat source-appearance order), disclosed per PAS-18.
 - Parse gate (dune exec pascard -- parse) NOT run by this lane (ask forbids parsers/builds); artifact is route-register shell 2, accepted-pending-route pending controller verification (A5/A6).
 
 Lane uncertainties for the reviewer: Payout-timing judgment call for the reviewer: the source pays role accounts via the marlowe payout validator at a separate Withdraw tx (:221-223); I rendered each paying arm's entitlement as ValuePaidToAtLeast in the input-applying tx because the surface has no second program (PAS-01) and no script-address accessor — a reviewer could prefer SignedBy-only arms (fully fail-open). Provenance: shasum -a 256 on the local source matched 5efa6431…cfdcfc exactly; header values copied from the ask. Per L-4 I ran no parse/build — the parse gate is controller-owned; shell 2 is route-register (expected to parse per the style-guide parse-gate note), accepted-pending-route. The Constr positions are an artifact-side ABI (Marlowe's redeemer is a dynamic input list); flat source-appearance order is my least-invention choice — no source order exists to violate, but mismatched-binding behavior (PAS-18) is reviewer territory.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(buyer), SignedBy(seller), SignedBy(mediator); 7-arm constr dispatch. Verdict battery pairs-6.json CU-170 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 39 contexts.
-
 ## adabasic
 
 - Reject-all posture (ABA-22(b), CU-145): artifact accepts nothing; net relation — source conditionally accepts the scenario's input events at their stages (deposit; buyer 0/1; seller confirm/dispute; mediator dismiss/confirm) plus notify-driven timeout progressions; artifact strictly stronger (rejects strictly more); not deployable in the source's place.

@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: Lane law: no parser/build run (controller v
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open bare accepts: the corpus body accepts on all three arms with no checks -- every source-rejected pool operation passes (own-output, datum-equality, math and mint-tally legs, pool_validator.py:98-128); the unit refuses instead of shipping the divergent corpus form.
 - find_own_output pool-NFT scan (:51-56) and quantity_of_asset reads (:18-27,76-80) inexpressible -- no output enumeration or Value algebra (PAS-15(6)/(12)) [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
 - continuing-datum reconstruction and field-equality tally (:82-106) inexpressible -- no output-datum read, no record equality (PAS-15(8)) [CAP:DATUM-NESTED].
-- per-arm math (minted-tally equalities :108-117, check_swap fee pricing :39-49,119-128) inexpressible -- fractions and arithmetic (PAS-15(11)).
+- per-arm math (minted-tally equalities :108-117, check_swap fee pricing :39-49,119-128) inexpressible -- fractions and arithmetic (PAS-15(11)). [CAP:ARITH]
 - no-output-script / reference-script legs (:99-100) inexpressible -- no reference-script inspection [CAP:REF-INPUT].
 - redeemer ABI deviation: source redeemer is a data Integer (0/1/2); the corpus enum binds Constr 0/1/2 -- a source-ABI Integer redeemer does not decode into the declared enum.
 - Honest guard: require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer)) in all three arms spells the source's continuing-output plus datum-preservation core (:71,82-96); the redeemer stands in as a shape placeholder and no key is fabricated (PAS-21(3)).
@@ -34,22 +34,21 @@ Lane uncertainties for the reviewer: Lane law: no parser/build run (controller v
 - parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
-- Own-input pool-NFT quantity == 1 (:98) dropped: no own-input Value access or quantity lookup (PAS-15(12),(11)) - fail-open
+- Own-input pool-NFT quantity == 1 (:98) dropped: no own-input Value access or quantity lookup (PAS-15(12),(11)) - fail-open [CAP:VALUE-SUM] [CAP:INPUT-ENUM]
 - find_own_output output scan (:51-56,:73) dropped: loops/functions/partial lookups (PAS-15(6)/(7)/(8)) - fail-open
 - All own-output readings die with the scan: in/out reserve amounts (:76-80), NoScriptHash check (:99-100), inline-datum requirement + 6-field destructuring (:82-96) - fail-open
 - tx.mint LP-quantity read (:74) dropped: no mint accessor; MintsExactlyOne/AuthoritySpent would fabricate conditions the source never states (PAS-11; CU-104/CU-113 precedent) - fail-open
 - Datum-continuity equalities token_a/b, pool_nft, lp_token, swap_fee (:101-105) dropped: need output-datum access plus an equality operator (PAS-15(11)) - fail-open
 - Deposit/Withdraw accumulator continuity and new_minted_lp > 0 / < 0 (:107-118) dropped: mint read + arithmetic - fail-open
 - Invariant out_minted_lp_tokens^2 <= out_a_amount * out_b_amount (:110-118) dropped: multiplication unexercised (PAS-15(11)) - fail-open
-- check_swap fee invariant with clamped get_diff (:29-48,:119-128) dropped: +,-,*,if/else (PAS-15(5),(11)); const fee_den=1000 (:36) not declared - it feeds only inexpressible arithmetic
-- Datum ABI uncarried: no datum record declared (AssetClass/PolicyId/TokenName not declarable, PAS-15(10); CU-016 convention); the source's resolve_datum_unsafe + 6-field destructure datum boundary also drops
+- check_swap fee invariant with clamped get_diff (:29-48,:119-128) dropped: +,-,*,if/else (PAS-15(5),(11)); const fee_den=1000 (:36) not declared - it feeds only inexpressible arithmetic [CAP:ARITH]
+- Datum ABI uncarried: datum record stays undeclared (AssetClass/PolicyId/TokenName field types unevidenced, PAS-15(10); CU-016 convention); the source's resolve_datum_unsafe + 6-field destructure datum boundary also drops.
 - Redeemer ABI deviation: source data Integer -> declared Constr enum; source-ABI int redeemers do not decode; order preserved per PAS-18
 - Assert message strings ("Invalid purpose", "Missing own output", etc.) dropped: no reject channel (PAS-07/PAS-15(4))
 - Net acceptance relation vs source: weaker - every branch bare accept, documented fail-open (PAS-19(c)); sibling LP mint policy is CC-0104, not this artifact
 
 Lane uncertainties for the reviewer: Three items await the senior review: (1) the redeemer Integer->Constr wire-shape deviation - fail direction set by review per the CU-107 wording; (2) posture PAS-19(c) bare-accept-in-every-branch - I chose it on the CU-084/CU-104/CU-016 precedents since no rung-(b) guard is expressible, but PAS-19 says review sets the posture when the whole policy is inexpressible; (3) I declined a coarsened 6-field datum record (e.g. PolicyId spelled PaymentKeyHash) because no field is consumed by any expressible guard and TokenName has no plausible evidenced type - a reviewer could prefer the record for its arity boundary check despite the nominal coarsenings. Parse gate not run: the ask forbids running parsers; controller verifies.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-110 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
-
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: zero kept (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-110 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 ## adabasic
 
 - find_own_output needs output iteration/access (:51-56, :73) — no loop or output projection on the locked surface (ABA-08/ABA-13); 'Missing own output' unenforceable.

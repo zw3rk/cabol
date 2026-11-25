@@ -23,9 +23,9 @@ Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601 at t
 ## pascard
 - Lane l88 r27 (batch F1, verified centrally):
 - RECORDED GAP: Fail-open (bare accept admits token-less, no-return and datum-changing drips the source rejects); located refusal, no artifact ships
-- Honest guard SpentInputCarriesAccessToken: inputHasAccessToken (FaucetValidator.hs:122-126) - no value-symbol enumeration (PAS-15(6)/(12))
-- Honest guard SenderReceivesAccessTokenAndFaucetTokens: outputHasAccessToken (:131-132) + outputHasFaucetToken (:134-135) - token-quantity floors, no per-token lookup (PAS-15(12))
-- Honest guard RemainingTokensReturnToContinuingOutputWithSameDatum: exactly-one continuing output (:137-146), remaining-tokens equality (:154-157), datum preserved (:159-175) - no output-enumeration or datum-inspection forms (PAS-15(6)/(8)/(11))
+- Honest guard SpentInputCarriesAccessToken: inputHasAccessToken (FaucetValidator.hs:122-126) - no value-symbol enumeration (PAS-15(6)/(12)) [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
+- Honest guard SenderReceivesAccessTokenAndFaucetTokens: outputHasAccessToken (:131-132) + outputHasFaucetToken (:134-135) - token-quantity floors, no per-token lookup (PAS-15(12)) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
+- Honest guard RemainingTokensReturnToContinuingOutputWithSameDatum: exactly-one continuing output (:137-146), remaining-tokens equality (:154-157), datum preserved (:159-175) - no output-enumeration or datum-inspection forms (PAS-15(6)/(8)/(11)) [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Battery refs: CU-124.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-124.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Whole source policy below the expressive subset: artifact is a bare accept, documented fail-open (PAS-19(c)); net acceptance relation unconditionally strictly weaker than the source; posture review-set.
@@ -33,9 +33,9 @@ Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601 at t
 - outputHasAccessToken (:131-132) dropped: token-quantity floor to a recipient unexpressible; only evidenced recipient form ValuePaidToAtLeast is a lovelace floor (PAS-12) and would fabricate an unstated lovelace condition; recipient is a redeemer payload (PAS-15(3)).
 - outputHasFaucetToken (:134-135) dropped: same gaps as the access-token output leg.
 - faucetContractGetsRemainingTokens (:148-157) dropped: subtraction and equality unevidenced (only >= evidenced, PAS-15(11)) over per-token value lookups (PAS-15(12)).
-- Own-input/own-output resolution and exactly-one-continuing-output check (:137-146) dropped: no output enumeration (PAS-15(6)/(8)).
-- checkDatum inline-datum continuity plus record equality (:159-169, Eq instance :99-101) dropped: no output-datum inspection, inline-vs-hash discrimination, or record equality (PAS-15(8) family; CU-012/CU-207 record).
-- Spending-datum presence requirement ('No datum found', :182-186) unenforceable: no datum-consuming predicate survives, so no datum guard lowers.
+- Own-input/own-output resolution and exactly-one-continuing-output check (:137-146) dropped: no output enumeration (PAS-15(6)/(8)). [CAP:OUTPUT-SCAN] [CAP:INPUT-ENUM]
+- checkDatum inline-datum continuity plus record equality (:159-169, Eq instance :99-101) dropped: no output-datum inspection, inline-vs-hash discrimination, or record equality (PAS-15(8) family; CU-012/CU-207 record). [CAP:OUTPUT-SCAN] [CAP:DATUM-NESTED]
+- Spending-datum presence requirement ('No datum found', :182-186) unenforceable: no datum-consuming predicate survives, so no datum guard lowers. [CAP:DATUM-ABSENT]
 - Datum ABI not carried: shell 4 states no record; faucetTokenName: TokenName untypeable (PAS-15(10)); withdrawalAmount: Integer unconsumable without invented policy (0-field vs the source's 2-field datum).
 - Redeemer ABI unbound: single-constructor record payload (senderPkh, accessTokenName) cannot bind (PAS-15(3)/PAS-13); no dispatch formable without fabricating constructors (PAS-18; CU-207 record); source decode failures (unsafeFromBuiltinData, :188-190) pass here.
 - FaucetParams (:82-85, applied via unsafeApplyCode :194-197) remain unconsumed: PAS-21(3) datum relocation declined per CU-113 precedent (no consuming leg; relocation would fabricate unread fields and shift trust to datum configuration); no CurrencySymbol const/field form; no symbol value fabricated.
@@ -45,7 +45,6 @@ Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601 at t
 
 Lane uncertainties for the reviewer: Parser conclusions come from reading src/pascard, not execution (the work order forbids running parsers; the controller's parse gate decides). Reading parser.mly:2199 and :897-907, shell 4's bare `params Context` is a Bare_param and never enters the record surface whose PASC-E2306 (:1106-1125) demands a Context read, so the bare-accept body should parse; shell 3 was rejected because its typed `params ... of Record` form requires a Context read no faithful leg can supply. CU-207's header claims a kept-but-unread withdrawalAmount field while its body carries no record; I followed the body-honest form and recorded the datum ABI as not carried at all. The CU-124 CABOL sibling expresses more legs on a richer surface; the unit policy story (spending, no signer invented, Constr-0 redeemer) is consistent; cross-language acceptance differences are the controller's per-unit reconciliation (PAS-20).
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-124-plinth-faucet-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - Whole policy fails closed (ABA-22 rung b): net acceptance relation — artifact accepts nothing, source accepts well-formed five-leg withdrawals, so the artifact is strictly stronger on every (datum, redeemer, transaction) triple.

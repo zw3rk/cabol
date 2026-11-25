@@ -20,8 +20,8 @@ Lane uncertainties for the reviewer: The decisive semantic fact is a derivation,
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (wrong-composition + post-deadline mints accept); located refusal, no artifact ships
-- Mint arm honest guard MintedCompositionIsSingletonMyield: the nOfMYield singleton-{MYIELD:1} composition pin (Minting.hs:97-102); no minted-asset composition spelling on the surface.
-- Mint arm honest guard MintWindowClosesAtDeadline: the mpDeadline-after-validRange upper fence (Minting.hs:88); no upper-bound validity fence on this entry (PAS-15(11)).
+- Mint arm honest guard MintedCompositionIsSingletonMyield: the nOfMYield singleton-{MYIELD:1} composition pin (Minting.hs:97-102); no minted-asset composition spelling on the surface. [CAP:MINT]
+- Mint arm honest guard MintWindowClosesAtDeadline: the mpDeadline-after-validRange upper fence (Minting.hs:88); the EndsBefore view ships over per-instance literals (CU-136 precedent) with the datum-driven deadline unaddressable — entry renders an upper fence never.
 - Battery refs: CU-129.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-129.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
@@ -36,7 +36,6 @@ Lane uncertainties for the reviewer: The decisive semantic fact is a derivation,
 
 Lane uncertainties for the reviewer: Decisive reading: Plutus `after t range` is an upper-bound fence (whole range strictly before t), grounded directly this session in the corpus-vendored plutus Interval.hs:430-431 (`after h (Interval _ t) = upperBound h > t`) and matching CU-138's mapping (.pascard:32-40); a reviewer reading `after` as 'range starts after t' would demand StartsAfter, which would invert the fence — the leg is recorded as a gap rather than guessed. Deadline 1661612400000 (ms) → 2022-08-27T15:00:00Z, computed this session. License is 'unknown' exactly as the work order pins (W7 user-ruling promotion, corpus record empty) — not inferred from the sibling MuesliSwap pool repo (GPL-3.0, different repo). Parse gate NOT run: lane law bars the parser/compiler; artifact is route-register shell 2, expected to parse per the guide's parse-gate note; controller verifies. Reviewer queued; never self-accepted.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(owner const) under minting purpose. Verdict battery pairs-2.json CU-129-muesliswap-myield-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
-
 ## adabasic
 
 - Minting purpose unrenderable: only SPENDING CONTEXT is sanctioned (ABA-20) — boundary written as a spending stand-in; artifact must not be deployed as either kind of script in the source's place.

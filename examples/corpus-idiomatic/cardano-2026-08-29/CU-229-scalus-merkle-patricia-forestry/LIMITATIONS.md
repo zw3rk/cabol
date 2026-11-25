@@ -19,10 +19,10 @@ Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller 
 ## pascard
 - Lane l88 r27 (batch E5, verified centrally):
 - RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
-- Honest guard ForestryProofVerifiesAgainstRoot: the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); no nibble-walk or hash-comparison spelling exists on the surface.
+- Honest guard ForestryProofVerifiesAgainstRoot: the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); no nibble-walk or hash-comparison spelling exists on the surface. [CAP:HASH-BLAKE] [CAP:LOOPS]
 - Battery refs: CU-229.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-229.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Source declares no validator/datum/redeemer -> artifact is the program skeleton alone, no purpose clause (PAS-20 subject choice, dropped alternative disclosed in header)
+- Source declares validator/datum/redeemer never -> artifact is the program skeleton alone, without a purpose clause (PAS-20 subject choice, dropped alternative disclosed in header).
 - PAS-15(10): no ByteString type or byte-builtins (appendByteString/sliceByteString/consByteString/indexByteString/lengthOfByteString) -> all trie byte surgery untranslatable
 - PAS-13: blake2b_256 outside the one evidenced hash family (only Context.Redeemer.Sha256)
 - PAS-15(7)/(3)/(6): functions/recursion, constructor-payload data variants, list iteration -> doIncluding/doCombined proof traversals untranslatable
@@ -34,7 +34,6 @@ Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller 
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids parsers/builds; the controller verifies at the wave gate. Shell 1 is the route-register shape expected to parse (PAS-17(1) parse-gate note; same shell as accepted CU-228). Merkling.scala was read only for header-prose accuracy; it is not the pinned source of this row and its bytes were not hash-verified. No per-lane work order was provided in the ask: base-commit (2c2700dc…) was taken from the campaign coverage baseline rows, and the lane id wave-cu-0229-pascard from PAS-21(2) plus the same-wave sibling CU-228 header — both consistent, but controller should confirm at reconciliation.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - No loop, function, or recursion on the locked surface: the proof walk (doIncluding :119-148, doCombined :201-268) is untranslatable (ABA-13, ABA-20); trip count is data-derived so no bounded unrolling applies.

@@ -26,20 +26,20 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (face arm accepts with no strike deposit, arms fire out of order, fences dropped); located refusal, no artifact ships
 - Issue honest guard InvestorIssueDepositMatchesExactAmount: investor-owned issue leg (Options.hs:148-155); no exact-amount spelling.
-- Face honest guards ProviderFaceDepositEqualsStrikeIntoInvestorAccount and UnderlyingDepositAndStrikeSwapExact: EQUAL strike deposit into the investor account (ZeroCouponBond.hs:62-68); no into-account/amount spelling; arms fire out of order and every arm drops its upper-bound fence.
-- Exercise honest guard CounterpartyExerciseDecisionIsOne: choice leg inexpressible.
+- Face honest guards ProviderFaceDepositEqualsStrikeIntoInvestorAccount and UnderlyingDepositAndStrikeSwapExact: EQUAL strike deposit into the investor account (ZeroCouponBond.hs:62-68); no into-account/amount spelling; arms fire out of order and every arm drops its upper-bound fence. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
+- Exercise honest guard CounterpartyExerciseDecisionIsOne: choice leg stays unwritten (choice values unaddressable).
 - Battery refs: CU-181.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-181.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - barrierReverseConvertible (StructuredProducts.hs:120-175) is a disclosed dropped sibling subject: its variable-length observationDates list of per-date DownAndIn knock-in fences (Options.hs:342, :351, :362, :366) has no flat-enum carrier (PAS-15(9) lists).
 - All four upper-bound time fences (fixing, maturity, settlement x2; Semantics.hs:623) dropped: no upper-bound validity predicate is evidenced — StartsAfter/StartsAtOrAfter would invert them; every arm is fail-open in the upper time direction and the Close timeout continuations are unenforceable.
-- Exact-amount and into-account legs of all three deposit stages dropped (Semantics.hs:684-694 exact match; no value-received-by-script accessor, PAS-12).
+- Exact-amount and into-account legs of all three deposit stages dropped (Semantics.hs:684-694 exact match; no value-received-by-script accessor, PAS-12). [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - State threading unexpressible (PAS-15(3)): arms fireable in any order — face deposit without issue deposit, exercise without either bond deposit, underlying deposit without the exercise choice.
-- Exercise decision semantics unenforced: choice value 0/1 (Options.hs:129, :170) and the oracle ValueGT in-the-money branch (Options.hs:132) have no carrier (no value-of-choice accessor, PAS-13; branching spells as if-expressions where an operand exists, and none exists here).
-- Token identities (currency, underlying parameters) uncarried — no token-identity form; ValuePaidToAtLeast carries no token, so payouts in any token satisfy the demands.
+- Exercise decision semantics unenforced: choice value 0/1 (Options.hs:129, :170) and the oracle ValueGT in-the-money branch (Options.hs:132) stay without a carrier (value-of-choice accessor unevidenced, PAS-13; branching spells as if-expressions where an operand exists, with operands missing here).
+- Token identities (currency, underlying parameters) uncarried — no token-identity form; ValuePaidToAtLeast carries no token, so payouts in any token satisfy the demands. [CAP:MINT] [CAP:VALUE-SUM]
 - priceFeed Just (oracle) instantiation unpinned: the artifact pins the Nothing manual-choice owner (Options.hs:129); the oracle-owned choice with 0..100000000000 bounds and ValueGT test (Options.hs:132, :186-189) is a recorded gap.
-- Role-literal payees' payouts settle at the Marlowe role-payout address (Transaction.hs:147-153); the artifact demands them in the input-applying tx instead — disclosed realization deviation (no second program, PAS-01).
+- Role-literal payees' payouts settle at the Marlowe role-payout address (Transaction.hs:147-153); the artifact demands them in the input-applying tx instead — disclosed realization deviation (single-program law, PAS-01).
 - Authorization substituted: datum-named key signatures replace Marlowe role-token presentation (Transaction.hs:167-171) — incommensurable trust model, disclosed per PAS-21(3).
 - Marlowe state machinery (account bookkeeping, contract/state hash, merkleization) untranslated; the datum record is a campaign stand-in ABI [Constr 0 [investor, bondProvider, optionCounterparty, issuePrice, strike, ratio, maturity]], not the Marlowe datum.
 - Payout demands widened exact-to-at-least (PAS-12) versus the source's exact balance-capped pays (Semantics.hs:607, :612) — recorded widening, never a silent tighten.
@@ -48,7 +48,6 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 
 Lane uncertainties for the reviewer: License recorded exactly as the ask pins (Apache-2.0); per the W7 makeup ledger (waves/W7-makeup-selection.md:10-11) CC-0181 is one of the two reviewer-confirmed fall-throughs, not a copyleft/empty-record promotion, and the value matches the sibling marlowe-cardano rows' accepted headers. Reviewer left `queued` per PAS-21(1); never self-accepted. Parse gate NOT run — the ask forbids running parsers/compilers; the controller owns `dune exec pascard -- parse`. Program name chosen MarloweExampleReverseConvertible (the rendered subject) because the unit slug CU-181-marlowe-example carries no contract qualifier; module-namesake MarloweExampleStructuredProducts is the alternative if the controller prefers it — reconcile per unit. The subject choice (rendering reverseConvertible, dropping barrierReverseConvertible) should be reconciled against sibling-language lanes for this row (PAS-20).
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(investor), SignedBy(bondProvider), SignedBy(optionCounterparty), StartsAtOrAfter(maturity); 4-arm constr dispatch. Verdict battery pairs-4.json CU-181 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 25 contexts.
-
 ## adabasic
 
 - Model-translation track: the source is a Marlowe contract-constructor module, not a hand-written Plutus validator; rendered as a locked-surface spending stand-in per the CU-169/CU-175/CU-182 W6 precedent.

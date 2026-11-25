@@ -24,17 +24,17 @@ Lane uncertainties for the reviewer: Subject choice: CU-055 (same repo family) r
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (execute/cancelEarly arms accept on lower-bound/signature alone); located refusal, no artifact ships
-- Execute honest guard ExecuteBurnsOptionTokensAndPaysPrice: option-token burn, price payment, NFT retention (option.ak:179-184); no burn/payment-amount spelling on this entry.
-- Retrieve honest guard RetrieveBurnsNftAndPaysSeller: NFT burn, seller signature, lower bound 6000 at/after end 5000, payment to seller key (option.ak:270-288); no NFT-burn spelling.
+- Execute honest guard ExecuteBurnsOptionTokensAndPaysPrice: option-token burn, price payment, NFT retention (option.ak:179-184); no burn/payment-amount spelling on this entry. [CAP:MINT] [CAP:VALUE-SUM]
+- Retrieve honest guard RetrieveBurnsNftAndPaysSeller: NFT burn, seller signature, lower bound 6000 at/after end 5000, payment to seller key (option.ak:270-288); no NFT-burn spelling. [CAP:MINT] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - CancelEarly honest guard CancelEarlyBurnsDepositBeforeCutoff: deposit/NFT burns before the cutoff (option.ak:314-318); no burn spelling.
 - Battery refs: CU-132.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-132.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Dual-validator source rendered as one subject: option_mint (option.ak:351-429, minting) is a disclosed dropped subject (I-6/PAS-01 single file; hub logic: option_mint takes spend's hash, option.ak:349-351) — its full mint/burn policy is unrendered; purpose preserved in header only.
-- No upper-bound validity form exists in any register (session grep census of all 12 FC examples + all accepted corpus artifacts: only StartsAfter/StartsAtOrAfter) — NEW capability gap; valid_until_at_most legs dropped: Execute ub<=end (option.ak:63-68,172-177) and CancelEarly cutoff (option.ak:304-305).
-- CancelEarly before_cutoff additionally needs cancel_cutoff - 1 arithmetic (option.ak:305) — PAS-15(11), doubly inexpressible.
-- Execute burn-quantity leg (option.ak:179-181) dropped: mint reads (PAS-11/PAS-15(12)) + ==/-amount negation (PAS-15(11)); Execute redeemer payload amount: Int has no form (PAS-15(3)) — constructor kept bare, Constr 0 position preserved (PAS-18).
+- Upper-bound validity over per-instance literals ships as EndsBefore (CU-136 precedent); the valid_until_at_most legs target datum-driven cutoffs, so Execute ub<=end (option.ak:63-68,172-177) and CancelEarly cutoff (option.ak:304-305) stay unrendered (session grep census of all 12 FC examples + all accepted corpus artifacts: only StartsAfter/StartsAtOrAfter instantiated for datum-keyed fences) — NEW capability gap.
+- CancelEarly before_cutoff additionally needs cancel_cutoff - 1 arithmetic (option.ak:305) — PAS-15(11), doubly inexpressible. [CAP:ARITH]
+- Execute burn-quantity leg (option.ak:179-181) dropped: mint reads [CAP:MINT] with ==/-amount negation [CAP:ARITH] (PAS-11/PAS-15(12)/(11)); Execute redeemer payload amount: Int binds via constr (CU-022 precedent) with the amount use needing mint reads — constructor kept bare, Constr 0 position preserved (PAS-18).
 - Execute NFT-in-continuing-output, unchanged-datum, deposit/ADA accounting legs (option.ak:183-212) dropped: output scans PAS-15(6), Value ops PAS-15(12), other-output datum decode PAS-15(8)/(3).
 - Execute payment_sufficient cross-multiplication (option.ak:214-222) dropped: PAS-15(11) arithmetic.
 - Execute fee_ok leg (option.ak:224-253) dropped: reference-input scan, Option lookup, fee division, output fold — PAS-15(6)/(8)/(11); fee_config_nft parameter consequently unconsumed.
@@ -52,7 +52,6 @@ Lane uncertainties for the reviewer: Subject choice: CU-055 (same repo family) r
 
 Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running parsers/builds (controller verifies via `dune exec pascard -- parse`); shell-2 and body forms mirror accepted CU-048/CU-041/CU-055 artifacts, but parseability is unverified by me. StartsAtOrAfter's behavior for a non-finite validity lower bound is unspecified in the registers; the source helper yields False there (option.ak:58-59), so the mapping is asserted for finite bounds. Field naming: camelCase per PAS-16-cited CU-041 (lockUntil); CU-048 kept source snake_case (requested_lovelace) — a reviewer could prefer source spelling; end->endAt is forced by the keyword collision. Row-subject choice (spend rendered, mint dropped) needs controller cross-language reconciliation; sibling CU-132 lanes may have rendered both validators. Sibling types.ak cited for ABI facts only, not part of the pinned source-path.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: StartsAtOrAfter(start), SignedBy(sellerKey), StartsAtOrAfter(endAt); 3-arm constr dispatch. Verdict battery pairs-3.json CU-132 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
-
 ## adabasic
 
 - option_mint (MINTING, option.ak:351-429) has no locked boundary — carried by header unrendered, never re-headed as spending (ABA-20)

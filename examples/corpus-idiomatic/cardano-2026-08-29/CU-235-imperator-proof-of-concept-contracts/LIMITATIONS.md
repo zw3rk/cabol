@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: License recorded exactly as given (unknown)
 - Datum ABI (retired form; superseded by the RECORDED GAP bullet above): the source datum is the bare key-hash Data itself while the retired artifact decoded the campaign stand-in one-field record BeneficiaryDatum — the "corresponding encodings" note was wrong about the consequence (it rejected every source-shaped transaction), and no artifact ships now.
 - Trace statements have no surface form (PAS-07): "found sigs", "checking sig", "sig valid", "beneficiary sig missing" dropped; a failed require aborts silently (no reject statement, PAS-15(4)).
 - Entry-name dispatch ("main" check, "VNI" error) is imperator's compiler machinery, not policy — rendered as the fixed program entry.
-- Manual signer-count fold (valid_sigs := 0; +1 per Data-equal sig; <i 1 -> Error) rendered as the sanctioned membership gate SignedBy; count >= 1 is exactly membership (no loops on surface, PAS-15(6)/PAS-09).
+- Manual signer-count fold (valid_sigs := 0; +1 per Data-equal sig; <i 1 -> Error) rendered as the sanctioned membership gate SignedBy; count >= 1 is exactly membership (no loops on surface, PAS-15(6)/PAS-09). [CAP:LOOPS]
 - Indexed field reads fields(ctx)[0]/fields(tx_info)[7] incl. the fold's "OOB" error path rendered by SignedBy's checked decode; source reads V1 signatories at field 7, surface's V3 profile carries them at field 8.
 - Era uplift: source is PlutusScriptV1; artifact declares plutus v3 (surface law; CU-231 precedent).
 - Net acceptance relation (retired form; superseded: the retired form was not "neither weaker nor stronger" — it rejected every source-shaped datum; the current unit ships no artifact).
@@ -31,7 +31,6 @@ Lane uncertainties for the reviewer: License recorded exactly as given (unknown)
 
 Lane uncertainties for the reviewer: License recorded verbatim as "unknown": this is a user-ruling W7-makeup promotion row whose corpus license record is empty; never invented or upgraded. purpose: spending is inferred from artifact shape, not a declaration in the pinned .pluto: three on-chain args with ctx third (README:65-79 shows main's params bind runtime args directly), PlutusScriptV1 validator.plutus and script-address validator.addr ship alongside, and a minting policy takes two args — the datum-carried-key reading rests on this 3-arg shape; unlike CU-231, the repo has no off-chain driver fixing the datum position. Parse gate NOT run (lanes may not run parsers/compilers; controller verifies) — shell 3 is the route-register form expected to parse.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.beneficiary). Verdict battery pairs-2.json CU-235-imperator-proof-of-concept-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
-
 ## adabasic
 
 - Counting loop and counter (validator.imp:5-12) have no locked-surface loop (ABA-13); folded into the exact membership form - net acceptance unchanged (identical relation, stated in artifact comments).

@@ -21,7 +21,7 @@ Lane uncertainties for the reviewer: No parser/build/parse was run - the ask for
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (deposit arms accept with no deposit, every arm drops its timeout fence); located refusal, no artifact ships
 - Deposit honest guard SellerPostsTenAdaCollateralDeposit: the seller-role 10M collateral leg (escrow-with-collateral.yaml:42-44); no deposit-amount spelling.
-- Price/collateral honest guards BuyerPostsFiftyAdaPriceDeposit and BuyerPostsTenAdaCollateralDeposit; dispute/mediation honest guards DisputePaysTenAdaFromEachAccountToMediator, ConfirmClosesRefundingEachAccountBalance / AlrightClosesRefundingEachAccountBalance, ProblemReportTransfersFiftyAdaToBuyerAccount (yaml legs): exact-amount and into-account legs inexpressible.
+- Price/collateral honest guards BuyerPostsFiftyAdaPriceDeposit and BuyerPostsTenAdaCollateralDeposit; dispute/mediation honest guards DisputePaysTenAdaFromEachAccountToMediator, ConfirmClosesRefundingEachAccountBalance / AlrightClosesRefundingEachAccountBalance, ProblemReportTransfersFiftyAdaToBuyerAccount (yaml legs): exact-amount and into-account legs inexpressible. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Timeout fences dropped on every arm (past-timeout continuation close takes over, Semantics.hs:620-630; yaml:73-81, :111-118); no timeout-continuation spelling.
 - Battery refs: CU-174.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-174.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
@@ -32,12 +32,11 @@ Lane uncertainties for the reviewer: No parser/build/parse was run - the ask for
 - Payout-timing deviation: Marlowe close payouts via the payout validator and driver Withdraws (yaml:306, yaml:318) are untranslated (single program, PAS-01); at-least payments are demanded in the input-applying tx.
 - Marlowe's redeemer is a dynamic input list; the seven-constructor enum is an artifact-side ABI (disclosed per PAS-18).
 - Trust-model change: role-token possession replaced by tx signatures of datum-named key hashes (PAS-21(3) relocation; no key literals invented).
-- collateralForfeit 20000000 is the spelled-out sum of the two 10000000 dispute party-pays (PAS-15(11): no arithmetic operators).
+- collateralForfeit 20000000 is the spelled-out sum of the two 10000000 dispute party-pays (PAS-15(11): no arithmetic operators). [CAP:ARITH]
 - Only headline payout floors are demanded; the collateral refunds at the EverythingIsAlright/ConfirmProblem closes are not demanded (disclosed).
 
 Lane uncertainties for the reviewer: Source hash verified: shasum -a 256 on the pinned YAML equals 4d704e58...809fe exactly. W6 sibling CU-170's in-flight pascard was consulted for family consistency but is not accepted precedent; every form here is grounded in accepted artifacts (CU-112, CU-139, CU-142, CU-205) and the style guide. Reconciliation point for the controller: CU-169 carried never-read amount/deadline datum fields, while this artifact follows the CU-142 no-zero-consumption-fields rule (minimal 3-key datum). A reviewer could prefer demanding the collateral refunds at EverythingIsAlright/ConfirmProblem in addition to the price headline floor; only headline floors are demanded, disclosed in the header. Parse gate not run (lane law L-4): the file is route-register shell 2 and expected to parse, but mechanical verification belongs to the controller.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(seller), SignedBy(buyer); 7-arm constr dispatch. Verdict battery pairs-6.json CU-174 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 36 contexts.
-
 ## adabasic
 
 - Reject-all posture (ABA-22): every stage leg unexpressible — artifact accepts nothing; strictly stronger than source; must not be deployed in the source's place (net relation stated in artifact).

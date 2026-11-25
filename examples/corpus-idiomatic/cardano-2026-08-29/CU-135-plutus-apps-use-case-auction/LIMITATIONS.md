@@ -78,17 +78,17 @@ Lane uncertainties for the reviewer: Purpose recorded as spending: the source's 
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Bid redeemer payload (newBid :: Ada, newBidder :: Address) has no surface redeemer form (PAS-13) — the new bid amount/bidder cannot be carried or checked
+- Bid redeemer payload (newBid :: Ada, newBidder :: Address) binds via constr (CU-022 precedent); the new bid amount/bidder operands stay unread because every use needs output-datum/value access [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] (PAS-13 noted for the payload ride).
 - Strict guard newBid > highestBid (Auction.hs:131) inexpressible: comparison > is unevidenced (PAS-15(11), verified no artifact uses it) — no bid-amount guard rendered
-- Bid-window upper bound lessThan (1 + apEndTime) (Auction.hs:134; ValidityInterval.hs:78-82, exclusive at apEndTime+1): Bid is time-unconstrained on this arm, fail-open; the arm renders no validity fence.
+- Bid-window upper bound lessThan (1 + apEndTime) (Auction.hs:134; ValidityInterval.hs:78-82, exclusive at apEndTime+1): the EndsBefore view ships over per-instance literals (CU-136 precedent) with the computed bound (apEndTime+1) unaddressable [CAP:ARITH]; Bid stays time-unconstrained on this arm, fail-open, with the arm rendering a validity fence never.
 - highestBid == 0 payback conditional (Auction.hs:132) flattened unconditionally (no if/else, PAS-15(5)) — CU-005 posture; fails closed on first bids (demands a >= 0 payment to the initial highestBidder)
 - Payback spelled ValuePaidToAtLeast — a weakening of the source's exact mustPayToAddress payment
 - Continuing-output checks absent: new state datum Ongoing{newBid, newBidder} and value relock (noAdaValue / Ada arithmetic, Auction.hs:135-141) unverifiable (PAS-15(12); output scans prohibited, PAS-12)
-- Thread-token authentication of the state UTXO (mkStateMachine (Just threadToken), Auction.hs:160) inexpressible (Value/asset-identity gap) — any well-formed state UTXO is spendable, fail-open
+- Thread-token authentication of the state UTXO (mkStateMachine (Just threadToken), Auction.hs:160) inexpressible (Value/asset-identity gap) — any well-formed state UTXO is spendable, fail-open [CAP:MINT]
 - Payout asset leg mustPayToAddress highestBidder apAsset (Auction.hs:148) inexpressible (apAsset is a Value; no Value field type) — the auction can close without delivering the asset, fail-open [CAP:VALUE-SUM]
 - apOwner and apEndTime relocate from validator parameters to the datum (PAS-21(3)) — instance/trust-model change; initial state (highestBid=0, highestBidder=owner) is datum-provisioned by the initializer
-- apAsset drops from the datum entirely (no surface field type for Value; PAS-15(10)/15(12))
-- AuctionState Ongoing/Finished variant flattened into a record (PAS-15(3)) — unobservable on-chain for Finished, which produces no continuing output (isFinal, Auction.hs:162-163)
+- apAsset drops from the datum entirely (no surface field type for Value; PAS-15(10)/15(12)) [CAP:VALUE-SUM]
+- AuctionState Ongoing/Finished variant flattened into a record (PAS-15(3)) — unobservable on-chain for Finished, which produces no continuing output (isFinal, Auction.hs:162-163) [CAP:DATUM-NESTED]
 - Address narrowed to PaymentKeyHash for owner/highest_bidder (evidenced field types are PaymentKeyHash and Integer only, PAS-15(10)) — script-address owners/bidders unrepresentable
 - Net acceptance relation: artifact is strictly weaker than the source (fail-open residuals on Bid and the asset payout); recorded in the artifact header
 - Off-chain seller/buyer clients, endpoints, logging, error/log types (Auction.hs:193-368) are outside the single on-chain artifact; no on-chain policy was dropped with them
