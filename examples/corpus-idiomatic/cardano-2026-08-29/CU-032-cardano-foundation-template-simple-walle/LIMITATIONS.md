@@ -48,6 +48,7 @@ Lane uncertainties for the reviewer: The corpus row is titled 'Simple wallet', b
 - MultiSigWallet m-of-n native (Timelock) policy (SimpleWalletTransactions.scala:47+) remains untranslated (unchanged): needs a list-of-PubKeyHash datum field, an integer `required` field, and a native-script combinator; none exists on the locked surface.
 - The plain-pubkey-address deployment property ("No Plutus contract is required", SimpleWalletTransactions.scala:13) does not survive translation onto a script surface — recorded deviation, not a silent change. One artifact per owner is the instance/trust-model change.
 - Net acceptance relation: PARTIAL (conservative — FAITHFUL would overclaim coincidence with a wire shape the source never defines). On datum-less inputs the decision is the source model's own: owner-signed spends accept whatever redeemer the ScriptContext carries (proven by owner-spends-constr-redeemer), all others reject; non-spend purposes reject here where the source model is silent (no minting path exists in the source). Battery: 7 original-shaped (datum-less) rows via the pinned pluc, 7 match at both levels, 0 wrong-accepts.
+- Undisclosed-until-r38 reject class (review r37 B2, now disclosed): the source is off-chain only — the owner authorizes by vkey witness (`.sign`, SimpleWalletTransactions.scala:31,45), which never appears in `txInfo.signatories`. The artifact requires the owner in `ctx`tx`signatories (artifact line 54), so a source-built spend (witness-signed, empty required-signers) rejects here. Battery row source-built-no-required-signers pins the class (expect accept under the source model, reject here at default and -O1, pinned pluc rc=6 — disclosed DIFF). The accept rows populate signatories to exercise the gate; they are gate-shaped, not source-built-shaped.
 ## pascard
 
 - Source has no Plutus validator (tx-builder + native-script code); policy rendered as an equivalent Plutus spending validator — rendering choice, no semantic-equivalence claim made.
@@ -76,4 +77,4 @@ Lane uncertainties for the reviewer: The source declares no explicit script purp
 
 ## karda-r37 battery (CU-032-cardano-foundation-template-simple-walle)
 
-- The r37 battery carries the ORIGINAL's verdict in `expect` -- 7 rows, 4 original accepts, 3 original rejects, all MATCH except disclosed DIFFs (owner-gated exact, 0 DIFFs), 0 wrong-accepts at default and -O1.
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 8 rows, 5 original accepts, 3 original rejects: 7 MATCH (owner-gated exact on listed-signers inputs) + 1 disclosed DIFF (source-built-no-required-signers: source-built witness-only spend rejects at the signatories gate), 0 wrong-accepts at default and -O1.

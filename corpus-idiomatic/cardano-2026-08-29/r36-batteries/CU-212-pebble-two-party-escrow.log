@@ -119,6 +119,16 @@ row recover-datum-tag1  expect=accept artifact=reject
   arg-sha: 6beca4c9b57d5e431bf47eb209c0ce5968b89d9f204e6b674a7d87499556b4bd
   default=reject o1=reject OK
   encode: tag-1 datum (recover fallback class, index.pebble:92-95); this row uses Constr 1 datum; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
-rows_tested=22 accepts_matched=10 rejects_matched=12
+row disclosed-settle-datum-extra-field  expect=accept artifact=reject
+  why: settle arm accepts: both instance signatures (index.pebble:85-89); the source reads datum fields lazily and ignores the extra field (ExpressifyCtx.ts:370-401; review r37: constructor-index dispatch, ExpressifyCtx.ts:344-401); the artifact 1=count gate rejects — disclosed DIFF
+  arg-sha: fa63bba584a3bca8a6a8155dd7f39ced0865d133b42f076e873428f197de5112
+  default=reject o1=reject OK
+  encode: endpoint index settle=2, index.pebble:85; datum Constr 0 [I deadline] plus one extra I field (source wire shape, index.pebble:37-38); def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+row disclosed-settle-redeemer-extra-field  expect=accept artifact=reject
+  why: settle arm accepts with extra redeemer fields: the source dispatches on the redeemer constructor index only (index.pebble:85-89; ExpressifyCtx.ts:344-401); the artifact exact on-arm rejects — disclosed DIFF
+  arg-sha: d85e9723f7bf7820303af5c8ae358759c6117ad5d8f4810b8ee64cff3424ddde
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I deadline] (source wire shape, index.pebble:37-38); this row uses Constr 0 [I 1000]; endpoint index settle=2, index.pebble:85; def: state Escrow { deadline: int; } — datum record Constr 0 [I] (index.pebble:37-38); def: param buyer: PubKeyHash; param seller: PubKeyHash; param price: int; (index.pebble:33-35); def: spend accept() / spend refund() / spend settle() / spend recover() (index.pebble:41,73,85,95)
+rows_tested=24 accepts_matched=12 rejects_matched=12
 
 RESULT: CLAIM-VERIFIED

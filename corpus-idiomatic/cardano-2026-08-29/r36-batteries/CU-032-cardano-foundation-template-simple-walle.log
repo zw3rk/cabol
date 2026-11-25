@@ -41,6 +41,11 @@ row minting-purpose  expect=reject artifact=reject
   arg-sha: 4707764b318f1a890f73fb6837a9979f0395878218e4bcce9503afd87864a36c
   default=reject o1=reject OK
   encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (minting-purpose); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
-rows_tested=7 accepts_matched=4 rejects_matched=3
+row source-built-no-required-signers  expect=accept artifact=reject
+  why: DISCLOSED DIFF: source-built spends are witness-signed with empty required-signers (.sign, SimpleWalletTransactions.scala:31,45); the witness never appears in txInfo.signatories, so the artifact owner-in-signatories gate (artifact line 54) rejects them. Accept rows populate signatories to exercise the gate.
+  arg-sha: e95bd9f3051172dee895f7ed616d1bf670541c618314538ae6e6146a543e72b0
+  default=reject o1=reject OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); empty required-signers is the source-built shape, authorization by witness .sign (SimpleWalletTransactions.scala:31,45); def: SimpleWallet datum (owner); owner-signature-only authorization (SimpleWalletTransactions.scala)
+rows_tested=8 accepts_matched=5 rejects_matched=3
 
 RESULT: CLAIM-VERIFIED
