@@ -75,6 +75,21 @@ def fed_datum_shape(data):
         return "unknown"
 
 
+def fed_redeemer_shape(data):
+    """Wire shape of the redeemer in the fed ScriptContext (field 1).
+
+    Lane 99 r32 B7: the tuple's declared redeemer must be the context's
+    fed redeemer — a row whose context feeds Refund while the tuple
+    declares Claim is a fed-vs-declared divergence, never an honest row.
+    "unknown" on malformed input (the checker fails it)."""
+    try:
+        if data.__class__.__name__ != "Constr" or len(data.fields) != 3:
+            return "unknown"
+        return wire_shape(data.fields[1])
+    except Exception:
+        return "unknown"
+
+
 def run(uplc, data, prefix=None):
     cmd = [PLUC, "--timeout", "25", uplc]
     if prefix is not None:
@@ -99,9 +114,30 @@ def firstline(p):
     return (p.stderr.strip().splitlines() or [""])[0][:200]
 
 
+def _sha256_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def compile_levels(exe, src, outdir, unit, tag, cwd, extra=()):
-    """Compile default and -O1. `extra` appends CLI flags (e.g. --params sidecar)."""
+    """Compile default and -O1. `extra` appends CLI flags (e.g. --params sidecar).
+
+    Lane 99 r32 B7: the battery prints the release CLI identity it
+    actually ran (path + sha256) and the unit source it compiled, so the
+    checker ties the run to the real compiler and the real unit (a
+    battery pointed at another source/compiler prints another identity
+    and fails the pin)."""
     os.makedirs(outdir, exist_ok=True)
+    try:
+        cli_sha = _sha256_file(exe)
+    except OSError:
+        cli_sha = "missing"
+    print("cli %s sha=%s" % (exe, cli_sha), flush=True)
+    print("src %s" % src, flush=True)
     ck = subprocess.run([exe, "check", src], capture_output=True,
                         text=True, timeout=300, cwd=cwd)
     print("check %s rc=%d %s" % (tag, ck.returncode, firstline(ck)),
@@ -133,6 +169,11 @@ def run_cases(tag, unit, cases, arts, prefix=None):
     for name, data, datum, redeemer, orig, art in cases:
         ds, do, rs = (fed_datum_shape(data), wire_shape(datum),
                       wire_shape(redeemer))
+        # Lane 99 r32 B7: the fed redeemer is derived from the context
+        # actually fed (field 1), never trusted from the tuple. A row
+        # whose fed redeemer differs from the declared one fails here,
+        # so a fed-vs-declared swap can never be an honored row.
+        frs = fed_redeemer_shape(data)
         got = {lvl: (run(arts[lvl], data, prefix) if arts[lvl]
                      else "NO-ARTIFACT") for lvl in ("dflt", "o1")}
         flag = ""
@@ -142,15 +183,18 @@ def run_cases(tag, unit, cases, arts, prefix=None):
         if got["dflt"] != art or got["o1"] != art:
             fails += 1
             flag += " ART-MISMATCH"
+        if frs != rs:
+            fails += 1
+            flag += " FED-REDEEMER-DIVERGENCE"
         if orig == "accept" and art == "accept":
             b += 1
         elif orig == "reject" and art == "reject":
             d += 1
         else:
             disclosed += 1
-        print("ROW %s\t%s\tdatum=%s datumobj=%s redeemer=%s "
+        print("ROW %s\t%s\tdatum=%s datumobj=%s redeemer=%s fedredeemer=%s "
               "original_verdict=%s artifact_verdict=%s dflt=%s o1=%s%s"
-              % (tag, name, ds, do, rs, orig, art, got["dflt"],
+              % (tag, name, ds, do, rs, frs, orig, art, got["dflt"],
                  got["o1"], flag),
               flush=True)
     ok = (fails == 0 and agree)

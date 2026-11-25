@@ -71,6 +71,13 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      of the CONTEXT ACTUALLY FED (never the tuple datum_obj), the tuple
      shape is printed as datumobj=, spending rows with datumobj != fed
      fail, and every ENCODER KIND Constr tag must be fed by >= 1 row.
+     r32 B7: the fed REDEEMER is likewise derived from the fed context
+     (printed as fedredeemer=; rows with fed != declared fail), the
+     battery must run the release pipeline (shared harness entry
+     points, pinned CLI path+sha and unit source printed at runtime, no
+     runner surgery or result printing), capability probes pin code +
+     construct detail with a compiling control twin, and one honored
+     accept must feed a KIND tag.
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the ledger
      (measure: "fidelity on source-shaped data"); --check verifies the
      committed blocks are byte-identical to generated output, --regen writes
@@ -349,6 +356,20 @@ def encoder_reason_ok(reason, base):
     return bool(m) and os.path.basename(m.group(1)) == base
 
 
+def unknown_encoder_ok(reason, base):
+    """r32 B7 (review r30 #21): an unknown ENCODER lives outside the
+    fetched original (an unpinned import), so its reason must name that
+    other file — with evidence, not just a pointer. The file may be
+    named with or without a line (lib/storage/types.ak); what fails is
+    a reason citing only the original itself."""
+    files = re.findall(r"[A-Za-z0-9_./-]+\.(?:ak|py|hs|ts|js|scala|java|"
+                       r"plutus|json|cabal)(?:\:\d+(?:-\d+)?)?",
+                       reason or "")
+    foreign = [f for f in files if os.path.basename(re.split(r":", f)[0])
+               != base]
+    return bool(foreign) and encoder_reason_has_evidence(reason)
+
+
 def encoder_reason_has_evidence(reason):
     """A none/unknown reason must state evidence, not just point at a
     line: strip every <file>:<line> cite and punctuation; a bare cite
@@ -380,6 +401,7 @@ WIRE_SHAPE_RE = re.compile(
     r"^(Constr\(tags=[\d|]+;arity=[\d|]+\)|none|bytes|int|list|map)$")
 ROW_LINE_RE = re.compile(
     r"^ROW\s+(\S+)\t(.*)\tdatum=(\S+)\s+datumobj=(\S+)\s+redeemer=(\S+)\s+"
+    r"fedredeemer=(\S+)\s+"
     r"original_verdict=(accept|reject)\s+artifact_verdict=(accept|reject)\s+"
     r"dflt=(\S+)\s+o1=(\S+)(.*)$", re.M)
 RESULT_LINE_RE = re.compile(
@@ -453,7 +475,13 @@ def wire_shape_ok(actual, declared):
 
 
 def load_capability_probes(root):
-    """Read the capability-probe manifest. Returns [(tag, probe, refusal)]."""
+    """Read the capability-probe manifest.
+
+    Returns [(tag, probe, refusal, control, detail)]. r32 B7: every
+    entry names its known-good control twin (compiled first; an
+    inconclusive control fails the gate) and the refusal detail
+    substring (the missing construct's name — a same-code typo fails
+    the pin)."""
     path = os.path.join(root, CAPABILITY_PROBES_REL, CAPABILITY_MANIFEST)
     if not os.path.exists(path):
         fail("-", "capability-manifest", "missing %s" % path)
@@ -472,7 +500,12 @@ def load_capability_probes(root):
             fail("-", "capability-manifest",
                  "line %d needs tag/probe/refusal" % (i + 1))
             continue
-        entries.append((e["tag"], e["probe"], e["refusal"]))
+        if not e.get("control") or not e.get("detail"):
+            fail("-", "capability-manifest",
+                 "line %d needs control/detail (r32 B7)" % (i + 1))
+            continue
+        entries.append((e["tag"], e["probe"], e["refusal"], e["control"],
+                        e["detail"]))
     return entries
 
 
@@ -495,7 +528,7 @@ def check_capability_manifest(root, rows, entries):
         m = re.search(r"## adabasic(.*?)(?=\n## |\Z)", sec, re.S)
         cited.update(re.findall(r"ABA-\d+", m.group(1) if m else ""))
     seen = set()
-    for tag, probe, refusal in entries:
+    for tag, probe, refusal, control, detail in entries:
         if (tag, probe) in seen:
             fail("-", "capability-manifest",
                  "duplicate probe %s for %s" % (probe, tag))
@@ -503,6 +536,14 @@ def check_capability_manifest(root, rows, entries):
         ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
         if not os.path.exists(ppath):
             fail("-", "capability-manifest", "probe file missing: %s" % probe)
+        cpath = os.path.join(root, CAPABILITY_PROBES_REL, control)
+        if not os.path.exists(cpath):
+            fail("-", "capability-manifest",
+                 "control twin missing: %s" % control)
+        if not detail or len(detail) < 8:
+            fail("-", "capability-manifest",
+                 "probe %s detail %r is not a refusal substring" % (probe,
+                                                                    detail))
         if not re.match(r"^\[ABAS-[A-Za-z0-9-]+\]$", refusal):
             fail("-", "capability-manifest",
                  "probe %s refusal %r not an [ABAS-...] code" % (probe,
@@ -516,7 +557,8 @@ def check_capability_manifest(root, rows, entries):
     # Gap sections pin claims by probe FILENAME (e.g. ABA-20-let.abas);
     # every filename cite must resolve to a manifest entry, and every
     # manifest probe must be filename-cited by at least one gap section.
-    probes_by_file = {probe: (tag, refusal) for tag, probe, refusal in entries}
+    probes_by_file = {probe: (tag, refusal)
+                      for tag, probe, refusal, _ctl, _det in entries}
     cited_files = set()
     for r in rows:
         # Filename pins live in any unit's adabasic section (batteries pin
@@ -534,7 +576,7 @@ def check_capability_manifest(root, rows, entries):
         if f not in probes_by_file:
             fail(f, "probe-coverage",
                  "gap cites probe file %s with no manifest entry" % f)
-    for _tag, probe, _refusal in entries:
+    for _tag, probe, _refusal, _ctl, _det in entries:
         if probe not in cited_files:
             fail(probe, "probe-relevance",
                  "probe %s filename-cited by no gap adabasic section"
@@ -660,17 +702,18 @@ def check_battery_encoder(u, txt, orig):
         # unknown: the encoder lives outside the fetched original
         # (unpinned import); the unit is PARTIAL with the gap disclosed,
         # and the human round verifies the claim once.
+        # r32 B7 (review r30 #21): the evidence must name the unpinned
+        # import file itself — a reason citing only the original
+        # ("no idea, see vesting.py:1") is an unevidenced claim, not an
+        # unpinned import.
         m = ENCODER_UNKNOWN_RE.match(line)
         if m:
             reason = (m.group(3) or "").strip()
-            if not encoder_reason_ok(reason, base):
+            if not unknown_encoder_ok(reason, base):
                 fail(u, "battery-encoder",
-                     "ENCODER %s unknown without reason citing %s:<line>"
+                     "ENCODER %s unknown without reason citing the unpinned "
+                     "import file (not the original %s) with evidence"
                      % (m.group(1), base))
-            elif not encoder_reason_has_evidence(reason):
-                fail(u, "battery-encoder",
-                     "ENCODER %s unknown reason is a bare cite, not evidence"
-                     % m.group(1))
             enc[m.group(1)] = None
     for which in ("datum", "redeemer"):
         if which not in enc:
@@ -741,6 +784,43 @@ def check_battery_encoder(u, txt, orig):
                  % (which, efile, start, end))
 
 
+def check_battery_source(u, txt):
+    """r32 B7: the battery must run the release pipeline, not print it.
+
+    A battery that stubs the runner via setattr (review r31 N2), points
+    SRC at another source (N3) or EXE at another compiler (N4), or
+    prints its own ROW/BATTERY-RESULT lines (N11) proves only what it
+    chooses to print. The source must import the shared harness and
+    call its entry points, pin the release CLI and the unit-source
+    root literally, name no other .abas file, and contain no runner
+    surgery or result-line printing (only battery_lib prints those)."""
+    if "battery_lib" not in txt:
+        fail(u, "battery-harness", "battery imports no shared battery_lib")
+    if "compile_levels(" not in txt:
+        fail(u, "battery-harness", "battery never calls compile_levels")
+    if "run_cases(" not in txt:
+        fail(u, "battery-harness", "battery never calls run_cases")
+    if "_build/install/default/bin/adabasic" not in txt:
+        fail(u, "battery-harness",
+             "battery pins no release CLI _build/install/default/bin/adabasic")
+    if "examples/corpus-idiomatic/cardano-2026-08-29" not in txt:
+        fail(u, "battery-harness", "battery pins no unit source root")
+    if 'UNIT = "%s"' % u not in txt:
+        fail(u, "battery-source",
+             "battery declares no UNIT = %r literal" % u)
+    abases = set(os.path.basename(p) for p in re.findall(r"[\w./-]+\.abas", txt))
+    for base in sorted(abases):
+        if base != u + ".abas":
+            fail(u, "battery-source",
+                 "battery names non-unit source %r" % base)
+    for pat in (r"B\.run\s*=", r"setattr\s*\(", r"__dict__",
+                r"__setattr__", r'print\(\s*"ROW', r"print\(\s*'ROW",
+                r'"ROW\s+%s', r'"ROW\s*\\t', r"BATTERY-RESULT"):
+        if re.search(pat, txt):
+            fail(u, "battery-harness",
+                 "battery contains runner surgery or result printing %r" % pat)
+
+
 def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
     bat = row.get("battery") or ""
     if not bat:
@@ -753,14 +833,9 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
         fail(u, "battery", "battery file missing: %s" % bat)
         return
     txt = open(bpath, errors="replace").read()
-    # r31 B6: the battery must compile through the shared harness, not
-    # stub verdicts (a lying harness printing expected ROWs is invisible
-    # to every verdict check; the source must show compile evidence).
-    if "compile_levels" not in txt:
-        fail(u, "battery-compile",
-             "battery shows no compile_levels evidence (stub harness?)")
-    if re.search(r"^\s*B\.run\s*=", txt, re.M):
-        fail(u, "battery-compile", "battery stubs the harness runner B.run")
+    # r32 B7: the battery must run the release pipeline, not print it
+    # (source pins, harness entry points, no runner surgery).
+    check_battery_source(u, txt)
     if (orig.get("commit") or "") not in txt:
         fail(u, "battery", "battery lacks pinned commit %s" % orig.get("commit"))
     if (orig.get("blob_sha") or "") not in txt:
@@ -944,10 +1019,28 @@ def splice(path, begin, end, block):
 
 def reverify_capability_probes(root, entries):
     """Live half: every capability probe must still refuse with its recorded
-    code. A probe that compiles (rc 0 or artifact written) or refuses
-    differently means a 'feature missing' claim is false: FAIL."""
+    code. r32 B7: the known-good control twin compiles FIRST — a probe
+    whose control refuses is inconclusive (a side reason, not the
+    claimed gap): FAIL. Then the probe must refuse with its code AND
+    its detail (the missing construct's name — a same-code typo fails
+    the pin). A probe that compiles (rc 0 or artifact written) or
+    refuses differently means a 'feature missing' claim is false: FAIL.
+    """
     exe = os.path.join(root, EXE_REL)
-    for tag, probe, refusal in entries:
+    for tag, probe, refusal, control, detail in entries:
+        cpath = os.path.join(root, CAPABILITY_PROBES_REL, control)
+        cart = os.path.join(root, "_build", "adabasic-corpus-reverify",
+                            control + ".uplc")
+        if os.path.exists(cart):
+            os.remove(cart)
+        c = subprocess.run([exe, "compile", cpath, "-o", cart],
+                           capture_output=True, text=True, timeout=300)
+        if c.returncode != 0 or not os.path.exists(cart):
+            fail(tag, "capability-control",
+                 "control %s REFUSES (rc=%d); probe %s is inconclusive: %.160s"
+                 % (control, c.returncode, probe,
+                    (c.stdout + c.stderr).replace("\n", " / ")))
+            continue
         ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
         art = os.path.join(root, "_build", "adabasic-corpus-reverify",
                            probe + ".uplc")
@@ -971,6 +1064,15 @@ def reverify_capability_probes(root, entries):
                      "probe %s at %s refuses without %s: %.160s"
                      % (probe, lvl, refusal, blob.replace("\n", " / ")))
                 ok = False
+                break
+            if detail not in blob:
+                fail(tag, "capability-probe",
+                     "probe %s at %s refuses %s but not the recorded "
+                     "construct %r: %.160s"
+                     % (probe, lvl, refusal, detail,
+                        blob.replace("\n", " / ")))
+                ok = False
+                break
         if ok:
             print("probe %s still refuses (%s)" % (probe, refusal))
 
@@ -1029,17 +1131,58 @@ def reverify(root, rows, batteries, probe_entries=()):
         # Constr tag is fed by at least one row, and the live tally
         # matches the ledger. The battery must print both compile lines
         # (a battery that never compiles proves nothing).
+        # r32 B7: the battery must really run the release pipeline, not
+        # print it. The artifacts are deleted before the run and must be
+        # recreated by it (a printing stub leaves nothing behind); the
+        # printed CLI identity (path + sha256, r32 battery_lib) must be
+        # the release exe and the printed source the unit's own .abas
+        # (a battery pointed at another source/compiler prints another
+        # identity and fails the pin).
+        import hashlib as _hashlib
+        art_dir = os.path.join(root, "_build", "adabasic-corpus", u)
+        for lvl in ("dflt", "o1"):
+            stale = os.path.join(art_dir, "%s.%s.uplc" % (u, lvl))
+            try:
+                os.remove(stale)
+            except OSError:
+                pass
         p = subprocess.run([sys.executable, bpath, "--terse"],
                            capture_output=True, text=True, timeout=900)
         out = p.stdout or ""
         if ("compile dflt rc=0" not in out or "compile o1 rc=0" not in out):
             fail(u, "reverify-battery",
                  "battery output lacks compile evidence lines")
+        for lvl in ("dflt", "o1"):
+            fresh = os.path.join(art_dir, "%s.%s.uplc" % (u, lvl))
+            if not os.path.exists(fresh):
+                fail(u, "reverify-battery",
+                     "battery recreated no %s artifact (stub?)" % lvl)
+        exe_path = os.path.join(root, EXE_REL)
+        try:
+            with open(exe_path, "rb") as f:
+                exe_sha = _hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            exe_sha = "missing"
+        cli_ok = src_ok = False
+        for line in out.splitlines():
+            if line.startswith("cli ") and " sha=" in line:
+                cli, sha = line[4:].rsplit(" sha=", 1)
+                if cli.replace("\\", "/").endswith(EXE_REL) and sha == exe_sha:
+                    cli_ok = True
+            if line.startswith("src "):
+                if line[4:].replace("\\", "/").endswith(
+                        "examples/corpus-idiomatic/cardano-2026-08-29/%s/%s.abas" % (u, u)):
+                    src_ok = True
+        if not cli_ok:
+            fail(u, "reverify-cli",
+                 "battery ran no pinned release CLI (path+sha)")
+        if not src_ok:
+            fail(u, "reverify-src",
+                 "battery compiled no pinned unit source")
         btxt = open(bpath, encoding="utf-8", errors="replace").read()
         want_tags = {"DATUM": set(), "REDEEMER": set()}
         for em in ENCODER_LINE_RE.finditer(btxt):
-            tagm = re.search(r"Constr\s+(\d+)", em.group(5))
-            if tagm:
+            for tagm in re.finditer(r"Constr\s+(\d+)", em.group(5)):
                 want_tags[em.group(1).upper()].add("Constr:%s:"
                                                   % tagm.group(1))
         fed_tags = {"DATUM": set(), "REDEEMER": set()}
@@ -1048,22 +1191,37 @@ def reverify(root, rows, batteries, probe_entries=()):
             tail = out[-400:] + (p.stderr or "")[-400:]
             fail(u, "reverify-battery", "battery did not PASS (rc=%d): %s"
                  % (p.returncode, tail.replace("\n", " / ")))
-            continue
+            # r32 B7: keep analyzing the printed ROWs anyway. A battery
+            # that self-fails on fabricated rows (fed-vs-declared
+            # divergence, KIND-foreign accepts) still names the row
+            # below; the PASS gate above already failed it.
+            if not m:
+                continue
         if m.group(1) != u:
             fail(u, "reverify-battery",
                  "BATTERY-RESULT names %s" % m.group(1))
         r = by_unit.get(u, {})
         lb = lbd = lbD = 0
+        accept_datum_shapes = set()
         for line in out.splitlines():
             rm = ROW_LINE_RE.match(line)
             if not rm:
                 continue
-            _tag, name, ds, do, rs, orig, art, dflt, o1, rest = rm.groups()
+            (_tag, name, ds, do, rs, frs, orig, art, dflt, o1,
+             rest) = rm.groups()
             if (ds not in ("none", "unknown") and do not in ("none", "unknown")
                     and ds != do):
                 fail(u, "reverify-wire",
                      "row %.60s feeds datum %s but declares datumobj %s"
                      % (name, ds, do))
+            # r32 B7: the fed redeemer is derived from the context
+            # actually fed, never trusted from the tuple. A row whose
+            # fed redeemer differs from the declared one is a
+            # fed-vs-declared divergence (review r31 N6).
+            if frs != rs:
+                fail(u, "reverify-redeemer",
+                     "row %.60s feeds redeemer %s but declares %s"
+                     % (name, frs, rs))
             if dflt != o1:
                 fail(u, "reverify-row",
                      "dflt/o1 split on row %.60s: %s vs %s" % (name, dflt, o1))
@@ -1086,6 +1244,7 @@ def reverify(root, rows, batteries, probe_entries=()):
                 fed_tags["REDEEMER"].add(rs[:rs.rfind(":") + 1])
             if orig == "accept" and art == "accept":
                 lb += 1
+                accept_datum_shapes.add(ds)
             elif orig == "reject" and art == "reject":
                 lbd += 1
             else:
@@ -1096,6 +1255,20 @@ def reverify(root, rows, batteries, probe_entries=()):
                     fail(u, "reverify-wire",
                          "ENCODER %s Constr tag %s fed by no row"
                          % (which.lower(), want))
+        # r32 B7 (review r30 #9): an honored accept must exercise the
+        # original's own datum encoding. A battery whose accept/accept
+        # rows all feed a self-declared wire tag while the ENCODER datum
+        # KIND tag rides only reject rows proves nothing about the
+        # original's shape — PARTIAL/FAITHFUL needs one honored accept
+        # on a KIND-declared datum Constr tag. (Redeemer KIND tags are
+        # covered by the every-tag-fed rule above.)
+        kind_wants = sorted(want_tags["DATUM"])
+        if kind_wants and not any(
+                any(s.startswith(w) for w in kind_wants)
+                for s in accept_datum_shapes):
+            fail(u, "reverify-kind-accept",
+                 "no accept/accept row feeds a datum KIND tag %s"
+                 % kind_wants)
         if ((lb, lbd, lbD) != (int(m.group(4)), int(m.group(5)),
                                int(m.group(6)))):
             fail(u, "reverify-tally",

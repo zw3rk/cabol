@@ -1,6 +1,6 @@
-{"refusal": "[ABAS-E2218]", "probe": "ABA-08-ctx-outputs.abas", "tag": "ABA-08"}
-{"refusal": "[ABAS-A4G-UNSUPPORTED-BODY]", "probe": "ABA-13-foreach.abas", "tag": "ABA-13"}
-{"refusal": "[ABAS-E2255]", "probe": "ABA-16-const-key.abas", "tag": "ABA-16"}
-{"refusal": "[ABAS-E2226]", "probe": "ABA-20-crypto-sha3.abas", "tag": "ABA-20"}
-{"refusal": "[ABAS-CTX-CORE]", "probe": "ABA-20-let.abas", "tag": "ABA-20"}
-{"refusal": "[ABAS-E2230]", "probe": "ABA-20-recursion.abas", "tag": "ABA-20"}
+{"refusal": "[ABAS-E2218]", "probe": "ABA-08-ctx-outputs.abas", "tag": "ABA-08", "control": "ABA-08-ctx-outputs-control.abas", "detail": "unknown ScriptContext field \"TxOutputs\""}
+{"refusal": "[ABAS-A4G-UNSUPPORTED-BODY]", "probe": "ABA-13-foreach.abas", "tag": "ABA-13", "control": "ABA-13-foreach-control.abas", "detail": "live output loop body shape changed during checking"}
+{"refusal": "[ABAS-E2255]", "probe": "ABA-16-const-key.abas", "tag": "ABA-16", "control": "ABA-16-const-key-control.abas", "detail": "OUTPUTS_PAY_ASSET_AT_LEAST argument must be a ByteString datum field"}
+{"refusal": "[ABAS-E2226]", "probe": "ABA-20-crypto-sha3.abas", "tag": "ABA-20", "control": "ABA-20-crypto-sha3-control.abas", "detail": "unknown function \"SHA3_256_EQ\""}
+{"refusal": "[ABAS-CTX-CORE]", "probe": "ABA-20-let.abas", "tag": "ABA-20", "control": "ABA-20-let-control.abas", "detail": "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"}
+{"refusal": "[ABAS-E2230]", "probe": "ABA-20-recursion.abas", "tag": "ABA-20", "control": "ABA-20-recursion-control.abas", "detail": "recursive FUNCTION call involving \"loop\""}

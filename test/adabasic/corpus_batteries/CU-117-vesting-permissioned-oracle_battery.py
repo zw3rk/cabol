@@ -40,7 +40,8 @@
 #   row 28: contract.py:51-55
 #!/usr/bin/env python3
 """Battery CU-117 refund/claim spending over VestingParams (vesting_oracle_fee contract.py) (adabasic). Oracle: pinned vesting_oracle_fee/vesting/contract.py (see SOURCE.md).
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art)."""
+Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+denominators count honored rows only: acc=6/14 rej=19/27 disclosed=8 rows=33 (lane 99 r32 B7)."""
 import os, subprocess, sys
 import os as _os
 REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
