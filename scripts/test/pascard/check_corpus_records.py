@@ -149,7 +149,9 @@ _CAP_NON_CLAIM = re.compile(
 _CAP_SHIPPED_DENY = [
     r"no if/then/else", r"no disjunction", r"\bno or\b.{0,20}surface",
     r"no (validator|script)[- ]parameter (construct|form|spelling)",
-    r"no constructor-payload binding",
+    r"no constructor[- ]payload",
+    r"upper-bound.{0,50}inexpressib|inexpressib.{0,50}upper-bound",
+    r"no equality\b",
     r"only (>=|lower-bound) .* evidenced",
     r"no upper-bound (view|endpoint|spelling)",
     r"no PosixTime",
@@ -169,12 +171,73 @@ def _cap_cli():
     return found or "pascard"
 
 
+_CAP_TAG_RX = re.compile(r"\[CAP:([A-Za-z\-]+)\]")
+_CAP_DENY_RX = re.compile("|".join(_CAP_SHIPPED_DENY), re.IGNORECASE)
+_CAP_DENY_PREFIX_RX = re.compile(
+    r"\b(no|has no|lacks|absence of|absent from)\b", re.IGNORECASE)
+_CAP_EXPLICIT_RX = re.compile(
+    r"inexpressib|unspellable|not spellable|cannot be spelled",
+    re.IGNORECASE)
+
+
+def classify_capability_line(s):
+    """Classify one gap-record line. Returns (kind, tags) where kind is
+    "deny" (false shipped-feature denial), "claim" (capability claim
+    needing tags), or None (not a claim)."""
+    if not s or GAP_HISTORY.search(s):
+        return None, []
+    if "neginf" not in s.lower() and _CAP_DENY_RX.search(s):
+        return "deny", []
+    sl = s.lower()
+    if _CAP_NON_CLAIM.search(s):
+        return None, []
+    if not explicit_claim(s):
+        if not (_CAP_DENY_PREFIX_RX.search(s)
+                and any(stem in sl for stem in _CAP_STEMS)):
+            return None, []
+    return "claim", _CAP_TAG_RX.findall(s)
+
+
+def explicit_claim(s):
+    return bool(_CAP_EXPLICIT_RX.search(s))
+
+
+def self_test_capabilities():
+    """Focused self-test for the missing-feature rule: every probe must
+    refuse, and the line classifier must sort known sentences."""
+    import subprocess
+    bad = []
+    cli = _cap_cli()
+    for tag, probe in sorted(CAPABILITY_PROBES.items()):
+        p = subprocess.run(["timeout", "60", cli, "check",
+                            str(REPO / "test/pascard/capability_probes" / probe)],
+                           capture_output=True, text=True, timeout=90)
+        if p.returncode == 0:
+            bad.append("probe %s (%s) compiles" % (tag, probe))
+    cases = [
+        ("- (t0In, amountIn) have no constructor-payload binding form",
+         "deny", []),
+        ("- X inexpressible - no output scan or counting", "claim", []),
+        ("- X inexpressible - no output scan [CAP:OUTPUT-SCAN]",
+         "claim", ["OUTPUT-SCAN"]),
+        ("- (retired form) X inexpressible - no output scan", None, []),
+        ("- Start spends (no reject statement on this surface; branch kept",
+         None, []),
+        ("- test blocks not carried: no test form exists", None, []),
+        ("- off-chain AuctionFactory classes not carried", None, []),
+        ("- datum stays unread, exactly like the source", None, []),
+    ]
+    for text, want_kind, want_tags in cases:
+        kind, tags = classify_capability_line(text)
+        if kind != want_kind or tags != want_tags:
+            bad.append("classify %r -> (%r, %r), want (%r, %r)"
+                       % (text, kind, tags, want_kind, want_tags))
+    return bad
+
+
 def check_capability_tags(units):
     import subprocess
-    tag_rx = re.compile(r"\[CAP:([A-Za-z\-]+)\]")
-    deny_rx = re.compile("|".join(_CAP_SHIPPED_DENY), re.IGNORECASE)
-    deny_prefix_rx = re.compile(
-        r"\b(no|has no|lacks|absence of|absent from)\b", re.IGNORECASE)
+    tag_rx = _CAP_TAG_RX
     cli = _cap_cli()
     probe_cache = {}
 
@@ -214,26 +277,18 @@ def check_capability_tags(units):
         # The shipped-feature denylist applies to the whole gap record
         # (header + pascard section): those sentences are always false.
         for ln in header_lines + sec.splitlines():
-            s = ln.strip()
-            if not s or GAP_HISTORY.search(s):
-                continue
-            if "neginf" not in s.lower() and deny_rx.search(s):
-                fail("%s: false shipped-feature denial %r" % (unit, s[:120]))
+            kind, _ = classify_capability_line(ln.strip())
+            if kind == "deny":
+                fail("%s: false shipped-feature denial %r" % (unit, ln.strip()[:120]))
         # The tag rule applies to LIMITATIONS pascard-section bullets
         # that state an explicit capability claim.
         for ln in sec.splitlines():
             s = ln.strip()
-            if not s.startswith("- ") or GAP_HISTORY.search(s):
+            if not s.startswith("- "):
                 continue
-            if not explicit_rx.search(s):
+            kind, tags = classify_capability_line(s)
+            if kind != "claim":
                 continue
-            sl = s.lower()
-            if _CAP_NON_CLAIM.search(s):
-                continue
-            if not (deny_prefix_rx.search(s)
-                    and any(stem in sl for stem in _CAP_STEMS)):
-                continue
-            tags = tag_rx.findall(s)
             if not tags:
                 fail("%s: capability claim names no [CAP:TAG] %r" % (unit, s[:120]))
                 continue
@@ -536,7 +591,20 @@ def check_status_table(corpus: Path, root: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", type=Path, default=REPO)
+    ap.add_argument("--self-test-capabilities", action="store_true",
+                    help="verify the capability-tripwire probes refuse and "
+                         "the claim classifier sorts known sentences")
     args = ap.parse_args()
+    if args.self_test_capabilities:
+        bad = self_test_capabilities()
+        if bad:
+            print("capability self-test FAIL %d:" % len(bad))
+            for b in bad:
+                print("  - " + b)
+            return 1
+        print("capability self-test PASS: %d probes refuse, classifier sorts fixtures"
+              % len(CAPABILITY_PROBES))
+        return 0
     root = args.root
     corpus = root / CORPUS
 
