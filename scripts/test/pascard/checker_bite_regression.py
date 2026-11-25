@@ -439,7 +439,9 @@ def main() -> int:
         extra = ""
         grc = 0
         if n == "c00":
-            grc, gout = run_gap(t, "CU-136")
+            # CU-133 is a standing RECORDED-GAP unit (CU-136 converted
+            # to PARTIAL in r32 B1); the pristine must refuse it.
+            grc, gout = run_gap(t, "CU-133")
             extra = "gap-refusal rc=%d %s" % (grc, gout)
         outs.append((n, desc, rc, first[:220], extra, grc))
         shutil.rmtree(t, ignore_errors=True)
