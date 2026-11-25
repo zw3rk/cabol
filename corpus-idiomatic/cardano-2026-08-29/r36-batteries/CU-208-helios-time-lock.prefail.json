@@ -6,7 +6,7 @@
  "oracle": {
   "blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636",
   "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973",
-  "note": "PRE-GAP form battery: Constr-datum beneficiary-arm form; rows are original-shaped (Constr datum) inputs the source rejects and the pre-gap form admits",
+  "note": "PRE-GAP form battery: Constr-datum beneficiary-arm form; rows are non-original-shaped (Constr datum) inputs the source rejects at validator.hl:20 and the pre-gap form wrong-admitted",
   "path": "validator.hl",
   "repo": "wowica/helios-time-lock",
   "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893"

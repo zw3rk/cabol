@@ -20,10 +20,12 @@
 / a Constr errors at validator.hl:20), yet the pre-gap Constr form
 / admitted such spends (value-proven: r36 prefail battery CU-208.prefail,
 / CLAIM-NOT-VERIFIED, default and -O1). A constrType record always decodes
-/ Constr tag 0 (KRD-14) and no List-datum spelling exists on this surface,
-/ so the guard cannot be restored on the locked surface and the unit
-/ refuses instead of shipping: the honest guard below names the
-/ inexpressible list-datum decode, and `karda check` / `karda compile`
+/ Constr tag 0 (KRD-14), and no locked view reads a List datum past its
+/ head (`first`/`count` exist; no tail/index prim, `field` is Constr-only),
+/ so the owner/beneficiary positions are unreachable and the guard cannot
+/ be restored on the locked surface: the unit refuses instead of shipping.
+/ The honest guard below names the inexpressible list-datum decode, and
+/ `karda check` / `karda compile`
 / (default and -O1) refuse with the located KARD-E2905 unknown-function
 / diagnostic and no artifact is written.
 
@@ -42,7 +44,8 @@ timeLockLogic:{[tx;datum]
   / hasTimeLockPassed is tx.time_range.is_after(datum.lockUntil)
   / (validator.hl:20), but datum.lockUntil reads headList(unListData(datum))
   / and the datum here must be a List; no List-datum decode exists on this
-  / surface (constrType always decodes Constr, KRD-14), so the honest guard
+  / surface (constrType always decodes Constr, KRD-14; no tail/index
+  / prim, no List positional read past the head), so the honest guard
   / below names the inexpressible decode and the unit refuses with located
   / KARD-E2905.
   require["time lock holds over list datum (recorded gap: no list-datum decode)";

@@ -36,7 +36,7 @@
 / order.
 
 / Subject choice: the locked surface fixes one spending datum type per
-/ combinator application, passes no redeemer (KRD-15(4)), and
+/ combinator application, redeemer payloads never reach the policy (KRD-15(4)/(6)), and
 / exportValidator explicitly selects exactly one compiled entry
 / (authority LD-K3); the source's four endpoints span three datum
 / types and two purposes. This artifact renders the spending
@@ -46,8 +46,9 @@
 / idiom for decision paths (KRD-15(4)) is unavailable under this
 / lane's one-file interlock. No purpose is swapped: the rendered
 / endpoint is spending, three of the four source endpoints are
-/ spending, and no minting combinator exists under which init could
-/ be stated at all (KRD-15(2); the CU-084/CU-201 posture).
+/ spending, and init is still unstated: the sanctioned minting combinator (KRD-27)
+ / exposes only the scalar own-policy mint view while init needs
+ / output/inline-datum/CID views (see LIMITATIONS.md karda bullet 1).
 
 / Mapping: the spendingValidator combinator owns the spending purpose
 / (stated at the call site), the raw ABI, and the required-Just
@@ -118,7 +119,8 @@ imports:`PlutusV3`MasterpieceDatumV1;
 
 / Pure business logic receives checked TxInfo and RootNft values.
 commitLogic:{[tx;datum]
-  / masterpiece.pebble:154, :244 -- the root version is pinned to 1
+  / Pre-gap form (superseded by the KARD-E2905 refusal at check; recorded
+  / gap stands): masterpiece.pebble:154, :244 -- the root version is pinned to 1
   / at genesis and on every continuing root; transposed here onto
   / the spent datum (see the mapping above).
   require["root version must be 1";(datum`version)=1];
