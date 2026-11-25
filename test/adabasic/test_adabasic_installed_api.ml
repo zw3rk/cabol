@@ -157,7 +157,10 @@ let baseline_interfaces =
     (* Lane 99 r10 (review r9 N1): [canonical_parse_error_outcome] joins
        the interface (shared check/compile parse-error home). Additive
        only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "c1dd14201659b838926bf2340be7f9bc");
+    (* Lane 99 r32 B2 (r31 C2 contract route): [compile_contract_parameterized]
+       joins the interface (factory parameter application entry). Additive
+       only — no existing entry changed; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "f7cbca49cab4f534373babf9fb124868");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -193,7 +196,11 @@ let baseline_interfaces =
     (* Lane 99 r2 item 3 (q2 d1): [nest_paid_legs_admitted] joins the
        interface (shared nest paid-leg admission). Additive only; digest
        re-pinned. *)
-    ("basic_context_residual.mli", "2231b24b5641bb7b04c9a5b267f9fb33");
+    (* Lane 99 r32 B2 (r31 C2 contract route): [parameter_decode] and
+       [parameter_decode_plan] join the interface (per-parameter decode
+       plan shared with the factory routes). Additive only — no existing
+       entry changed; digest re-pinned. *)
+    ("basic_context_residual.mli", "4d103e06a13655682a61a4f328834e1d");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.

@@ -261,7 +261,10 @@ let test_cu146_gap_refusal _ =
   | Error error ->
       assert_equal ~msg:"CU-146 gap code" ~printer:(fun s -> s) "ABAS-E2279"
         error.Syntax.code;
-      assert_equal ~msg:"CU-146 gap line" ~printer:string_of_int 115
+      (* Lane 99 r32 B2: pinned at 118 since r31 B6-docs (24d9a0c08),
+         which added three comment lines above the DIM; the refusal site
+         is still the `DIM State ... = Ctx.Datum` line, column 5. *)
+      assert_equal ~msg:"CU-146 gap line" ~printer:string_of_int 118
         error.Syntax.span.start.line;
       assert_equal ~msg:"CU-146 gap column" ~printer:string_of_int 5
         error.Syntax.span.start.column);
