@@ -147,7 +147,7 @@ backup "$U/$G05/$G05.karda"
 python3 - <<'P' >/dev/null
 import os
 p=os.environ['U']+'/'+os.environ['G05']+'/'+os.environ['G05']+'.karda'; t=open(p).read(); hdr=''.join(l for l in t.splitlines(True) if l.startswith('/'))
-open(p,'w').write(hdr+'imports:\`PlutusV3;\na:{[] 1 = 1};\ncompiledValidator:PlutusV3.validator[a];\nPlutusV3.exportValidator[\`compiledValidator;compiledValidator];\n')
+open(p,'w').write(hdr+'imports:`PlutusV3;\na:{[] 1 = 1};\ncompiledValidator:PlutusV3.validator[a];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n')
 P
 expect_fail gap_source_now_compiles 1 "$G05U"
 
