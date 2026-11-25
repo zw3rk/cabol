@@ -891,6 +891,14 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
    ounit2 unix))
 
+; Lane 99 r31 C1: lazy reads of optional/absent ledger fields (validity
+; lower bound, datum content, redeemer views) fire only on using paths.
+(test
+ (name test_lazy_context_reads)
+ (modules test_lazy_context_reads)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix))
+
 (test
  (name test_ra_select_case_binds)
  (modules test_ra_select_case_binds)

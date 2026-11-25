@@ -147,6 +147,14 @@ type slot =
   | Unassigned
   | Assigned of Cps.var
 
+(* Lane 99 r31 C1: a lazily-read ledger field. The runner inlines that
+   read's decode with the use site's continuation, so the decode's fault
+   (absent/infinite bound, malformed datum, wrong-shaped redeemer) fires
+   only on paths that evaluate the read. The runner closes over the
+   already-bound context projections; each run draws fresh names from
+   the lowering supply, so repeated uses stay deterministic. *)
+type reader = (Cps.var -> Cps.term) -> Cps.term
+
 type env = {
   vars : slot String_map.t;
   (* M2: the decoded TxInfo.signatories LIST value (unlisted from
@@ -156,9 +164,18 @@ type env = {
   (* M2: the decoded validity upper bound as (value, infinite-flag);
      the fence nodes lower against this pair. *)
   validity_end : (Cps.var * Cps.var) option;
+  (* Lane 99 r31 C1: per-use decoders for hoisted reads whose fault
+     must not fire on paths that skip them (datum fields, validity
+     lower bound, redeemer tag/int/bytes views). [Name] consults this
+     map only when [vars] has no entry, so a user LET that shadows a
+     datum field name keeps ordinary shadowing semantics, and branch
+     joins never see these entries. *)
+  readers : reader String_map.t;
 }
 
-let empty_env = { vars = String_map.empty; signers = None; validity_end = None }
+let empty_env =
+  { vars = String_map.empty; signers = None; validity_end = None;
+    readers = String_map.empty }
 
 type supply = {
   mutable next : int;
@@ -347,10 +364,23 @@ and lower_expr info env (expression : Core.expr) (k : Cps.term -> Cps.term) :
   | Core.Name binding -> (
       match String_map.find_opt (key binding.Core.declared_name) env.vars with
       | Some (Assigned var) -> k (Builder.var sp var)
-      | Some Unassigned | None ->
+      | Some Unassigned ->
           unlowered stripped.span
             (Printf.sprintf "name %S is not bound to a lowered value"
-               binding.Core.declared_name))
+               binding.Core.declared_name)
+      | None -> (
+          (* Lane 99 r31 C1: a hoisted ledger read fires only where it
+             is used — inline its decode with this use's continuation. *)
+          match
+            String_map.find_opt
+              (key binding.Core.declared_name)
+              env.readers
+          with
+          | Some run -> run (fun value -> k (Builder.var sp value))
+          | None ->
+              unlowered stripped.span
+                (Printf.sprintf "name %S is not bound to a lowered value"
+                   binding.Core.declared_name)))
   | Core.Unary (Core.Positive, inner) -> lower_expr info env inner k
   | Core.Unary (Core.Negate, inner) ->
       lower_expr info env inner (fun value ->
