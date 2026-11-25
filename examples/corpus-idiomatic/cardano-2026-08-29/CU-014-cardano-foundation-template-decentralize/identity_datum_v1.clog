@@ -1,0 +1,3 @@
+% Sibling module for CU-014 (gap probe): IdentityDatum(ownerPkh)
+% (DecentralizedIdentityValidator.scala:16) single-field case class.
+:- constructor(identity_datum, 0, identity_datum(payment_key_hash)).

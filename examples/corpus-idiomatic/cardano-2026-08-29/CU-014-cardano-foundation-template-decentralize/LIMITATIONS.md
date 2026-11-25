@@ -158,3 +158,9 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL (was RECORDED-GAP E3102), rows=10 accepts=1/1 rejects=5/9 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-014-cardano-foundation-template-decentralize_battery.py (verify 10-row table).
+- Change: sibling identity/delegation/attribute datum modules installed (E3102 retired); honest TransferOwnership leg exact; Revoke + all mint legs fail-closed.
+- Disclosure: 4 over-accepts (countersig, token-carry, datum-update, payload-blind tag). CAP-DATUM-SCHEMA-MODULE + CAP-SIGNER-TYPED-DATUM-FIELD retired.
