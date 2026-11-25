@@ -38,7 +38,7 @@
 - command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r37, verified this session)
 - exit: 1 (check), 1 (compile default), 1 (compile -O1)
 - mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 131, column 5-line 131, column 23: unknown function `MasterpieceCidSync`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- diagnostic: KARD-E2905 line 133, column 5-line 133, column 23: unknown function `MasterpieceCidSync`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
 
 ## cardalog
 
