@@ -27,7 +27,7 @@ Lane uncertainties for the reviewer: No parser/build/parse was run - the ask for
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Five per-state timeout fences (yaml:140-148) are upper-bound requirements; only lower-bound validity views are evidenced, so every arm is fail-open in time.
+- Five per-state timeout fences (yaml:140-148) are upper-bound requirements with a shipped spelling (EndsBefore, CU-136); the arms stay dropped on state-threading and amount legs, so the fences are not instantiated and every arm is fail-open in time.
 - No state threading or continuation-datum form: arms fire in any order, repeatedly, and without prior deposits; deposit amounts are fail-open (no value-received-by-script accessor).
 - Payout-timing deviation: Marlowe close payouts via the payout validator and driver Withdraws (yaml:306, yaml:318) are untranslated (single program, PAS-01); at-least payments are demanded in the input-applying tx.
 - Marlowe's redeemer is a dynamic input list; the seven-constructor enum is an artifact-side ABI (disclosed per PAS-18).

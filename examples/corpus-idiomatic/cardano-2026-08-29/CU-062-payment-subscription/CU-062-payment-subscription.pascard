@@ -71,9 +71,12 @@
    reference-token possession, and no token-membership predicate exists on
    this surface (PAS-15(12)); input/output/reference-input access by
    redeemer-carried index has no accessor (PAS-15(6)/(8), with PAS-12 barring
-   manual output scans); address-credential and datum equality have no form
-   (PAS-15(11): only >= is evidenced); quantity and fee arithmetic is barred
-   (PAS-15(11)/(12)). Extend (validation.ak:223-312) dies on these: the
+   manual output scans); address-credential and datum equality spell with
+   = where the operands are comparable Integers or key hashes
+   (CU-022/CU-058) - the spent-input identity and own-credential legs stay
+   dropped on token possession and index-addressed access (PAS-15(12)/(6)/
+   (8)); quantity and fee arithmetic is barred (PAS-15(11)/(12)). Extend
+   (validation.ak:223-312) dies on these: the
    spent-input identity and own-credential conjuncts (:241-243) are the
    spending boundary itself, structural here (the CU-112/CU-113 own-input
    reading); the service-token leg (:253-258), the service reference datum

@@ -31,7 +31,8 @@
     operations; PAS-11 forbids invented mint accessors and OwnPolicyId),
     the arithmetic (all_locked - all_unlocked) * wrapping_factor
     (:96-98) and the b"w" + token_name wrapped-name construction (:92)
-    (PAS-15(11): only >= is evidenced), the inline-datum assertion
+    (PAS-15(11): comparison covers >= and =, CU-022/CU-058; arithmetic
+    beyond that unreached), the inline-datum assertion
     txo.datum == SomeOutputDatum(b"") (:54-56) (PAS-15(8) Option/Some;
     no output-datum access form), the credential inspection and address
     construction own_policy_id / own_address (:33-43) (no credential or

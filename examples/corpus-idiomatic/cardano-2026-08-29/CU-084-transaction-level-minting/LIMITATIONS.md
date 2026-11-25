@@ -91,7 +91,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
 - Bare-accept body failed OPEN (retired form) where the source spend validator rejects when the mint check fails — recorded deviation, not a silence.
 - Mint-field token lookup and non-emptiness check (validate_mint_minimal, !dict.is_empty) unexpressible: PAS-15(11) negation, (12) Value ops; PAS-11 forbids invented mint accessors like Context.Tx.Mint reads.
 - Positional redeemer lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index) unexpressible: PAS-15(8) Option/Some partial lookups, (6) collection access.
-- ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: no purpose-inspection or equality form on the surface (only >= is evidenced, PAS-15(11)).
+- ScriptPurpose construction and equality Mint(hash) / rdmr_pair.1st == mint_purpose: purpose inspection and equality spell through the purpose cast with = (purpose-cast and CU-022/CU-058 precedents); the Mint-purpose leg is not instantiated on this spending arm.
 - Callback mint_validator: fn(Redeemer, Dict<AssetName, Int>) -> Bool unexpressible: PAS-15(7) functions; no Dict or generic Pairs types (PAS-15(9) covers lists only).
 - No minting-purpose artifact written: the pattern's policy logic is a user callback whose body is not in the source file; writing one would fabricate it.
 - No policy id preserved: the source is fully parameterized (mint_script_hash); none fabricated.

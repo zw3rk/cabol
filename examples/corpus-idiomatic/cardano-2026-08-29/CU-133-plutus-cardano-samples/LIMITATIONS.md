@@ -24,7 +24,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Core policy x*x == y (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the retired form accepted any spend of the bounty output.
-- No integer-equality predicate exists on this surface (PAS-13 redeemer predicates are Sha256/Message only), so even x == y cannot be spelled.
+- Integer equality spells with = (CU-022/CU-058); the MathBounty leg stays dropped on its multiplication operator (PAS-15(11)), so x*x == y is not instantiated [CAP:ARITH].
 - Bare-Integer redeemer has no surface form: no action enum declared (would fabricate a redeemer ABI) and no case dispatch written (CU-141/FC02 precedent, PAS-18).
 - Net acceptance relation: strictly weaker than source - the artifact's acceptance set strictly contains the source-accepted set (documented fail-open, PAS-19(c), CU-084/CU-081/CU-159 precedent).
 - Source's commented-out deadline leg (mDeadline/deadlineReached, :51, :63-66, :105, :197-198) left untranslated as dead source text; no validity guard added.

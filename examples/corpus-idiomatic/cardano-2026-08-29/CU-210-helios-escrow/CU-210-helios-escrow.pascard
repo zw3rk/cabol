@@ -29,8 +29,9 @@
    either/or —
    benefactor-signed refund-plus-cancel-fee (:87-97) or beneficiary-
    signed full refund (:98-99) — is flattened fail-closed to both
-   signatures (no disjunction on this surface, PAS-15(11); CU-017
-   recorded idiom), and the neither-signed in-window reject (:100-101)
+   signatures (conjunction require-idiom, CU-017 recorded idiom;
+   disjunction spells through the or-require idiom and was not used
+   here), and the neither-signed in-window reject (:100-101)
    has no reject form (PAS-15(4)). The window lower half
    cancelWindowStart <= now is spelled StartsAtOrAfter (inclusive;
    grounded in the pinned HeliosLang compiler: TimeRange::new builds
@@ -64,8 +65,9 @@
    style, the exact identifiers dropping the source's Pkh suffix
    (beneficiaryPkh -> beneficiary, benefactorPkh -> benefactor;
    CU-208 lockUntil precedent), for positions 0-6; Time fields are
-   Integer POSIX milliseconds (no PosixTime type, PAS-15(10); no unit
-   conversion). paymentTokens (String, datum position 7, tail, unread
+   Integer POSIX milliseconds (the surface PosixTime spelling,
+   PAS-15(10); no unit conversion). paymentTokens (String, datum
+   position 7, tail, unread
    by the validator policy) is dropped — no String field type
    (PAS-15(10)) — so fields 0-6 keep their wire positions;
    cancelFee, cancelWindowEnd, and createdAt are carried unread (CU-139

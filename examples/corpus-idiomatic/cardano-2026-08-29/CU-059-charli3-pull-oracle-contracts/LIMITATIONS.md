@@ -44,7 +44,7 @@ Lane uncertainties for the reviewer: License recorded AGPL-3.0-only exactly as t
 - All time fences inexpressible: is_aggstate_expired Option/lookup, validate_dismissing_period t+period arithmetic (core/checks.ak:826-836), RemoveOracle pause window (oracle.ak:402-412), get_current_time midpoint (time.ak:11-26) (PAS-15(8)/(11), PAS-10)
 - All input/output/reference-input scans inexpressible: auth_by_nft (nft_based_auth.ak:7-31), find_out_datum_and_value/find_referenced_datum (core/checks.ak:144/193), list.at by redeemer-carried index (oracle.ak:373), count_dismissed_reward_accounts, does_not_produce_own_nft_outputs (PAS-15(6)/(8), PAS-12)
 - Value conservation/equality conserves_utxo_value_strict (core/checks.ak:447) inexpressible (PAS-15(12)); mint-map token lookups barred (PAS-11); median/fee/IQR arithmetic barred (PAS-15(11))
-- Validator parameter oracle_conf (platform_auth_nft, pause/dismissing periods, fee_token Option) dropped — no script-parameter form (PAS-21(3)); feeds only dropped legs, nothing fabricated
+- Validator parameter oracle_conf (platform_auth_nft, pause/dismissing periods, fee_token Option) dropped — script parameters ship (CU-148/PAS-26), while the config record (with Option field) has no declarable parameter type on this surface (PAS-15(3)/(8)/(10)); feeds only dropped legs, nothing fabricated (PAS-21(3))
 - Source fail labels E1/E2/E3 dropped — no reject channel (PAS-15(4)); undeclared redeemers reject by matching no branch, mirroring oracle.ak:534/538-540
 - Parse gate not run — prohibited for this lane (controller verifies); artifact replicates the accepted W7 CU-062 shell form
 

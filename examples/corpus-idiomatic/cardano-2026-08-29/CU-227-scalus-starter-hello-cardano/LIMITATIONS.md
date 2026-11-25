@@ -26,8 +26,8 @@ Lane uncertainties for the reviewer: Parser/build not run (lane-forbidden); lock
 - Battery refs: CU-227.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-227.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - tokenName equality leg dropped: no mint-entry access or byte-string comparison form (PAS-11, PAS-15(11)); TokenName not declarable (PAS-15(10))
-- mint-deadline leg dropped: no validity upper-bound view (only lower-bound StartsAtOrAfter/StartsAfter evidenced; no Ends* spelling in any pascard artifact, grep-verified 2026-09-27); 1893456000000 recorded in header only
-- mint-vs-burn amount-sign split inexpressible: no mint-value inspection and no if/then (PAS-15(5))
+- mint-deadline leg kept as the strict EndsBefore fence against literal 1893456000000 (upper-bound spelling ships, CU-136); the token-name match and amount-sign split stay dropped on their own legs
+- mint-vs-burn amount-sign split inexpressible: no mint-value inspection and no if/then (PAS-15(5)) [CAP:MINT]
 - adminPubKeyHash deployment parameter rendered as 56-zero placeholder const: trust-model change from deployment-parameter to placeholder configuration (PAS-21(3))
 - MintsExactlyOne pins quantity to exactly +1: source-valid burns (negative amounts, allowed anytime) and multi-quantity mints are rejected - liveness loss, disclosed; net relation neither weaker nor stronger
 - weaker corner disclosed: mints after 2030-01-01 or with unbounded validity upper bound, and mints of a non-configured token name, pass without the source's checks

@@ -18,8 +18,9 @@
     lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index)
     (PAS-15(8) Option/Some partial lookups, (6) collection access), the
     ScriptPurpose construction and equality Mint(mint_script_hash) ==
-    rdmr_pair.1st (no purpose-inspection or equality form on this surface;
-    only >= is evidenced, PAS-15(11)), and the
+    rdmr_pair.1st spell through the purpose cast with = (purpose-cast and
+    CU-022/CU-058 equality precedents); the Mint-purpose leg is not
+    instantiated on this spending arm, and the
     fn(Redeemer, Dict<AssetName, Int>) -> Bool callback (PAS-15(7)
     functions; no Dict or generic Pairs types are declarable, PAS-15(9)
     covers lists only). The expressible subset is the spending program

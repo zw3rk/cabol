@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: Parse not run (non-goal; controller verifie
 - dict.has_key(expected_tokens, assetName) on the spent value (token-transfer.ak:66) unexpressible — no value inspection (PAS-15(12)).
 - Anti-batching scan — no output departing the script address may carry a foreign policy or unexpected asset name (token-transfer.ak:42-62) — unexpressible: no output iteration (PAS-15(6)), no value/address comparison forms.
 - Net acceptance relation (PAS-19): neither weaker nor stronger — weaker on the asset-present leg (drops anti-batching and asset-presence beyond the signature), stronger on the dust escape hatch (source `None -> True` lets anyone spend; artifact keeps it receiver-gated, fail-closed there).
-- Tautological belt-and-braces check `expected_policy == policy` (token-transfer.ak:65) has no counterpart (semantically vacuous given the list.find equality predicate, and inexpressible).
+- Tautological belt-and-braces check `expected_policy == policy` (token-transfer.ak:65) dropped as semantically vacuous (the list.find equality predicate already enforces it; equality spells with =, CU-022/CU-058).
 - Source datum (_datum_opt) and redeemer (_redeemer) are unused in the source; artifact declares no datum record and dispatches no redeemer arm (faithful — no ABI to preserve).
 - Four Aiken test blocks are test scaffolding, not on-chain policy, and are not translated.
 - else(_) { fail } (every non-spend purpose fails) is realized by the single-purpose `purpose spending` artifact (purpose pinning).

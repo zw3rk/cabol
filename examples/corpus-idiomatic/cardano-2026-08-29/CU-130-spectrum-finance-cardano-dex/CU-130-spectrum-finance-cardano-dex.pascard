@@ -30,7 +30,8 @@
     rejects. The whole per-branch policy sits below the expressive subset:
     the assetClassValueOf reserve and mint readings and the
     maxLqCap - negLq liquidity arithmetic (PAS-15(12) Value operations,
-    (11) arithmetic; only >= is evidenced), the NFT scan over outputs with
+    (11) arithmetic beyond the evidenced comparison, >= and = per
+    CU-022/CU-058), the NFT scan over outputs with
     early return (PAS-15(6)/(7)/(8)), the selfIx input indexing
     (PAS-15(6)/(8)), the datum/address/length equalities and every <=
     comparison (PAS-15(11)), the swap constant-product arithmetic

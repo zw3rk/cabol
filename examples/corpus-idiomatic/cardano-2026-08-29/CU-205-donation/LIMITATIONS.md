@@ -73,7 +73,7 @@ Lane uncertainties for the reviewer: Helios .head on an empty outputs_sent_to li
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Split arithmetic dropped: getDonationAmt orderAmount*(100-SPLIT)/100 (donation.hl:40) inexpressible - no arithmetic operators (PAS-15(11)), no function declarations (PAS-15(7)).
+- Split arithmetic dropped: getDonationAmt orderAmount*(100-SPLIT)/100 (donation.hl:40) inexpressible - no arithmetic operators (PAS-15(11)), no function declarations (PAS-15(7)) [CAP:ARITH].
 - Conditional min-Ada floor (if/then/else, donation.hl:42-46) dropped as a branch (PAS-15(5)); its guaranteed consequence survives as the donor >= minAda lower bound.
 - Merchant exact-amount output leg (donation.hl:64) dropped - depends on the dropped arithmetic; no sound expressible lower bound exists for the merchant remainder.
 - Both exact-equality value checks (donation.hl:65,73) weakened to AtLeast lower bounds - no value-equality form on this surface; net acceptance relation strictly weaker (stated in header, PAS-19).

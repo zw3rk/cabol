@@ -164,7 +164,8 @@
    through its predecessor arm. (4) The exercise decision itself: the
    choice value (0 closes, 1 exercises, Options.hs:129, :170) and the
    oracle in-the-money branch (:132) have no carrier (no
-   value-of-choice accessor, PAS-13; no if/then/else, PAS-15(5)), so
+   value-of-choice accessor, PAS-13; branching spells as if-expressions
+   where an operand exists, and none exists here), so
    the exercise arm is fail-open on the decision. (5) The two token
    identities (above). (6) The priceFeed Just instantiation (above).
    (7) Close-payout distribution through the Marlowe payout validator

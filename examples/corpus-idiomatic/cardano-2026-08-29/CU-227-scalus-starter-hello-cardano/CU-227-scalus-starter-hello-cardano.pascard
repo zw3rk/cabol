@@ -31,7 +31,8 @@
     not a value taken from the source; instantiation moves admin
     selection from deployment-parameter configuration to artifact-level
     placeholder configuration (the CU-019/CU-051 disclosure). The
-    minting purpose has no datum; none is declared. The redeemer is
+    minting arm declares no datum, matching the source (which binds the
+    redeemer to _ and never inspects it); none is declared. The redeemer is
     unused, so no redeemer declaration or dispatch is emitted and
     acceptance is identical for every redeemer value (the
     CU-019/CU-020/CU-201 posture). The source's error strings are

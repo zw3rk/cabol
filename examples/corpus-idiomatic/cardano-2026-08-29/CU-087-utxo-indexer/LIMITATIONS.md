@@ -30,8 +30,9 @@ Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/buil
   at -O1: retired form accepted, consumer rejects).
 - Every leg is inexpressible: the per-input walk with positional list.at
   lookups has no loop or collection access (PAS-15(6),(8)); the
-  payment-credential/Script-hash equality reads address internals no form
-  reaches (only >= is evidenced, PAS-15(11)); ScriptPurpose inspection with
+  payment-credential/Script-hash equality reads address internals beyond
+  the evidenced comparison (= and >=, CU-022/CU-058, with the shipped
+  SpendingScript cast); ScriptPurpose inspection with
   Spend filtering has no surface; index arithmetic and ==/&& chains sit
   outside the operator surface (PAS-15(11)); the helpers' indices list,
   script-hash parameters and callbacks have no declarable form (PAS-15(7),
@@ -52,7 +53,7 @@ Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/buil
 - No library/module form (PAS-15(1)): the two helper functions cannot ship as callables; rendered as one entry program, modular structure dropped.
 - No function declarations or higher-order values (PAS-15(7)): validation_logic and the spend_redeemer_coercer/stake_credential_extractor callbacks are undeclarable; their per-pair policy legs dropped.
 - No loops, collection iteration, or tx inputs/outputs/redeemers accessor (PAS-15(6)): the per-input walk and list.at positional lookups (source :26-53, :101-129) dropped.
-- No address/credential read or equality (only >= comparison evidenced, PAS-15(11)): payment_credential == Script(spending_script_hash) (:34) and stake-credential equality (:91, :115-116) dropped.
+- No address/credential read (comparison covers >= and =, CU-022/CU-058, with the shipped SpendingScript cast): payment_credential == Script(spending_script_hash) (:34) and stake-credential equality (:91, :115-116) read address internals beyond the evidenced forms, dropped.
 - No ScriptPurpose inspection: the Spend(_)-only redeemer filter (:87) dropped.
 - No Option/Some partial lookups (PAS-15(8)): expect Some(x) = list.at(i) (:39, :113-114) dropped.
 - No arithmetic/equality/boolean operator surface (PAS-15(11)): i+1, ==, && ascending-index discipline (:38, :112) dropped.

@@ -110,7 +110,8 @@ Family CU-161 Smart Tokens programmable logic (seungheonoh/
     6/8), the Value aggregation, union, negation, signed-delta and
     per-asset containment checks (gap 12), credential/address equality
     and constructor-tag dispatch (Credential is outside the evidenced
-    field types, gap 10; only >= is evidenced, gap 11), the sorted merge
+    field types, gap 10; comparison covers >= and =, CU-022/CU-058,
+    gap 11), the sorted merge
     walks and fixpoint helpers (gaps 6/7/9), the redeemer-map walk (gap
     6), and the index arithmetic (gap 11). The punsafeCoerce/pasConstr
     data plumbing, pcheck-style condition folding and the hoisted

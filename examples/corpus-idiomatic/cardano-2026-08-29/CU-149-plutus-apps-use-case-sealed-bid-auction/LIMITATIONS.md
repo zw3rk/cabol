@@ -93,7 +93,7 @@ Lane uncertainties for the reviewer: (1) The AuctionStateV1 field choice — sin
 - Re-reveal upper fence lessThan (1 + apPayoutTime) (:217) dropped (PAS-10).
 - apAsset (Value, :83) unrepresentable (PAS-15(12)) - dropped from the datum; the owner asset payout (:204) and winner asset payout (:231) legs failed open (retired form).
 - Payout owner payment (:230) weakened exact-to-AtLeast; vacuous on the no-reveal payout under the 0 sentinel.
-- State-machine continuing-output datum/value relock and state-UTxO authentication (mkValidator :250-252; no thread token, :245) inexpressible - the flat datum ABI is advisory; no branch verifies a transition against the recorded sealed-bid list.
+- State-machine continuing-output datum/value relock and state-UTxO authentication (mkValidator :250-252; no thread token, :245) inexpressible - the flat datum ABI is advisory; no branch verifies a transition against the recorded sealed-bid list [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
 - Source Addresses (apOwner :82, sealedBidBidder :96, revealedBidBidder :109) mapped to PaymentKeyHash - recorded nominal coarsening (CU-012 precedent).
 - POSIXTime -> Integer (:84-85) per PAS-15(10).
 - AuctionParams relocate from compile-time validator parameters to datum fields (PAS-21(3)) - instance/trust-model change.

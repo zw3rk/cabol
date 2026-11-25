@@ -77,10 +77,10 @@ Lane uncertainties for the reviewer: Helios TimeRange.contains is recorded as in
 
 - Redeemer constructor payloads dropped (Cancel txId/utxoIdx; Complete txOutIds []TxOutId; TxOutId struct) — no constructor-payload or list types (PAS-15(3)/(9)); constructor order Cancel=0/Complete=1/Recycle=2 preserved (PAS-18), so redeemer-driven input selection is unexpressible.
 - Datum field paymentTokens (String, position 7, tail; unread by source policy) dropped — no String field type (PAS-15(10)); fields 0-6 keep wire positions.
-- Time fields typed Integer POSIX milliseconds, no unit conversion — no PosixTime type (PAS-15(10)).
+- Time fields typed Integer POSIX milliseconds, no unit conversion (the surface PosixTime spelling, PAS-15(10)).
 - BETA_TESTER_MPH const and the beta-tester service-fee waiver dropped — no input policy-membership predicate or Value ops (PAS-15(6)/(12)).
 - Service-fee computation dropped (getServiceFeeAmnt: percent arithmetic, 3-ada floor, 2-ada beneficiary floor; consts minServiceFeePercent/minServiceFeeLovelace) — no arithmetic beyond >= (PAS-15(11)), no if/else (PAS-15(5)), no function declarations (PAS-15(7)).
-- Cancel signer either/or flattened fail-closed to both signatures (no disjunction, PAS-15(11); CU-017 recorded idiom); the neither-signed in-window reject has no reject form (PAS-15(4)).
+- Cancel signer either/or flattened fail-closed to both signatures (conjunction require-idiom, CU-017 recorded idiom; disjunction spells through the or-require idiom and was not used here); the neither-signed in-window reject has no reject form (PAS-15(4)).
 - Cancel upper-bound time legs dropped (outer cancelWindowEnd > now and containment upper half) — no upper-bound Validity predicate evidenced on this surface (CU-138/CU-139 precedent); cancel time gate fail-open above window start.
 - Cancel refund (value_sent_to(benefactor) >= referenced input's value) and cancel-fee-to-beneficiary legs dropped — no input lookup by txId/index (PAS-15(6)/(8)), no Value comparisons (PAS-15(12)).
 - Complete payout leg (value_sent_to(beneficiary) >= fold of redeemer-listed inputs) and exact treasury fee equality dropped — no input filter/fold, no computed-amount or exact-equality payment form (PAS-12, PAS-15(11)/(12)).

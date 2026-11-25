@@ -72,11 +72,14 @@
    list ordering/distinctness (PAS-15(6)/(7)/(11)) - none expressible;
    the mint-quantity legs are not approximated with MintsExactlyOne(),
    which would forbid source-legal co-minting under other policies
-   (silent tightening). The Donate before-deadline fence is the
-   upper-bound mirror isEntirelyBefore (:377) - no upper-bound helper
-   is evidenced (PAS-10) - and Reclaim's goal-not-reached gate needs <
-   (:524), for which only >= is evidenced (PAS-15(11)); both are
-   recorded capability gaps. Net acceptance relation against the
+   (silent tightening). The Donate before-deadline fence
+   isEntirelyBefore (:377) has an upper-bound spelling on this surface
+   (EndsBefore, CU-136); the Donate branch stays a bare accept on its
+   other dropped legs (redeemer amount, output-index datum equality,
+   lovelace, mint quantity), so the fence is not instantiated.
+   Reclaim's goal-not-reached gate needs strict totalSum < goal (:524)
+   while the surface comparison covers >= and = (CU-022/CU-058), so the
+   strict-less leg is dropped; both are recorded capability gaps. Net acceptance relation against the
    source: weaker on every campaign-UTxO branch (Create, Donate,
    Withdraw, Reclaim - fail-open on the dropped legs; each kept
    require is a conjunct of the source's own branch condition),

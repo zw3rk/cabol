@@ -42,10 +42,10 @@ datum record holds values the legs cannot read`; `pascard check`,
 `pascard compile` default and `-O1` all exit 1, no artifact). The r22
 reject-all-plus-fail-open is gone by refusal:
 
-- Datum wire shape inexpressible: the GameState variant (discriminant plus mph/tn/secret payloads) has no record spelling; the one-field flattening is removed, not kept as a coarsening.
+- Datum wire shape: the GameState variant (discriminant plus mph/tn/secret payloads) lies outside the declarable record forms; the one-field flattening is removed, not kept as a coarsening.
 - The expressed Guess-leg digest check (checkGuess, :176-177,207) is kept in the refusing source as the documented policy core: the current secret would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
 - MintToken leg unexpressible as a whole: mint-quantity guard (mustMintCurrency mph tn 1, :199; MintsExactlyOne needs a Minting cast unusable here, ADDENDUM 6(3)), Initialised-state gate (no variant datum or comparison, PAS-15(3)/(11)), Locked-continuation same-secret/same-value (:201-205, no continuing-output datum check).
-- Guess-leg payment mustPayToAddress recipient (token mph tn 1) (:208) inexpressible — redeemer-payload recipient (PAS-13) plus policy-symbol singleton with no Value/token form (PAS-15(12)); zero-mint (:209), value continuation and Ada.isZero relock (:210-217) inexpressible (PAS-15(11)/(12)); nextSecret payload has no channel.
+- Guess-leg payment mustPayToAddress recipient (token mph tn 1) (:208) inexpressible — redeemer-payload recipient (PAS-13) plus policy-symbol singleton with no Value/token form (PAS-15(12)); zero-mint (:209), value continuation and Ada.isZero relock (:210-217) inexpressible (PAS-15(11)/(12)); nextSecret payload has no channel [CAP:VALUE-SUM] [CAP:MINT].
 - isFinal Finished (:225-227) and the Eq GameState instance (:167-172) untranslated (no terminal-state or state-equality form); thread-token/input-shape checks untranslated (no input accessor; CU-087/CU-088 precedent).
 - Forwarding minting policy (:240-241) not rendered — one program per file (PAS-01), no independent policy content; dual purpose disclosed in header, never swapped.
 - Token name literal "guess" (:251) and policy-symbol identity have no surface form — dropped, nothing invented.

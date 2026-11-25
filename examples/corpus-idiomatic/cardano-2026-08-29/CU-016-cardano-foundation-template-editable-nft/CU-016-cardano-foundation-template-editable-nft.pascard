@@ -23,10 +23,12 @@
    of the policy under the label-prefixed name 000de140 ++ tokenId),
    the continuing output at a redeemer index (same script address,
    quantity 1 of 000643b0 ++ tokenId, inline datum), the seal policy
-   (sealed: whole-datum equality; unsealed: tokenId immutability - no
-   output-datum access and no equality operator on this surface, only
-   >= is evidenced), and the Burn leg's mint of exactly -1 for both
-   token names (no mint accessor; PAS-11 forbids inventing one).
+   (sealed: whole-datum equality; unsealed: tokenId immutability -
+   field equality spells with = (CU-022/CU-058), while the
+   continuing-output datum those reads need is outside surface
+   addressing (PAS-15(6)/(8))), and the Burn leg's mint of exactly -1
+   for both token names (no mint accessor; PAS-11 forbids inventing
+   one).
    Byte-string concatenation, Value and mint lookups, output indexing,
    and address/credential inspection have no form here (PAS-15(6),
    (10)-(12)). Net acceptance: this artifact is weaker than the source

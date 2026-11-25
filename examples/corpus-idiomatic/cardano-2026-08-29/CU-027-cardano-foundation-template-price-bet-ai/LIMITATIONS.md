@@ -27,7 +27,7 @@ Lane uncertainties for the reviewer: (1) Upper-bound fence corner: source compar
 - Join: joiner signature reads the CONTINUING datum option.or_else(updated_datum.player,...) (66-70) - not a guard from the spent datum (CU-007 adjudication)
 - Join: unchanged-field checks owner/oracle_vkh/target_rate/deadline/bet_amount (71-75) - new datum inaccessible (PAS-15(8))
 - Join: pot doubling lovelace >= 2 * bet_amount (76) - no value arithmetic or aggregation (PAS-15(11)/(12))
-- Join/Win: upper-bound fence tx_upper <= deadline (79-82, 133-136) - no upper-bound endpoint method on this surface; capability gap beyond the PAS-15 register (CU-007/CU-008 record)
+- Join/Win: upper-bound fence tx_upper <= deadline (79-82, 133-136) - the upper-bound spelling ships (EndsBefore, CU-136); the Join/Win arms stay dropped on their oracle-datum/price-map legs, so the fence is not instantiated
 - Win: oracle UTxO discovery among REFERENCE inputs by script payment credential == oracle_vkh (96-106) - no reference-input access; gap beyond the PAS-15 register
 - Win: oracle inline datum decode + price-map read get_oracle_price (109-112; oracle_datum.ak:32-41) - no other-output datum access, no map traversal
 - Win: settlement condition current_price >= target_rate (130) - no price value exists to compare

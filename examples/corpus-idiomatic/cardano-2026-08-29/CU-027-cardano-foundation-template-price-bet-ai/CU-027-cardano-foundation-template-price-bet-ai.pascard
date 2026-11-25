@@ -80,8 +80,9 @@
    (71-75) - the new datum is inaccessible; the pot doubling
    lovelace_of >= 2 * bet_amount (76) - no value arithmetic or
    aggregation (PAS-15(11)/(12)); and the pre-deadline fence
-   tx_upper <= deadline (79-82) - no upper-bound endpoint method
-   (above). Net acceptance relation for this branch: strictly stronger
+   tx_upper <= deadline (79-82) - the upper-bound spelling ships
+   (EndsBefore, CU-136, above); the arm stays dropped on its
+   oracle/price legs, so the fence is not instantiated. Net acceptance relation for this branch: strictly stronger
    than the source - it rejects everything, including source-valid
    joins (a liveness loss, disclosed).
 

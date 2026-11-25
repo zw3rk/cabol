@@ -69,7 +69,8 @@
    (check_change_liquidity, :348-437), the fee-charged
    constant-product swap pricing (check_swap, :440-511), and the
    upgrade tally leg (check_upgrade, :527-592) need fractions and
-   arithmetic (PAS-15(11): only >= is evidenced) and the multi-asset
+   arithmetic beyond the evidenced comparison (PAS-15(11): comparison
+   covers >= and =, CU-022/CU-058) and the multi-asset
    Value algebra check_greater_or_equal_value/add_value with their
    merge helpers (:24-32, :58-134) (PAS-15(12)). The mint-field
    checks check_mint_exactly_n_with_name / check_mint_exactly_nothing

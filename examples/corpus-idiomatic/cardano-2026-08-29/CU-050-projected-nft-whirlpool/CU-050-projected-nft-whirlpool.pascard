@@ -33,8 +33,8 @@
    <= is inclusive, so StartsAtOrAfter (PAS-10). for_how_long is an
    absolute slot number that the locking transaction stored in the
    datum (hololocker.ak:33-39,174); it is read here as an opaque
-   Integer in slots, no unit conversion (no PosixTime type,
-   PAS-15(10)).
+   Integer in slots, no unit conversion (POSIX times spell as Integer
+   milliseconds on this surface, PAS-15(10)).
 
    Dropped legs, every one below the surface: the Owner NFT arm - a
    redeemer-indexed input scan plus quantity_of == 1

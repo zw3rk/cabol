@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: Source sha256 verified this ask: shasum -a 
 ## pascard
 - Lane l88 r27 (batch C3, verified centrally):
 - RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The market-open fence (pool.ak:261, spelled StartsAfter) is necessary but not sufficient; the authorizing remainder is inexpressible, and the prior nobody-key body was vacuous (it rejected the source-accepted scoops and manage invocations the battery names).
-- Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8)) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13).
+- Authorized-scooper leg (pool.ak:243-255) inexpressible: settings datum rides reference inputs (no accessor, PAS-15(6)/(8)) and the scooper/signatory match indexes two lists by redeemer payloads (PAS-15(6), PAS-13) [CAP:REF-INPUT].
 - Honest guards: require(AuthorizedScooperPresent(ctx.TxInfo, ctx.Redeemer)) spells the PoolScoop authorization leg (:243-255); require(ManageStakeAuthorized(ctx.TxInfo, ctx.Redeemer)) spells the manage authorization leg (:305-333). Neither has a surface predicate, so check/compile refuse located [PASC-EP-E008] naming the scooper guard (the redeemer stands in as a shape placeholder; no key hash fabricated, PAS-21(3)).
 - Scoop execution, fee arithmetic, mint census, value census and continuing-output legs (:117-118, :137-140, :226-231, :288-303, :577-681) remain dropped as recorded (recursion, value algebra, output reads — PAS-15(6)/(7)/(8)/(11)/(12)).
 - Oracle note: the pinned pool.ak fetch returns 404 this round; the verdicts rest on the SOURCE.md pin plus the LIMITATIONS.md line quotes above.

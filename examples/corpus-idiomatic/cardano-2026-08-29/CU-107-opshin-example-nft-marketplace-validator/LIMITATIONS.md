@@ -20,8 +20,8 @@ Lane uncertainties for the reviewer: 1. Numeric WHEN spell: EVALUATE REDEEMER WH
 ## pascard
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the exact-value conjunct (equals_data, nft_marketplace_validator.py:20) loosens to a floor and the lot-continuation conjunct (inline datum data-equal to the spent out-ref, :17-18,22-24) is dropped -- an overpaid Buy and an unlinkable Buy the source rejects are accepted; the unit refuses instead of shipping the divergent corpus form.
-- exact-equality payment inexpressible -- no exact-equality payment predicate evidenced (PAS-12).
-- lot-continuation conjunct inexpressible -- no output enumeration (PAS-15(6)), no output-datum inspection with inline-vs-hash discrimination, no TxOutRef data equality (PAS-15(8) family).
+- Exact-equality payment: the surface pays floors through ValuePaidToAtLeast (PAS-12), so the exact-payment conjunct loosens to a floor.
+- lot-continuation conjunct inexpressible -- no output enumeration (PAS-15(6)), no output-datum inspection with inline-vs-hash discrimination, no TxOutRef data equality (PAS-15(8) family) [CAP:OUTPUT-SCAN].
 - price is a multi-asset Value in the source, Integer lovelace reading here -- native-token prices reject at the datum binding (disclosed narrowing, CU-097/CU-105 precedent).
 - redeemer ABI deviation: source redeemer is a data Integer (0/1); the corpus enum binds Constr 0/1 -- a source-ABI Integer redeemer does not decode into the declared enum.
 - Address retyped PaymentKeyHash (CU-105/CU-094 precedent); purpose assert held structurally.

@@ -89,13 +89,13 @@ four-field declaration below refuses at check time (measured:
 the legs cannot read`; `pascard check`, `pascard compile` default and
 `-O1` all exit 1, no artifact). The r22 reject-all is gone by refusal:
 
-- lotteryState discriminator inexpressible — constructor-payload variant types are a capability gap (PAS-15(3)); no Data/variant field spelling reaches a readable leg.
+- lotteryState discriminator: constructor-payload variant types fall under the PAS-15(3) datum gap; the readable-leg field set excludes a Data/variant fourth field, so the four-field declaration refuses at check time.
 - State gates unenforceable: too-early Lose/Timeout rejection in Empty (source:174-175) and double-reveal failures (source:188-189,243-244) cannot be spelled.
-- RevealPlayerOne/RevealPlayerTwo guards beyond the sha2_256 preimage check (source:88-89,132-133) inexpressible: exactly-one-continuation-output (source:91-96), inline-datum (source:100-103), state-transition validation (source:106-114,150-158), unchanged secrets/deadline (source:117-128,161-172), preimage-length match (source:108,152) — no output inspection, equality, or byte-string length on this surface.
+- RevealPlayerOne/RevealPlayerTwo guards beyond the sha2_256 preimage check (source:88-89,132-133) inexpressible: exactly-one-continuation-output (source:91-96), inline-datum (source:100-103), state-transition validation (source:106-114,150-158), unchanged secrets/deadline (source:117-128,161-172), preimage-length match (source:108,152) — no output inspection, equality, or byte-string length on this surface [CAP:OUTPUT-SCAN].
 - Empty-leg new-state signer check (source:109-112,153-156) dropped — player identities live inside the state variants, so no SignedBy can name them.
 - Winning-reveal fence isEntirelyBefore(revealDeadline) (source:196-199,252-255) reads the validity upper bound; the exposed Ends* legs (ADDENDUM 8(1)) cannot help while the datum gate itself is unspellable.
 - Winner determination (len1+len2) mod 2 == 0 (source:200-201,256-257) dropped — no arithmetic operators (PAS-15(11)).
-- Lose winner-output credential check (source:210-215) and >=own-input-lovelace payout (source:216-219) inexpressible (no output-index addressing, no own-input value accessor); Timeout paysAtLeast payout pin (source:234-237,299-305) likewise inexpressible.
+- Lose winner-output credential check (source:210-215) and >=own-input-lovelace payout (source:216-219) inexpressible (no output-index addressing, no own-input value accessor); Timeout paysAtLeast payout pin (source:234-237,299-305) likewise inexpressible [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
 - Secrets would type Bytes against source arbitrary-length ByteStrings (source:11-12); revealDeadline Integer against source PosixTime; POSIX-time convention kept, no unit conversion.
 - Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 reject-all (every source-shaped accept rejected) is gone by refusal. The branch bodies are kept in the refusing source as the documented expressible subset a future variant-datum surface would complete.
 - `pascard parse` still exits 0 (`name: CardanoFoundationTemplateLotteryScal`, `params: [ctx]`, `body: [case]`); the refusal is at check/compile time, located at the program.

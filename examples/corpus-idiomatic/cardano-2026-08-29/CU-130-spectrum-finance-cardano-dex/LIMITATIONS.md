@@ -30,10 +30,10 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Whole per-branch pool policy inexpressible: reserve/mint readings need Value operations (PAS-15(12)); artifact adds no value constraint (net relation vs source: weaker).
-- Integer arithmetic and equality/<= comparisons (liquidity = maxLqCap - negLq :156, dx/dy/dlq :231-233, swap bounds :267-273, deposit/redeem bounds :278, lqBound floor :247, destroy lq0<=burnLqInitial :215) below the surface - only >= is evidenced (PAS-15(11)).
+- Whole per-branch pool policy inexpressible: reserve/mint readings need Value operations (PAS-15(12)); artifact adds no value constraint (net relation vs source: weaker) [CAP:VALUE-SUM] [CAP:MINT].
+- Integer arithmetic and <= comparisons (liquidity = maxLqCap - negLq :156, dx/dy/dlq :231-233, swap bounds :267-273, deposit/redeem bounds :278, lqBound floor :247, destroy lq0<=burnLqInitial :215) below the surface - arithmetic and strict/order comparisons beyond the evidenced >= and = (CU-022/CU-058, PAS-15(11)).
 - findPoolOutput successor scan with early return (:165-175) and selfIx input indexing (:198) need loops/functions/partial lookups (PAS-15(6)/(7)/(8)).
-- Datum/address/token-set-size preservation equalities (:246,:256,:261) have no equality operator on this surface (PAS-15(11)).
+- Datum/address/token-set-size preservation equalities (:246,:256,:261): the surface spells = over comparable Integers and key hashes (CU-022/CU-058), while these legs compare whole datums, full addresses, and token sets outside the evidenced comparable forms (PAS-15(11)), dropped.
 - No datum record declared: PoolConfig fields are asset classes / a currency-symbol list / integers; evidenced datum field types are PaymentKeyHash and Integer only, no nested-record or list form (PAS-04/PAS-15(10)); config-preservation leg drops with the policy.
 - Constants maxLqCap (0x7fffffffffffffff), burnLqInitial (1000), feeDen (1000), stake-change token name '746e' feed only inexpressible legs - described in header, not declared (PAS-21(3), no fabricated constants).
 - Redeemer wire-shape deviation: source 2-field record (action:int, selfIx:int) -> artifact bare Constr 0..4 preserving source action order (PAS-18); source-ABI record does not decode into the declared enum; fail direction set by senior review.

@@ -36,10 +36,10 @@
     covers sets/lists only); the per-input walk with positional list.at
     lookups has no loop or collection access (PAS-15(6)) and no evidenced
     accessor exposes the transaction's inputs, outputs or redeemers; the
-    payment-credential/Script-hash equality reads address internals no
-    evidenced form reaches (only >= comparison is evidenced,
-    PAS-15(11)); ScriptPurpose inspection with Spend(_) filtering has no
-    surface; expect Some(...) partial lookups are barred (PAS-15(8));
+    payment-credential/Script-hash equality reads address internals beyond
+    the evidenced comparison (= and >=, CU-022/CU-058, with the shipped
+    SpendingScript cast); ScriptPurpose inspection with Spend(_) filtering
+    has no surface; expect Some(...) partial lookups are barred (PAS-15(8));
     index arithmetic (+1) and ==/&& chains are outside the operator
     surface (PAS-15(11)); the aiken/crypto, cardano/address and
     cardano/transaction imports are library plumbing, not policy, and

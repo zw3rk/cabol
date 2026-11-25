@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: Reviewer-token is 'queued' per CBL-30(1); c
 - RecoverExpired keeps the StartsAfter fence with the disclosed one-tick class at an open bound equal to expiry; rewardVote arm (constr 0) fails closed on the unclaimable placeholder (disclosed liveness loss).
 - Battery refs: CU-214.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-214.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- rewardVote vote-existence leg (tx.votes lookup by datum voter then govActionId, index.pebble:14-15) inexpressible - no votes accessor or map lookup on this surface (PAS-15(15), new); arm fails closed, rejecting every transaction including source-valid voting claims (PAS-19(b), CU-143 posture) - strictly stronger on the whole rewardVote class, a disclosed liveness loss
+- rewardVote vote-existence leg (tx.votes lookup by datum voter then govActionId, index.pebble:14-15): the votes map lies outside the evidenced TxInfo views (PAS-15(15), new); the arm fails closed, rejecting every transaction including source-valid voting claims (PAS-19(b), CU-143 posture) - strictly stronger on the whole rewardVote class, a disclosed liveness loss
 - rewardVote datum-presence leg (optionalDatum Some{expectedVoter as Voter}, index.pebble:11) subsumed by the reject-all gate
 - recoverExpired exactly-one-output leg (index.pebble:22) dropped - output counting has no surface form (PAS-15(6))
 - recoverExpired output-pays-ownerPkh leg (index.pebble:23) dropped - no output/address accessor (PAS-12, PAS-15(6)); the recover residual is fail-open in its output class after expiry

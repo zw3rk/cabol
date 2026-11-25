@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: (1) LP-POLICY/LP-NAME are level-06 LINKAGE 
 ## pascard
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. vacuous fail-closed: the corpus form rejects every pool operation the source accepts (SignedBy of the 56-zero key in all four arms) while every policy leg of all four branches is below the surface; the unit refuses instead of shipping the divergent corpus form.
-- license gate check_valid_license_present (:333-345) inexpressible -- no input-by-index, byte-slice, big-endian decode, or upper-bound validity predicate (PAS-10).
+- license gate check_valid_license_present (:333-345) inexpressible -- no input-by-index, byte-slice, big-endian decode, or upper-bound validity predicate (PAS-10) [CAP:INPUT-ENUM].
 - x-y-k liquidity math with LP mint/burn quantities (check_change_liquidity, :348-437) inexpressible -- fractions and arithmetic (PAS-15(11)).
 - fee-charged constant-product swap pricing (check_swap, :440-511) inexpressible -- fractions plus multi-asset Value algebra (PAS-15(11)/(12)).
 - mint checks and Value algebra helpers inexpressible (PAS-11/12 bars invented accessors; MintsExactlyOne/AuthoritySpent deliberately not reused -- they would fabricate conditions the source never states).
@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: (1) LP-POLICY/LP-NAME are level-06 LINKAGE 
 - Mint checks check_mint_exactly_n_with_name / check_mint_exactly_nothing (:35-55) inexpressible: mint lookup plus quantity comparison; PAS-11 bars invented accessors and MintsExactlyOne/AuthoritySpent deliberately not reused (they would fabricate quantity/reference conditions the source never states - CU-104/CU-113 wording)
 - Multi-asset Value algebra (check_greater_or_equal_value, add_value/subtract_value with merge helpers, :24-32, :58-134) inexpressible (PAS-15(12))
 - Upgrade leg's tally read, integrity check, and Option dispatch over old_pool_nft/new_pool_params/new_pool_address (:527-592) inexpressible (PAS-15(3)/(6)/(7)/(8)); winning_tally_result is itself a source dummy (:203-221)
-- Continuing-output datum reconstruction and equality (spent_for = own input ref) inexpressible: no datum construction, Option, or TxOutRef forms (:430-437, :517-524, :585-592)
+- Continuing-output datum reconstruction and equality (spent_for = own input ref) inexpressible: no datum construction, Option, or TxOutRef forms (:430-437, :517-524, :585-592) [CAP:OUTPUT-SCAN]
 - PoolState datum not declared: nested Token/Fraction/Option/TxOutRef fields non-declarable (PAS-15(3)/(8)/(10)); its two Integer fields feed no expressible guard; the source's own_datum_unsafe+check_integrity datum rejection is therefore not carried
 - Redeemer wire shift: source CONSTR_IDs are 1-4 (no source Constr 0), the surface binds 0-3 - every constructor shifts down one position; all mismatched landings are fail-closed; a source PoolUpgrade(4) matches no branch and rejects (mirrors :642-643)
 - Posture fail-closed (PAS-19(b), CU-106 mechanism): all four branches require SignedBy(56-zero nobody placeholder); bare-accept fail-open barred (PAS-19(c)); net acceptance relation strictly stronger - the artifact accepts nothing, a disclosed total liveness loss on swap/deposit/withdraw/upgrade paths

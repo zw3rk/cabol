@@ -87,26 +87,26 @@ Lane uncertainties for the reviewer: The Scalus prelude's isEntirelyAfter/isEnti
 
 - Minting entry (bet-token CREATE/BURN policy, BettingValidator.scala:261-305) dropped entirely - single-purpose artifact, disclosed alternative under I-6/PAS-01 (CU-005/CU-006/CU-007 precedent)
 - Join branch fails closed via 56-zero const nobody signature placeholder (PAS-19(b)/PAS-21(3)) - rejects all joins including source-valid ones (liveness loss)
-- Join continuing-output leg (single script output with inline new config, 97-108) inexpressible - no output scan or continuing-datum read (PAS-12/PAS-15(6)/(8))
-- Join player2-empty sentinel check (109-112) inexpressible - no equality/length, no empty-hash literal (PAS-15(11))
-- Join input/output bet-token checks (113-121, V002 fix) inexpressible - no token inspection or own-policy accessor (PAS-15(12)/PAS-11)
-- Join full-address equality incl. staking credential (123-126, V016 fix) inexpressible - no equality (PAS-15(11))
+- Join continuing-output leg (single script output with inline new config, 97-108) inexpressible - no output scan or continuing-datum read (PAS-12/PAS-15(6)/(8)) [CAP:OUTPUT-SCAN]
+- Join player2-empty sentinel check (109-112): the sentinel tests the stored hash against the empty-hash literal, which lies outside the evidenced literal forms (PAS-15(11))
+- Join input/output bet-token checks (113-121, V002 fix) inexpressible - no token inspection or own-policy accessor (PAS-15(12)/PAS-11) [CAP:MINT]
+- Join full-address equality incl. staking credential (123-126, V016 fix): the surface spells = over Integers and key hashes (CU-022/CU-058), while the full Address with staking credential lies outside the evidenced comparable forms (PAS-15(11))
 - Join joiner signature (127-130) reads the continuing output's datum - SignedBy(Datum.player2) would name the pre-join sentinel and fail open on already-joined bets, so not spelled
-- Join unchanged-field equalities oracle/player1/expiration (131-138, 151-154) inexpressible - no equality operator
-- Join conflict-of-interest inequalities (139-146) inexpressible - no inequality operator
-- Join exact pot doubling (147-150) inexpressible - no arithmetic or value operations (PAS-15(11)/(12))
-- Join fence isEntirelyBefore(newExpiration) (155-158) inexpressible - upper-bound validity helper (Contexts.scala:264-270) with no surface spelling; new capability gap beyond the PAS-15 register (CU-007 valid_before record)
+- Join unchanged-field equalities oracle/player1/expiration (131-138, 151-154) dropped: field equality spells with = (CU-022/CU-058), while the continuing-output datum those fields live in is outside surface addressing (PAS-12/PAS-15(6)/(8))
+- Join conflict-of-interest inequalities (139-146): the source separates self-dealing identities with !=; the evidenced comparison covers >= and = (CU-022/CU-058), excluding the != spelling (PAS-15(11))
+- Join exact pot doubling (147-150) inexpressible - no arithmetic or value operations (PAS-15(11)/(12)) [CAP:ARITH] [CAP:VALUE-SUM]
+- Join fence isEntirelyBefore(newExpiration) (155-158): the upper-bound spelling ships (EndsBefore, CU-136); the fence is not instantiated because the continuing-output datum carrying newExpiration is outside surface addressing (PAS-12/PAS-15(6)/(8))
 - AnnounceWinner redeemer payload (winner, payoutOutputIdx) unbound - no constructor payloads (PAS-15(3)), no payload predicates (PAS-13); idx>=0 (163-165) and winner-identity (168-171) unenforceable
 - AnnounceWinner joined-state guard (172-175) inexpressible - inequality plus empty-hash sentinel literal
-- AnnounceWinner indexed payout lookup (166-167, V005 double-satisfaction fix) inexpressible - no output indexing
+- AnnounceWinner indexed payout lookup (166-167, V005 double-satisfaction fix) inexpressible - no output indexing [CAP:OUTPUT-SCAN]
 - AnnounceWinner payout routing to Address.fromPubKeyHash(winner) (176-179) inexpressible - output scan plus key-to-address construction
-- AnnounceWinner payout floor >= pot (180-184) inexpressible - amount is the spent value, no datum constant for ValuePaidToAtLeast
-- AnnounceWinner/Timeout NFT burn (193-199, 219-225) plus exactly-one-token sub-check (244-248) inexpressible - no mint or token inspection
+- AnnounceWinner payout floor >= pot (180-184) inexpressible - amount is the spent value, no datum constant for ValuePaidToAtLeast [CAP:VALUE-SUM]
+- AnnounceWinner/Timeout NFT burn (193-199, 219-225) plus exactly-one-token sub-check (244-248) inexpressible - no mint or token inspection [CAP:MINT]
 - Timeout signature disjunction (207-211) -> player1 arm kept, player2-solo arm dropped fail-closed (CU-208 one-arm idiom; CU-017 both-signers idiom rejected because sentinel player2 would vacuously kill the unjoined refund arm)
-- Timeout single-input rule (215-218) inexpressible - no input enumeration
+- Timeout single-input rule (215-218) inexpressible - no input enumeration [CAP:INPUT-ENUM]
 - Timeout refund if/else split (226-242) inexpressible - PAS-15(5)
-- Timeout totalPaidTo output aggregation (251-255) inexpressible - no loops or aggregation (PAS-15(6)/(7))
-- Timeout refund floors (229, 234-242) inexpressible - reference the spent value (pot or /2 stake), no datum constant to name
+- Timeout totalPaidTo output aggregation (251-255) inexpressible - no loops or aggregation (PAS-15(6)/(7)) [CAP:LOOPS]
+- Timeout refund floors (229, 234-242) inexpressible - reference the spent value (pot or /2 stake), no datum constant to name [CAP:VALUE-SUM]
 - PubKeyHash -> PaymentKeyHash nominal coarsening (CU-007/CU-029/CU-037 precedent)
 - PosixTime -> Integer (PAS-15(10)), no unit conversion
 - Inline-datum requirement (84-89) absorbed into typed Datum binding; inline-vs-hashed distinction not expressible (CU-040 record)

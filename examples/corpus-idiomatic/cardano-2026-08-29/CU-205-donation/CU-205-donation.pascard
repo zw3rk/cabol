@@ -38,8 +38,9 @@
    getDonationAmt's multiply/divide (donation.hl:40), the merchant
    remainder orderAmount - donationAmt, and the conditional min-Ada
    floor (donation.hl:42-46) — no arithmetic operators on this surface
-   (PAS-15(11), only >= is evidenced), no function declarations
-   (PAS-15(7)), no if/then/else (PAS-15(5)); with it the merchant
+   (PAS-15(11); comparison covers >= and =, CU-022/CU-058), no function
+   declarations (PAS-15(7)); branching spells as if-expressions where an
+   operand exists (PAS-15(5)); with it the merchant
    exact-amount leg (donation.hl:64) and both exact-equality checks
    (no value-equality form; only the AtLeast payment form exists, and
    silently tightening to exact equality is forbidden, PAS-12); the

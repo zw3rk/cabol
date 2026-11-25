@@ -58,9 +58,9 @@ Lane uncertainties for the reviewer: vodka_* helper bodies (address_pub_key, key
 ## pascard
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Buy arm: the corpus Buy drops the one-script-input condition, the proceeds step-up over the spent input's Lovelace, and the owner fee leg (marketplace.ak:35-50) -- a fee-less double-spend Buy the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
-- exactly-one-script-input condition (inputs_at == [_], :35-39) inexpressible -- no input enumeration or counting (PAS-15(6)).
-- proceeds step-up over the spent script input's Lovelace (:41-45) inexpressible -- no own-input value access (PAS-15(8) FindOutput family).
-- owner fee leg (value to owner >= price * fee_bp / 10000, :46-50) inexpressible -- needs integer * and / (PAS-15(11)) plus the owner parameter, which has no script-parameter form (CU-029 precedent); no fee literal fabricated.
+- exactly-one-script-input condition (inputs_at == [_], :35-39) inexpressible -- no input enumeration or counting (PAS-15(6)) [CAP:INPUT-ENUM].
+- proceeds step-up over the spent script input's Lovelace (:41-45) inexpressible -- no own-input value access (PAS-15(8) FindOutput family) [CAP:VALUE-SUM].
+- owner fee leg (value to owner >= price * fee_bp / 10000, :46-50) inexpressible -- needs integer * and / (PAS-15(11)) plus the owner parameter, which ships as a typed script parameter (CU-148/PAS-26) but is not instantiated here (CU-029 non-instantiation precedent); no fee literal fabricated.
 - datum policy/tokenName ByteArray fields dropped -- the source validator never reads them (no behavioral impact); seller/owner Address retyped PaymentKeyHash (Close already restricted to pubkey sellers via address_pub_key).
 - Honest guard: require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price)) in the Buy arm spells the source's full Buy proceeds-plus-fee check (:35-50); no key is fabricated.
 - faithful Close arm (SignedBy seller for key_signed, :53-56) kept byte-identical -- the refusal trips only on the Buy arm gate.

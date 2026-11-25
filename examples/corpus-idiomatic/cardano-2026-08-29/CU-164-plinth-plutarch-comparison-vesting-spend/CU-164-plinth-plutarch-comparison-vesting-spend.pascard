@@ -60,7 +60,7 @@
    as necessary conditions. The datum record
    preserves the source field names and Constr order [beneficiary,
    startTimestamp, duration, amount]; timestamps stay POSIX Integer
-   fields (no PosixTime on this surface). The PDJust datum envelope
+   fields (the surface PosixTime spelling, PAS-15(10)). The PDJust datum envelope
    and the PSpendingScript narrowing become, on this surface, the
    Datum binding and the purpose spending clause; the PDNothing and
    non-Spending legs fail at that binding. The punsafeCoerce data

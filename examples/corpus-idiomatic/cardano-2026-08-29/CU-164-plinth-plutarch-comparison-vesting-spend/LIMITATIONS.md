@@ -84,7 +84,7 @@ Lane uncertainties for the reviewer: 1) No .q datum module tree exists in the re
 - One-tick fail-open subclass: surface guard sees the effective bound (open n -> n+1 ms) while the source reads the raw Finite bound
 - Source ADA scans count only PubKeyCredential outputs (pcredentialMatchesVkh, Vesting.hs:46-50); that refinement is untranslated with the value-scan gap
 - Net acceptance relation: strictly stronger (fail-closed via the PasCard fail-closed idiom — the nobody signature) — no real-key transaction is accepted, so nothing the artifact accepts does the source reject, and every source-accepted release is rejected here; review sets the posture (PAS-19); the former fail-open subclasses are subsumed
-- Datum field types narrowed to the evidenced surface set: PPubKeyHash -> PaymentKeyHash, POSIX timestamps as Integer (no PosixTime, gap 10)
+- Datum field types narrowed to the evidenced surface set: PPubKeyHash -> PaymentKeyHash, POSIX timestamps as Integer milliseconds (the surface PosixTime spelling, gap 10)
 - punsafeCoerce data casting and the Plinth/Plutarch comparison harness are host machinery, not translated (A7)
 - Parse gate not run (ask forbids parsers/builds); controller verifies - shell-2 route-register form is expected to parse per the style guide
 

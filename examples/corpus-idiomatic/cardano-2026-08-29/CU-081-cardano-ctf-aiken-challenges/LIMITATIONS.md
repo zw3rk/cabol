@@ -24,10 +24,10 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
   script output) and an empty transaction, both rejected by the source's
   expects (bank.ak:36, :30-34) — value-proven by r27 battery CU-081.prefail
   (reject rows mismatch at -O1: retired form accepted, source rejects).
-- The whole policy is inexpressible: no reference-input access,
+- The whole policy is inexpressible: no reference-input access [CAP:REF-INPUT] [CAP:MINT] [CAP:OUTPUT-SCAN] [CAP:ARITH] [CAP:VALUE-SUM] [CAP:LOOPS],
   token-quantity predicate, or output scanning/counting (PAS-15(6)/(8)/(12);
   PAS-12 bars manual output scans); lovelace arithmetic and balance sums
-  have no operator (only >= is evidenced, PAS-15(11)); the mint
+  have no arithmetic operators (comparison covers >= and =, CU-022/CU-058, PAS-15(11)); the mint
   name/quantity checks have no accessor (PAS-11; Context.Tx.MintsExactlyOne
   deliberately not reused — it would also reject the source-legal deposit,
   withdraw and transfer flows that mint nothing).
@@ -46,7 +46,7 @@ Lane uncertainties for the reviewer: License GPL-3.0 recorded exactly as the wor
 - Bare-accept body failed OPEN (retired form) where the source rejects every accounting violation; retired-form guard strictly weaker, acceptance set strictly contained the source-accepted spending set (PAS-19 net relation; recorded deviation, not a silence)
 - get_config_datum reference-input scan for the CONFIG token + ConfigDatum decode (utils.ak:12-26) unexpressible: no reference-input access or token-quantity predicate (PAS-15(6)/(8)/(12)); account_script_credential therefore unnameable
 - Single-bank-input/output invariant and Script(own_credential) extraction (bank.ak:27-35) unexpressible: no output scanning/counting form (PAS-15(6); PAS-12 forbids manual scans)
-- Lovelace differential fund_difference = bank_output_value - bank_input_value (bank.ak:63) unexpressible: no arithmetic operators, only >= comparison evidenced (PAS-15(11)); no lovelace/value read (PAS-15(12))
+- Lovelace differential fund_difference = bank_output_value - bank_input_value (bank.ak:63) unexpressible: no arithmetic operators (comparison covers >= and =, CU-022/CU-058, PAS-15(11)); no lovelace/value read (PAS-15(12)) [CAP:ARITH] [CAP:VALUE-SUM]
 - Account input/output filtering by credential (bank.ak:40-58) and cross-output AccountDatum balance/owner reads (utils.ak:6-10) unexpressible: only own-datum access evidenced (PAS-05) and the source ignores the bank's own datum
 - Tx-shape dispatch over 0/1/2 account inputs (bank.ak:71-155) unexpressible: case exists only over Context.Redeemer (PAS-06); source redeemer is Void - declaring actions would fabricate an ABI (PAS-18 concerns source constructors; none exist)
 - Account-open mint leg (name == "A", quantity == 1 under the account policy, bank.ak:134-153) and empty-mint checks of the other flows unexpressible (PAS-11 forbids invented mint accessors; PAS-15(9)/(12)); Context.Tx.MintsExactlyOne() deliberately NOT reused - it would also reject the source-legal mint-free deposit/withdraw/transfer flows (CU-084 recorded non-reuse)
