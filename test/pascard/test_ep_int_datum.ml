@@ -107,17 +107,22 @@ let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 
 (* Compile [src] with the public CLI at [opt] ("" = default). Returns the
    UPLC text on success, fails the test with the CLI diagnostics. *)
-let compile_cli ~label ~opt src =
+let compile_cli ~label ~opt ?params src =
   let src_path = Filename.temp_file "ep_intdatum_src" ".pascard" in
   let uplc_path = Filename.temp_file "ep_intdatum_uplc" ".uplc" in
   write_file src_path src;
   Fun.protect
     ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
     (fun () ->
+      let params_flag =
+        match params with
+        | None -> ""
+        | Some rel -> " --params " ^ Filename.quote (repo_path rel)
+      in
       let cmd =
-        Printf.sprintf "%s compile %s %s -o %s 2>&1" (Filename.quote cli_path)
+        Printf.sprintf "%s compile %s %s%s -o %s 2>&1" (Filename.quote cli_path)
           (if opt = "" then "" else "-O " ^ opt)
-          (Filename.quote src_path) (Filename.quote uplc_path)
+          (Filename.quote src_path) params_flag (Filename.quote uplc_path)
       in
       let ic = Unix.open_process_in cmd in
       let log =
@@ -228,7 +233,15 @@ type verdict = Accept | Reject
 let classify label (code, stdout, stderr) =
   let blob = stdout ^ "\n" ^ stderr in
   if code = 0 then
-    if contains stdout "(con unit ())" then Accept
+    (* Lane 88 r31: a partially applied (e.g. params-unvalued audit
+       form) program exits 0 printing a lambda whose body textually
+       contains "(con unit ())" — that is not a verdict. Fail loudly
+       instead of misreading it as Accept. *)
+    if contains stdout "(lam " then
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 with an unapplied lambda: %s" label
+           (String.sub stdout 0 (min 200 (String.length stdout))))
+    else if contains stdout "(con unit ())" then Accept
     else
       assert_failure
         (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label blob)
@@ -624,11 +637,24 @@ let test_exemplar _ =
   assert_cli_retired ~label:"CU-021 original/default" ~opt:"" twin_cu021_src;
   assert_cli_retired ~label:"CU-021 original/-O1" ~opt:"1" twin_cu021_src;
   let locked_src = read_file cu021_path in
-  let locked = compile_cli ~label:"enrolled CU-021" ~opt:"" locked_src in
-  let locked1 = compile_cli ~label:"enrolled CU-021 -O1" ~opt:"1" locked_src in
+  (* Lane 88 r31: the rewrite carries PAS-26 script parameters, so the
+     enrolled instance must deploy the sidecar — the unvalued audit
+     form is not deployable and misclassifies as Accept. *)
+  let params =
+    "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-021.params.json"
+  in
+  let locked =
+    compile_cli ~label:"enrolled CU-021" ~opt:"" ~params locked_src
+  in
+  let locked1 =
+    compile_cli ~label:"enrolled CU-021 -O1" ~opt:"1" ~params locked_src
+  in
   let guess_empty = U.Constr (Z.zero, []) in
   let guess_payload = U.Constr (Z.zero, [ U.B (Bytes.of_string "secret") ]) in
   let withdraw = U.Constr (Z.of_int 1, []) in
+  (* Lane 88 r31: owner is the deployed param (sidecar 0x11 * 28), not
+     the r30 datum-carried owner28. *)
+  let owner_param = String.make 28 '\x11' in
   List.iter
     (fun (name, range, signatories, redeemer, want) ->
       let arg = arg_of_data (htlc_ctx ~range ~signatories ~redeemer) in
@@ -640,33 +666,33 @@ let test_exemplar _ =
       (* Guess arm: dead by construction on both. *)
       ( "guess-empty",
         test_interval ~lower:1001 ~closed:true,
-        [ owner28 ],
+        [ owner_param ],
         guess_empty,
         Reject );
       ( "guess-payload",
         test_interval ~lower:1001 ~closed:true,
-        [ owner28 ],
+        [ owner_param ],
         guess_payload,
         Reject );
       (* Withdraw arm: strict bound over the Integer expiration. *)
       ( "withdraw-accepts",
         test_interval ~lower:1001 ~closed:true,
-        [ owner28 ],
+        [ owner_param ],
         withdraw,
         Accept );
       ( "withdraw-at-rejects",
         test_interval ~lower:1000 ~closed:true,
-        [ owner28 ],
+        [ owner_param ],
         withdraw,
         Reject );
       ( "withdraw-open-at-rejects",
         test_interval ~lower:999 ~closed:false,
-        [ owner28 ],
+        [ owner_param ],
         withdraw,
         Reject );
       ( "withdraw-open-above-accepts",
         test_interval ~lower:1000 ~closed:false,
-        [ owner28 ],
+        [ owner_param ],
         withdraw,
         Accept );
       ( "withdraw-unsigned-rejects",
@@ -677,12 +703,12 @@ let test_exemplar _ =
       (* Dispatch rejects non-Constr redeemers on both. *)
       ( "bare-bytes-rejects",
         test_interval ~lower:1001 ~closed:true,
-        [ owner28 ],
+        [ owner_param ],
         U.B (Bytes.of_string "secret"),
         Reject );
       ( "int-rejects",
         test_interval ~lower:1001 ~closed:true,
-        [ owner28 ],
+        [ owner_param ],
         U.I Z.zero,
         Reject );
     ]
