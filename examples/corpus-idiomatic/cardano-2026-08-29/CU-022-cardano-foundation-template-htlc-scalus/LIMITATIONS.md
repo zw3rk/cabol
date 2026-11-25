@@ -6,6 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
+- Datum shape is strict (ADDENDUM 2): the source's Scalus case-class decoder ignores the Constr tag and trailing fields (tag-1 and extra-field Config datums accept), while the artifact's DIM accepts only the exact Constr 0 4-field shape -- the two disclosed shape rows reject here. Malformed datums (Nothing, I 0, 3-field) reject on both sides.
 - Reveal leg fails closed (REJECT "preimage claim cannot be verified"): validTo <= timeout (:62-64), receiver signature (:65), and sha3_256(preimage)==image (:66); the upper-bound fence (ABA-46) and payload binds (ABA-12 amendment) are sanctioned spellings, while the sha3_256 check has no sanctioned crypto predicate (unsanctioned; pre-lock SHA2_256_EQ is a different hash) — so the leg stays fail-closed on the hash leg.
 - Net acceptance relation: artifact accepts strictly fewer spends than the source; Timeout arm boundary-exact on closed lower bounds, Reveal arm a fail-closed subset.
 - Open finite lower bound t: source reads the raw point t (:57 via IntervalBound.finite) while Ctx.ValidityStart reads t+1ms (LD-A3) — artifact one millisecond looser on this non-ledger-convention class. In short: for a finite open lower bound, which the ledger does not produce, this translation reads t+1 per LD-A3 where the source reads t; for every ledger-built (closed) lower bound the fences agree.
