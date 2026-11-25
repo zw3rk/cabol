@@ -24,18 +24,21 @@
 / counterparties and price are contract parameters
 / (index.pebble:33-35), not datum fields.
 
-/ Mapping (lane 90 r36 fix): the spendingValidator combinator never
-/ passes the redeemer to the policy (KRD-15(4)), so the prior form stated
-/ one redeemer-blind body and wrong-accepted spends the source refuses.
-/ This form uses the purpose-agnostic combinator instead:
-/ PlutusV3.anyValidator with an explicit Spending cast of ctx`scriptInfo
-/ (non-spend purposes fail the cast -- the same boundary the spending
-/ validator owns), and dispatches on ctx`redeemer with the source's own
-/ four endpoints in declaration order -- accept as Constr 0 [],
-/ refund as Constr 1 [], settle as Constr 2 [], recover as Constr 3 []
-/ (index.pebble:41,73,85,95) -- plus an other arm that rejects. A
-/ non-Constr redeemer (I 0) matches no arm and rejects, exactly as the
-/ source's endpoint-index decode cannot match it.
+/ Mapping (lane 90 r36 fix, lane 90 r37 instance rewrite): the
+/ spendingValidator combinator never passes the redeemer to the policy
+/ (KRD-15(4)), so the r35 form stated one redeemer-blind body and
+/ wrong-accepted spends the source refuses. This form uses the
+/ purpose-agnostic combinator instead: PlutusV3.anyValidator with an
+/ explicit Spending cast of ctx`scriptInfo (non-spend purposes fail the
+/ cast -- the same boundary the spending validator owns), a datum gate
+/ to the source wire shape Constr 0 [I deadline] (index.pebble:37-38,
+/ checked constrTag/constrFields/count, CU-148 precedent), and dispatch
+/ on ctx`redeemer with the source's own four endpoints in declaration
+/ order -- accept as Constr 0 [], refund as Constr 1 [], settle as
+/ Constr 2 [], recover as Constr 3 [] (index.pebble:41,73,85,95) --
+/ plus an other arm that rejects. A non-Constr redeemer (I 0) matches
+/ no arm and rejects, exactly as the source's endpoint-index decode
+/ cannot match it.
 
 / The accept arm rejects fail-closed (disclosed): the seller payment
 / (index.pebble:58-64), the InlineDatum TxOutRef tag pinning the payment
@@ -44,60 +47,64 @@
 / (index.pebble:54-56) need output, value, upper-bound-validity, and
 / input-scan views outside the locked contract (KRD-15(5),(6)). The
 / refund arm states exactly what is statable: buyer-signed
-/ (index.pebble:76) and the strict past-deadline fence (index.pebble:80)
-/ -- the tx cannot be on-chain before txEarliest, so txEarliest past the
-/ deadline means the window has certainly closed (index.pebble:79-81).
-/ The settle arm states both signatures (index.pebble:87-88) and nothing
-/ else -- the source's escape hatch, any split, any time. The recover
-/ arm rejects fail-closed (disclosed): the bare body (index.pebble:95)
-/ is check-free, but its redeemer index is disputed -- the task direction
-/ reads declaration order (recover = Constr 3: index.pebble:41,73,85,95)
-/ while three prior lanes report the repo's own offchain driver numbers
-/ accept = Constr 0, refund = Constr 1, settle = Constr 2 with recover
-/ SHARING Constr 0, reached only when the datum does not parse (driver
-/ file not in the fetched originals, uninspected here; see verdict). An
-/ unconditional-accept Constr 3 arm would wrong-accept well-formed
-/ Constr 3 spends under the driver reading (no such endpoint exists),
-/ so the arm fails closed instead: sound under both readings (it drops
-/ the 4-index reading's well-formed recover accepts as a disclosed
-/ deviation, and matches the driver reading's Constr 3 rejects).
-/ Malformed- or missing-datum spends reject at the datum decode here in
-/ any case (disclosed deviation -- the source's recover exists precisely
-/ to claim those, index.pebble:92-94).
+/ (index.pebble:76, buyer pinned to the 0xaa instance literal) and the
+/ strict past-deadline fence (index.pebble:80) -- the tx cannot be
+/ on-chain before txEarliest, so txEarliest past the deadline means the
+/ window has certainly closed (index.pebble:79-81). The settle arm
+/ states both instance signatures (index.pebble:87-88, buyer 0xaa and
+/ seller 0xbb literals) and nothing else -- the source's escape hatch,
+/ any split, any time. The recover arm rejects fail-closed (disclosed):
+/ the pinned compiler resolves the dispute -- recover is the only direct
+/ method with a 1-constructor union taking the inline shortcut with no
+/ redeemer check, running only as the datum fallback (datum None, datum
+/ not a Constr, or datum tag >= 1); a well-formed datum with redeemer
+/ Constr 3 hits the per-state else-Fail, so the source rejects it too
+/ (MATCH). The source's recover fallback (datum-less, non-Constr, or
+/ tag>=1 datums with any redeemer) accepts where this form's datum gate
+/ rejects -- a disclosed decoder deviation (the sole remaining
+/ original-accept class besides the accept leg).
 
-/ Parameter relocation (KRD-19(3)): buyer, seller, and price travel in
-/ the EscrowV1 escrow record -- deadline kept at position 0 (the source
-/ state field) and the three parameters appended in source param order
-/ -- an instance/trust-model change: the source makes the address itself
-/ proof of who the counterparties are (index.pebble:17-19), while here
-/ the pair and price are per-output datum configuration. Deadline is
-/ read by the refund fence; buyer and seller by the signer legs; price
-/ is carried but read by no stated leg (no value view exists).
-/ EscrowV1 (the locked module form, resolved from the installed module
-/ set) declares escrow as constrType tag 0 with the fields deadline,
-/ buyer, seller, price in that order.
+/ Instance constants (KRD-19(3), lane 90 r37, CU-148 precedent): buyer,
+/ seller, and price are contract parameters in the source
+/ (index.pebble:33-35), not datum fields. The locked surface has no
+/ validator-parameter form, so this artifact is per-instance -- buyer
+/ pinned to the 0xaa literal and seller to the 0xbb literal (the audited
+/ instance), one artifact per pair, the same per-instance property the
+/ source gets from its parameterized address (index.pebble:17-19). Price
+/ is an ambient instance fact read by no stated leg (no value view
+/ exists) -- a disclosed drop. The datum carries only the source state
+/ field (deadline), read by the refund fence. A foreign pair signed by
+/ its own keys no longer accepts (the relocation's second effect is
+/ gone): the instance literals reject it exactly as the deployed source
+/ instance does.
 
-/ Net acceptance relation: strictly stronger than the source on the
-/ well-formed-datum axis. Settle and refund accepts here are source
-/ accepts under matching datum contents; accept-leg spends, recover
-/ spends, and malformed-datum spends reject here (disclosed); every
+/ Net acceptance relation: on spends of this instance, settle and refund
+/ accepts here are source accepts; the accept leg (needs payment, tag,
+/ and input-scan views outside the locked contract, KRD-15(5),(6)) and
+/ the source's recover fallback (datum-less, non-Constr, or tag>=1
+/ datums, which the datum gate refuses) reject here (disclosed); every
 / source rejection (early refund, single-signer settle, wrong purpose,
-/ junk redeemer) rejects here. Claim: PARTIAL.
+/ junk redeemer, well-formed Constr 3) rejects here. Claim: PARTIAL.
 
-imports:`PlutusV3`EscrowV1;
+imports:`PlutusV3;
 p:{[ctx]
   s: Spending $ ctx`scriptInfo;
-  d: EscrowV1.escrow $ s`datum;
+  md: s`datum;
   Accept: Constr 0 [];
   Refund: Constr 1 [];
   Settle: Constr 2 [];
   Recover: Constr 3 [];
+  require["datum is escrow";0=constrTag md];
+  inn:first constrFields md;
+  require["datum is escrow";0=constrTag inn];
+  require["datum is one-field escrow";1=count constrFields inn];
+  deadline:first constrFields inn;
   on[ctx`redeemer;
      Accept: [require["accept needs seller payment and input scan (index.pebble:49-69)";0b];];
-     Refund: [require["buyer signature required";(d`buyer) in ctx`tx`signatories];
-              require["too early";ctx`tx[`validity;`from]>(d`deadline)];];
-     Settle: [require["buyer signature required";(d`buyer) in ctx`tx`signatories];
-              require["seller signature required";(d`seller) in ctx`tx`signatories];];
+     Refund: [require["buyer signature required";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
+              require["too early";ctx`tx[`validity;`from]>(deadline)];];
+     Settle: [require["buyer signature required";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
+              require["seller signature required";0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb in ctx`tx`signatories];];
      Recover: [require["recover endpoint disputed (see header); failing closed";0b];];
      other: reject "bad endpoint"];
   1b
