@@ -104,3 +104,13 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids pars
 - Class: PARTIAL, rows=7 accepts=1/3 rejects=4/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-021-cardano-foundation-template-htlc-aiken_battery.py.
 - Disclosure: WITHDRAW leg faithful; GUESS fail-closed and datum-required tightening disclosed; sha256_eq+redeemer_field_bytes may close GUESS (follow-up).
+
+## r31 (lane 94, review r30 B5)
+- Class: PARTIAL, rows=23 accepts=5/5 rejects=13/18 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-021-cardano-foundation-template-htlc-aiken_battery.py.
+- Disclosure: datum-required narrowing; parameter-relocation widening; GUESS-clause
+  1-row datum delta. The r29 follow-up is closed: the full GUESS leg is live
+  (`redeemer_field_bytes/3` + `sha256_eq/2` + B1 arity gate; GUESS-correct rows
+  accept exactly) and WITHDRAW carries the `not(redeemer_field_value)` arity gate
+  (r30 row 19 closed). The r30 row-19 over-accept (WITHDRAW on GUESS-shaped
+  redeemer) is gone.

@@ -22,16 +22,15 @@
 % purpose fails (source else(_) -> fail, lines 40-42), here the ordinary
 % clause failure of the spending_script head (LD-D1).
 %
-% GUESS (source lines 26-29) checks only sha2_256(answer) == secret - no
-% signature, no time fence (pycardano/htlc.py:428). Both halves of that
-% check are inexpressible on the locked surface: the redeemer payload has
-% no binding form (CLG-15 redeemer-payload gap) and the hash equality has
-% no locked relation (sha256_eq/2 is pre-lock FC06 surface only, CLG-15).
-% A tag-only GUESS clause would accept any Constr-0 spend with no preimage
-% knowledge, authorizing an unverified fund transfer, so the leg takes the
-% CLG-17(b) fail-closed posture, the CU-017 RecipientDeposit pattern: the
-% tag fact is kept, no clause selects it, and the leg always rejects (no
-% solution rejects, LD-D1).
+% GUESS (source lines 26-29, r31 rewrite) checks only sha2_256(answer)
+% == secret - no signature, no time fence (pycardano/htlc.py:428). The
+% locked surface now expresses it: redeemer_field_bytes/3 reads the payload
+% (G9b), sha256_eq/2 compares against the relocated digest (G5),
+% selected_guess pins Constr tag 0 and the B1 exact-arity gate
+% not(redeemer_field_value(Redeemer, 1, _)) pins exactly one field
+% (test_locked_claim_preimage idiom). The datum rides opaque with only
+% field 0 read (test_locked_sha256 idiom); the source ignores the datum on
+% this leg (htlc.ak:19).
 %
 % WITHDRAW (source lines 30-36) is fully expressed as one clause:
 % cocktail/vodka_validity_range.valid_after(expiration) and
@@ -61,15 +60,18 @@
 % The WITHDRAW clause consults only Expiration and Owner; the commitment
 % digest stays a named schema-checked ignore in its head (CLG-04, CLG-05).
 %
-% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source - a
-% narrowing only, never a widening. Every GUESS claim the source
-% conditionally accepts (a valid preimage) is rejected here, and a spend
-% whose output carries no decodable htlc_datum is rejected here though the
-% source ignores its _datum (htlc.ak:19; the repo's own driver locks and
-% refunds with no datum, pycardano/htlc.py:402,510). Nothing this program
-% accepts is rejected by the source: the WITHDRAW arm is neither weaker nor
-% stronger than the source for an output whose datum carries the applied
-% instance values, and non-spending purposes reject in both.
+% Net acceptance relation (CLG-17, r31 rewrite): WITHDRAW and GUESS are
+% exact on well-formed relocated datums - every row the source accepts with
+% a decodable htlc_datum is accepted, every row the source rejects
+% (strict-cast redeemer shapes, wrong preimages, boundary ticks, wrong
+% signers, non-spending purposes) is rejected. Two disclosed deltas remain:
+% (a) the datum is REQUIRED (narrowing): the source ignores its _datum
+% (htlc.ak:19; the driver locks/refunds with no datum,
+% pycardano/htlc.py:402,510), so datum-less or non-Constr-datum spends the
+% source judges on the redeemer alone reject here; (b) parameter relocation
+% (widening): instance values ride the datum, so a spend carrying another
+% instance's values is judged under those values here and under the applied
+% script parameters there. Non-spending purposes reject in both.
 % Tag dispatch over
 % tx_redeemer_constr follows the FC05/FC06 idiom (CLG-08, CLG-09) and is
 % pending-route on the locked surface, as are the imported schema modules
@@ -97,6 +99,9 @@
 :- predicate(selected_withdraw/1).
 :- argument(selected_withdraw/1, 1, integer, out).
 :- determinism(selected_withdraw/1, semidet).
+:- predicate(selected_guess/1).
+:- argument(selected_guess/1, 1, integer, out).
+:- determinism(selected_guess/1, semidet).
 
 guess_tag(0).
 withdraw_tag(1).
@@ -105,19 +110,54 @@ selected_withdraw(Action) :-
     tx_redeemer_constr(Action),
     withdraw_tag(Action).
 
+selected_guess(Action) :-
+    tx_redeemer_constr(Action),
+    guess_tag(Action).
+
 % WITHDRAW - owner reclaim strictly after expiry (source lines 30-36).
 % The head exposes the complete outer V3 path used by this validator; the
 % relocated parameters ride in the spent datum, and the commitment digest
 % is a named ignore this clause does not consult (CLG-04, CLG-05).
+% Strict redeemer shape (r31 rewrite): the source casts the redeemer to
+% Htlc (htlc.ak:12-15), so WITHDRAW carries no fields - Constr 1 [I 5]
+% fails in the source. The arity gate not(redeemer_field_value(Redeemer,
+% 0, _)) is the attested B1 exact-arity idiom (test_locked_claim_preimage).
 htlc_redeem(
     script_context(
         TxInfo,
-        _Redeemer,
+        Redeemer,
         spending_script(_TxOutRef,
                         just(htlc_datum(_SecretDigest, Expiration, Owner)))
     )
 ) :-
     selected_withdraw(Action),
+    not(redeemer_field_value(Redeemer, 0, _)),
     tx_signer(TxInfo, Owner),
     tx_validity_start(TxInfo, From),
     From > Expiration.
+
+% GUESS - preimage claim (source lines 26-29, r31 rewrite). The source
+% accepts iff sha2_256(answer) == secret, with no signature or time fence
+% (pycardano/htlc.py:428). The locked surface now reads the payload
+% (redeemer_field_bytes/3, G9b) and compares hashes (sha256_eq/2, G5);
+% selected_guess pins tag 0 and not(redeemer_field_value(Redeemer, 1, _))
+% pins the redeemer to exactly Constr 0 [answer] (B1 exact-arity idiom,
+% test_locked_claim_preimage). The datum rides opaque: the source ignores
+% it on this leg (htlc.ak:19), so only field 0 (the relocated commitment
+% digest position) is read, as a string via datum_field_bytes/3 (the
+% attested test_locked_sha256 idiom - the schema's bytes typing would
+% clash with sha256_eq's string inputs, CLOG-E3010). A wrong preimage, a
+% non-bytes field, a missing field or an extra field fails fail-closed.
+htlc_redeem(
+    script_context(
+        _TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        just(Datum))
+    )
+) :-
+    selected_guess(Action),
+    not(redeemer_field_value(Redeemer, 1, _)),
+    redeemer_field_bytes(Redeemer, 0, Answer),
+    datum_field_bytes(Datum, 0, Secret),
+    sha256_eq(Answer, Secret).
