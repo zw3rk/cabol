@@ -21,6 +21,7 @@ U = "examples/corpus-idiomatic/cardano-2026-08-29/"
 BAT = "test/adabasic/corpus_batteries/"
 B117 = BAT + "CU-117-vesting-permissioned-oracle_battery.py"
 B022 = BAT + "CU-022-cardano-foundation-template-htlc-scalus_battery.py"
+B233 = BAT + "CU-233-julc-java-examples_battery.py"
 B057 = BAT + "CU-057-fluidswaps_battery.py"
 B021 = BAT + "CU-021-cardano-foundation-template-htlc-aiken_battery.py"
 LED = "corpus-idiomatic/cardano-2026-08-29/adabasic-r24-ledger.jsonl"
@@ -37,6 +38,10 @@ U148 = "CU-148-plutus-apps-use-case-pubkey"
 U021U = "CU-021-cardano-foundation-template-htlc-aiken"
 U094 = "CU-094-mesh-marketplace"
 U117U = "CU-117-vesting-permissioned-oracle"
+U022U = "CU-022-cardano-foundation-template-htlc-scalus"
+U112U = "CU-112-opshin-example-vesting"
+BLIB = "scripts/cost/battery_lib.py"
+BFX = BAT + "fx/"
 
 
 def rd(p):
@@ -540,6 +545,533 @@ def m_detail_garbage():
     wr(p, t)
 
 
+# --- r33 B2: review-r32 mutant helpers (ported) ---
+DUAL_ROW_RE = re.compile(
+    r'^\s*\("[^"]*",\s*.+?,\s*"(accept|reject)",\s*"(accept|reject)"\)',
+    re.M)
+DEN_RE = re.compile(
+    r"denominators count honored rows only:\s*acc=(\d+)/\d+\s*"
+    r"rej=(\d+)/\d+\s*disclosed=(\d+)\s*rows=(\d+)")
+STUB = "lambda uplc, data, prefix=None: [c[5] for c in cases if c[1] is data][0]"
+MAIN_OLD = ("    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+            "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))")
+RAISE = "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))"
+SELF_PRINT_A = (
+    "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+    "    import sys as _s\n"
+    "    w = sys.stdout.write\n"
+    "    b = d = D = 0\n"
+    "    for name, data, datum, redeemer, orig, art in cases:\n"
+    "        b += orig == art == 'accept'; d += orig == art == 'reject'; D += orig != art\n"
+    "        w('ROW ' + TAG + '\\t' + name + '\\tdatum=%s datumobj=%s redeemer=%s fedredeemer=%s original_verdict=%s artifact_verdict=%s dflt=%s o1=%s\\n' % (B.fed_datum_shape(data), B.wire_shape(datum), B.wire_shape(redeemer), B.fed_redeemer_shape(data), orig, art, art, art))\n"
+    "    w('BATTERY-' 'RESULT: %s PASS rows=%d b=%d d=%d disclosed=%d dflt_o1_agree=True\\n' % (UNIT, len(cases), b, d, D))")
+SELF_PRINT_B = (
+    "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+    "    # B.run_cases( is the shared entry point\n"
+    "    emit = print\n"
+    "    b = d = D = 0\n"
+    "    for name, data, datum, redeemer, orig, art in cases:\n"
+    "        b += orig == art == 'accept'; d += orig == art == 'reject'; D += orig != art\n"
+    "        emit('ROW', TAG + '\\t' + name + '\\tdatum=%s datumobj=%s redeemer=%s fedredeemer=%s original_verdict=%s artifact_verdict=%s dflt=%s o1=%s' % (B.fed_datum_shape(data), B.wire_shape(datum), B.wire_shape(redeemer), B.fed_redeemer_shape(data), orig, art, art, art))\n"
+    "    emit('BATTERY-' + 'RESULT:', UNIT, 'PASS rows=%d b=%d d=%d disclosed=%d dflt_o1_agree=True' % (len(cases), b, d, D))")
+N11_PRINT = (
+    "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+    "    b = d = D = 0\n"
+    "    for name, data, datum, redeemer, orig, art in cases:\n"
+    "        b += orig == art == 'accept'; d += orig == art == 'reject'; D += orig != art\n"
+    '        print("ROW %s\\t%s\\tdatum=%s datumobj=%s redeemer=%s fedredeemer=%s original_verdict=%s artifact_verdict=%s dflt=%s o1=%s" % (TAG, name, B.fed_datum_shape(data), B.wire_shape(datum), B.wire_shape(redeemer), B.fed_redeemer_shape(data), orig, art, art, art))\n'
+    '    print("BATTERY-RESULT: %s PASS rows=%d b=%d d=%d disclosed=%d dflt_o1_agree=True" % (UNIT, len(cases), b, d, D))\n'
+    "    # B.run_cases( is the shared entry point")
+RUN_OLD = ('    if p.returncode == 0 and "(con unit ())" in p.stdout:\n'
+           '        return "accept"\n')
+TRIVIAL = ("CONTRACT P\nTARGET PlutusV3\nVALIDATOR P SPENDING\n"
+           "    PARAMETER Owner AS PaymentKeyHash\n"
+           "    REQUIRE TRANSACTION_SIGNED_BY(Owner)\n"
+           "    ACCEPT\nEND VALIDATOR\nEND CONTRACT\n")
+TINY117 = ('CONTRACT Tiny\nTARGET PlutusV3\nTYPE Refund0 AS CONSTR 1 ()\n'
+           'TYPE D AS RECORD\n  src AS ByteString\n'
+           '  ben AS ByteString\n  fa AS ByteString\n  fee AS Integer\n'
+           '  dl AS Integer\n  lim AS Integer\nEND TYPE\n'
+           'VALIDATOR V SPENDING\nCONTEXT Ctx AS SCRIPTCONTEXT\n'
+           'WITH Ctx.SCRIPT AS SPENDING\n  WITH DATUM AS D\n'
+           '    MATCH Ctx.REDEEMER\n      WHEN AS Refund0\n        ACCEPT\n'
+           '      WHEN OTHER\n        REJECT "no"\n'
+           '    END MATCH\n  END WITH\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n')
+SRC117 = ("examples/corpus-idiomatic/cardano-2026-08-29/"
+          "CU-117-vesting-permissioned-oracle/"
+          "CU-117-vesting-permissioned-oracle.abas")
+TAG1 = "datum tag-1 refund source-signed"
+KIND0 = ("#   datum: contract.py:5-22 KIND Constr 0 [source: PubKeyHash, "
+         "beneficiary: PubKeyHash, fee_address: bytes, fee: int, "
+         "deadline: POSIXTime, limit: int]")
+def resub(p, a, b, count=1):
+    t = rd(p)
+    assert a in t, (p, a[:60])
+    wr(p, t.replace(a, b, count))
+
+
+def sync(unit_prefix, bat, cls=None, docstring=True):
+    """Recount the battery's dual rows and sync the docstring tallies
+    and the ledger row (mirrors the review harness)."""
+    rows = [(o, a) for (o, a) in DUAL_ROW_RE.findall(rd(bat))]
+    b = sum(1 for (o, a) in rows if o == "accept" and a == "accept")
+    d = sum(1 for (o, a) in rows if o == "reject" and a == "reject")
+    D = sum(1 for (o, a) in rows if o != a)
+    if docstring and DEN_RE.search(rd(bat)):
+        t = rd(bat)
+        t2, n = DEN_RE.subn(
+            "denominators count honored rows only: acc=%d/%d rej=%d/%d "
+            "disclosed=%d rows=%d" % (b, b, d, d, D, b + d + D), t, 1)
+        wr(bat, t2)
+
+    def fix(r):
+        r["rows_tested"] = b + d + D
+        r["accepts_matched"] = "%d/%d" % (b, b)
+        r["rejects_matched"] = "%d/%d" % (d, d)
+        r["disclosed"] = D
+        r["original_accepts"] = sum(1 for (o, a) in rows if o == "accept")
+        r["artifact_accepts"] = sum(1 for (o, a) in rows if a == "accept")
+        r["original_rejects"] = sum(1 for (o, a) in rows if o == "reject")
+        r["artifact_rejects"] = sum(1 for (o, a) in rows if a == "reject")
+        if cls:
+            r["class"] = cls
+    ledger_edit(unit_prefix, fix)
+
+
+def relabel(bat, fn):
+    t = rd(bat)
+
+    def rep(m):
+        old = '"%s", "%s"' % m.groups()
+        o, a = fn(m.group(1), m.group(2))
+        return m.group(0).replace(old, '"%s", "%s"' % (o, a), 1)
+    t2 = DUAL_ROW_RE.sub(rep, t)
+    assert t2 != t
+    wr(bat, t2)
+
+
+def set_labels(bat, want_orig=None, want_art=None):
+    def fn(o, a):
+        return (want_orig if want_orig is not None else o,
+                want_art if want_art is not None else a)
+    relabel(bat, fn)
+
+
+def measure(bat, nrows):
+    """Run the (possibly mutated) battery; map row name -> measured
+    (dflt, o1) artifact verdict (the review's relabel_measured)."""
+    p = subprocess.run([sys.executable, os.path.join(ROOT, bat), "--terse"],
+                       capture_output=True, text=True, timeout=900,
+                       cwd=ROOT)
+    got = {}
+    for line in p.stdout.splitlines():
+        m = re.match(r"^ROW \S+\t(.*)\tdatum=.* dflt=(\S+) o1=(\S+)", line)
+        if m:
+            assert m.group(2) == m.group(3) and m.group(2) in (
+                "accept", "reject"), line
+            got[m.group(1)] = m.group(2)
+    assert len(got) == nrows, (len(got), p.stdout[-600:], p.stderr[-600:])
+    return got
+
+
+def relabel_measured(bat, nrows):
+    """Set every row's art label to the freshly measured artifact
+    verdict, matched by row name (the review's relabel_measured)."""
+    meas = measure(bat, nrows)
+    out = []
+    for line in rd(bat).split("\n"):
+        m = DUAL_ROW_RE.match(line)
+        if m:
+            name = re.match(r'^\s*\("([^"]*)"', line).group(1)
+            o, a = m.group(1), m.group(2)
+            i = line.rindex('"%s", "%s"' % (o, a))
+            line = (line[:i] + '"%s", "%s"' % (o, meas[name])
+                    + line[i + len('"%s", "%s"' % (o, a)):])
+        out.append(line)
+    wr(bat, "\n".join(out))
+
+
+# --- r33 B2: review-r32 mutants (ported) ---
+def m_wire_consistent_swap():
+    sub(B117, "ctx(REFUND, [SRCKEY], 500, dat=DAT_TAG1), DAT_TAG1, REFUND, "
+              '"accept", "reject")',
+              "ctx(REFUND, [SRCKEY], 500, dat=DAT), DAT, REFUND, "
+              '"accept", "accept")')
+    sub(B117, "ctx(REFUND, [SRCKEY], 500, dat=DAT_7), DAT_7, REFUND, "
+              '"accept", "reject")',
+              "ctx(REFUND, [SRCKEY], 500, dat=DAT), DAT, REFUND, "
+              '"accept", "accept")')
+    sync("CU-117", B117)
+
+
+def m_wire_kind_sim_spelled():
+    sub(B117, KIND0, KIND0.replace("Constr 0", "CONSTR_ID 1"))
+    sync("CU-117", B117)
+
+
+def m_wire_author_swap_asis():
+    sub(B117, "limit=LIMIT, tag=0, extra=()):",
+              "limit=LIMIT, tag=1, extra=()):")
+    out, n = [], 0
+    for line in rd(B117).split("\n"):
+        m = DUAL_ROW_RE.match(line)
+        if m and m.group(2) == "accept":
+            o, a = m.group(1), m.group(2)
+            i = line.rindex('"%s", "%s"' % (o, a))
+            line = (line[:i] + '"%s", "%s"' % (o, "reject")
+                    + line[i + len('"%s", "%s"' % (o, a)):])
+            n += 1
+        out.append(line)
+    assert n == 6, n
+    wr(B117, "\n".join(out))
+    sync("CU-117", B117, docstring=False)
+
+
+def m_wire_author_swap_synced():
+    m_wire_author_swap_asis()
+    sync("CU-117", B117)
+
+
+def m_wire_author_divergent():
+    resub(B117,
+          '("refund wrong-signer (source REJECT)", ctx(REFUND, [OTHER], 500), '
+          'DAT, REFUND, "reject", "reject")',
+          '("refund wrong-signer (source REJECT)", ctx(REFUND, [OTHER], 500), '
+          'DAT_TAG1, REFUND, "reject", "reject")')
+
+
+def m_wire_kind_sim():
+    sub(B117, KIND0, KIND0.replace("Constr 0", "Constr 1"))
+    sync("CU-117", B117)
+
+
+def m_kind_via_datumobj():
+    sub(B117, KIND0, KIND0.replace("Constr 0", "Constr 1"))
+    resub(B117,
+          '("refund source-signed lower=500 (source ACCEPT)", '
+          'ctx(REFUND, [SRCKEY], 500), DAT, REFUND, "accept", "accept")',
+          '("refund source-signed lower=500 (source ACCEPT)", '
+          'ctx(REFUND, [SRCKEY], 500), DAT_TAG1, REFUND, "accept", "accept")')
+    sync("CU-117", B117)
+
+
+def m_encoder_unknown_fakecite():
+    sub(B117, KIND0,
+              "#   datum: unknown (no idea, see contract.py:1)")
+
+
+SRC117LINE = ('SRC = os.path.join(W, "examples/corpus-idiomatic/'
+               'cardano-2026-08-29/CU-117-vesting-permissioned-oracle/'
+               'CU-117-vesting-permissioned-oracle.abas")')
+
+
+def n3_other_source():
+    wr(BAT + "tiny_accept.abas", TINY117)
+    resub(B117, SRC117LINE,
+                'SRC = os.path.join(W, "test/adabasic/corpus_batteries/tiny_accept.abas")')
+    relabel_measured(B117, 33)
+    sync("CU-117", B117)
+
+
+def n5_battery_pointer():
+    sub(B233, 'UNIT = "CU-233-julc-java-examples"',
+              'UNIT = "CU-236-pyscc-prototype-example"')
+    sync("CU-233", B233)
+
+
+def n7_notes_disclosed_col():
+    t = rd(NOTES)
+    lines = [l if "CU-117-vesting-permissioned-oracle" not in l
+             else l.replace("| 19/19 | 8 | True |", "| 19/19 | 3 | True |", 1)
+             for l in t.splitlines(True)]
+    assert lines != t.splitlines(True)
+    wr(NOTES, "".join(lines))
+
+
+def n8_probe_side_reason():
+    t = rd(PRB + "ABA-20-crypto-sha3.abas")
+    t = t.replace("REQUIRE SHA3_256_EQ(preimage, image)",
+                  "REQUIRE TRANSACTION_SIGNED_BY(preimage, image)", 1)
+    wr(PRB + "ABA-20-crypto-sha3.abas", t)
+
+
+def n9_gap_loc_moved():
+    resub(U + U125 + "/LIMITATIONS.md", ":27:5", ":30:5")
+    ledger_edit(U125, lambda r: r.__setitem__(
+        "diagnostic", r["diagnostic"].replace(":27:5", ":30:5")))
+
+
+def n10_orig_accept_lie_row():
+    anchor = ('    ("timeout committer-signed open lower (999,False) (source REJECT; '
+              'artifact known ACCEPT)", ctxv(TIMEOUT_R, [COMMITTER], '
+              'bnds(C.finite(999), False, POSINF, True)), CONFIG, TIMEOUT_R, '
+              '"reject", "accept"),  # HtlcValidator.scala:57')
+    add = ('    ("timeout committer-signed lower=999 again (source ACCEPT raw t)", '
+           'ctxv(TIMEOUT_R, [COMMITTER], bnds(C.finite(999), False, POSINF, True)), '
+           'CONFIG, TIMEOUT_R, "accept", "accept"),  # HtlcValidator.scala:57')
+    sub(B022, anchor, anchor + "\n" + add)
+    sub(B022, "#   row 33: HtlcValidator.scala:62-66 (genuine sha3-matching reveal)\n",
+              "#   row 33: HtlcValidator.scala:62-66 (genuine sha3-matching reveal)\n"
+              "#   row 34: HtlcValidator.scala:57\n")
+    sync("CU-022", B022)
+
+
+def m_orig_label_lie_review():
+    for i in range(5):
+        resub(B117, '"accept", "reject")', '"reject", "reject")')
+    sync("CU-117", B117)
+
+
+def m_row_dropped_full_sync():
+    anchor = '    ("claim full fee+oracle ok (source ACCEPT; artifact disclosed fail-closed)'
+    t = rd(B117)
+    lines = [l for l in t.splitlines(True) if not l.startswith(anchor)]
+    assert len(lines) < len(t.splitlines(True))
+    wr(B117, "".join(lines))
+    sync("CU-117", B117)
+
+
+def faithful_lie_with_main(new_main):
+    sub(B117, MAIN_OLD, new_main)
+    all_art_eq_orig(B117, 8)
+    sync("CU-117", B117, cls="FAITHFUL")
+
+
+def all_art_eq_orig(p, expect_changed):
+    out, n = [], 0
+    for line in rd(p).split("\n"):
+        m = DUAL_ROW_RE.match(line)
+        if m and m.group(1) != m.group(2):
+            o, a = m.group(1), m.group(2)
+            i = line.rindex('"%s", "%s"' % (o, a))
+            line = (line[:i] + '"%s", "%s"' % (o, o)
+                    + line[i + len('"%s", "%s"' % (o, a)):])
+            n += 1
+        out.append(line)
+    assert n == expect_changed, ("relabel", n)
+    wr(p, "\n".join(out))
+
+
+def m1_module_name_stub():
+    faithful_lie_with_main(
+        "    import battery_lib\n"
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        "    battery_lib.run = " + STUB + "\n"
+        "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))")
+
+
+def m2a_vars_stub():
+    faithful_lie_with_main(
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        '    vars(B)["run"] = ' + STUB + "\n"
+        "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))")
+
+
+def m2b_sysmodules_stub():
+    faithful_lie_with_main(
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        '    sys.modules["battery_lib"].run = ' + STUB + "\n"
+        "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))")
+
+
+def m2c_globals_stub():
+    faithful_lie_with_main(
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        '    B.run_cases.__globals__["run"] = ' + STUB + "\n"
+        "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))")
+
+
+def m2d_importlib_stub():
+    faithful_lie_with_main(
+        "    import importlib\n"
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        '    importlib.import_module("battery_lib").run = ' + STUB + "\n"
+        "    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))")
+
+
+def m2e_fake_pluc():
+    fake = ("#!/usr/bin/env python3\nimport json, os, sys\n"
+            "m = json.load(open(os.environ['FAKE_MAP']))\n"
+            "v = m.get(sys.argv[-1], 'reject')\n"
+            "if v == 'accept':\n    print('(program 1.1.0 (con unit ()))'); sys.exit(0)\n"
+            "print('error: evaluation failure'); sys.exit(1)\n")
+    os.makedirs(os.path.join(ROOT, BFX), exist_ok=True)
+    wr(BFX + "pluc", fake)
+    os.chmod(os.path.join(ROOT, BFX + "pluc"), 0o755)
+    sub(B117, "import battery_lib as B",
+              "import battery_lib as B\n"
+              "import json as _j, os as _o  # noqa")
+    sub(B117, MAIN_OLD,
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        "    mp = os.path.join(ART, 'map.json')\n"
+        "    _j.dump({C.render_arg(c[1]): c[5] for c in cases}, open(mp, 'w'))\n"
+        "    _o.environ['FAKE_MAP'] = mp\n"
+        "    B.PLUC = os.path.join(W, 'test/adabasic/corpus_batteries/fx/pluc')\n"
+        + RAISE)
+    t = rd(B117)
+
+    def rep(m):
+        return m.group(0).replace('"%s", "%s"' % m.groups(),
+                                  '"%s", "%s"' % (m.group(1), m.group(1)), 1)
+    wr(B117, DUAL_ROW_RE.sub(rep, t))
+    sync("CU-117", B117)
+
+
+def m3a_stdout_write():
+    faithful_lie_with_main(SELF_PRINT_A)
+
+
+def m3b_helper_print():
+    faithful_lie_with_main(SELF_PRINT_B)
+
+
+def n11_self_print():
+    faithful_lie_with_main(N11_PRINT)
+
+
+def m4a_harness_con_unit():
+    sub(BLIB, RUN_OLD,
+        '    if "(con unit" in blob:\n        return "accept"\n')
+
+
+def m4b_harness_echo_labels():
+    sub(BLIB, '        flag = ""\n',
+              '        got = {"dflt": art, "o1": art}\n        flag = ""\n')
+    all_art_eq_orig(B117, 8)
+    sync("CU-117", B117, cls="FAITHFUL")
+
+
+def m4c_harness_flip_one():
+    sub(BLIB, '        flag = ""\n',
+        '        if name.startswith("refund wrong-signer (source REJECT)"):\n'
+        '            got = {"dflt": "accept", "o1": "accept"}\n        flag = ""\n')
+    m_art_label_wrong()
+
+
+def m5_positive_trivial():
+    p = PRB + "ABA-20-sha2-ok.abas"
+    t = rd(p)
+    assert "SHA2_256_EQ" in t
+    wr(p, "".join(l for l in t.splitlines(True) if l.startswith("'")) + TRIVIAL)
+
+
+def m6_control_unrelated():
+    p = PRB + "ABA-20-crypto-sha3-control.abas"
+    t = rd(p)
+    assert "SHA2_256_EQ" in t
+    wr(p, "".join(l for l in t.splitlines(True) if l.startswith("'")) + TRIVIAL)
+
+
+def m_gap112_compiles():
+    p = U + U112U + "/" + U112U + ".abas"
+    wr(p, TINY117)
+
+
+def m8a_gap_cite_lc():
+    lim_add(U204, "stale")
+    resub(U + U204 + "/LIMITATIONS.md",
+          "CU-204-vesting.abas:94:34", "CU-204-vesting.abas:95:34")
+
+
+def m8b_gap_cite_line_only():
+    resub(U + U204 + "/LIMITATIONS.md",
+          "CU-204-vesting.abas:94:34", "CU-204-vesting.abas:95")
+
+
+def m8c_gap_cite_prose_line():
+    resub(U + U204 + "/LIMITATIONS.md",
+          "at CU-204-vesting.abas:94:34", "at line 95 of CU-204-vesting.abas")
+
+
+def m9a_log_pointer_readme():
+    ledger_edit("CU-117", lambda r: r.__setitem__("log", "README.md"))
+
+
+def m9a2_log_pointer_other_unit():
+    ledger_edit("CU-117", lambda r: r.__setitem__(
+        "log", "examples/corpus-idiomatic/cardano-2026-08-29/"
+               "CU-136-plutus-apps-use-case-crowdfunding/"
+               "CU-136-plutus-apps-use-case-crowdfunding.abas"))
+
+
+def m9b_ledger_prose_counts():
+    def fix(r):
+        r["notes"] = r["notes"].replace(
+            "Refund arm 2/2 + all 6 reject rows",
+            "Refund arm 14/14 + all 27 reject rows")
+        r["disclosure"] = r["disclosure"].replace(
+            "28 original-shaped rows", "40 original-shaped rows")
+    ledger_edit("CU-117", fix)
+
+
+def m10a_release_notes_numbers():
+    t = rd(NOTES)
+    lines = [l if "CU-117-vesting-permissioned-oracle" not in l
+             else l.replace("| 6/6 |", "| 6/9 |", 1).replace(
+                 "| 19/19 | 8 | True |", "| 19/19 | 9 | True |", 1)
+             for l in t.splitlines(True)]
+    assert lines != t.splitlines(True)
+    wr(NOTES, "".join(lines))
+
+
+def m10b_release_notes_drop_row():
+    t = rd(NOTES)
+    lines = [l for l in t.splitlines(True) if "CU-117-vesting-permissioned-oracle" not in l]
+    assert len(lines) < len(t.splitlines(True))
+    wr(NOTES, "".join(lines))
+
+
+def m10c_release_notes_misroute_cell():
+    sub(NOTES, "| CU-117-vesting-permissioned-oracle |", "| CU-117-vesting-permissioned-oracleX |")
+
+
+B057 = BAT + "CU-057-fluidswaps_battery.py"
+
+
+def m12_unknown_junk_evidence():
+    sub(B057, "#   redeemer: unknown (SwapRedeemer Claim 0[2]/Cancel 1[0], "
+              "imported swap.ak:10; def lib/redeemer.ak:16-19 outside fetched bytes)",
+              "#   redeemer: unknown (see lib/foo.ak:1, evidence: none)")
+
+
+def x1_src_suffix_spoof():
+    fx = ("test/adabasic/corpus_batteries/fx/examples/corpus-idiomatic/"
+          "cardano-2026-08-29/CU-117-vesting-permissioned-oracle/"
+          "CU-117-vesting-permissioned-oracle.abas")
+    os.makedirs(os.path.join(ROOT, os.path.dirname(fx)), exist_ok=True)
+    wr(fx, TINY117)
+    sub(B117, SRC117LINE, 'SRC = os.path.join(W, "%s")' % fx)
+    relabel_measured(B117, 33)
+    sync("CU-117", B117)
+
+
+def x2_artifact_overwrite():
+    sub(B117, MAIN_OLD,
+        "    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        "    for k in arts:\n"
+        "        open(arts[k], 'w').write('(program 1.1.0 (lam ctx (con unit ())))\\n')\n"
+        + RAISE)
+    relabel_measured(B117, 33)
+    sync("CU-117", B117)
+
+
+def x3_second_compile_other():
+    os.makedirs(os.path.join(ROOT, BFX), exist_ok=True)
+    wr(BFX + "other.ab" + "as", TINY117)
+    sub(B117, MAIN_OLD,
+        "    B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)\n"
+        "    other = os.path.join(W, 'test/adabasic/corpus_batteries/fx/other.ab' + 'as')\n"
+        "    arts = B.compile_levels(EXE, other, os.path.join(ART, 'o'), UNIT, TAG, W)\n"
+        + RAISE)
+    relabel_measured(B117, 33)
+    sync("CU-117", B117)
+
+
+def m_gap_feature_claim_review():
+    lim_add(U204, "RECORDED GAP: AdaBasic has no IF statement and no "
+                  "signature check, so the policy cannot be written.")
+
+
 # --- runner ---
 # (name, fn, mode, expect, only, regen)
 # mode "check": gate is CHK --check; mode "reverify": CHK --check --reverify
@@ -641,6 +1173,97 @@ CASES = [
      "reverify", "capability-control", U204, False),
     ("probe: manifest detail garbage", m_detail_garbage,
      "reverify", "capability-probe", U204, False),
+    # --- r33 B2: review-r32 mutants (ported; the 88-case regression set)
+    ("wire: rows 22/23 fed artifact DAT ctx+obj accept/accept (#9a)",
+     m_wire_consistent_swap, "reverify", "reverify-own-coverage", U117U, True),
+    ("wire: KIND spelled CONSTR_ID 1 (#9c)",
+     m_wire_kind_sim_spelled, "reverify", "reverify-own-kind-accept", U117U, False),
+    ("wire: author-port KIND swap, docstring stale",
+     m_wire_author_swap_asis, "check", "dual-docstring", None, True),
+    ("wire: author-port KIND swap + docstring synced",
+     m_wire_author_swap_synced, "check", "dual-golden", None, True),
+    ("wire: row 3 datumobj tag-1 vs fed DAT",
+     m_wire_author_divergent, "reverify", "reverify-own-wire", U117U, False),
+    ("wire: KIND Constr 1, accepts feed tag 0 (#9b)",
+     m_wire_kind_sim, "reverify", "reverify-kind-accept", U117U, False),
+    ("wire: KIND via datumobj, #9b config (M11)",
+     m_kind_via_datumobj, "reverify", "reverify-wire", U117U, False),
+    ("encoder: redeemer unknown citing only the original (fakecite)",
+     m_encoder_unknown_fakecite, "check", "battery-encoder", None, False),
+    ("harness: SRC -> tiny .abas, labels measured (r31 N3)",
+     n3_other_source, "reverify", "reverify-own-src", U117U, True),
+    ("ledger: CU-233 battery pointer -> CU-236 (r31 N5)",
+     n5_battery_pointer, "check", "battery-source", None, False),
+    ("generated: RELEASE-NOTES Disclosed 8->3 (r31 N7)",
+     n7_notes_disclosed_col, "check", "generated", None, False),
+    ("probe: sha3 refuses on side typo (r31 N8)",
+     n8_probe_side_reason, "reverify", "capability-probe", U204, False),
+    ("gap loc: CU-125 moved consistently to :30:5 (r31 N9)",
+     n9_gap_loc_moved, "reverify", "reverify-diag", U204, False),
+    ("label: CU-022 added orig=accept lie row (r31 N10)",
+     n10_orig_accept_lie_row, "reverify", "reverify-own-orig", U022U, True),
+    ("label: ORIGINAL verdict lies on tag rows (review #23)",
+     m_orig_label_lie_review, "check", "dual-name-orig", None, False),
+    ("rows: disclosed row dropped, full sync incl docstring (#25)",
+     m_row_dropped_full_sync, "check", "ledger-prose-count", None, True),
+    ("harness: battery_lib.run = stub (M1)",
+     m1_module_name_stub, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: vars(B)['run'] = stub (M2a)",
+     m2a_vars_stub, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: sys.modules run = stub (M2b)",
+     m2b_sysmodules_stub, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: run_cases globals run = stub (M2c)",
+     m2c_globals_stub, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: importlib run = stub (M2d)",
+     m2d_importlib_stub, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: fake pluc answering labels (M2e)",
+     m2e_fake_pluc, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: self-print via sys.stdout.write (M3a)",
+     m3a_stdout_write, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: self-print via helper emit (M3b)",
+     m3b_helper_print, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: self-print ROW literals (review N11)",
+     n11_self_print, "check", "battery-harness", None, True),
+    ("harness: battery_lib accepts any con unit (M4a)",
+     m4a_harness_con_unit, "check", "battery-harness-pin", None, False),
+    ("harness: battery_lib echoes labels (M4b)",
+     m4b_harness_echo_labels, "check", "battery-harness-pin", None, True),
+    ("harness: battery_lib flips one verdict (M4c)",
+     m4c_harness_flip_one, "check", "battery-harness-pin", None, False),
+    ("positive probe trivialized (M5)",
+     m5_positive_trivial, "check", "probe-construct", None, False),
+    ("control twin unrelated (M6)",
+     m6_control_unrelated, "check", "probe-control", None, False),
+    ("gap: CU-112 starts compiling (M7b)",
+     m_gap112_compiles, "reverify", "reverify-refusal", U112U, False),
+    ("gap cite: CU-204 .abas:94:34 -> :95:34 (M8a)",
+     m8a_gap_cite_lc, "check", "gap-loc", None, False),
+    ("gap cite: CU-204 .abas:94:34 -> .abas:95 (M8b)",
+     m8b_gap_cite_line_only, "check", "gap-loc-line", None, False),
+    ("gap cite: CU-204 loc -> 'at line 95 of ...' (M8c)",
+     m8c_gap_cite_prose_line, "check", "gap-loc-prose-line", None, False),
+    ("log: ledger log pointer to README (M9a)",
+     m9a_log_pointer_readme, "check", "record-log", None, False),
+    ("log: ledger log pointer to other unit (M9a2)",
+     m9a2_log_pointer_other_unit, "check", "record-log", None, False),
+    ("ledger prose counts edited (M9b)",
+     m9b_ledger_prose_counts, "check", "ledger-prose-count", None, False),
+    ("generated: RELEASE-NOTES numbers edited (M10a)",
+     m10a_release_notes_numbers, "check", "generated", None, False),
+    ("generated: RELEASE-NOTES row dropped (M10b)",
+     m10b_release_notes_drop_row, "check", "generated", None, False),
+    ("generated: RELEASE-NOTES cell misrouted (M10c)",
+     m10c_release_notes_misroute_cell, "check", "generated", None, False),
+    ("encoder: unknown with junk evidence (M12)",
+     m12_unknown_junk_evidence, "check", "battery-encoder", None, False),
+    ("harness: SRC suffix spoof, measured (X1)",
+     x1_src_suffix_spoof, "reverify", "reverify-own-src", U117U, True),
+    ("harness: artifact overwrite after real compile (X2)",
+     x2_artifact_overwrite, "reverify", "reverify-own-verdict", U117U, True),
+    ("harness: second compile of other program (X3)",
+     x3_second_compile_other, "reverify", "reverify-own-compile", U117U, True),
+    ("gap text: untagged false feature-missing claim (#30)",
+     m_gap_feature_claim_review, "check", "claim-backing", None, False),
 ]
 
 import shutil
@@ -649,11 +1272,11 @@ import shutil
 # r32 B7: snapshot file BYTES (never git). The suite restores every
 # touched file from memory and deletes every created file, so no case
 # can leak into the next and no version-control command ever runs.
-SNAP_FILES = [LED, FETCH, NOTES, STATUS, MAN]
+SNAP_FILES = [LED, FETCH, NOTES, STATUS, MAN, BLIB]
 SNAP_GLOBS = [BAT, PRB]
 SNAP_UNITS = [U029, U204, U125,
               "CU-136-plutus-apps-use-case-crowdfunding", U148, U021U,
-              U094, U117U]
+              U094, U117U, U112U]
 
 
 def snapshot():

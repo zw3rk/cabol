@@ -1184,9 +1184,68 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
         check_cite_spans(u, base, row.get(field) or "", load_spans(root),
                          "battery-cite", strict=False)
     check_battery_encoder(u, txt, orig)
+    # r33 B2: missing-capability claims in a PARTIAL record need the
+    # same probe backing as gap records (the review's CU-022/CU-117
+    # class lives here, not only in gaps).
+    try:
+        lim_sec = open(os.path.join(
+            root, UNITS_REL, u, "LIMITATIONS.md"),
+            encoding="utf-8", errors="replace").read()
+    except OSError:
+        lim_sec = ""
+    m_sec = re.search(r"## adabasic(.*?)(?=\n## |\Z)", lim_sec, re.S)
+    if m_sec:
+        check_claim_backing(u, "limitations-adabasic", m_sec.group(1))
     check_dual_verdict_rows(u, row.get("class"), txt, row)
     wire = parse_wire(txt, u, orig)
     batteries.append((u, bpath, wire))
+
+
+CLAIM_MISSING_RES = (
+    r"cannot be (?:written|expressed|spelled|read)",
+    r"can ?not be (?:written|expressed|spelled)",
+    r"inexpressible",
+    r"unwritable",
+    r"impossible to (?:write|express|spell)",
+    r"\bhas no\b",
+    r"\bhave no\b",
+    r"\blacks\b",
+)
+CLAIM_NOUN_RES = (
+    r"construct", r"predicate", r"spelling", r"syntax", r"form",
+    r"statement", r"leg", r"inspection", r"iteration", r"traversal",
+    r"support", r"access", r"operation", r"arithmetic",
+    r"primitive", r"builtin", r"operator", r"slot",
+)
+CLAIM_NEGATION_RES = r"not\s+(?:a\s+)?missing"
+
+
+def check_claim_backing(u, name, text):
+    """r33 B2: every missing-capability claim in the record must cite
+    the capability probe that the checker runs. A compiling probe for
+    a "missing" feature fails the gate (reverify_capability_probes),
+    so an uncited "cannot be written / has no X" sentence is either
+    unbacked (the review's #30) or false. True gaps name their probe
+    (ABA-20-let.abas); probe-coverage pins the filename.
+    Quoted diagnostic strings are not claims, and neither are
+    explicitly negated ones ("not a missing-capability case")."""
+    for line in text.splitlines():
+        unquoted = re.sub(r'"[^"]*"', "", line)
+        missing = (
+            any(re.search(p, unquoted) for p in CLAIM_MISSING_RES)
+            or bool(re.search(
+                r"\bno\b\s+(?:[A-Za-z0-9_+/-]+\s+){0,4}?(?:%s)\b"
+                % "|".join(CLAIM_NOUN_RES), unquoted)))
+        if not missing:
+            continue
+        if re.search(CLAIM_NEGATION_RES, unquoted):
+            continue
+        if re.search(r"ABA-\d+", line) or re.search(
+                r"ABA-[A-Za-z0-9-]+\.abas", line):
+            continue
+        fail(u, "claim-backing",
+             "%s capability claim cites no probe: %.120s"
+             % (name, line.strip()))
 
 
 def ledger_diag_codes(diag):
@@ -1284,6 +1343,7 @@ def check_gap(root, row, u, udir):
                 i = text.index(pat)
                 fail(u, "gap-text", "%s contains %r (...%s...)"
                      % (name, pat, text[max(0, i - 60):i + 60].replace("\n", " / ")))
+        check_claim_backing(u, name, text)
     base = os.path.basename((row.get("original") or {}).get("path") or "")
     if base:
         check_cite_spans(u, base, "\n".join(texts.values()),
@@ -1465,6 +1525,252 @@ def reverify_capability_positives(root, positives):
             print("positive probe %s still compiles (default, -O1)" % probe)
 
 
+def pluc_own_verdict(uplc, data, prefix=None):
+    """Evaluate one fed ScriptContext with the approved pluc, using the
+    exact accept/reject mapping of the pinned harness (battery_lib.run)
+    so the checker's independent verdicts are comparable row for row."""
+    cmd = [PLUC, "--timeout", "25", uplc]
+    if prefix is not None:
+        cmd += ["--arg", prefix]
+    cmd += ["--arg", data]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    blob = (p.stdout or "") + (p.stderr or "")
+    if p.returncode == 0 and "(con unit ())" in (p.stdout or ""):
+        return "accept"
+    if p.returncode != 0 and ("error" in blob.lower()
+                              or "fail" in blob.lower()):
+        return "reject"
+    return "UNKNOWN:" + blob[:160].replace("\n", " ")
+
+
+def wire_decl_alternatives(wire):
+    """Declared (tags, arities, atoms) per side from the parsed WIRE decl."""
+    out = {}
+    for which in ("DATUM", "REDEEMER"):
+        tags, arities, atoms = set(), set(), set()
+        for shape in (wire or {}).get(which, []):
+            m = re.match(r"^Constr\(tags=([^;]+);arity=([^)]+)\)$", shape)
+            if m:
+                tags.update(m.group(1).split("|"))
+                arities.update(m.group(2).split("|"))
+            else:
+                atoms.add(shape)
+        out[which] = (tags, arities, atoms)
+    return out
+
+
+def reverify_own_eval(root, pristine, u, bpath, row, wire):
+    """r33 B2: the checker evaluates every row itself. The battery's
+    inputs are captured via the pristine-harness dump runner (the
+    battery cannot substitute harness code or verdicts); the checker
+    compiles the unit's own .abas with the pinned release CLI to its
+    OWN artifact path, hashes the bytes immediately (no overwrite
+    window: re-hashed right before evaluation), and evaluates each fed
+    context with the approved pluc. Forged verdicts, substituted
+    sources/compilers/artifacts (the review's M1-M3, N2-N4, N6, N11,
+    X1-X3) fail here even when the battery's own output is consistent,
+    and rows that dodge the declared original wire shape (#9a, author
+    swaps, KIND-foreign feeds) fail the coverage rule."""
+    dump_path = os.path.join(root, "_build", CHECK_ART_DIRNAME,
+                             u + ".dump.json")
+    os.makedirs(os.path.dirname(dump_path), exist_ok=True)
+    if os.path.exists(dump_path):
+        os.remove(dump_path)
+    p = subprocess.run(
+        [sys.executable, os.path.join(root, RUNNER_REL),
+         pristine, bpath, "--dump", dump_path],
+        capture_output=True, text=True, timeout=900, cwd=root)
+    if p.returncode != 0 or not os.path.exists(dump_path):
+        fail(u, "reverify-own-dump",
+             "pristine dump failed (rc=%d): %.200s"
+             % (p.returncode, ((p.stdout or "") + (p.stderr or "")
+                               ).replace("\n", " / ")))
+        return
+    try:
+        dump = json.load(open(dump_path))
+    except ValueError:
+        fail(u, "reverify-own-dump", "dump is not JSON")
+        return
+    compiles = dump.get("compiles") or []
+    if len(compiles) != 1:
+        fail(u, "reverify-own-compile",
+             "battery records %d compile_levels calls, want exactly 1"
+             % len(compiles))
+        return
+    comp = compiles[0]
+    expect_src = os.path.join(root, UNITS_REL, u, u + ".abas")
+    if os.path.normpath(comp.get("src") or "") != os.path.normpath(
+            expect_src):
+        fail(u, "reverify-own-src",
+             "battery compiles %r, want exactly the unit %r"
+             % (comp.get("src"), expect_src))
+        return
+    extra = comp.get("extra") or []
+    if extra and not (len(extra) == 2 and extra[0] == "--params"
+                      and os.path.exists(extra[1])):
+        fail(u, "reverify-own-extra",
+             "battery compile carries unapproved extra args %r" % (extra,))
+        return
+    exe = os.path.join(root, EXE_REL)
+    own_dir = os.path.join(root, "_build", CHECK_ART_DIRNAME, u)
+    os.makedirs(own_dir, exist_ok=True)
+    arts, shas = {}, {}
+    for lvl, flag in (("dflt", []), ("o1", ["-O", "1"])):
+        out = os.path.join(own_dir, "%s.%s.uplc" % (u, lvl))
+        if os.path.exists(out):
+            os.remove(out)
+        c = subprocess.run([exe, "compile"] + flag + [expect_src]
+                           + extra + ["-o", out],
+                           capture_output=True, text=True, timeout=300,
+                           cwd=root)
+        if c.returncode != 0 or not os.path.exists(out):
+            fail(u, "reverify-own-compile",
+                 "checker compile %s failed (rc=%d): %.160s"
+                 % (lvl, c.returncode,
+                    ((c.stdout or "") + (c.stderr or "")
+                     ).replace("\n", " / ")))
+            return
+        # The artifact sha is taken here, immediately after compile:
+        # anything overwriting the file afterwards is detected below.
+        arts[lvl] = out
+        shas[lvl] = sha256_file(out)
+    for lvl, art in arts.items():
+        if sha256_file(art) != shas[lvl]:
+            fail(u, "reverify-own-artifact",
+                 "artifact %s changed between compile and evaluation "
+                 "(overwrite window)" % lvl)
+            return
+    rows = (dump.get("run") or {})
+    prefix = rows.get("prefix")
+    cases = dump.get("rows") or []
+    shapes = dump.get("raw_shapes") or []
+    if len(cases) != len(shapes):
+        fail(u, "reverify-own-dump", "dump rows/shapes diverge")
+        return
+    lb = lbd = lbD = 0
+    fed_tags = {"DATUM": set(), "REDEEMER": set()}
+    fed_tagarity = {"DATUM": ([set(), set()]), "REDEEMER": ([set(), set()])}
+    fed_atoms = {"DATUM": set(), "REDEEMER": set()}
+    accept_datum_shapes = set()
+    by_data = {}
+    altreq = wire_decl_alternatives(wire)
+    for case, sh in zip(cases, shapes):
+        name, data = case["name"], case["data"]
+        ds, do, rs, frs = (sh["datum"], sh["datumobj"], sh["redeemer"],
+                           sh["fedredeemer"])
+        if (ds not in ("none", "unknown") and do not in ("none", "unknown")
+                and ds != do):
+            fail(u, "reverify-own-wire",
+                 "row %.60s feeds datum %s but declares datumobj %s"
+                 % (name, ds, do))
+        if frs != rs:
+            fail(u, "reverify-own-redeemer",
+                 "row %.60s feeds redeemer %s but declares %s"
+                 % (name, frs, rs))
+        if wire:
+            if not wire_shape_ok(ds, wire.get("DATUM", [])):
+                fail(u, "reverify-own-wire",
+                     "row %.60s datum shape %s not in declared %s"
+                     % (name, ds, wire.get("DATUM")))
+            if not wire_shape_ok(rs, wire.get("REDEEMER", [])):
+                fail(u, "reverify-own-wire",
+                     "row %.60s redeemer shape %s not in declared %s"
+                     % (name, rs, wire.get("REDEEMER")))
+        for which, shape in (("DATUM", ds), ("REDEEMER", rs)):
+            m = re.match(r"^Constr:(\d+):(\d+)$", shape)
+            if m:
+                fed_tags[which].add("Constr:%s:" % m.group(1))
+                fed_tagarity[which][0].add(m.group(1))
+                fed_tagarity[which][1].add(m.group(2))
+            else:
+                fed_atoms[which].add(shape.split(":")[0])
+        got_d = pluc_own_verdict(arts["dflt"], data, prefix)
+        got_o = pluc_own_verdict(arts["o1"], data, prefix)
+        if got_d.startswith("UNKNOWN") or got_o.startswith("UNKNOWN"):
+            fail(u, "reverify-own-unknown",
+                 "row %.60s evaluates UNKNOWN: %.80s"
+                 % (name, got_d))
+            continue
+        if got_d != got_o:
+            fail(u, "reverify-own-split",
+                 "dflt/o1 split on row %.60s: %s vs %s" % (name, got_d,
+                                                          got_o))
+        if got_d != case["art"]:
+            fail(u, "reverify-own-verdict",
+                 "row %.60s runs %s, artifact verdict %s"
+                 % (name, got_d, case["art"]))
+        by_data.setdefault(data, set()).add(case["orig"])
+        if case["orig"] == "accept" and case["art"] == "accept":
+            lb += 1
+            accept_datum_shapes.add(ds)
+        elif case["orig"] == "reject" and case["art"] == "reject":
+            lbd += 1
+        else:
+            lbD += 1
+    for data, origs in sorted(by_data.items()):
+        if len(origs) > 1:
+            fail(u, "reverify-own-orig",
+                 "identical fed bytes carry orig labels %s (one input, "
+                 "one original verdict)" % sorted(origs))
+    # Every declared wire alternative must be fed: a battery that no
+    # longer exercises the original's tag/arity (the review's #9a and
+    # the author-port swaps) proves nothing about the original shape.
+    for which in ("DATUM", "REDEEMER"):
+        tags, arities, atoms = altreq[which]
+        for t in sorted(tags):
+            if not any(s == "Constr:%s:" % t for s in fed_tags[which]):
+                fail(u, "reverify-own-coverage",
+                     "WIRE-%s tag %s fed by no row" % (which, t))
+        for a in sorted(arities):
+            if a not in fed_tagarity[which][1]:
+                fail(u, "reverify-own-coverage",
+                     "WIRE-%s arity %s fed by no row" % (which, a))
+        for a in sorted(atoms):
+            if a not in fed_atoms[which]:
+                fail(u, "reverify-own-coverage",
+                     "WIRE-%s shape %s fed by no row" % (which, a))
+    want_datum_tags = set()
+    for em in ENCODER_LINE_RE.finditer(
+            open(bpath, encoding="utf-8", errors="replace").read()):
+        if em.group(1).upper() == "DATUM":
+            for tag in kind_tag_numbers(em.group(5)):
+                want_datum_tags.add(tag)
+    if want_datum_tags:
+        fed = set(s.split(":")[1] for s in accept_datum_shapes
+                  if s.startswith("Constr:"))
+        if not (fed & want_datum_tags):
+            fail(u, "reverify-own-kind-accept",
+                 "no accept/accept row feeds a datum KIND tag %s"
+                 % sorted(want_datum_tags))
+    if row.get("accepts_matched") != "%d/%d" % (lb, lb):
+        fail(u, "reverify-own-tally",
+             "live accepts %d/%d != ledger %r" % (lb, lb,
+                 row.get("accepts_matched")))
+    if row.get("rejects_matched") != "%d/%d" % (lbd, lbd):
+        fail(u, "reverify-own-tally",
+             "live rejects %d/%d != ledger %r" % (lbd, lbd,
+                 row.get("rejects_matched")))
+    if row.get("disclosed", 0) != lbD:
+        fail(u, "reverify-own-tally",
+             "live disclosed %d != ledger %r" % (lbD, row.get("disclosed")))
+    if row.get("rows_tested") != lb + lbd + lbD:
+        fail(u, "reverify-own-tally",
+             "live rows %d != ledger rows_tested %r"
+             % (lb + lbd + lbD, row.get("rows_tested")))
+    if row.get("original_accepts") != sum(
+            1 for c in cases if c["orig"] == "accept"):
+        fail(u, "reverify-own-tally",
+             "live original accepts != ledger %r"
+             % row.get("original_accepts"))
+    if row.get("artifact_accepts") != sum(
+            1 for c in cases if c["art"] == "accept"):
+        fail(u, "reverify-own-tally",
+             "live artifact accepts != ledger %r"
+             % row.get("artifact_accepts"))
+    print("own-eval %s: rows=%d b=%d d=%d D=%d" % (u, len(cases),
+                                                  lb, lbd, lbD))
+
+
 def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
     exe = os.path.join(root, EXE_REL)
     if not os.path.exists(exe):
@@ -1509,6 +1815,10 @@ def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
                             live.group(3), live_codes[:len(want_codes)],
                             r.get("diagnostic")[:160]))
     by_unit = {r.get("unit"): r for r in rows}
+    # r33 B2: every battery subprocess runs from a pristine copy of the
+    # pinned harness (pre-seeded in sys.modules, never importable from
+    # the battery); pins are re-verified here, before any execution.
+    pristine = pristine_harness_dir(root)
     reverify_capability_probes(root, probe_entries)
     reverify_capability_positives(root, positive_entries)
     for u, bpath, wire in sorted(batteries):
@@ -1527,6 +1837,10 @@ def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
         # the release exe and the printed source the unit's own .abas
         # (a battery pointed at another source/compiler prints another
         # identity and fails the pin).
+        # r33 B2: the battery's own output is cross-checked only. The
+        # decisive verdicts come from reverify_own_eval below, which
+        # compiles the unit itself and evaluates every fed row with the
+        # approved pluc — no battery-printed verdict is trusted.
         import hashlib as _hashlib
         art_dir = os.path.join(root, "_build", "adabasic-corpus", u)
         for lvl in ("dflt", "o1"):
@@ -1535,8 +1849,11 @@ def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
                 os.remove(stale)
             except OSError:
                 pass
-        p = subprocess.run([sys.executable, bpath, "--terse"],
-                           capture_output=True, text=True, timeout=900)
+        p = subprocess.run([sys.executable,
+                            os.path.join(root, RUNNER_REL),
+                            pristine, bpath, "--run"],
+                           capture_output=True, text=True, timeout=900,
+                           cwd=root)
         out = p.stdout or ""
         if ("compile dflt rc=0" not in out or "compile o1 rc=0" not in out):
             fail(u, "reverify-battery",
@@ -1680,6 +1997,11 @@ def reverify(root, rows, batteries, probe_entries=(), positive_entries=()):
         if r.get("class") == "FAITHFUL" and (lbD or lb + lbd + lbD == 0):
             fail(u, "reverify-faithful",
                  "FAITHFUL with disclosed=%d rows=%d" % (lbD, lb + lbd + lbD))
+        # r33 B2: decisive layer — the checker compiles the unit itself
+        # and evaluates every fed row with the approved pluc. The
+        # battery's printed verdicts above are cross-checks only.
+        reverify_own_eval(root, pristine, u, bpath, by_unit.get(u, {}),
+                          wire)
 
 
 def main(argv):
@@ -1722,6 +2044,9 @@ def main(argv):
                 fetch[r.get("unit")] = r
     else:
         fail("-", "provenance", "missing fetch manifest %s" % FETCH_REL)
+    # r33 B2: the harness pins gate every mode (even --regen, before
+    # anything executes or rewrites).
+    verify_harness_pins(root)
     batteries = []
     for r in sorted(rows, key=lambda r: r.get("unit") or ""):
         check_row(root, r, fetch, batteries)
