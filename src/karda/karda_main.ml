@@ -1467,18 +1467,41 @@ let main () =
                    path out_opt map_output fc01_specialization fc05_specialization
                      ~family_diagnostic
              | Some sidecar_path ->
-                 (match read_file sidecar_path with
-                  | Error message ->
-                      prerr_endline
-                        (Printf.sprintf "karda compile: cannot read --params %S: %s"
-                           sidecar_path message);
-                      1
-                  | Ok sidecar_text ->
-                      cmd_compile ?requested_optimization ?requested_flagship ~check_cli
-                        path out_opt map_output fc01_specialization
-                        fc05_specialization
-                        ~params_sidecar:(sidecar_path, sidecar_text)
-                        ~family_diagnostic))))
+                 (* Lane 90 r39 (review r38 N1): the retired flag's
+                    presence refuses before the sidecar is touched. A
+                    locked-owned source refuses KARD-E2420 without reading
+                    (let alone parsing) the sidecar, so even an unreadable
+                    path refuses located; any other source keeps the
+                    existing flow. *)
+                 (match read_file path with
+                  | Error message -> unreadable_file path message
+                  | Ok src when Locked_surface.owns src -> (
+                      match
+                        retired_compile_flag_refusal ~path None
+                          (Some ("--params", ""))
+                          None None
+                      with
+                      | Some diag ->
+                          if family_diagnostic then
+                            emit_machine_diagnostic [diag]
+                          else print_diagnostics [diag];
+                          1
+                      | None -> assert false)
+                  | Ok _ -> (
+                      match read_file sidecar_path with
+                      | Error message ->
+                          prerr_endline
+                            (Printf.sprintf
+                               "karda compile: cannot read --params %S: %s"
+                               sidecar_path message);
+                          1
+                      | Ok sidecar_text ->
+                          cmd_compile ?requested_optimization
+                            ?requested_flagship ~check_cli path out_opt
+                            map_output fc01_specialization
+                            fc05_specialization
+                            ~params_sidecar:(sidecar_path, sidecar_text)
+                            ~family_diagnostic)))))
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
       cmd_check path ~family_diagnostic:true
   | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false

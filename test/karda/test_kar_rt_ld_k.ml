@@ -163,6 +163,12 @@ let test_RT_K2_flagship_not_ignored _ =
     ~finally:(fun () -> (try Sys.remove sidecar with _ -> ()))
     (fun () ->
       check_refused ~label:"params-malformed" [ "--params"; sidecar ]);
+  (* An unreadable sidecar path refuses located without being read: the
+     retired flag's presence refuses before the sidecar is touched. *)
+  check_refused ~label:"params-unreadable"
+    [ "--params";
+      Filename.concat (Filename.get_temp_dir_name ())
+        "karta-rt-k2-missing.sidecar" ];
   (* The control: the same source compiles cleanly without flags. *)
   with_output_path (fun out_path ->
       let status, _stdout, _stderr =
