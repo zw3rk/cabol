@@ -5,16 +5,15 @@
 #   source sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; artifact is CLG-17(b) reject-all).
 # WIRE SHAPE (verified against the fetched PaymentSplitterValidator.scala):
-# ENCODER: datum is untyped Option[Data] and ignored; validator is spending-only
-#   (NaivePaymentSplitterValidator.spend). Accept = single fee-payer input plus
-#   contract inputs distributing lovelace equally over the payee list.
-# WIRE-DATUM: none @ PaymentSplitterValidator.scala (untyped Option[Data], no datum pattern)
-# WIRE-REDEEMER: int @ PaymentSplitterValidator.scala (redeemer unused; fed i(0))
-#   row 1: PaymentSplitterValidator.scala (well-formed equal split: fee payer + equal payouts -> source ACCEPT, artifact rejects -> disclosed)
+# ENCODER (original type definitions fixing tag/arity/field order): NaivePaymentSplitterValidator.spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx, ownRef) (PaymentSplitterValidator.scala:40-46)
+#   Accept = single fee-payer input plus contract inputs distributing lovelace equally over the payee list.
+# WIRE-DATUM: none @ PaymentSplitterValidator.scala:42
+# WIRE-REDEEMER: int @ PaymentSplitterValidator.scala:43
+#   row 1: PaymentSplitterValidator.scala:40-56 (well-formed equal split: fee payer + equal payouts -> source ACCEPT, artifact rejects -> disclosed)
 #   row 2: PaymentSplitterValidator.scala:59-62 (second fee payer -> source REJECT "Already found a fee payer")
 #   row 3: PaymentSplitterValidator.scala:63-71 (non-ADA contract input -> source REJECT)
 #   row 4: PaymentSplitterValidator.scala:75-77 (missing fee payer -> source REJECT)
-#   row 5: PaymentSplitterValidator.scala (minting purpose: not spending -> both reject)
+#   row 5: PaymentSplitterValidator.scala:40 (minting purpose: not spending -> both reject)
 #   row 6: PaymentSplitterValidator.scala:102-106 (unequal split -> source REJECT)
 #!/usr/bin/env python3
 """Battery CU-026-cardano-foundation-template-payment-spli (PARTIAL: reject-all, disclosed).

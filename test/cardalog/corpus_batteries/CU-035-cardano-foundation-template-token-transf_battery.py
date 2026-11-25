@@ -9,12 +9,11 @@
 # (receiver=0xaa*28); the battery's policy is 0x05*28 and name b"tok".
 # (policy, assetName) stay source-deployment data, cited per row.
 # WIRE SHAPE (verified against fetched token-transfer.ak):
-# ENCODER: spend(_datum_opt: Option<Data>, _redeemer: Data, utxo, tx)
-#   (token-transfer.ak:27-32); datum and redeemer unused.
+# ENCODER (original type definitions fixing tag/arity/field order): spend(_datum_opt: Option<Data>, _redeemer: Data, utxo, tx) (token-transfer.ak:27-32); datum and redeemer unused.
 #   Some branch (asset present): receiver signs + no foreign departures +
 #   has_key (token-transfer.ak:40-70); None branch (dust): True (token-transfer.ak:72-75).
-# WIRE-DATUM: none @ token-transfer.ak:28 (Option<Data> ignored; ScriptInfo carries no datum constraint)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ token-transfer.ak:29 (redeemer ignored; fed unit)
+# WIRE-DATUM: none @ token-transfer.ak:28
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ token-transfer.ak:29
 #   row 1: token-transfer.ak:72-75 (dust, receiver signs -> source ACCEPT)
 #   row 2: token-transfer.ak:72-75 (dust, stranger signs -> source ACCEPT -> disclosed, artifact receiver-gated)
 #   row 3: token-transfer.ak:40-70 (asset present, receiver signs, clean outputs -> source ACCEPT)

@@ -19,7 +19,7 @@
 #   datum: Option<Data>, IGNORED by the source (swap.ak:20 `_datum: Option<Data>`)
 #   redeemer: SwapRedeemer = Claim{preimage, signature} = Constr 0 [bytes, bytes] | Cancel = Constr 1 [] (lib/jpg... lib/redeemer.ak:14-17, same pinned commit)
 #   validator core: Claim -> sha2_256(preimage) == hashed_password AND valid external signature (swap.ak:26-43); Cancel -> swap expired (begin > deadline) AND owner signs (swap.ak:45-48)
-# WIRE-DATUM: Constr(tags=0;arity=5) @ artifact relocation (source defines no datum schema; see DEPLOYMENT)
+# WIRE-DATUM: Constr(tags=0;arity=5) @ swap_datum_v1.clog:1
 # WIRE-REDEEMER: Constr(tags=1;arity=0) | Constr(tags=0;arity=2) @ lib/redeemer.ak:14-17
 #   row 1: swap.ak:45-48 (Cancel, owner signs, From=101>100: both ACCEPT)
 #   row 2: swap.ak:45-48 (Cancel, stranger signs: both REJECT)

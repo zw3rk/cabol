@@ -10,8 +10,8 @@
 #   redeemer: none (same; the function takes only a ValidityRange)
 #   core: normalize_time_range(validity_range) (validity-range-normalization.ak:27-28)
 #   classes: ClosedRange{lower,upper} / FromNegInf{upper} / ToPosInf{lower} / Always / InvalidRange (:16-22)
-# WIRE-DATUM: none @ validity-range-normalization.ak:27-28 (no datum slot in a library call)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ validity-range-normalization.ak:27-28 (no redeemer; unit fed)
+# WIRE-DATUM: none @ validity-range-normalization.ak:27-28
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ validity-range-normalization.ak:27-28
 #   row 1: validity-range-normalization.ak:43-57 (finite closed [100,200] -> ClosedRange; probe accepts)
 #   row 2: validity-range-normalization.ak:62-68 (finite open lower (100,200] -> resolve_lower +1; probe accepts)
 #   row 3: validity-range-normalization.ak:42-43 (NegativeInfinity lower -> FromNegInf; probe FAILS -> disclosed)

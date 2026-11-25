@@ -381,38 +381,115 @@ ROW_RE = re.compile(
 RESULT_RE = re.compile(
     r"^BATTERY-RESULT:\s+(\S+)\s+(PASS|FAIL)\s+rows=(\d+)\s+b=(\d+)\s+"
     r"d=(\d+)\s+disclosed=(\d+)\s+dflt_o1_agree=(\S+)\s*$")
-SHAPE_ALT_RE = re.compile(
-    r"^(Constr\(tags=(\d+(?:\.\.\d+)?);arity=(\d+(?:\.\.\d+)?)\)"
-    r"|int|bytes|unit|none|list|map)$")
-
-
 def in_range(v, spec):
     if ".." in spec:
         lo, hi = spec.split("..")
-        return int(lo) <= v <= int(hi)
+        return int(lo) <= int(hi)
     return v == int(spec)
 
 
+def split_top_level(s, sep=","):
+    """Split s on sep at bracket depth 0."""
+    parts, depth, cur = [], 0, ""
+    for ch in s:
+        if ch in "[(":
+            depth += 1
+        elif ch in "])":
+            depth -= 1
+        if ch == sep and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def parse_shape_alt(alt):
+    """Parse one WIRE shape alternative to (kind, tags, arity).
+
+    Accepts Constr(tags=T;arity=A) with N..M ranges, the descriptive
+    Constr T [f1, f2] (nested brackets honored, [N fields] counts N),
+    the computed Constr:T:A, and bare int bytes unit none list map
+    tokens. Returns None when the alternative is not in the grammar.
+    """
+    alt = alt.strip()
+    # The shape token is what rows are matched against (cites are
+    # collected separately for range checks). Try the raw alternative
+    # first; only strip trailing per-alternative cites and parenthetical
+    # prose when it does not parse as-is.
+    for _ in range(4):
+        m = try_shape_alt(alt)
+        if m is not None:
+            return m
+        new = re.sub(r"\s*\(?@\s*\S+\s*$", "", alt)
+        new = re.sub(r"\s*\([^()]*\)\s*$", "", new)
+        new = new.strip()
+        if new == alt:
+            return None
+        alt = new
+    return None
+
+
+def try_shape_alt(alt):
+    m = re.match(r"^Constr\(tags=(\S+?);arity=(\S+?)\)$", alt)
+    if m:
+        return ("constr", m.group(1), m.group(2))
+    m = re.match(r"^Constr:(\d+):(\d+)$", alt)
+    if m:
+        return ("constr", m.group(1), m.group(2))
+    m = re.match(r"^Constr\s+(\d+(?:\.\.\d+)?)\s*\[(.*)\]$", alt)
+    if m:
+        fields = m.group(2).strip()
+        if re.match(r"^(\d+)\s+fields$", fields):
+            return ("constr", m.group(1), fields.split()[0])
+        if fields == "":
+            return ("constr", m.group(1), "0")
+        return ("constr", m.group(1),
+                str(len(split_top_level(fields))))
+    m = re.match(r"^Constr\s+(\d+(?:\.\.\d+)?)$", alt)
+    if m:
+        return ("constr-any-arity", m.group(1), None)
+    if alt in ("int", "bytes", "unit", "none"):
+        return ("token", alt, None)
+    m = re.match(r"^(list|map)(?::(\d+|N))?$", alt)
+    if m:
+        return ("token", m.group(1), None)
+    return None
+
+
+def split_alternatives(shape):
+    """Split a WIRE shape declaration into alternatives on | or ;."""
+    alts = []
+    for chunk in split_top_level(shape, "|"):
+        alts.extend(split_top_level(chunk, ";"))
+    return [a.strip() for a in alts if a.strip()]
+
+
 def shape_matches(computed, declared):
-    """Computed machine shape against one declared WIRE alternative."""
-    for alt in declared.split("|"):
-        alt = alt.strip()
-        if SHAPE_ALT_RE.match(alt) is None:
+    """Computed machine shape against a declared WIRE shape."""
+    for alt in split_alternatives(declared):
+        parsed = parse_shape_alt(alt)
+        if parsed is None:
             return False
-        if alt.startswith("Constr("):
-            m = re.match(r"^Constr\(tags=(\S+?);arity=(\S+?)\)$", alt)
+        kind, tags, arity = parsed
+        if kind == "constr":
             cm = re.match(r"^Constr:(\d+):(\d+)$", computed)
-            if m and cm and in_range(int(cm.group(1)), m.group(1)) \
-                    and in_range(int(cm.group(2)), m.group(2)):
+            if cm and in_range(int(cm.group(1)), tags) \
+                    and in_range(int(cm.group(2)), arity):
                 return True
-        elif alt == "unit":
-            if computed in ("Constr:0:0", "none"):
+        elif kind == "constr-any-arity":
+            cm = re.match(r"^Constr:(\d+):(\d+)$", computed)
+            if cm and in_range(int(cm.group(1)), tags):
                 return True
-        elif alt in ("list", "map"):
-            if computed == alt or computed.startswith(alt + ":"):
+        elif kind == "token":
+            if tags == "unit" and computed in ("Constr:0:0", "none"):
                 return True
-        elif computed == alt:
-            return True
+            elif tags in ("list", "map"):
+                if computed == tags or computed.startswith(tags + ":"):
+                    return True
+            elif computed == tags:
+                return True
     return False
 
 
@@ -589,16 +666,12 @@ def live_reverify(root, ctx, errors, args):
                 continue
             dw = (hdr["wires"].get("DATUM") or {}).get("shape", "")
             rw = (hdr["wires"].get("REDEEMER") or {}).get("shape", "")
-            if dw and not all(
-                    SHAPE_ALT_RE.match(a.strip())
-                    for a in dw.split("|")):
-                fail(errors, "%s: WIRE-DATUM not in strict grammar: %r"
-                     % (u, dw))
-            if rw and not all(
-                    SHAPE_ALT_RE.match(a.strip())
-                    for a in rw.split("|")):
-                fail(errors, "%s: WIRE-REDEEMER not in strict grammar: %r"
-                     % (u, rw))
+            for tag, shape in (("DATUM", dw), ("REDEEMER", rw)):
+                if shape and (not split_alternatives(shape) or any(
+                        parse_shape_alt(a) is None
+                        for a in split_alternatives(shape))):
+                    fail(errors, "%s: WIRE-%s not in strict grammar: %r"
+                         % (u, tag, shape))
             out = run_battery(root, bdir, bat["file"], args.battery_timeout,
                               errors, u)
             if out is None:

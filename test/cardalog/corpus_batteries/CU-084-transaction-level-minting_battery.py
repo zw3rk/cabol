@@ -17,8 +17,8 @@
 #     equals Mint(mint_script_hash) (:33-35) AND the injected mint_validator decides True over
 #     that redeemer and the policy tokens (:37-39); minimal gate: non-empty policy token map
 #     (validate_mint_minimal, :45-47). Oracle rows fix the callback to const-True (disclosed).
-# WIRE-DATUM: Constr:0:0 (unit; ignored by the gate)
-# WIRE-REDEEMER: Constr:0:0 (unit; the paired redeemer rides in the tx redeemers map)
+# WIRE-DATUM: Constr(tags=0;arity=0) @ tx-level-minter.ak:1-11
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ tx-level-minter.ak:33
 #   row 1: tx-level-minter.ak:33-39 (paired mint+purpose present, callback True: ACCEPT)
 #   row 2: tx-level-minter.ak:33 (no redeemer entry: expect fails -> REJECT)
 #   row 3: tx-level-minter.ak:45-47 (empty policy token map -> REJECT)

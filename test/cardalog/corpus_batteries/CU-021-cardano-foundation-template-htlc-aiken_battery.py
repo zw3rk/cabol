@@ -16,7 +16,7 @@
 #   datum: Option<Data>, IGNORED by the source (htlc.ak:19 `_datum: Option<Data>`; repo driver pycardano/htlc.py:402 "No datum is used")
 #   redeemer: Htlc = GUESS{answer: ByteArray} = Constr 0 [bytes] | WITHDRAW = Constr 1 [] (htlc.ak:8-12)
 #   validator core: GUESS -> sha2_256(answer) == secret (htlc.ak:29); WITHDRAW -> valid_after strictly past expiration + owner signs (htlc.ak:33-36)
-# WIRE-DATUM: Constr(tags=0;arity=3) @ artifact relocation (source defines no datum schema; see DEPLOYMENT)
+# WIRE-DATUM: Constr(tags=0;arity=3) @ cu021_htlc_datum_v1.clog:1
 # WIRE-REDEEMER: Constr(tags=1;arity=0) | Constr(tags=0;arity=1) @ htlc.ak:8-12
 #   row 1: htlc.ak:33-36 (WITHDRAW, owner signs, From=101>100: both ACCEPT)
 #   row 2: htlc.ak:33-36 (WITHDRAW, stranger signs: both REJECT)

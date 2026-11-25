@@ -47,8 +47,11 @@ Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
-REPO = "/Users/angerman/Projects/zw3rk/cabol-clog-count"
-sys.path.insert(0, os.path.join(REPO, "scripts/cost"))
+import os as _os
+REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
+    _os.path.dirname(_os.path.abspath(__file__)))))
+W = REPO
+sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C
 import battery_lib_cardalog as B
 EXE = os.path.join(REPO, "_build/install/default/bin/cardalog")

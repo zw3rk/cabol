@@ -15,8 +15,8 @@
 #   redeemer: Data, ignored (simple-transfer.ak:11 `_redeemer: Data`)
 #   validator core: key_signed(self.extra_signatories, receiver) (simple-transfer.ak:12)
 #   accept rule: receiver is among the transaction's extra signatories (simple-transfer.ak:12)
-# WIRE-DATUM: none | bytes | Constr(tags=0;arity=0) @ simple-transfer.ak:11 (Option<Data> ignored: Nothing and any Just match)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ simple-transfer.ak:11 (unconstrained Data, ignored)
+# WIRE-DATUM: none | bytes | Constr(tags=0;arity=0) @ simple-transfer.ak:11
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ simple-transfer.ak:11
 #   row 1: simple-transfer.ak:12 (receiver signs: present=1)
 #   row 2: simple-transfer.ak:12 (receiver plus another signer: present=1)
 #   row 3: simple-transfer.ak:12 (nobody signs: present=0)

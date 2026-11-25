@@ -38,6 +38,7 @@
 #   row 10: simple_script.py:80-85 (closed upper 2001 > 2000)
 #   row 11: simple_script.py:84-85 (open upper 2000: source needs 2000 < 2000, reject; artifact reads 1999: disclosed)
 #   row 12: simple_script.py:90-91 (-inf upper: source accepts; tx_validity_end has no row: disclosed)
+#   row 13: simple_script.py:111,60-61 (minting purpose: both ACCEPT per Purpose.any)
 #!/usr/bin/env python3
 """Battery CU-111-opshin-example-simple-script (PARTIAL: open-bound slack + -inf disclosed).
 

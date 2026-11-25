@@ -14,8 +14,8 @@
 #     conventional empty integer redeemer, which the artifact head ignores)
 #   accept rule: Timelock.MOf(required, owners): any `required` of `owners` must sign
 #     (SimpleWalletTransactions.scala:55, 82); instantiated here as 2-of-3.
-# WIRE-DATUM: none (rows feed no datum; row 7 feeds Constr:0:0 as the disclosed loosening probe)
-# WIRE-REDEEMER: int (conventional empty redeemer 0)
+# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:11-13
+# WIRE-REDEEMER: int @ SimpleWalletTransactions.scala:55
 #   row 1: SimpleWalletTransactions.scala:55 (two owners sign: 2>=2)
 #   row 2: SimpleWalletTransactions.scala:55 (three owners sign: 3>=2)
 #   row 3: SimpleWalletTransactions.scala:55 (one owner signs: 1<2)

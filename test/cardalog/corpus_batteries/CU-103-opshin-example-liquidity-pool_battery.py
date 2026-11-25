@@ -5,12 +5,12 @@
 #   source sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters in artifact; artifact is tag-facts-only reject-all).
 # WIRE SHAPE (verified against fetched liquidity_pool.py):
-# ENCODER: datum PoolState, redeemer PoolAction = Union[AddLiquidity,
+# ENCODER (original type definitions fixing tag/arity/field order): datum PoolState, redeemer PoolAction = Union[AddLiquidity,
 #   RemoveLiquidity, SwapAsset, PoolUpgrade] (liquidity_pool.py:323, 349-350);
 #   validator checks own-input index match, license presence, and the
 #   per-leg delta math (liquidity_pool.py:610-635).
-# WIRE-DATUM: Constr(tags=0;arity=2) @ liquidity_pool.py:349 (PoolState record, fed schematic)
-# WIRE-REDEEMER: Constr(tags=0;arity=4) @ liquidity_pool.py:298-306 (AddLiquidity-shaped record, fed schematic)
+# WIRE-DATUM: Constr(tags=0;arity=2) @ liquidity_pool.py:349
+# WIRE-REDEEMER: Constr(tags=0;arity=4) @ liquidity_pool.py:298-306
 #   row 1: liquidity_pool.py:620-632 (indexed AddLiquidity, licensed -> source ACCEPT, artifact rejects -> disclosed)
 #   row 2: liquidity_pool.py:620-623 (own-input index mismatch -> source REJECT)
 #   row 3: liquidity_pool.py:626-632 (unlicensed change-liquidity -> source REJECT)

@@ -9,8 +9,9 @@
 #   (parameter-validation.ak:1-33, 38-168, 170-299). The artifact accepts any
 #   spending context. Every spending row is therefore a DISCLOSED difference
 #   (the original defines no accept); only the wrong-purpose row agrees.
-# WIRE-DATUM: Constr(tags=0;arity=0) @ parameter-validation.ak (no datum type; fed unit)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ parameter-validation.ak (no redeemer type; fed unit)
+# ENCODER (original type definitions fixing tag/arity/field order): ParameterizedRedeemer<p, redeemer> / ParameterizedRedeemer2<p, q, r> wrapping (p, redeemer) (parameter-validation.ak:170-187); no validator entry, no accept relation (:1-33)
+# WIRE-DATUM: Constr(tags=0;arity=0) @ parameter-validation.ak:170-187
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ parameter-validation.ak:170-187
 #   row 1: parameter-validation.ak:1-33 (spending, library defines no verdict -> disclosed accept)
 #   row 2: parameter-validation.ak:1-33 (spending with signers -> disclosed accept)
 #   row 3: parameter-validation.ak:1-33 (spending with assets -> disclosed accept)
