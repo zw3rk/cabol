@@ -46,6 +46,16 @@ the leading script argument (factory-route parameter ABI), never from
 the datum; the validator reads neither datum nor redeemer, so
 datum-less spends, absent datums, any datum shape and any redeemer keep
 the source's verdicts on all 18 rows.
+
+Lane 99 r31 B2/C2: the original applies the key AS Data
+(`uplc_apply(program, PlutusByteString(vkh))` = `(con data (B #vkh))`
+per the offchain driver); the CLI route `contract compile
+--validator SimpleTransfer --beneficiary-hex` applies the flag bytes AS
+Plutus Data per the PARAMETER decode plan into an applied instance that
+takes a bare ScriptContext and matches all 18 original verdicts
+(C2B2-APPLIED-PROOF PASS, receipt T/l99-adabasic/r31/c2_proof.py).
+The `--params` sidecar refuses factory PARAMETERs; the helper-A "data
+route" (template + Data const) was a wrong-ABI probe, superseded.
 """
 import os, subprocess, sys
 import os as _os
