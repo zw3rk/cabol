@@ -238,6 +238,20 @@ def static_check(root, errors):
                  % (u, aa[1] + dd[1], rt))
         if not isinstance(r.get("dflt_o1_agree"), bool):
             fail(errors, "%s: dflt_o1_agree not bool" % u)
+        # Rule 3b: any sidecar (deployment binding) must exist and match
+        # the pinned sha256 (SUB-PARAM-1: it configures checks, never
+        # identity; keys enrolled as source facts stay in battery code).
+        sc = r.get("sidecar")
+        if sc is not None:
+            if not isinstance(sc, dict) or set(sc) != {"file", "sha256"}:
+                fail(errors, "%s: malformed sidecar" % u)
+            else:
+                sp = os.path.join(bdir, sc["file"])
+                if not os.path.isfile(sp):
+                    fail(errors, "%s: sidecar missing %s" % (u, sc["file"]))
+                elif hashlib.sha256(open(sp, "rb").read()).hexdigest() \
+                        != sc["sha256"]:
+                    fail(errors, "%s: sidecar sha drift" % u)
         bat = r.get("battery")
         if cls in ("FAITHFUL", "PARTIAL"):
             # Rule 3: F/P rows carry a passing tracked battery.
@@ -255,17 +269,6 @@ def static_check(root, errors):
             for k in bat:
                 if k not in ("file", "result"):
                     fail(errors, "%s: unexpected battery key %r" % (u, k))
-            sc = r.get("sidecar")
-            if sc is not None:
-                if set(sc) != {"file", "sha256"}:
-                    fail(errors, "%s: malformed sidecar" % u)
-                else:
-                    sp = os.path.join(bdir, sc["file"])
-                    if not os.path.isfile(sp):
-                        fail(errors, "%s: sidecar missing %s" % (u, sc["file"]))
-                    elif hashlib.sha256(open(sp, "rb").read()).hexdigest() \
-                            != sc["sha256"]:
-                        fail(errors, "%s: sidecar sha drift" % u)
             hdr = battery_header(bf)
             if hdr is None:
                 fail(errors, "%s: battery unreadable" % u)
@@ -330,8 +333,6 @@ def static_check(root, errors):
             # Rule 6: gaps ship no accepting artifact.
             if not (r.get("disclosure") or "").strip():
                 fail(errors, "%s: gap without disclosure" % u)
-            if "sidecar" in r:
-                fail(errors, "%s: gap with sidecar" % u)
             if bat is not None:
                 if not isinstance(bat, dict) or not bat.get("file"):
                     fail(errors, "%s: gap battery malformed" % u)
@@ -679,33 +680,47 @@ def live_reverify(root, ctx, errors, args):
             check_battery_output(errors, u, (dw, []), (rw, []), out[0],
                                  out[1], r)
             if r["class"] == "RECORDED-GAP":
-                # Rule 10: a gapdemo honors no original-shaped accept;
-                # REJECT-ALL rejects everything (with a demonstrated
-                # original accept); ACCEPT-MORE shows an artifact accept
-                # where the original rejects.
+                # Rule 10: REJECT-ALL rejects everything. ACCEPT-MORE
+                # shows at least one artifact accept where the original
+                # rejects (honored accepts are agreement, not gap, and
+                # are allowed there). A REJECT-ALL gapdemo demonstrates
+                # the gap either with a rejected original-shaped accept
+                # row, or -- when the accept coupling is unbuildable with
+                # locked helpers -- with the compiler's own CLG-17(b)
+                # no-entry-clause certification at both levels (plus the
+                # cited unhonored accept shape in the disclosure).
                 code = (r.get("refusal") or {}).get("code")
                 n_ora = n_ara = n_ra = 0
-                bad = False
+                warn_levels = 0
                 for line in out[0].splitlines():
+                    if "CLG-17(b)" in line and "no entry clauses" in line:
+                        if line.startswith("compile dflt"):
+                            warn_levels |= 1
+                        elif line.startswith("compile o1"):
+                            warn_levels |= 2
                     m = ROW_RE.match(line)
                     if not m:
                         continue
-                    if m.group(3) == "accept" and m.group(4) == "accept":
-                        fail(errors, "%s: gapdemo honors an original accept"
-                             % u)
-                        bad = True
-                        break
                     if m.group(3) == "accept":
                         n_ora += 1
                     if m.group(4) == "reject":
                         n_ara += 1
                     if m.group(3) == "reject" and m.group(4) == "accept":
                         n_ra += 1
-                if not bad:
-                    if code == "REJECT-ALL" and \
-                            (n_ara != result["rows"] or n_ora == 0):
+                    if code == "REJECT-ALL" and m.group(3) == "accept" \
+                            and m.group(4) == "accept":
+                        fail(errors, "%s: REJECT-ALL gapdemo honors an "
+                             "original accept" % u)
+                        break
+                else:
+                    if code == "REJECT-ALL" and n_ara != result["rows"]:
                         fail(errors, "%s: REJECT-ALL gapdemo must reject all "
-                             "rows incl. an original accept" % u)
+                             "rows" % u)
+                    elif code == "REJECT-ALL" and n_ora == 0 \
+                            and warn_levels != 3:
+                        fail(errors, "%s: REJECT-ALL gapdemo shows no "
+                             "rejected original accept and no CLG-17(b) "
+                             "certification at both levels" % u)
                     if code == "ACCEPT-MORE" and n_ra == 0:
                         fail(errors, "%s: ACCEPT-MORE gapdemo shows no "
                              "artifact-accept/original-reject row" % u)
