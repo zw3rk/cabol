@@ -3982,6 +3982,169 @@ let test_diag_slice_corner_table _ =
       pluc_accept ~label uplc)
     corners
 
+(** Lane 90 r38 (review r37 B1): bound arithmetic in [Z], out-of-range
+    bounds fault. The checker rows: [slice(A28;-2;MAXI)] is the 28-byte
+    identity (MAXI - -2 = 2^62+1 fits the builtin's integer range) and
+    compiles in every key slot; a start or length outside the signed
+    64-bit range ([2147483648 * 2147483648 * 2] = 2^63,
+    [MAXI + MAXI + 2] = 2^63, [2^63 + 28]) faults at runtime, so the
+    dead check refuses located — exactly as the pinned pluc evaluates
+    [sliceByteString]. The R1 rows pin the folder: a faulting slice
+    folds silent (no [KARD-W001]) and rejects under pluc, while a
+    program lambda shadowing [sha256]/[sha3_256] folds as the program
+    defines it ([KARD-W001] present, pluc accepts). *)
+let test_diag_slice_overflow_r38 _ =
+  let a28 = String.make 28 'a' in
+  let a64 = String.make 64 'a' in
+  let maxi = "4611686018427387903" in
+  let wrap = "2147483648 * 2147483648 * 2" in
+  (* Live: slice(A28;-2;MAXI) is the 28-byte identity — compiles at
+     default and -O1 in the signatory slot. *)
+  let live_sig =
+    w32_sig_source ("bytes[`slice(\"" ^ a28 ^ "\";-2;" ^ maxi ^ ")]")
+  in
+  assert_check_positive_aux "slice-overflow-live-sig" live_sig;
+  ignore (compile_o1 ~label:"slice-overflow-live-sig" live_sig);
+  (* Live: the 0x-key twin compiles too. *)
+  let live_0x =
+    w32_sig_source
+      ("bytes[`slice(0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3;-1;"
+     ^ maxi ^ ")]")
+  in
+  assert_check_positive_aux "slice-overflow-live-0x" live_0x;
+  ignore (compile_o1 ~label:"slice-overflow-live-0x" live_0x);
+  (* Dead: 2^63 start faults — refuses located at default and -O1. *)
+  let dead_sig =
+    w32_sig_source ("bytes[`slice(\"" ^ a64 ^ "\";" ^ wrap ^ ";28)]")
+  in
+  assert_txid_refusal_at ~label:"slice-overflow-dead-sig" ~line:4
+    ~expect:"faults at runtime" dead_sig;
+  assert_txid_o1_refusal ~label:"slice-overflow-dead-sig" ~line:4
+    ~expect:"faults at runtime" dead_sig;
+  (* Dead: the bound-variable twin (from = MAXI + MAXI + 2 = 2^63). *)
+  let dead_add =
+    w32_any_source
+      ("f: " ^ maxi ^ " + " ^ maxi ^ " + 2;\n  c: bytes[`slice(\"" ^ a64
+     ^ "\";f;f + 28)];\n  ok: c in ctx`tx`signatories;\n  require[\"t\"; ok];")
+  in
+  assert_txid_refusal_at ~label:"slice-overflow-dead-add" ~line:5
+    ~expect:"faults at runtime" dead_add;
+  assert_txid_o1_refusal ~label:"slice-overflow-dead-add" ~line:5
+    ~expect:"faults at runtime" dead_add;
+  (* Dead: the declared-key twin refuses located. *)
+  let dead_pkh =
+    w32_rewarding_source
+      ("ok: cred`beneficiary = bytes[`slice(\"" ^ a64 ^ "\";" ^ wrap
+     ^ ";28)];\n  require[\"t\"; ok];")
+  in
+  assert_txid_refusal_at ~label:"slice-overflow-dead-pkh" ~line:4
+    ~expect:"faults at runtime" dead_pkh;
+  (* Dead: the paid-to twin refuses with the key-slot code. *)
+  let dead_paid_src =
+    w32_any_source
+      ("paid: ctx`tx[`outputs;`paid_to(bytes[`slice(\"" ^ a64 ^ "\";" ^ wrap
+     ^ ";28)])];\n  ok: paid >= 40;\n  require[\"t\"; ok];")
+  in
+  assert_refusal ~label:"slice-overflow-dead-paid" ~code:"KARD-E2827"
+    ~contains:"faults at runtime" dead_paid_src;
+  (* Dead: a 2^63 + 28 length bound is known (not unknown) and refuses;
+     both [=] (never matches) and [<>] (never fails). *)
+  let len_body op =
+    "n: bytes[`len(cred`beneficiary)] " ^ op ^ " " ^ wrap ^ " + 28;\n  require[\"t\"; n];"
+  in
+  assert_txid_refusal_at ~label:"slice-overflow-len-eq" ~line:4
+    ~expect:"this compile-time-known length is 9223372036854775836"
+    (w32_rewarding_source (len_body "="));
+  assert_txid_refusal_at ~label:"slice-overflow-len-ne" ~line:4
+    ~expect:"this compile-time-known length is 9223372036854775836"
+    (w32_rewarding_source (len_body "<>"));
+  (* Dead: a len view over a faulting slice faults too. *)
+  let len_fault =
+    w32_rewarding_source
+      ("n: bytes[`len(bytes[`slice(\"" ^ a64 ^ "\";" ^ wrap
+       ^ ";28)])] = 28;\n  require[\"t\"; n];")
+  in
+  assert_txid_refusal_at ~label:"slice-overflow-len-fault" ~line:4
+    ~expect:"faults at runtime" len_fault
+
+(** Lane 90 r38 (review r37 B1): the R1 folder rows — faulting slices
+    fold silent and reject under pluc; shadowing lambdas fold as the
+    program defines them. *)
+let test_r1_slice_fault_and_shadow_r38 _ =
+  let pluc_path =
+    "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+  in
+  if not (Sys.file_exists pluc_path) then
+    skip_if true ("r38 fold rows: pinned pluc missing: " ^ pluc_path);
+  let w001_count ~label src =
+    match compile_auto ~path:(label ^ ".karda") src with
+    | Error message -> assert_failure (label ^ ": refused: " ^ message)
+    | Ok outcome ->
+        let n =
+          List.length
+            (List.filter
+               (fun (d : Diagnostic.t) ->
+                 String.equal d.Diagnostic.code "KARD-W001")
+               outcome.diagnostics)
+        in
+        (match outcome.artifacts with
+        | Some arts -> (n, arts.Backend_artifacts.uplc_text)
+        | None -> assert_failure (label ^ ": no artifacts"))
+  in
+  let pluc_run ~label:_ uplc =
+    let prog_path = Filename.temp_file "karda_r38_" ".uplc" in
+    let oc = open_out_bin prog_path in
+    Fun.protect
+      ~finally:(fun () -> close_out_noerr oc)
+      (fun () -> output_string oc uplc);
+    Fun.protect
+      ~finally:(fun () ->
+        (try Sys.remove prog_path with Sys_error _ -> ()))
+      (fun () ->
+        Sys.command
+          (Printf.sprintf "%s %s --arg '(con unit ())' >/dev/null 2>&1"
+             pluc_path (Filename.quote prog_path)))
+  in
+  let closed body =
+    Printf.sprintf
+      "imports:`PlutusV3;\na:{[] %s};\ncompiledValidator:PlutusV3.validator[a];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+      body
+  in
+  (* The live identity through the fault boundary: slice(A28;-2;MAXI)
+     is A28 — warns, and pluc accepts. *)
+  let a28 = String.make 28 'a' in
+  let live_body =
+    Printf.sprintf "bytes[`slice(\"%s\";-2;4611686018427387903)]=\"%s\"" a28
+      a28
+  in
+  let n_live, uplc_live = w001_count ~label:"r38-live" (closed live_body) in
+  assert_equal ~msg:"live identity warns" 1 n_live;
+  assert_equal ~msg:"live identity: pluc accepts" 0
+    (pluc_run ~label:"r38-live" uplc_live);
+  (* The fault: a 2^63 start faults — silent, and pluc rejects. *)
+  let fault_body =
+    "bytes[`slice(\"abcdefg\";2147483648 * 2147483648 * 2;3)] = \"\""
+  in
+  let n_fault, uplc_fault =
+    w001_count ~label:"r38-fault" (closed fault_body)
+  in
+  assert_equal ~msg:"faulting slice is silent" 0 n_fault;
+  assert_bool "faulting slice: pluc rejects"
+    (pluc_run ~label:"r38-fault" uplc_fault <> 0);
+  (* A program lambda shadowing sha3_256 folds as the program defines
+     it — warns, and pluc accepts. The sha256 twin behaves the same. *)
+  List.iter
+    (fun prim ->
+      let shadow_src =
+        Printf.sprintf "imports:`PlutusV3;\n%s:{[x] x};\na:{[] %s[\"abc\"] = \"abc\"};\ncompiledValidator:PlutusV3.validator[a];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+          prim prim
+      in
+      let n, uplc = w001_count ~label:("r38-shadow-" ^ prim) shadow_src in
+      assert_equal ~msg:(prim ^ " shadow warns") 1 n;
+      assert_equal ~msg:(prim ^ " shadow: pluc accepts") 0
+        (pluc_run ~label:("r38-shadow-" ^ prim) uplc))
+    [ "sha3_256"; "sha256" ]
+
 let test_diag_key_slot_abstract_value _ =
   (* Lane 90 r35 (review r33 B2): key slots and fixed widths run on the
      abstract value, not the literal syntax. Every spelling below refuses
@@ -7066,6 +7229,9 @@ let () =
              "key-slot-abstract-value" >:: test_diag_key_slot_abstract_value;
              "slice-end-index-width" >:: test_diag_slice_end_index_width;
              "slice-corner-table" >:: test_diag_slice_corner_table;
+             "slice-overflow-r38" >:: test_diag_slice_overflow_r38;
+             "r1-slice-fault-and-shadow-r38"
+             >:: test_r1_slice_fault_and_shadow_r38;
              "token-name-cap" >:: test_diag_token_name_cap;
              "w32-verdicts" >:: test_eval_w32_verdicts;
              "slice-end-index-verdicts" >:: test_eval_slice_end_index_verdicts;

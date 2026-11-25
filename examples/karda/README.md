@@ -61,7 +61,7 @@ exactly:
 | Application | `f x` (M2 prefix) | one argument |
 | Postfix | `r`key`, `r[k]`, `r[i;j]` | key lookup / index-at-depth |
 | Byte views | `bytes[`len(x)]`, `bytes[`int(x)]`, `bytes[`at(x;i)]`, `bytes[`concat(x;y)]`, `bytes[`slice(x;from;to)]` | fixed arities 1/1/2/2/3; byte operands in the byte domain, index/length in `Integer` (KRD-09); any other `` `key `` is a located refusal |
-| Hash | `sha256[x]` | one byte-domain operand; the raw 32-byte digest (UPLC `sha2_256`), compared bytewise like any byte view result; a non-bytes operand is a located `KARD-E2905` (KRD-09) |
+| Hash | `sha256[x]`, `sha3_256[x]` | one byte-domain operand; the raw 32-byte digest (UPLC `sha2_256` / `sha3_256`, FIPS-202 for the latter), compared bytewise like any byte view result; a non-bytes operand is a located `KARD-E2905` (KRD-09) |
 | Mint views | ``tx[`mint;`asset(`script;"<token-name>")]`` | policy slot must be `` `script ``; token name is a string |
 | Datum | `Module.Type` references, arity-exact | the `Constr` tag list must match the declared module constructor exactly |
 | Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |
@@ -125,13 +125,19 @@ header). Only an unconditionally-accepting policy warns: the gate
 (`src/karda/locked_program.ml`, `r1_unconditional_accept` /
 `r2_unconditional_accept`) folds the closed policy body exactly —
 constants, comparisons, byte views (`len`/`concat`/`slice`/`at`/`int`),
-`sha256`, membership, reductions, `count`/`first`, bindings and helper
-calls (short-circuit `&`/`|` like the emitter; context reads stay
-silent) — so the warning is present exactly where pluc accepts.
+`sha256`/`sha3_256`, membership, reductions, `count`/`first`, bindings
+and helper calls (short-circuit `&`/`|` like the emitter; context reads
+stay silent) — so the warning is present exactly where pluc accepts,
+with two exactness rules shared with the checker: a program lambda
+resolves before a primitive of the same name (a shadowing
+`sha256`/`sha3_256` lambda folds as the program defines it, KRD-06),
+and a computation the builtin faults on folds silent (a `slice` start
+or take length outside the signed 64-bit integer range faults, so a
+reject-all script never warns).
 An R1 shape that rejects (`{[] 0b}`, a false comparison, an
-out-of-bounds `at`, a failing `require`), a conditional
-`anyValidator` body (a `require`, a narrow, a context read), and
-purposeful scripts stay silent.
+out-of-bounds `at`, a faulting `slice`, a failing `require`), a
+conditional `anyValidator` body (a `require`, a narrow, a context
+read), and purposeful scripts stay silent.
 
 **DO** — real compiler output (exit 0, default and `-O1` artifacts
 byte-identical to the unwarned build):

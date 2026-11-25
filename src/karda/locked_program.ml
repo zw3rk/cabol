@@ -147,29 +147,36 @@ type r1_value =
 let r1_find_lambda (prog : program) (name : string) : lambda option =
   List.find_opt (fun (l : lambda) -> String.equal l.lname name) prog.plambdas
 
-let r1_slice (s : string) (from_ : Z.t) (to_ : Z.t) : string =
-  (* Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1): the fold
-     is the ONE checker definition [Locked_check.slice_result_len] —
-     analysis and folder agree by construction. A negative start drops
-     nothing and a negative take length takes nothing, exactly as pluc
-     evaluates [sliceByteString from (to-from) s]. *)
-  let len = String.length s in
-  let drop =
-    if Z.lt from_ Z.zero then 0
-    else if Z.gt from_ (Z.of_int len) then len
-    else Z.to_int from_
-  in
-  (* The take is the ONE checker definition
-     [Locked_check.slice_result_len] in the integer domain: [to-from]
-     is evaluated in [Z] and clamped to the remaining room before the
-     [int] conversion, so absurd bounds stay total (no [Z.Overflow]).
-     [take_z <= room <= len] and [take_z >= 0] at the conversion, hence
-     [take] below equals [slice_result_len ~n:len ~from:drop
-     ~to_:(drop + (to-from))] whenever the difference fits an [int]. *)
-  let room = len - drop in
-  let take_z = Z.min (Z.sub to_ from_) (Z.of_int room) in
-  let take = if Z.lt take_z Z.zero then 0 else Z.to_int take_z in
-  String.sub s drop take
+let r1_slice (s : string) (from_ : Z.t) (to_ : Z.t) : string option =
+  (* Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1), lane 90
+     r38 (review r37 B1): the fold is the ONE checker definition
+     [Locked_check.slice_result_len] — analysis and folder agree by
+     construction. A negative start drops nothing and a negative take
+     length takes nothing, exactly as pluc evaluates [sliceByteString
+     from (to-from) s]. A start or take length outside the builtin's
+     64-bit integer range is a FAULT (pluc rejects): the fold is silent
+     ([None]), so no [KARD-W001] is printed for a reject-all script —
+     exactly as pluc evaluates it. *)
+  let open Z in
+  let min64 = of_string "-9223372036854775808" in
+  let max64 = of_string "9223372036854775807" in
+  let take_len = sub to_ from_ in
+  if not (leq min64 from_ && leq from_ max64) then None
+  else if not (leq min64 take_len && leq take_len max64) then None
+  else
+    let slen = String.length s in
+    let drop =
+      if lt from_ zero then 0
+      else if gt from_ (of_int slen) then slen
+      else to_int from_
+    in
+    (* Clamp to the remaining room before the [int] conversion:
+       [take_z <= room <= slen], so the conversion is total (no
+       [Z.Overflow]) and absurd-but-fitting bounds stay total. *)
+    let room = Stdlib.( - ) slen drop in
+    let take_z = min take_len (of_int room) in
+    let take = if lt take_z zero then 0 else to_int take_z in
+    Some (String.sub s drop take)
 
 let r1_byteint (s : string) : Z.t =
   let acc = ref Z.zero in
@@ -316,8 +323,10 @@ let rec r1_eval (prog : program) (env : (string * r1_value) list)
           match
             (r1_eval prog env ip s, r1_eval prog env ip f, r1_eval prog env ip t)
           with
-          | Some (RBytes bs), Some (RInt from_), Some (RInt to_) ->
-              Some (RBytes (r1_slice bs from_ to_))
+          | Some (RBytes bs), Some (RInt from_), Some (RInt to_) -> (
+              match r1_slice bs from_ to_ with
+              | Some out -> Some (RBytes out)
+              | None -> None)
           | _ -> None)
       | "at", [ s; i ] -> (
           match (r1_eval prog env ip s, r1_eval prog env ip i) with
@@ -332,8 +341,25 @@ let rec r1_eval (prog : program) (env : (string * r1_value) list)
           | _ -> None)
       | _ -> None)
   | ECall (fname, args, _) -> (
-      match fname with
-      | "sha256" -> (
+      (* Lane 90 r38 (review r37 B1): program lambdas resolve BEFORE
+         primitives, as the checker does (KRD-06: a program lambda
+         shadows a primitive of the same name). A value binding shadows
+         every lambda — checked programs never carry one into the fold
+         (the checker refuses M2), so a non-closure binding is silent.
+         Only when no program lambda of that name exists does the
+         primitive apply. *)
+      match List.assoc_opt fname env with
+      | Some (RClosure (defname, bound, params, body, final)) ->
+          r1_apply prog env ip defname bound params body final args
+      | Some _ -> None
+      | None -> (
+          match r1_find_lambda prog fname with
+          | Some lam ->
+              r1_apply prog env ip lam.lname [] lam.lparams lam.lbody
+                lam.lfinal args
+          | None -> (
+              match fname with
+              | "sha256" -> (
           match args with
           | [ a ] -> (
               match r1_eval prog env ip a with
@@ -369,17 +395,7 @@ let rec r1_eval (prog : program) (env : (string * r1_value) list)
               | Some (RList (v :: _)) -> Some v
               | _ -> None)
           | _ -> None)
-      | _ -> (
-          match List.assoc_opt fname env with
-          | Some (RClosure (defname, bound, params, body, final)) ->
-              r1_apply prog env ip defname bound params body final args
-          | Some _ -> None
-          | None -> (
-              match r1_find_lambda prog fname with
-              | None -> None
-              | Some lam ->
-                  r1_apply prog env ip lam.lname [] lam.lparams lam.lbody
-                    lam.lfinal args)))
+      | _ -> None)))
   | EProj (fname, args, _) -> (
       let target =
         match List.assoc_opt fname env with

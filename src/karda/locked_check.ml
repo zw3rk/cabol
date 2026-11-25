@@ -374,20 +374,56 @@ let refuse_or_decode_txid ~span (raw : bytes) : lexpr =
           hexadecimal characters (32 bytes), got %d characters"
          len)
 
-(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1): the length
-    of [bytes[`slice(x;from;to_)]]. ONE definition shared by the checker
-    ([known_byte_len] below) and the closed folder
-    ([Locked_program.r1_slice]): the emitter lowers slice as [from,to) —
-    [sliceByteString from (to-from) x] — and pluc evaluates the builtin
-    as take-after-drop (verified against the pinned pluc on every sign
-    combination: a negative start drops nothing, a negative take length
-    takes nothing, an over-long take clamps to the operand). So the
-    result holds [max 0 (min (to-from) (n - max 0 from))] bytes when the
-    operand is [n] bytes, for every sign of the bounds — for
-    non-negative bounds this equals the r35 formula. Callers pass
-    through negative bounds as well as non-negative ones. *)
-let slice_result_len ~n ~from ~to_ : int =
-  max 0 (min (to_ - from) (n - max 0 from))
+(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1), lane 90
+    r38 (review r37 B1): the width the checker sees for
+    compile-time-known bytes. [Known z] is an exact width; [Fault] is a
+    value the builtin faults on at runtime — a slice whose start or take
+    length lies outside the builtin's 64-bit integer range (verified
+    against the pinned pluc: [sliceByteString] faults with "Start index
+    does not fit in a 64-bit integer" / "Length does not fit in a 64-bit
+    integer" — 2^63 and -2^63-1 fault, 2^63-1 and -2^63 pass, a
+    negative take length takes nothing). A faulting value never matches
+    at runtime, so every gate below treats [Fault] like a wrong width
+    (refuse located), never like unknown. [Unknown] is a value the
+    checker cannot see — a ledger or datum read, a name with no
+    definition-site value, a computed value with unknown inputs. Those
+    keep comparing bytewise, as before. *)
+type known_width =
+  | Known of Z.t
+  | Fault
+  | Unknown
+
+(** Lane 90 r38 (review r37 B1): the builtin's integer range. The
+    emitter lowers [bytes[`slice(x;from;to_)]] to [sliceByteString from
+    (to-from) x], so exactly [from] and the take length [to-from] must
+    fit a signed 64-bit integer — [to_] itself is never passed to the
+    builtin. *)
+let builtin_int_min = Z.of_string "-9223372036854775808"
+let builtin_int_max = Z.of_string "9223372036854775807"
+
+let fits_builtin_int (z : Z.t) : bool =
+  Z.leq builtin_int_min z && Z.leq z builtin_int_max
+
+(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1), lane 90
+    r38 (review r37 B1): the width of [bytes[`slice(x;from;to_)]]. ONE
+    definition shared by the checker ([known_byte_len] below) and the
+    closed folder ([Locked_program.r1_slice]): the emitter lowers slice
+    as [from,to) — [sliceByteString from (to-from) x] — and pluc
+    evaluates the builtin as take-after-drop (verified against the
+    pinned pluc on every sign combination: a negative start drops
+    nothing, a negative take length takes nothing, an over-long take
+    clamps to the operand). A start or take length outside the builtin's
+    integer range is a FAULT (pluc rejects), never a clamp. So a
+    total slice holds [max 0 (min (to-from) (n - max 0 from))] bytes when
+    the operand is [n] bytes, for every sign of the bounds — for
+    non-negative bounds this equals the r35 formula. All arithmetic is
+    in [Z]: native-int folding wrapped [MAXI - -2] to a negative width
+    and folded [2147483648 * 2147483648 * 2] to 0. Callers pass through
+    negative bounds as well as non-negative ones. *)
+let slice_result_len ~n ~from ~to_ : known_width =
+  let len = Z.sub to_ from in
+  if not (fits_builtin_int from) || not (fits_builtin_int len) then Fault
+  else Known (Z.max Z.zero (Z.min len (Z.sub n (Z.max Z.zero from))))
 
 (** Lane 90 r24: how many bytes a compile-time-known byte value holds.
     [None] means the checker cannot see the value — a ledger or datum
@@ -400,60 +436,72 @@ let slice_result_len ~n ~from ~to_ : int =
     counts of non-literal lists stay unknown. Lane 90 r32: the integer
     half is a top-level mutual partner ([known_int_of]) so the
     fixed-width gate can judge a known length bound without changing
-    this law. *)
+    this law. Lane 90 r38 (review r37 B1): all bound arithmetic is in
+    [Z], never native int — native folding wrapped huge products to 0.
+    A huge literal is still known ([Some v]): the gates below compare it
+    exactly, so [bytes[`len(x)]] = 2^63+28] refuses like [... = 29]. *)
 let rec known_int_of ~env ~(prefix : checked_stmt list ref)
-    (seen : string list) ((e', _) : lexpr * ty) : int option =
+    (seen : string list) ((e', _) : lexpr * ty) : Z.t option =
   match resolve_origin_typed ~env ~prefix seen (e', TInt) with
-  | LInt v, _ -> if Z.fits_int v then Some (Z.to_int v) else None
+  | LInt v, _ -> Some v
   | LAdd (a, b), _ -> (
       match
         (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
       with
-      | Some x, Some y -> Some (x + y)
+      | Some x, Some y -> Some (Z.add x y)
       | _ -> None)
   | LMul (a, b), _ -> (
       match
         (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
       with
-      | Some x, Some y -> Some (x * y)
+      | Some x, Some y -> Some (Z.mul x y)
       | _ -> None)
-  | LByteLen x, _ -> known_byte_len ~env ~prefix seen (x, TBytes)
+  | LByteLen x, _ -> (
+      match known_byte_len ~env ~prefix seen (x, TBytes) with
+      | Known z -> Some z
+      | Fault | Unknown -> None)
   | LCount s, _ -> (
       match resolve_origin ~env ~prefix [] s with
-      | LBytesList (elems, _) -> Some (List.length elems)
+      | LBytesList (elems, _) -> Some (Z.of_int (List.length elems))
       | _ -> None)
   | _ -> None
 
 and known_byte_len ~env ~(prefix : checked_stmt list ref)
-    (seen : string list) ((e, ty) : lexpr * ty) : int option =
+    (seen : string list) ((e, ty) : lexpr * ty) : known_width =
   match resolve_origin_typed ~env ~prefix seen (e, ty) with
-  | LBytes raw, _ -> Some (Bytes.length raw)
+  | LBytes raw, _ -> Known (Z.of_int (Bytes.length raw))
   | LByteConcat (a, b), _ -> (
       match
         ( known_byte_len ~env ~prefix seen (a, TBytes),
           known_byte_len ~env ~prefix seen (b, TBytes) )
       with
-      | Some x, Some y -> Some (x + y)
-      | _ -> None)
+      | Known x, Known y -> Known (Z.add x y)
+      | Fault, _ | _, Fault -> Fault
+      | Unknown, _ | _, Unknown -> Unknown)
   | LByteSlice (x, f, t), _ -> (
       (* Lane 90 r37 (review r36 B1): every sign of the bounds resolves
          through [slice_result_len], whose definition matches pluc's
          take-after-drop law (a negative start drops nothing, a negative
          take length takes nothing) — so a dead check with a negative
-         bound refuses exactly like its non-negative twin. *)
+         bound refuses exactly like its non-negative twin. Lane 90 r38
+         (review r37 B1): a bound the checker cannot see is [Unknown]
+         (the slice may be live); a bound outside the builtin's integer
+         range is [Fault] (pluc rejects, so the slice never matches) —
+         never a wrapped width. *)
       match
         ( known_byte_len ~env ~prefix seen (x, TBytes),
           known_int_of ~env ~prefix seen (f, TInt),
           known_int_of ~env ~prefix seen (t, TInt) )
       with
-      | Some n, Some from, Some to_ ->
-          Some (slice_result_len ~n ~from ~to_)
-      | _ -> None)
+      | Known n, Some from, Some to_ -> slice_result_len ~n ~from ~to_
+      | Fault, _, _ -> Fault
+      | _, _, _ -> Unknown)
   | LSha256 x, _ | LSha3_256 x, _ -> (
       match known_byte_len ~env ~prefix seen (x, TBytes) with
-      | Some _ -> Some 32
-      | None -> None)
-  | _ -> None
+      | Known _ -> Known (Z.of_int 32)
+      | Fault -> Fault
+      | Unknown -> Unknown)
+  | _ -> Unknown
 
 let byte_view_key : lexpr -> string = function
   | LByteConcat _ -> "concat"
@@ -637,13 +685,20 @@ let rec judge_txid_side ~env ~(prefix : checked_stmt list ref) ~span
     match resolved with
     | LByteConcat _ | LByteSlice _ | LSha256 _ | LSha3_256 _ as view -> (
         match known_byte_len ~env ~prefix [] (view, TBytes) with
-        | Some n ->
+        | Known n ->
             refuse code_cmp_types span
               (Printf.sprintf
-                 "a compile-time-known bytes[`%s] result (%d bytes) is \
-                  not a transaction id: %s" (byte_view_key view) n
+                 "a compile-time-known bytes[`%s] result (%s bytes) is \
+                  not a transaction id: %s" (byte_view_key view)
+                 (Z.to_string n) txid_slot_rule)
+        | Fault ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "a compile-time-known bytes[`%s] result faults at runtime \
+                  (a slice bound outside the builtin's integer range) \
+                  and is not a transaction id: %s" (byte_view_key view)
                  txid_slot_rule)
-        | None ->
+        | Unknown ->
             refuse code_cmp_types span
               ("a compile-time-known value is not a transaction id: "
               ^ txid_slot_rule))
@@ -778,18 +833,18 @@ let ledger_field_width_of ~env ~(prefix : checked_stmt list ref)
     constructor off the resolved form. Never used by the txid judge, so
     r30 messages do not move. *)
 let rec known_gate_width_seen ~env ~(prefix : checked_stmt list ref)
-    (seen : string list) ((e, ty) : lexpr * ty) : int option =
+    (seen : string list) ((e, ty) : lexpr * ty) : known_width =
   match known_byte_len ~env ~prefix seen (e, ty) with
-  | Some _ as m -> m
-  | None -> (
+  | (Known _ | Fault) as m -> m
+  | Unknown -> (
       match resolve_origin ~env ~prefix seen e with
       | LFirst subj -> known_gate_width_seen ~env ~prefix seen (subj, ty)
       | LBytesList (head :: _, _) ->
           known_gate_width_seen ~env ~prefix seen (head, ty)
-      | _ -> None)
+      | _ -> Unknown)
 
 let known_gate_width ~env ~(prefix : checked_stmt list ref)
-    ((e, ty) : lexpr * ty) : int option =
+    ((e, ty) : lexpr * ty) : known_width =
   known_gate_width_seen ~env ~prefix [] (e, ty)
 
 (** Lane 90 r35 (review r33 B2): whether a key-slot value is dead on
@@ -804,7 +859,11 @@ let known_gate_width ~env ~(prefix : checked_stmt list ref)
     bytes of exactly 28 (which still filter bytewise, as before). *)
 type key_slot_value =
   | Dead_string
-  | Dead_width of int
+  | Dead_width of Z.t
+  | Dead_fault
+      (** Lane 90 r38 (review r37 B1): a faulting computation in a key
+          slot — a slice whose start or length lies outside the builtin's
+          integer range. pluc rejects, so the membership never matches. *)
   | Live_key
 
 let key_slot_value_of ~env ~(prefix : checked_stmt list ref)
@@ -813,7 +872,8 @@ let key_slot_value_of ~env ~(prefix : checked_stmt list ref)
   | LBytes _, TString -> Dead_string
   | _ -> (
       match known_gate_width ~env ~prefix (e, ty) with
-      | Some m when m <> 28 -> Dead_width m
+      | Known m when not (Z.equal m (Z.of_int 28)) -> Dead_width m
+      | Fault -> Dead_fault
       | _ -> Live_key)
 
 (** Lane 90 r35 (review r33 B2): the declared type of a nominal
@@ -873,11 +933,21 @@ let declared_key_haystack ~env ~(prefix : checked_stmt list ref)
     elems
 
 (** Refuse a width-dead byte check with the one KARD code. *)
-let refuse_width_mismatch ~span (fname : string) (w : int) (m : int) =
+let refuse_width_mismatch ~span (fname : string) (w : int) (m : Z.t) =
   refuse code_cmp_types span
     (Printf.sprintf
-       "%s is %d bytes; this compile-time-known value is %d bytes, so \
-        the check can never match" fname w m)
+       "%s is %d bytes; this compile-time-known value is %s bytes, so \
+        the check can never match" fname w (Z.to_string m))
+
+(** Lane 90 r38 (review r37 B1): a faulting computation where a
+    fixed-width ledger field is expected — pluc rejects, so the check
+    can never match. *)
+let refuse_fault_mismatch ~span (fname : string) (w : int) =
+  refuse code_cmp_types span
+    (Printf.sprintf
+       "%s is %d bytes; this compile-time-known value faults at runtime \
+        (a slice start or length outside the builtin's integer range), \
+        so the check can never match" fname w)
 
 (** Gate one pair of byte-comparison sides: when exactly one side is a
     fixed-width ledger field and the other is compile-time-known bytes
@@ -892,11 +962,15 @@ let gate_width_pair ~env ~(prefix : checked_stmt list ref) ~span
   | Some _, Some _ | None, None -> ()
   | Some (fname, w), None -> (
       match known_gate_width ~env ~prefix (re, rty) with
-      | Some m when m <> w -> refuse_width_mismatch ~span fname w m
+      | Known m when not (Z.equal m (Z.of_int w)) ->
+          refuse_width_mismatch ~span fname w m
+      | Fault -> refuse_fault_mismatch ~span fname w
       | _ -> ())
   | None, Some (fname, w) -> (
       match known_gate_width ~env ~prefix (le, lty) with
-      | Some m when m <> w -> refuse_width_mismatch ~span fname w m
+      | Known m when not (Z.equal m (Z.of_int w)) ->
+          refuse_width_mismatch ~span fname w m
+      | Fault -> refuse_fault_mismatch ~span fname w
       | _ -> ())
 
 (** Gate an integer comparison between a [bytes[`len]]] view and a
@@ -945,17 +1019,44 @@ let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
   in
   let check (fname, w) (other_e, other_ty) =
     match known_int_of ~env ~prefix [] (other_e, other_ty) with
-    | Some n when n <> w ->
+    | Some n when not (Z.equal n (Z.of_int w)) ->
         refuse code_cmp_types span
           (Printf.sprintf
-             "%s is %d bytes; this compile-time-known length is %d, so \
-              the check can never match" fname w n)
+             "%s is %d bytes; this compile-time-known length is %s, so \
+              the check can never match" fname w (Z.to_string n))
     | _ -> ()
   in
-  match (width_of_len_side l, width_of_len_side r) with
-  | Some fw, _ -> check fw r
-  | _, Some fw -> check fw l
-  | None, None -> ()
+  (* Lane 90 r38 (review r37 B1): a [bytes[`len]]] view over a faulting
+     value faults too — the comparison never matches, on either side. *)
+  let len_subject_faults (e, _) =
+    let s0 =
+      match e with
+      | LByteLen s0 -> Some s0
+      | LName _ -> (
+          match resolve_origin ~env ~prefix [] e with
+          | LByteLen s0 -> Some s0
+          | _ -> None)
+      | _ -> None
+    in
+    match s0 with
+    | Some s0 -> (
+        match known_byte_len ~env ~prefix [] (s0, TBytes) with
+        | Fault -> true
+        | Known _ | Unknown -> false)
+    | None -> false
+  in
+  (* The fault check runs before the width gates: a len view over a
+     faulting value faults on either side of the comparison. *)
+  if len_subject_faults l || len_subject_faults r then
+    refuse code_cmp_types span
+      "this compile-time-known length faults at runtime (a slice start \
+       or length outside the builtin's integer range), so the check can \
+       never match"
+  else
+    match (width_of_len_side l, width_of_len_side r) with
+    | Some fw, _ -> check fw r
+    | _, Some fw -> check fw l
+    | None, None -> ()
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
@@ -1389,16 +1490,23 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               filtering bytewise, as does 28-byte computed bytes. *)
            match key_slot_value_of ~env ~prefix (ke, kty) with
            | Dead_string -> quoted_string_key_refusal ()
+           | Dead_fault ->
+               refuse code_tx_view span
+                 "the paid-to view filters on a payment key hash (KRD-10): \
+                  this compile-time-known key faults at runtime (a slice \
+                  start or length outside the builtin's integer range), so \
+                  it can never match a payment credential"
            | Dead_width m ->
                refuse code_tx_view span
                  (Printf.sprintf
                     "the paid-to view filters on a payment key hash (KRD-10): \
-                     this compile-time-known key is %d bytes, not 28, so it \
+                     this compile-time-known key is %s bytes, not 28, so it \
                      can never match a payment credential. A key is a 0x \
                      literal (0x followed by 56 hex characters, 28 bytes), \
                      a declared PubKeyHash field (as in datum`beneficiary), \
                      a name bound to one, or a value read from the ledger \
-                     (FAM-2)" m)
+                     (FAM-2)"
+                    (Z.to_string m))
            | Live_key -> (LPaidTo ke, TInt))
        | TString -> quoted_string_key_refusal ()
        | _ ->
@@ -1602,9 +1710,11 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
            match norm_txid ~env ~prefix [] re with
            | LTxSignatories -> (
                match known_gate_width ~env ~prefix (le, lty) with
-               | Some m when m <> 28 ->
+               | Known m when not (Z.equal m (Z.of_int 28)) ->
                    refuse_width_mismatch ~span "a transaction signatory" 28
                      m
+               | Fault ->
+                   refuse_fault_mismatch ~span "a transaction signatory" 28
                | _ -> ())
            | _ -> ())
        | _ -> ());
@@ -1620,8 +1730,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
            | LBytesList (elems, BEHash28)
              when declared_key_haystack ~env ~prefix elems -> (
                match known_gate_width ~env ~prefix (le, lty) with
-               | Some m when m <> 28 ->
+               | Known m when not (Z.equal m (Z.of_int 28)) ->
                    refuse_width_mismatch ~span "a declared key hash" 28 m
+               | Fault ->
+                   refuse_fault_mismatch ~span "a declared key hash" 28
                | _ -> ())
            | _ -> ())
        | _ -> ());
@@ -1653,23 +1765,31 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                let dead v =
                  match v with
                  | Live_key -> false
-                 | Dead_string | Dead_width _ -> true
+                 | Dead_string | Dead_width _ | Dead_fault -> true
                in
                if List.for_all dead verdicts then
                  if List.exists (( = ) Dead_string) verdicts then
                    key_slot_refusal ()
                  else (
                    match verdicts with
+                   | Dead_fault :: _ ->
+                       refuse code_membership span
+                         "membership in a payment-key list tests a payment \
+                          key hash (KRD-10): this compile-time-known needle \
+                          faults at runtime (a slice start or length outside \
+                          the builtin's integer range), so it can never match \
+                          a payment key"
                    | Dead_width m :: _ ->
                        refuse code_membership span
                          (Printf.sprintf
                             "membership in a payment-key list tests a payment \
                              key hash (KRD-10): this compile-time-known needle \
-                             is %d bytes, not 28, so it can never match a \
+                             is %s bytes, not 28, so it can never match a \
                              payment key. A key is a 0x literal (0x followed \
                              by 56 hex characters, 28 bytes), a declared \
                              PubKeyHash field (as in datum`beneficiary), or a \
-                             name bound to one (FAM-2)" m)
+                             name bound to one (FAM-2)"
+                            (Z.to_string m))
                    | _ -> key_slot_refusal ()))
            | _ -> ())
        | _ -> ());
@@ -1737,7 +1857,9 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           match ledger_field_width_of ~env ~prefix (list_e, TBytes) with
           | Some (fname, w) -> (
               match known_gate_width ~env ~prefix (scalar_e, scalar_ty) with
-              | Some m when m <> w -> refuse_width_mismatch ~span fname w m
+              | Known m when not (Z.equal m (Z.of_int w)) ->
+                  refuse_width_mismatch ~span fname w m
+              | Fault -> refuse_fault_mismatch ~span fname w
               | _ -> scalar_e)
           | None -> scalar_e
         end
