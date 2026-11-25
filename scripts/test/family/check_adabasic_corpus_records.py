@@ -293,7 +293,7 @@ NO_ACCEPT_RE = re.compile(
 WIRE_RE = re.compile(
     r"^#\s+WIRE-(DATUM|REDEEMER):\s*(.+?)\s+@\s*(\S+?):(\d+)(?:-(\d+))?\s*$")
 WIRE_SHAPE_RE = re.compile(
-    r"^(Constr\(tags=[\d*|]+;arity=[\d*]+\)|none|bytes|int|list|map)$")
+    r"^(Constr\(tags=[\d*|]+;arity=[\d*|]+\)|none|bytes|int|list|map)$")
 ROW_LINE_RE = re.compile(
     r"^ROW\s+(\S+)\t(.*)\tdatum=(\S+)\s+redeemer=(\S+)\s+"
     r"original_verdict=(accept|reject)\s+artifact_verdict=(accept|reject)\s+"
@@ -317,7 +317,7 @@ def parse_wire(txt, u, orig):
             fail(u, "battery-wire",
                  "WIRE-%s cite file %r != original %r" % (which, efile, base))
             return None
-        parts = [s.strip() for s in shapes.split("|")]
+        parts = [s.strip() for s in _split_shapes(shapes)]
         if not parts or any(not WIRE_SHAPE_RE.match(p) for p in parts):
             fail(u, "battery-wire",
                  "WIRE-%s malformed shapes %r" % (which, shapes))
@@ -328,6 +328,23 @@ def parse_wire(txt, u, orig):
             fail(u, "battery-wire", "battery header names no WIRE-%s" % which)
             return None
     return wire
+
+
+def _split_shapes(shapes):
+    """Split a WIRE shape list on top-level "|" (not inside parens)."""
+    parts, depth, cur = [], 0, ""
+    for ch in shapes:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if ch == "|" and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
 
 
 def wire_shape_ok(actual, declared):

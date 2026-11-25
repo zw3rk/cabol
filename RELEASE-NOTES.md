@@ -163,11 +163,14 @@ Tallies: 1 FAITHFUL / 9 PARTIAL / 145 RECORDED-GAP
 | CU-230-scalus-bilinear-accumulators | scalus3/scalus@ea3f939bdc3b | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
 | CU-231-pluto-assembler-examples | Plutonomicon/pluto@e0b326370232 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-232-purus-example-contracts | mlabs-haskell/purus@f4d50126eccc | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
-| CU-233-julc-java-examples | bloxbean/julc@4401b1a81e67 | PARTIAL | 6 | 2/2 | 3/3 | True |
+| CU-233-julc-java-examples | bloxbean/julc@4401b1a81e67 | PARTIAL | 20 | 6/6 | 11/11 | True |
 | CU-234-hebi-example-contracts | OpShin/hebi@c598196f2d20 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
-| CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
+| CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 13 | 5/5 | 6/6 | True |
 <!-- ADABASIC-CORPUS-END -->
+
+
+
 
 
 

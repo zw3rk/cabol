@@ -49,9 +49,12 @@
 '
 ' Net acceptance relation: neither weaker nor stronger -- both accept
 ' a spend exactly when the datum's pubkey hash is among the
-' transaction's signatories, except for the datum/redeemer
-' constructor-tag fidelity noted above, which this surface cannot
-' spell.
+' transaction's signatories, except for the constructor-tag fidelity
+' classes this surface cannot spell: the redeemer tag (noted above)
+' and the datum tag/arity (DECIDED ADDENDUM 2 -- a Constr-1 datum or
+' two-field Constr-0 datum the source intent accepts rejects here).
+' Non-spend (minting) purposes reject at the SPENDING CONTEXT
+' boundary.
 
 CONTRACT FamilyPysccCancel
 TARGET PlutusV3

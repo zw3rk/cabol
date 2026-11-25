@@ -29,6 +29,8 @@ Lane uncertainties for the reviewer: License recorded `unknown` exactly as the w
 
 - No in-file datum declaration and no CONSTR_ID spelling on the locked surface (ABA-20): CancelDatum's record and its CONSTR_ID-0 tag are carried by the stand-in schema module CancelDatumV1, not spelled in the artifact.
 - Redeemer tag fidelity not spellable (ABA-20): the artifact constrains no redeemer shape where the source's typed signature admits only the unit CONSTR_ID-0 CancelRedeemer — on that input class the artifact is slightly weaker than the source.
+- Datum tag/arity fidelity not spellable (DECIDED ADDENDUM 2): a Constr-1 datum or a two-field Constr-0 datum the source intent accepts rejects at the DIM here -- the two disclosed shape rows.
+- Non-spend (minting) purpose: the source's datum-bearing signature is the spending-validator shape; minting-purpose inputs reject at the SPENDING CONTEXT boundary (LD-A3).
 - Type fidelity: the source compares raw bytes (pubkeyhash == s.value); the artifact uses typed membership of a key hash in Ctx.Signers (LIST OF PaymentKeyHash) — same acceptance condition under the stand-in module's typing.
 - Net acceptance relation: neither weaker nor stronger — both accept a spend exactly when the datum's pubkey hash is among the transaction signatories, except for the redeemer-tag class in limitation 2.
 - PySCC's host language (python-to-UPLC PoC compiler, README.md:1-9) has no counterpart here; only the on-chain policy is rendered, and the source contains no deadlines, amounts, or mints to preserve.
