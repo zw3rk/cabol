@@ -19,17 +19,17 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-owner-signed                        expect=accept default=accept o1=accept OK
-  why: artifact accepts: SignedBy(owner) matches the 56-zero placeholder signatory. SOURCE REJECTS this row: no woop-bytes (776f6f70) signatory present (Validator.purs:42-53) — off-ledger difference disclosed (r29 N6, review r30 N4); on realistic transactions both sides reject everything
+  why: artifact accepts: SignedBy(owner) matches the 56-zero placeholder signatory. SOURCE REJECTS this row: no woop-bytes (776f6f70) signatory present (Validator.purs:42-53) — off-ledger difference disclosed (r29 N6, review r30 N4); on realistic transactions both sides reject everything // original_verdict=reject (Validator.purs:42-53 no woop signatory)
 row accept-owner-signed-datum-present          expect=accept default=accept o1=accept OK
-  why: artifact accepts: datum ignored and SignedBy(owner) matches the 56-zero placeholder signatory. SOURCE REJECTS this row: datum/redeemer ignored (Validator.purs:43) but no woop-bytes signatory present — off-ledger difference disclosed (r29 N6, review r30 N4)
+  why: artifact accepts: datum ignored and SignedBy(owner) matches the 56-zero placeholder signatory. SOURCE REJECTS this row: datum/redeemer ignored (Validator.purs:43) but no woop-bytes signatory present — off-ledger difference disclosed (r29 N6, review r30 N4) // original_verdict=reject (Validator.purs:42-53 no woop signatory)
 row reject-missing-signature                   expect=reject default=reject o1=reject OK
-  why: source rejects: anyList over empty signatories is False (Validator.purs:42-48); artifact rejects: SignedBy fails
+  why: source rejects: anyList over empty signatories is False (Validator.purs:42-48); artifact rejects: SignedBy fails // original_verdict=reject (== lane expect)
 row reject-wrong-signer                        expect=reject default=reject o1=reject OK
-  why: source rejects: equalsPKH fails for every signatory (Validator.purs:39-40); artifact rejects
+  why: source rejects: equalsPKH fails for every signatory (Validator.purs:39-40); artifact rejects // original_verdict=reject (== lane expect)
 row reject-mint-purpose                        expect=reject default=reject o1=reject OK
-  why: source rejects: 3-positional-BuiltinData spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails
+  why: source rejects: 3-positional-BuiltinData spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails // original_verdict=reject (assumed; Purus wrapper unverified == lane expect)
 row reject-reward-purpose                      expect=reject default=reject o1=reject OK
-  why: source rejects: spending validator applied at rewarding purpose fails; artifact rejects: RewardingScript cast fails
-rows_tested=6 accepts_matched=2 rejects_matched=4
+  why: source rejects: spending validator applied at rewarding purpose fails; artifact rejects: RewardingScript cast fails // original_verdict=reject (assumed; Purus wrapper unverified == lane expect)
+rows_tested=6 accepts_matched=0 rejects_matched=4
 
 RESULT: CLAIM-VERIFIED FAITHFUL

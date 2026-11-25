@@ -22,27 +22,27 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-cancel-after                        expect=accept default=accept o1=accept OK
-  why: source accepts: Finite(1001) begin > deadline 1000 (validate_swap_expired, swap.ak:57-63) + owner in extra_signatories (swap.ak:47); artifact gates pass; datum unread both sides
+  why: source accepts: Finite(1001) begin > deadline 1000 (validate_swap_expired, swap.ak:57-63) + owner in extra_signatories (swap.ak:47); artifact gates pass; datum unread both sides // original_verdict=accept (== lane expect)
 row accept-datum-ignored                       expect=accept default=accept o1=accept OK
-  why: source accepts: _datum never read (swap.ak:20); artifact accepts (datum unread) — the retired artifact datum shape now verifies
+  why: source accepts: _datum never read (swap.ak:20); artifact accepts (datum unread) — the retired artifact datum shape now verifies // original_verdict=accept (== lane expect)
 row reject-cancel-at-deadline                  expect=reject default=reject o1=reject OK
-  why: source rejects: begin > deadline strict, 1000>1000 false; artifact StartsAfter rejects
+  why: source rejects: begin > deadline strict, 1000>1000 false; artifact StartsAfter rejects // original_verdict=reject (== lane expect)
 row reject-cancel-early                        expect=reject default=reject o1=reject OK
-  why: source rejects: 999>1000 false; artifact rejects
+  why: source rejects: 999>1000 false; artifact rejects // original_verdict=reject (== lane expect)
 row reject-cancel-no-lower                     expect=reject default=reject o1=reject OK
-  why: source rejects: non-finite lower bound -> False (swap.ak:61); artifact rejects
+  why: source rejects: non-finite lower bound -> False (swap.ak:61); artifact rejects // original_verdict=reject (== lane expect)
 row reject-cancel-wrong-signer                 expect=reject default=reject o1=reject OK
-  why: source rejects: owner not in extra_signatories (swap.ak:47); artifact SignedBy rejects
+  why: source rejects: owner not in extra_signatories (swap.ak:47); artifact SignedBy rejects // original_verdict=reject (== lane expect)
 row reject-claim-any                           expect=reject default=reject o1=reject OK
-  why: source rejects: sha2_256(preimage) != hashed_password and no valid secp256k1 signature (swap.ak:26-44); artifact rejects (zero placeholder digest). DISCLOSED: the Claim leg is dead as instantiated — any source-accepted claim is rejected here (32-byte secret has no live form; external secp256k1 framing has no surface form)
+  why: source rejects: sha2_256(preimage) != hashed_password and no valid secp256k1 signature (swap.ak:26-44); artifact rejects (zero placeholder digest). DISCLOSED: the Claim leg is dead as instantiated — any source-accepted claim is rejected here (32-byte secret has no live form; external secp256k1 framing has no surface form) // original_verdict=reject (== lane expect)
 row reject-redeemer-tag2                       expect=reject default=reject o1=reject OK
-  why: source rejects: no third SwapRedeemer arm; artifact case dispatch has no arm 2
+  why: source rejects: no third SwapRedeemer arm; artifact case dispatch has no arm 2 // original_verdict=reject (== lane expect)
 row reject-redeemer-int                        expect=reject default=reject o1=reject OK
-  why: source rejects: redeemer not a Constr; artifact case dispatch rejects
+  why: source rejects: redeemer not a Constr; artifact case dispatch rejects // original_verdict=reject (== lane expect)
 row reject-redeemer-cancel-extra-field         expect=reject default=reject o1=reject OK
-  why: source rejects: Cancel carries no fields (full expect arity); artifact rejects
+  why: source rejects: Cancel carries no fields (full expect arity); artifact rejects // original_verdict=reject (== lane expect)
 row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
-  why: source rejects: else(_) fail on non-spend purpose (swap.ak:52-54); artifact SpendingScript cast fails
+  why: source rejects: else(_) fail on non-spend purpose (swap.ak:52-54); artifact SpendingScript cast fails // original_verdict=reject (== lane expect)
 rows_tested=11 accepts_matched=2 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED PARTIAL
