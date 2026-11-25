@@ -382,6 +382,82 @@ let redeemer_src =
   accept
 end.|}
 
+(* Lane 88 r34 (B1): the deadline operand of StartsAtOrAfter is decoded
+   before the bound test, so a malformed read field rejects on every
+   path — including the NegInf leg-false path under `not`/`or`. *)
+let b10_src =
+  Printf.sprintf
+    {|program LazyB10;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+type
+  D = record
+    owner: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as D;
+  require(not StartsAtOrAfter(ctx.TxInfo.Validity, R.deadline));
+  accept
+end.|} ben_hex
+
+(* Lane 88 r34 (B1): a redeemer integer payload read by a validity leg is
+   shape-checked before the NegInf leg-false applies. *)
+let c06_src =
+  Printf.sprintf
+    {|program LazyC06;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0 (t: Integer):
+      require(not StartsAtOrAfter(ctx.TxInfo.Validity, t));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, ben));
+      accept;
+  end;
+end.|} ben_hex
+
+let c07_src =
+  Printf.sprintf
+    {|program LazyC07;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0 (t: Integer):
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, t) or SignedBy(ctx.TxInfo, ben));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, ben));
+      accept;
+  end;
+end.|} ben_hex
+
 (* ------------------------------------------------------------------ *)
 (* Cells.                                                             *)
 (* ------------------------------------------------------------------ *)
@@ -515,6 +591,99 @@ let test_datum_lazy _ =
         Accept );
     ]
 
+(* Lane 88 r34 (B1): a malformed deadline operand rejects even where the
+   bound is absent (NegInf lower, the leg-false path). *)
+let test_b10_neginf_operand _ =
+  let uplc, uplc1 = compile_pair ~label:"lazy b10" b10_src in
+  let mistyped =
+    just (U.Constr (Z.zero, [ U.B (Bytes.of_string ben28); U.B (Bytes.of_string "oops") ]))
+  in
+  let correct =
+    just (U.Constr (Z.zero, [ U.B (Bytes.of_string ben28); U.I (Z.of_int 1000) ]))
+  in
+  run_matrix ~label:"b10-neginf-operand" uplc uplc1
+    [
+      ( "mistyped+neginf-reject",
+        spending_ctx ~range:neginf_interval () |> set_spent_datum mistyped,
+        Reject );
+      ( "mistyped+neginf+signer-reject",
+        spending_ctx ~range:neginf_interval ~signatories:[ ben28 ] ()
+        |> set_spent_datum mistyped,
+        Reject );
+      ( "mistyped+finite+signer-reject",
+        spending_ctx ~range:finite_above ~signatories:[ ben28 ] ()
+        |> set_spent_datum mistyped,
+        Reject );
+      ( "correct+neginf+signer-accept",
+        spending_ctx ~range:neginf_interval ~signatories:[ ben28 ] ()
+        |> set_spent_datum correct,
+        Accept );
+      ( "correct+finite-below-accept",
+        spending_ctx ~range:finite_below () |> set_spent_datum correct,
+        Accept );
+      ( "correct+finite-above-reject",
+        spending_ctx ~range:finite_above () |> set_spent_datum correct,
+        Reject );
+    ]
+
+(* Lane 88 r34 (B1): a non-integer redeemer payload read by a validity leg
+   rejects even where the bound is absent (NegInf lower, leg-false). *)
+let test_c06_neginf_operand _ =
+  let uplc, uplc1 = compile_pair ~label:"lazy c06" c06_src in
+  let bad_t = U.Constr (Z.zero, [ U.B (Bytes.of_string ben28) ]) in
+  let good_t = U.Constr (Z.zero, [ U.I (Z.of_int 1000) ]) in
+  let arm1 = U.Constr (Z.one, []) in
+  run_matrix ~label:"c06-neginf-operand" uplc uplc1
+    [
+      ( "bad-payload+neginf-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:bad_t (),
+        Reject );
+      ( "bad-payload+neginf+signer-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:bad_t
+          ~signatories:[ ben28 ] (),
+        Reject );
+      ( "good-payload+neginf-accept",
+        spending_ctx ~range:neginf_interval ~redeemer:good_t (),
+        Accept );
+      ( "arm1+signer-accept",
+        spending_ctx ~range:neginf_interval ~redeemer:arm1
+          ~signatories:[ ben28 ] (),
+        Accept );
+      ( "arm1+nosigner-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:arm1 (),
+        Reject );
+      ( "empty-payload-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:(U.Constr (Z.zero, [])) (),
+        Reject );
+    ]
+
+let test_c07_neginf_operand _ =
+  let uplc, uplc1 = compile_pair ~label:"lazy c07" c07_src in
+  let bad_t = U.Constr (Z.zero, [ U.B (Bytes.of_string ben28) ]) in
+  let good_t = U.Constr (Z.zero, [ U.I (Z.of_int 1000) ]) in
+  let arm1 = U.Constr (Z.one, []) in
+  run_matrix ~label:"c07-neginf-operand" uplc uplc1
+    [
+      ( "bad-payload+neginf+signer-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:bad_t
+          ~signatories:[ ben28 ] (),
+        Reject );
+      ( "bad-payload+neginf-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:bad_t (),
+        Reject );
+      ( "good-payload+neginf+signer-accept",
+        spending_ctx ~range:neginf_interval ~redeemer:good_t
+          ~signatories:[ ben28 ] (),
+        Accept );
+      ( "good-payload+neginf-reject",
+        spending_ctx ~range:neginf_interval ~redeemer:good_t (),
+        Reject );
+      ( "arm1+signer-accept",
+        spending_ctx ~range:neginf_interval ~redeemer:arm1
+          ~signatories:[ ben28 ] (),
+        Accept );
+    ]
+
 (* Redeemer-view rows: the untaken tag read never runs the unConstr. *)
 let test_redeemer_lazy _ =
   let uplc, uplc1 = compile_pair ~label:"lazy redeemer" redeemer_src in
@@ -539,6 +708,9 @@ let suite =
         "upper" >:: test_upper;
         "datum_lazy" >:: test_datum_lazy;
         "redeemer_lazy" >:: test_redeemer_lazy;
+        "b10_neginf_operand" >:: test_b10_neginf_operand;
+        "c06_neginf_operand" >:: test_c06_neginf_operand;
+        "c07_neginf_operand" >:: test_c07_neginf_operand;
       ]
 
 let _ = run_test_tt_main suite

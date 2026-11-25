@@ -277,8 +277,30 @@ let check_fence_operands ~records (body : (P.v2_predicate * S.span) list) :
 (* The CPS walk — the upper-bound mirror of validity_starts_core       *)
 (* ------------------------------------------------------------------ *)
 
-let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
+let rec ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
     ~success : C.term =
+  (* Lane 88 r34 (B7): [success] and [leg_false] each splice into two
+     verdict sites below (the open/closed endpoint branches and the
+     absent-bound branch). Bind each once so an enclosing chain (the
+     fence route's sequential requires, or an `or` of fences) is
+     referenced, not duplicated, at each site: splicing the raw
+     continuation twice doubled the term — and compile time — per
+     chained fence. A 0-arity continuation application is a pure jump,
+     so verdicts are unchanged.
+     NOTE: the backend copies multi-use continuations per use at
+     codegen unless the sweep shares them, so this binding is
+     necessary but not sufficient — see the r34 report. *)
+  let share t k =
+    let fk = Vp.fresh b "vu_sh" in
+    C.TLetCont (fk, [], t, k (C.TContApp (fk, [])))
+  in
+  share leg_false (fun leg_false ->
+      share success (fun success ->
+          ends_upper_core_shared b ~strict ~context_var ~bound_term ~reject
+            ~leg_false ~success))
+
+and ends_upper_core_shared b ~strict ~context_var ~bound_term ~reject
+    ~leg_false ~success : C.term =
   (* [compare eff] against the fence bound, then success/leg_false:
      strict is [eff < bound], non-strict is [eff <= bound]. A missed
      fence runs [leg_false] (the B1 verdict site); malformed shapes
