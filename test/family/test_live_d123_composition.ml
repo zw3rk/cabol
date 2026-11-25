@@ -1588,9 +1588,9 @@ let canonical_named_bindings_invalid_cases =
       source_path =
         "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
       executable_name = "pascard";
-      native_code = "PASC-E1001";
-      native_column_start = 2;
-      native_column_end = 3;
+      native_code = "PASC-EP-E001";
+      native_column_start = 1;
+      native_column_end = 2;
     };
     {
       language = "cardalog";

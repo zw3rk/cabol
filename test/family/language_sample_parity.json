@@ -295,8 +295,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 48995,
-      "sha256": "0081ebd4ddf8a0186cbee9fdc51310f78558593163498940c0f4ee892c240d75"
+      "length": 49070,
+      "sha256": "7bf93c86817a3f0b56a834355493b8542cff3b028e3a3e686e01a8363629e289"
      },
      "version_command": {
       "argv": [
@@ -349,7 +349,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "CPS optimizations: 16 substitutions\nCPS optimizations: 28 substitutions\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x208 (post-opt x104, pre-opt x104); rerun with --verbose for the full list\n"
+       "value": "CPS optimizations: 15 substitutions\nCPS optimizations: 26 substitutions\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x208 (post-opt x104, pre-opt x104); rerun with --verbose for the full list\n"
       },
       "expected_files": [
        "{artifact}"
@@ -357,8 +357,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 141602,
-      "sha256": "80e6bd2b1efc2db753a2d3e50c8cb63a84a62b15c338803d2cf041992eadf419"
+      "length": 142012,
+      "sha256": "d4fa5df2e21b364d620e13fe87c3dc0e4683e24ebadd2ea183e3f07baea48c4f"
      },
      "version_command": {
       "argv": [

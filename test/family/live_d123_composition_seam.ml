@@ -814,12 +814,39 @@ let require_invalid_exit observation =
     in
     fail "invalid-route-outcome" (D1.Entry.route_id entry) rendered
 
+(** Positive-route stderr may carry compiler warnings. The locked contract
+    (ADDENDUM 13(6), user decision 2026-11-23; USAGE "R1 always-accept
+    warning"; the language-sample parity audit pins warnings on success
+    stderr with exit 0) specifies that warnings go to stderr while the exit
+    stays 0 and the artifact is unchanged. Both emitted shapes carry a
+    [warning:] tag: [warning: [BE-UPLC-STRUCT-W] summary: ...] and the
+    located [<path>:<line>:<col>: warning: [PASC-W00N] ...] form. Anything
+    else on positive stderr is still a failure (lane 88 r34 B4: warnings on
+    success stderr are expected, decided by the locked contract). *)
+let stderr_is_warnings_only stderr =
+  let text = Bytes.to_string stderr in
+  let lines = String.split_on_char '\n' text in
+  let tag = "warning:" in
+  let contains_tag line =
+    let n = String.length line and m = String.length tag in
+    let rec scan i =
+      if i + m > n then false
+      else if String.sub line i m = tag then true
+      else scan (i + 1)
+    in
+    scan 0
+  in
+  List.for_all (fun line -> String.length line = 0 || contains_tag line) lines
+
 let require_silence observation label =
   if Bytes.length (D2.Snapshot.Observation.stdout observation) <> 0 then
     fail (label ^ "-stdout-not-empty") label "stdout must be empty"
   else if
     String.equal label "positive"
     && Bytes.length (D2.Snapshot.Observation.stderr observation) <> 0
+    && not
+         (stderr_is_warnings_only
+            (D2.Snapshot.Observation.stderr observation))
   then fail "positive-stderr-not-empty" label "positive stderr must be empty"
   else Ok ()
 
@@ -936,8 +963,15 @@ let mutation_line positive_source = newline_count positive_source + 2
 let expected_invalid_diagnostic ~language ~cell ~variant ~positive_source =
   let line = mutation_line positive_source in
   match language, cell, variant with
-  | "pascard", "fc07", "gift-simple" -> Ok ("PASC-E1001", line, 2, line, 3)
-  | "pascard", _, _ -> Ok ("PASC-P5-E010", line, 2, line, 2)
+  (* Controller ruling 2026-11-26 (lane 88 r34 B4): the older PasCard seam
+     diagnostics (PASC-E1001 / PASC-P5-E010) are retired with the older
+     routes (ADDENDUM 12). Every invalid entry is [positive ^ "\n@@@\n"],
+     so the mutant dies in the locked lexer, whose every error is the
+     located PASC-EP-E001 with span (line, col)-(line, col+1); "@" at
+     column 1 gives (line,1,line,2). Observed at HEAD on
+     pascard.fc07.gift-simple: PASC-EP-E001 26,1,26,2. *)
+  | "pascard", "fc07", "gift-simple" -> Ok ("PASC-EP-E001", line, 1, line, 2)
+  | "pascard", _, _ -> Ok ("PASC-EP-E001", line, 1, line, 2)
   (* FAM-1 retirement (lane 90 r2 item 5): every karda census source is
      the locked rewrite, so the stranded-invalid mutant stays
      locked-owned and dies in the locked lexer (KARD-E2800 at the
