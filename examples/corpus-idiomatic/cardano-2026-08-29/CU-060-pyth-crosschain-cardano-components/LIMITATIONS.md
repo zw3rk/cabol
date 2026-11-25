@@ -25,8 +25,8 @@ Lane uncertainties for the reviewer: 1) REWARDING-INFO TAG 2: ScriptInfo positio
 - Measured refusal: proposed-CU-060.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 139:11; no artifact is written. See CU-060.verification.md for commands, exits and the runner logs.
 - Batteries: CU-060.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-060.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
-- Certifying purpose unspellable (PAS-15(13)): publish leg (:17-20) reduced to header disclosure, no purpose clause written.
-- Rewarding purpose unspellable (PAS-15(13)): withdraw leg (:22-40) has no surface route; relation stated branch-wise.
+- Certifying purpose: publish leg (:17-20) reduced to header disclosure; the spending-shape body rejects certifying-shaped inputs at the SpendingScript cast, so the purpose is carried in the header only (CU-085 device, PAS-15(13)).
+- Rewarding purpose: withdraw leg (:22-40) likewise rejected at the SpendingScript cast for rewarding-shaped inputs; the branch-wise relation is stated in the header (PAS-15(13)).
 - Reference-input state lookup state.find (:23-24, lib/state.ak:17-33): no reference-input access, collection iteration (PAS-15(6)), or Option plumbing (PAS-15(8)).
 - Withdraw-script currency check (:25, :47-58): needs hash equality and disjunction (PAS-15(11)), list.any over pairs (PAS-15(6)), an interval-includes verb (PAS-10 evidences only Validity endpoint checks), and own-credential inspection (no form).
 - Price-message verification (:27-38): needs ByteArray decoding (no byte-array type), list iteration (PAS-15(6)), and a signature verb — PAS-13 evidences only the redeemer Sha256 predicate.

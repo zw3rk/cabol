@@ -31,10 +31,10 @@ Lane uncertainties for the reviewer: Qualified references (R0 OF POOL-DATUM) ins
 
 - Minting endpoint dropped (:66-86): one-artifact law (I-6, PAS-01); its LP-delta==minted-quantity check is inexpressible (input scan by script credential, mint/value lookups - PAS-15(6)/(12), PAS-11).
 - All three spending branches bare accept: every policy leg is arithmetic over datum/payloads (sqrt/min/div at :133-144, :164-175, :191-207) - no + - * div on this surface, only >= evidenced (PAS-15(11)).
-- Redeemer payloads (x0,x1)/lp/(t0In,amountIn,minAmountOut) dropped - no constructor-payload binding (PAS-13, PAS-15(3)); slippage (:203) and positivity (:133,:164,:191) checks go with them.
+- Redeemer payloads (x0,x1)/lp/(t0In,amountIn,minAmountOut) dropped — the constructor-payload binding form ships (CU-022 precedent); slippage (:203) and positivity (:133,:164,:191) checks go with them, every one arithmetic below the expressive subset [CAP:ARITH] (PAS-13, PAS-15(3), PAS-15(11)).
 - findPoolOutput unique-continuing-output lookup (:57-63) and datum-transition equalities (:151,:175,:207) unmapped - no output scan or partial lookup (PAS-15(6)/(8)).
 - Reserve binding quantityOf(t0)==r0 / quantityOf(t1)==r1 (:116-123) unmapped - no Value operations (PAS-15(12)); the source's own anti-drain guard (:113-115) is unrendered.
-- AmmParams(t0,t1,feeNumerator,feeDenominator) (:14-20) unconsumed - no validator-parameter form (PAS-21(3)); no placeholder fabricated.
+- AmmParams(t0,t1,feeNumerator,feeDenominator) (:14-20) unconsumed — the validator-parameter form ships (declaration plus datum relocation carry parameters, CU-148 precedent); neither parameter feeds an expressible guard, so the artifact carries them nowhere and fabricates no placeholder (PAS-21(3)).
 - Net acceptance relation vs the source spending validator: weaker - accepts every source-valid Deposit/Redeem/Swap and every source-invalid one (forged datums, ratio/slippage/invariant violations, reserve drains); documented fail-open, PAS-19(c) CU-084 precedent.
 - AmmDatum record is ABI-only: acceptance is datum-independent beyond the redeemer label (no branch reads any field).
 - Source error strings ReserveT0Mismatch/ReserveT1Mismatch (:210-211) dropped - no reject channel (PAS-07).

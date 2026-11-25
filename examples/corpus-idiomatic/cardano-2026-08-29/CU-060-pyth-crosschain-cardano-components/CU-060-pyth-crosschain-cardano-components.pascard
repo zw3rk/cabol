@@ -74,7 +74,8 @@
     redeemer is Never — neither is an action enum, so no constructor order
     exists to preserve and PAS-18 has nothing to carry (the CU-085 wording).
     The validator parameter pyth_id (the state NFT policy id) takes the CU-025
-    treatment: this surface has no validator-parameter construct, the only
+    treatment: the validator-parameter form ships (declaration plus datum
+    relocation carry parameters, CU-148 precedent); the only
     consumer (the state lookup) is a recorded gap end-to-end, and the artifact
     neither instantiates the parameter nor fabricates a policy id (a typed
     placeholder const would type a PolicyId as a key hash and feed nothing;

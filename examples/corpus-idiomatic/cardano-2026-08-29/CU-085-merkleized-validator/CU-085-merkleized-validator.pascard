@@ -43,7 +43,8 @@
     partial lookups (PAS-15(6), (8)); the purpose match
     Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24)
     needs script-purpose construction and equality - no purpose-inspection
-    form is evidenced and only >= is evidenced (PAS-15(11)); the
+    form is evidenced, and the '=' comparison form ships (CU-058
+    precedent) but cannot reach script-purpose values (PAS-15(11)); the
     Pairs<ScriptPurpose, Redeemer> argument type is not declarable
     (PAS-15(9)); the generic redeemer records are not declarable with
     field types that would be fabricated (PAS-04 bars generics;
@@ -54,7 +55,9 @@
     (PAS-15(7)); and the input-identity and result checks
     coerced_input == function_input (:73, :98) and
     result == computed_result (:110) need an equality operator
-    (PAS-15(11)).
+    (PAS-15(11)); the '=' comparison form ships (CU-058 precedent),
+    but the input-identity side (tx-input resolution) stays
+    unmapped.
 
     Posture: bare accept, documented fail-open (PAS-19(c), the CU-084
     precedent) - a recorded deviation, not a silence; no fail-closed

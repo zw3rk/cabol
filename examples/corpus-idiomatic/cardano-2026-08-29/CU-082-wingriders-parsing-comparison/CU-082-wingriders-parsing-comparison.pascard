@@ -91,13 +91,15 @@
    The address and hash legs (script_hash_from_address utils.ak:65-68,
    is_script_address utils.ak:70-75, the enforced-datum-hash vs
    NoDatum choice, the treasury-holder check, the request_hash
-   equality) have no address/credential/hash vocabulary and no
-   equality operator (only >= is evidenced, PAS-15(10)/(11)). The
+   equality) need address/credential/hash vocabulary the surface does
+   not declare; the '=' comparison form itself ships (CU-058
+   precedent), and over the arithmetic operands only >= evidenced
+   (PAS-15(10)/(11)). The
    deadline guard `tx_validity_end < request_datum.deadline`
-   (pool.ak:169) is an upper-bound validity leg: this surface spells
-   validity only through the lower-bound endpoints StartsAfter /
-   StartsAtOrAfter (PAS-10; no upper-bound endpoint form appears in
-   any register), and `<` is unevidenced (PAS-15(11)). The action
+   (pool.ak:169) is an upper-bound validity leg: the upper-bound view
+   ships as EndsBefore over per-instance literals (CU-136 precedent),
+   but the datum-driven fence against request_datum.deadline is not
+   rendered (PAS-10), and `<` is unevidenced (PAS-15(11)). The action
    gate cannot be carried by the redeemer case: the runtime action
    sits in the request output's datum, and RequestAction
    (types.ak:57-68) has payload variants (Swap direction +

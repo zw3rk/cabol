@@ -38,7 +38,9 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
   scanners' list.foldr walks, take/drop and dict reads need loops and
   collection access (PAS-15(6)) with no transaction accessor; asset-name,
   address/key equality, byte-array ordering, take/drop/length/concat, and
-  negation sit outside the operator surface (only >= is evidenced,
+  negation sit outside the operator surface (the '=' comparison form ships,
+  CU-058 precedent, but the credential/hash vocabulary and byte-string
+  operators feeding it are absent here [CAP:HASH-BLAKE] [CAP:CONCAT],
   PAS-15(11)); credential/Script-hash equality reads address internals no
   form reaches; the generic Element/linked types and callbacks are
   undeclarable (PAS-04, PAS-15(3)/(7)/(8)/(10)).
@@ -59,7 +61,7 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
 - PAS-15(7): helper functions and all higher-order callbacks (root_validator, additional_validations, ElementEval/RootEval/NodeEval reader aliases, the six *Validation callback types) inexpressible.
 - PAS-04/PAS-15(3)/(10): generic Element<root_data,node_data>/ElementData Root-Node variants and GenericElement aliases undeclarable; no datum record declared (payload generic, link Option — no expressible scalar field).
 - PAS-15(8): Link = Option<NodeKey> successor pointers inexpressible; the link-preservation/splice discipline of every structural operation renders nowhere.
-- PAS-15(6): scanners' list.foldr walks, take/drop, dict reads and the exact-one/exact-two authentic-input claims inexpressible; no evidenced accessor exposes tx inputs/outputs/mint value.
+- PAS-15(6): scanners' list.foldr walks, take/drop, dict reads and the exact-one/exact-two authentic-input claims inexpressible; no evidenced accessor exposes tx inputs/outputs/mint value [CAP:LOOPS] [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
 - PAS-15(12)+PAS-11: mint inspection (is_only_mint_under_policy quantities +1/-1) and the spend-gate non-empty-mint check (assets.tokens |> dict.is_empty) inexpressible; invented mint accessors barred.
 - PAS-15(11): equality on asset names/addresses/data, byte-array ordering in key_fits_between, bytearray.take/drop/length/concat, and negation outside the operator surface (only >= evidenced).
 - Address{payment_credential} destructuring, Credential/Script-hash equality, and builtin.un_map_data/un_b_data/i_data decoders have no evidenced surface form.

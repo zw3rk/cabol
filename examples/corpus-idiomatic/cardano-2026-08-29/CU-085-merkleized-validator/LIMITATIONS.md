@@ -34,8 +34,9 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
 - Every leg is inexpressible: the positional redeemer-table lookup behind
   expect Some needs collection access and Option partial lookups
   (PAS-15(6)/(8)); the Withdraw(Script(..)) purpose match needs
-  purpose-inspection, construction and equality (only >= is evidenced,
-  PAS-15(11)); the generic redeemer records are undeclarable (PAS-04,
+  purpose-inspection, construction and equality (the '=' comparison form
+  ships, CU-058 precedent, but purpose-construction values stay out of
+  its reach, PAS-15(11)); the generic redeemer records are undeclarable (PAS-04,
   PAS-15(3)/(10)); callbacks and coercers are function declarations
   (PAS-15(7)); the input-identity and result checks need equality
   (PAS-15(11)).
@@ -53,13 +54,13 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
   is the delegation check's liveness. Review sets the posture (PAS-19).
 
 - Source is a lib/ module with no validator: rendered as one bare-accept entry program skeleton (no module form, PAS-15(1)); exactly one file authored, so the pattern's spending+withdrawal two-script coupling is not rendered as two artifacts.
-- No purpose clause written: source declares no purpose; the delegated-to script is withdrawal/rewarding, unspellable here (PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
+- Purpose clause: source declares no purpose; the delegated-to script is withdrawal/rewarding, so the artifact carries the purpose in the header only (CU-085 device, PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
 - Generic redeemer records ComputationRedeemer<a,b>/ValidationRedeemer<a> not declared — generics barred (PAS-04), concrete field types would be fabricated (PAS-15(3),(10)); no redeemer ABI carried (CU-086 precedent).
 - Positional redeemer-table lookup list.at(redeemer_index) under expect Some (utils.ak:23) inexpressible (PAS-15(6),(8)).
-- ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) inexpressible — no purpose-inspection form; only >= evidenced (PAS-15(11)).
+- ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) inexpressible — purpose-inspection stays outside the evidenced forms; only >= evidenced over arithmetic operands (PAS-15(11)).
 - Pairs<ScriptPurpose, Redeemer> argument type not declarable (PAS-15(9)).
 - Caller-supplied coercer/computation/validation callbacks (fn(Data) -> a, fn(a) -> b) undeclarable (PAS-15(7)); the wrapped function/validation bodies are callback parameters not present in the source file.
-- Input-identity and result checks (source :73, :98, :110) need an equality operator — only >= is evidenced (PAS-15(11)).
+- Input-identity and result checks (source :73, :98, :110) need an equality operator — the '=' comparison form ships (CU-058 precedent); the input-identity side (tx-input resolution) stays unmapped [CAP:INPUT-ENUM] (PAS-15(11)).
 - Posture: bare accept, documented fail-open (PAS-19(c), CU-084 precedent); net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
 - utils.ak dependency's fuzzers/off-chain test scaffolding lie outside the pinned source path and are not translated; its get_withdraw_scripts_redeemer_at lookup legs are covered in the header analysis.
 - Doc-comment summation example ([1,2,3,4,5] -> 15, source :26-36) is illustrative prose, not policy — not translated.

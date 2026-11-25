@@ -40,9 +40,12 @@ Lane uncertainties for the reviewer: Parse check NOT run — the work order forb
   partial lookups (PAS-15(6)/(8)); asset/oil accounting needs Value
   operations and arithmetic (PAS-15(11)/(12), PAS-11 bars invented value
   accessors); address/hash legs need credential/hash vocabulary and
-  equality (only >= is evidenced, PAS-15(10)/(11)); the deadline guard
-  tx_validity_end < request deadline (:169) is an upper-bound validity
-  leg (PAS-10; no upper-bound endpoint form); the action gate needs
+  equality (the '=' comparison form ships, CU-058 precedent; over the
+  arithmetic operands only >= evidenced, PAS-15(10)/(11)); the deadline
+  guard tx_validity_end < request deadline (:169) is an upper-bound
+  validity leg left unfenced — EndsBefore ships over per-instance
+  literals (CU-136 precedent) but the datum-driven fence is not rendered
+  here (PAS-10); the action gate needs
   payload variants and if/then/else (PAS-15(3)/(5)).
 - Honest guard: require(RequestCompensationValid(ctx.TxInfo,
   ctx.Redeemer)) spells the per-request compensation gate (Evolve scan
@@ -55,7 +58,7 @@ Lane uncertainties for the reviewer: Parse check NOT run — the work order forb
   ships); the recorded cost is the pool-evolve flow's liveness. Review
   sets the posture (PAS-19).
 
-- Whole policy inexpressible -> bare accept (no redeemer dispatch), documented fail-open (PAS-19(c), review-set per PAS-19's closing rule); net acceptance relation vs source: weaker (recorded in header) - every spending execution is accepted, and non-Evolve (non-Constr-0) redeemers pass too, since no Constr-0 decode gate is carried; the relation is widened beyond the r1 draft's Evolve-only redeemer domain.
+- Whole policy inexpressible -> bare accept (redeemer dispatch left unmapped: the single-constructor source shape is formable only by fabricating constructors the source does not declare, CU-124/CU-207 record), documented fail-open (PAS-19(c), review-set per PAS-19's closing rule); net acceptance relation vs source: weaker (recorded in header) - every spending execution is accepted, and non-Evolve (non-Constr-0) redeemers pass too, since the Constr-0 decode gate is left uncarried; the relation is widened beyond the r1 draft's Evolve-only redeemer domain.
 - W7 r1 senior review (F-1, REVISE): the r1 draft's single-constructor action enum + one-arm case was unsanctioned - no register instance declares a one-constructor action enum (review census: sole occurrence across all 154 corpus .pascard artifacts), and the surface rejects it by design (PASC-P5-E016 "case action type must declare at least two constructors", negative-tested in the route's own test authority). Removed per the review's primary correction - the CU-124 accepted-precedent route (no dispatch formable without fabricating constructors; bare accept), not re-spelled; the alternative padding-enum route was not taken (its vehicle CU-114 is itself W7-pending, not precedent).
 - Index-addressed request-input scan (list.map/list.at, pool.ak:62-69) untranslated - PAS-15(6)/(8).
 - tail_list output pairing and fail-on-short zip (pool.ak:70-71, utils.ak:80-91) untranslated - PAS-15(6)/(8).
@@ -63,7 +66,7 @@ Lane uncertainties for the reviewer: Parse check NOT run — the work order forb
 - Asset/oil accounting flat_assets_from_value + quantity_of_with_oil_check (utils.ak:15-63) untranslated - PAS-15(11)/(12); no invented value accessors (PAS-11).
 - request_oil_ada/agent_fee_ada 2_000_000 (constants.ak:2,5) recorded in header only, not declared (CU-110 fee_den precedent) - feed only inexpressible legs.
 - Deadline guard tx_validity_end < deadline (pool.ak:169) untranslated - no upper-bound validity endpoint form on surface (PAS-10), < unevidenced (PAS-15(11)).
-- Script-hash legs script_hash_from_address/is_script_address/request_hash/enforced datum hash/treasury holder (pool.ak:137-146,171, utils.ak:65-75) untranslated - no address/credential/hash vocabulary, no equality operator (PAS-15(10)/(11)).
+- Script-hash legs script_hash_from_address/is_script_address/request_hash/enforced datum hash/treasury holder (pool.ak:137-146,171, utils.ak:65-75) untranslated — the '=' comparison form ships (CU-058 precedent) but the address/credential/hash vocabulary to feed it is absent from the surface [CAP:HASH-BLAKE] (PAS-15(10)/(11)).
 - Action gate ExtractTreasury/AddStakingRewards/_->True (pool.ak:148-163) untranslated - RequestAction payload variants (types.ak:57-68) are PAS-15(3), runtime action sits in request output datum, selection is if/else (PAS-15(5)).
 - AddStakingRewards value conditions ada_policy_id == a_policy_id and quantity_of == 1 in request and compensation (pool.ak:201-220) untranslated - PAS-15(11)/(12).
 - Duplicate-index and at-least-one-request guards (pool.ak:60,88-93, utils.ak:119-133) untranslated - PAS-15(6)/(11).

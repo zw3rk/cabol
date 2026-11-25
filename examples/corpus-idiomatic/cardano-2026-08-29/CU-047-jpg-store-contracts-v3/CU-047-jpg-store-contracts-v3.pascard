@@ -46,9 +46,9 @@
    redeemer-offset output-list slicing (find_payout_outputs; collection
    iteration), the per-payout output address/datum/ADA-quantity checks
    and their sum (manual output scans, Value operations, arithmetic),
-   the authorizer-signature discount branch (no if/else, no disjunction;
-   adding a require would change, not translate, the policy), and the
-   fee formula. Buy is recorded fail-open; net acceptance relation
+   the authorizer-signature discount branch (the if-expression and
+   require-or disjunction forms ship; adding a require would change,
+   not translate, the policy), and the fee formula. Buy is recorded fail-open; net acceptance relation
    vs the source: neither weaker nor stronger — Buy accepts anything
    the redeemer names (strictly weaker on Buy), WithdrawOrUpdate
    rejects all source-shaped datums (fail-closed / strictly stronger

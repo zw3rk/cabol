@@ -21,8 +21,8 @@ Lane uncertainties for the reviewer: 1) Nullary WHEN CONSTR n () binds: attested
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. vacuous fail-closed: the corpus form rejects every source-accepted oracle-gated mint and policy-only burn (SignedBy of the 56-zero key in both arms) while the oracle gate, inline-datum and count-derived-name legs are inexpressible; the unit refuses instead of shipping the divergent corpus form.
 - oracle gate expect [auth_input] = inputs_with_policy(inputs, oracle_nft) (:23) inexpressible -- no input-value/policy-scan accessor; no pinned output reference exists to instantiate AuthoritySpent with and none is fabricated.
-- InlineDatum(input_datum) (:24) inexpressible -- no input-datum read; OracleDatum { count } (:25) inexpressible -- no datum decode under minting purpose.
-- asset-name derivation collection_name ++ int bytes (count) (:26-30) inexpressible -- no byte concatenation or int-to-bytes form (PAS-15(11)/(12)); minted name identity unconstrained.
+- InlineDatum(input_datum) (:24) stays unmapped — the spent input's inline datum lies outside the read surface; OracleDatum { count } (:25) stays unmapped — the minting-purpose program decodes no datum record.
+- asset-name derivation collection_name ++ int bytes (count) (:26-30) inexpressible -- no byte concatenation or int-to-bytes form [CAP:CONCAT] (PAS-15(11)/(12)); minted name identity unconstrained.
 - check_policy_only_burn (:34) inexpressible -- no negative-quantity or Value-comparison form; MintsExactlyOne would twist the RBurn branch (CU-092 wording).
 - validator parameters collection_name / oracle_nft dropped with no placeholder -- neither feeds an expressible guard (unlike CU-092 utxo_ref).
 - seven mocktail test blocks (:43-160) off-chain scaffolding, not translated.
@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: 1) Nullary WHEN CONSTR n () binds: attested
 - parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
-- Validator parameters collection_name: ByteArray and oracle_nft: PolicyId (plutus_nft.ak:18) have no script-parameter form, no ByteArray/PolicyId types, and no datum channel under minting purpose (PAS-21(3)) - both dropped, no placeholder instantiated since neither feeds an expressible guard (unlike CU-092's utxo_ref).
+- Validator parameters collection_name: ByteArray and oracle_nft: PolicyId (plutus_nft.ak:18) take the CU-148 treatment — the parameter form ships (declaration plus datum relocation carry parameters); the surface declares no ByteArray/PolicyId field types and the minting-purpose program reads no datum channel (PAS-21(3)) - both dropped, no placeholder instantiated since neither feeds an expressible guard (unlike CU-092's utxo_ref).
 - RMint oracle gate inputs_with_policy(inputs, oracle_nft) + expect [auth_input] (plutus_nft.ak:23) - exactly-one-spent-input-carrying-the-oracle-policy is inexpressible (no input-value/policy-scan accessor; AuthoritySpent needs a pinned tx id the source lacks and a fabricated literal is forbidden) - gap; the arm carrying it fails closed via the unsatisfiable nobody signature (PAS-19(b)).
 - RMint inline-datum leg InlineDatum(input_datum) (plutus_nft.ak:24) - no input-datum read accessor on this surface - gap; covered by the same fail-closed arm.
 - RMint oracle-datum leg OracleDatum { count } (plutus_nft.ak:25) - no datum decode exists for a minting-purpose program - gap; covered by the same fail-closed arm.

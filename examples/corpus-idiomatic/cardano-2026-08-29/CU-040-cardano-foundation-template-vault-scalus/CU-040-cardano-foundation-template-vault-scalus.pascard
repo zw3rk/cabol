@@ -7,7 +7,8 @@
     recoveryKey are the source verification-key ByteStrings (each used as
     v1.PubKeyHash) typed PaymentKeyHash; amount is BigInt as Integer;
     waitTime and finalizationDeadline keep the source POSIX-time
-    convention in Integer fields (no PosixTime type on this surface).
+    convention in Integer fields (PosixTime ships; this artifact follows
+    the CU-022/CU-041 Integer-field convention with no unit conversion).
     status is the source Status enum (Idle = Constr 0, Pending = Constr
     1): no enum-typed datum field exists on this surface, so it is
     declared Integer under that constructor-index convention to preserve

@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: Subject selection: the row pins one file co
 
 - Row subject: only options_script (spending) rendered; active_beacon_script (minting), proposal_beacon_script (minting/staking), address_observer_script (staking/Publish) are disclosed dropped subjects (I-6 one-artifact law; PAS-01; PAS-15(13)).
 - All five redeemer branches are recorded fail-open accepts; net acceptance relation vs source options_script: strictly weaker on every path (stated in header, PAS-19).
-- Writer-approval leg (spent input's staking credential must approve; utils.ak:60-77) inexpressible: no input scan/lookup, no Address/StakeCredential form, no withdrawals vocabulary, SignedBy binds datum/const only (PAS-15(6)/(8)/(10), PAS-08).
+- Writer-approval leg (spent input's staking credential must approve; utils.ak:60-77) inexpressible: no input scan/lookup, no Address/StakeCredential form, no withdrawals vocabulary, SignedBy binds datum/const only [CAP:INPUT-ENUM] (PAS-15(6)/(8)/(10), PAS-08).
 - Beacon cross-check legs (redeemer-map dict.get by other scripts' Mint purposes :107/:142; script_executed_with_redeemer/observer_script_executed) inexpressible: PAS-11 forbids invented accessors, PAS-13 bounds redeemer predicates to own redeemer.
 - Tokens-present conditional guards (:69-79, :177-184) inexpressible: value-membership scans (PAS-15(12), PAS-11).
 - Datum-variant re-derivation (ProposalDatum vs ActiveDatum, :56-59 etc.) inexpressible: data variants with payloads are PAS-15(3).

@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: Provenance: shasum -a 256 on the pinned Plu
 - Whole-body single guard; the file carries no datum (source spending entries take no datum).
 - Battery refs: CU-159.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-159.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- fsV's burn check (pmustBurnOwnSingletonValue, Aux.hs:419-457) unrenderable: no Value/mint access (PAS-15(12), PAS-11) - bare accept, PAS-19(c); posture for whole-policy-inexpressible entries is review-set per PAS-19
+- fsV's burn check (pmustBurnOwnSingletonValue, Aux.hs:419-457) unrenderable: no Value/mint access [CAP:VALUE-SUM] [CAP:MINT] (PAS-15(12), PAS-11) - bare accept, PAS-19(c); posture for whole-policy-inexpressible entries is review-set per PAS-19
 - No input iteration (PAS-15(6)), input-datum or reference-input access, output scans (PAS-12), blake2b hashing (PAS-13), map lookups (PAS-15(8)), list/constr introspection, or interval containment - every entry of the source rests on these
 - Minting purposes of mkFsMp/mkCertMp/mkAuthMp unmapped: one purpose clause per program (PAS-17), one program per file (PAS-01); their Burn=0/Mint=1 redeemer ABIs recorded in prose only
 - FsDatum fd'fs/fsId fields dropped (no Data/ByteString field type, PAS-15(10)); kept fields bind at positions 0/1 vs source wire 2/3 - record is unread so no runtime misread, shift disclosed

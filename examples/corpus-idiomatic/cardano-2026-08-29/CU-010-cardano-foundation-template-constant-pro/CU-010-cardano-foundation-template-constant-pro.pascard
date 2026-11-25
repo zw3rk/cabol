@@ -21,14 +21,16 @@
 
     The redeemer ABI is kept in source constructor order Deposit/Redeem/Swap
     (Constr 0/1/2, :36-39); the payloads x0/x1, lp, and
-    (t0In, amountIn, minAmountOut) have no constructor-payload binding form
-    (PAS-13, PAS-15(3)) and are dropped. AmmDatum is declared with its
+    (t0In, amountIn, minAmountOut) bind through the constructor-payload
+    form, which ships (CU-022 precedent), but are dropped: every leg over
+    them is arithmetic below the expressive subset (PAS-13, PAS-15(3),
+    PAS-15(11)). AmmDatum is declared with its
     three expressible Integer fields (:22-27) - the shape needs no type gap
     - but no branch can read it: every source policy leg is arithmetic over
     those payloads and datums (deposit LP mint via sqrt, min, and the
     ratio x0*r1 == x1*r0 :133-144; redeem pro-rata division :164-175; swap
     fee curve and k-invariant :191-207 - PAS-15(11): no + - * div on this
-    surface, only >= is evidenced, and no sqrt/min), a unique
+    surface, only >= evidenced, and no sqrt/min), a unique
     continuing-output lookup (findPoolOutput :57-63 - PAS-15(6), PAS-15(8)),
     the datum-transition equality checks (:151, :175, :207), and the
     reserve binding quantityOf(t0) == r0 / quantityOf(t1) == r1 (:116-123 -

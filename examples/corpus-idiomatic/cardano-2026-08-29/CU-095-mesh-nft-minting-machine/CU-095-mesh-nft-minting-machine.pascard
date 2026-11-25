@@ -43,10 +43,12 @@
    (plutus_nft.ak:26-30) has no byte concatenation or int-to-bytes form
    (PAS-15(11)/(12) family), so the minted token's name identity is
    unconstrained. Validator parameters collection_name: ByteArray and
-   oracle_nft: PolicyId have no script-parameter form on this surface
-   (PAS-21(3)) - no ByteArray/PolicyId types, no datum channel under
-   minting purpose - so both are dropped with no placeholder: unlike
-   CU-092's utxo_ref, neither parameter feeds an expressible guard here.
+   oracle_nft: PolicyId take the CU-148 treatment - the parameter form
+   ships (declaration plus datum relocation carry parameters); the surface
+   declares no ByteArray/PolicyId field types and the minting-purpose
+   program reads no datum channel (PAS-21(3)) - so both are dropped with
+   no placeholder: unlike CU-092's utxo_ref, neither parameter feeds an
+   expressible guard here.
 
    Both branches carry an unsatisfiable SignedBy(nobody) require and fail
    closed (PAS-19(b); the CU-063 precedent). On RMint the expressed

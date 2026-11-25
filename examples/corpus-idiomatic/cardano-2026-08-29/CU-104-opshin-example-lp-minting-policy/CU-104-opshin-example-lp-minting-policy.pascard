@@ -18,7 +18,9 @@
     forbids invented mint accessors and OwnPolicyId), the per-input
     value-membership scan with early return (PAS-15(7) functions and
     return, (8) partial lookups, (6) loops), and the quantity == 1
-    comparison (PAS-15(11): only >= is evidenced). The evidenced mint
+    comparison (PAS-15(11): the '=' comparison form ships, CU-058
+    precedent, but the minted-quantity operand stays out of reach,
+    PAS-15(12)). The evidenced mint
     guards are not reused: MintsExactlyOne() would fabricate a one-shot
     quantity condition the source does not state - it would reject
     source-valid multi-name LP mints and accept unbacked single-name

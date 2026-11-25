@@ -24,7 +24,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run (L-4 forbids; controller
 - Unlist arm (constr 1) honest guard UnlistSpendsExactlyOneOwnInput: the same count == 1 guard on the Unlist path (:61).
 - Battery refs: CU-234.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-234.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- check_single_utxo_spent (marketplace.py:39-48, applied to both branches at :61) inexpressible: input enumeration/counting and own-input resolution (resolve_spent_utxo :59; hebi/prelude.py:60-62) have no form on this surface (PAS-15(6)) — dropped, identical recorded gap in CU-105 and CU-094.
+- check_single_utxo_spent (marketplace.py:39-48, applied to both branches at :61) inexpressible: input enumeration/counting and own-input resolution (resolve_spent_utxo :59; hebi/prelude.py:60-62) have no form on this surface [CAP:INPUT-ENUM] (PAS-15(6)) — dropped, identical recorded gap in CU-105 and CU-094.
 - Net acceptance relation vs source: strictly weaker — the shared single-contract-UTxO guard is fail-open on both branches; each kept require is a conjunct of the source's own branch condition (PAS-19 wording in header).
 - vendor: source Address narrowed to PaymentKeyHash (no Address field type, PAS-15(10)); full-address equality becomes payment-credential matching via ValuePaidToAtLeast (CU-105/CU-094 precedent).
 - Assert message strings dropped — no reject channel (PAS-15(4)/PAS-07); a failed require aborts silently.

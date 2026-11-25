@@ -71,7 +71,7 @@ Lane uncertainties for the reviewer: Ledger.Interval after/before definitions li
 - Redeem deadline guard (escrowDeadline after validityRange, Escrow.hs:211; whole validity range strictly before deadline, Interval.hs:430-431) dropped: no upper-bound Validity predicate evidenced (only StartsAfter/StartsAtOrAfter) — Redeem residual is fail-open in time (late redeems accepted).
 - Validator parameters (deadline, target list) relocated to the datum per PAS-21(3): trust-model change from per-instance compiled parameters to per-output datum configuration, disclosed in the header.
 - Datum ABI is this surface's record encoding [Constr 0 [contributor, deadline, recipient, amount]], not the source's datum=PaymentPubKeyHash with lifted EscrowParams script parameters — instance ABI change.
-- POSIXTime rendered as Integer and the source's `deadline - 1` interval arithmetic folded into the StartsAtOrAfter reading (no arithmetic operators evidenced, PAS-15(11); no PosixTime type, PAS-15(10)).
+- POSIXTime rendered as Integer by the CU-022/CU-041 Integer-field convention (PosixTime ships) and the source's `deadline - 1` interval arithmetic folded into the StartsAtOrAfter reading [CAP:ARITH] (PAS-15(11); PosixTime -> Integer, PAS-15(10)).
 - Off-chain contract untranslated: pay/redeem/refund endpoints, escrowContract orchestration, payRedeemRefund polling, datum-hash UTxO filtering, and the DeadlinePassed/NotEnoughFundsAtAddress client checks have no form on this surface (no procedures-as-effects, PAS-15(14)).
 - Net acceptance relation: the artifact is strictly weaker than the source — Redeem loses the time bound and all but one target; Refund is neither weaker nor stronger.
 

@@ -37,7 +37,7 @@ Lane uncertainties for the reviewer: 1) WS-HEAD-MULTISIG-SCRIPT pins the regime 
 - Abstain residual fail-open: AwaitingVote discrimination, single-box bound (:591-601), and output value/address/ref-script/datum checks (:614-631) dropped - weaker than source within peer-signed abstentions
 - No reference-input accessor: treasury beacon identity, take(4) == hex"01349900" CIP-67 test, Unresolved treasury datum headMp match, and regime disputeId match all unrenderable (PAS-15(6)/(12))
 - verifyEd25519Signature + serialiseData head/coil multisig walkers (:270-333) unrenderable - no signature builtin, list type, loop, or function form (PAS-15(6)/(7))
-- Vote validity upper bound <= deadlineVoting (:261-265) unrenderable - no upper-bound endpoint method on this surface (CU-007 recorded gap)
+- Vote validity upper bound <= deadlineVoting (:261-265) unrenderable — the upper-bound view ships as EndsBefore over per-instance literals (CU-136 precedent); the bound lives in the unreachable treasury reference datum, so no literal is available to fence with (CU-007 recorded gap) [CAP:REF-INPUT]
 - Tally validity start >= deadlineVoting (:498-505) dropped though in the StartsAtOrAfter family - deadline lives in the treasury reference datum; cross-UTxO state, not relocated (not a PAS-21(3) parameter)
 - Input scans unrenderable: single-box token bound (:178-186, :448-456, :591-601) and exactly-two-inputs tally scan (:405-428) - no transaction-input accessor
 - Continuing-output bundles unrenderable: residual-ADA arithmetic max(0, removed-fee) (:512-515), value/address equality, reference-script absence, output-datum content and maxVote precedence (:343-376, :517-532, :535-548, :633-650) - no output scan, Value ops, or output-datum read (PAS-12, PAS-15(11)/(12))

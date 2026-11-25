@@ -60,8 +60,9 @@
     (:1197) need Value operations (PAS-15(12)) and invented mint accessors
     are barred (PAS-11); asset-name/address/key equality, byte-array
     ordering in key_fits_between, bytearray.take/drop/length/concat, and
-    negation sit outside the operator surface (only >= is evidenced,
-    PAS-15(11)); Address{payment_credential} destructuring and
+    negation sit outside the operator surface (the '=' comparison form
+    ships, CU-058 precedent, but the credential/hash vocabulary and
+    byte-string operators feeding it are absent here); Address{payment_credential} destructuring and
     credential/Script-hash equality read address internals no evidenced
     form reaches. The builtin.un_map_data/un_b_data/i_data/head_list/
     tail_list decoders (:1498-1512) have no byte-level surface. No datum

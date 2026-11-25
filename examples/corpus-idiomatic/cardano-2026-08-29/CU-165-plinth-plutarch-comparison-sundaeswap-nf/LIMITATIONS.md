@@ -26,12 +26,12 @@ Lane uncertainties for the reviewer: License: BSD-3-Clause is recorded verbatim 
 - Battery refs: r27 battery CU-165.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: wrong-token-name and no-settings-output mints) and CU-165.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Spending entry psettingsValidator (:294-323) not rendered — one program per file (PAS-01) plus the row subject pin the minting entry; whole-validator scope disclosure, not a leg-level silence.
-- Continuing-output-at-own-address guard (:299-313) inexpressible — no own-address/first-output accessor (gaps 6/8).
+- Continuing-output-at-own-address guard (:299-313) inexpressible — no own-address/first-output accessor [CAP:OUTPUT-SCAN] (gaps 6/8).
 - Value-unchanged-except-lovelace guard (:308 via pvalueWithoutLovelace :160-171) inexpressible — Value comparison is gap 12.
-- noMint guard (:309-310) inexpressible — no mint accessor in a spending validator on this surface.
+- noMint guard (:309-310) inexpressible — no mint accessor in a spending validator on this surface [CAP:MINT].
 - Datum-held recursive MultisigScript interpreter (Signature/AllOf/AnyOf/AtLeast, SettingsState.hs:27-46) inexpressible — recursive data, list walks, functions are gaps 3/6/7/9; CU-144 analysis bars a datum-held signer set; no key hash fabricated (A7/PAS-21(3)).
 - Multisig Before/After arms (Settings.hs:107-126, validity comparisons against tree-held times) and ScriptWit withdrawal arm (:127-129) inexpressible — gaps 10/11 and 6.
-- Datum-freeze conjuncts (:218-221, :269-278) inexpressible — no output-datum read (gap 8).
+- Datum-freeze conjuncts (:218-221, :269-278) inexpressible — no output-datum read [CAP:OUTPUT-SCAN] (gap 8).
 - Spending redeemer ABI (SettingsAdminUpdate=Constr 0 / TreasuryAdminUpdate=Constr 1, SettingsState.hs:75-84) undeclared — nothing renders it, so no wire-position shift exists; disclosed in header.
 - Token name "settings" (:387) not pinnable — no TokenName vocabulary; MintsExactlyOne() is weaker than pmintsExactlyOneToken only in the token-name pin and whole-mint exclusivity — the form pins the own policy (projected from ScriptInfo, src/backend/residual_sc_fragment.ml:1680-1688 at the base pin; CU-201 LIMITATIONS.md:58) and quantity 1; an asset minted under another policy passes the artifact and fails the source (Settings.hs:333-337), and any single token name other than 'settings' at quantity 1 passes the artifact and fails the source (:387).
 - paysToSettingsScript conjunct (:397-398, pfindSettingsOutput :360-380) unrenderable — no output-scan/script-credential forms (gaps 6/8); dropped fail-open on that class.
