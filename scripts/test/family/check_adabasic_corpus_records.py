@@ -563,6 +563,22 @@ def check_dual_verdict_rows(u, cls, txt, row):
     if row.get("rows_tested") != b + d + disclosed:
         fail(u, "dual-tally", "rows_tested %r != %d+%d+%d"
              % (row.get("rows_tested"), b, d, disclosed))
+    # r31 B6: the battery docstring states the same denominators a
+    # second time in prose ("denominators count honored rows only:
+    # acc=A/B rej=C/D disclosed=E rows=N."). A liar that flips row
+    # labels but leaves the prose (or vice versa) disagrees with
+    # itself here; the prose is the human-review surface.
+    m = re.search(r"denominators count honored rows only:\s*"
+                  r"acc=(\d+)/\d+\s*rej=(\d+)/\d+\s*disclosed=(\d+)\s*"
+                  r"rows=(\d+)", txt)
+    if m and (b, d, disclosed, b + d + disclosed) != (
+            int(m.group(1)), int(m.group(2)),
+            int(m.group(3)), int(m.group(4))):
+        fail(u, "dual-docstring",
+             "docstring denominators acc=%s rej=%s disclosed=%s rows=%s "
+             "!= live rows b=%d d=%d D=%d rows=%d"
+             % (m.group(1), m.group(2), m.group(3), m.group(4),
+                b, d, disclosed, b + d + disclosed))
     if cls == "FAITHFUL" and disclosed:
         fail(u, "dual-faithful", "FAITHFUL with %d disclosed diff rows" % disclosed)
     if not any(o == "accept" and a == "accept" for o, a in pairs):
@@ -645,21 +661,37 @@ def check_battery_encoder(u, txt, orig):
     # pins the same site's allowed shapes: same file (enforced above)
     # and overlapping ranges, or one of the two cites is stale.
     wire_cites = {}
+    wire_shapes = {}
     for m in re.finditer(
-            r"^#\s+WIRE-(DATUM|REDEEMER):\s+.+?\s+@\s*(\S+?):(\d+)(?:-(\d+))?\s*$",
+            r"^#\s+WIRE-(DATUM|REDEEMER):\s+(.+?)\s+@\s*(\S+?):(\d+)(?:-(\d+))?\s*$",
             txt, re.M):
-        wire_cites[m.group(1).lower()] = (m.group(2), int(m.group(3)),
-                                          int(m.group(4) or m.group(3)))
+        wire_cites[m.group(1).lower()] = (m.group(3), int(m.group(4)),
+                                          int(m.group(5) or m.group(4)))
+        wire_shapes[m.group(1).lower()] = m.group(2)
     for which in ("datum", "redeemer"):
         rng = enc.get(which)
         if rng is None or which not in wire_cites:
             continue
-        efile, start, end, _kind = rng
+        efile, start, end, kind = rng
         wfile, wlo, whi = wire_cites[which]
         if wfile != efile or not (start <= whi and wlo <= end):
             fail(u, "battery-encoder",
                  "ENCODER %s range %s:%d-%d does not overlap WIRE-%s cite %s:%d-%d"
                  % (which, efile, start, end, which.upper(), wfile, wlo, whi))
+        # r31 B6: every Constr tag the KIND line names as the
+        # original's encoding must be a legal WIRE tag. Naming a
+        # WIRE-foreign tag (or none the rows feed, caught live by
+        # ENCODER-unfed) means the KIND pin is false.
+        kind_tags = set(re.findall(r"Constr\s+(\d+)", kind))
+        allowed = set()
+        for tm in re.finditer(r"tags=([^;\)\s]+)",
+                              wire_shapes.get(which, "")):
+            allowed.update(tm.group(1).split("|"))
+        if kind_tags - allowed:
+            fail(u, "battery-encoder",
+                 "ENCODER %s KIND tag(s) %s not in WIRE-%s tags %s"
+                 % (which, sorted(kind_tags - allowed),
+                    which.upper(), sorted(allowed)))
     # row cites: `# row N: <file>:<line>[-<line>]`
     cites = []
     for m in re.finditer(r"^#\s+row\s+\d+:\s+(\S+?):(\d+)(?:-(\d+))?\s*$",

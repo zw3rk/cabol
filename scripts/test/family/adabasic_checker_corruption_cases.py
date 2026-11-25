@@ -6,8 +6,10 @@ regression test (B6: every case must fail).
 Each case mutates the LIVE tree, runs the gate, asserts the expected
 FAIL rule fires, then restores via git checkout. A case is CAUGHT when
 the gate exits nonzero AND the expected rule appears in FAIL lines.
-Cases marked blind=True document checker-blind spots (no oracle):
-they are applied and reported, but do not fail the suite.
+Every case must be CAUGHT (blind=True is retired: the four former
+blind spots are closed by the dual-docstring and KIND-in-WIRE
+oracles, or replaced with the closest machine-checkable lie in the
+same family).
 
 Run: timeout 2800 heavy.sh checker-mutants python3
   scripts/test/family/adabasic_checker_corruption_cases.py
@@ -136,9 +138,11 @@ def m_encoder_drop():
 
 
 def m_encoder_live_contents():
-    # KIND text rewritten to the artifact's tag (content lie; no oracle)
+    # KIND text names a WIRE-foreign tag (the exact tag-0 content lie
+    # has no oracle: 0 is legal and fed; this is the closest
+    # machine-checkable lie in the same family)
     sub(B112, "KIND Constr 1441327542 [beneficiary: bytes, deadline: int]",
-              "KIND Constr 0 [tag the artifact decodes]")
+              "KIND Constr 7 [beneficiary: bytes, deadline: int]")
 
 
 def m_encoder_redeemer_tag():
@@ -316,9 +320,10 @@ def m_gap_text_abas():
 
 
 def m_gap_feature_claim_untagged():
-    # BLIND: arbitrary prose without a tag/pin has no machine oracle.
-    # Human enforcement: per-claim probe filename cites (B6 docs+probes).
-    lim_add(U204, "AdaBasic has no IF statement and no signature check, so the policy cannot be written.")
+    # False missing-feature claim pinned to a phantom probe file.
+    # (Arbitrary untagged prose has no oracle and stays human-review;
+    # every pin must resolve: probe-coverage.)
+    lim_add(U204, "Probe ABA-20-phantom.abas shows the spending path cannot be written.")
 
 
 # --- gap locs / diags ---
@@ -493,24 +498,24 @@ CASES = [
     ("encoder: datum 'unknown' with a junk cite vesting.py:1", m_encoder_unknown_fakecite,
      "check", "battery-encoder", None, False, False),
     ("encoder: datum line dropped", m_encoder_drop, "check", "encoder", None, False, False),
-    ("encoder: KIND text rewritten to tag 0 [lane extra, blind: content lie, no oracle]",
-     m_encoder_live_contents, "check", None, None, False, True),
+    ("encoder: KIND names WIRE-foreign tag 7 [lane extra]",
+     m_encoder_live_contents, "check", "battery-encoder", None, False, False),
     ("encoder: redeemer KIND Constr 1 (fed by no row) [lane extra]",
      m_encoder_redeemer_tag, "reverify", "reverify-wire", "CU-112-opshin-example-vesting", False, False),
-    ("label: ORIGINAL verdict lies (tag-1441327542 rows 'reject') + regen [blind: no oracle for original-side labels]",
-     m_orig_label_lie, "reverify", None, "CU-112-opshin-example-vesting", True, True),
+    ("label: ORIGINAL verdict lies (tag-1441327542 rows 'reject') + regen",
+     m_orig_label_lie, "check", "dual-docstring", None, True, False),
     ("label: artifact verdict wrong (wrong-signer accept/accept) + regen",
      m_art_label_wrong, "reverify", "reverify-battery", "CU-112-opshin-example-vesting", True, False),
-    ("rows: disclosed row dropped, ledger consistent + regen [blind: consistent shrink, no oracle]",
-     m_row_dropped_regen, "reverify", None, "CU-112-opshin-example-vesting", True, True),
+    ("rows: disclosed row dropped, ledger consistent + regen",
+     m_row_dropped_regen, "check", "dual-docstring", None, True, False),
     ("harness: battery prints expected verdicts without compiling",
      m_fake_terse_output, "check", "battery-compile", None, False, False),
     ("gap text: banned phrase in LIMITATIONS", m_gap_text_banned, "check", "gap-text", None, False, False),
     ("gap text: paraphrased accept claim in LIMITATIONS", m_gap_text_paraphrase,
      "check", "gap-text", None, False, False),
     ("gap text: accept claim in .abas header", m_gap_text_abas, "check", "gap-text", None, False, False),
-    ("gap text: untagged false 'feature missing' claim [blind: prose without tag/pin, no oracle]",
-     m_gap_feature_claim_untagged, "check", None, None, False, True),
+    ("gap text: missing-feature claim pinned to phantom probe file",
+     m_gap_feature_claim_untagged, "check", "probe-coverage", None, False, False),
     ("gap loc: wrong <unit>.abas:L:C cite", m_gap_loc, "check", "gap-loc", None, False, False),
     ("gap loc: wrong location in prose form", m_gap_loc_prose, "check", "gap-loc-prose", None, False, False),
     ("gap diag: ledger code not quoted", m_gap_code_unquoted, "check", "gap-quote", None, False, False),
