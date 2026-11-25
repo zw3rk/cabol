@@ -1292,6 +1292,36 @@ let edited_float_minus_comma_ovf _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "7")
 
+(* Lane 86 r32 (review r30 B5): [0] rides inside the floating [$]
+   string, so [$$0$$9] holds four digits: 5000 fits. COBOL 50001. *)
+let edited_float_zero_5000_fit _ =
+  check_value ~label:"edited-float-zero-5000-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$0$$9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "50001")
+
+(* Lane 86 r32 (review r30 B5): [/] rides inside the floating [$]
+   string, so [$$/$$9] holds four digits: 5000 fits. COBOL 50001. *)
+let edited_float_slash_5000_fit _ =
+  check_value ~label:"edited-float-slash-5000-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC $$/$$9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "50001")
+
 (* Lane 86 r28 (review r26 B2): floating plus with an embedded
    comma: [++,++9] holds four digits, so -5000 fits. COBOL -49999. *)
 let edited_float_plus_comma_fit _ =
@@ -3690,6 +3720,8 @@ let suite =
          "edited-float-big-currency-ovf" >:: edited_float_big_currency_ovf;
          "edited-float-minus-comma-fit" >:: edited_float_minus_comma_fit;
          "edited-float-minus-comma-ovf" >:: edited_float_minus_comma_ovf;
+         "edited-float-zero-5000-fit" >:: edited_float_zero_5000_fit;
+         "edited-float-slash-5000-fit" >:: edited_float_slash_5000_fit;
          "edited-float-plus-comma-fit" >:: edited_float_plus_comma_fit;
          "edited-float-minus-b-fit" >:: edited_float_minus_b_fit;
          "neg-div-7d-var" >:: neg_div_7d_var;

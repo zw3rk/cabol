@@ -107,11 +107,16 @@ let pic_expand_repeats s =
     Lane 86 r28 (review r26 B2): insertion characters ([,] and [B])
     inside a floating string do not end it ([$$,$$9] is one run of
     four [$]): the run extends through them, but only the float
-    characters count toward [F]. *)
+    characters count toward [F].
+    Lane 86 r32 (review r30 B5): the remaining simple insertion
+    characters ([0] and [/]) ride the same way ([$$0$$9] and [$$/$$9]
+    are one run of four [$] each): COBOL counts every simple
+    insertion character inside a floating string as part of it.
+    Outside a float run [0] and [/] stay plain insertion characters. *)
 let pic_float_digits intpart =
   let n = String.length intpart in
   let is_float = function '$' | '-' | '+' -> true | _ -> false in
-  let is_float_insertion = function ',' | 'B' -> true | _ -> false in
+  let is_float_insertion = function ',' | 'B' | '0' | '/' -> true | _ -> false in
   let rec go i acc =
     if i >= n then acc
     else if not (is_float intpart.[i]) then go (i + 1) acc

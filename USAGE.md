@@ -1748,8 +1748,9 @@ the aligned value:
   COBOL picture-editing rules: `9`, `Z` and `*` are digit positions;
   a floating insertion string (`$$$`, `---`, `+++`) counts its float
   characters minus one as digit positions (`$$$9` holds three digits);
-  `,` and `B` inside a floating string ride inside it — only the float
-  characters count (`$$,$$9` holds four digits); elsewhere `B`, `0`,
+  every simple insertion character (`,`, `B`, `0`, `/`) inside a
+  floating string rides inside it — only the float characters count
+  (`$$,$$9` and `$$0$$9` each hold four digits); elsewhere `B`, `0`,
   `/` and `,` are insertion characters, not digits; and the
   `.` editing character (or `V`) is the decimal point, so `ZZ9.99`
   has three integer digits. A picture is signed when it carries `S`,
