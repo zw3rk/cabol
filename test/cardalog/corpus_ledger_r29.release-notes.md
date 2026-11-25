@@ -169,6 +169,6 @@
 | CU-233-julc-java-examples | FAITHFUL | 6 | 2/2 | 4/4 |  |
 | CU-234-hebi-example-contracts | PARTIAL | 15 | 4/4 | 10/11 |  |
 | CU-235-imperator-proof-of-concept-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE,CAP-SIGNER-TYPED-DATUM-FIELD |
-| CU-236-pyscc-prototype-example | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PKH-BIND |
+| CU-236-pyscc-prototype-example | PARTIAL | 6 | 2/3 | 3/3 |  |
 
 Measure: approved pluc /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc default and -O1; every row dflt/-O1 agree.
