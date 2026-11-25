@@ -23,7 +23,7 @@
 | CU-010-cardano-foundation-template-constant-pro | RECORDED-GAP | 5 | 0/3 | 2/2 | CAP-INT-SQRT |
 | CU-011-cardano-foundation-template-crowdfund-ai | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
 | CU-012-cardano-foundation-template-crowdfund-sc | PARTIAL | 8 | 0/0 | 7/8 | CAP-INPUT-INDEX,CAP-OUTPUT-INDEX |
-| CU-013-cardano-foundation-template-decentralize | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-LOCAL-DATUM-SCHEMA |
+| CU-013-cardano-foundation-template-decentralize | RECORDED-GAP | 8 | 1/1 | 3/7 |  |
 | CU-014-cardano-foundation-template-decentralize | PARTIAL | 10 | 1/1 | 5/9 |  |
 | CU-016-cardano-foundation-template-editable-nft | RECORDED-GAP | 5 | 0/2 | 3/3 | CAP-BYTE-CONCAT |
 | CU-017-cardano-foundation-template-escrow-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
