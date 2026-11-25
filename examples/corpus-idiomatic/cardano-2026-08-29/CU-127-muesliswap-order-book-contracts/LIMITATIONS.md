@@ -36,17 +36,10 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` as the a
 
 ## adabasic
 
-- FullMatch arm fails closed: correctFull's creator-payout leg (getsValue output sum, :113-118, :138-139) and own-input-value leg (:124-136, :141-146) plus twoParties (:151-156) need output iteration, address projection, input scanning, value algebra and counting -- none sanctioned (ABA-08/13/20); net relation: strictly stronger than source, every source-acceptable FullMatch rejected
-- The 1500000-lovelace value floors (:141-146) need a value literal; no constant-literal spelling exists (ABA-16/FAM-2), so they are unparsable policy data recorded in the header only
-- Source nests Order inside OrderDatum (:72-74); no nested-record spelling on this surface, so the four Order fields are flattened into the DIM record with PascalCase renames -- datum-shape deviation, disclosed in the header schema note; shape-only since FullMatch fails closed and CancelOrder reads Creator alone
-- USES OrderDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700d) following the fixture/CU-128 pattern
-- CASE ELSE 'unsupported redeemer' arm is unreachable in the source's total two-variant match; kept for explicit totality per ABA-12/CU-097 precedent
-- REJECT message 'full match cannot be verified' is a posture message; the source's own trace strings are preserved verbatim in the header comments (:88-91)
-- Parse route not run -- prohibited by this ask; route verification and the A5/A6 accepted-pending-route record are controller-owned
-- No semantic-equivalence claim is made; the header states the net acceptance relation (strictly stronger) instead
-
-Lane uncertainties for the reviewer: License recorded exactly as given: 'unknown' -- the corpus license record is empty for this W7 user-ruling promotion row; disclosed per the ask, never invented or upgraded. No parser/route was run (the ask prohibits builds/parsers; the controller verifies): the artifact uses only fixture/authority-sanctioned forms (locked fixture, ABA-01..24, v1.1) and stands accepted-pending-route pending the queued senior review. Datum flattening (Order nested inside OrderDatum) is the one shape deviation; it is shape-only because no flattened field beyond Creator is consumed. Reviewer left 'queued'; never self-accepted. SHA256 of the source was verified this session and matched the controller's pre-verified value exactly.
-
+- RECORDED GAP (lane 99 r30 B3): the source nests the order inside the datum (odOrder :: Order, OrderValidator.hs:72-74; OrderValidator.hs:48-53). The locked DIM decodes only tag-0 Constr records through USES modules; the source-declared nested declaration plus DIM are refused with [ABAS-E2279] at the DIM line (recorded in the ledger diagnostic with the live file:line:col). The r29 flattened relocation is withdrawn: it decoded flat datums the source rejects and rejected every nested datum the source accepts.
+- CancelOrder owes the datum creator signature (checkSig, :148-149), FullMatch owes the correctFull/twoParties output/value/counting legs (none sanctioned, ABA-08/13/20) — all unreached.
+- The 1500000-lovelace value floors (:141-146) need a value literal; no constant-literal spelling exists (ABA-16/FAM-2).
+- License recorded exactly as given: unknown (corpus license record empty for this W7 promotion row).
 ## karda
 
 - Redeemer OrderAction (CancelOrder/FullMatch) has no policy carrier — no redeemer reaches the locked policy (KRD-15(4),(6)); the stated guard is sound because it is exactly the CancelOrder arm (CU-212/CU-138 rule)

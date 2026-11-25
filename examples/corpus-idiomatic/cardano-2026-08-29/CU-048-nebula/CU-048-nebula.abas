@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is a two-variant union with Address and Option fields.
 ' unit-id: CU-048-nebula
 ' corpus-row: CC-0048
 ' source-repo: spacebudz/nebula
@@ -58,12 +59,13 @@
 ' requested_option) are unrepresented and their consuming arms fail
 ' closed.
 '
-' Net acceptance relation vs the source: on Cancel, identical for
-' payment-key owners and strictly stronger for script-credential owners
-' (the source accepts via a script input, this artifact rejects); on
-' Sell and Buy, strictly stronger (this artifact rejects all, the
-' source accepts correctly-constructed trades). The CASE ELSE arm is
-' unreachable in the source, whose three-variant match is total.
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 single-record relocation
+' is withdrawn: it decoded a flat record the source rejects and
+' rejected every union-shaped datum the source accepts. The Sell/Buy
+' arms stay fail-closed (unreached); what the Cancel arm owes (the
+' variant owner) is stated in its comments and in the lane
+' limitations.
 
 CONTRACT FamilyNebulaTrade
 TARGET PlutusV3
@@ -71,19 +73,28 @@ USES NebulaTradeDatumV1
 
 ' Redeemer tags mined from the CABOL translation of this CU
 ' (TradeAction = Sell Constr 0 | Buy Constr 1 | Cancel Constr 2).
-' Arm bodies unchanged.
+' Arm bodies kept as the unreached policy attempt: Sell/Buy fail
+' closed (value/royalty/protocol legs inexpressible), Cancel owes
+' the variant-owner signature.
 TYPE Sell AS CONSTR 0 ()
 TYPE Buy AS CONSTR 1 ()
 TYPE Cancel AS CONSTR 2 ()
 
+' The source datum is a two-variant union (nebula.ak:14,22,33):
+' Listing { owner: Address, requested_lovelace: Int, private_listing:
+' Option<Address> } | Bid { owner: Address, requested option }. The
+' surface has no union, Address, Option, or nested spelling; the
+' declaration below is refused with [ABAS-E2201] (unknown type
+' "Address") at the field line. Do not "fix" this by flattening to
+' key hashes: an address is not a key hash, and the flattened decode
+' would reject the union shape (lane 99 r29 B3).
+TYPE ListingDatum AS RECORD
+  owner AS Address
+  requested_lovelace AS Integer
+END TYPE
+
 VALIDATOR Trade
     SPENDING CONTEXT Ctx
-    ' The source reads the trade datum in every arm (the Bid variant for
-    ' Sell, the Listing variant for Buy, the owner of either for
-    ' Cancel); the typed DIM rejects a missing or malformed datum before
-    ' any policy statement runs. The rendered record carries Owner, the
-    ' field common to both source variants (see header).
-    DIM TradeDatum AS NebulaTradeDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE Sell
@@ -100,11 +111,11 @@ VALIDATOR Trade
             ' purchase.
             REJECT "buy cannot be verified"
         CASE Cancel
-            ' Owner reclaims (nebula.ak:48-54): the owner recorded on
-            ' the datum must have signed (source: tx_signed_by_address,
-            ' utils.ak:43-49; the payment-key arm is extra-signatory
-            ' membership, spelled here as typed membership in the
-            ' signer set; the script-owner arm is inexpressible).
+            ' Owner reclaims (nebula.ak:48-54), unreached (the datum
+            ' declaration above refuses): the variant owner must have
+            ' signed (source: tx_signed_by_address, utils.ak:43-49).
+            ' The payment-key arm owes the signer set; the script-owner
+            ' arm is inexpressible.
             REQUIRE TradeDatum.Owner IN Ctx.Signers
             ACCEPT
         CASE ELSE

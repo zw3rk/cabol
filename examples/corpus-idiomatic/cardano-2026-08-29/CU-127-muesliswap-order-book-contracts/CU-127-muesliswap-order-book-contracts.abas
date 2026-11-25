@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum nests the order record inside the datum record.
 ' unit-id: CU-127-muesliswap-order-book-contracts
 ' corpus-row: CC-0127
 ' source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
@@ -61,24 +62,24 @@
 ' already lives in the datum -- so the ABA-24(3) relocation
 ' default adds nothing here.
 '
-' Net relation: this validator is strictly stronger than the
-' source. CancelOrder accepts exactly the source's creator-signed
-' cancels; every source-acceptable FullMatch execution is
-' rejected here. The CASE ELSE arm is unreachable in the source,
-' whose two-variant match is total; kept for explicit totality
-' (ABA-12).
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 flattened relocation
+' is withdrawn: it decoded flat 4-field datums the source rejects
+' and rejected every nested source-shaped datum. The FullMatch arm
+' below stays fail-closed (unreached); what the CancelOrder arm
+' owes (the datum creator) is stated in its comments and in the
+' lane limitations.
 '
-' Schema note: USES OrderDatumV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products
-' resolve at this base), named for the source record OrderDatum.
+' Schema note: USES OrderDatumV1 is kept for the datum census
+' (named for the source record OrderDatum); no DIM resolves through
+' it since the deficit is the nested datum shape, not the module.
 ' The source nests the order inside the datum (odOrder :: Order,
-' :72-74); this surface's single DIM record has no nested-record
-' spelling, so the four Order fields are flattened into it and
-' renamed PascalCase: Creator, BuyCurrency, BuyToken, BuyAmount
-' (source oCreator, oBuyCurrency, oBuyToken, oBuyAmount,
-' :48-53). Shape-only disclosure: no leg consumes BuyCurrency,
-' BuyToken or BuyAmount here because their only consumer,
-' FullMatch, fails closed; CancelOrder reads Creator only.
+' :72-74). The surface has no nested-record spelling: the source-
+' declared nested declaration plus the DIM below are refused with
+' [ABAS-E2279] at the DIM line (the locked decode lowers only USES-
+' module tag-0 Constr records). Do not "fix" this by re-adding the
+' flattened relocation: that decodes flat datums the source rejects
+' and rejects every nested datum the source accepts (lane 99 r29 B3).
 
 CONTRACT FamilyMuesliSwapOrderBook
 TARGET PlutusV3
@@ -86,25 +87,37 @@ USES OrderDatumV1
 
 ' Redeemer tags mined from the CABOL translation of this CU
 ' (OrderAction = Constr 0 CancelOrder | Constr 1 FullMatch).
-' Arm bodies unchanged.
+' Arm bodies kept as the unreached policy attempt.
 TYPE CancelOrder AS CONSTR 0 ()
 TYPE FullMatch AS CONSTR 1 ()
 
+' The source datum nests the order record (OrderValidator.hs:48-53,
+' :72-74): OrderDatum { odOrder :: Order }, Order { oCreator ::
+' PaymentKeyHash, oBuyCurrency, oBuyToken :: ByteString, oBuyAmount
+' :: Integer }. The declaration below is refused (no nested-record
+' spelling); CancelOrder owes the datum creator, FullMatch owes the
+' output/value/counting legs (all unreached).
+TYPE Order AS RECORD
+  oCreator AS PaymentKeyHash
+  oBuyCurrency AS ByteString
+  oBuyToken AS ByteString
+  oBuyAmount AS Integer
+END TYPE
+TYPE OrderDatum AS RECORD
+  odOrder AS Order
+END TYPE
+
 VALIDATOR Order
     SPENDING CONTEXT Ctx
-    ' The source decodes its typed OrderDatum before dispatching
-    ' on the redeemer (:85-86); the typed DIM here mirrors that
-    ' decode, and a missing or malformed datum rejects before any
-    ' policy statement runs.
-    DIM OrderState AS OrderDatum = Ctx.Datum
+    DIM State AS OrderDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE CancelOrder
             ' CancelOrder (tag 0, :87-88): the transaction must be
-            ' signed by the datum's creator (:148-149). Typed
+            ' signed by the datum's creator (:148-149), unreached
+            ' (the nested datum declaration above refuses). Typed
             ' membership in Ctx.Signers is the locked-surface
-            ' spelling (ABA-15); the key comes from the decoded
-            ' datum, never a literal (ABA-16).
+            ' spelling (ABA-15); the key owes the decoded datum.
             REQUIRE OrderState.Creator IN Ctx.Signers
             ACCEPT
         CASE FullMatch

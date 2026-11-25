@@ -6,16 +6,10 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- PARTIAL, disclosed in both directions (lane 99 r27 rewrite of the r24/r25 text, which described the pre-r24 fail-closed unit).
-- Buy arm fails closed (REJECT): all three source checks (exactly-one script input marketplace.ak:33-39; seller proceeds >= price + spent-UTxO lovelace :41-45; owner fee >= price*fee_bp/10000 :46-50) are inexpressible (no tx input/output/value inspection, iteration, or arithmetic on the locked surface); the source accepts well-formed Buys, the artifact rejects every Buy — disclosed strengthening.
-- Close arm restored (lane 99 r24): over the relocated 6-field MarketplaceDatumV1 (owner PaymentKeyHash, fee Int, seller PaymentKeyHash, price, policy, token) it accepts exactly the seller-signed closes (REQUIRE Listing.Seller IN Ctx.Signers + ACCEPT, value-proven r27: 19-row battery, approved pluc). The literal source rejects these (its 4-field datum decode fails) — disclosed weakening on the relocated shape. Over a source-shaped 4-field datum the artifact rejects at the DIM decode while the source accepts seller-signed closes — disclosed strengthening on the source shape. Seller is narrowed Address -> PaymentKeyHash; stake-carrying and script seller addresses are unrepresentable.
-- Validator parameters owner (Address) and fee_percentage_basis_point (Int) are relocated into the datum (MarketplaceDatumV1 fields 0-1, CU-094 karda banner) but read by no arm — inert payload; Close key selection moves from the source's embedded datum Address to the relocated key hash.
-- CASE ELSE REJECT "unsupported redeemer" added for explicit totality; unreachable in the source (two-variant match is total), so no acceptance change.
-- Datum fields Policy/TokenName appear in the schema but are read by no statement; faithful to the source, which never reads them on-chain.
-- Compiles: check and compile (default/-O1) exit 0; verdicts value-proven on ledger-realistic spending contexts (r27 battery log under T/l99-adabasic/r27/CU-094-battery.log).
-
-Lane uncertainties for the reviewer: Source sha256 re-verified (shasum -a 256; matched b710742b...bba2a8). Net acceptance relation (stated in the artifact header): PARTIAL, disclosed in both directions — Buy rejects all (source accepts well-formed Buys); Close accepts seller-signed closes over the relocated 6-field datum (source rejects: datum arity) and rejects source-shaped 4-field closes (source accepts seller-signed). Parameter relocation follows the CU-094 karda banner (owner/fee first in MarketplaceDatumV1); both fields are unread by either arm. Lane id follows the ask (w2-cu-0094-adabasic).
-
+- RECORDED GAP (lane 99 r30 B3): the source datum is Constr 0 [seller Address, price, policy, tokenName] (marketplace.ak:9-16). The surface has no Address field spelling; the source-declared record is refused with [ABAS-E2201] (unknown type "Address") at the field line (recorded in the ledger diagnostic with the live file:line:col). The r27 6-field relocation is withdrawn: an address is not a key hash, and the relocated decode rejected the source shape.
+- Buy fails closed (unreached): exactly-one script input (:33-39), seller proceeds (:41-45), owner fee (:46-50) need input/output/value inspection and arithmetic — none sanctioned.
+- Close owes the seller signature (marketplace.ak:53-56), unreached; the Address-typed seller field is the deficit.
+- Validator parameters owner (Address) and fee_percentage_basis_point (Int) were relocated in r27 but read by no arm; withdrawn with the relocation.
 ## cabol
 
 - Buy leg fails closed: REJECT BECAUSE "BUY PAYMENT VERIFICATION NOT EXPRESSIBLE" - the exactly-one-script-input count (inputs_at), proceeds check (get_all_value_to/value_geq of price + lovelace_of(own value)) and fee check (price * fee_percentage_basis_point / 10000 to owner) need opaque input/output list traversal, value introspection, whole-address equality and runtime list counts, all CBL-25 gaps; net acceptance relation: strictly stronger than the source (banner states the sentence).

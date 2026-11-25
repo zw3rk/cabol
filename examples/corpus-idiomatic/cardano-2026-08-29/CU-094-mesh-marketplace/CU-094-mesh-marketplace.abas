@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum carries an Address field (no Address spelling).
 ' unit-id: CU-094-mesh-marketplace
 ' corpus-row: CC-0094
 ' source-repo: MeshJS/mesh
@@ -55,45 +56,47 @@
 ' addresses are unrepresentable (seller is narrowed Address ->
 ' PaymentKeyHash).
 
-' Schema note: USES MarketplaceDatumV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
-' at this base). It does NOT mirror the source datum: the mined schema
-' is Constr 0 [owner PaymentKeyHash, fee_percentage_basis_point Int,
-' seller PaymentKeyHash, price Int, policy ByteArray, tokenName
-' ByteArray], while the source datum is Constr 0 [seller Address,
-' price, policy, tokenName] (marketplace.ak:9-16). A source-shaped
-' 4-field datum is rejected at the DIM decode, and a 6-field datum is
-' rejected by the source's own 4-field decode.
+' Schema note: USES MarketplaceDatumV1 is kept for the datum census
+' (named for the source datum); no DIM resolves through it since the
+' deficit is the source datum shape itself: Constr 0 [seller Address,
+' price, policy, tokenName] (marketplace.ak:9-16). The surface has no
+' Address field spelling, so the source-declared record below is
+' refused with [ABAS-E2201] (unknown type "Address") at the field
+' line. Do not "fix" this with a PaymentKeyHash seller: an address
+' is not a key hash, and the relocated decode would reject the
+' source shape (lane 99 r29 B3).
 
-' Net acceptance relation: PARTIAL, disclosed in both directions
-' (lane 99 r27). Buy: the artifact rejects every Buy (REJECT arm);
-' the source accepts correctly-constructed Buys (:32-52) — disclosed
-' strengthening (value legs inexpressible). Close over the relocated
-' 6-field datum: the artifact accepts exactly the seller-signed
-' closes; the source rejects them all (its 4-field datum decode
-' fails) — disclosed weakening on the relocated shape. Close over a
-' source-shaped 4-field datum: the artifact rejects at the DIM
-' decode; the source accepts the seller-signed ones — disclosed
-' strengthening on the source shape. The typed DIM mirrors the
-' source's own typed decode (expect Some(datum), :30). CASE ELSE is
-' unreachable in the source, whose two-variant match is total; kept
-' for explicit totality.
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r27 6-field relocation is
+' withdrawn: it decoded relocated datums the source rejects and
+' rejected every source-shaped 4-field datum. The Buy arm stays
+' fail-closed (unreached); what the Close arm owes (the seller)
+' is stated in its comments and in the lane limitations.
 
 CONTRACT FamilyMeshMarketplace
 TARGET PlutusV3
 USES MarketplaceDatumV1
 
 ' Redeemer tags mined from the CABOL translation of this CU
-' (Buy = Constr 0 [], Close = Constr 1 []). Arm bodies unchanged.
+' (Buy = Constr 0 [], Close = Constr 1 []). Arm bodies kept as the
+' unreached policy attempt: Buy fails closed (value legs
+' inexpressible), Close owes the seller signature.
 TYPE Buy AS CONSTR 0 ()
 TYPE Close AS CONSTR 1 ()
 
+' The source datum (marketplace.ak:9-16): seller Address, price,
+' policy, tokenName. The declaration below is refused (no Address
+' spelling); Close owes the seller, Buy owes the value legs (all
+' unreached).
+TYPE MarketplaceDatum AS RECORD
+  seller AS Address
+  price AS Integer
+  policy AS ByteString
+  tokenName AS ByteString
+END TYPE
+
 VALIDATOR Marketplace
     SPENDING CONTEXT Ctx
-    ' Requiring and decoding the listing datum mirrors the source's
-    ' typed decode (expect Some(datum), marketplace.ak:30); a missing
-    ' or malformed datum rejects here, in both redeemers.
-    DIM Listing AS MarketplaceDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE Buy
@@ -103,14 +106,10 @@ VALIDATOR Marketplace
             ' closed rather than authorize an unverified sale.
             REJECT "buy cannot be verified"
         CASE Close
-            ' RECORDED GAP FIX (lane 99 r24): seller-signed close
-            ' (marketplace.ak:53-56); the mined datum narrows seller
-            ' to PaymentKeyHash, carried here. Buy stays REJECT
-            ' (value legs inexpressible, disclosed gap). Lane 99 r27:
-            ' bidirectional PARTIAL relation disclosed in the header
-            ' and LIMITATIONS (relocated 6-field datum accepted here
-            ' but rejected by the source; source-shaped 4-field datum
-            ' rejected here but accepted by the source).
+            ' Seller-signed close (marketplace.ak:53-56), unreached
+            ' (the datum declaration above refuses): the seller owes
+            ' the Address-typed datum field. Buy stays REJECT (value
+            ' legs inexpressible).
             REQUIRE Listing.Seller IN Ctx.Signers
             ACCEPT
         CASE ELSE
