@@ -1,36 +1,42 @@
-# PROVENANCE (lane 99 r30, mechanically checked):
+# PROVENANCE (lane 99 r31 B5, mechanically checked):
 #   unit: CU-057-fluidswaps
 #   original: FluidTokens/ft-cardano-fluidswaps-sc @ cf50edf86ffce037a2337ea834bc7d11a7079b56 : validators/swap.ak
 #   fetched blob sha: 9b32675a8d7d28670e8eb281f3474a906f121b38 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02 (== SOURCE.md / .abas header)
-# WIRE SHAPE (verified row-by-row against the fetched original
-# swap.ak; one cite per battery row, file order):
-# ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
-#   datum: none (source ignores _datum: Option<Data>, swap.ak:20)
-#   redeemer: unknown (SwapRedeemer 2 variants Claim Constr 0 [preimage, signature] / Cancel Constr 1 [], def in lib/redeemer.ak outside fetched bytes, imported swap.ak:10)
-# WIRE-DATUM: Constr(tags=0|5;arity=0|1)|int|none @ swap.ak:20
-# WIRE-REDEEMER: Constr(tags=0;arity=2)|Constr(tags=1;arity=0|1)|Constr(tags=2;arity=0) @ swap.ak:10
+# WIRE SHAPE (original-encoder shape; one cite per battery row, file order,
+# verified against swap.ak @cf50edf8; lane 99 r29 ADDENDUM 16):
+# ENCODER (original type definitions; never self-declared):
+#   datum: Option<Data>, ignored by the validator (swap.ak:20), so any
+#     Option<Data> shape is encoder-valid; rows feed none | I 0 | Constr 0 [bytes].
+#     Constr 5 [] is a beyond-encoder wrong-shape probe the original still accepts.
+#   redeemer: Claim Constr 0 [preimage, signature] / Cancel Constr 1 [] per
+#     SwapRedeemer (lib/redeemer.ak:16-19, outside fetched bytes; imported swap.ak:10).
+#     Constr 1 [I 0], Constr 2 [] are beyond-encoder decoder rejects.
+# WIRE-DATUM (fed shapes; encoder accepts any Option<Data>): none|int|Constr(tags=0|5;arity=0|1) @ swap.ak:20
+# WIRE-REDEEMER (fed shapes; encoder is Claim 0[2] / Cancel 1[0]): Constr(tags=0;arity=2)|Constr(tags=1;arity=0|1)|Constr(tags=2;arity=0) @ swap.ak:10
 #   row 1: swap.ak:45-48
 #   row 2: swap.ak:47
 #   row 3: swap.ak:59-60
 #   row 4: swap.ak:45-48
 #   row 5: swap.ak:20
-#   row 6: swap.ak:26-43
-#   row 7: swap.ak:26-43
-#   row 8: swap.ak:20
-#   row 9: swap.ak:20
-#   row 10: swap.ak:59-61
-#   row 11: swap.ak:59-61
-#   row 12: swap.ak:61
-#   row 13: swap.ak:47
-#   row 14: swap.ak:47
-#   row 15: swap.ak:29
-#   row 16: swap.ak:30-41
-#   row 17: swap.ak:52-54
-#   row 18: swap.ak:52-54
-#   row 19: swap.ak:16-19
-#   row 20: swap.ak:16-19
-#   row 21: swap.ak:59-61
+#   row 6: swap.ak:29,30-41
+#   row 7: swap.ak:29,30-41
+#   row 8: swap.ak:26-43,103-112
+#   row 9: swap.ak:26-43,103-112
+#   row 10: swap.ak:20
+#   row 11: swap.ak:20
+#   row 12: swap.ak:59-61
+#   row 13: swap.ak:59-61
+#   row 14: swap.ak:61
+#   row 15: swap.ak:47
+#   row 16: swap.ak:47
+#   row 17: swap.ak:29
+#   row 18: swap.ak:30-41
+#   row 19: swap.ak:52-54
+#   row 20: swap.ak:52-54
+#   row 21: Aiken expect fields_empty (gen_uplc.rs)
+#   row 22: redeemer.ak:16-19
+#   row 23: swap.ak:59-61
 #!/usr/bin/env python3
 """Battery CU-057 fluidswaps (PARTIAL r30; typed-PARAMETER rewrite).
 
@@ -54,8 +60,13 @@ r30 rewrite: Owner/Deadline travel in the --params deployment sidecar
 over a single-bytes record the arms never read; tag 0 (Claim) is
 deliberately unrouted to WHEN OTHER (MATCH arms must end with ACCEPT).
 Datum-less spends and non-bytes datums reject at the gate (disclosed);
-cancel accepts the open-bound-at-deadline tick the source rejects
-(decided LD-A3 corner, disclosed).
+the real test-vector Claim rows are original-accept / artifact-reject
+(DISCLOSED claim fail-closed); dummy preimage/sig Claim rows are
+original-reject (the executed original rejects them even with a
+sha256-matched password: author-claim-rows-on-original.log); cancel
+accepts the open-bound-at-deadline tick the source rejects (decided
+LD-A3 corner, disclosed).
+denominators count honored rows only: acc=4/4 rej=13/13 disclosed=6 rows=23.
 """
 import os, struct, subprocess, sys
 import os as _os
@@ -100,8 +111,11 @@ CANCEL = C.Constr(1, ())
 MARKER = lambda: C.Constr(0, (C.b(b"m"),))
 PRE = b"preimage-open-sesame"
 SIG = bytes.fromhex("ab" * 64)
+VPRE = bytes.fromhex("313233343536373839")
+VSIG = bytes.fromhex("f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4")
 MARK = MARKER()
 CLP = CLAIM(PRE, SIG)
+CLV = CLAIM(VPRE, VSIG)
 CLW = CLAIM(b"wrong", SIG)
 CLB = CLAIM(PRE, bytes.fromhex("cd" * 64))
 C1I = C.Constr(1, (C.i(0),))
@@ -125,8 +139,10 @@ cases = [
     ("cancel open lower (D+1,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARK, C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D + 1), False), C.bound(C.finite(D + 1000001), False)))), MARK, CANCEL, "accept", "accept"),  # swap.ak:59-60 raw (D+1)>D
     ("cancel lo=D+10^6 datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 10**6, True, D + 10**6 + 1, False)), MARK, CANCEL, "accept", "accept"),  # swap.ak:45-48 window
     ("cancel lo=D+1 datum-less", ctx([K_A], CANCEL, None, iv(D + 1, True, D + 1000001, False)), None, CANCEL, "accept", "reject"),  # swap.ak:20 decided datum-absent difference
-    ("claim test vector datum-less", ctx([], CLP, None, iv(5, True, 1000005, False)), None, CLP, "accept", "reject"),  # swap.ak:26-43 fail-closed Claim
-    ("claim test vector datum=Some(bytes)", ctx([], CLP, MARK, iv(5, True, 1000005, False)), MARK, CLP, "accept", "reject"),  # swap.ak:26-43 fail-closed Claim
+    ("claim non-vector preimage+sig datum-less", ctx([], CLP, None, iv(5, True, 1000005, False)), None, CLP, "reject", "reject"),  # swap.ak:29 digest mismatch; executed original rejects (author-claim-rows-on-original.log:6)
+    ("claim non-vector preimage+sig datum=Some(bytes)", ctx([], CLP, MARK, iv(5, True, 1000005, False)), MARK, CLP, "reject", "reject"),  # swap.ak:29,30-41; executed original rejects (author-claim-rows-on-original.log:7)
+    ("claim test vector datum-less", ctx([], CLV, None, iv(5, True, 1000005, False)), None, CLV, "accept", "reject"),  # swap.ak:26-43,103-112 oracle A06 original(executed)=accept (battery.log:11)
+    ("claim test vector datum=Some(bytes)", ctx([], CLV, MARK, iv(5, True, 1000005, False)), MARK, CLV, "accept", "reject"),  # swap.ak:26-43,103-112 oracle A07 original(executed)=accept (battery.log:12)
     ("cancel datum=Some(I 0)", ctx([K_A], CANCEL, DI0, iv(D + 1, True, D + 1000001, False)), DI0, CANCEL, "accept", "reject"),  # swap.ak:20 wrong-shape strictness
     ("cancel datum=Some(Constr 5 [])", ctx([K_A], CANCEL, DC5, iv(D + 1, True, D + 1000001, False)), DC5, CANCEL, "accept", "reject"),  # swap.ak:20 wrong-shape strictness
     ("cancel lo=D closed datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D, True, D + 1000000, False)), MARK, CANCEL, "reject", "reject"),  # swap.ak:59-61 strict fence
@@ -138,8 +154,8 @@ cases = [
     ("claim bad signature datum=Some(bytes)", ctx([], CLB, MARK, iv(5, True, 1000005, False)), MARK, CLB, "reject", "reject"),  # swap.ak:30-41 ECDSA fails
     ("cancel minting purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False), purpose=MINT), MARK, CANCEL, "reject", "reject"),  # swap.ak:52-54 else fail
     ("cancel rewarding purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False), purpose=C.rewarding_script_info()), MARK, CANCEL, "reject", "reject"),  # swap.ak:52-54 else fail
-    ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C1I, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C1I, "reject", "reject"),  # swap.ak:16-19 Aiken strict arity
-    ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C2, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C2, "reject", "reject"),  # swap.ak:16-19 two variants only
+    ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C1I, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C1I, "reject", "reject"),  # Aiken expect fields_empty (gen_uplc.rs); oracle R09
+    ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C2, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C2, "reject", "reject"),  # redeemer.ak:16-19 two variants only; oracle R11
     ("cancel open lower (D,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARK, C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D), False), C.bound(C.finite(D + 1000000), False)))), MARK, CANCEL, "reject", "accept"),  # swap.ak:59-61 raw D>D false; decided LD-A3 corner
 ]
 
