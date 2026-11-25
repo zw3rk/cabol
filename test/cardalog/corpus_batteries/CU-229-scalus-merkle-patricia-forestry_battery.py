@@ -15,7 +15,7 @@
 #   has no acceptance relation (a library), so every orig verdict is REJECT.
 #   validator core: none (library disposition, CU-084/CU-086 precedent)
 # WIRE-DATUM: none @ MerklePatriciaForestry.scala:13-62
-# WIRE-REDEEMER: Constr(tags=0;arity=3) @ MerklePatriciaForestry.scala:29-33
+# WIRE-REDEEMER: Constr(tags=0;arity=3) | int @ MerklePatriciaForestry.scala:29-62
 #   row 1: MerklePatriciaForestry.scala:52-55 (Leaf proof shape over spending: no entry accepts)
 #   row 2: MerklePatriciaForestry.scala:57-62 (Branch proof shape over spending: no entry accepts)
 #   row 3: MerklePatriciaForestry.scala:52-62 (minting purpose: no entry accepts)

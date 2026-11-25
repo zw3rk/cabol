@@ -17,7 +17,7 @@
 #   datum: ignored `_ _` (Validator.purs:43) -- any Data; fed unit (+ one bytes row)
 #   redeemer: ignored `_ _` (Validator.purs:43) -- any Data; fed unit
 #   accept rule: anyList (equalsPKH pkh) signatories (Validator.purs:43)
-# WIRE-DATUM: unit (ignored) @ Validator.purs:50-53
+# WIRE-DATUM: unit (ignored) | bytes @ Validator.purs:43-53
 # WIRE-REDEEMER: unit (ignored) @ Validator.purs:50-53
 #   row 1: Validator.purs:43,53 ("woop"-bytes signs: source ACCEPT; artifact REJECT: disclosed instantiation)
 #   row 2: Validator.purs:43,53 (zero-key signs: source REJECT woop absent; artifact ACCEPT: disclosed)

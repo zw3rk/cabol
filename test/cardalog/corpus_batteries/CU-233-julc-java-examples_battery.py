@@ -14,7 +14,7 @@
 #   redeemer: PlutusData redeemer (VestingValidator.java:12), received and never read (:12-15).
 #   validator core: ContextsLib.signedBy(txInfo, datum.beneficiary()) (VestingValidator.java:13-15).
 #   accept rule: beneficiary membership in the transaction signatories (VestingValidator.java:15).
-# WIRE-DATUM: Constr(tags=0;arity=2) @ VestingValidator.java:5
+# WIRE-DATUM: Constr(tags=0;arity=2) | Constr:1:2 @ VestingValidator.java:5-12
 # WIRE-REDEEMER: unit @ VestingValidator.java:12
 #   row 1: VestingValidator.java:15 (beneficiary signs: present -> True)
 #   row 2: VestingValidator.java:15 (beneficiary plus outsider sign: present -> True)
