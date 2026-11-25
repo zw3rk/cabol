@@ -774,9 +774,10 @@ def live_reverify(root, ctx, errors, args):
             for c in hdr["cites"]:
                 if os.path.basename(c["file"]) != base \
                         and c["file"] != base:
-                    # cites may name build-adjacent files (lib/ak, offchain);
-                    # the basename must still resolve inside the corpus dir.
-                    pass
+                    # cites may name build-adjacent files (lib/ak,
+                    # offchain); only original-rooted cites are
+                    # range-checked against the fetched bytes.
+                    continue
                 if not (1 <= c["start"] <= c["end"] <= o["source_lines"]):
                     fail(errors, "%s: cite out of range" % u)
     # Rule 12: every capability probe still refuses as recorded.
