@@ -1,48 +1,48 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-148-plutus-apps-use-case-pubkey.log
 unit: CU-148-plutus-apps-use-case-pubkey  corpus-row: CC-0148
-oracle: {"blob_sha": "8005a08b463913235f42ef5e6764bdec835e5341", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188"}
+oracle: {"blob_sha": "8005a08b463913235f42ef5e6764bdec835e5341", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188", "source_lines": {"PubKey.hs": 132}}
 claim: PARTIAL
 compile default exit=0
   diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_198_9885
 compile o1 exit=0
   diag: CPS optimizations: 25 substitutions
-row accept-owner-signed  expect=accept
+row accept-owner-signed  expect=accept artifact=accept
   why: txSignedBy over the deployment key; PubKey.hs:39
   default=accept o1=accept OK
-  encode: () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43-45 (ValidatorTypes PubKeyContract)
-row reject-stranger-signed  expect=reject
+  encode: () datum Constr 0 [] and () redeemer Constr 0 [], PubKey.hs:43-45 (ValidatorTypes PubKeyContract); def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-stranger-signed  expect=reject artifact=reject
   why: deployment key not among signatories; PubKey.hs:39
   default=reject o1=reject OK
-  encode: () datum/redeemer Constr 0 [], PubKey.hs:43-45
-row reject-unsigned  expect=reject
+  encode: () datum/redeemer Constr 0 [], PubKey.hs:43-45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-unsigned  expect=reject artifact=reject
   why: no signatory satisfies txSignedBy; PubKey.hs:39
   default=reject o1=reject OK
-  encode: () datum/redeemer Constr 0 [], PubKey.hs:43-45
-row reject-redeemer-I0  expect=reject
+  encode: () datum/redeemer Constr 0 [], PubKey.hs:43-45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-redeemer-I0  expect=reject artifact=reject
   why: non-Constr redeemer matches no () arm (mkUntypedValidator decode, wrap PubKey.hs:48-52; types PubKey.hs:43-45)
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed
-  encode: () redeemer Constr 0 [], PubKey.hs:44; this row uses I 0
-row reject-redeemer-constr1  expect=reject
+  encode: () redeemer Constr 0 [], PubKey.hs:44; this row uses I 0; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-redeemer-constr1  expect=reject artifact=reject
   why: nonzero-tag redeemer is not () (PubKey.hs:43-45; wrap PubKey.hs:48-52)
   default=reject o1=reject OK
-  encode: () redeemer Constr 0 [], PubKey.hs:44; this row uses Constr 1 []
-row reject-redeemer-extra-field  expect=reject
+  encode: () redeemer Constr 0 [], PubKey.hs:44; this row uses Constr 1 []; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-redeemer-extra-field  expect=accept artifact=reject
   why: source ACCEPTS on the reviewer index-0-only () decoder reading (extra fields ignored); artifact rejects on the exact-match gate (disclosed PARTIAL deviation, fail-closed)
   default=reject o1=reject OK
-  encode: () redeemer Constr 0 [], PubKey.hs:44; this row uses Constr 0 [I 1]
-row reject-datum-extra-field  expect=reject
+  encode: () redeemer Constr 0 [], PubKey.hs:44; this row uses Constr 0 [I 1]; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-datum-extra-field  expect=accept artifact=reject
   why: source ACCEPTS on the reviewer index-0-only () decoder reading (extra fields ignored); artifact rejects on the exact-match gate (disclosed PARTIAL deviation, fail-closed)
   default=reject o1=reject OK
-  encode: () datum Constr 0 [], PubKey.hs:45; this row uses Constr 0 [I 5]
-row reject-no-datum  expect=reject
+  encode: () datum Constr 0 [], PubKey.hs:45; this row uses Constr 0 [I 5]; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-no-datum  expect=reject artifact=reject
   why: spending datum must resolve to () (PubKey.hs:43-45); missing datum fails
   default=reject o1=reject OK
-  encode: datum position (spent-output datum); ValidatorTypes DatumType PubKey.hs:45
-row reject-minting-purpose  expect=reject
+  encode: datum position (spent-output datum); ValidatorTypes DatumType PubKey.hs:45; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+row reject-minting-purpose  expect=reject artifact=reject
   why: spending-only validator (mkValidator over ScriptContext, PubKey.hs:38-39); Minting ScriptInfo fails the Spending cast
   default=reject o1=reject OK
-  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Wrap: mkUntypedValidator over the ScriptContext, PubKey.hs:48-52.
-rows_tested=9 accepts_matched=1 rejects_matched=8
+  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Wrap: mkUntypedValidator over the ScriptContext, PubKey.hs:48-52.; def: pubKeyDatum :: () datum, pubKeyRedeemer :: () redeemer (PubKey.hs:43-45); () decoder unstableMakeIsData ''() checks constr index only (TH.hs:88-101)
+rows_tested=9 accepts_matched=3 rejects_matched=6
 
 RESULT: CLAIM-VERIFIED

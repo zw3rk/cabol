@@ -40,11 +40,12 @@ Lane uncertainties for the reviewer: Two disposition choices rest on sibling pre
 ## karda
 
 - Lane 90 r36 fix: the spendingValidator form (whose datum decode rejected the ()-shaped source datum, forcing the prior RECORDED-GAP) is rewritten to the purpose-agnostic PlutusV3.anyValidator form with an explicit Spending cast of ctx`scriptInfo and on[ctx`redeemer] dispatch (Unit = Constr 0 [], other arm rejects). Non-spend purposes fail the cast -- the same boundary the source's typed validator owns.
-- The () datum is gated to its exact wire shape with checked integer operations only (Maybe-cell tag 0, inner-cell tag 0, field count 0): a Constr 0 [I 5] datum or a missing datum rejects here exactly as the source's () decode rejects them (PubKey.hs:43-45). The extra-field redeemer (Constr 0 [I 1]) is likewise rejected here (exact-match reading of the derived () decoder; the CU-144 reviewer's index-0-only reading is noted as the tension in the r36 verdict).
+- The () datum is gated to its exact wire shape with checked integer operations only (Maybe-cell tag 0, inner-cell tag 0, field count 0): a Constr 0 [I 5] datum rejects here; the source's index-only () decode accepts the extra-field shape (PubKey.hs:43-45; TH.hs:88-101) -- fail-closed deviation, see the disclosed corner below. A missing datum rejects on both sides. The extra-field redeemer (Constr 0 [I 1]) is likewise rejected here (exact-match reading of the derived () decoder; the CU-144 reviewer's index-0-only reading is noted as the tension in the r36 verdict).
 - Parameter position (KRD-19(3)): the deployment key travels as an instance 0x literal (one artifact per key, the same per-instance property the source gets from typedValidator pk) -- not a script parameter and no longer a datum field. Supersedes the prior PubKeyDatum relocation bullets (kept in lane history; the 2026-10-13 R4-P2K sharpening stands as record of the superseded form).
 - Net acceptance relation: the decision is the source's own -- txSignedBy over the deployment key (PubKey.hs:39) with the exact () datum and redeemer gates. One disclosed corner: extra-field Constr 0 datums/redeemers, accepted by the source on the reviewer index-0-only () reading, rejected here (fail-closed). Claim: PARTIAL.
 - The source module's wallet-side client code (pubKeyContract, awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain representation; the on-chain validator subset is translated faithfully.
 - Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 9-row original-shaped battery via pluc: 9 match at both levels, 0 wrong-accepts.
+- Lane 90 r37 (review r36 B4): the r36 battery counted 2 source-accept rows as rejects. r37 battery: 9 rows, 1 original accept, 8 original rejects, 7 MATCH + 2 disclosed DIFFs (extra-field redeemer/datum, source index-only () decode accepts, fail-closed), 0 wrong-accepts at both levels. Record corrected (the exact-shape gate is stricter than the source).
 
 Lane uncertainties for the reviewer: the exact-match reading of the derived () decoder was not re-derived from plutus-tx sources in this lane (see r36 verdict). Controller owns accepted-pending-route per A5/A6.
 
@@ -63,7 +64,12 @@ Lane uncertainties for the reviewer: Field name `owner` (rather than `pk`) follo
 
 ## karda-r36 battery (CU-148-plutus-apps-use-case-pubkey)
 
-- Proven: full decision -- owner-signed spends accept; stranger-signed, unsigned, junk-redeemer (I 0, Constr 1 [], Constr 0 [I 1]), extra-field-datum, datum-less, and non-spending-purpose spends reject (exactly the source verdicts, PubKey.hs:39,43-45).
-- Rows: 9 tested (default and -O1, pinned pluc); all match at both levels, 0 wrong-accepts (see spec.json and verdict.md).
+- Proven: full decision -- owner-signed spends accept; stranger-signed, unsigned, junk-redeemer (I 0, Constr 1 []), extra-field-datum, datum-less, and non-spending-purpose spends reject (PubKey.hs:39,43-45).
+- Disclosed DIFFs (fail-closed): extra-field redeemer Constr 0 [I 1] and extra-field datum Constr 0 [I 5] -- the source's index-only () decode accepts them (TH.hs:88-101); the artifact's exact-shape gates reject.
+- Rows: 9 tested (default and -O1, pinned pluc); 7 MATCH, 2 disclosed DIFFs, 0 wrong-accepts (see spec.json and T/l90-karda/r37/CU-148-plutus-apps-use-case-pubkey/).
 - Deployment assumption: rows assume deployment key aa (instance literal).
 - Supersedes the r34 3-row battery (signature-decision subset only); the r34 RECORDED-GAP is overturned.
+## karda-r37 battery (CU-148-plutus-apps-use-case-pubkey)
+
+- Supersedes the karda-r36 battery record (which counted the 2 extra-field rows as source-rejects): the r37 battery carries the ORIGINAL's verdict in `expect` — 1 original accept, 8 original rejects, 7 MATCH + 2 disclosed DIFFs (extra-field redeemer/datum), 0 wrong-accepts at default and -O1.
+- Texts corrected per the executed source decoder: the source's index-only () decode (TH.hs:88-101) accepts the extra-field shapes; the artifact's exact-shape gates reject fail-closed.

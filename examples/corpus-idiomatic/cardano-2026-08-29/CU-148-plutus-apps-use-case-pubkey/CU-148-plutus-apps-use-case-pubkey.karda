@@ -33,8 +33,10 @@
 / is gated to the exact () wire shape with checked integer operations
 / only: the Maybe cell must be Just (tag 0), the inner cell must be
 / Constr 0 (tag 0), and it must carry no fields (count 0) -- so a
-/ Constr 0 [I 5] datum or a missing datum rejects here exactly as the
-/ source's () decode rejects them. The extra-field redeemer shape
+/ Constr 0 [I 5] datum rejects here; the source's index-only () decode
+/ accepts the extra-field shape (PubKey.hs:43-45; TH.hs:88-101) -- a
+/ fail-closed deviation, disclosed below. A missing datum rejects on
+/ both sides. The extra-field redeemer shape
 / (Constr 0 [I 1]) is likewise rejected here; the exact-match reading of
 / the derived () decoder is recorded in the r36 battery verdict (the
 / CU-144 reviewer's index-0-only reading is noted there as the tension).
@@ -52,8 +54,10 @@
 
 / Net acceptance relation: on spends of this instance, the decision is
 / the source's own -- the signature check over the deployment key, the
-/ exact () datum gate, and the exact () redeemer gate coincide. No
-/ one disclosed decoder-leniency corner remains (extra-field Constr 0 datums/redeemers). Claim: PARTIAL.
+/ exact () datum gate, and the exact () redeemer gate coincide except one
+/ disclosed decoder-leniency corner: extra-field Constr 0 datums/redeemers,
+/ accepted by the source's index-only () decode, rejected here (fail-closed).
+/ Claim: PARTIAL.
 
 imports:`PlutusV3;
 p:{[ctx]
