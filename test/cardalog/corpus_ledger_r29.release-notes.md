@@ -121,7 +121,7 @@
 | CU-145-plutus-apps-use-case-multisig-state-mach | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
 | CU-146-plutus-apps-use-case-ping-pong | PARTIAL | 6 | 3/4 | 2/2 |  |
 | CU-147-plutus-apps-use-case-prism | PARTIAL | 6 | 1/1 | 4/5 |  |
-| CU-148-plutus-apps-use-case-pubkey | PARTIAL | 7 | 2/2 | 3/5 |  |
+| CU-148-plutus-apps-use-case-pubkey | FAITHFUL | 11 | 2/2 | 9/9 |  |
 | CU-149-plutus-apps-use-case-sealed-bid-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-PARAM-CLAUSELESS,CAP-DATUM-IMPORT |
 | CU-150-plutus-apps-use-case-stablecoin | RECORDED-GAP | 4 | 0/2 | 2/2 | CAP-ED25519,CAP-INT-MUL,CAP-FOLD |
 | CU-152-plutus-apps-use-case-token-account | PARTIAL | 6 | 3/3 | 1/3 |  |

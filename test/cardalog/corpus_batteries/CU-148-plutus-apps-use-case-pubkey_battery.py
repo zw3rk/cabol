@@ -1,86 +1,87 @@
-# PROVENANCE (lane 94 r29, mechanically checked):
+# PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
+# orig-cache ground truth T/l94-count/r29/orig-cache/CU-148-plutus-apps-use-case-pubkey):
 #   unit: CU-148-plutus-apps-use-case-pubkey
-#   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a : plutus-use-cases/src/Plutus/Contracts/PubKey.hs
-#   fetched blob sha: 8005a08b463913235f42ef5e6764bdec835e5341 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188 (== SOURCE.md cardalog pin and fetch manifest row)
-# DEPLOYMENT (disclosed): the source validator is parameterised over PaymentPubKeyHash
-# (PubKey.hs:47-52, applied at :68-75 via mkTypedValidatorParam). The artifact
-# instantiates the LD-D4 56-zero placeholder (CU-029 precedent; key hashes stay out of
-# source AND sidecars per SUB-PARAM-1). The battery enrolls that placeholder as the
-# signer, exactly as the deployment would enroll its own key value.
-# NO SOURCE COPY: the repo artifact checks and compiles (default and -O1) with
-# identical verdicts; there is nothing to rewrite with (single tx_signer/2 goal).
+#   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+#     : plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+#   fetched blob sha: 8005a08b463913235f42ef5e6764bdec835e5341 (origin: github)
+#   source sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+#     (== SOURCE.md cardalog pin and fetch manifest row)
+# DEPLOYMENT: key is the 56-zero instantiation placeholder (validator
+# parameter pk, PubKey.hs:38,47-52; each real deployment instantiates a
+# distinct program). Battery verdicts are for this deployed instance.
+# SOURCE COPY: repo artifact (r31: spending-only head with just(D) datum
+# presence, datum constr tag 0, tx_redeemer_constr(0), owner-signer gate).
 # WIRE SHAPE (verified row-by-row against the fetched original PubKey.hs):
-# ENCODER (original type definitions fixing tag/arity/field order):
-#   datum: unit; DatumType PubKeyContract = () (PubKey.hs:44-45)
-#   redeemer: unit; RedeemerType PubKeyContract = () (PubKey.hs:44-45)
-#   validator core: txSignedBy info pk' (PubKey.hs:38-39)
-#   accept rule: the parameter key is among the transaction signatories (PubKey.hs:38-39)
-# WIRE-DATUM: Constr(tags=0;arity=0) (unit) @ PubKey.hs:44-45 | bytes (row 5 non-unit datum) @ PubKey.hs:44-45
-# WIRE-REDEEMER: Constr(tags=0;arity=0) (unit) @ PubKey.hs:44-45 | Constr:5:1 (row 6 non-unit redeemer) @ PubKey.hs:44-45
-#   row 1: PubKey.hs:38-39 (parameter key signs: present=1)
-#   row 2: PubKey.hs:38-39 (parameter key plus a non-member: present=1)
-#   row 3: PubKey.hs:38-39 (nobody signs: present=0)
-#   row 4: PubKey.hs:38-39 (only a non-member signs: present=0)
-#   row 5: PubKey.hs:44-45 (non-unit datum: source wrap rejects; artifact head ignores -> disclosed)
-#   row 6: PubKey.hs:44-45 (non-unit redeemer: source wrap rejects; artifact ignores -> disclosed)
-#   row 7: PubKey.hs:38-39,47-52 (minting purpose: not this spending script -> both reject)
-#!/usr/bin/env python3
-"""Battery CU-148-plutus-apps-use-case-pubkey (PARTIAL: datum/redeemer looseness disclosed).
+# ENCODER (original validator + type instances, PubKey.hs:38-44):
+#   mkValidator pk' _ _ p = txSignedBy ... (datum () and redeemer ()
+#     pattern-ignored at the Haskell level, :38-39)
+#   DatumType = () / RedeemerType = () decoded by the typed-validator
+#     wrapper Scripts.mkUntypedValidator (:42-52): a non-unit datum or
+#     redeemer fails the () decode before mkValidator runs; a missing
+#     datum fails the V2 spend decode; a non-spending purpose fails the
+#     spending-only typed dispatch
+# WIRE-DATUM: Constr(tags=0;arity=0) required @ PubKey.hs:42-44
+# WIRE-REDEEMER: Constr(tags=0;arity=0) required @ PubKey.hs:42-44
+#   row 1: PubKey.hs:38-39 (key signs, unit datum/redeemer: ACCEPT)
+#   row 2: PubKey.hs:39 (key among several signers: ACCEPT)
+#   row 3: PubKey.hs:39 (no signer: REJECT)
+#   row 4: PubKey.hs:39 (stranger only: REJECT)
+#   row 5: PubKey.hs:39 (one byte flipped: REJECT, exact equality)
+#   row 6: PubKey.hs:44-45 (non-unit datum B bytes: REJECT, () decode)
+#   row 7: PubKey.hs:44-45 (datum Constr 1 []: REJECT, tag != 0)
+#   row 8: PubKey.hs:44-45 (redeemer Constr 5 [I 1]: REJECT, () decode)
+#   row 9: PubKey.hs:44-45 (redeemer I 0: REJECT, not a Constr)
+#   row 10: V2 spend decode (missing datum Nothing: REJECT)
+#   row 11: spending-only typed validator (minting purpose: REJECT)
+"""Battery CU-148-plutus-apps-use-case-pubkey (FAITHFUL on the deployed
+instance: all 11 rows match).
 
-Oracle: pinned original plutus-use-cases/src/Plutus/Contracts/PubKey.hs
-@ dbafa0ff (fetched c16a63c3... bytes, blob 8005a08b...). The on-chain
-validator is `mkValidator pk' _ _ p` (PubKey.hs:38-39): datum and
-redeemer are both () and ignored; the check is txSignedBy over the
-parameter key (PubKey.hs:47-52, applied :68-75).
-
-The artifact instantiates the deployed key as the disclosed 56-zero
-LD-D4 placeholder (see header). Rows 1-4 and 7 match the original
-exactly on original-shaped data. Rows 5-6 are DISCLOSED differences:
-the source wraps datum/redeemer at type () (ValidatorTypes :44-45),
-so a non-unit datum or redeemer fails to decode in the original, while
-the artifact head binds them to ignored variables and accepts when the
-key signs.
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+Oracle: pinned original PubKey.hs @ dbafa0ff (reviewer table r30 q3/C/p148rw.py).
+Pay-to-pubkey-as-script: unit datum + unit redeemer, key signs, spending only.
+11 rows, dflt/-O1 agree.
 """
 import os
 import sys
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-W = REPO
-sys.path.insert(0, os.path.join(REPO, "scripts/cost"))
-import contexts as C
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from _shell_ctx import *
 import battery_lib_cardalog as B
-EXE = os.path.join(REPO, "_build/install/default/bin/cardalog")
+W = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+EXE = os.path.join(W, "_build/install/default/bin/cardalog")
 UNIT = "CU-148-plutus-apps-use-case-pubkey"
 TAG = "cu148"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
+ORIG = "PubKey.hs"
 
-KEY = bytes(28)
-OTHER = bytes.fromhex("99" * 28)
-TXID = bytes.fromhex("aa" * 32)
-UNIT_DATA = C.Constr(0, ())
-
-MINT = C.minting_script_info(bytes([5]) * 28)
-
-
-def ctx(signers, datum=UNIT_DATA, redeemer=UNIT_DATA, purpose=None):
-    info = C.tx_info(inputs=[C.tx_in(TXID, 0, KEY, 5_000_000)],
-                     signatories=list(signers))
-    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
-    return C.script_context(info, redeemer, si)
+KEY = "00" * 28
+STR = "99" * 28
+SCRIPT = "ee" * 28
+U = "Constr 0 []"
 
 
-cases = [
-    ("parameter key signs (source ACCEPT)", ctx([KEY]), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # PubKey.hs:38-39
-    ("key plus non-member (source ACCEPT)", ctx([KEY, OTHER]), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # PubKey.hs:38-39
-    ("nobody signs (source REJECT)", ctx([]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # PubKey.hs:38-39
-    ("non-member signs (source REJECT)", ctx([OTHER]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # PubKey.hs:38-39
-    ("non-unit datum (source REJECT decode; artifact ACCEPT: disclosed)", ctx([KEY], datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # PubKey.hs:44-45
-    ("non-unit redeemer (source REJECT decode; artifact ACCEPT: disclosed)", ctx([KEY], redeemer=C.Constr(5, (C.i(1),))), UNIT_DATA, C.Constr(5, (C.i(1),)), "reject", "accept"),  # PubKey.hs:44-45
-    ("minting purpose (source REJECT not-spending; artifact REJECT)", ctx([KEY], purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # PubKey.hs:38-39,47-52
+def c(sigs, datum=U, red=U, purpose=None):
+    ins = [txin(OWN, 0, txout(SCRIPT, 5_000_000, script=True, datum="Constr 2 [%s]" % U))]
+    return (ctx(ins, [txout(KEY, 4_000_000, datum="Constr 0 []")], sigs=sigs, redeemer=red,
+                purpose=purpose or spend(datum=datum)), datum, red)
+
+
+rows = [
+  ("key signs, unit datum/redeemer", "Accept", "Accept", c([KEY]), ORIG + ":38-39 txSignedBy"),
+  ("key among several signers", "Accept", "Accept", c([STR, KEY, "33" * 28]), ORIG + ":39"),
+  ("no signer", "Reject", "Reject", c([]), ORIG + ":39"),
+  ("stranger only", "Reject", "Reject", c([STR]), ORIG + ":39"),
+  ("key with one byte flipped", "Reject", "Reject", c(["00" * 27 + "01"]), ORIG + ":39 exact equality"),
+  ("non-unit datum B bytes", "Reject", "Reject", c([KEY], datum="B #78787878"), ORIG + ":44-45 unsafeFromBuiltinData @()"),
+  ("datum Constr 1 []", "Reject", "Reject", c([KEY], datum="Constr 1 []"), ORIG + ":44-45 tag!=0"),
+  ("non-unit redeemer Constr 5 [I 1]", "Reject", "Reject", c([KEY], red="Constr 5 [I 1]"), ORIG + ":44-45"),
+  ("redeemer I 0", "Reject", "Reject", c([KEY], red="I 0"), ORIG + ":44-45 not a Constr"),
+  ("missing datum (Nothing)", "Reject", "Reject", c([KEY], datum=None), ORIG + ":V2 needs a datum"),
+  ("minting purpose, key signs", "Reject", "Reject", c([KEY], purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":spending-only typed validator"),
 ]
 
 if __name__ == "__main__":
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, REPO)
-    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))
+    br = [(n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt)
+          for (n, o, a, fed, cmt) in rows]
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    raise SystemExit(run_rows(TAG, UNIT, br, arts))
