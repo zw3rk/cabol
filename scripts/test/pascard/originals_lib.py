@@ -1,0 +1,1041 @@
+"""Lane 88 r33 (B): shared originals-cache helpers.
+
+Single home for the cite pattern, the live cite universe (unit headers +
+live battery whys), cite resolution (SOURCE / self / reviewed cross pins /
+inline repo pins / unit-tree suffix+basename), the encoder/linkage rule,
+and the row-datum vs original-type check. Imported by fetch_originals.py,
+regen_checker_pins.py and check_corpus_records.py (all same-directory
+imports, so every entry point resolves it).
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+UNITS = Path("examples/corpus-idiomatic/cardano-2026-08-29")
+CORPUS = Path("corpus-idiomatic/cardano-2026-08-29")
+BATTERY_DIRS = (
+    "r27-batteries",
+    "r28-batteries",
+    "r30-batteries",
+    "r31-batteries",
+    "r32-batteries",
+)
+
+# Lane 88 r33: comma-separated (optionally spaced) line lists pin every
+# listed line; older tails stopped at the first.
+CITE_RX = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|hs|ak|scala|ts|js|cabal|md|yaml"
+    r"|yml|json|toml|lock|sh|plutus|uplc|hl|pebble|pluto|purs|java)"
+    r":\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*")
+
+REPO_PIN_RX = re.compile(r"\(([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)[/,]([0-9a-f]{7,40})\b")
+
+CODE_EXTS = {
+    "py", "hs", "ak", "scala", "ts", "js", "cabal", "hl", "pebble",
+    "pluto", "purs", "java", "sh",
+}
+
+COMMENT_LEADERS = {
+    "ak": ("//",),
+    "scala": ("//",),
+    "ts": ("//",),
+    "js": ("//",),
+    "java": ("//",),
+    "cabal": ("--",),
+    "hs": ("--",),
+    "plutus": ("--",),
+    "uplc": ("--",),
+    "py": ("#",),
+    "sh": ("#",),
+    "yaml": ("#",),
+    "yml": ("#",),
+    "hl": ("//",),
+    "pebble": ("//",),
+    "pluto": ("--",),
+    "purs": ("--",),
+}
+
+
+def extract_cites(root):
+    """Pin-manifest universe: unit headers + every battery row why."""
+    cites = set()
+    for f in sorted((root / UNITS).glob("*/*.pascard")):
+        head = f.read_text(encoding="utf-8").split("*)")[0]
+        cites.update(CITE_RX.findall(head))
+    for b in sorted((root / CORPUS).glob("r*-batteries/CU-*.json")):
+        if b.name.endswith(".params.json"):
+            continue
+        try:
+            j = json.loads(b.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        for r in j.get("rows", []):
+            cites.update(CITE_RX.findall(r.get("why", "") or ""))
+    return sorted(cites)
+
+
+def unit_cites(unit, root):
+    """Live cite universe for one unit: {cite: [contexts]}.
+
+    Unit headers (unwrapped to paragraphs: header prose wraps at ~80
+    columns, so a cite at a physical line edge would otherwise lose its
+    sentence) plus row whys of non-superseded batteries (keepers and
+    live prefails). Contexts carry the cite's paragraph/why for repo
+    pins and encoder linkage.
+    """
+    cites = {}
+    for f in sorted((root / UNITS / unit).glob("*.pascard")):
+        head = f.read_text(encoding="utf-8").split("*)")[0]
+        for para in re.split(r"\n[ \t]*\n", head):
+            para1 = " ".join(para.split())
+            if not para1:
+                continue
+            for c, sent in cite_contexts(para1):
+                cites.setdefault(c, []).append(sent)
+    for d in BATTERY_DIRS:
+        for b in sorted((root / CORPUS / d).glob("CU-*.json")):
+            if b.name.endswith(".params.json"):
+                continue
+            try:
+                j = json.loads(b.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+            if j.get("unit") != unit:
+                continue
+            if j.get("superseded_by"):
+                continue
+            for r in j.get("rows", []):
+                why = r.get("why", "") or ""
+                for c, sent in cite_contexts(why):
+                    cites.setdefault(c, []).append(sent)
+    return cites
+
+
+def explicit_repo_pin(contexts):
+    for ctx in contexts or []:
+        m = REPO_PIN_RX.search(ctx or "")
+        if m:
+            return m.group(1), m.group(2)
+    return None, None
+
+
+def parse_line_spec(spec):
+    """'10-11' / '19,29' / '10695-10708, 10845-10903' -> [(lo,hi)]."""
+    out = []
+    for m in re.findall(r"(\d+)(?:-(\d+))?", spec):
+        a, b = int(m[0]), int(m[1] or m[0])
+        out.append((min(a, b), max(a, b)))
+    return out
+
+
+def cite_file_and_spec(cite):
+    fn, _, spec = cite.partition(":")
+    return fn, parse_line_spec(spec)
+
+
+def code_lines(text, ext):
+    """File lines with blank and comment-only lines removed."""
+    leaders = COMMENT_LEADERS.get(ext, ("#", "//", "--"))
+    out = []
+    for ln in text.splitlines():
+        s = ln.strip()
+        if not s:
+            continue
+        if s.startswith(leaders):
+            continue
+        out.append(s)
+    return out
+
+
+_LINK_RX = re.compile(r"[A-Za-z_][A-Za-z0-9_']{2,}")
+
+# Glue words that prove nothing about the cited lines.
+STOPWORDS = frozenset(
+    "the and for with from that this these those which while where also "
+    "only just each every both into over under after before above below "
+    "between through during without within upon out off per via plus yet "
+    "such very more most less least many much some any all another same "
+    "own too there here then than now source artifact original accept "
+    "accepts accepted reject rejects rejected rejector battery row rows "
+    "unit claim round lane surface pascard plutus script validator "
+    "scriptcontext context true false yes not are was were been being "
+    "has have had does did will would should could may might must shall "
+    "can cannot but however therefore thus hence since because until "
+    "its our their his her your they them then when what who whom whose "
+    "how why whether either neither nor both one two first second third "
+    "new old other make made makes using used uses use gets got get set "
+    "sets part parts case cases way ways form forms arm arms leg legs "
+    "path paths side sides bound bounds value values field fields file "
+    "files line lines range ranges list lists map maps tag tags constr "
+    "datum data redeemer redeemers param params purpose purposes check "
+    "checked gate gates cast casts view views proof prove proves proofed "
+    "probe probes wire width shape trace traces order orders example "
+    "examples instance item items tree trees leaf leaves node nodes net "
+    "ground grounds reads read never ever always nevertheless moreover "
+    "furthermore instead still back front top bottom head heads tail "
+    "tails fine fail failed fails failure pass passed passes failopen "
+    "failclosed open closed finite infinite non plus minus equal equals "
+    "exactly strict strictly looser tighter weaker stronger wider older "
+    "newer above below".split())
+
+
+def why_tokens(why):
+    toks = []
+    for t in _LINK_RX.findall(why or ""):
+        t = t.lower().strip("'")
+        if t in STOPWORDS:
+            continue
+        toks.append(t)
+    return toks
+
+
+def stem(tok):
+    # Plurals ("nfts" -> "nft", "delegates" -> "delegate"). Threshold
+    # len>3 keeps short words ("gas", "bus") intact; "ss" endings
+    # ("class") never strip.
+    if len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss"):
+        return tok[:-1]
+    return tok
+
+
+def code_shaped(tok):
+    """A token shaped like code: snake_case or CamelCase with an
+    interior capital (not an acronym, not a plain word, not a number,
+    not a merely sentence-initial Titlecase word). Only these bind
+    the linkage half: behavioral paraphrase ("datum unread", "owner
+    sig required") names nothing checkable, while an encoder or
+    constructor ("PriceBetDatum", "key_signed", "input_datum") must
+    occur at the cited lines. Case-sensitive: callers must pass the
+    raw token (why_tokens lowercases).
+    """
+    if "_" in tok:
+        return True
+    if len(tok) > 3 and any(c.isupper() for c in tok[1:]) and any(
+            c.islower() for c in tok[1:]):
+        # Mixed-case CamelCase ("PriceBetDatum", "isEntirelyBefore").
+        # ALL-CAPS ("WITHDRAW", "NFT", "CBL") is shouting or an acronym:
+        # matching it case-insensitively would bind lane-doc ids like
+        # CBL-30 that never occur in source code.
+        return True
+    return False
+
+
+_EVIDENCE_EXTS = frozenset(
+    "tsv csv log txt png svg pdf html xml".split())
+
+
+def code_tokens(why, drop=()):
+    """Code-shaped tokens of a context (raw case for shape, lowered
+    for matching). Trailing possessive 's is stripped first, so
+    "RemoveDelegate's" binds "RemoveDelegate". Evidence-artifact names
+    ("cu022_shape.tsv") never bind: they are lane files, not source
+    encoders. A filename stem dropped as bare location ("htlc" in
+    "htlc.ak:19") is kept when qualified ("ValidityInterval.from"):
+    the qualifier names the namespace, so the token identifies code.
+    """
+    out = []
+    # Evidence-artifact filenames ("cu022_shape.tsv") never bind: they
+    # are lane files, not source encoders. (_LINK_RX never spans the
+    # dot, so collect their stems from the raw text.)
+    ev = set(m.group(1).lower() for m in re.finditer(
+        r"([A-Za-z0-9_]+)\.(?:%s)\b" % "|".join(sorted(_EVIDENCE_EXTS)),
+        why or ""))
+    # Qualified names (X.y where y is not a file extension): both
+    # parts identify code.
+    qualified = set()
+    for m in re.finditer(r"([A-Za-z_][A-Za-z0-9_']*)\.([A-Za-z_][A-Za-z0-9_]*)",
+                         why or ""):
+        if m.group(2).lower() not in CODE_EXTS:
+            qualified.add(m.group(1).lower())
+            qualified.add(m.group(2).lower())
+    for t in _LINK_RX.findall(why or ""):
+        if t.endswith("'s") or t.endswith("'S"):
+            t = t[:-2]
+        tl = t.lower().strip("'")
+        if tl in STOPWORDS or tl in ev:
+            continue
+        if not code_shaped(t):
+            continue
+        if tl in drop or stem(tl) in drop:
+            if tl not in qualified and stem(tl) not in qualified:
+                continue
+        out.append(tl)
+    return out
+
+
+def cite_contexts(paragraph):
+    """[(cite, fragment)] for each cite occurrence in a paragraph.
+
+    Cites are masked before sentence-splitting so their interior
+    periods never split, and `//` / `;` separators split (battery whys
+    pack source-claim and artifact-claim in one line). Within a
+    sentence carrying several cites, each cite owns the fragment since
+    the previous cite (clause-level attribution): a sentence rejecting
+    on "bidder sig (f:10), higher bid (f:20)" must not demand the
+    first clause's encoder at the second cite's lines.
+    """
+    masks = []
+
+    def mask(m):
+        masks.append(m.group(0))
+        return "\x00%d\x00" % (len(masks) - 1)
+
+    masked = CITE_RX.sub(mask, paragraph)
+    sents = re.split(r"\s*//\s*|(?<=[.;!?])\s+", masked)
+    out = []
+    for s in sents:
+        spans = [(m.group(1), m.start(), m.end())
+                 for m in re.finditer(r"\x00(\d+)\x00", s)]
+        for i, (idx, _start, end) in enumerate(spans):
+            frag = s[spans[i - 1][2] if i else 0:end]
+            for j, orig in enumerate(masks):
+                frag = frag.replace("\x00%d\x00" % j, orig)
+            # Blank cite strings: a sibling cite's filename in this
+            # fragment ("price_bet_test.ak") is location, not an
+            # encoder the cited lines must contain.
+            frag = CITE_RX.sub(" ", frag)
+            frag = " ".join(frag.split())
+            if frag:
+                out.append((masks[int(idx)], frag[:600]))
+    return out
+
+
+def linkage_ok(why, cited_text, drop=()):
+    """Does the prose name code visible at the cited lines?
+
+    Only code-shaped tokens bind (see code_shaped). Tokens matching
+    `drop` (the cited file's own stem) are ignored. A context naming
+    no code-shaped token passes on existence+range: the invented-
+    encoder-text bite names a phantom encoder, so it still bites.
+    """
+    toks = code_tokens(why, drop)
+    if not toks:
+        return True, "no code-shaped burden"
+    hay = cited_text.lower()
+    for t in toks:
+        if t in hay or stem(t) in hay:
+            return True, t
+    return False, "none of %d code tokens at cited lines" % len(toks)
+
+
+LINK_WINDOW = 5
+
+
+def plain_tokens(why, drop=()):
+    """All non-stopword tokens (lowered), for the lenient tier."""
+    out = []
+    for t in _LINK_RX.findall(why or ""):
+        if t.endswith("'s") or t.endswith("'S"):
+            t = t[:-2]
+        tl = t.lower().strip("'")
+        if tl in STOPWORDS:
+            continue
+        if tl in drop or stem(tl) in drop:
+            continue
+        out.append(tl)
+    return out
+
+
+def linkage_in_window(why, lines, lohi, drop=(), width=LINK_WINDOW):
+    """linkage_ok against the cited lines plus a neighborhood.
+
+    The cited range itself is checked exactly (file/line existence is
+    separate); the encoder may be named up to `width` lines away (the
+    cite anchors an arm, the prose names its handler). Each cited
+    sub-range is tried independently: a sentence carrying several
+    cites links each cite to its own neighborhood. Two tiers: a
+    code-shaped token must link when the prose names code; otherwise
+    any shared plain word (often a code comment: "exact equality")
+    also links. A phantom encoder bites at both tiers.
+    """
+    for lo1, hi1 in lohi:
+        win = "\n".join(lines[max(0, lo1 - 1 - width):hi1 + width])
+        good, info = linkage_ok(why, win, drop)
+        if good:
+            return True, info
+        for t in plain_tokens(why, drop):
+            if t in win.lower() or stem(t) in win.lower():
+                return True, "plain overlap %r" % t
+    return False, "no code or plain token within %d lines" % width
+
+
+# ------------------------------------------------------------------ #
+# Row-datum Data parsing (the `(con data ...)` pluc arg form).        #
+# ------------------------------------------------------------------ #
+
+_TOKEN_RX = re.compile(
+    r"Constr|List|Map|I|B|\(|\)|\[|\]|,|#(?:[0-9a-fA-F]+)?|-?\d+"
+    r'|"(?:[^"\\]|\\.)*"')
+
+
+def parse_data(text):
+    """Parse one `(con data ...)` (or bare Data) s-expression.
+
+    Accepts both the comma-separated legacy battery encoding
+    (`Constr 0 [B #aa, I 0]`, `Map [(k, v), ...]`) and the
+    space-separated pluc encoding (`Constr 0 [B #aa I 0]`,
+    `Map [(k v) ...]`).
+    """
+    toks = [t for t in _TOKEN_RX.findall(text) if t.strip()]
+    pos = [0]
+
+    def peek():
+        return toks[pos[0]] if pos[0] < len(toks) else ""
+
+    def eat(want=None):
+        t = peek()
+        if want is not None and t != want:
+            raise ValueError("want %r got %r" % (want, t))
+        pos[0] += 1
+        return t
+
+    def seq(end):
+        """One or more comma-or-space-separated nodes up to `end`."""
+        out = [node()]
+        while peek() not in (end, ""):
+            if peek() == ",":
+                eat(",")
+                if peek() == end:
+                    break
+            out.append(node())
+        return out
+
+    def node():
+        t = peek()
+        if t == "Constr":
+            eat()
+            tag = int(eat())
+            eat("[")
+            fs = []
+            if peek() != "]":
+                fs = seq("]")
+            eat("]")
+            return ("constr", tag, fs)
+        if t == "List":
+            eat()
+            eat("[")
+            fs = []
+            if peek() != "]":
+                fs = seq("]")
+            eat("]")
+            return ("list", fs)
+        if t == "Map":
+            eat()
+            eat("[")
+            ps = []
+            if peek() != "]":
+                while True:
+                    eat("(")
+                    k = node()
+                    if peek() == ",":
+                        eat(",")
+                    v = node()
+                    eat(")")
+                    ps.append((k, v))
+                    if peek() == ",":
+                        eat(",")
+                    if peek() == "]":
+                        break
+            eat("]")
+            return ("map", ps)
+        if t == "I":
+            eat()
+            return ("int", int(eat()))
+        if t == "B":
+            # pluc prints byte strings as `B #<hex>` (two tokens).
+            eat()
+            hexpart = ""
+            if peek().startswith("#"):
+                hexpart = eat()[1:]
+            return ("bytes", hexpart)
+        if t == "(":
+            eat("(")
+            if peek() == "con":
+                eat("con")
+                eat("data")
+                v = node()
+                eat(")")
+                return ("con-data", v)
+            vs = seq(")")
+            eat(")")
+            return vs[0] if len(vs) == 1 else ("tuple", vs)
+        if t == "con":
+            eat("con")
+            eat("data")
+            return ("con-data", node())
+        raise ValueError("unexpected %r" % t)
+
+    v = node()
+    if pos[0] != len(toks):
+        raise ValueError("trailing tokens %r" % (toks[pos[0]:pos[0] + 3],))
+    return v
+
+
+# V3 ScriptInfo tags: 0 Minting | 1 Spending | 2 Rewarding |
+# 3 Certifying | 4 Voting | 5 Proposing.
+def scriptinfo_datum(arg):
+    """Classify the spending datum carried by a row arg.
+
+    Returns ("datum", shape) where shape is (tag, arity) for a
+    constructor datum or ("raw", kind) for a non-constructor datum;
+    ("absent",) for a Nothing datum; ("nondatum", reason) when the
+    purpose carries no datum (minting etc.); ("unparsed", reason)
+    when the arg is not a well-formed V3 context.
+    """
+    try:
+        v = parse_data(arg)
+    except (ValueError, IndexError) as e:
+        return ("unparsed", "parse: %s" % str(e)[:80])
+    if isinstance(v, tuple) and v[0] == "con-data":
+        v = v[1]
+    if not (isinstance(v, tuple) and v[0] == "constr"):
+        return ("unparsed", "top is not Constr")
+    _, _tag, fields = v
+    if len(fields) != 3:
+        return ("unparsed", "ctx arity %d != 3" % len(fields))
+    si = fields[2]
+    if not (isinstance(si, tuple) and si[0] == "constr"):
+        return ("unparsed", "scriptinfo not Constr")
+    _, si_tag, si_fields = si
+    if si_tag != 1:
+        return ("nondatum", "purpose tag %d" % si_tag)
+    if len(si_fields) != 2:
+        return ("unparsed", "spending arity %d != 2" % len(si_fields))
+    dat = si_fields[1]
+    if not (isinstance(dat, tuple) and dat[0] == "constr"):
+        return ("unparsed", "datumopt not Constr")
+    if dat[1] == 1 and not dat[2]:
+        return ("absent",)
+    if dat[1] == 0 and len(dat[2]) == 1:
+        d = dat[2][0]
+        if isinstance(d, tuple) and d[0] == "constr":
+            return ("datum", (d[1], len(d[2])))
+        if isinstance(d, tuple):
+            return ("datum", ("raw", d[0]))
+        return ("datum", ("raw", "atom"))
+    return ("unparsed",
+            "datumopt shape tag=%s arity=%s" % (dat[1], len(dat[2])))
+
+
+# ------------------------------------------------------------------ #
+# Original datum-type extraction (per-language, structural).          #
+# Every _X_types returns {typename: [(tag, name, arity)]} with        #
+# declaration-order tags (explicit CONSTR_ID wins for Opshin).        #
+# ------------------------------------------------------------------ #
+
+def _balanced_bodies(text, keyword_rx):
+    """Yield (name, body) for each `keyword Name ... {`...`}` block,
+    matching braces by depth (constructor field braces nest)."""
+    out = []
+    for m in re.finditer(keyword_rx, text):
+        name, depth, i = m.group(1), 0, m.end() - 1
+        # m ends with the opening brace.
+        start = i + 1
+        while i < len(text):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    out.append((name, text[start:i]))
+                    break
+            i += 1
+    return out
+
+
+def _split_top(body):
+    """Split on depth-0 commas (constructor / field boundary).
+
+    Angle brackets count as depth (generic field types like
+    Pairs<PolicyId, Int> must not split); stray comparison operators
+    inside type bodies are rare enough to ignore.
+    """
+    top, depth, cur = [], 0, ""
+    for ch in body + ",":
+        if ch in "{[(<":
+            depth += 1
+        elif ch in "}]>)":
+            depth -= 1
+        if ch == "," and depth == 0:
+            top.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return top
+
+
+def _aiken_types(text):
+    types = {}
+    for name, body in _balanced_bodies(
+            # The opening brace must sit on the type's own line: a `=`
+            # alias (no brace) must not swallow the next definition.
+            text, r"(?:pub\s+)?type\s+(\w+)[^\n{]*\{"):
+        cons = []
+        for seg in _split_top(body):
+            seg = seg.strip()
+            cm = re.match(r"(\w+)(?:\s*\{([\s\S]*)\})?$", seg)
+            if not cm:
+                # Bare-word constructor lists (`BID WITHDRAW END`).
+                words = [w for w in re.findall(r"[A-Za-z_]\w*", seg)
+                         if w not in ("type", "pub")]
+                if words and all(re.fullmatch(r"[A-Za-z_]\w*", w) for w in
+                                 seg.split()):
+                    for w in words:
+                        cons.append((len(cons), w, 0))
+                continue
+            cname, cfields = cm.group(1), cm.group(2)
+            if cfields is None:
+                cons.append((len(cons), cname, 0))
+            else:
+                fields = [f.strip() for f in _split_top(cfields) if f.strip()]
+                cons.append((len(cons), cname, len(fields)))
+        if not cons:
+            # Record shorthand: the body is a field list (`seller: VKH,
+            # ...`), i.e. a single tag-0 constructor.
+            fields = [s for s in _split_top(body)
+                      if ":" in s and s.strip()]
+            if fields:
+                cons = [(0, name, len(fields))]
+        if cons:
+            types[name] = cons
+    return types
+
+
+def _helios_types(text):
+    types = {}
+    for name, body in _balanced_bodies(text, r"struct\s+(\w+)[^\n{]*\{"):
+        fields = [ln for ln in body.splitlines()
+                  if ":" in ln and "func " not in ln
+                  and "(" not in ln.split(":")[0]]
+        types[name] = [(0, name, len(fields))]
+    for name, body in _balanced_bodies(text, r"enum\s+(\w+)[^\n{]*\{"):
+        top, depth, cur = [], 0, ""
+        for ch in body + ",":
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            if ch == "," and depth == 0:
+                top.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        cons = []
+        for seg in top:
+            seg = seg.strip()
+            cm = re.match(r"(\w+)(?:\s*\{([^}]*)\})?$", seg, re.S)
+            if not cm:
+                continue
+            cname, cfields = cm.group(1), cm.group(2)
+            if cfields is None:
+                cons.append((len(cons), cname, 0))
+            else:
+                cons.append((len(cons), cname,
+                             len([f for f in cfields.split(",") if f.strip()])))
+        if cons:
+            types[name] = cons
+    return types
+
+
+def _haskell_types(text):
+    """Returns (types, machines).
+
+    types: {TypeName: [(tag, ctor, arity)]}. machines: {Alias:
+    (state_type, input_type)} from `type A = [M.]StateMachine S I`.
+    """
+    types, machines = {}, {}
+    for m in re.finditer(
+            r"data\s+(\w+)[^\n=]*(?:\n[ \t]+[^\n=]*)?="
+            r"\s*([^\n]+(?:\n\s*\|[^\n]+)*)((?:\n\s*\{[^}]*\})?)", text):
+        name, rhs, tail = m.group(1), m.group(2), m.group(3)
+        cons = []
+        for alt in rhs.split("|"):
+            alt = alt.strip()
+            cm = re.match(r"(\w+)\s*(?:\{([^}]*)\})?\s*(.*)$", alt, re.S)
+            if not cm:
+                continue
+            cname = cm.group(1)
+            if cm.group(2) is not None:
+                fields = [f for f in cm.group(2).split(",") if f.strip()]
+                cons.append((len(cons), cname, len(fields)))
+            else:
+                rest = cm.group(3).strip()
+                if rest and not rest.startswith("--"):
+                    toks = [t for t in re.split(r"\s+", rest)
+                            if t and not t.startswith("(") and t != "->"]
+                    cons.append((len(cons), cname, len(toks)))
+                else:
+                    cons.append((len(cons), cname, 0))
+        # Ormolu style: a single bare constructor with its record block on
+        # the following lines (`= Ctor\n { f :: T, ... }`).
+        if (len(cons) == 1 and cons[0][2] == 0 and "|" not in rhs
+                and tail.strip().startswith("{")):
+            inner = tail.strip()[1:].rstrip("}").rstrip()
+            if inner.endswith("}"):
+                inner = inner[:-1]
+            fields = [f for f in inner.split(",") if f.strip()]
+            cons = [(0, cons[0][1], len(fields))]
+        if cons:
+            types[name] = cons
+    for m in re.finditer(r"newtype\s+(\w+)[^\n=]*=\s*(\w+)", text):
+        types[m.group(1)] = [(0, m.group(2), 1)]
+    for m in re.finditer(
+            r"type\s+(\w+)[^=\n]*=\s*(?:\w+\.)?StateMachine\s+(\w+)\s+(\w+)",
+            text):
+        machines[m.group(1)] = (m.group(2), m.group(3))
+    return types, machines
+
+
+def _scalus_types(text):
+    types = {}
+    for m in re.finditer(r"case\s+class\s+(\w+)[^\n(]*\(([^)]*)\)", text):
+        name, params = m.group(1), m.group(2)
+        arity = len([p for p in params.split(",") if p.strip()])
+        types[name] = [(0, name, arity)]
+    for m in re.finditer(r"enum\s+(\w+)[^:]*:(.*?)(?=\n\w|\Z)", text, re.S):
+        name, body = m.group(1), m.group(2)
+        cons = []
+        for cm in re.finditer(r"case\s+(\w+)(?:\(([^)]*)\))?", body):
+            cname, cparams = cm.group(1), cm.group(2)
+            cons.append((len(cons), cname,
+                         len([p for p in (cparams or "").split(",")
+                               if p.strip()])))
+        if cons:
+            types[name] = cons
+    return types
+
+
+def _java_types(text):
+    types = {}
+    for m in re.finditer(r"record\s+(\w+)\s*\(([^)]*)\)", text):
+        name, params = m.group(1), m.group(2)
+        arity = len([p for p in params.split(",") if p.strip()])
+        types[name] = [(0, name, arity)]
+    return types
+
+
+def _pebble_types(text):
+    types = {}
+    for name, body in _balanced_bodies(text, r"state\s+(\w+)[^\n{]*\{"):
+        fields, depth = [], 0
+        for ln in body.splitlines():
+            s = ln.split("//")[0]
+            depth += s.count("{") - s.count("}")
+            if depth != 0:
+                continue
+            s = s.strip().rstrip(";")
+            fm = re.match(r"(\w+)\s*:\s*[^();]+$", s)
+            if fm and "(" not in s:
+                fields.append(fm.group(1))
+        types[name] = [(0, name, len(fields))]
+    return types
+
+
+def _opsin_types(text):
+    types = {}
+    for m in re.finditer(
+            r"(?:@dataclass[^\n]*\n)?class\s+(\w+)\s*\(([^)]*)\):"
+            r"(.*?)(?=\n@|\ndef\s|\nclass\s|\Z)",
+            text, re.S):
+        name, bases, body = m.group(1), m.group(2), m.group(3)
+        if "PlutusData" not in bases and "PlutusData" not in body[:200]:
+            continue
+        fields = [ln for ln in body.splitlines()
+                  if re.match(r"\s+\w+\s*:", ln) and "def " not in ln]
+        cid = re.search(r"CONSTR_ID\s*=\s*(\d+)", body)
+        # No explicit CONSTR_ID: the compiler assigns the tag (opshin
+        # hashes the record-type string). None = tag unchecked, arity
+        # still enforced.
+        tag = int(cid.group(1)) if cid else None
+        types[name] = [(tag, name, len(fields))]
+    return types
+
+
+_GENERIC_DATUM_RX = re.compile(
+    r"\b(?:Option\s*\[\s*Data\s*\]|BuiltinData|Data)\b")
+
+
+def _merge_types(base, extra):
+    """Merge sibling-module types under SOURCE defs (SOURCE wins)."""
+    for name, cons in extra.items():
+        base.setdefault(name, cons)
+    return base
+
+
+def _types_of(text, ext):
+    """(types, machines) for one file; machines only for Haskell."""
+    if ext == "ak":
+        return _aiken_types(text), {}
+    if ext == "hl":
+        return _helios_types(text), {}
+    if ext in ("hs", "plutus", "uplc", "purs"):
+        return _haskell_types(text)
+    if ext == "java":
+        return _java_types(text), {}
+    if ext == "pebble":
+        return _pebble_types(text), {}
+    if ext == "scala":
+        return _scalus_types(text), {}
+    if ext == "py":
+        return _opsin_types(text), {}
+    return None, {}
+
+
+def datum_type_of(text, ext, siblings=()):
+    """Datum constructors of an original.
+
+    ("generic",) when the spending entry point takes Option<Data>/Data;
+    ("concrete", [(tag, name, arity)]) otherwise; ("unknown", reason)
+    when no datum shape is locatable. `siblings` is a list of
+    (text, ext) from same-repo helper modules (e.g. Aiken `use`
+    targets): their types fill gaps under the SOURCE file's own
+    definitions. A None tag means compiler-assigned (arity still
+    enforced).
+    """
+    machines = {}
+    types, machines = _types_of(text, ext)
+    if types is None:
+        return ("unknown", "no extractor for .%s" % ext)
+    for sib_text, sib_ext in siblings:
+        sib_types, sib_machines = _types_of(sib_text, sib_ext)
+        if sib_types is None:
+            continue
+        _merge_types(types, sib_types)
+        for alias, sm in sib_machines.items():
+            machines.setdefault(alias, sm)
+    # Anchor 1: a spending entry point's datum-typed parameter. Prefer a
+    # datum-named parameter; fall back to a generic-typed one. Entry
+    # paren blocks are balanced-scanned so every parameter is seen.
+    pairs = []
+    for m in re.finditer(
+            r"(?:spend|main|validator|mkValidator|handle)\s*\(", text):
+        depth, i, start = 0, m.end() - 1, m.end() - 1
+        while i < len(text):
+            if text[i] == "(":
+                depth += 1
+            elif text[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        for pm in re.finditer(r"(\w+)\s*:\s*([\w\[\]<>,\s/]+?)(?:,|\)|$)",
+                             text[start:i]):
+            pairs.append((pm.group(1).lower(), pm.group(2)))
+    # Opshin purpose-style validators read the datum off the resolved
+    # input: `datum: Type = resolve_datum_unsafe(...)`.
+    for m in re.finditer(
+            r"(\w+)\s*:\s*(\w+)\s*=\s*resolve_datum_unsafe", text):
+        pairs.append(("datum", m.group(2)))
+    # Haskell/PlutusTx entry points declare `name :: Datum -> ...` (no
+    # parens). The first arrow argument is the datum type; a
+    # `...ValidatorType M` / `StateMachine S I` mention anchors the state
+    # machine's state type instead.
+    for m in re.finditer(
+            r"(?:mkValidator|mkMintingPolicy|mkStakeValidator|validator|validate|spend|main)"
+            r"\s*::\s*([^\n]+?)(?:\n\s*\n|\n\w|\Z)", text):
+        sig = m.group(1).replace("\n", " ")
+        args = [a.strip() for a in sig.split("->")]
+        if len(args) >= 2:
+            pairs.append(("datum", args[0]))
+        vm = re.search(r"ValidatorType\s+(\w+)", sig)
+        if vm:
+            pairs.append(("datum", vm.group(1)))
+        sm = re.search(r"(?:\w+\.)?StateMachine\s+(\w+)\s+(\w+)", sig)
+        if sm:
+            pairs.append(("datum", sm.group(1)))
+    named = [p for p in pairs
+             if "datum" in p[0] or p[0] in ("d", "dat")]
+    for pname, ptype in named + pairs:
+        if "datum" not in pname and pname not in ("d", "dat"):
+            if not _GENERIC_DATUM_RX.search(ptype):
+                continue
+            return ("generic",)
+        # An Option<Inner> datum unwraps to Inner (the row datum is the
+        # Maybe payload); bare Data stays generic.
+        opt = re.search(r"Option\s*[<\[]\s*(\w+)", ptype)
+        if opt:
+            inner = opt.group(1)
+            if inner in ("Data", "BuiltinData"):
+                return ("generic",)
+            if inner in types:
+                return ("concrete", types[inner])
+            continue
+        tname = re.search(r"(\w+)", ptype)
+        tword = tname.group(1) if tname else ""
+        # A state-machine alias anchors its state (datum) type.
+        if tword in machines:
+            state = machines[tword][0]
+            if state in types:
+                return ("concrete", types[state])
+            return ("unknown",
+                    "state-machine state type %s not defined" % state)
+        if _GENERIC_DATUM_RX.search(ptype):
+            # Qualified mentions (Builtin.BuiltinData) also count.
+            if re.search(r"BuiltinData|\bData\b", ptype):
+                return ("generic",)
+            if tword in types:
+                return ("concrete", types[tword])
+            continue
+        if tword in types:
+            return ("concrete", types[tword])
+    # Anchor 2: a type literally named *Datum*.
+    for tname in sorted(types):
+        if "datum" in tname.lower():
+            return ("concrete", types[tname])
+    # Anchor 3: a single data type in the file.
+    if len(types) == 1:
+        return ("concrete", next(iter(types.values())))
+    # Fallback: the entry point exists but takes no datum at all (e.g.
+    # an Opshin `validator(script, context)`): the original imposes no
+    # datum shape, so any well-formed datum matches.
+    if pairs and not any(
+            "datum" in p or p in ("d", "dat")
+            or "data" in t.lower()
+            for p, t in pairs) and not any(
+                "datum" in t for t in types):
+        return ("generic",)
+    return ("unknown", "no datum anchor in .%s original" % ext)
+
+
+# ------------------------------------------------------------------ #
+# Unit-side datum records and datum-divergence disclosures.           #
+# ------------------------------------------------------------------ #
+
+RECORD_RX = re.compile(
+    r"(\w+)\s*=\s*record\b(?:\s*constr\s*(\d+))?(.*?)\bend\s*;", re.S)
+DATUM_AS_RX = re.compile(r"\.\s*[Dd]atum\s+as\s+(\w+)")
+
+
+def unit_datum_records(unit_dir):
+    """({name: (tag, arity)}, {bound names}) from a unit's .pascard.
+
+    Records come from `Name = record [constr N] ... end` declarations
+    (bare records are Constr 0). Bound names are the cast targets of
+    `X.Datum as Name` — the record the spending datum is decoded to.
+    """
+    shapes, bound = {}, set()
+    for p in sorted(Path(unit_dir).glob("*.pascard")):
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for m in RECORD_RX.finditer(text):
+            fields = [f for f in m.group(3).split(";") if ":" in f]
+            tag = int(m.group(2)) if m.group(2) else 0
+            shapes[m.group(1)] = (tag, len(fields))
+        for m in DATUM_AS_RX.finditer(text):
+            bound.add(m.group(1))
+    return shapes, bound
+
+
+# A disclosure line that both names a datum divergence (relocation,
+# stand-in, wire-width, strictness) and grounds it (wire shape or
+# source cite). Both halves must sit on ONE line so the quote the
+# checker reports is self-contained.
+DATUM_DISC_RX = re.compile(
+    r"relocat\w+[^\n]{0,120}\bdatum\b|\bdatum\b[^\n]{0,120}relocat\w+"
+    r"|stand-in[^\n]{0,120}\bdatum\b|\bdatum\b[^\n]{0,120}stand-in"
+    r"|binds the source datum|wire[ -]width record|exact-arity"
+    r"|hash tag|strictness difference|retired \d+-field record"
+    r"|datum encoding", re.I)
+GROUND_RX = re.compile(
+    r"Constr \d+(?:/\d+)?|\b\d+-field\b"
+    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven"
+    r"|twelve)-field\b|hash tag|tag \d+"
+    r"|[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|hs|ak|scala|ts|js|hl|pebble"
+    r"|pluto|purs|java):\d+")
+
+_NUMWORD = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+            "eleven": 11, "twelve": 12}
+
+
+def _arity_word(w):
+    w = w.lower()
+    return int(w) if w.isdigit() else _NUMWORD.get(w)
+
+
+def disclosure_shapes(lines):
+    """Licensed (tag|None, arity|None) shapes from disclosure lines.
+
+    Only lines that both disclose (DATUM_DISC_RX) and ground
+    (GROUND_RX) license shapes; the checker quotes the line.
+    """
+    out = []
+    for line in lines:
+        if not (DATUM_DISC_RX.search(line) and GROUND_RX.search(line)):
+            continue
+        for m in re.finditer(r"Constr (\d+)/(\d+)", line):
+            # `dispatched at Constr 0/1`: each tag licensed, arity open.
+            out.append((int(m.group(1)), None, line))
+            out.append((int(m.group(2)), None, line))
+        for m in re.finditer(r"Constr (\d+)\s*\[([^\]]*)\]", line):
+            inner = m.group(2).strip()
+            if not inner:
+                out.append((int(m.group(1)), 0, line))
+                continue
+            parts = ([p for p in inner.split(",") if p.strip()]
+                     if "," in inner else inner.split())
+            out.append((int(m.group(1)), len(parts), line))
+        for m in re.finditer(r"Constr (\d+)(?!\s*\[|\d)", line):
+            if not any(t == int(m.group(1)) for t, _, _ in out):
+                out.append((int(m.group(1)), None, line))
+        for m in re.finditer(
+                r"\b(\d+|one|two|three|four|five|six|seven|eight|nine"
+                r"|ten|eleven|twelve)-field\b", line, re.I):
+            out.append((None, _arity_word(m.group(1)), line))
+    return out
+
+
+def disclosure_lines(unit_dir):
+    """All disclosure-shaped lines (LIMITATIONS.md + .pascard banner)."""
+    lines = []
+    for fn in ("LIMITATIONS.md",):
+        p = Path(unit_dir) / fn
+        if p.is_file():
+            lines.extend(p.read_text(encoding="utf-8",
+                                     errors="replace").splitlines())
+    for p in sorted(Path(unit_dir).glob("*.pascard")):
+        head = p.read_text(encoding="utf-8",
+                           errors="replace").split("*)")[0]
+        lines.extend(head.splitlines())
+    return lines
+
+
+def shape_licensed(shape, licensed):
+    """A licensed (tag|None, arity|None) entry covers the row shape."""
+    tag, ar = shape
+    for t, a in licensed:
+        if (t is None or t == tag) and (a is None or a == ar):
+            return True
+    return False
+
+
+def assess_row(shape, orig, licensed, dual_quotes):
+    """One accept-row datum verdict.
+
+    shape: (tag, arity) or ("raw", kind). orig: datum_type_of result.
+    licensed: set of (tag|None, arity|None) from declared records plus
+    disclosure shapes. dual_quotes: disclosure lines that both disclose
+    and ground (for the exemption quote).
+
+    Returns ("pass", kind) | ("exempt", quote) | ("fail", reason).
+    R1 (license) binds only rows the original does not cover: honest
+    unit-datums and consumed subsets always pass via the original.
+    """
+    taglike = isinstance(shape, tuple) and shape[0] != "raw"
+    covered = (orig[0] == "concrete" and taglike and any(
+        (t is None or t == shape[0]) and shape[1] <= a
+        for (t, _n, a) in orig[1]))
+    if orig[0] == "generic" or covered:
+        return ("pass", "generic-original" if orig[0] == "generic"
+                else "consumed-subset")
+    # Beyond the original: a dual disclosure line must exist, and a
+    # constructor shape must additionally be licensed (declared record
+    # or disclosure-named shape).
+    if not dual_quotes:
+        return ("fail", "shape %s beyond %s, undisclosed"
+                % (shape, orig[1] if orig[0] == "concrete"
+                   else "unknown-original"))
+    if taglike and not shape_licensed(shape, licensed):
+        return ("fail", "shape %s unlicensed" % (shape,))
+    return ("exempt", dual_quotes[0])

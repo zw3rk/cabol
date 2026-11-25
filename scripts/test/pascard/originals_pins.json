@@ -1,0 +1,63 @@
+{
+  "_note": "Lane 88 r33 (B): reviewed cross-repo pins for original cites that do not live in the unit's SOURCE repo. Used by fetch_originals.py (to fetch) and check_corpus_records.py (to verify). Each entry was resolved against the upstream tree at the pinned commit; `why` records the in-record evidence.",
+  "CU-008-cardano-foundation-template-bet-scalus": {
+    "Contexts.scala": {
+      "repo": "scalus3/scalus",
+      "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+      "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala",
+      "why": "unit header '(scalus3/scalus/ea3f939bdc3b, v1 Contexts.scala:253-259'; LIMITATIONS.md:73 full vendored path"
+    }
+  },
+  "CU-022-cardano-foundation-template-htlc-scalus": {
+    "Contexts.scala": {
+      "repo": "scalus3/scalus",
+      "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+      "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala",
+      "why": "LIMITATIONS.md:40 full path scalus-core/.../v1/Contexts.scala:138-143"
+    },
+    "FromDataMacros.scala": {
+      "repo": "scalus3/scalus",
+      "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+      "path": "scalus-core/shared/src/main/scala/scalus/uplc/builtin/FromDataMacros.scala",
+      "why": "only FromDataMacros.scala in the pinned tree; cited lines 54-60 etc. carry the macro"
+    }
+  },
+  "CU-028-cardano-foundation-template-price-bet-sc": {
+    "Contexts.scala": {
+      "repo": "scalus3/scalus",
+      "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+      "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala",
+      "why": "unit header '(scalus3/scalus ea3f939bdc3b, v1 Contexts.scala:253-259'"
+    }
+  },
+  "CU-138-plutus-apps-use-case-escrow": {
+    "Interval.hs": {
+      "repo": "IntersectMBO/plutus",
+      "commit": "c3077e3665ffaea48bee5c7e177eb1cc0082dc75",
+      "path": "plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs",
+      "why": "unit header 'vendored plutus Interval.hs'; LIMITATIONS.md:78 vendored plutus snapshot c3077e3665ff with PlutusLedgerApi/V1/Interval.hs path"
+    }
+  },
+  "CU-204-vesting": {
+    "vesting.py": {
+      "repo": "cardano-foundation/cardano-templates",
+      "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+      "path": "vesting/offchain/pycardano/vesting.py",
+      "why": "unit header 'pycardano vesting.py:452,474'; LIMITATIONS.md:52 KRD-16 drivers match cardano-templates cbc86fc5d5a2"
+    },
+    "vesting.ts": {
+      "repo": "cardano-foundation/cardano-templates",
+      "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+      "path": "vesting/offchain/meshjs/vesting.ts",
+      "why": "unit header 'meshjs vesting.ts:216-219'; LIMITATIONS.md:52 same pin"
+    }
+  },
+  "CU-210-helios-escrow": {
+    "makeRawFuncs.js": {
+      "repo": "HeliosLang/compiler",
+      "commit": "35440c890c128248f64196cd8394f87bf30de58c",
+      "path": "src/codegen/makeRawFuncs.js",
+      "why": "unit header 'pinned HeliosLang compiler ... makeRawFuncs.js:10695-10708'; LIMITATIONS.md:93 pinned compiler at 35440c890c12; .clog src/codegen/makeRawFuncs.js path"
+    }
+  }
+}
