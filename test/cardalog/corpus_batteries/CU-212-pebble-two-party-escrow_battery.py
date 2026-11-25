@@ -26,8 +26,10 @@
 #     spent-ref inline-datum pin x5 (no datum-equality relation);
 #     first-match selection x1 (no positional output read);
 #     malformed-present-datum recover x1 (no negation; fail-closed)
-# WIRE-DATUM: Constr(tags=0;arity=1) | none @ index.pebble:92-95
-# WIRE-REDEEMER: Constr(tags=0..2;arity=0) @ index.pebble:37-40
+# WIRE-DATUM: Constr(tags=0;arity=1) @ index.pebble:92-95 | none @ index.pebble:92-95 | int @ index.pebble:92-95
+#   (row 12 feeds int datum; row 21 feeds absent datum)
+# WIRE-REDEEMER: Constr(tags=0..2;arity=0) @ index.pebble:37-40 | Constr(tags=3;arity=0) @ index.pebble:37-95
+#   (row 22 negative control: redeemer tag 3, no 4th method: both REJECT)
 #   row 1: index.pebble:41-70 (accept, seller, closed upper D: both ACCEPT)
 #   row 2: index.pebble:49-50 (accept, closed upper D+1: both REJECT)
 #   row 3: index.pebble:49-50 (accept, open upper D+1: disclosed slack)
@@ -119,7 +121,7 @@ rows = [
   ("S1 settle: both sign, any time", "Accept", "Accept", c(SET, [SE, BU], ALWAYS, outputs=[]), ORIG + ":85-89"),
   ("S2 settle: buyer only", "Reject", "Reject", c(SET, [BU], ALWAYS), ORIG + ":88"),
   ("S3 settle: seller only", "Reject", "Reject", c(SET, [SE], ALWAYS), ORIG + ":87"),
-  ("V1 recover: absent datum, Constr 0", "Accept", "Accept", c(ACC, [], ALWAYS, purpose=spend(OWN, 0, None)), ORIG + ":92-95 missing datum"),
+  ("V1 recover: absent datum, Constr 0", "Accept", "Accept", c(ACC, [], ALWAYS, datum=None, purpose=spend(OWN, 0, None)), ORIG + ":92-95 missing datum"),
   ("M1 redeemer Constr 3 [], valid datum, both sign", "Reject", "Reject", c("Constr 3 []", [SE, BU], ALWAYS), ORIG + ":37-95 no 4th method"),
   ("M2 minting purpose, both sign, settle", "Reject", "Reject", c(SET, [SE, BU], ALWAYS, purpose="Constr 0 [B #%s]" % CS), ORIG + ":spend-only"),
   ("A13 accept: tag on 2nd seller output, payment on 1st [DISCLOSED]", "Reject", "Accept", c(ACC, [SE], win, outputs=[pay(PRICE, datum="Constr 0 []"), pay(1, datum=TAGD)]), ORIG + ":61-69 tag+price on first"),

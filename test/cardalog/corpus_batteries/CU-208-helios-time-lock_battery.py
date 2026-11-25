@@ -24,8 +24,10 @@
 #   otherwise: owner signs (:25-27)
 #   is_after is strict on the effective lower bound: closed L -> L > lock;
 #   open L -> L+1 > lock; so a straddling range takes the owner leg
-# WIRE-DATUM: Constr(tags=0;arity=3) @ validator.hl:3-7
-# WIRE-REDEEMER: none (any Data ignored) @ validator.hl:18
+# WIRE-DATUM: Constr(tags=0;arity=3) @ validator.hl:3-7 | none @ validator.hl:3-7
+#   (row 7 negative control: absent datum, owner signs: both REJECT)
+# WIRE-REDEEMER: none @ validator.hl:18 | Constr(tags=0;arity=0) @ validator.hl:18
+#   (rows feed Constr 0: the redeemer is ignored by main(datum, ctx))
 #   row 1: validator.hl:25-27 (owner, range ends at lock-1: both ACCEPT)
 #   row 2: validator.hl:25-27 (owner, closed upper = lock: both ACCEPT)
 #   row 3: validator.hl:22-24 (owner, range starts at lock+1: both REJECT)
@@ -75,6 +77,18 @@ def c(sigs, r=None, datum=None, purpose=None):
             dd, "Constr 0 []")
 
 
+def c_absent():
+    """Row 7 fed tuple at module scope (absent datum: Nothing purpose).
+
+    Built here -- not in __main__ -- so the importable module rows equal
+    the reported rows the live checker re-evaluates.
+    """
+    return (ctx([txin(OWN, 0, txout(SCRIPT, 5000000, script=True, datum="Constr 0 []"))],
+                [txout(BENF, 4000000)], sigs=[OWNR], redeemer="Constr 0 []",
+                range_=rng(None, ub(L - 1)), purpose=spend(datum=None)),
+            None, "Constr 0 []")
+
+
 rows = [
   ("owner signs, range ends at lock-1", "Accept", "Accept", c([OWNR], rng(None, ub(L - 1))), ORIG + ":25-27 owner leg"),
   ("owner signs, closed upper = lock", "Accept", "Accept", c([OWNR], rng(lb(L - 100), ub(L))), ORIG + ":25-27"),
@@ -82,21 +96,14 @@ rows = [
   ("beneficiary signs, lower = lock+1", "Accept", "Accept", c([BENF], rng(lb(L + 1))), ORIG + ":22-24"),
   ("beneficiary signs, closed lower = lock", "Reject", "Reject", c([BENF], rng(lb(L))), ORIG + ":is_after strict"),
   ("stranger signs after lock", "Reject", "Reject", c([STR], rng(lb(L + 5))), ORIG + ":22-28"),
-  ("datum absent, owner signs", "Reject", "Reject", c([OWNR], rng(None, ub(L - 1)), datum="ABSENT"), ORIG + ":Datum typed param"),
+  ("datum absent, owner signs", "Reject", "Reject", c_absent(), ORIG + ":Datum typed param"),
   ("owner signs, straddling range", "Accept", "Accept", c([OWNR], rng(lb(L - 5), ub(L + 5))), ORIG + ":25-27 else-branch"),
   ("owner signs, +inf upper, lower below lock", "Accept", "Accept", c([OWNR], rng(lb(L - 5))), ORIG + ":25-27 else-branch"),
   ("minting purpose, beneficiary signs", "Reject", "Reject", c([BENF], rng(lb(L + 1)), purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":1 spending"),
 ]
 
 if __name__ == "__main__":
-    br = []
-    for (n, o, a, fed, cmt) in rows:
-        ctxstr, dd, red = fed
-        if dd == "ABSENT":
-            ctxstr = ctx([txin(OWN, 0, txout(SCRIPT, 5000000, script=True, datum="Constr 0 []"))],
-                         [txout(BENF, 4000000)], sigs=[OWNR], redeemer="Constr 0 []",
-                         range_=rng(None, ub(L - 1)), purpose=spend(datum=None))
-            fed = (ctxstr, None, "Constr 0 []")
-        br.append((n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt))
+    br = [(n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt)
+          for (n, o, a, fed, cmt) in rows]
     arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
     raise SystemExit(run_rows(TAG, UNIT, br, arts))

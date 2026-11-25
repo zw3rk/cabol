@@ -26,8 +26,10 @@
 #     The strict-decode alternative (hebi dataclass decode rejects a
 #     non-Address vendor eagerly) is UNVERIFIED - hebi is not executable
 #     here and no local copy exists; recorded, not resolved.
-# WIRE-DATUM: Constr(tags=0;arity=3) | none @ marketplace.py:55
-# WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ marketplace.py:14-26
+# WIRE-DATUM: Constr(tags=0;arity=3) @ marketplace.py:55 | none @ marketplace.py:55 | int @ marketplace.py:63
+#   (row 7 negative control: absent datum; row 8 negative control: int datum I 5: both REJECT)
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ marketplace.py:14-26 | Constr(tags=2;arity=0) @ marketplace.py:66-67
+#   (row 12 negative control: redeemer tag 2: both REJECT)
 #   row 1: marketplace.py:29-36,55-63 (buy, vendor paid = price: both ACCEPT)
 #   row 2: marketplace.py:33 (buy, vendor paid price-1: both REJECT)
 #   row 3: marketplace.py:31-36 (buy, nothing paid to vendor: both REJECT)

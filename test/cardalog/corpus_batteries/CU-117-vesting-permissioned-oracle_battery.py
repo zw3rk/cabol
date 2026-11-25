@@ -15,7 +15,8 @@
 #   claim (:56-91): beneficiary signs, after deadline, fee output >= feeCost, oracle ref-input info > limit
 #   refund (:92-93): source key signs
 # WIRE-DATUM: Constr(tags=0;arity=6) @ contract.py:30-41
-# WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ contract.py:43-48
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ contract.py:43-48 | Constr(tags=2;arity=0) @ contract.py:94-95 | int @ contract.py:51-55
+#   (row 7 negative control: bad redeemer tag 2; row 8 negative control: int redeemer on minting purpose: both REJECT)
 #   row 1: contract.py:92-93 (refund-ok: both ACCEPT)
 #   row 2: contract.py:92-93 (refund-nosig: both REJECT)
 #   row 3: contract.py:56-91 (claim-honest: disclosed fail-closed oracle scan)

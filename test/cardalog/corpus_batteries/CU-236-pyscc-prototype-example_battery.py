@@ -19,8 +19,10 @@
 #   disclosed tightening: the schema types pubkeyhash as payment_key_hash,
 #     so a non-28-byte datum key rejects here while the source compares
 #     raw bytes (row 5; unreachable on chain — signatories are 28-byte)
-# WIRE-DATUM: Constr(tags=0;arity=1) @ real_sc.py:4-6
-# WIRE-REDEEMER: Constr(tags=0;arity=0), never read @ real_sc.py:9-10
+# WIRE-DATUM: Constr(tags=0;arity=1) @ real_sc.py:4-6 | none @ real_sc.py:13-14
+#   (row 6 negative control: absent datum, typed param: both REJECT)
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ real_sc.py:9-10
+#   (CancelRedeemer is never read by the validator)
 #   row 1: real_sc.py:14 (datum key signs: both ACCEPT)
 #   row 2: real_sc.py:14 (datum key among several signers: both ACCEPT)
 #   row 3: real_sc.py:14 (no signer: both REJECT)
