@@ -1126,8 +1126,8 @@
 ; current state; no later statement of the iteration runs).
 ; Same value-level route (real exes, real pluc on PATH), at O1 and
 ; default. HEAD pins plus the recorded pre-fix MAIN
-; (CABOL_CBL44_MAIN, lane-41 exe) outcome. Without a MAIN exe its
-; assertions SKIP, never pass.
+; (CABOL_CBL44_MAIN, lane-41 exe) outcome, resolved via
+; test/ref_exe.ml (no hand-set env; a missing MAIN FAILS).
 (test
  (name reg_CBL44_perform_control)
  (libraries ounit2 unix ref_exe)
@@ -1382,11 +1382,12 @@
 
 ; Lane 38 round 2 (S4): homonym, precedence, Unknown-leniency and
 ; hook-agreement cells for CBL-74/75 and the CBL-67 extension.
-; CABOL_L38_BASE (the BASE exe) is supplied by the lane runner.
+; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,
+; CABOL_L38_BASE via test/ref_exe.ml).
 (test
  (name reg_CBL38_homonyms_precedence_unknown)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-   cabol.lsp lsp ounit2 str unix)
+   cabol.lsp lsp ounit2 str unix ref_exe)
  (modules reg_CBL38_homonyms_precedence_unknown)
  (deps ../src/cabol.exe)
  (action
@@ -1397,11 +1398,12 @@
 
 ; Lane 38 round 3 (W1): write-precision cells for the shared
 ; classifier (equal-kind keeps, disagreeing/unproven drops).
-; CABOL_L38_BASE (the BASE exe) is supplied by the lane runner.
+; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,
+; CABOL_L38_BASE via test/ref_exe.ml).
 (test
  (name reg_CBL38_write_precision)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-   cabol.lsp lsp ounit2 str unix)
+   cabol.lsp lsp ounit2 str unix ref_exe)
  (modules reg_CBL38_write_precision)
  (deps ../src/cabol.exe)
  (action
@@ -1412,12 +1414,13 @@
 
 ; Lane 38 round 5 (Z1-Z4): reviewer-R2 blocker cells for the SEARCH
 ; index write, the PERFORM/rest boundary, source-order flush and the
-; ignoring-read builtin view. Both exes supplied by the lane runner
-; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+; ignoring-read builtin view. Lane 86 r31: no hand-set env
+; (CABOL_REVIEW_CLI from the stanza, CABOL_L38_BASE via
+; test/ref_exe.ml).
 (test
  (name reg_CBL38_r5_blockers)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-   cabol.lsp lsp ounit2 str unix)
+   cabol.lsp lsp ounit2 str unix ref_exe)
  (modules reg_CBL38_r5_blockers)
  (deps ../src/cabol.exe)
  (action
@@ -1429,12 +1432,12 @@
 ; Lane 38 round 6 (R1/R2): refusal-phase cells — reviewer-R3 inputs
 ; report BASE's error (or the lane-38 refusal), source-order pins for
 ; two lane-38 mismatches, and the site-specific hook pin. Both exes
-; supplied by the lane runner
-; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,
+; CABOL_L38_BASE via test/ref_exe.ml).
 (test
  (name reg_CBL38_r6_refusal_phase)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-  cabol.lsp lsp ounit2 str unix)
+  cabol.lsp lsp ounit2 str unix ref_exe)
  (modules reg_CBL38_r6_refusal_phase)
  (deps ../src/cabol.exe)
  (action
@@ -1462,12 +1465,13 @@
      (run %{test}))))))
 
 ; Lane 38 round 4 (X1-X4): blocker cells for SET fallback, written
-; built-ins, bare call positions and masking. Both exes supplied by
-; the lane runner (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+; built-ins, bare call positions and masking. Lane 86 r31: no
+; hand-set env (CABOL_REVIEW_CLI from the stanza, CABOL_L38_BASE via
+; test/ref_exe.ml).
 (test
  (name reg_CBL38_r4_blockers)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-   cabol.lsp lsp ounit2 str unix)
+   cabol.lsp lsp ounit2 str unix ref_exe)
  (modules reg_CBL38_r4_blockers)
  (deps ../src/cabol.exe)
  (action
