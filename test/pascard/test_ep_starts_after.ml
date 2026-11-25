@@ -69,7 +69,13 @@ let workspace_root =
   | Some r when r <> "" -> r
   | _ -> Sys.getcwd ()
 
-let repo_path rel = Filename.concat workspace_root rel
+let repo_path rel =
+  (* Lane 88 r31: dune renders %{workspace_root} relative to the build
+     dir ("../.."), which in-process reads resolve against the test
+     cwd — but the CLI resolves a relative --params path against the
+     temp source dir, so hand it an absolute path. *)
+  let p = Filename.concat workspace_root rel in
+  if Filename.is_relative p then Filename.concat (Sys.getcwd ()) p else p
 
 let cli_path =
   match Sys.getenv_opt "PASCARD_PUBLIC_CLI" with
