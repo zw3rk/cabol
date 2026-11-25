@@ -13,20 +13,29 @@
 
 CONTRACT FamilySimpleTransfer
 TARGET PlutusV3
-USES SimpleTransferDatumV1
 
-VALIDATOR SimpleTransfer
-    SPENDING CONTEXT Ctx
-    DIM TransferDatum AS SimpleTransferDatum = Ctx.Datum
+' The source bakes the receiver's payment key hash into the script
+' hash as a validator parameter (simple-transfer.ak:8, applied with
+' PlutusTx.applyCode: one script address per receiver). PARAMETER
+' Receiver below is the typed-parameter spelling (lane 99 r30 B3):
+' no key hash is invented in source text; the 18-row battery applies
+' the instance key as the leading script argument. The per-receiver
+' distinct-address property is preserved: each applied argument
+' yields a distinct applied instance.
+' The source ignores its datum and redeemer (simple-transfer.ak:10:
+' spend _datum_opt _redeemer ...); the validator reads neither, so
+' datum-less spends and any redeemer keep the source's verdicts.
 
-    ' Only the receiver may spend. The source bakes the receiver's
-    ' payment key hash into the script hash as a validator parameter
-    ' (simple-transfer.ak:8); the locked surface has no parameter
-    ' construct (ABA-20), so the key hash travels in the decoded
-    ' datum instead (recorded gap; FC01 reads its beneficiary the
-    ' same way). The source ignores its datum; requiring a
-    ' well-formed one is a recorded fail-closed tightening.
-    REQUIRE TransferDatum.Receiver IN Ctx.Signers
+VALIDATOR SimpleTransfer SPENDING
+    PARAMETER Receiver AS PaymentKeyHash
+
+    ' The source's sole policy gate (simple-transfer.ak:11):
+    ' key_signed(receiver). No datum is read (see above): datum-less
+    ' spends and any redeemer keep the source's verdicts. The
+    ' PARAMETER declares the instance key; the battery compiles the
+    ' unapplied template and applies the instance key as the leading
+    ' script argument at evaluation (this route's parameter ABI).
+    REQUIRE TRANSACTION_SIGNED_BY(Receiver)
 
     ACCEPT
 END VALIDATOR
