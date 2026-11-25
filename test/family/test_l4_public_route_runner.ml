@@ -122,7 +122,7 @@ let replace_assoc key value fields =
 
 let parse_coverage () = Yojson.Safe.from_string (read coverage_path)
 
-(** Every census [source_rows] entry, including AdaBasic source-041 and
+(** Every census [source_rows] entry, including AdaBasic source-048 and
     CardaLog source-032, must match the checked-in file bytes and SHA-256.
     [Runner.load_file] only re-reads enrolled compile bindings, so this is
     the no-refresh-bypass pin for the full inventory. *)
@@ -134,11 +134,17 @@ let test_census_source_rows_match_tree_without_refresh _ =
   in
   (* Lane 48r3: the Oct-15 CR-0002 renumber removed source-001 and
      shifted every later id down by one; the AdaBasic FC01 claim compile
-     source is source-041 (adabasic/claim.abas, bound by the FC01/AdaBasic
+     source was source-041 (adabasic/claim.abas, bound by the FC01/AdaBasic
      route), not source-040 (the FC01 CABOL.md reference row, which no
-     route binds). The old id could never enroll. *)
-  assert_bool "AdaBasic source-041 is an enrolled compile source"
-    (List.mem "source-041" enrolled);
+     route binds). The old id could never enroll.
+     Lane 94 r25-r27: the CardaLog census re-pins added new CardaLog
+     sources ahead of the FC01 rows, renumbering again: the AdaBasic FC01
+     claim compile source is now source-048 (same file, same route), and
+     source-041 is now the CardaLog voting_role census row (not a compile
+     source). Re-pinned here with the renumber reason; the assertion still
+     pins the AdaBasic claim as an enrolled compile source. *)
+  assert_bool "AdaBasic source-048 is an enrolled compile source"
+    (List.mem "source-048" enrolled);
   let json_int location = function
     | `Int value -> value
     | `Intlit text -> int_of_string text
@@ -173,7 +179,7 @@ let test_census_source_rows_match_tree_without_refresh _ =
   List.iter
     (fun id ->
       assert_bool (id ^ " is present in source_rows") (Hashtbl.mem seen id))
-    [ "source-032"; "source-041" ]
+    [ "source-032"; "source-048" ]
 
 let mutate_root key mutate =
   match parse_coverage () with
@@ -260,21 +266,28 @@ let test_rejects_ambiguous_entrypoint_and_bad_digest _ =
   in
   assert_error "compile-source-role" "$.implementation_rows[28].source_bindings"
     (Runner.load_bytes ~repo_root no_dispatch);
+  (* Lane 94 r25-r27: the digest-tamper target was source-038, the bound
+     FC00 karda port compile source. The CardaLog census re-pins renumbered
+     source-038 to the unbound CardaLog shared_signer_count census row, and
+     the loader only re-reads bound compile sources (the full census is
+     pinned by the census-rows test above), so tampering it no longer
+     trips the loader. Re-pinned to source-048, the bound AdaBasic FC01
+     claim compile source (same rejection, same location shape). *)
   let bad_digest =
     mutate_root "source_rows" (function
       | `List rows ->
           `List
             (List.map
                (function
-                 | `List (`String "source-038" :: path :: length :: _digest :: rest) ->
+                 | `List (`String "source-048" :: path :: length :: _digest :: rest) ->
                      `List
-                       (`String "source-038" :: path :: length
+                       (`String "source-048" :: path :: length
                         :: `String (String.make 64 '0') :: rest)
                  | row -> row)
                rows)
       | _ -> assert_failure "source_rows shape")
   in
-  assert_error "source-digest" "$.source_rows[source-038].sha256"
+  assert_error "source-digest" "$.source_rows[source-048].sha256"
     (Runner.load_bytes ~repo_root bad_digest)
 
 let with_fake_path root action =
