@@ -4378,7 +4378,7 @@ and transform_stmt_body ctx stmt =
                                      TPrimApp
                                        (PAdd, [current_val; src_val'], k))
                               | Some rvars ->
-                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:abs_unsigned true
+                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:false true
                                     current_val scale_d src_val'
                                     scale_s slots tens rvars tIf))
                     in
@@ -4520,7 +4520,7 @@ and transform_stmt_body ctx stmt =
                                      TPrimApp
                                        (PAdd, [current_val; src_val'], k))
                               | Some rvars ->
-                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:abs_unsigned true
+                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:false true
                                     current_val scale_d src_val'
                                     scale_s slots tens rvars tIf))
                     in
@@ -4670,7 +4670,7 @@ and transform_stmt_body ctx stmt =
                                             [ current_val'; src_val' ],
                                             k_add ))
                                  | Some rvars ->
-                                     lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:abs_unsigned true
+                                     lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:false true
                                        current_val' scale_d src_val'
                                        scale_s slots tens rvars tIf))
                            in
@@ -4951,7 +4951,7 @@ and transform_stmt_body ctx stmt =
                                      TPrimApp
                                        (PSub, [current_val; src_val'], k))
                               | Some rvars ->
-                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:abs_unsigned false
+                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:false false
                                     current_val scale_d src_val'
                                     scale_s slots tens rvars tIf))
                     in
@@ -5090,7 +5090,7 @@ and transform_stmt_body ctx stmt =
                                      TPrimApp
                                        (PSub, [current_val; src_val'], k))
                               | Some rvars ->
-                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:abs_unsigned false
+                                  lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:false false
                                     current_val scale_d src_val'
                                     scale_s slots tens rvars tIf))
                     in
@@ -5240,7 +5240,7 @@ and transform_stmt_body ctx stmt =
                                             [ current_val'; src_val' ],
                                             k_sub ))
                                  | Some rvars ->
-                                     lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:abs_unsigned false
+                                     lane86_addsub_round_chain ~mode:(if rounded then `Round else `Trunc) ~abs:false false
                                        current_val' scale_d src_val'
                                        scale_s slots tens rvars tIf))
                            in

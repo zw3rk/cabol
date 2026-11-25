@@ -370,6 +370,27 @@ let compute_size_error_unchanged _ =
          \           GOBACK RETURNING WS-M.")
     ~expected:(int_result "0")
 
+(* -1.00 into unsigned 9V99 is a size error: the ON body runs. *)
+let sub_neg_unsigned_on_size_error _ =
+  check_value ~label:"sub-neg-unsigned-on-size-error"
+    ~source:
+      (prog
+         "       01 WS-M PIC 9V99 VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           SUBTRACT 1 FROM WS-M ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-SUBTRACT.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
+(* -1.00 into unsigned 9V99 overflows; the receiver is unchanged. *)
+let sub_neg_unsigned_unchanged _ =
+  check_value ~label:"sub-neg-unsigned-unchanged"
+    ~source:
+      (prog ws_m99
+         "       MAIN.\n\
+         \           SUBTRACT 1 FROM WS-M ON SIZE ERROR CONTINUE END-SUBTRACT.\n\
+         \           GOBACK RETURNING WS-M.")
+    ~expected:(int_result "0")
+
 
 (* VALUE 0.5 into 9V9 aligns at init: raw 5. *)
 let value_decimal_aligns _ =
@@ -521,6 +542,8 @@ let suite =
          "add-size-error-aligns" >:: add_size_error_aligns;
          "add-size-error-unchanged" >:: add_size_error_unchanged;
          "compute-size-error-unchanged" >:: compute_size_error_unchanged;
+         "sub-neg-unsigned-on-size-error" >:: sub_neg_unsigned_on_size_error;
+         "sub-neg-unsigned-unchanged" >:: sub_neg_unsigned_unchanged;
          "value-decimal-aligns" >:: value_decimal_aligns;
          "value-decimal-truncates" >:: value_decimal_truncates;
          "value-int-into-V" >:: value_int_into_v;
