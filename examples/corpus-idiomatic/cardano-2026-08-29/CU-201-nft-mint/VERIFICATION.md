@@ -29,10 +29,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- mechanical state: refused-located-gap
+- diagnostic: KARD-E2800 line 66, column 37-line 66, column 37: only \" and \\ escapes are supported
 
 ## pascard
 

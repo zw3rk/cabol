@@ -31,10 +31,10 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.karda
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- mechanical state: refused-located-gap
+- diagnostic: KARD-E2905 line 244, column 5-line 244, column 30: unknown function `GovernanceFinishVotingLaw`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
 
 ## cardalog
 
