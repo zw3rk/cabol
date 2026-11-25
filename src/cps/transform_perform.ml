@@ -1939,104 +1939,204 @@ and append_tracked count ?(force_gate = false) ?(push = false)
           Utils.cbl84_carry_binder ~from:term ~to_:t;
           Some t
       | None -> None)
-  | TIf (c, th, el) -> (
-      (* Y1 (lane 41 r5, review N12): a branch with no completion point
-         that does not halt — a bare paragraph marker (PERFORM p / THRU
-         as an arm's only statement), a loop the dataflow gate keeps
-         outside, a call — must still run [after] exactly once, so it
-         receives it via the historical TLet fallback. A halting branch
-         (GOBACK/REJECT/ACCEPT) keeps no continuation. Marker branches
-         resolve through [substitute_paragraph_markers]' TLet-marker
-         splice, which threads the rest past the pasted body (or keeps
-         it dead past a GOBACK-ending paragraph). When both branches
-         halt there is no completion point at all, so keep [None] and
-         let the caller wrap the whole term.
-         Lane 86 r9 (NEW-ITEM): inside a splice, a branch applying a
-         known loop self ([selfs]: this loop's or an enclosing loop's
-         recursion, e.g. a TEST AFTER post-test sitting in a nested
-         loop's exits) is left alone — sequencing [after] past it
-         would run the caller rest on every unwind with stale
-         binders. A transfer-tailed branch under [push] (every path
-         ends in a [TContApp], e.g. a body chain ending in an EXIT
-         PERFORM CYCLE jump: it never falls through, and the codegen
-         compiles jumps as returning calls, so the wrapped rest
-         would run on unwind) absorbs instead of wrapping. *)
-      let branch_applies_selfs t =
-        VarSet.exists (fun s -> contains_self_app s t) selfs
-      in
-      (* A branch that can only complete through a transfer: every
-         path ends in a [TContApp] (through [TLet] tails and joins —
-         e.g. a loop-body [TLet] chain ending in an EXIT PERFORM
-         CYCLE jump). It never falls through, so sequencing [after]
-         past it only schedules the caller rest on the codegen's
-         unwind with stale binders; absorbing drops that dead copy.
-         Halts and errors are classified before this (kept), and
-         calls return, so they still receive [after]. *)
-      (* Lane 86 r11 (review r9 B1): a statement such as ADD lowers
-         to a [TLetCont] whose argument is the primitive application to
-         that very continuation ([+(K, 1) -> add_k] with [add_k]'s body
-         holding the EXIT PERFORM CYCLE jump). The primapp unconditionally
-         invokes its continuation, so the whole binding completes exactly
-         where the continuation body completes — following only the
-         argument misses the jump and the transfer-tailed branch is
-         wrapped with a stale-binder rest. *)
-      let rec arg_invokes_cont t k =
-        match strip_located_term t with
-        | TPrimApp (_, _, k') | TContApp (k', _) -> k' = k
-        | TApp (f, _) -> (
-            match strip_located_term f with TVar v -> v = k | _ -> false)
-        | TLet (_, _, body) -> arg_invokes_cont body k
-        | TLetCont (_, _, _, arg) -> arg_invokes_cont arg k
-        | TIf (_, th, el) -> arg_invokes_cont th k && arg_invokes_cont el k
-        | _ -> false
-      in
-      let rec ends_in_jump t =
-        match strip_located_term t with
-        | TContApp _ -> true
-        | TLet (_, _, body) -> ends_in_jump body
-        | TLetCont (k, _, cont_body, arg) ->
-            ends_in_jump arg
-            || (arg_invokes_cont arg k && ends_in_jump cont_body)
-        | TIf (_, th, el) -> ends_in_jump th && ends_in_jump el
-        | _ -> false
-      in
-      let force_opt branch =
-        if branch_halts branch then Some branch
-        else if contains_exit_app exit_conts branch then
-          (* Lane 44: a listed exit transfer in a position the splice
-             above could not thread (not a completion point) would
-             evaluate the loop's exit code early if wrapped — refuse
-             loudly instead of miscompiling. Unreachable for
-             statement-lowered terms (transfers only occur in
-             completion positions, which absorb above). *)
-          refuse_exit_unthreadable ~site:"append-branch" branch
-        else if branch_applies_selfs branch then None
-        else if push && ends_in_jump branch then Some branch
-        else Some (TLet (fresh_var "ignore", branch, after))
-      in
-      let finish opt branch =
-        match opt with Some t -> Some t | None -> force_opt branch
-      in
-      match
-        ( append_tracked count ~force_gate ~push ~exit_conts ~selfs th after,
-          append_tracked count ~force_gate ~push ~exit_conts ~selfs el after )
-      with
-      | None, None when branch_halts th && branch_halts el -> None
-      | None, None -> (
-          match (force_opt th, force_opt el) with
-          | Some th', Some el' ->
-              let t = TIf (c, th', el') in
-              Utils.cbl84_carry_binder ~from:term ~to_:t;
-              Some t
-          | _ -> None)
-      | th_opt, el_opt ->
-          (match (finish th_opt th, finish el_opt el) with
-          | Some th', Some el' ->
-              let t = TIf (c, th', el') in
-              Utils.cbl84_carry_binder ~from:term ~to_:t;
-              Some t
-          | _ -> None))
+  | (TIf (c, th, el) as term) -> (
+        (* Lane 86 r28 (review r26 B1): a lane-86-marked checked join
+           sequences its tail once through a join continuation (see
+           [lane86_share_join_rest]) instead of splicing a copy into
+           both arms; anything else keeps the historical splice below. *)
+        match
+          lane86_share_join_rest count ~force_gate ~push ~exit_conts
+            ~selfs term c th el after
+        with
+        | Some t -> Some t
+        | None -> (
+        (* Y1 (lane 41 r5, review N12): a branch with no completion point
+           that does not halt — a bare paragraph marker (PERFORM p / THRU
+           as an arm's only statement), a loop the dataflow gate keeps
+           outside, a call — must still run [after] exactly once, so it
+           receives it via the historical TLet fallback. A halting branch
+           (GOBACK/REJECT/ACCEPT) keeps no continuation. Marker branches
+           resolve through [substitute_paragraph_markers]' TLet-marker
+           splice, which threads the rest past the pasted body (or keeps
+           it dead past a GOBACK-ending paragraph). When both branches
+           halt there is no completion point at all, so keep [None] and
+           let the caller wrap the whole term.
+           Lane 86 r9 (NEW-ITEM): inside a splice, a branch applying a
+           known loop self ([selfs]: this loop's or an enclosing loop's
+           recursion, e.g. a TEST AFTER post-test sitting in a nested
+           loop's exits) is left alone — sequencing [after] past it
+           would run the caller rest on every unwind with stale
+           binders. A transfer-tailed branch under [push] (every path
+           ends in a [TContApp], e.g. a body chain ending in an EXIT
+           PERFORM CYCLE jump: it never falls through, and the codegen
+           compiles jumps as returning calls, so the wrapped rest
+           would run on unwind) absorbs instead of wrapping. *)
+        let branch_applies_selfs t =
+          VarSet.exists (fun s -> contains_self_app s t) selfs
+        in
+        (* A branch that can only complete through a transfer: every
+           path ends in a [TContApp] (through [TLet] tails and joins —
+           e.g. a loop-body [TLet] chain ending in an EXIT PERFORM
+           CYCLE jump). It never falls through, so sequencing [after]
+           past it only schedules the caller rest on the codegen's
+           unwind with stale binders; absorbing drops that dead copy.
+           Halts and errors are classified before this (kept), and
+           calls return, so they still receive [after]. *)
+        (* Lane 86 r11 (review r9 B1): a statement such as ADD lowers
+           to a [TLetCont] whose argument is the primitive application to
+           that very continuation ([+(K, 1) -> add_k] with [add_k]'s body
+           holding the EXIT PERFORM CYCLE jump). The primapp unconditionally
+           invokes its continuation, so the whole binding completes exactly
+           where the continuation body completes — following only the
+           argument misses the jump and the transfer-tailed branch is
+           wrapped with a stale-binder rest. *)
+        let rec arg_invokes_cont t k =
+          match strip_located_term t with
+          | TPrimApp (_, _, k') | TContApp (k', _) -> k' = k
+          | TApp (f, _) -> (
+              match strip_located_term f with TVar v -> v = k | _ -> false)
+          | TLet (_, _, body) -> arg_invokes_cont body k
+          | TLetCont (_, _, _, arg) -> arg_invokes_cont arg k
+          | TIf (_, th, el) -> arg_invokes_cont th k && arg_invokes_cont el k
+          | _ -> false
+        in
+        let rec ends_in_jump t =
+          match strip_located_term t with
+          | TContApp _ -> true
+          | TLet (_, _, body) -> ends_in_jump body
+          | TLetCont (k, _, cont_body, arg) ->
+              ends_in_jump arg
+              || (arg_invokes_cont arg k && ends_in_jump cont_body)
+          | TIf (_, th, el) -> ends_in_jump th && ends_in_jump el
+          | _ -> false
+        in
+        let force_opt branch =
+          if branch_halts branch then Some branch
+          else if contains_exit_app exit_conts branch then
+            (* Lane 44: a listed exit transfer in a position the splice
+               above could not thread (not a completion point) would
+               evaluate the loop's exit code early if wrapped — refuse
+               loudly instead of miscompiling. Unreachable for
+               statement-lowered terms (transfers only occur in
+               completion positions, which absorb above). *)
+            refuse_exit_unthreadable ~site:"append-branch" branch
+          else if branch_applies_selfs branch then None
+          else if push && ends_in_jump branch then Some branch
+          else Some (TLet (fresh_var "ignore", branch, after))
+        in
+        let finish opt branch =
+          match opt with Some t -> Some t | None -> force_opt branch
+        in
+        match
+          ( append_tracked count ~force_gate ~push ~exit_conts ~selfs th after,
+            append_tracked count ~force_gate ~push ~exit_conts ~selfs el after )
+        with
+        | None, None when branch_halts th && branch_halts el -> None
+        | None, None -> (
+            match (force_opt th, force_opt el) with
+            | Some th', Some el' ->
+                let t = TIf (c, th', el') in
+                Utils.cbl84_carry_binder ~from:term ~to_:t;
+                Some t
+            | _ -> None)
+        | th_opt, el_opt ->
+            (match (finish th_opt th, finish el_opt el) with
+            | Some th', Some el' ->
+                let t = TIf (c, th', el') in
+                Utils.cbl84_carry_binder ~from:term ~to_:t;
+                Some t
+            | _ -> None)))
   | _ -> None
+
+(** Lane 86 r28 (review r26 B1): join-continuation sequencing for a
+    lane-86-marked checked join.
+
+    A checked statement lowers to a two-completing-arm [TIf] (the
+    [lane86ck] size branch) and the historical splice below copies the
+    following statements into both arms by reference. The shared tail
+    turns [n] consecutive checked statements into a tree of 2^n node
+    visits that every whole-term traversal (substitution, the CBL-84
+    flow walk, tag-table lookups, the optimizer) then pays. Sequencing
+    the tail once through a join continuation instead keeps the tree
+    linear: each arm ends in a jump to the continuation, which runs
+    the tail a single time. Evaluation order and values are unchanged
+    (the jump fires exactly where the inlined tail would have run).
+
+    Applies only to [lane86ck]-marked joins whose arms complete
+    cleanly on every path (no halt, no loop-self application, no
+    loop-exit transfer); anything else returns [None] and the caller
+    keeps the historical splice, which stays correct. Byte impact is
+    confined to programs with checked statements: unmarked joins (IF,
+    loops) never take this path. *)
+and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
+    ?(exit_conts = []) ?(selfs = VarSet.empty) term c th el after =
+  let branch_applies_selfs branch =
+    VarSet.exists (fun s -> contains_self_app s branch) selfs
+  in
+  if not (lane86_marked_check c) then None
+  else if branch_halts th || branch_halts el then None
+  else if branch_applies_selfs th || branch_applies_selfs el then None
+  else if
+    contains_exit_app exit_conts th || contains_exit_app exit_conts el
+  then None
+  else
+    (* The arms establish new bindings (receiver stores, handler
+       writes) the tail observes: carry every tail-read name the arms
+       bind as a join parameter, passed path-sensitively at each jump.
+       A nullary join would run the tail outside the arms' stores and
+       silently read stale values. Continuation names live in a
+       separate namespace and are never parameters. *)
+    let rec fv bound t =
+      match t with
+      | TLocated (_, t) -> fv bound t
+      | TValue _ -> VarSet.empty
+      | TVar v ->
+          if VarSet.mem v bound then VarSet.empty else VarSet.singleton v
+      | TLet (x, e, b) ->
+          VarSet.union (fv bound e) (fv (VarSet.add x bound) b)
+      | TLetCont (_, ps, c, a) ->
+          let bound_c =
+            List.fold_left (fun s p -> VarSet.add p s) bound ps
+          in
+          VarSet.union (fv bound_c c) (fv bound a)
+      | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+          fv (VarSet.add v bound) inner
+      | TApp (f, args) ->
+          List.fold_left
+            (fun s t -> VarSet.union s (fv bound t))
+            (fv bound f) args
+      | TContApp (_, args) ->
+          List.fold_left
+            (fun s t -> VarSet.union s (fv bound t))
+            VarSet.empty args
+      | TPrimApp (_, args, _) ->
+          List.fold_left
+            (fun s t -> VarSet.union s (fv bound t))
+            VarSet.empty args
+      | TIf (c, th, el) ->
+          VarSet.union (fv bound c)
+            (VarSet.union (fv bound th) (fv bound el))
+      | TSelect (e, _) -> fv bound e
+      | THalt x -> fv bound x
+      | TError _ -> VarSet.empty
+    in
+    let rebound =
+      VarSet.union (tlet_bound th VarSet.empty) (tlet_bound el VarSet.empty)
+    in
+    let params =
+      VarSet.elements (VarSet.inter (fv VarSet.empty after) rebound)
+    in
+    let k = fresh_cont "lane86join" in
+    let jump = TContApp (k, List.map (fun v -> TVar v) params) in
+    match
+      ( append_tracked count ~force_gate ~push ~exit_conts ~selfs th jump,
+        append_tracked count ~force_gate ~push ~exit_conts ~selfs el jump )
+    with
+    | Some th', Some el' ->
+        let t = TIf (c, th', el') in
+        Utils.cbl84_carry_binder ~from:term ~to_:t;
+        Some (TLetCont (k, params, after, t))
+    | _ -> None
 
 (** Refuse a halt-erasing fallback (lane 41 r9, H1 option (b)): the
     sequenced term may halt, the caller continues, and no completion

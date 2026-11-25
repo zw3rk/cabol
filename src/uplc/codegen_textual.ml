@@ -335,12 +335,24 @@ let rec generate_term_with_origin origin env = function
       let is_sweep_shared =
         String.length k >= 9 && String.sub k 0 9 = "shared_k_"
       in
+      (* Lane 86 r28 (review r26 B1): join continuations for checked
+         statements ([lane86_share_join_rest] mints ["lane86join_k_..."])
+         are the third producer of shared continuations (after the
+         sweep and lane 67r2 B1(a)): a checked join is used twice (one
+         jump per arm) with a tail that grows down the statement list,
+         so copy-per-use rebuilds the backend's exponential. They take
+         the same share path under the same profit test; single-use and
+         unprofitable bindings keep their historical shapes. *)
+      let is_lane86_join =
+        String.length k >= 13 && String.sub k 0 13 = "lane86join_k_"
+      in
       let uses =
         Cabol_cps.Optimize.count_contapp_uses k body
         + Cabol_cps.Optimize.count_primapp_uses k body
       in
       let share_profitable =
-        is_sweep_shared && uses > 1
+        (is_sweep_shared || is_lane86_join)
+        && uses > 1
         && (uses - 1) * node_count cont_lambda
              - uses * List.length param_bindings - 2
              > 0
