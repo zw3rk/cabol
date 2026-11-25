@@ -677,8 +677,11 @@ def live_reverify(root, ctx, errors, args):
                               errors, u)
             if out is None:
                 continue
-            check_battery_output(errors, u, (dw, []), (rw, []), out[0],
-                                 out[1], r)
+            bres = check_battery_output(errors, u, (dw, []), (rw, []),
+                                        out[0], out[1], r)
+            if bres is None:
+                continue
+            result = bres
             if r["class"] == "RECORDED-GAP":
                 # Rule 10: REJECT-ALL rejects everything. ACCEPT-MORE
                 # shows at least one artifact accept where the original
