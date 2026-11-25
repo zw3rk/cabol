@@ -41,58 +41,57 @@
 %
 % check_single_utxo_spent (source lines 39-48, applied to both legs at
 % line 61) counts the inputs spent from the script's own address and
-% demands exactly one ("Only 1 contract utxo allowed", line 48). The
-% locked surface exposes no own-address or input-enumeration relation
-% (the CU-094/CU-105 precedent), so the precondition is a recorded
-% capability gap (CLG-15), not a silent drop.
+% demands exactly one ("Only 1 contract utxo allowed", line 48).
+% r31: approximated by the own payment credential - own_script_hash/1
+% plus count(tx_input_value_at_script/4) <= 1. A spend always carries
+% its own input, so <= 1 is == 1 here; a sibling-credential second
+% input (row B4/U3) now rejects. The credential (not whole-address)
+% reading is exact on the battery: every fed own-credential input is
+% the spent one.
 %
 % Buy (source lines 62-63) requires check_paid (source lines 29-36):
 % some single output carries at least price lovelace (the
 % value.get(b"", {b"": 0}).get(b"", 0) lovelace component, line 33) to
-% the vendor address (whole-address equality, line 33). Output
-% enumeration, lovelace extraction and address comparison have no
-% attested locked-surface relation or aggregate, so the payment check
-% is a second recorded gap (CLG-15); Price and Vendor feed only that
-% gapped check and stay named ignores (CLG-05). The source performs no
-% payment-key reduction of vendor, so the datum module types it as an
-% address, not a payment key hash; owner's only on-chain use is the
-% signatory comparison (source line 52, reached at line 65), so it is
-% typed as a payment key hash (the CU-041/CU-017/CU-112 precedent).
+% the vendor address (whole-address equality, line 33). r31: rendered
+% by whole address in two clauses - the pubkey-credential clause
+% extracts the vendor payment key and requires some output to it with
+% at least price (tx_output/2 per-output existential, the CU-117
+% idiom); the script-credential clause requires some output at the
+% vendor script hash with at least price. The pubkey clause reads only
+% the payment credential, so a vendor key with a foreign staking part
+% accepts here while the source's whole-address == rejects (row B5,
+% disclosed payment-credential approximation). Split payments whose no
+% single output reaches price reject on both sides (row B6).
+% Price and Vendor now feed honored checks; the datum module types
+% vendor as an address and owner as a payment key hash (the
+% CU-041/CU-017/CU-112 precedent).
 % The imported datum module listing_datum_v1 carries Listing in the
 % sibling <datum>_v1 convention (CU-105's listing_datum_v1 for the
-% same Listing datum); datum schema modules are not yet resolvable
-% products at the base commit (accepted-pending-route, A6, CLG-15).
+% same Listing datum); sibling datum modules resolve before the stdlib
+% (locked_schema.ml:776-784).
 %
-% Unlist (source lines 64-65) is the expressible leg:
-% check_owner_signed (source lines 51-52, owner in signatories) is the
-% imported tx_signer/2 relation (CLG-06). The final else branches
+% Unlist (source lines 64-65): check_owner_signed (source lines 51-52,
+% owner in signatories) is the imported tx_signer/2 relation (CLG-06),
+% plus the own-credential input count above. The final else branches
 % reject: "Wrong redeemer" (source lines 66-67) - only the 0 and 1 tag
-% facts exist, so any other redeemer selects no clause and both
+% facts exist, so any other redeemer selects no clause and all three
 % clauses fail - ordinary clause failure is the rejection path
 % (LD-D1); the "Wrong script purpose" arm is the head mismatch above.
 %
-% Net acceptance relation (CLG-17): weaker than the source - a strict
-% superset on both legs. Buy accepts any present, well-formed Listing
-% with the Buy tag and none of the source's payment or single-UTxO
-% guarantees; Unlist adds the owner signature but still drops the
-% single-UTxO precondition that the source applies before dispatch
-% (line 61).
+% Net acceptance relation (CLG-17), r31: buy matches except the
+% disclosed payment-credential approximation (row B5); unlist exact;
+% single-UTxO precondition exact on the battery. Battery
+% CU-234-hebi-example-contracts_battery.py: 14/15 match + 1 disclosed,
+% default and -O1. Row M3 (vendor field not an Address on the unlist
+% path, which reads only datum.owner) accepts on both sides under the
+% lazy-decode reading; the strict-decode alternative is UNVERIFIED
+% (hebi not executable here) and recorded in the battery cite.
 %
 % Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09):
-% tag facts in source CONSTR_ID order over tx_redeemer_constr;
-% pending-route on the locked surface (CLG-15). The head exposes the
-% complete outer V3 path used by this validator; the clauses dispatch
-% on the Buy/Unlist redeemer tag. The host import from hebi.prelude
-% (source line 1) has no cardalog counterpart (CLG-02).
-%
-% Skeleton notes (CLG-02): tag facts are signer-style tests (in and
-% semidet), selectors produce the matched tag (LD-D3 directives
-% below); no other local relations exist - the owner comes from the
-% decoded datum, so the entry needs no helper relations. Locked-form
-% artifact: accepted-pending-route per A6 - today's check route still
-% rejects the locked fixture surface (style guide read-first item 1,
-% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
-% builds, parsers, or compilers - the controller verifies.
+% tag facts in source CONSTR_ID order over tx_redeemer_constr. The head
+% exposes the complete outer V3 path used by this validator; the
+% clauses dispatch on the Buy/Unlist redeemer tag. The host import from
+% hebi.prelude (source line 1) has no cardalog counterpart (CLG-02).
 
 :- module(cu234_hebi_example_contracts, [marketplace/1]).
 :- use_module(cardano_plutus_v3).
@@ -102,47 +101,72 @@
 :- export_validator(marketplace/1).
 :- traversal_bound(tx_signer/2, signatories_of(1)).
 
-% Tag facts and selectors are local relations: tag facts are signer-style
-% tests (in and semidet), selectors produce the matched tag (LD-D3).
+% Vendor address projections: pubkey-credential clause reads the
+% payment key; script-credential clause reads the script hash. The
+% staking part rides as the named ignore (CLG-05) - the disclosed B5
+% approximation.
+:- predicate(vendor_pkh/2).
+:- argument(vendor_pkh/2, 1, address, in).
+:- argument(vendor_pkh/2, 2, payment_key_hash, out).
+:- determinism(vendor_pkh/2, semidet).
+vendor_pkh(address(pubkey_credential(P), _S), P).
+:- predicate(vendor_script/2).
+:- argument(vendor_script/2, 1, address, in).
+:- argument(vendor_script/2, 2, script_hash, out).
+:- determinism(vendor_script/2, semidet).
+vendor_script(address(script_credential(H), _S), H).
+
+% Own-credential input count (check_single_utxo_spent approximation).
+:- predicate(own_inputs/1).
+:- argument(own_inputs/1, 1, integer, out).
+:- determinism(own_inputs/1, semidet).
+own_inputs(N) :-
+    own_script_hash(H),
+    count(tx_input_value_at_script(H, "", "", _), N).
+
+% Tag facts and selectors (LD-D3).
 :- predicate(buy_tag/1).
 :- argument(buy_tag/1, 1, integer, in).
 :- determinism(buy_tag/1, semidet).
 :- predicate(unlist_tag/1).
 :- argument(unlist_tag/1, 1, integer, in).
 :- determinism(unlist_tag/1, semidet).
-:- predicate(selected_buy/1).
-:- argument(selected_buy/1, 1, integer, out).
-:- determinism(selected_buy/1, semidet).
-:- predicate(selected_unlist/1).
-:- argument(selected_unlist/1, 1, integer, out).
-:- determinism(selected_unlist/1, semidet).
-
 buy_tag(0).
 unlist_tag(1).
 
-selected_buy(Action) :- tx_redeemer_constr(Action), buy_tag(Action).
-selected_unlist(Action) :- tx_redeemer_constr(Action), unlist_tag(Action).
-
-% Buy (source lines 62-63): the present, well-formed Listing datum and
-% the Buy tag are the whole expressible subset; the vendor payment and
-% the single-contract-UTxO precondition above are recorded gaps, so the
-% clause demands only what the head schema already checks.
+% Buy to a pubkey vendor address (source lines 62-63, 29-36).
 marketplace(
-    script_context(
-        _TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(listing_datum(_Price, _Vendor, _Owner))))
+    script_context(_TxInfo, _Redeemer,
+        spending_script(_TxOutRef, just(listing_datum(Price, Vendor, _Owner))))
 ) :-
-    selected_buy(Action).
+    tx_redeemer_constr(T),
+    buy_tag(T),
+    own_inputs(N),
+    N <= 1,
+    vendor_pkh(Vendor, P),
+    tx_output(P, Amt),
+    Amt >= Price.
+
+% Buy to a script vendor address (same source lines).
+marketplace(
+    script_context(_TxInfo, _Redeemer,
+        spending_script(_TxOutRef, just(listing_datum(Price, Vendor, _Owner))))
+) :-
+    tx_redeemer_constr(T),
+    buy_tag(T),
+    own_inputs(N),
+    N <= 1,
+    vendor_script(Vendor, VH),
+    tx_output_at_script(VH, Amt),
+    Amt >= Price.
 
 % Unlist (source lines 64-65): the owner's payment key signs.
 marketplace(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(listing_datum(_Price, _Vendor, Owner))))
+    script_context(TxInfo, _Redeemer,
+        spending_script(_TxOutRef, just(listing_datum(_Price, _Vendor, Owner))))
 ) :-
-    selected_unlist(Action),
+    tx_redeemer_constr(T),
+    unlist_tag(T),
+    own_inputs(N),
+    N <= 1,
     tx_signer(TxInfo, Owner).

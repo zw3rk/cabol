@@ -167,7 +167,7 @@
 | CU-231-pluto-assembler-examples | PARTIAL | 6 | 1/3 | 3/3 |  |
 | CU-232-purus-example-contracts | RECORDED-GAP | 6 | 0/1 | 3/5 |  |
 | CU-233-julc-java-examples | FAITHFUL | 6 | 2/2 | 4/4 |  |
-| CU-234-hebi-example-contracts | PARTIAL | 7 | 2/2 | 2/5 | CAP-FOLD,CAP-INPUT-COUNT |
+| CU-234-hebi-example-contracts | PARTIAL | 15 | 4/4 | 10/11 |  |
 | CU-235-imperator-proof-of-concept-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE,CAP-SIGNER-TYPED-DATUM-FIELD |
 | CU-236-pyscc-prototype-example | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PKH-BIND |
 

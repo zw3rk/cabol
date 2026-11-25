@@ -73,3 +73,9 @@ Lane uncertainties for the reviewer: Provenance verified this session: `shasum -
 - Class: PARTIAL, rows=7 accepts=2/2 rejects=2/5 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-234-hebi-example-contracts_battery.py.
 - Disclosure: Buy/Unlist gates faithful on tag+datum+owner; vendor-payment and single-UTxO preconditions dropped (disclosed accept-more).
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL, rows=15 accepts=4/4 rejects=10/11 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-234-hebi-example-contracts_battery.py (rewritten: reviewer 15-row table).
+- Changes: whole-address vendor payment rendered (pubkey + script clauses); own-credential single-UTxO count added. CAP-FOLD + CAP-INPUT-COUNT retired.
+- Disclosure: vendor key with foreign staking credential (row B5) disclosed payment-credential approximation. M3 (non-Address vendor on unlist path) accepts both sides under lazy-decode reading; strict alternative UNVERIFIED.

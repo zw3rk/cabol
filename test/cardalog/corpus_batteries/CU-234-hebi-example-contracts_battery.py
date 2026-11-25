@@ -1,96 +1,96 @@
-# PROVENANCE (lane 94 r29, mechanically checked):
+# PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
+# orig-cache ground truth T/l94-count/r29/orig-cache/CU-234-hebi-example-contracts):
 #   unit: CU-234-hebi-example-contracts
-#   original: OpShin/hebi @ c598196f2d20b5a053d1a0dedd7e551d74299cac : examples/smart_contracts/marketplace.py
-#   fetched blob sha: b79de4ddf0a1498191be009d483f330aea659e23 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe (== SOURCE.md cardalog pin and fetch manifest row)
-# DEPLOYMENT: none (no parameters; vendor/owner ride the spent datum).
-# SOURCE COPY: batch copy rewrite-CU-234-hebi-example-contracts/CU-234-....clog
-# (byte-identical to the repo artifact) plus authored listing_datum_v1.clog
-# carrying listing_datum/3 (integer, address, payment_key_hash) per Listing
-# (marketplace.py:4-11, no CONSTR_ID -> Constr 0, field order). The repo copy
-# refuses compile (CLOG-E3102); the batch copy compiles default and -O1.
-# No policy line altered.
+#   original: OpShin/hebi @ c598196f2d20b5a053d1a0dedd7e551d74299cac
+#     : examples/smart_contracts/marketplace.py
+#   fetched blob sha: b79de4ddf0a1498191be009d483f330aea659e23 (origin: github)
+#   source sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
+#     (== SOURCE.md cardalog pin and fetch manifest row)
+# DEPLOYMENT: none parameterised. State schema comes from the sibling
+# listing_datum_v1 datum module (stdlib).
+# SOURCE COPY: repo artifact (r31: whole-address vendor payment in two
+# clauses + own-credential single-UTxO count; owner-signed unlist).
 # WIRE SHAPE (verified row-by-row against the fetched original marketplace.py):
-# ENCODER (original type definitions fixing tag/arity/field order):
-#   datum: Listing(price, vendor: Address, owner) (marketplace.py:4-11, Constr 0)
-#   redeemer: ListingAction = Buy = Constr 0 [] (marketplace.py:15-17) | Unlist = Constr 1 [] (:20-23)
-#   validator core (marketplace.py:51-65): single-contract-UTxO precondition (:39-48, :53) + Buy -> vendor paid >= price (:29-36, :57) | Unlist -> owner signs (:49-50, :59)
-# WIRE-DATUM: Constr(tags=0;arity=3) @ marketplace.py:4-11
-# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ marketplace.py:15-23
-#   row 1: marketplace.py:53-57 (Buy, single contract UTxO, vendor paid: both ACCEPT)
-#   row 2: marketplace.py:53-57 (Buy, vendor underpaid: source REJECTS, artifact ACCEPTS: disclosed)
-#   row 3: marketplace.py:53,60-65 (Buy, two contract UTxOs: source REJECTS single-UTxO, artifact ACCEPTS: disclosed)
-#   row 4: marketplace.py:59 (Unlist, owner signs, single UTxO: both ACCEPT)
-#   row 5: marketplace.py:59 (Unlist, stranger signs: both REJECT)
-#   row 6: marketplace.py:60-65 (Unlist, two contract UTxOs: source REJECTS, artifact ACCEPTS: disclosed)
-#   row 7: marketplace.py:66-68 (wrong purpose: both REJECT)
-#!/usr/bin/env python3
-"""Battery CU-234-hebi-example-contracts (PARTIAL).
+# ENCODER (original dataclasses + validator, marketplace.py:4-26,55-69):
+#   datum: Listing (price int, vendor Address, owner PubKeyHash), Constr 0
+#   redeemer: Buy = Constr 0 / Unlist = Constr 1 (payload-free tags)
+#   buy: some single output carries >= price lovelace to the WHOLE vendor
+#     address (check_paid :29-36); exactly one input at the own address
+#     (check_single_utxo_spent :39-48, applied :61)
+#   unlist: datum.owner in signatories (:51-52, applied :64-65)
+#   other purpose / other redeemer: assert False (:66-69)
+#   disclosed approximation: the pubkey-vendor clause reads only the
+#     payment credential, so a vendor key with a foreign staking part
+#     accepts here while whole-address == rejects (row B5)
+#   open question: M3 feeds vendor = I 0 on the unlist path (which reads
+#     only datum.owner); both sides accept under the lazy-decode reading.
+#     The strict-decode alternative (hebi dataclass decode rejects a
+#     non-Address vendor eagerly) is UNVERIFIED - hebi is not executable
+#     here and no local copy exists; recorded, not resolved.
+# WIRE-DATUM: Constr(tags=0;arity=3) | none @ marketplace.py:55
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ marketplace.py:14-26
+#   (row cites below name the exact original lines)
+"""Battery CU-234-hebi-example-contracts (PARTIAL: 14/15 match, B5 disclosed).
 
-Oracle: pinned original examples/smart_contracts/marketplace.py @ c598196
-(fetched ebaae625... bytes). Buy accepts iff exactly one contract UTxO is
-spent and some vendor-addressed output carries >= price lovelace (:53-57);
-Unlist accepts iff exactly one contract UTxO is spent and the owner signed
-(:53, :59). The artifact drops the payment check and the single-UTxO
-precondition on both legs.
-
-Rows 1 and 4 are honored accepts. Rows 2, 3, 6 are DISCLOSED accept-more
-rows (dropped payment / dropped single-UTxO). Row 5 and 7 match.
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+Oracle: pinned original marketplace.py @ c598196f (reviewer 15-row table,
+review-r30 q3/B/cu234/probe.log: rewrite closes 5 of 6 over-accepts).
+15 rows, dflt/-O1 agree.
 """
 import os
 import sys
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-W = REPO
-sys.path.insert(0, os.path.join(REPO, "scripts/cost"))
-import contexts as C
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from _shell_ctx import *
 import battery_lib_cardalog as B
-EXE = os.path.join(REPO, "_build/install/default/bin/cardalog")
+W = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+EXE = os.path.join(W, "_build/install/default/bin/cardalog")
 UNIT = "CU-234-hebi-example-contracts"
 TAG = "cu234"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
+ORIG = "marketplace.py"
 
-VENDOR = bytes.fromhex("3a" * 28)
-OWNER = bytes.fromhex("3b" * 28)
-STRANGER = bytes.fromhex("3c" * 28)
-TXID = bytes.fromhex("aa" * 32)
-TXID2 = bytes.fromhex("bb" * 32)
-PRICE = 5_000_000
-
-
-def listing(price=PRICE, vendor=VENDOR, owner=OWNER):
-    return C.Constr(0, (C.i(price), C.ledger_address(vendor), C.b(owner)))
-
-
-BUY = C.Constr(0, ())
-UNLIST = C.Constr(1, ())
-DAT = listing()
-MINT = C.minting_script_info(bytes([5]) * 28)
+VEND, OWNR, SX = "66" * 28, "77" * 28, "99" * 28
+PRICE = 20000000
+VADDR = addr(VEND)
+DAT = "Constr 0 [I %d, %s, B #%s]" % (PRICE, VADDR, OWNR)
+OWNIN = txin(OWN, 0, txout(SH, 5000000, {(CS, TN): 1}, script=True, datum="Constr 2 [%s]" % DAT))
+SIBIN = txin(OTHER, 4, txout(SH, 5000000, script=True, datum="Constr 2 [%s]" % DAT))
+FEEIN = txin(OTHER, 1, txout(BEN, 50000000))
+BUY, UNL = "Constr 0 []", "Constr 1 []"
 
 
-def ctx(signers, inputs, outputs, redeemer, datum_obj=DAT, purpose=None):
-    info = C.tx_info(inputs=inputs, outputs=outputs,
-                     signatories=list(signers))
-    si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum_obj)
-    return C.script_context(info, redeemer, si)
+def staked_out(h, amt):
+    return "Constr 0 [Constr 0 [Constr 0 [B #%s], Constr 0 [Constr 0 [Constr 0 [B #%s]]]], %s, Constr 0 [], Constr 1 []]" % (
+        h, "ab" * 28, value({("", ""): amt}))
 
 
-ONE_IN = [C.tx_in(TXID, 0, VENDOR, 6_000_000)]
-TWO_IN = [C.tx_in(TXID, 0, VENDOR, 6_000_000), C.tx_in(TXID2, 1, VENDOR, 6_000_000)]
-PAID = [C.tx_out(VENDOR, PRICE)]
-SHORT = [C.tx_out(VENDOR, PRICE - 1_000_000)]
+def c(red, outputs=None, inputs=None, sigs=(), datum=DAT, purpose=None):
+    return (ctxv(inputs=inputs or [OWNIN, FEEIN], outputs=outputs if outputs is not None else [txout(VEND, PRICE)],
+                 sigs=sigs, redeemer=red, purpose=purpose or spend(OWN, 0, datum)),
+            datum, red)
 
-cases = [
-    ("buy single utxo vendor paid (source ACCEPT)", ctx([], ONE_IN, PAID, BUY), DAT, BUY, "accept", "accept"),  # marketplace.py:53-57
-    ("buy vendor underpaid (source REJECT; artifact ACCEPTS: disclosed)", ctx([], ONE_IN, SHORT, BUY), DAT, BUY, "reject", "accept"),  # marketplace.py:29-36
-    ("buy two contract utxos (source REJECT; artifact ACCEPTS: disclosed)", ctx([], TWO_IN, PAID, BUY), DAT, BUY, "reject", "accept"),  # marketplace.py:39-48
-    ("unlist owner single utxo (source ACCEPT)", ctx([OWNER], ONE_IN, [], UNLIST), DAT, UNLIST, "accept", "accept"),  # marketplace.py:53-59
-    ("unlist stranger (source REJECT)", ctx([STRANGER], ONE_IN, [], UNLIST), DAT, UNLIST, "reject", "reject"),  # marketplace.py:49-50
-    ("unlist two contract utxos (source REJECT; artifact ACCEPTS: disclosed)", ctx([OWNER], TWO_IN, [], UNLIST), DAT, UNLIST, "reject", "accept"),  # marketplace.py:39-48
-    ("wrong purpose (source REJECT)", ctx([OWNER], ONE_IN, PAID, BUY, purpose=MINT), DAT, BUY, "reject", "reject"),  # marketplace.py:66-68
+
+rows = [
+  ("B1 buy: 1 own input, vendor paid = price", "Accept", "Accept", c(BUY), ORIG + ":29-36,55-63"),
+  ("B2 buy: vendor paid price-1", "Reject", "Reject", c(BUY, outputs=[txout(VEND, PRICE - 1)]), ORIG + ":33"),
+  ("B3 buy: nothing paid to vendor", "Reject", "Reject", c(BUY, outputs=[txout(SX, PRICE)]), ORIG + ":31-36"),
+  ("B4 buy: two own-script inputs", "Reject", "Reject", c(BUY, inputs=[OWNIN, SIBIN, FEEIN]), ORIG + ":39-48,61"),
+  ("B5 buy: paid to vendor key w/ other staking cred", "Reject", "Accept", c(BUY, outputs=[staked_out(VEND, PRICE)]), ORIG + ":33 whole address =="),
+  ("B6 buy: price split over two vendor outputs", "Reject", "Reject", c(BUY, outputs=[txout(VEND, PRICE // 2), txout(VEND, PRICE // 2)]), ORIG + ":31-35 any single output"),
+  ("B7 buy: absent datum", "Reject", "Reject", c(BUY, datum=None), ORIG + ":55 datum: Listing"),
+  ("B8 buy: datum I 5", "Reject", "Reject", c(BUY, datum="I 5"), ORIG + ":63 datum.vendor on non-Constr"),
+  ("U1 unlist: owner signs, 1 own input", "Accept", "Accept", c(UNL, sigs=[OWNR], outputs=[]), ORIG + ":51-52,64-65"),
+  ("U2 unlist: stranger signs", "Reject", "Reject", c(UNL, sigs=[SX]), ORIG + ":52"),
+  ("U3 unlist: owner, two own-script inputs", "Reject", "Reject", c(UNL, sigs=[OWNR], inputs=[OWNIN, SIBIN, FEEIN]), ORIG + ":39-48,61"),
+  ("M1 redeemer Constr 2 []", "Reject", "Reject", c("Constr 2 []", sigs=[OWNR]), ORIG + ":66-67"),
+  ("M2 minting purpose", "Reject", "Reject", c(BUY, sigs=[OWNR], purpose="Constr 0 [B #%s]" % CS), ORIG + ":68-69"),
+  ("M3 unlist: vendor field not an Address (I 0) [OPEN]", "Accept", "Accept", c(UNL, sigs=[OWNR], datum="Constr 0 [I %d, I 0, B #%s]" % (PRICE, OWNR)), ORIG + ":65 reads only datum.owner (UNVERIFIED hebi decode)"),
+  ("B9 buy: datum vendor is script addr, paid whole script addr", "Accept", "Accept", c(BUY, outputs=["Constr 0 [%s, %s, Constr 0 [], Constr 1 []]" % (addr(VEND, script=True), value({("", ""): PRICE}))], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, addr(VEND, script=True), OWNR)), ORIG + ":33 whole address"),
 ]
 
 if __name__ == "__main__":
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, REPO)
-    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))
+    br = [(n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt)
+          for (n, o, a, fed, cmt) in rows]
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    raise SystemExit(run_rows(TAG, UNIT, br, arts))
