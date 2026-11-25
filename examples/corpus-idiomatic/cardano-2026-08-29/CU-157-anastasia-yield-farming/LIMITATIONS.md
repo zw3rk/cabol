@@ -99,3 +99,7 @@ Lane uncertainties for the reviewer: Harvest posture: this lane took CLG-17(a) â
 - Class: PARTIAL, rows=6 accepts=1/1 rejects=4/5 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-157-anastasia-yield-farming_battery.py.
 - Disclosure: Terminate faithful; Harvest drops continuation equality (disclosed); AddRewards clauseless restructured to clause-absence, identical verdicts.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL stands, battery PASS rows=6.
+- Re-verified on the locked compiler (agent-verify-w1w3 12-row table): Harvest H3/C1/C2 continuation-equality over-accept disclosed; AddRewards fail-closed.

@@ -124,3 +124,7 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
+- Re-verified on the locked compiler (agent-verify-w1w3 8-row table): value-flow/output-shape/value-math unspellable; merchant key in redeemer payload; no output index.
