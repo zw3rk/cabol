@@ -1099,6 +1099,31 @@ def fed_shapes_from_data(C, B, data):
         return None
 
 
+def data_contains(data, obj):
+    """Whether the Data object obj occurs anywhere inside the fed
+    ScriptContext data (field, list item, or map key/value, recursively).
+
+    Some honest rows report a datum that rides elsewhere in the context
+    (e.g. an output inline datum under test) rather than the purpose
+    slot; the K1 occurrence fallback accepts those while still refusing
+    reported shapes fed nowhere at all.
+    """
+    try:
+        if data == obj:
+            return True
+        cls = data.__class__.__name__
+        if cls == "Constr":
+            return any(data_contains(f, obj) for f in data.fields)
+        if cls == "List":
+            return any(data_contains(x, obj) for x in data.items)
+        if cls == "Map":
+            return any(data_contains(k, obj) or data_contains(v, obj)
+                       for k, v in data.pairs)
+        return False
+    except Exception:
+        return False
+
+
 def run_pluc_str(pluc, uplc, arg):
     """Re-evaluate one fed shell-DATA context with the real pluc.
 
@@ -1230,8 +1255,16 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
             fail(errors, "%s row %d: fed redeemer %s != reported redeemer %s"
                  % (u, i, red_shape, row["redeemer"]))
         if is_spending and row["datum"] not in (maybe_shape, inner_shape):
-            fail(errors, "%s row %d: fed datum %s/%s != reported datum %s"
-                 % (u, i, maybe_shape, inner_shape, row["datum"]))
+            # Occurrence fallback (Data batteries only): a filled purpose
+            # slot contradicting the report is forgery, full stop. An
+            # EMPTY slot (Nothing) leaves room for a context-riding datum
+            # (e.g. the output inline datum under test): accept the row
+            # only if the reported object occurs in the fed context.
+            if (isinstance(data, str) or maybe_shape != "Constr:1:0"
+                    or not data_contains(data, datum_obj)):
+                fail(errors, "%s row %d: fed datum %s/%s != reported "
+                     "datum %s" % (u, i, maybe_shape, inner_shape,
+                                   row["datum"]))
     check_disclosure_counts(errors, u, r, bres["b"], bres["d"],
                             bres["disclosed"], bres["rows"])
     for n in named_disclosed_rows(r.get("disclosure")):
@@ -1256,8 +1289,11 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
     sid = getattr(mod, "SIDECAR", None)
     sc = r.get("sidecar") or {}
     if isinstance(sc, dict) and sc.get("file"):
-        want = os.path.join(bdir, sc["file"])
-        if sid != want:
+        # Same file, any spelling: the battery computes an absolute path
+        # from its own location while the ledger records a repo-relative
+        # one (and --root itself may be relative). Compare absolutized.
+        want = os.path.abspath(os.path.join(bdir, sc["file"]))
+        if not isinstance(sid, str) or os.path.abspath(sid) != want:
             fail(errors, "%s: battery SIDECAR %r != ledger sidecar %r"
                  % (u, sid, want))
             return
