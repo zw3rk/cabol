@@ -26,8 +26,26 @@
 #   redeemer: Constr 0 [] = rewardVote, Constr 1 [] = recoverExpired
 #   (rewardVote.ts / recoverExpired.ts drivers; DataConstr(0/1,[])).
 # WIRE-DATUM: Constr(tags=1;arity=1) | none @ index.pebble:11
-# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ index.pebble:8-24
-#   row 1: index.pebble:14-15 (datum-named voter voted on govActionId: source ACCEPT)
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) @ index.pebble:8-24
+#   (tag 2 is fed by the no-3rd-endpoint row; the original rejects it)
+#   row 1: index.pebble:8-15 (datum-named voter voted on govActionId: source ACCEPT)
+#   row 2: index.pebble:14 (no votes entry: source REJECT; artifact ACCEPT: disclosed)
+#   row 3: index.pebble:14 (vote on other action: source REJECT; artifact ACCEPT: disclosed)
+#   row 4: index.pebble:14 (other voter voted: source REJECT; artifact ACCEPT: disclosed)
+#   row 5: index.pebble:11 (absent datum: source REJECT Some-destructure; artifact REJECT)
+#   row 6: index.pebble:18-23 (finite closed lower expiry+1, one owner output: source ACCEPT)
+#   row 7: index.pebble:21 (lower == expiry: source REJECT strict >; artifact REJECT)
+#   row 8: index.pebble:21 (open lower at expiry: source REJECT raw; artifact ACCEPT t+1: disclosed)
+#   row 9: index.pebble:21 (non-finite lower: source REJECT .finite(); artifact REJECT)
+#   row 10: index.pebble:22 (two outputs: source REJECT length; artifact REJECT two counts)
+#   row 11: index.pebble:22 (owner + other pubkey output: source REJECT; artifact REJECT)
+#   row 12: index.pebble:22 (owner + script output: source REJECT; artifact REJECT r31 two counts)
+#   row 13: index.pebble:22-23 (script + owner output: source REJECT; artifact REJECT r31 two counts)
+#   row 14: index.pebble:23 (one output not to owner: source REJECT; artifact REJECT)
+#   row 15: index.pebble:22 (zero outputs: source REJECT; artifact REJECT)
+#   row 16: index.pebble:19 (absent datum: source ACCEPT datum unread; artifact ACCEPT)
+#   row 17: index.pebble:22-23 (owner ada+token output: source ACCEPT; artifact ACCEPT)
+#   row 18: index.pebble (redeemer Constr 2: source REJECT no 3rd endpoint; artifact REJECT)
 #   row 2: index.pebble:14-15 (no votes entry: source REJECT "missing vote"; artifact ACCEPT: disclosed)
 #   row 3: index.pebble:11 (absent datum: source REJECT Some-destructure; artifact REJECT just-head)
 #   row 4: index.pebble:21-23 (finite closed lower expiry+1, one output to owner: source ACCEPT)
@@ -100,20 +118,70 @@ def ctx_recover(lower=None, validity=None, outputs=(), datum_none=True):
     return C.script_context(info, RECOVER, si)
 
 
-MINT = C.minting_script_info(bytes([5]) * 28)
-ONE_OWNER_OUT = (C.tx_out(OWNER, 5_000_000),)
+VKEY = bytes.fromhex("44" * 28)
+OTHER = bytes.fromhex("55" * 28)
+VOTER2 = C.Constr(1, (C.b(OTHER),))
+GA = C.tx_out_ref(GOV_TX, 0)
+GA2 = C.tx_out_ref(GOV_TX, 1)
+
+
+def votes(entries):
+    return C.Map(tuple((v, C.Map((((g, C.Constr(0, ())),)))) for v, g in entries))
+
+
+def script_out(lovelace):
+    addr = C.Constr(0, (C.Constr(1, (C.b(bytes.fromhex("aa" * 28)),)),
+                        C.nothing()))
+    return C.Constr(0, (addr, C.ada_value(lovelace), C.Constr(0, ()),
+                        C.nothing()))
+
+
+def closed_from(lo=None, lo_closed=True, hi=None, hi_closed=True):
+    lo_e = C.Constr(0, ()) if lo is None else C.finite(lo)
+    hi_e = C.Constr(2, ()) if hi is None else C.finite(hi)
+    return C.Constr(C.INTERVAL_TAG, (C.bound(lo_e, lo_closed), C.bound(hi_e, hi_closed)))
+
+
+LATE = closed_from(EXPIRY + 1, True)
+
+
+def ctx(red, validity=None, outputs=None, vts=None, datum=VOTER):
+    outs = (C.tx_out(OWNER, 9_000_000),) if outputs is None else outputs
+    info = C.tx_info(inputs=[C.tx_in(TXID, 0, OWNER, 10_000_000)],
+                     outputs=outs,
+                     validity=closed_from() if validity is None else validity,
+                     votes=C.Map(()) if vts is None else vts)
+    si = C.spending_script_info(TXID, 0, datum)
+    return C.script_context(info, red, si)
+
+
+def ada_token_out():
+    return (C.Constr(0, (C.Constr(0, (C.Constr(0, (C.b(OWNER),)), C.nothing())),
+                      C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(2_000_000)),))),
+                             (C.b(bytes.fromhex("cc" * 28)),
+                              C.Map(((C.b(bytes.fromhex("abcd")), C.i(7)),))))),
+                      C.Constr(0, ()), C.nothing())),)
+
 
 cases = [
-    ("rewardVote vote present (source ACCEPT)", ctx_reward(votes_with_entry()), VOTER, REWARD, "accept", "accept"),  # index.pebble:14-15
-    ("rewardVote vote missing (source REJECT; artifact ACCEPT: disclosed)", ctx_reward(C.empty_map()), VOTER, REWARD, "reject", "accept"),  # index.pebble:14-15
-    ("rewardVote absent datum (both REJECT)", ctx_reward(votes_with_entry(), datum_present=False), None, REWARD, "reject", "reject"),  # index.pebble:11
-    ("recoverExpired exact (source ACCEPT)", ctx_recover(lower=EXPIRY + 1, outputs=ONE_OWNER_OUT), None, RECOVER, "accept", "accept"),  # index.pebble:21-23
-    ("recoverExpired lower == expiry (both REJECT)", ctx_recover(lower=EXPIRY, outputs=ONE_OWNER_OUT), None, RECOVER, "reject", "reject"),  # index.pebble:21
-    ("recoverExpired two outputs (both REJECT)", ctx_recover(lower=EXPIRY + 1, outputs=ONE_OWNER_OUT + ONE_OWNER_OUT), None, RECOVER, "reject", "reject"),  # index.pebble:22
-    ("recoverExpired output not to owner (both REJECT)", ctx_recover(lower=EXPIRY + 1, outputs=(C.tx_out(bytes([9]) * 28, 5_000_000),)), None, RECOVER, "reject", "reject"),  # index.pebble:23
-    ("recoverExpired open lower at expiry (source REJECT; artifact ACCEPT: disclosed)", ctx_recover(validity=C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(EXPIRY), False), C.bound(C.pos_inf(), False))), outputs=ONE_OWNER_OUT), None, RECOVER, "reject", "accept"),  # index.pebble:21
-    ("recoverExpired non-finite lower (both REJECT)", ctx_recover(validity=C.Constr(C.INTERVAL_TAG, (C.bound(C.pos_inf(), True), C.bound(C.pos_inf(), True))), outputs=ONE_OWNER_OUT), None, RECOVER, "reject", "reject"),  # index.pebble:21
-    ("minting purpose (both REJECT)", C.script_context(C.tx_info(tx_id=TXID), REWARD, MINT), VOTER, REWARD, "reject", "reject"),  # header purpose table
+    ("reward voter voted on govAction (source ACCEPT)", ctx(REWARD, vts=votes([(VOTER, GA)])), VOTER, REWARD, "accept", "accept"),  # index.pebble:8-15
+    ("reward no votes (source REJECT; disclosed votes gap)", ctx(REWARD), VOTER, REWARD, "reject", "accept"),  # index.pebble:14 lookup(voter)! disclosed
+    ("reward voter voted on other action (source REJECT; disclosed gap)", ctx(REWARD, vts=votes([(VOTER, GA2)])), VOTER, REWARD, "reject", "accept"),  # index.pebble:14 lookup(govActionId) disclosed
+    ("reward other voter voted (source REJECT; disclosed gap)", ctx(REWARD, vts=votes([(VOTER2, GA)])), VOTER, REWARD, "reject", "accept"),  # index.pebble:14 disclosed
+    ("reward absent datum (source REJECT Some destructure)", ctx(REWARD, vts=votes([(VOTER, GA)]), datum=None), None, REWARD, "reject", "reject"),  # index.pebble:11
+    ("recover closed lower exp+1 one owner output (source ACCEPT)", ctx(RECOVER, validity=LATE), VOTER, RECOVER, "accept", "accept"),  # index.pebble:18-23
+    ("recover closed lower exp (source REJECT)", ctx(RECOVER, validity=closed_from(EXPIRY, True)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
+    ("recover open lower exp (source REJECT raw boundary; disclosed tick)", ctx(RECOVER, validity=closed_from(EXPIRY, False)), VOTER, RECOVER, "reject", "accept"),  # index.pebble:21 disclosed
+    ("recover -inf lower (source REJECT finite())", ctx(RECOVER, validity=closed_from()), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
+    ("recover two identical owner outputs (source REJECT len==1)", ctx(RECOVER, validity=LATE, outputs=(C.tx_out(OWNER, 9_000_000), C.tx_out(OWNER, 9_000_000))), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22
+    ("recover owner + other pubkey output (source REJECT)", ctx(RECOVER, validity=LATE, outputs=(C.tx_out(OWNER, 9_000_000), C.tx_out(bytes.fromhex("bb" * 28), 2_000_000))), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22
+    ("recover owner output + SCRIPT output (source REJECT; r30 E7)", ctx(RECOVER, validity=LATE, outputs=(C.tx_out(OWNER, 9_000_000), script_out(2_000_000))), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22
+    ("recover SCRIPT output + owner output (source REJECT; r30 E8)", ctx(RECOVER, validity=LATE, outputs=(script_out(2_000_000), C.tx_out(OWNER, 9_000_000))), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22-23
+    ("recover one output to non-owner (source REJECT)", ctx(RECOVER, validity=LATE, outputs=(C.tx_out(bytes.fromhex("bb" * 28), 9_000_000),)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:23
+    ("recover zero outputs (source REJECT)", ctx(RECOVER, validity=LATE, outputs=()), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22
+    ("recover absent datum one owner output (source ACCEPT datum unread)", ctx(RECOVER, validity=LATE, datum=None), None, RECOVER, "accept", "accept"),  # index.pebble:19
+    ("recover owner ada+token output (source ACCEPT)", ctx(RECOVER, validity=LATE, outputs=ada_token_out()), VOTER, RECOVER, "accept", "accept"),  # index.pebble:22-23
+    ("redeemer Constr 2 [] (source REJECT no 3rd endpoint)", ctx(C.Constr(2, ()), validity=LATE), VOTER, C.Constr(2, ()), "reject", "reject"),  # index.pebble: no 3rd endpoint
 ]
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ Lane uncertainties for the reviewer: I read the unit's sibling AdaBasic artifact
 - No signer check spelled anywhere — the source requires NO signature on either endpoint (wrongUserVote fails on datum-vs-voter mismatch, not signature); adding tx_signer would invent policy; hence no traversal_bound (LD-D2/CLG-13)
 - Datum payload `as Voter` left as named ignore _ExpectedVoter; no datum module imported (no clause consumes a datum schema; CU-084/CU-213 posture) — presence is exact (just head rejects Nothing, as the source's Some destructure does), payload unconstrained as in the source runtime
 - recoverExpired clock exact for finite closed lower bounds; one-tick fail-open on open lower bounds at exactly expiry (tx_validity_start maps open L→L+1; pebble .finite() reads raw n ignoring isInclusive — expressifyVars.ts:730, compiler.rewardVoter.test.ts:31-35); infinite bounds rejected on both sides (relation fails with no sentinel; .finite() asserts Finite)
-- Exactly-one-output + owner-pays spelled as count(tx_output(_,_),N), N <= 1 + tx_output(Pkh,_) — exact on the attested tx_output payee semantics; count/2 and tx_output/2 are route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05)
+- Exactly-one-output + owner-pays spelled as count(tx_output(_,_),N), N <= 1 + tx_output(Pkh,_) — exact on the attested tx_output payee semantics; count/2 and tx_output/2 are route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05). r31: a second count over the raw ledger list (`tx_info_outputs/2` + `count(outputs_member/2) <= 1`) closes the script-output escape (r30 E7/E8); both counts reject script-credential outputs.
 - govActionId has no cardalog call site (gapped consumer; CU-213 posture); expiry/1 and owner_pkh/1 are clauseless deployment placeholders — unsatisfiable until deployment instantiates them; constants.ts pins one deployed application (b11527fb…:0 / 1777507200000 / 7f0e0f6f…) but literals are deliberately not fabricated (CU-212)
 - The count/tx_output aggregate form checks on the base route (CLG-21 + the L2A landing; re-gated at the L2A HEAD, exit 0 — see VERIFICATION); lowering remains accepted-pending-route per A6 (`cardalog compile` refuses locked modules)
 - Check route NOT run — the ask forbids parsers/compilers (L-4; controller verifies); text-level sanity only: paren balance 0, no tabs, 22 directives, expected clause finals (python scan, this session)
@@ -94,3 +94,13 @@ Controller unit-level reconciliation (T-31 final review, 2026-09-30 — discharg
 - Class: PARTIAL, rows=10 accepts=2/2 rejects=6/8 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-214-reward-governance-votes_battery.py.
 - Disclosure: recover leg exact; reward leg votes-check gapped (disclosed); open-lower tick disclosed.
+
+## r31 (lane 94, review r30 B5)
+- Class: PARTIAL, rows=18 accepts=4/4 rejects=10/14 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-214-reward-governance-votes_battery.py.
+- Disclosure: reward leg votes-check gapped (disclosed, 3 rows); open-lower tick disclosed (1 row).
+- Rewrite: the r30 E7/E8 over-accept (owner output + script output accepted) is
+  closed — the recover leg adds a second count over the raw ledger outputs list
+  (`tx_info_outputs/2` + `count(outputs_member/2) <= 1`), which script-credential
+  outputs cannot escape; the per-output-existential count is unchanged. All four
+  script-output rows now reject at both levels.

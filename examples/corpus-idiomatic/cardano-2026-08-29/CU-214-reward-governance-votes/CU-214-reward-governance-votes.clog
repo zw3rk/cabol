@@ -88,7 +88,8 @@
 % driver fails because the voting key differs from the DATUM's voter, not
 % for want of a signature); adding tx_signer would invent policy.
 %
-% recoverExpired leg (source lines 18-24), CLG-17(a). Clock (line 21):
+% recoverExpired leg (source lines 18-24), CLG-17(a) with the r31 outputs
+% rewrite (two counts; see outputs paragraph). Clock (line 21):
 % tx.validityInterval.from.boundary.finite() - .boundary is the
 % IntervalBoundary's ExtendedInteger (preludeTypesSrc.ts:226-229) and
 % .finite() asserts Finite and returns the raw n (expressifyVars.ts:730
@@ -105,23 +106,21 @@
 % lower bound at exactly expiry the source rejects (raw expiry > expiry
 % fails) and the artifact accepts (expiry+1 > expiry) - one tick weaker on
 % exactly that class. Outputs (lines 22-23): exactly one output AND its
-% address.payment.hash() equal to ownerPkh, spelled exactly with the
-% attested aggregates: count(tx_output(_, _), OutputCount), OutputCount <= 1
-% caps the output count at one (the CU-040 idiom - count(tx_output(Party, _),
-% Count), 1 <= Count - CU-018 .clog:71-72,179-180; count/2 route-carried on
-% the locked check route since the L2A aggregate landing, residual-closure
-% 2026-10-05; the Var <= literal comparison shape is attested, e.g.
-% CU-211's "amount <= vested" class), and owner_pkh(Pkh), tx_output(Pkh, _)
-% requires an output paying the deployed owner (the CU-117/CU-212
-% per-output existential; tx_output/2 route-carried, same landing).
-% With at-most-one output and at-least-one paying the owner, exactly one
-% output exists and it pays the owner - exact on the attested tx_output
-% semantics (payee = payment credential hash; an output at a script
-% credential fails the pkh unification exactly as the source's credential
-% comparison does). The datum is NOT read by this endpoint (source line 19
-% destructures only tx): the head leaves the datum position the named ignore
-% _Datum, matching both just(...) and nothing under the enclosing schema
-% (the CU-084 record, LD-D1, CLG-04, CLG-05).
+% address.payment.hash() equal to ownerPkh, spelled with two attested
+% aggregates (r31 rewrite of the r30 E7/E8 over-accept):
+% count(tx_output(_, _), OutputCount), OutputCount <= 1 caps the
+% per-output-existential count at one (the CU-040 idiom), AND
+% tx_info_outputs(TxInfo, Outs), count(outputs_member(Outs, _),
+% AllOutputs), AllOutputs <= 1 caps the raw ledger outputs list at one.
+% The second count is load-bearing: tx_output/2 only enumerates outputs at
+% pubkey credentials, so a script output escapes the first count (r30 E7/E8:
+% owner output + script output accepted); outputs_member ranges over every
+% list element regardless of credential. With at-most-one ledger output
+% and at-least-one paying the deployed owner, exactly one output exists
+% and it pays the owner. The datum is NOT read by this endpoint (source
+% line 19 destructures only tx): the head leaves the datum position the
+% named ignore _Datum, matching both just(...) and nothing under the
+% enclosing schema (the CU-084 record, LD-D1, CLG-04, CLG-05).
 %
 % Net acceptance relation against the source (CLG-17): weaker - a strict
 % superset, with no stronger class on the attested relation semantics.
@@ -217,11 +216,13 @@ reward_votes_spend(
 % recoverExpired (Constr 1, source lines 18-24): the finite lower validity
 % bound strictly after the deployed expiry - the source's own strict > on
 % the raw boundary (source line 21; CLG-16 by-helper rule); exactly one
-% output (line 22) via the CU-040 count idiom; that output pays the deployed
-% owner (line 23) via the per-output existential. The datum position is a
-% named ignore: the source reads only tx (line 19), so any datum - present
-% or absent - passes the head (the CU-084 record). Deployment relations are
-% clauseless until deployment instantiates them (CU-212).
+% output (line 22) via the two counts (tx_output existential count AND the
+% raw ledger outputs_member count, r31 rewrite); that output pays the
+% deployed owner (line 23) via the per-output existential. The datum
+% position is a named ignore: the source reads only tx (line 19), so any
+% datum - present or absent - passes the head (the CU-084 record).
+% Deployment relations are clauseless until deployment instantiates them
+% (CU-212).
 reward_votes_spend(
     script_context(
         TxInfo,
@@ -235,5 +236,8 @@ reward_votes_spend(
     From > Expiry,
     count(tx_output(_, _), OutputCount),
     OutputCount <= 1,
+    tx_info_outputs(TxInfo, Outs),
+    count(outputs_member(Outs, _), AllOutputs),
+    AllOutputs <= 1,
     owner_pkh(Pkh),
     tx_output(Pkh, _).
