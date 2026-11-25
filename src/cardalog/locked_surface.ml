@@ -702,7 +702,8 @@ let is_schema_constructor (st : check_state) name =
    refuses strings at key positions. *)
 let eager_width_payload nominal value : string =
   match width_class_of_nominal nominal with
-  | Some ((W_txid | W_hash28 | W_token) as cls) when width_spelling_ok cls value ->
+  | Some ((W_txid | W_hash28 | W_currency | W_hash32 | W_token) as cls)
+    when width_spelling_ok cls value ->
       literal_payload nominal value
   | _ -> value
 
@@ -1546,7 +1547,7 @@ let check_equal st (env : var_env) (clause_span : Syntax.span)
           match eager_var_nominal st clause_span var with
           | Some nominal -> (
               match width_class_of_nominal nominal with
-              | Some (W_txid | W_hash28 | W_token) ->
+              | Some (W_txid | W_hash28 | W_currency | W_hash32 | W_token) ->
                   let var_span =
                     match left.node with
                     | Variable _ -> left.span
@@ -1630,7 +1631,7 @@ let check_equal st (env : var_env) (clause_span : Syntax.span)
           match eager_var_nominal st clause_span var with
           | Some nominal -> (
               match width_class_of_nominal nominal with
-              | Some (W_txid | W_hash28 | W_token) -> Some (var, named nominal)
+              | Some (W_txid | W_hash28 | W_currency | W_hash32 | W_token) -> Some (var, named nominal)
               | _ -> None)
           | None -> None)
       | _ -> None
@@ -1685,7 +1686,7 @@ let check_equal st (env : var_env) (clause_span : Syntax.span)
           | String_literal value, _, Variable _, LNamed nominal
           | Variable _, LNamed nominal, String_literal value, _ -> (
               match width_class_of_nominal nominal with
-              | Some ((W_txid | W_hash28 | W_token) as cls) ->
+              | Some ((W_txid | W_hash28 | W_currency | W_hash32 | W_token) as cls) ->
                   if width_spelling_ok cls value then Ok ()
                   else
                     let lit_span =
@@ -2275,8 +2276,9 @@ let check_facts (st : check_state) : (unit, locked_error) result =
 (* Lane 94 r28 (review r25 N1), generalizing r24 (review r22 N4): every
    fixed-width ledger position — payment-key slots (r24, unchanged:
    `pkh('<56 hex>')`, CLOG-E3011/CLOG-E3012) plus txid slots (64-hex,
-   32 bytes), 28-byte hash slots (currency symbol / script hash / datum
-   hash, 56-hex) and token-name slots (even hex, 0-32 bytes) — accepts
+   32 bytes), 28-byte hash slots (script hash, 56-hex; currency
+   symbol, empty or 56-hex), 32-byte datum-hash slots (64-hex)
+   and token-name slots (even hex, 0-32 bytes) — accepts
    only a valid spelling (decoded to the same bytes on every route),
    a same-class const/param, or a ledger value. A quoted literal, an
    integer, an atom, or a `pkh/1` constant of another width reaching
@@ -2408,8 +2410,8 @@ let analyze_width_slots (st : check_state) :
         | Atom value when pkh_ok value ->
             let width_ok =
               match cls with
-              | W_txid -> false
-              | W_hash28 | W_token | W_pkh -> true
+              | W_txid | W_hash32 -> false
+              | W_hash28 | W_currency | W_token | W_pkh -> true
             in
             if width_ok then None
             else Some (Printf.sprintf "pkh('%s') (28 bytes of key)" (shorten value))

@@ -85,7 +85,7 @@ let is_hex_string s =
    way on every route), a txid-typed const/param, or a ledger value; every
    other fixed-width ledger field compared against known bytes of a
    different width is a located refusal. `W_pkh` keeps the r24 payment-key
-   reading (`pkh('56-hex')`, CLOG-E3011); the other three classes share
+   reading (`pkh('56-hex')`, CLOG-E3011); the other five classes share
    one refusal code (CLOG-E3014). Widths, not nominals, decide: two
    same-width nominals joined through variables keep the walker's
    nominal (E3010) law. *)
@@ -93,12 +93,16 @@ type width_class =
   | W_pkh
   | W_txid
   | W_hash28
+  | W_currency
+  | W_hash32
   | W_token
 
 let width_class_of_nominal = function
   | "payment_key_hash" -> Some W_pkh
   | "tx_out_id" -> Some W_txid
-  | "currency_symbol" | "script_hash" | "datum_hash" -> Some W_hash28
+  | "script_hash" -> Some W_hash28
+  | "currency_symbol" -> Some W_currency
+  | "datum_hash" -> Some W_hash32
   | "token_name" -> Some W_token
   | _ -> None
 
@@ -111,7 +115,9 @@ let width_class_of_ltyp = function
 let representative_nominal = function
   | W_pkh -> "payment_key_hash"
   | W_txid -> "tx_out_id"
-  | W_hash28 -> "currency_symbol"
+  | W_hash28 -> "script_hash"
+  | W_currency -> "currency_symbol"
+  | W_hash32 -> "datum_hash"
   | W_token -> "token_name"
 
 (* The valid spelling of a quoted literal for the class: exactly the
@@ -120,7 +126,13 @@ let width_spelling_ok cls value =
   match cls with
   | W_pkh | W_hash28 ->
       String.length value = 56 && is_hex_string value
-  | W_txid -> String.length value = 64 && is_hex_string value
+  | W_currency ->
+      (* R30 (review r28 B3): the Ada currency symbol is the empty
+         byte string, so a currency-symbol field takes two widths:
+         0 (Ada) and 28. *)
+      (String.length value = 0 || String.length value = 56)
+      && is_hex_string value
+  | W_txid | W_hash32 -> String.length value = 64 && is_hex_string value
   | W_token ->
       let n = String.length value in
       n <= 64 && n mod 2 = 0 && is_hex_string value
@@ -129,6 +141,8 @@ let string_of_width_class = function
   | W_pkh -> "payment-key"
   | W_txid -> "txid"
   | W_hash28 -> "28-byte hash"
+  | W_currency -> "currency-symbol"
+  | W_hash32 -> "32-byte hash"
   | W_token -> "token-name"
 
 let width_expectation = function
@@ -137,6 +151,10 @@ let width_expectation = function
       "a 64-hex txid literal (exactly 64 hexadecimal characters, 32 bytes)"
   | W_hash28 ->
       "a 56-hex hash literal (exactly 56 hexadecimal characters, 28 bytes)"
+  | W_currency ->
+      "the empty Ada spelling or a 56-hex hash literal (0 or 56 hexadecimal characters, 0 or 28 bytes)"
+  | W_hash32 ->
+      "a 64-hex datum-hash literal (exactly 64 hexadecimal characters, 32 bytes)"
   | W_token ->
       "an even-length hex token-name literal (0-64 hexadecimal characters, 0-32 bytes)"
 
@@ -189,13 +207,26 @@ let literal_payload type_name value =
 
 let hex_literal_problem type_name value =
   match type_name with
-  | "payment_key_hash" | "currency_symbol" | "script_hash" | "datum_hash" ->
+  | "payment_key_hash" | "script_hash" ->
       if String.length value = 56 && is_hex_string value then None
       else
         Some
           (Printf.sprintf
              "quoted %s literal must be exactly 56 hexadecimal characters (28 bytes)"
              type_name)
+  | "currency_symbol" ->
+      if
+        (String.length value = 0 || String.length value = 56)
+        && is_hex_string value
+      then None
+      else
+        Some
+          "quoted currency_symbol literal must be the empty Ada spelling or exactly 56 hexadecimal characters (28 bytes)"
+  | "datum_hash" ->
+      if String.length value = 64 && is_hex_string value then None
+      else
+        Some
+          "quoted datum_hash literal must be exactly 64 hexadecimal characters (32 bytes)"
   | "token_name" ->
       if String.length value <= 64 && String.length value mod 2 = 0 && is_hex_string value
       then None

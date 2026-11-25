@@ -370,10 +370,13 @@ position, the key position it joins, and the widths. Ledger reads
 (variables bound by `tx_output/2`, `tx_signer/2` and the other
 readers) and declared key parameters are values, not literals, and
 stay as they are. The same rule covers every other fixed-width
-ledger field (lane 94 r28, ADDENDUM 12(8)/12(1)): a txid position
-takes only a 64-hex literal (32 bytes), a 28-byte hash position
-(currency symbol, script hash, datum hash) only a 56-hex literal, a
-token-name position only an even-length hex literal (0-32 bytes). A
+ledger field (lane 94 r28, ADDENDUM 12(8)/12(1); classes corrected
+lane 94 r30): a txid position takes only a 64-hex literal
+(32 bytes), a script-hash position only a 56-hex literal (28 bytes),
+a currency-symbol position the empty Ada spelling or a 56-hex
+literal (0 or 28 bytes), a datum-hash position only a 64-hex literal
+(32 bytes), a token-name position only an even-length hex literal
+(0-32 bytes). A
 valid spelling decodes to the same bytes on every route — facts,
 heads, joins, `=`, library relations, helper chains, aggregates,
 negation; any other compile-time-known value joined to such a slot
