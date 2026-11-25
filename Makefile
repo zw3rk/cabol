@@ -242,6 +242,7 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	# use the installed compilers and the pluc on PATH.
 	@$(MAKE) --no-print-directory test-cost-unit
 	@dune build @install
+	@$(MAKE) --no-print-directory test-adabasic-corpus-records-reverify
 	@$(MAKE) --no-print-directory test-cost-fixture-matrix
 	@$(MAKE) --no-print-directory test-cost-rewarding-accept
 	@$(MAKE) --no-print-directory test-cost-unchecked-user-matrix

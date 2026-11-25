@@ -91,6 +91,9 @@ _sc = {"params": [
     {"name": "Secret", "data": cbor_bytes(SECRET)},
     {"name": "Expiration", "data": cbor_int(E)},
     {"name": "Owner", "data": cbor_bytes(K_A)}]}
+# Lane 99 r31 B1: batteries create their own dirs so the reverify gate
+# passes on a clean tree.
+os.makedirs(ART, exist_ok=True)
 _sidecar = os.path.join(ART, "cu021.params.json")
 with open(_sidecar, "w") as f:
     _json.dump(_sc, f)
