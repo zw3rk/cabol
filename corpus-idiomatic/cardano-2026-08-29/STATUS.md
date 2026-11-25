@@ -743,13 +743,13 @@ Measure: fidelity on source-shaped data — FAITHFUL/PARTIAL: accept and reject 
 | class | units | share | what it means |
 | --- | ---: | ---: | --- |
 | FAITHFUL | 6 | 3.9% | accept AND reject rows match on source-shaped data, default and -O1 |
-| PARTIAL | 18 | 11.6% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
-| RECORDED-GAP | 131 | 84.5% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
+| PARTIAL | 23 | 14.8% | a disclosed subset verified on source-shaped data; the rest is disclosed liveness loss |
+| RECORDED-GAP | 126 | 81.3% | no artifact ships; the refusal is located; the retired form's gap is wire-proven |
 | total | 155 | 100.0% | |
 
 FAITHFUL (6): CU-029, CU-033, CU-058, CU-232, CU-233, CU-236
-PARTIAL (18): CU-021, CU-022, CU-031, CU-032, CU-041, CU-057, CU-089, CU-106, CU-111, CU-112, CU-117, CU-118, CU-139, CU-144, CU-146, CU-147, CU-148, CU-154
-RECORDED-GAP (131): see the ledger for the per-unit record
+PARTIAL (23): CU-021, CU-022, CU-031, CU-032, CU-041, CU-057, CU-089, CU-106, CU-111, CU-112, CU-117, CU-118, CU-136, CU-139, CU-144, CU-146, CU-147, CU-148, CU-152, CU-154, CU-166, CU-167, CU-212
+RECORDED-GAP (126): see the ledger for the per-unit record
 
 - **Ledger moves:** B1 — CU-106 PARTIAL -> RECORDED-GAP (same-key TearDown: the retired both-signed form wrong-accepted same-key teardowns the source rejects; no key inequality on surface; located [PASC-EP-E008] KeysDiffer refusal, no artifact; r30-batteries/CU-106.json + cu106_samekey.r30.log). B2 — CU-231/235 FAITHFUL -> RECORDED-GAP (bare key-hash wire shape; surface decodes Constr-0 only, scalar bind E005; retired forms rejected every source-shaped datum and accepted Constr-0 datums the source rejects; DatumIsBareKeyHash refusals; r30-batteries/CU-231.json, CU-235.json + cu231_235_bare.r30.log) and CU-118 PARTIAL -> RECORDED-GAP (8-field SubscriptionDatum with Time/Token/Bool; retired 6-field form rejected every source-shaped datum; DatumHasEightFields refusal; r30-batteries/CU-118.json + cu118_sourcedatum.r30.log). CU-208 ledger row caught up to its r28 conversion (PARTIAL -> RECORDED-GAP, battery r28-batteries/CU-208.log). Live split 4/10/141.
 - **B3a (mechanical):** 9 corrupted header pins + CU-012 (49-hex, pre-existing) copied from SOURCE.md; provenance blocks added to CU-150/152/153; 41 battery oracle commits fixed to SOURCE.md; PROBE markers on 10 prefails; r27 CU-208 battery superseded; fetched_blob_sha256 recorded for every FAITHFUL/PARTIAL battery (r30 fetch verification: 9/9 + 11/11 keepers, sha256 == SOURCE.md in all cases; the r27 CU-057 404 does not reproduce); 48 stale accept/fail-open sentences reworded to marked retired form; all re-pins applied.
@@ -837,7 +837,7 @@ Closes review r31 REVISE (ADDENDUM 16: rewrite with shipped
 features; reviewer probes as base). Batteries live in
 corpus-idiomatic/cardano-2026-08-29/r32-batteries/ with per-row
 original_verdict (original's verdict) and artifact_verdict (pluc).
-Live split 6/8/141.
+Live split 6/23/126.
 
 - **B1 (first rewrite):** CU-029 RECORDED-GAP -> FAITHFUL: the
   parameter spelled `receiver: PaymentKeyHash` (CU-148 precedent)
@@ -857,3 +857,8 @@ Live split 6/8/141.
 - **B1:** CU-144 RECORDED-GAP -> PARTIAL: 3-signatory instance exact over three sidecars; r32 battery 15 rows (6+8).
 - **B1:** CU-146 RECORDED-GAP -> PARTIAL: (Pinged, Stop) exact; r32 battery 9 rows (2+5).
 - **B1:** CU-147 RECORDED-GAP -> PARTIAL: (Active, Revoke) burn exact; r32 battery 8 rows (1+6).
+- **B1:** CU-152 RECORDED-GAP -> PARTIAL: SpendsAssetAtLeast exact; r32 battery 10 rows (3+6).
+- **B1:** CU-166 RECORDED-GAP -> PARTIAL: cert kinds 0/1 exact; r32 battery 9 rows (2+6).
+- **B1:** CU-167 RECORDED-GAP -> PARTIAL: token-holding vote exact; r32 battery 9 rows (2+6).
+- **B1:** CU-212 RECORDED-GAP -> PARTIAL: refund + settle exact; r32 battery 13 rows (3+8).
+- **B1:** CU-136 RECORDED-GAP -> PARTIAL: Collect exact (literal deadline); Refund dropped; r32 battery 11 rows (2+7).

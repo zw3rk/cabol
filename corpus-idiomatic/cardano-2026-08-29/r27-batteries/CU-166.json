@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'CertifyingScriptAuthorizesCertificate'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships",
+ "superseded_by": "r32-batteries/CU-166.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

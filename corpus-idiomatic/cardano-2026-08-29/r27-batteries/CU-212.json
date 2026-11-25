@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'AcceptSpendsExactlyOneInput'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships"
+ "reason": "fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-212.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

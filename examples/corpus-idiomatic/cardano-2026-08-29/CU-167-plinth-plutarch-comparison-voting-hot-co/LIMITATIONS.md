@@ -17,16 +17,17 @@ Lane uncertainties for the reviewer: 1) CU-167 is the campaign's first voting-pu
 
 
 ## pascard
+- Lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the VotingScript cast ships and SpendsAssetAtLeast over the PaymentKeyHash cs parameter plus the 'NFT' token literal renders the credential check with a fail-closed sum-narrowing (sum == 1 implies an input with exactly 1). Battery r32-batteries/CU-167.json: 9 rows (7 accept/reject + 1 FC two-inputs-1-and-5 + purpose twins). Disclosed: qty-2+ narrowing; token-name literal.
 - Lane l88 r27 (batch E3, verified centrally):
-- RECORDED GAP: Vacuous (fail-closed placeholder-signer posture rejects every transaction, including every source-accepted vote); located refusal, no artifact ships
+- (retired verdict, superseded r32) RECORDED GAP: Vacuous (fail-closed placeholder-signer posture rejects every transaction, including every source-accepted vote); located refusal, no artifact ships
 - Honest guard VotingScriptSeesProviderNftInInputs (PVotingScript match + input NFT presence, Voting.hs:83-95); input walks and value lookups are below the surface (gaps 6/12).
 - Battery refs: r27 battery CU-167.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: vacuity (two source-accepted votes, both rejected)) and CU-167.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Voting purpose unexercised on this surface (gap 13): purpose carried in header only, never swapped to spending
-- NFT-presence-in-input leg inexpressible: pfix/pelimList input walk needs collection iteration (gap 6)
-- Value/map token lookup and quantity==1 read inexpressible (gaps 12/11)
-- cs/tn byte-string operands have no surface carrier (gap 10): recorded deploy-time parameters, datum relocation not taken
-- PVotingScript narrowing has no surface as-downcast (only SpendingScript evidenced, PAS-05)
+- (retired form, superseded r32) Voting purpose was claimed unexercised on this surface (gap 13): purpose carried in header only, never swapped to spending. The claim was false: the VotingScript cast ships (examples/pascard/purpose_voting.pascard; probe/CU-167).
+- (retired form, superseded r32) NFT-presence-in-input leg was claimed inexpressible: pfix/pelimList input walk needs collection iteration (gap 6). The claim was false: SpendsAssetAtLeast walks the inputs (probe/CU-167).
+- (retired form, superseded r32) Value/map token lookup and quantity==1 read were claimed inexpressible (gaps 12/11). The claim was false up to the disclosed narrowing: SpendsAssetAtLeast(cs, tn, 1) and not SpendsAssetAtLeast(cs, tn, 2) renders "an input holds exactly 1" as "the spent sum is exactly 1" (fail-closed).
+- (retired form, superseded r32) cs/tn byte-string operands were claimed to have no surface carrier (gap 10): recorded deploy-time parameters, datum relocation not taken. Half false: cs is a 28-byte policy id and fits a PaymentKeyHash param; only tn has no Bytes param type (quoted hex literal only).
+- (retired form, superseded r32) PVotingScript narrowing was claimed to have no surface as-downcast (only SpendingScript evidenced, PAS-05). The claim was false: `ctx.ScriptInfo as PlutusV3.VotingScript` ships.
 - No redeemer enum declared: source dispatches no constructor — PAS-18 raises no wire position (disclosed)
 - Net acceptance relation strictly stronger: artifact rejects every transaction; disclosed liveness loss (all source-accepted votes rejected)
 - Parse gate not run per work-order prohibition — accepted-pending-route expectation per style guide, controller verifies

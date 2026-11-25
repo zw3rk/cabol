@@ -42,7 +42,8 @@
 - diagnostic: name: PlutusAppsUseCaseTokenAccount | params: [Context] | body: [accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-152-plutus-apps-use-case-token-account: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-152.prefail value-proves the pre-r27 form fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (53:11), no artifact. R27 battery CU-152.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-152.params.json, artifacts to /tmp. Battery r32-batteries/CU-152.json: 10 rows (9 accept/reject + 1 DISCLOSED redeemer-unread). The r27 refusal and fail-open history stays recorded below (superseded).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3), superseded r32): r27 battery CU-152.prefail value-proves the pre-r27 form fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (53:11), no artifact. R27 battery CU-152.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## RC N-1 provenance
 
