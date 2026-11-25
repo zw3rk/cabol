@@ -52,3 +52,7 @@
 ## lane 90 r36 provenance
 
 - 2026-11-24 (lane 90 r36): artifact rewritten from the redeemer-blind spendingValidator form to the anyValidator + on[redeemer] dispatch form (Timeout Constr 0 [] with inclusive lower fence + committer signature; Reveal Constr 1 [preimage] with strict upper fence + receiver signature + sha256 preimage check against datum image; other arm rejects). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 12-row original-shaped battery via the pinned pluc (/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc): 11 MATCH, 1 source-accept/artifact-reject (sha256-for-sha3_256 hash deviation) at both levels, 0 wrong-accepts. LIMITATIONS.md karda section rewritten (fix bullets + disclosed deviations); header banner rewritten.
+
+## lane 90 r37 provenance
+
+- 2026-11-25 (lane 90 r37, review r36 B4): sha3_256 exposed on the locked surface, Reveal arm checks the source's own sha3_256 leg (sha3_256[preimage] = datum`image). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; r37 12-row original-shaped battery via the pinned pluc: 12 MATCH (3 original-accept, 9 original-reject), 0 DIFFs, 0 wrong-accepts at both levels — class PARTIAL overturned to FAITHFUL. LIMITATIONS.md karda + karda-r37 battery sections rewritten; header banner rewritten.
