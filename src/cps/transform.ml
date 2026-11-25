@@ -2595,16 +2595,25 @@ let lane86_rounded_fit_store bound slots rval fit =
     ([X]/[A]) contribute zero. *)
 let lane86_frac_slots frac =
   let frac = Transform_perf.pic_expand_repeats frac in
-  let n = String.length frac in
-  let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
-  let is_slot = function
-    | '9' | 'Z' | '*' | 'P' | '0' | 'B' | '/' -> true
-    | _ -> false
+  (* Lane 86 r28 (review r26 B4): a trailing CR/DB is a sign symbol,
+     not fraction digits — strip it before counting (the fraction
+     substring of ZZ9.99DB is 99DB). *)
+  let frac =
+    let n = String.length frac in
+    if n >= 2 then
+      let tail = String.sub frac (n - 2) 2 in
+      if tail = "CR" || tail = "DB" then String.sub frac 0 (n - 2) else frac
+    else frac
   in
+  let n = String.length frac in
+  (* Lane 86 r28 (review r26 B4): only 9/Z/*/P and floating symbols
+     hold fraction digits. B, 0 and / are insertion characters (9.9B9
+     and 9.9/9 round at two places, 9.90 at one); the r24 shared
+     picture helper [pic_float_digits] counts the floating runs. *)
+  let is_digit = function '9' | 'Z' | '*' | 'P' -> true | _ -> false in
   let rec go i acc =
     if i >= n then acc
     else if is_digit frac.[i] then go (i + 1) (acc + 1)
-    else if is_slot frac.[i] then go (i + 1) (acc + 1)
     else go (i + 1) acc
   in
   go 0 0 + Transform_perf.pic_float_digits frac

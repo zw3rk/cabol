@@ -1467,6 +1467,160 @@ let neg_div_multi_recv _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "-429")
 
+(* Lane 86 r28 (review r26 B4): DB is a sign suffix, not a fraction digit: ZZ9.99DB rounds 1/8 at two places. COBOL 13001. *)
+let rx_db_fit _ =
+  check_value ~label:"rx-db-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99DB.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "13001")
+
+(* Lane 86 r28 (review r26 B4): Negative twin: 0 - 1/8 rounds to -0.13. COBOL -12999. *)
+let rx_db_neg _ =
+  check_value ~label:"rx-db-neg"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99DB.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 0 - 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-12999")
+
+(* Lane 86 r28 (review r26 B4): B is insertion: 9.9B9 rounds 1/8 at two places. COBOL 13001. *)
+let rx_b_fit _ =
+  check_value ~label:"rx-b-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.9B9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "13001")
+
+(* Lane 86 r28 (review r26 B4): 0 is insertion: 9.90 has one fraction digit, 1/8 rounds to 0.1. COBOL 1001. *)
+let rx_zero_fit _ =
+  check_value ~label:"rx-zero-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.90.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "1001")
+
+(* Lane 86 r28 (review r26 B4): CR control: ZZ9.99CR rounds -1/8 to -0.13. COBOL -12999. *)
+let rx_cr_neg _ =
+  check_value ~label:"rx-cr-neg"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99CR.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 0 - 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "-12999")
+
+(* Lane 86 r28 (review r26 B4): Overflow twin: 19999/2000 into 9.99DB runs ON. *)
+let rx_db_ovf _ =
+  check_value ~label:"rx-db-ovf"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.99DB.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 19999 / 2000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r28 (review r26 B4): Plain overflow control: 9.99 overflow twin runs ON. *)
+let rx_plain_ovf _ =
+  check_value ~label:"rx-plain-ovf"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.99.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 19999 / 2000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "7")
+
+(* Lane 86 r28 (review r26 B4): / is insertion: 9.9/9 rounds 1/8 at two places. COBOL 13001. *)
+let rx_slash_fit _ =
+  check_value ~label:"rx-slash-fit"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.9/9.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N ROUNDED = 1 / 8 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 1000 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "13001")
+
+(* Lane 86 r28 (review r26 B4): Classic (unrounded) store into ZZ9.99DB keeps the DB convention. COBOL 51. *)
+let rx_classic_db_store _ =
+  check_value ~label:"rx-classic-db-store"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99DB VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "51")
+
+(* Lane 86 r28 (review r26 B4): Classic store control into ZZ9.99. COBOL 51. *)
+let rx_classic_plain_store _ =
+  check_value ~label:"rx-classic-plain-store"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC ZZ9.99 VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 5 ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "51")
+
+(* Lane 86 r28 (review r26 B4): ADD ROUNDED into 9.99DB: 0 + 1 rounds at two places to 1.00. COBOL 1001. *)
+let rx_add_db_recv _ =
+  check_value ~label:"rx-add-db-recv"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-N PIC 9.99DB VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           ADD 1 TO WS-N ROUNDED ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-F.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "1001")
+
 (* Lane 86 r24 (review r22 B1): a trailing-sign-edited receiver from
    an expression: 0 - 5 fits. *)
 let edited_trailing_sign_expr _ =
@@ -3534,6 +3688,17 @@ let suite =
          "neg-div-unsigned-recv" >:: neg_div_unsigned_recv;
          "neg-div-no-clause" >:: neg_div_no_clause;
          "neg-div-multi-recv" >:: neg_div_multi_recv;
+         "rx-db-fit" >:: rx_db_fit;
+         "rx-db-neg" >:: rx_db_neg;
+         "rx-b-fit" >:: rx_b_fit;
+         "rx-zero-fit" >:: rx_zero_fit;
+         "rx-cr-neg" >:: rx_cr_neg;
+         "rx-db-ovf" >:: rx_db_ovf;
+         "rx-plain-ovf" >:: rx_plain_ovf;
+         "rx-slash-fit" >:: rx_slash_fit;
+         "rx-classic-db-store" >:: rx_classic_db_store;
+         "rx-classic-plain-store" >:: rx_classic_plain_store;
+         "rx-add-db-recv" >:: rx_add_db_recv;
          "edited-trailing-sign-expr" >:: edited_trailing_sign_expr;
          "edited-point-neg-unsigned" >:: edited_point_neg_unsigned;
          "edited-no9-zzz-overflow" >:: edited_no9_zzz_overflow;
