@@ -2479,6 +2479,9 @@ scripts/test_pluc_integration.sh
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
 | `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
 | `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
+| `scripts/test_cabol_purpose_evidence.py` | CABOL per-purpose evidence (ADDENDUM 12(4)): release CLI + approved pluc, accept/reject at default and -O1, mutants, R1 CBL-W87 row (`make test-cabol-purpose-evidence`) |
+| `make test-cabol-purpose-evidence` | Run the CABOL per-purpose evidence uncached (builds release CLI, restores dev tree) |
+| `make test-cabol-38-44-pins` | Run the CBL38/CBL44 red-pin suites uncached (r31 re-pins; bases via `make reference-exes`) |
 
 ### Midnight gate skip
 
