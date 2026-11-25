@@ -1,0 +1,9 @@
+% stablecoin_state_v1 — the datum schema for the CU-150 stablecoin step.
+%
+% Bare directive file: one closed type. Field order comes from the
+% source's BankState record (Stablecoin.hs:144-150, unstableMakeIsData
+% 441): bank_state(Reserves, Stablecoins, Reservecoins,
+% PolicyHash) = Constr 0. BC/SC/RC are newtype Integer bookkeeping
+% (source comment 110-113); the forwarding-policy hash is the
+% minting-policy script hash (149).
+:- constructor(bank_state, 0, bank_state(integer, integer, integer, script_hash)).

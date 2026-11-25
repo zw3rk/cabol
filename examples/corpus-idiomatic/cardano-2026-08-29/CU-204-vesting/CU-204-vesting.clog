@@ -1,4 +1,6 @@
 % unit-id: CU-204-vesting
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0204
 % source-repo: lley154/helios-examples
 % source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
@@ -66,11 +68,13 @@
 
 :- module(cu204_vesting, [vesting/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(vesting_datum_v1).
+% REWRITE: dropped unresolvable vesting_datum_v1 import (CLOG-E3102:
+% resolves only to the FC01 2-field schema; this contract needs 3 fields).
 
 :- plutus(v3).
 :- export_validator(vesting/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
 
 % Tag tests consume a tag: in and semidet; a selector produces the
 % redeemer's constructor tag: out and semidet (LD-D3).
@@ -86,6 +90,16 @@
 :- predicate(selected_claim/1).
 :- argument(selected_claim/1, 1, integer, out).
 :- determinism(selected_claim/1, semidet).
+
+% REWRITE: helper declarations for the two fail-closed signer carriers.
+:- predicate(cancel_creator_signed/2).
+:- argument(cancel_creator_signed/2, 1, tx_info, in).
+:- argument(cancel_creator_signed/2, 2, datum, in).
+:- determinism(cancel_creator_signed/2, semidet).
+:- predicate(claim_beneficiary_signed/2).
+:- argument(claim_beneficiary_signed/2, 1, tx_info, in).
+:- argument(claim_beneficiary_signed/2, 2, datum, in).
+:- determinism(claim_beneficiary_signed/2, semidet).
 
 % Redeemer constructors in source declaration order (source lines 9-12).
 cancel_tag(0).
@@ -107,12 +121,21 @@ vesting(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(vesting_datum(Creator, _Beneficiary, Deadline))))
+                        just(D)))
+% REWRITE: Cancel leg, expressible subset. The deadline fence is real
+% (datum_field_integer/3 positional read); the creator-signer conjunct is
+% gapped -- datum-sourced keys cannot flow into tx_signer/2
+% (probe-cap-datum-pkh, CLOG-E3010) -- so it calls the loud-empty carrier
+% below and the leg stays fail-closed.
 ) :-
     selected_cancel(Action),
+    datum_field_integer(D, 2, Deadline),
     tx_validity_start(TxInfo, From),
-    From < Deadline,
-    tx_signer(TxInfo, Creator).
+    Deadline > From,
+    cancel_creator_signed(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+cancel_creator_signed(_, _) :- 1 = 0.
 
 % Claim: the deadline has passed and the beneficiary signs (source lines
 % 26-32, deadline check first). The head exposes the complete outer V3
@@ -122,9 +145,14 @@ vesting(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(vesting_datum(_Creator, Beneficiary, Deadline))))
+                        just(D)))
+% REWRITE: Claim leg, expressible subset (fence real, signer gapped as above).
 ) :-
     selected_claim(Action),
+    datum_field_integer(D, 2, Deadline),
     tx_validity_start(TxInfo, From),
     From > Deadline,
-    tx_signer(TxInfo, Beneficiary).
+    claim_beneficiary_signed(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+claim_beneficiary_signed(_, _) :- 1 = 0.

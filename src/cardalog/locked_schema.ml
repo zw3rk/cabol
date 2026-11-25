@@ -752,6 +752,8 @@ let embedded_text = function
   | "escrow_v1" -> Some Locked_library_data.escrow_v1
   | "cu021_htlc_datum_v1" -> Some Locked_library_data.cu021_htlc_datum_v1
   | "cu039_vault_datum_v1" -> Some Locked_library_data.cu039_vault_datum_v1
+  | "stablecoin_state_v1" -> Some Locked_library_data.stablecoin_state_v1
+  | "cfd_state_v1" -> Some Locked_library_data.cfd_state_v1
   | _ -> None
 
 let embedded name =

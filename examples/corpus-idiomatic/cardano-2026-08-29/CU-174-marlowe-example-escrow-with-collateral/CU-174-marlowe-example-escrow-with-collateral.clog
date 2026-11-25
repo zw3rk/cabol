@@ -1,4 +1,6 @@
 % unit-id: CU-174-marlowe-example-escrow-with-collateral
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0174
 % source-repo: marlowe-lang/marlowe-cardano
 % source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
@@ -352,7 +354,10 @@
 :- module(cu174_marlowe_example_escrow_with_collateral,
           [escrow_with_collateral_spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(escrow_collateral_state_v1).
+% REWRITE: dropped unresolvable escrow_collateral_state_v1 import (CLOG-E3102).
+% Stage discrimination is re-spelled with datum_constr_tag/2 (imported,
+% locked): the five stage constructors are nullary, so the tag is the
+% whole stage shape (first-appearance order 0-4, disclosed).
 
 :- plutus(v3).
 :- export_validator(escrow_with_collateral_spend/1).
@@ -502,11 +507,12 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_awaiting_seller_collateral)))
+                        just(D)))
 ) :-
     selected_seller_collateral(Action),
     tx_validity_start(TxInfo, From),
-    From < 1929587625000,
+    1929587625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 0),  % REWRITE: nullary stage tag (disclosed order).
     seller_collateral_honoured(TxInfo),
     buyer_collateral_stage_relocked(TxInfo).
 
@@ -522,11 +528,12 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_awaiting_buyer_collateral)))
+                        just(D)))
 ) :-
     selected_buyer_collateral(Action),
     tx_validity_start(TxInfo, From),
-    From < 1961123625000,
+    1961123625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 1),  % REWRITE: nullary stage tag (disclosed order).
     buyer_collateral_honoured(TxInfo),
     purchase_stage_relocked(TxInfo).
 
@@ -541,11 +548,12 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_awaiting_purchase)))
+                        just(D)))
 ) :-
     selected_purchase_deposit(Action),
     tx_validity_start(TxInfo, From),
-    From < 1992659625000,
+    1992659625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 2),  % REWRITE: nullary stage tag (disclosed order).
     purchase_deposit_honoured(TxInfo),
     resolution_stage_relocked(TxInfo).
 
@@ -560,11 +568,12 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_awaiting_resolution)))
+                        just(D)))
 ) :-
     selected_everything_alright(Action),
     tx_validity_start(TxInfo, From),
-    From < 2024195625000,
+    2024195625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 3),  % REWRITE: nullary stage tag (disclosed order).
     everything_alright_choice_honoured(TxInfo),
     accounts_paid_out(TxInfo).
 
@@ -579,11 +588,12 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_awaiting_resolution)))
+                        just(D)))
 ) :-
     selected_report_problem(Action),
     tx_validity_start(TxInfo, From),
-    From < 2024195625000,
+    2024195625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 3),  % REWRITE: nullary stage tag (disclosed order).
     report_problem_choice_honoured(TxInfo),
     price_moved_to_buyer(TxInfo).
 
@@ -598,11 +608,12 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_dispute_window)))
+                        just(D)))
 ) :-
     selected_seller_confirm_problem(Action),
     tx_validity_start(TxInfo, From),
-    From < 2055731625000,
+    2055731625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 4),  % REWRITE: nullary stage tag (disclosed order).
     seller_confirm_choice_honoured(TxInfo),
     accounts_paid_out(TxInfo).
 
@@ -616,10 +627,30 @@ escrow_with_collateral_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow_collateral_state_dispute_window)))
+                        just(D)))
 ) :-
     selected_dispute_problem(Action),
     tx_validity_start(TxInfo, From),
-    From < 2055731625000,
+    2055731625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 4),  % REWRITE: nullary stage tag (disclosed order).
     dispute_problem_choice_honoured(TxInfo),
     mediator_paid_both_collaterals(TxInfo).
+
+% REWRITE: loud-empty fail-closed carriers (CU-125 precedent). The role-custody
+% authorization, deposit-amount custody, choice-authentication and payout legs
+% they carry have no locked relation (role-keyed output relation, another-UTxO
+% value reads keyed by role account, choice redeemer payloads); the fences and
+% stage tags above are real, the custody conjuncts fail here.
+seller_collateral_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+buyer_collateral_stage_relocked(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+buyer_collateral_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+purchase_stage_relocked(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+purchase_deposit_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+resolution_stage_relocked(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+everything_alright_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+accounts_paid_out(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+report_problem_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+price_moved_to_buyer(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+seller_confirm_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+dispute_problem_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+mediator_paid_both_collaterals(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.

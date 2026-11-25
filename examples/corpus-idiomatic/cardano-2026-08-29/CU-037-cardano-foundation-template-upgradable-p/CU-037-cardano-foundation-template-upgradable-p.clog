@@ -1,4 +1,6 @@
 % unit-id: CU-037-cardano-foundation-template-upgradable-p
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0037
 % source-repo: cardano-foundation/cardano-templates
 % source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
@@ -47,7 +49,7 @@
 % (CU-019 marker-policy precedent; CU-201 no-dead-fact rule).
 %
 % UPDATE (proxy.ak:194-236) - expressible subset: the spent output's datum
-% is decoded in the head as just(proxy_datum(_ScriptPointer, OldOwner)).
+% is decoded in the head as just(D).
 % The source reads both pointers as throwaways (_script_pointer,
 % proxy.ak:216-226) and so does this head (CLG-05), while a Nothing or
 % wrong-shape datum fails the head match exactly like the source's
@@ -91,11 +93,12 @@
 
 :- module(cu037_cardano_foundation_template_upgradable_p, [proxy_spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(proxy_datum_v1).
+% REWRITE: dropped unresolvable proxy_datum_v1 import (located CLOG-E3102).
 
 :- plutus(v3).
 :- export_validator(proxy_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
 
 % ProxySpendRedeemer is tag-only: SPEND = Constr 0, UPDATE = Constr 1
 % (source declaration order, proxy.ak:32-35). Tag predicates are tests over
@@ -110,6 +113,12 @@
 :- predicate(selected_update/1).
 :- argument(selected_update/1, 1, integer, out).
 :- determinism(selected_update/1, semidet).
+
+% REWRITE: helper declaration for the fail-closed update carrier.
+:- predicate(update_owner_honoured/2).
+:- argument(update_owner_honoured/2, 1, tx_info, in).
+:- argument(update_owner_honoured/2, 2, datum, in).
+:- determinism(update_owner_honoured/2, semidet).
 
 spend_tag(0).
 update_tag(1).
@@ -128,7 +137,16 @@ proxy_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(proxy_datum(_ScriptPointer, OldOwner))))
+                        just(D)))
 ) :-
+% REWRITE: UPDATE leg, fail-closed port. The owner-rotation checks need the
+    % datum-sourced owner key (probe-cap-datum-pkh, CLOG-E3010), the sha3_256
+    % state-token derivation (probe-cap-sha3-256), bytearray concat
+    % (probe-cap-bytes-concat), reference-input scans
+    % (probe-cap-reference-inputs) and withdrawals
+    % (probe-cap-withdrawals): all call the loud-empty carrier below.
     selected_update(Action),
-    tx_signer(TxInfo, OldOwner).
+    update_owner_honoured(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+update_owner_honoured(_, _) :- 1 = 0.

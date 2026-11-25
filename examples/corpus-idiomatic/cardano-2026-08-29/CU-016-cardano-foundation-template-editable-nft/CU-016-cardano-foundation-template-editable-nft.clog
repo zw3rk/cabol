@@ -106,7 +106,7 @@
 % data, isSealed) in source field order; the spending endpoint decodes it
 % before redeemer dispatch (source line 125), but the fail-closed posture
 % below gives the entry no clause, so no head pattern binds it here.
-:- use_module(reference_nft_datum_v1).
+% SHARD-2 REWRITE: phantom reference_nft_datum_v1 import dropped (no schema product; no clause references it).
 
 :- plutus(v3).
 :- export_validator(editable_nft_spend/1).

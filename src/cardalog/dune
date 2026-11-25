@@ -7,7 +7,7 @@
 ; from any directory and when installed.
 (rule
  (targets locked_library_data.ml)
- (deps lib/cardano_plutus_v3.clog lib/vesting_datum_v1.clog lib/gift_datum_v1.clog lib/vault_datum_v1.clog lib/htlc_datum_v1.clog lib/campaign_contributor_datum_v1.clog lib/crowdfunding_datum_v1.clog lib/ask_datum_v1.clog lib/swap_datum_v1.clog lib/payment_channel_datum_v1.clog lib/uada_datum_v1.clog lib/ping_pong_state_v1.clog lib/yield_farming_datum_v1.clog lib/listing_datum_v1.clog lib/escrow_v1.clog lib/cu021_htlc_datum_v1.clog lib/cu039_vault_datum_v1.clog)
+ (deps lib/cardano_plutus_v3.clog lib/vesting_datum_v1.clog lib/gift_datum_v1.clog lib/vault_datum_v1.clog lib/htlc_datum_v1.clog lib/campaign_contributor_datum_v1.clog lib/crowdfunding_datum_v1.clog lib/ask_datum_v1.clog lib/swap_datum_v1.clog lib/payment_channel_datum_v1.clog lib/uada_datum_v1.clog lib/ping_pong_state_v1.clog lib/yield_farming_datum_v1.clog lib/listing_datum_v1.clog lib/escrow_v1.clog lib/cu021_htlc_datum_v1.clog lib/cu039_vault_datum_v1.clog lib/stablecoin_state_v1.clog lib/cfd_state_v1.clog)
  (action
   (with-stdout-to %{targets}
    (progn
@@ -63,6 +63,12 @@
     (echo "|}")
     (echo "let cu039_vault_datum_v1 = {|")
     (cat lib/cu039_vault_datum_v1.clog)
+    (echo "|}")
+    (echo "let stablecoin_state_v1 = {|")
+    (cat lib/stablecoin_state_v1.clog)
+    (echo "|}")
+    (echo "let cfd_state_v1 = {|")
+    (cat lib/cfd_state_v1.clog)
     (echo "|}")))))
 
 (library

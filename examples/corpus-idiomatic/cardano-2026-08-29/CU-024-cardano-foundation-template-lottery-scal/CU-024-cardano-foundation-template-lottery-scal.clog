@@ -144,7 +144,7 @@
 
 :- module(cu024_cardano_foundation_template_lottery_scal, [lottery_spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(lottery_datum_v1).
+% SHARD-2 REWRITE: phantom lottery_datum_v1 import dropped (no schema product; no clause references it).
 
 :- plutus(v3).
 :- export_validator(lottery_spend/1).

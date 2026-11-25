@@ -8,180 +8,39 @@
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-28
-% lane: w4-cu-0150-cardalog
-% reviewer: queued (a senior review is pending; you never self-accept)
+% lane: l94-r29-b8-cu-150-cardalog (batch-8 rewrite of the pilot artifact)
+% reviewer: queued
 %
-% plutus-apps use-case stablecoin (source Stablecoin.hs): a bank-run
-% stablecoin backed by a reserve of a base currency (module comment 15-57),
-% run as a state machine (361-365). The bank state (BankState, 144-150;
-% unstableMakeIsData 441) is a single constructor carrying the reserves in
-% base currency (bsReserves BC Integer), the stablecoins in circulation
-% (bsStablecoins SC Integer), the reservecoins in circulation
-% (bsReservecoins RC Integer) and the forwarding minting-policy hash
-% (bsMintingPolicyScript, 149). The redeemer (Input, 263-267;
-% unstableMakeIsData 444) is one constructor Input with two fields: the
-% action (inpSCAction, SCAction 246-250, unstableMakeIsData 443:
-% MintStablecoin (SC Integer) = Constr 0, MintReserveCoin (RC Integer) =
-% Constr 1; negative amounts redeem, module comment 44-46) and a signed
-% oracle message (inpConversionRate, SignedMessage (Observation
-% ConversionRate); Observation = value then time, pinned repo
-% plutus-contract/src/Plutus/Contract/Oracle.hs:97-101; SignedMessage =
-% signature, message hash, datum, Oracle.hs:111-117). The whole on-chain
-% policy is the step function (308-314) through applyInput (284-306),
-% compiled via SM.mkValidator (370) into a V2 spending validator
-% (typedValidator 367-372) over the state UTXO; the machine has no final
-% state (isFinal _ = False, 365, with the source's own note "the state
-% machine never stops", 363-364).
+% Stablecoin state machine (source Stablecoin.hs): MintStablecoin
+% (293-298 via applyInput 284-306, step 308-314) and MintReserveCoin
+% (299-304) over the BankState datum (144-150, unstableMakeIsData 441).
 %
-% purpose is spending and is not swapped: the only on-chain script this
-% file compiles is typedValidator (367-372, the V2 typed validator wrapping
-% SM.mkValidator over the transition 278-282), and the state UTXO is spent
-% at its address on every step. The minting half is the library forwarding
-% policy, not a policy defined here: the source never compiles a minting
-% policy, it stores V2.forwardingMintingPolicyHash typedValidator in the
-% state datum (initialState 155-162, field 149) and mints against that hash
-% via mustMintCurrency (298, 304) - the forwarding wrapper adds no policy
-% beyond this validator's own transition (the CU-142 dual-purpose
-% disclosure, which covered the sibling file that defined the wrapper
-% in-file; here the wrapper lives in plutus-script-utils). Any other
-% script purpose is ordinary clause failure of the spending_script head
-% (LD-D1, CLG-03).
+% r29 batch-8 rewrite of the repo artifact (byte changes, same
+% verdicts): the four gapped-leg carriers (oracle_rate_verified/1,
+% stablecoin_mint_settled/1, reservecoin_mint_settled/1,
+% new_state_invariants_held/1) are given unsatisfiable stub clauses
+% (`_ :- 1 = 0`, the CU-169 shard-2 fail-closed-stub precedent), so the
+% repo form's CLOG-E3013 refusal (called-but-clauseless helpers) is
+% cured and both entry clauses yield no solutions. Nothing else
+% changes: tag facts, heads, and goals are byte-identical to the repo
+% artifact. The batch copy ships with authored stablecoin_state_v1.clog
+% (bank_state/4 in source field order, sibling-file resolution).
 %
-% Nested-action-tag gap (CLG-15, first recorded on this surface): the two
-% action legs are discriminated by the SCAction constructor - redeemer
-% field 0, a NESTED constr. tx_redeemer_constr/1 reads the redeemer's
-% top-level constructor tag (the attested FC05/FC06 reading, applied at
-% CU-142/CU-145/CU-149), which is Input's tag 0 in every admissible
-% context; the action tag itself is unreachable (no redeemer-pattern clause
-% head and no nested-constructor relation exists, CLG-15). Neither leg
-% therefore has a selectable tag: spelling the FC05/FC06 selected_ idiom
-% over tx_redeemer_constr/1 would discriminate on the constant wrapper tag
-% and select BOTH actions indiscriminately - a false discriminator, not
-% spelled. mint_stablecoin_tag(0) and mint_reservecoin_tag(1) are kept as
-% the tag-fact record of the SCAction tags (declaration order, source line
-% 443) with no clause selecting them (the CU-017 tag-fact ladder /
-% CU-149 place_bid_tag posture).
+% Re-verified against the current locked surface this session:
+% - mint field (tx_mint/3, tx_info_mint/2), mint-policy identity
+%   (mint_policy_id/1, mints_exactly_one/2) and value sums now attest,
+%   so the pilot "no tx mint field" claim is FALSE as stated.
+% - The legs still refuse as a whole: the oracle leg needs an ed25519
+%   message-signature check (CAP-ED25519 refuses), the pricing/fee
+%   layer needs rational arithmetic with int_mul/div (CAP-INT-MUL
+%   refuses), and the mint settlement plus continuation relock need
+%   input-value marriage, own-output relocks and partial-pay math
+%   (CAP-FOLD refuses). No rewrite with existing features exists.
 %
-% MintStablecoin leg (applyInput 293-298, step 308-314), CLG-17(b)
-% fail-closed; the guarded body is gapped end to end. (1) Oracle
-% verification (290): verifySignedMessageConstraints scOracle
-% inpConversionRate (pinned Oracle.hs:171-182) = checkSignature -
-% verifyEd25519Signature of the redeemer-carried message hash and signature
-% against the deployment oracle pubkey (Oracle.hs:138-153, verifyEd25519Signature
-% at 152) - plus mustIncludeDatumInTxWithHash (Oracle.hs:156-170, constraint
-% at 168); the signature, hash, rate and observation time are all redeemer
-% payload and no signature or payload relation exists (CLG-15; the
-% CU-117 oracle-carrier record). (2) The validity fence
-% mustValidateInTimeRange (Interval.from obsTime) (305) is the inclusive
-% lower-bound family (Plutus Interval.from = closed lower bound, the
-% CLG-16 mapping applied to the same helper family at the CU-145 Cancel
-% leg), but its bound obsTime is inside the signed Observation - payload,
-% unreachable - so no ground goal exists for it either; it rides the oracle
-% carrier. (3) Fees and prices (calcFees 252-260, stablecoinNominalPrice
-% 234-243, reservecoinNominalPrice 227-232, convert 167-169, liabilities
-% 171-179, equity 181-190): Rational arithmetic over the oracle rate
-% (multiplication, recip, min) - no arithmetic relations on this surface.
-% (4) The state update (295-298): reserves += round (fees + coin value),
-% the stablecoin circulation delta, and the continuation value
-% bankReservesValue = assetClassValue scBaseCurrency reserves (271-276,
-% applied at 281) - value arithmetic plus own-output shape with no value
-% relation (the CU-142/CU-145 record). (5) mustMintCurrency
-% bsMintingPolicyScript scStablecoinTokenName (298): the tx mint field
-% exposes no locked relation (the CU-108/CU-084/CU-137/CU-142 recorded
-% reading); negative amounts are redemptions. stablecoin_mint_settled/1
-% carries (3)-(5) for this leg: declared, no defining clauses.
-%
-% MintReserveCoin leg (applyInput 299-304), CLG-17(b) fail-closed, the
-% same five gaps with the reservecoin names: the price is
-% reservecoinNominalPrice (equity * recip of the circulating reservecoins,
-% or scReservecoinDefaultPrice when none circulate, 227-232), the mint is
-% mustMintCurrency bsMintingPolicyScript scReservecoinTokenName (304), the
-% circulation delta is bsReservecoins (301-304). reservecoin_mint_settled/1
-% carries (3)-(5) for this leg: declared, no defining clauses.
-%
-% Post-state guard, both legs: step guards isValidState sc newState rate
-% (313; isValidState 328-330 = isRight (checkValidState ...)), and
-% checkValidState (332-349) runs on the NEW state: non-negativity of
-% reservecoins/reserves/stablecoins (336-338), liabilities and equity
-% non-negative (339-340; liabilities 171-179 = min of reserves and the
-% rate-converted stablecoin supply, equity 181-190 = reserves minus
-% liabilities) and the reserve band minReserve <= actual <= maxReserve
-% (342-349; minReserve/maxReserve 207-225 = fee ratios times the
-% rate-converted supply, Nothing when no stablecoins circulate, 212/221).
-% The new state is a computed value (Rational arithmetic over the oracle
-% rate and the redeemer amount) and the head can bind only the spent
-% state's fields - comparing those would check a state the source does not
-% check, so it is not translated. new_state_invariants_held/1 carries the
-% guard: declared, no defining clauses.
-%
-% Net acceptance relation against the source (CLG-17): stronger than the
-% source - every carrier has no facts, so no clause yields a solution and
-% every admissible context is rejected, including every context the source
-% accepts (a rate-verified stablecoin mint/redemption step and a
-% reservecoin step alike); nothing is accepted where the source rejects.
-% Fail-closed is the faithful posture: head-only acceptance would authorize
-% spending the reserves-bearing state UTXO with neither the oracle proof,
-% nor the mint constraints, nor the state update, nor the post-state
-% invariants - a drain (the CU-135 Bid-leg / CU-142 reasoning).
-%
-% Validator parameters (CLG-19.3): the locked surface has no
-% validator-parameter syntax for the deployment-applied Stablecoin record
-% (193-203; makeLift 436; applied via applyCode/liftCode at 369): the
-% oracle's PaymentPubKey, the fee fraction, the min/max reserve ratios, the
-% reservecoin default price, the base-currency asset class and the two
-% token names. Relocation into the datum is declined: BankState is
-% rewritten by every transition, so deployment parameters would become
-% transition-writable (the CU-144/CU-145 trust-model reasoning).
-% Deployment relations would be the right shape, but every guard that
-% would consume them rides a gapped carrier, so they have no call site
-% here - none is declared and no key, ratio or asset-class literal is
-% fabricated (the CU-019/CU-137/CU-142/CU-145 no-call-site posture;
-% scOracle is a full verification key, so no pkh/1 literal applies,
-% FAM-2/CLG-10).
-%
-% No tx signer exists anywhere in the source policy: the only signature
-% check is the oracle's ed25519 verification over the redeemer-carried
-% message (Oracle.hs:138-153), not a signatory membership test, and the
-% constraint inventory is exactly mustMintCurrency (298, 304) plus
-% mustValidateInTimeRange (305) plus the oracle's
-% mustIncludeDatumInTxWithHash (Oracle.hs:168) - grepped over the source
-% this session. No tx_signer/2 goal exists, so the fixture's
-% traversal_bound/2 line is omitted - an unused bound is a located error
-% (LD-D2; the CU-142/CU-145/CU-149 precedent).
-%
-% The imported datum module stablecoin_state_v1 mirrors the source's state
-% type (unstableMakeIsData 441) in source field order:
-% bank_state(Reserves, Stablecoins, Reservecoins, PolicyHash) = Constr 0
-% (BC/SC/RC are newtype bookkeeping integers, source comment 110-113;
-% PolicyHash is the forwarding-policy hash, 149). All four fields stay
-% named ignores in every head - the schema validates them completely
-% (LD-D1, CLG-05): the reserves feed only the gapped value/settlement math
-% and the policy hash feeds only the gapped mint checks. The module shape
-% is lane-declared pending resolvable schema products (A6, CLG-15); its
-% name is deliberately distinct from the sibling datum modules (CU-142's
-% game_state_v1, CU-145's multisig_state_v1 - different datums: this is
-% the single-constructor stablecoin bank state).
-%
-% Off-chain scope: initialState (155-162), the Value helpers
-% stableCoins/reserveCoins (317-326), the machine client assembly
-% (374-380), StablecoinSchema/StablecoinError (382-399), the contract loop
-% with its initialise/run-step endpoints (403-409) and the checkTransition
-% off-chain diagnostics (413-429) are off-chain PAB/contract-monad logic
-% and coverage bookkeeping with no on-chain locked-surface counterpart
-% (the CU-148 convention, as applied at CU-142/CU-145/CU-149); the two
-% clauses below are the complete on-chain translation.
-%
-% Skeleton notes (CLG-02): no selected_-idiom dispatch exists (the
-% nested-action-tag gap above) - the FC05/FC06 tag idiom survives as the
-% two kept-but-unselected tag facts (CLG-08, CLG-09, the CU-017 ladder).
-% Local helper declarations use the LD-D3 Prolog-shaped directive forms
-% (CLG-12: authority-sanctioned supplemental, not fixture-attested); the
-% four carriers consume the tx info (in) and have no defining clauses, so
-% they yield no solutions (the CU-142 carrier framing, CLG-17 b).
-% Locked-form artifact: accepted-pending-route per A6 - today's check
-% route still rejects the locked fixture surface (style guide read-first
-% item 1, HARNESS.md baseline 2026-09-22); per the work order this lane
-% ran no builds, parsers, or compilers - the controller verifies.
+% Net acceptance relation (CLG-17, whole-policy rung (b)): reject-all -
+% strictly stronger than the source. Every context rejects, including
+% every valid MintStablecoin/MintReserveCoin transition the source
+% accepts. Must not be deployed in the source's place.
 
 :- module(cu150_plutus_apps_use_case_stablecoin, [stablecoin_step/1]).
 :- use_module(cardano_plutus_v3).
@@ -195,8 +54,8 @@
 % MintReserveCoin = 1. The tags live on the redeemer's nested field-0
 % constructor; tx_redeemer_constr/1 reads only the top-level Input tag
 % (Constr 0 in every admissible context), so no clause selects these
-% facts (the CU-017 tag-fact ladder / CU-149 place_bid_tag posture; see
-% header). Tag tests consume a tag: in and semidet (LD-D3).
+% facts (the CU-017 tag-fact ladder / CU-149 place_bid_tag posture).
+% Tag tests consume a tag: in and semidet (LD-D3).
 :- predicate(mint_stablecoin_tag/1).
 :- argument(mint_stablecoin_tag/1, 1, integer, in).
 :- determinism(mint_stablecoin_tag/1, semidet).
@@ -205,9 +64,10 @@
 :- determinism(mint_reservecoin_tag/1, semidet).
 
 % Carriers of the gapped oracle-proof / mint-settlement / post-state
-% checks recorded in the header; each consumes the tx info (in) and has
-% no defining clauses, so it yields no solutions (the CU-142 carrier
-% framing, CLG-17 b).
+% checks recorded in the header; each consumes the tx info (in).
+% Batch-8 rewrite: unsatisfiable stubs (the CU-169 shard-2
+% fail-closed-stub precedent) cure the repo form's CLOG-E3013 refusal;
+% each yields no solutions (CLG-17 b).
 :- predicate(oracle_rate_verified/1).
 :- argument(oracle_rate_verified/1, 1, tx_info, in).
 :- determinism(oracle_rate_verified/1, semidet).
@@ -228,12 +88,11 @@ mint_reservecoin_tag(1).
 % 308-314), fail-closed: the oracle proof (290, Oracle.hs:171-182), the
 % fee/price Rational math (294, 252-260), the reserves update and
 % circulation delta (295-298), the mustMintCurrency mint (298) and the
-% post-state invariants (313, 332-349) ride the no-clause carriers, so
+% post-state invariants (313, 332-349) ride the stubbed carriers, so
 % this clause yields no solutions and the validator rejects every
-% MintStablecoin context (LD-D1; net relation in the header). The head
-% exposes the complete outer V3 path used by this validator; the four
-% BankState fields stay named ignores (the schema validates them
-% completely, LD-D1, CLG-05).
+% MintStablecoin context (LD-D1). The head exposes the complete outer
+% V3 path; the four BankState fields stay named ignores (the schema
+% validates them completely, LD-D1, CLG-05).
 stablecoin_step(
     script_context(
         TxInfo,
@@ -251,10 +110,7 @@ stablecoin_step(
 % MintReserveCoin (source lines 299-304), fail-closed: the same gapped
 % shape with the reservecoin price (300, 227-232), reserves update
 % (301-304) and mustMintCurrency mint (304), so this clause yields no
-% solutions (see header). The heads of the two legs coincide because
-% BankState has one constructor and the discriminating tag is the nested
-% SCAction constr - unreachable without a redeemer-pattern clause head
-% (CLG-15; the nested-action-tag gap in the header).
+% solutions (see header).
 stablecoin_step(
     script_context(
         TxInfo,
@@ -268,3 +124,10 @@ stablecoin_step(
     oracle_rate_verified(TxInfo),
     reservecoin_mint_settled(TxInfo),
     new_state_invariants_held(TxInfo).
+
+% Batch-8 fail-closed stubs (CLG-17 rung b): unsatisfiable bodies, the
+% CU-169 shard-2 precedent. Each carrier yields no solutions.
+oracle_rate_verified(_) :- 1 = 0.
+stablecoin_mint_settled(_) :- 1 = 0.
+reservecoin_mint_settled(_) :- 1 = 0.
+new_state_invariants_held(_) :- 1 = 0.

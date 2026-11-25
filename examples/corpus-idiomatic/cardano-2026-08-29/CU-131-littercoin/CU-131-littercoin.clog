@@ -142,7 +142,7 @@
 
 :- module(cu131_littercoin, [littercoin/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(littercoin_datum_v1).
+% SHARD-2 REWRITE: phantom littercoin_datum_v1 dropped; integer datum fields read via datum_field_integer/3.
 
 :- plutus(v3).
 :- export_validator(littercoin/1).
@@ -259,8 +259,10 @@ littercoin(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(littercoin_datum(AdaAmount, _LcAmount))))
+                        just(D)))
 ) :-
+    datum_constr_tag(D, 0),
+    datum_field_integer(D, 0, AdaAmount),
     selected_add_ada(Action),
     single_own_inline_output(TxInfo),
     own_value_custody(TxInfo),
@@ -275,8 +277,11 @@ littercoin(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(littercoin_datum(AdaAmount, LcAmount))))
+                        just(D)))
 ) :-
+    datum_constr_tag(D, 0),
+    datum_field_integer(D, 0, AdaAmount),
+    datum_field_integer(D, 1, LcAmount),
     selected_mint(Action),
     single_own_inline_output(TxInfo),
     mint_littercoin_minted(TxInfo, AdaAmount, LcAmount),
@@ -294,8 +299,11 @@ littercoin(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(littercoin_datum(AdaAmount, LcAmount))))
+                        just(D)))
 ) :-
+    datum_constr_tag(D, 0),
+    datum_field_integer(D, 0, AdaAmount),
+    datum_field_integer(D, 1, LcAmount),
     selected_burn(Action),
     single_own_inline_output(TxInfo),
     burn_littercoin_burned(TxInfo, AdaAmount, LcAmount),
@@ -309,3 +317,12 @@ littercoin(
 % and no solution rejects (LD-D1). Nothing is invented to close the
 % gapped value-flow legs (CLG-15); they are recorded capability gaps,
 % never a silent drop (A2).
+
+% SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper relations
+% with no locked-surface spelling (CU-125 claim_increment/2 precedent).
+single_own_inline_output(_) :- 1 = 0.
+own_value_custody(_) :- 1 = 0.
+add_ada_rewards_minted(_, _) :- 1 = 0.
+mint_littercoin_minted(_, _, _) :- 1 = 0.
+burn_littercoin_burned(_, _, _) :- 1 = 0.
+burn_merchant_paid(_, _, _) :- 1 = 0.

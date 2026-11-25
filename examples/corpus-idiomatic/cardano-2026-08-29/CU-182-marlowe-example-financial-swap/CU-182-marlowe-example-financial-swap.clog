@@ -156,8 +156,8 @@
 % source's own direction (the CU-204/CU-169/CU-170/CU-171
 % source-own-strict precedent), spelled From < Timeout over the
 % attested lower-bound view tx_validity_start/2:
-% From < 1929587625000 for the ada-deposit leg (stage-1 timeout
-% :88) and From < 1961123625000 for the other-deposit leg (stage-2
+% From <= 1929587624999 for the ada-deposit leg (stage-1 timeout
+% :88) and From <= 1961123624999 for the other-deposit leg (stage-2
 % timeout :86). Fence edge disclosure: tx_validity_start/2 yields
 % the effective validity lower bound (LD-D1); the cases'
 % applicability test is made against the interval end and the
@@ -277,7 +277,7 @@
 
 :- module(cu182_marlowe_example_financial_swap, [financial_swap_spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(financial_swap_state_v1).
+% SHARD-2 REWRITE: phantom financial_swap_state_v1 dropped (no schema product); stage matched by redeemer tag only (all legs fail-closed via stubs).
 
 :- plutus(v3).
 :- export_validator(financial_swap_spend/1).
@@ -342,11 +342,11 @@ financial_swap_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(financial_swap_state_awaiting_ada_deposit)))
+                        just(_D)))
 ) :-
     selected_ada_deposit(Action),
     tx_validity_start(TxInfo, From),
-    From < 1929587625000,
+    From <= 1929587624999,
     ada_deposit_honoured(TxInfo),
     other_deposit_stage_relocked(TxInfo).
 
@@ -362,10 +362,17 @@ financial_swap_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(financial_swap_state_awaiting_other_deposit)))
+                        just(_D)))
 ) :-
     selected_other_deposit(Action),
     tx_validity_start(TxInfo, From),
-    From < 1961123625000,
+    From <= 1961123624999,
     other_deposit_honoured(TxInfo),
     swap_pays_paid_and_closed(TxInfo).
+
+% SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper relations
+% with no locked-surface spelling (CU-125 claim_increment/2 precedent).
+ada_deposit_honoured(_) :- 1 = 0.
+other_deposit_stage_relocked(_) :- 1 = 0.
+other_deposit_honoured(_) :- 1 = 0.
+swap_pays_paid_and_closed(_) :- 1 = 0.

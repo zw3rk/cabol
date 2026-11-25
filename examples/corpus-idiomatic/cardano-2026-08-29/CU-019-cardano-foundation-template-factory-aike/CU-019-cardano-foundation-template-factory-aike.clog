@@ -1,4 +1,6 @@
 % unit-id: CU-019-cardano-foundation-template-factory-aike
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0019
 % source-repo: cardano-foundation/cardano-templates
 % source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
@@ -52,7 +54,11 @@
 % factory_datum_v1 carries the source FactoryDatum (products list); its
 % decode is only reachable through the gapped continuing-output checks, so
 % no head pattern uses it here.
-:- use_module(factory_datum_v1).
+% REWRITE: dropped unresolvable factory_datum_v1 import (located CLOG-E3102).
+% No head pattern used it (the source ignores its spent datum); the entry,
+% tag dispatch, signer check and clauseless :- param(factory_owner/1) stand.
+% The owner identity cannot be instantiated (SUB-PARAM-1 identity bar), so
+% the leg stays fail-closed; see the gap record.
 
 :- plutus(v3).
 :- export_validator(factory_create_product/1).

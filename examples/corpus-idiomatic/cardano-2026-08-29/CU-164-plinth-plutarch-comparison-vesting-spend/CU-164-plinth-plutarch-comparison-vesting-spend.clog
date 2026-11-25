@@ -1,4 +1,6 @@
 % unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0164
 % source-repo: seungheonoh/plinth-plutarch-comparison
 % source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
@@ -100,11 +102,13 @@
 :- module(cu164_plinth_plutarch_comparison_vesting_spend,
           [vesting_release/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(vesting_datum_v1).
+% REWRITE: dropped unresolvable vesting_datum_v1 import (would-be CLOG-E3102:
+% resolves only to the FC01 2-field schema; this contract needs 4 fields).
 
 :- plutus(v3).
 :- export_validator(vesting_release/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
 
 % Fail-closed carrier of the inexpressible schedule legs (source
 % Vesting.hs:203-247): declared, with no defining clauses — see the
@@ -126,8 +130,14 @@ vesting_release(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(vesting_datum(Beneficiary, _StartTimestamp,
-                                           _Duration, _Amount))))
+                        just(_D)))
 ) :-
-    tx_signer(TxInfo, Beneficiary),
+% REWRITE: beneficiary-signer conjunct dropped with the schema (datum-sourced
+    % keys cannot flow into tx_signer/2: probe-cap-datum-pkh, CLOG-E3010) and
+    % the release math needs multiply/divide (probe-cap-int-mul, CLOG-E3008):
+    % the leg calls the loud-empty carrier below and stays fail-closed.
     release_schedule_honoured(TxInfo).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent; located CLOG-E3013
+% on release_schedule_honoured/1 in the repo artifact).
+release_schedule_honoured(_) :- 1 = 0.
