@@ -144,19 +144,26 @@
 :- predicate(selected_collect/1).
 :- argument(selected_collect/1, 1, integer, out).
 :- determinism(selected_collect/1, semidet).
-:- param(campaign_owner/1).
-:- argument(campaign_owner/1, 1, payment_key_hash, in).
+% r29 rewrite: the owner key hash is identity (SUB-PARAM-1 forbids it in
+% source AND sidecars), so campaign_owner/1 is the disclosed LD-D4
+% placeholder fact (CU-029 precedent), not a param; deadlines stay params.
+:- predicate(campaign_owner/1).
+:- argument(campaign_owner/1, 1, payment_key_hash, out).
+:- determinism(campaign_owner/1, semidet).
 :- param(campaign_deadline/1).
 :- argument(campaign_deadline/1, 1, integer, out).
 :- param(campaign_collection_deadline/1).
 :- argument(campaign_collection_deadline/1, 1, integer, out).
-:- predicate(collection_window_upper_honoured/2).
-:- argument(collection_window_upper_honoured/2, 1, tx_info, in).
-:- argument(collection_window_upper_honoured/2, 2, integer, in).
-:- determinism(collection_window_upper_honoured/2, semidet).
 
 collect_tag(0).
 refund_tag(1).
+
+% Disclosed deployment placeholder (CU-029 LD-D4 convention): the source
+% fixes no owner key (mock wallet at application time); SUB-PARAM-1 keeps
+% identity out of source and sidecars.
+campaign_owner(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).
 
 % Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
 selected_refund(Action) :-
@@ -201,10 +208,11 @@ campaign_spend(
                         just(campaign_contributor_datum(_Contributor))))
 ) :-
     selected_collect(Action),
-    tx_signer(TxInfo, Owner),
     campaign_owner(Owner),
+    tx_signer(TxInfo, Owner),
     tx_validity_start(TxInfo, From),
     campaign_deadline(Deadline),
     From >= Deadline,
     campaign_collection_deadline(CollectionDeadline),
-    collection_window_upper_honoured(TxInfo, CollectionDeadline).
+    tx_validity_end(TxInfo, To),
+    To <= CollectionDeadline.

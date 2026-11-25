@@ -73,7 +73,7 @@
 % vault.ak:101-103); here that is ordinary clause failure of the
 % spending_script head (LD-D1).
 %
-% The imported datum module vault_datum_v1 carries the source WithdrawDatum
+% The imported datum module cu039_vault_datum_v1 carries the source WithdrawDatum
 % {lock_time: Int} (vault.ak:26-28) as vault_datum/1 under the
 % <contract>_datum_v1 sibling convention (CU-041); schema modules are not
 % yet resolvable products at the base commit (accepted-pending-route, A6,
@@ -86,7 +86,7 @@
 
 :- module(cu039_cardano_foundation_template_vault_aiken, [vault/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(vault_datum_v1).
+:- use_module(cu039_vault_datum_v1).
 
 :- plutus(v3).
 :- export_validator(vault/1).
@@ -116,14 +116,18 @@
 :- predicate(selected_cancel/1).
 :- argument(selected_cancel/1, 1, integer, out).
 :- determinism(selected_cancel/1, semidet).
+% r29 rewrite: the owner key hash is identity (SUB-PARAM-1 forbids it in
+% source AND sidecars), so vault_owner/1 is the disclosed LD-D4
+% placeholder fact (CU-029 precedent), not a clauseless carrier.
 :- predicate(vault_owner/1).
-:- argument(vault_owner/1, 1, payment_key_hash, in).
+:- argument(vault_owner/1, 1, payment_key_hash, out).
 :- determinism(vault_owner/1, semidet).
 % R4-P2 (CLG-28): declared deployment fact — the cool-down integer binds
 % from the deployment sidecar at compile (SUB-PARAM-1); replaces the
 % predicate/argument/determinism out/semidet triple (same single-value
 % producer semantics, type-by-use at the comparison).
 :- param(vault_wait_time/1).
+:- argument(vault_wait_time/1, 1, integer, out).
 
 % Action = WITHDRAW | FINALIZE | CANCEL — Constr 0/1/2 in declaration
 % order (vault.ak:20-24). Neither deployment home carries a fabricated
@@ -145,6 +149,14 @@ selected_finalize(Action) :-
 selected_cancel(Action) :-
     tx_redeemer_constr(Action),
     cancel_tag(Action).
+
+% Disclosed deployment placeholder (CU-029 LD-D4 convention): the source
+% fixes no owner key (vault.py:244-249 applies waitTime per deployment;
+% the owner is a runtime wallet key); SUB-PARAM-1 keeps identity out of
+% source and sidecars.
+vault_owner(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).
 
 % WITHDRAW (Constr 0) — schedule (or re-schedule) a withdrawal. The
 % expressible core is the owner signature; the conservation rule and the
@@ -182,7 +194,8 @@ vault(
     vault_owner(Owner),
     vault_wait_time(WaitTime),
     tx_validity_start(TxInfo, From),
-    From > WaitTime + LockTime.
+    int_add(WaitTime, LockTime, CoolEnd),
+    From > CoolEnd.
 
 % CANCEL (Constr 2) — abort a scheduled withdrawal. The owner-signature
 % half is expressed; the conservation half (same rule as WITHDRAW,

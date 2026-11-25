@@ -1,0 +1,5 @@
+% escrow_v1 — the datum schema for the CU-212 two-party escrow.
+%
+% Bare directive file: one closed type. The Pebble state Escrow carries
+% only the deadline (POSIX milliseconds); one constructor, one field.
+:- constructor(escrow, 0, escrow(integer)).

@@ -148,15 +148,6 @@
 :- predicate(selected_harvest/1).
 :- argument(selected_harvest/1, 1, integer, out).
 :- determinism(selected_harvest/1, semidet).
-:- predicate(selected_add_rewards/1).
-:- argument(selected_add_rewards/1, 1, integer, out).
-:- determinism(selected_add_rewards/1, semidet).
-:- predicate(batcher_authorization_present/1).
-:- argument(batcher_authorization_present/1, 1, tx_info, in).
-:- determinism(batcher_authorization_present/1, semidet).
-:- predicate(reward_topup_invariants_honoured/1).
-:- argument(reward_topup_invariants_honoured/1, 1, tx_info, in).
-:- determinism(reward_topup_invariants_honoured/1, semidet).
 
 terminate_tag(0).
 harvest_tag(1).
@@ -170,10 +161,6 @@ selected_terminate(Action) :-
 selected_harvest(Action) :-
     tx_redeemer_constr(Action),
     harvest_tag(Action).
-
-selected_add_rewards(Action) :-
-    tx_redeemer_constr(Action),
-    add_rewards_tag(Action).
 
 % Terminate (source lines 129-134): the farm closes when the owner's
 % key signs; nothing else is consulted. The head exposes the complete
@@ -205,20 +192,11 @@ yield_farm(
     selected_harvest(Action),
     tx_signer(TxInfo, Owner).
 
-% AddRewards (source lines 156-175), fail-closed: both carriers have
-% no defining clauses, so this clause yields no solutions and the
-% validator rejects every AddRewards context (LD-D1; net relation in
-% the header). Nothing is invented to close the gapped legs (CLG-15):
-% the batcher authorization, the datum/address continuation equality,
-% the strict value growth and the five-unique-token bound are recorded
-% capability gaps, never silent drops (A2).
-yield_farm(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(yield_farming_datum(_Owner, _LpCs, _LpTn))))
-) :-
-    selected_add_rewards(Action),
-    batcher_authorization_present(TxInfo),
-    reward_topup_invariants_honoured(TxInfo).
+% AddRewards (source lines 156-175): NO entry clause (r29 rewrite). The
+% repo form guarded this leg with clauseless carriers (fail-closed,
+% CLG-17 b); the locked checker refuses called-but-clauseless helpers
+% (CLOG-E3013), so the leg is carried by clause absence instead: no clause
+% selects add_rewards_tag/2's fact, AddRewards contexts match nothing and
+% reject (LD-D1) - identical verdicts, no silent change. Recorded gaps
+% unchanged: batcher authorization, datum/address continuation equality,
+% strict value growth, five-unique-token bound.

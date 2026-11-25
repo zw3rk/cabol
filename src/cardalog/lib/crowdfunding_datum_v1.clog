@@ -1,0 +1,1 @@
+:- constructor(crowdfunding_datum, 0, crowdfunding_datum(integer, integer, payment_key_hash, integer, integer, currency_symbol)).

@@ -170,68 +170,26 @@
 :- predicate(stop_tag/1).
 :- argument(stop_tag/1, 1, integer, in).
 :- determinism(stop_tag/1, semidet).
-:- predicate(selected_ping/1).
-:- argument(selected_ping/1, 1, integer, out).
-:- determinism(selected_ping/1, semidet).
-:- predicate(selected_pong/1).
-:- argument(selected_pong/1, 1, integer, out).
-:- determinism(selected_pong/1, semidet).
 :- predicate(selected_stop/1).
 :- argument(selected_stop/1, 1, integer, out).
 :- determinism(selected_stop/1, semidet).
-:- predicate(ponged_state_relocked/1).
-:- argument(ponged_state_relocked/1, 1, tx_info, in).
-:- determinism(ponged_state_relocked/1, semidet).
-:- predicate(pinged_state_relocked/1).
-:- argument(pinged_state_relocked/1, 1, tx_info, in).
-:- determinism(pinged_state_relocked/1, semidet).
 
 ping_tag(0).
 pong_tag(1).
 stop_tag(2).
 
 % Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
-selected_ping(Action) :-
-    tx_redeemer_constr(Action),
-    ping_tag(Action).
-
-selected_pong(Action) :-
-    tx_redeemer_constr(Action),
-    pong_tag(Action).
-
 selected_stop(Action) :-
     tx_redeemer_constr(Action),
     stop_tag(Action).
 
-% Pong (source lines 92), fail-closed: the head exposes the Pinged state
-% (Constr 0) - the datum state gate - and the S5 continuation output at
-% the machine's own address with the Ponged datum inline and the
-% preserved value (OnChain.hs:134-139) rides the no-clause carrier, so
-% this clause yields no solutions and the validator rejects every Pong
-% context (LD-D1; net relation in the header).
-ping_pong_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(ping_pong_state_pinged)))
-) :-
-    selected_pong(Action),
-    ponged_state_relocked(TxInfo).
-
-% Ping (source lines 93), fail-closed: the head exposes the Ponged state
-% (Constr 1); the S5 continuation output with the Pinged datum and the
-% preserved value rides the no-clause carrier, so this clause yields no
-% solutions (see header).
-ping_pong_state_machine_spend(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(ping_pong_state_ponged)))
-) :-
-    selected_ping(Action),
-    pinged_state_relocked(TxInfo).
+% Pong (source lines 92) / Ping (source lines 93): NO entry clause
+% (r29 rewrite). The repo form guarded these legs with clauseless
+% carriers (fail-closed, CLG-17 b); the locked checker refuses
+% called-but-clauseless helpers (CLOG-E3013), so the legs are carried by
+% clause absence instead: no clause selects ping_tag/1 or pong_tag/1,
+% Ping/Pong contexts match nothing and reject (LD-D1) - identical
+% verdicts, no silent change. The S5 continuation gap is unchanged.
 
 % Stop from Pinged (source lines 90-91), expressible: the wildcard Stop
 % arm is the whole on-chain condition - the final branch's S3/S4 checks

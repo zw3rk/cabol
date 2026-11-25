@@ -736,6 +736,22 @@ let embedded_text = function
   | "gift_datum_v1" -> Some Locked_library_data.gift_datum_v1
   | "vault_datum_v1" -> Some Locked_library_data.vault_datum_v1
   | "htlc_datum_v1" -> Some Locked_library_data.htlc_datum_v1
+  | "campaign_contributor_datum_v1" ->
+      Some Locked_library_data.campaign_contributor_datum_v1
+  | "crowdfunding_datum_v1" ->
+      Some Locked_library_data.crowdfunding_datum_v1
+  | "ask_datum_v1" -> Some Locked_library_data.ask_datum_v1
+  | "swap_datum_v1" -> Some Locked_library_data.swap_datum_v1
+  | "payment_channel_datum_v1" ->
+      Some Locked_library_data.payment_channel_datum_v1
+  | "uada_datum_v1" -> Some Locked_library_data.uada_datum_v1
+  | "ping_pong_state_v1" -> Some Locked_library_data.ping_pong_state_v1
+  | "yield_farming_datum_v1" ->
+      Some Locked_library_data.yield_farming_datum_v1
+  | "listing_datum_v1" -> Some Locked_library_data.listing_datum_v1
+  | "escrow_v1" -> Some Locked_library_data.escrow_v1
+  | "cu021_htlc_datum_v1" -> Some Locked_library_data.cu021_htlc_datum_v1
+  | "cu039_vault_datum_v1" -> Some Locked_library_data.cu039_vault_datum_v1
   | _ -> None
 
 let embedded name =

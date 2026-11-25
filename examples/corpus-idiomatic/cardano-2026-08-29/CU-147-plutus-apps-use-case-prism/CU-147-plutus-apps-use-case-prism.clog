@@ -133,7 +133,7 @@
 
 :- module(cu147_plutus_apps_use_case_prism, [credential_transition/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(credential_state_v1).
+% SHARD-2 REWRITE: phantom credential_state_v1 dropped (no schema product); state matched by outer Constr tag.
 
 :- plutus(v3).
 :- export_validator(credential_transition/1).
@@ -189,8 +189,9 @@ credential_transition(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(credential_state_active)))
+                        just(D)))
 ) :-
+    datum_constr_tag(D, 0),
     selected_present(Action),
     credential_holder(Holder),
     tx_signer(TxInfo, Holder).
@@ -206,9 +207,13 @@ credential_transition(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(credential_state_active)))
+                        just(D)))
 ) :-
+    datum_constr_tag(D, 0),
     selected_revoke(Action),
     credential_authority(Authority),
     tx_signer(TxInfo, Authority),
     credential_token_burned(TxInfo).
+
+% SHARD-2 REWRITE: fail-closed stub (CLG-17 rung b), CU-125 precedent.
+credential_token_burned(_) :- 1 = 0.

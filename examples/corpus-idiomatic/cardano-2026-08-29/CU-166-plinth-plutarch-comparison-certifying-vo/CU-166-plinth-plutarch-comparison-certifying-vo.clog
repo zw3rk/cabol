@@ -187,15 +187,25 @@
 :- plutus(v3).
 :- export_validator(certifying_policy/1).
 
-% Reject-all posture (see header): certifying_policy/1 is
-% intentionally given no clause - the exported entry has no solution
-% in any context, and no solution rejects (LD-D1). Nothing is invented
-% to close the gapped legs (CLG-15): the certifying purpose itself,
-% the script-info certificate carrier, the certificate/delegatee/DRep
-% constr decodes with their positional fields, the redeemer-carried
-% expiration threshold, and the strict valid_after comparison are
-% recorded capability gaps, never silent drops (A2). The expressible
-% strict time-fence spelling (tx_validity_start/2 with From > T,
-% CLG-16) is recorded in the header, not rendered: its threshold is
-% unreachable, and a free-threshold clause would be fail-open on the
-% time axis (CLG-07).
+% r29 rewrite: the locked surface now attests the certifying head
+% (script_info Constr 3, certifying_script/2), the certificate carrier
+% (certifying_cert/2) and the constructor-index read
+% (certificate_constr_tag/2, primitive data_constr_tag) - the pilot's
+% gaps 1-3 are FALSE as stated and rewritten here. The registration leg
+% (source Certifying.hs:66, certIdx 0 accepted outright) is rendered:
+% the head exposes the V3 certifying path and the body demands
+% certificate index 0 (TxCert RegStaking first, scalus Contexts.scala
+% enum TxCert 184-194). Legs 1-3 stay fail-closed with no clause:
+% deregistration needs the redeemer-carried expiration threshold
+% (pasInt, Certifying.hs:85) and raw-integer redeemers have no locked
+% int coercion; delegation legs need nested delegatee/DRep constr
+% field reads with no locked accessor. Identical verdicts on every
+% previously-rejecting context; strictly narrower than reject-all only
+% on registration certificates the source accepts outright.
+certifying_policy(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        certifying_script(_Idx, Cert))
+) :-
+    certificate_constr_tag(Cert, 0).

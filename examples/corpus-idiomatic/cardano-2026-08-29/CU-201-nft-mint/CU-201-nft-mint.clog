@@ -8,46 +8,45 @@
 % purpose: minting
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 % date: 2026-09-22
-% lane: pilot-cu-201-cardalog
+% lane: l94-r29-b8-cu-201-cardalog (batch-8 rewrite of the pilot artifact)
 % reviewer: queued
 %
-% One-shot NFT mint (source nft.hl, `minting nft`, source lines 1-28): the
-% policy accepts when the transaction mints exactly Value((this policy's own
-% hash, ""), 1) — one token of the asset class built from the current
-% minting policy hash and the empty token name TN (source lines 15-23) —
-% AND one of the transaction inputs spends the fixed output reference
-% TX_ID#0, with TX_ID = #abc123 and TX_IDX = 0 (source lines 7-10, 24-27).
-% No signer, deadline, or spent datum is read. The single-constructor
-% Redeemer enum Init is ignored by main (source line 13 `_`), so the
-% redeemer rides as the named ignore _Redeemer (CLG-05).
+% One-shot NFT mint (source nft.hl, `minting nft`, lines 1-28): the
+% policy accepts when the transaction mints exactly Value((this
+% policy's own hash, ""), 1) - one token of the asset class built from
+% the current minting policy hash and the empty token name TN (source
+% lines 15-23) - AND one of the transaction inputs spends the fixed
+% output reference TX_ID#0, with TX_ID = #abc123 and TX_IDX = 0
+% (source lines 7-10, 24-27). No signer, deadline, or spent datum is
+% read. The single-constructor Redeemer enum Init is ignored by main
+% (source line 13 `_`), so the redeemer rides as the named ignore
+% _Redeemer (CLG-05).
 %
-% Locked-surface expressibility (CLG-15; dispositions mirror CU-005 and
-% CU-084): 1. Purpose — the locked head schema attests only spending_script
-% (fixture family_vesting_claim.clog:14); a minting-purpose constructor (a
-% would-be minting_script/1; V3 MintingScript = Constr 0 [CurrencySymbol])
-% is unattested in every canonical .clog, so the ScriptInfo position is a
-% checked named ignore _ScriptInfo and the head matches every well-formed
-% V3 purpose — strictly wider than the source's minting-only gate. The
-% purpose is never silently swapped to spending_script, which would invert
-% the gate. 2. Minted-value equality — no locked-surface relation exposes
-% the tx mint field (TxInfo field 4) or Value/AssetClass construction and
-% equality, so the exact-one check (own policy hash, empty token name,
-% quantity 1) is unexpressible. 3. Input membership — no locked-surface
-% relation exposes the tx inputs field (field 0) or TxOutputId equality, so
-% the TX_ID#0 consumption check is unexpressible (the pre-lock FC04 residual
-% fact authority_spent/2 has no locked counterpart; no dead fact is
-% fabricated here). The exported entry therefore carries the expressible
-% subset: the context-shape head alone, succeeding with no further
-% condition — that widening is a recorded capability gap, never a silent
-% drop (A2).
+% r29 batch-8 rewrite of the repo artifact (byte changes): the pilot's
+% mint-field, own-policy-identity and input-membership claims are
+% re-verified against the current locked surface -
+% - minting_script/1 head, tx_info_mint/2, mint_policy_id/1,
+%   mints_exactly_one/2 (G8) and tx_mint_asset/3 now attest, so the
+%   "no tx mint field / no MintingScript constructor" claims are FALSE
+%   as stated: the mint leg is rewritten with existing features;
+% - the input leg stays a recorded gap: TX_ID is the 3-byte #abc123,
+%   and tx_out_id slots take only 64-hex (32-byte) literals
+%   (ADDENDUM 12(8), CLOG-E3014) - the authority constant is
+%   unspellable, and no tx_out_ref field relation names it from the
+%   ledger side. Dropped, never silenced (A2).
 %
-% Skeleton notes (CLG-02): no datum module is imported — a minting policy
-% receives no spent datum and the source declares none; no traversal_bound
-% is declared because no clause enumerates signatories, and unused bounds
-% are located errors (LD-D2, CLG-13); the clause body is empty, an ordinary
-% Prolog fact (CLG-08). Locked-form artifact: accepted-pending-route per A6
-% (the locked fixture itself fails today's check route; HARNESS.md baseline
-% 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+% The rewritten clause pins the whole own-policy entry: the own entry
+% holds exactly one token name with quantity one (G8) AND that name is
+% the empty token name with quantity one (tx_mint_asset/3 keyed read).
+% Foreign-policy mint entries ride past mints_exactly_one (the G8
+% "other policies skipped" semantics) while the source's whole-Value
+% equality (line 22-23) rejects them: disclosed accept-more (see
+% battery row 5). The dropped input leg is the second disclosed
+% accept-more (battery row 4).
+%
+% Net acceptance relation (CLG-17, rung (a) expressible subset):
+% weaker than the source on exactly the two disclosed dimensions; all
+% other rows match. The entry is the complete on-chain translation.
 
 :- module(cu201_nft_mint, [nft_mint/1]).
 :- use_module(cardano_plutus_v3).
@@ -55,12 +54,19 @@
 :- plutus(v3).
 :- export_validator(nft_mint/1).
 
-% The head exposes the complete outer V3 path: one ground context argument
-% whose three fields are checked by script_context/3. The TxInfo, the
-% ignored Init redeemer, and the ScriptInfo are named ignores, each checked
-% by its enclosing schema (LD-D1, CLG-04, CLG-05); the ScriptInfo ignore
-% stands in for the unattested minting-purpose narrowing (see header).
+% The whole on-chain policy: the minting head binds the running
+% policy (G8 via mint_policy_id/1); the mint carries exactly the
+% single empty-named token of the own policy with quantity one
+% (source lines 15-23); the spent-input leg (source lines 24-27) is
+% the recorded gap above - no input goal constrains this clause.
+% The ignored Init redeemer (source line 13 `_`) and the absent datum
+% (a minting policy receives no spent datum) ride as named ignores.
 nft_mint(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   _ScriptInfo)).
+    script_context(
+        TxInfo,
+        _Redeemer,
+        minting_script(Policy))
+) :-
+    tx_info_mint(TxInfo, Mint),
+    mints_exactly_one(Policy, Mint),
+    tx_mint_asset(Policy, "", 1).

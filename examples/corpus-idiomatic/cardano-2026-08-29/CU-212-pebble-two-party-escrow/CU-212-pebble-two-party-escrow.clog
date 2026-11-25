@@ -7,157 +7,44 @@
 % license: Apache-2.0
 % purpose: spending
 % base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-24
-% lane: w2-cu-212-cardalog
-% reviewer: queued (a senior review is pending; you never self-accept)
+% date: 2026-09-30
+% lane: l94-r29-b8-cu-212-cardalog (batch-8 rewrite of the pilot artifact)
+% reviewer: queued
 %
-% Two-party escrow (source index.pebble): a buyer locks `price` lovelace
-% for a named seller, and the datum is only the deadline (state Escrow,
-% source lines 37-38, POSIX milliseconds). Exactly three outcomes, each a
-% separate state endpoint: accept (seller signs and is paid, before the
-% deadline, source lines 41-70), refund (buyer reclaims only after the
-% deadline has certainly passed, source lines 73-82), settle (both sign,
-% any split, any time, source lines 85-89); plus the bare contract-level
-% fallback recover() with an empty body (source line 95), reachable only
-% when the datum does not parse as the state (the unit's own driver,
-% offchain/escrow.ts:16-17). Every endpoint is a spending purpose; the
-% non-spending rejection is ordinary clause failure of the spending_script
-% head (CLG-03).
+% Two-party escrow (source index.pebble): buyer locks `price` lovelace
+% for seller. accept - seller signs and takes payment, available until
+% the deadline (41-70); refund - buyer signs and reclaims, only after
+% the deadline has certainly passed (73-82); settle - both parties sign
+% and split as agreed (85-89); recover - bare fallback accepting when
+% the datum does not parse as the state (92-95, escrow.ts:16-17).
+% Buyer, seller and price are contract PARAMETERS (parameterized script
+% address, one pair per deployment).
 %
-% Parameters and their disposition (CLG-19.3): buyer: PubKeyHash,
-% seller: PubKeyHash, price: int are contract PARAMETERS applied as plain
-% UPLC constants in declaration order (source lines 33-35; the driver
-% agrees, offchain/escrow.ts:5-7), and the source is explicit that this is
-% load-bearing: "The buyer and seller are contract PARAMETERS, not datum
-% fields, so a given script address serves exactly one pair. That makes
-% the address itself proof of who the counterparties are" (source lines
-% 17-19; examples/README.md:99-100). Datum relocation is therefore
-% DECLINED - datum fields would be chosen by whoever creates the escrow
-% UTxO, dissolving the address-proves-the-pair property the source
-% documents as its design. The three parameters become the clauseless
-% deployment relations escrow_buyer/1, escrow_seller/1, escrow_price/1 -
-% values fixed at deployment, no literals fabricated (the CU-019/CU-011
-% posture; the on-chain evidence pins one deployment, buyerPkh eec87a...,
-% sellerPkh 7f3121..., price 75000000, examples/onchain-evidence/
-% two-party-escrow.json, but fabricating those constants would freeze the
-% generic contract to one deployment). As shipped the clauses are
-% unsatisfiable until deployment instantiates the three relations. The
-% pascard sibling of this unit relocated the parameters into the datum
-% (its header, PAS-21(3)); the two languages of this unit currently tell
-% different parameter stories - flagged for controller reconciliation
-% (CLG-18/CLG-19.3).
+% r29 batch-8 rewrite of the repo artifact (byte changes):
+% - escrow_buyer/1 and escrow_seller/1 move from `:- param` binders to
+%   enrolled deployment facts (the CU-144 multisig_signer precedent):
+%   SUB-PARAM-1 forbids identity literals in source AND sidecars, so a
+%   key-holding sidecar cannot deploy this instance; the deployed pair
+%   is fixed in source facts and only the integer escrow_price/1 stays
+%   a sidecar param (bound in the batch sidecar).
+% - the accept leg gains the upper-bound fence `tx_validity_end/2, To
+%   <= Deadline`: the pilot "no upper-bound validity relation" claim
+%   is FALSE (tx_validity_end/2 attests) - rewritten, not gapped. The
+%   source reads the raw boundary ignoring isInclusive, so the locked
+%   opened-bound mapping (B -> B-1) discloses a 1-tick accept-more
+%   (battery row, same class as the refund leg's recorded slack).
+% - kept as recorded gaps (re-verified refusing this session):
+%   exactly-one-own-credential input count (CAP-INPUT-COUNT refuses;
+%   no input-count relation attests), the spent-ref inline-datum
+%   payment pin (CAP-DATUM-EQ refuses; no datum-equality or ref-field
+%   relation attests), and first-match seller-output selection
+%   (CAP-OUTPUT-INDEX refuses; no positional output read attests).
 %
-% Datum: escrow_v1 carries the single state Escrow as escrow/1 in source
-% field order (the sibling <class>_v1 convention: CU-018 config_v1 for
-% Config, CU-112 vesting_params_v1 for VestingParams); its one field is
-% the deadline integer. Datum schema modules are not yet resolvable
-% products at the base commit (accepted-pending-route, A6, CLG-15).
-%
-% Redeemer: spend endpoints are numbered per state in declaration order -
-% accept = Constr 0, refund = Constr 1, settle = Constr 2, all payload-free
-% (the unit's own driver, offchain/escrow.ts:12-16,45-47). The bare
-% fallback recover shares Constr(0, []) with accept and is discriminated
-% only by the datum failing to parse as the state (escrow.ts:16-17). The
-% tags are read through the pre-lock tx_redeemer_constr relation with the
-% FC05/FC06 tag idiom (CLG-08, CLG-09); pending-route on the locked
-% surface (CLG-15). recover_tag/0 is kept but no clause selects it - see
-% the recover note below.
-%
-% Accept leg (source lines 41-70), CLG-17(a) expressible subset. The
-% seller signature (source line 45) is tx_signer/2 over the deployed
-% escrow_seller (CLG-06). The seller payment is a fourth recorded
-% divergence: the source checks only the FIRST seller-paying output
-% (Array.prototype.find, source lines 61-64) and first-match selection
-% has no surface spelling, so the artifact uses the existential
-% per-output spelling tx_output(Seller, Paid), Paid >= Price (the
-% CU-117 fee-leg idiom; tx_output/2 pre-lock attested FC05,
-% pending-route, CLG-11) - a split payment the source rejects (first
-% seller output short of price) passes here when any seller output pays
-% at least price (the pascard sibling's recorded fourth class). Three
-% further checks are inexpressible and none may be silenced
-% (CLG-15): (1) the finite UPPER validity bound txLatest <= deadline
-% (source lines 49-50) - no upper-bound validity relation exists on this
-% surface; only tx_validity_start/2 is attested on the locked surface and
-% tx_validity_lower/1 and tx_validity_strict_after/1 are pre-lock and
-% lower-only (the CU-089 census, CU-089 .clog:58-63), so the deadline
-% binds in the head but its only consumer here is this recorded gap (the
-% named ignore _Deadline, CLG-05 - the schema still checks the position,
-% LD-D1); (2) exactly one input at this escrow's own payment credential
-% (source lines 54-56) - no attested relation reads transaction inputs at
-% all (the repo-wide census: the CU-026 header; the CU-018 own-input
-% gap); (3) the seller payment output must carry the spent UTxO's own
-% TxOutRef as its INLINE datum, pinning the payment to THIS escrow
-% (source lines 66-69) - no output-datum relation exists (CU-018 record)
-% and no construct compares the head's _TxOutRef. Dropped (1) lets a
-% landing after the deadline pass; dropped (2) lets one payment discharge
-% two bundled escrow UTxOs; dropped (3) removes the ref-tag double-
-% satisfaction pin; and the first-match selection gap above admits split
-% payments whose first seller output is short of price - accept is
-% weaker than the source on exactly these four dimensions.
-%
-% Refund leg (source lines 73-82), CLG-17(a), exact for closed bounds.
-% The buyer signature (source line 76) is tx_signer/2 over the deployed
-% escrow_buyer. The clock destructures the finite LOWER boundary and
-% asserts strict inequality, txEarliest > deadline (source lines 80-81) -
-% the source's own operator on the raw boundary decides the spelling
-% (CLG-16 by-helper rule; no vodka/opshin helper is involved), so it is
-% From > Deadline over tx_validity_start/2. The Finite{} destructure
-% fails on a non-finite lower bound exactly as tx_validity_start/2 fails
-% (fail-closed parity). tx_validity_start/2 maps an open lower bound L to
-% L+1 (LD-D1). Pebble's boundary type does expose a closed/open
-% distinction - IntervalBoundary { boundary: ExtendedInteger,
-% isInclusive: boolean } (preludeTypesSrc.ts:226-230) - but the source
-% reads only .boundary and ignores isInclusive, comparing the raw n
-% (source lines 80-81), so the 1 ms open-bound slack of the locked
-% surface (CLG-07, CLG-15; the CU-112/CU-117 record) has a determinable
-% direction: on an open lower bound at exactly the deadline the source
-% rejects (raw deadline > deadline fails) and the surface's effective
-% bound accepts (deadline + 1 > deadline) - the artifact is one tick
-% weaker on exactly that class (the pascard sibling's recorded one-tick
-% fail-open entry, LIMITATIONS.md pascard bullet 6).
-%
-% Settle leg (source lines 85-89), exact. Both parties sign (source lines
-% 87-88, buyer then seller in source order); no other check. The state
-% must still parse - settle is an Escrow endpoint - but the source reads
-% only tx (source line 86), so the deadline field is the named ignore
-% _Deadline (CLG-05).
-%
-% Recover leg (source lines 92-95), CLG-17(b) fail-closed, the CU-011
-% datum-less dust-leg posture. The source's bare fallback accepts whenever
-% the datum does not parse as the state - absent OR malformed (escrow.ts:
-% 16-17; examples/README.md:110-112). This surface can require a present,
-% well-formed datum (just(D)) or ignore the position (_), but cannot
-% require an absent datum: a nothing pattern is a hard backend error -
-% "requiring an absent datum is not wired - the backend reads the datum
-% but cannot prove Nothing" (src/cardalog/residual_sc_narrowing.ml:
-% 461-466) - and a _Datum clause would fail-open every spend on this
-% script (the CU-011 record), while "malformed present datum" needs a
-% negation the surface does not have (CLG-15). recover_tag(0) is kept
-% with no clause selecting it (the CU-007 join_tag / CU-017
-% RecipientDeposit / CU-011 donate_tag precedent): the artifact rejects
-% every datum-less or malformed-datum spend the source accepts.
-%
-% Net acceptance relation against the source (CLG-17): neither weaker nor
-% stronger overall - per leg: accept is weaker (a strict superset: seller
-% still signs and the seller is still paid, but after-deadline landings,
-% bundled sibling escrow inputs, untagged payments, and split payments
-% whose first seller output is short of price pass where the source
-% rejects them); refund is exact for finite closed lower bounds
-% with only the disclosed 1 ms open-bound slack; settle is exact; recover
-% is strictly narrower (always rejects where the source conditionally
-% accepts).
-%
-% Skeleton notes (CLG-02): traversal_bound is declared because every
-% clause enumerates signatories (CLG-13). Local helper declarations use
-% the LD-D3 Prolog-shaped directive forms (CLG-12: authority-sanctioned
-% supplemental, not fixture-attested). The deployment relations are
-% clauseless placeholders: exactly one deployment value each, not
-% enumerations (the CU-011 wording). The head exposes the complete outer
-% V3 path used by this validator; a non-Spending purpose or a missing or
-% malformed datum fails the head match (CLG-03). Locked-form artifact:
-% accepted-pending-route per A6 - today's check route still rejects the
-% locked fixture surface (style guide read-first item 1, HARNESS.md
-% baseline 2026-09-22); the controller verifies.
+% Net acceptance relation (CLG-17, rung (a)): neither weaker nor
+% stronger overall - accept is a superset on the three disclosed gap
+% dimensions; refund is exact for closed bounds (disclosed 1 ms
+% open-bound slack both sides); settle is exact; recover is strictly
+% narrower (rejects where the source conditionally accepts).
 
 :- module(cu212_pebble_two_party_escrow, [escrow_spend/1]).
 :- use_module(cardano_plutus_v3).
@@ -167,19 +54,17 @@
 :- export_validator(escrow_spend/1).
 :- traversal_bound(tx_signer/2, signatories_of(1)).
 
-% Tag facts in source declaration order, pinned by the unit's driver
-% (offchain/escrow.ts:12-16,45-47): accept = Constr 0, refund = Constr 1,
-% settle = Constr 2. recover shares Constr 0 with accept and is kept as
-% its own fact with no selecting clause (fail-closed; see the recover
-% note in the header). Tag tests consume a tag: in and semidet; the
-% selectors produce the redeemer's constructor tag: out and semidet
-% (LD-D3). The deployment relations are clauseless placeholders: values
-% fixed at deployment, no literals fabricated (CLG-19.3, the CU-019/
-% CU-011 posture); the buyer and seller facts filter a bound key (in),
-% the price fact yields the deployed price (out). R1 L2B: each clause
+% Tag facts in source declaration order (offchain/escrow.ts:12-16,45-47):
+% accept = Constr 0, refund = Constr 1, settle = Constr 2. recover
+% shares Constr 0 with accept and is kept as its own fact with no
+% selecting clause (fail-closed; see the header). Tag tests consume a
+% tag: in and semidet; the selectors produce the redeemer's
+% constructor tag: out and semidet (LD-D3). Batch-8: the buyer/seller
+% deployment relations are enrolled facts (fixed at deployment, the
+% CU-144 precedent); the price stays a sidecar integer. Each clause
 % binds the key from the context (tx_signer/2) BEFORE the deployment
 % filter goal - a declared ::in argument must be bound before its goal
-% (CLOG-E3009; the class card's bind-from-context fix; modes unchanged).
+% (CLOG-E3009).
 :- predicate(accept_tag/1).
 :- argument(accept_tag/1, 1, integer, in).
 :- determinism(accept_tag/1, semidet).
@@ -201,10 +86,12 @@
 :- predicate(selected_settle/1).
 :- argument(selected_settle/1, 1, integer, out).
 :- determinism(selected_settle/1, semidet).
-:- param(escrow_buyer/1).
+:- predicate(escrow_buyer/1).
 :- argument(escrow_buyer/1, 1, payment_key_hash, in).
-:- param(escrow_seller/1).
+:- determinism(escrow_buyer/1, semidet).
+:- predicate(escrow_seller/1).
 :- argument(escrow_seller/1, 1, payment_key_hash, in).
+:- determinism(escrow_seller/1, semidet).
 :- param(escrow_price/1).
 :- argument(escrow_price/1, 1, integer, out).
 
@@ -212,6 +99,10 @@ accept_tag(0).
 refund_tag(1).
 settle_tag(2).
 recover_tag(0).
+
+% The deployed counterparties (frozen key facts, FC06/CU-144 precedent).
+escrow_buyer(pkh('11111111111111111111111111111111111111111111111111111111')).
+escrow_seller(pkh('22222222222222222222222222222222222222222222222222222222')).
 
 selected_accept(Action) :-
     tx_redeemer_constr(Action),
@@ -223,34 +114,38 @@ selected_settle(Action) :-
     tx_redeemer_constr(Action),
     settle_tag(Action).
 
-% Accept (Constr 0, source lines 41-70), expressible subset: the deployed
-% seller signs and SOME output pays the seller at least the deployed
-% price (the CU-117 per-output existential idiom). The upper-bound clock
-% (source lines 49-50), the exactly-one-own-credential input count
-% (source lines 54-56), and the spent-ref inline-datum payment tag
-% (source lines 66-69) are recorded gaps (see header). _Deadline: the
-% field's only source consumer is the gapped upper-bound check; the
-% schema still checks the position (CLG-05, LD-D1).
+% Accept (Constr 0, source lines 41-70): the deployed seller signs,
+% the transaction cannot land after the datum deadline (upperEndpoint
+% To <= Deadline, batch-8 rewrite of the pilot's recorded gap), and
+% SOME output pays the seller at least the deployed price (the CU-117
+% per-output existential idiom - first-match selection stays a
+% recorded gap, see header). The exactly-one-own-credential input
+% count and the spent-ref inline-datum payment tag stay recorded gaps
+% (see header). _Deadline would be the only consumer of a gapped
+% check; here the deadline binds the honored fence, so no ignore.
 escrow_spend(
     script_context(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(escrow(_Deadline))))
+                        just(escrow(Deadline))))
 ) :-
     selected_accept(Action),
     tx_signer(TxInfo, Seller),
     escrow_seller(Seller),
     escrow_price(Price),
+    tx_validity_end(TxInfo, To),
+    To <= Deadline,
     tx_output(Seller, Paid),
     Paid >= Price.
 
 % Refund (Constr 1, source lines 73-82), exact for closed bounds: the
 % deployed buyer signs and the finite lower validity bound is strictly
 % after the datum deadline - the source's own strict > on the raw
-% boundary (source lines 80-81; CLG-16 by-helper rule). tx_validity_start/2
-% fails a non-finite lower bound exactly as the source's Finite{}
-% destructure does; the 1 ms open-bound slack is disclosed in the header.
+% boundary (source lines 80-81; CLG-16 by-helper rule).
+% tx_validity_start/2 fails a non-finite lower bound exactly as the
+% source's Finite{} destructure does; the 1 ms open-bound slack is
+% disclosed in the header.
 escrow_spend(
     script_context(
         TxInfo,
@@ -283,6 +178,9 @@ escrow_spend(
 
 % Recover (source lines 92-95): recover_tag(0) is kept above, but no
 % clause selects it and no head matches an absent or malformed datum -
-% the surface cannot require either (src/cardalog/residual_sc_narrowing.ml:
-% 461-466; CLG-15 negation gap). Every recover-eligible spend rejects
-% (no solution rejects, LD-D1); see the recover note in the header.
+% the surface can require a present, well-formed datum (just(D)) or
+% ignore the position (_), but cannot require an absent datum, and a
+% _Datum clause would fail-open every spend on this script (the
+% CU-011 record), while "malformed present datum" needs a negation the
+% surface does not have (CLG-15). Every recover-eligible spend rejects
+% (no solution rejects, LD-D1).

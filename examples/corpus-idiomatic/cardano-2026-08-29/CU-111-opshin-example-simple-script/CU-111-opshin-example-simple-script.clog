@@ -1,3 +1,4 @@
+% REWRITE (lane 94 r29 batch 3): adds the RequireBefore leg over tx_validity_end/2.
 % unit-id: CU-111-opshin-example-simple-script
 % corpus-row: CC-0111
 % source-repo: OpShin/opshin
@@ -139,3 +140,21 @@ validate_script(
     tx_validity_start(TxInfo, From),
     deployed_require_after(Before),
     From >= Before.
+
+% REWRITE (lane 94 r29 batch 3): RequireBefore leg. The pilot header records
+% this leg as inexpressible for want of an upper-bound read (CLG-07); the
+% locked surface has since grown tx_validity_end/2 (upper_endpoint over the
+% V3 validity range). Closed upper bounds are exact (source simple_script.py:84-85);
+% open upper @T reads T-1 (disclosed +1ms slack, mirrors the After-leg note);
+% +inf upper rejects in the source (lines 88-89: PosInf -> False) and fails
+% the read here too -- match; -inf upper accepts in the source (lines 90-91)
+% but fails the read here (disclosed, mirrors the After-leg +inf note).
+:- param(deployed_require_before/1).
+:- argument(deployed_require_before/1, 1, integer, out).
+
+validate_script(
+    script_context(TxInfo, _Redeemer, _ScriptInfo)
+) :-
+    tx_validity_end(TxInfo, To),
+    deployed_require_before(Bound),
+    To <= Bound.

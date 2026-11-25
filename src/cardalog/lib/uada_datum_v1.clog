@@ -1,0 +1,1 @@
+:- constructor(uada_staking_position, 1, uada_staking_position(currency_symbol, token_name)).
