@@ -99,5 +99,5 @@ Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 ex
 
 ## karda-r37 battery (CU-111-opshin-example-simple-script)
 
-- The r37 battery carries the ORIGINAL's verdict in `expect` -- 20 rows, 9 original accepts, 11 original rejects, all MATCH except disclosed DIFFs (Sig/After exact on spelled tags; 3 disclosed DIFFs (tag 121, tag canon-1/1441327542-minus... use any-tag rows, fail-closed) + 2 disclosed ledger-unreachable wrong-accepts. PARTIAL.), 0 ledger-reachable wrong-accepts at default and -O1.
-- Texts corrected: the source positional cast accepts any datum tag (simple_script.py:35); artifact matches only tag 0 and canonical.
+- The r37/r38 battery carries the ORIGINAL's verdict in `expect` -- 21 rows, 14 original accepts, 7 original rejects: 8 MATCH (Sig/After exact on spelled tags, plus unknown-tag-121 both-reject) + 9 disclosed fail-closed DIFFs (unrendered AnyOf/AllOf/MOf/Before, minting purpose, datumless, extra field) + 1 disclosed relocation DIFF (accept-relocated-param) + 2 disclosed ledger-unreachable wrong-accepts (open-bound After tick), 0 ledger-reachable wrong-accepts at default and -O1. PARTIAL.
+- Correction (r38, review r37 B2): the r37 note claiming "the source positional cast accepts any datum tag (simple_script.py:35); artifact matches only tag 0 and canonical" was copied from CU-112 and false here — line 35 is blank, and unknown tags hit the source else-arm `assert False` (simple_script.py:106-107), so both sides reject (pinned by row reject-unknown-tag-121, a MATCH, not a DIFF).

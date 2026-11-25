@@ -106,6 +106,11 @@ row extra-after-open-at-t-minus-1  expect=reject artifact=accept
   arg-sha: 652b079a16437d9aebcda1a9bb83144dc56c480481cff5828524bf82e305064c
   default=accept o1=accept OK
   encode: After(10000) open lower 9999 (simple_script.py:93-99); this row uses deadline-1 open bound; def: RequireSignature / RequireAfter datums (simple_script.py:5-30); positional tag-only Sig cast (type_impls.py:596-611)
-rows_tested=20 accepts_matched=14 rejects_matched=6
+row reject-unknown-tag-121  expect=reject artifact=reject
+  why: Constr 121 [Sig]: unknown tags hit the source else-arm assert False (simple_script.py:106-107); the artifact dispatch misses (only tags 0 and 5 rendered) — both reject (MATCH). Corrects the r37 copied-false note that claimed line 35 accepts any tag (line 35 is blank).
+  arg-sha: 0cb47e21ca75f58698a6e2852be2d03f9c674e95a236374e9bb33eb7b371e640
+  default=reject o1=reject OK
+  encode: unknown tag 121 with Sig payload; spelled tags are Constr 0-5 (simple_script.py:5-40); def: RequireSignature / RequireAfter datums (simple_script.py:5-30); positional tag-only Sig cast (type_impls.py:596-611)
+rows_tested=21 accepts_matched=14 rejects_matched=7
 
 RESULT: CLAIM-VERIFIED

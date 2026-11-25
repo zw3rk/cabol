@@ -83,7 +83,7 @@ Tallies: 3 FAITHFUL / 16 PARTIAL / 136 RECORDED-GAP
 | CU-107-opshin-example-nft-marketplace-validator | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-108-opshin-example-nft-minting-policy | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-110-opshin-example-pool-validator | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-111-opshin-example-simple-script | OpShin/opshin@870817746fec | PARTIAL | 20 | 14 | 6 | yes |
+| CU-111-opshin-example-simple-script | OpShin/opshin@870817746fec | PARTIAL | 21 | 14 | 7 | yes |
 | CU-112-opshin-example-vesting | OpShin/opshin@870817746fec | PARTIAL | 17 | 12 | 5 | yes |
 | CU-113-opshin-example-wrapped-token | OpShin/opshin@870817746fec | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-114-steak-protocol | STEAKProtocol/STEAKProtocol@aee5976e2fd2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -164,6 +164,7 @@ Tallies: 3 FAITHFUL / 16 PARTIAL / 136 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | FAITHFUL | 7 | 2 | 5 | yes |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2 | 4 | yes |
 <!-- KARDA-CORPUS-END -->
+
 
 
 
