@@ -6,8 +6,8 @@
    - A datum module in a temporary directory that Family_datums does not
      hold works end to end; a wrong constructor index and a wrong arity
      reject.
-   - CU-146 (SELECT CASE REDEEMER, no binds) compiles against a module
-     written in a temporary directory, evaluated once per arm.
+   - CU-146 (RECORDED GAP r30 B3) refuses at its state DIM with
+     located ABAS-E2279 and ships no artifact.
    - A sibling module beats the embedded library (order proved by a
      shadowed VestingDatumV1 with a different arity).
    - A USES name that resolves nowhere is a located check error.
@@ -246,76 +246,28 @@ let test_tempdir_datum_module _ =
        good)
 
 (* ------------------------------------------------------------------ *)
-(* CU-146 against a module in a temporary directory                     *)
+(* CU-146 RECORDED GAP (lane 99 r30 B3): the source datum is    *)
+(* the 3-tag nullary state-machine state (PingPongState,            *)
+(* PingPong.hs:47-55), inexpressible on the Constr-only DIM        *)
+(* surface. The unit refuses at its state DIM with located        *)
+(* ABAS-E2279 and ships no artifact on any route. The former      *)
+(* module-resolution vehicle (in-file Ping/Pong/Stop labels from  *)
+(* a temp module) is retired with the unit's compilability.       *)
 
-let pingpong_module =
-  String.concat "\n"
-    [ "MODULE PingPong"; "TYPE Ping AS CONSTR 0 ()";
-      "TYPE Pong AS CONSTR 1 ()"; "TYPE Stop AS CONSTR 2 ()"; "END MODULE";
-      "" ]
-
-let with_uses source name =
-  let lines = String.split_on_char '\n' source in
-  let rec insert = function
-    | [] -> assert_failure "no TARGET line for USES"
-    | line :: rest
-      when String.trim line = "TARGET PlutusV3"
-           || String.trim line = "TARGET Cardano.PlutusV3" ->
-        line :: Printf.sprintf "USES %s" name :: rest
-    | line :: rest -> line :: insert rest
-  in
-  String.concat "\n" (insert lines)
-
-(* W1 (lane 50 r2) re-spelled CU-146 with in-file Ping/Pong/Stop CONSTR
-   declarations so the unit compiles standalone; the module-resolution
-   path below needs the labels to come from the module (an in-file
-   declaration plus the module one is E2213), so strip exactly those
-   three in-file lines before adding USES. Arm behavior follows the
-   unit's r4 A1 posture (all arms reject); only the resolution path
-   is pinned here. *)
-let strip_infile_pingpong_types source =
-  let is_infile = function
-    | "TYPE Ping AS CONSTR 0 ()" | "TYPE Pong AS CONSTR 1 ()"
-    | "TYPE Stop AS CONSTR 2 ()" ->
-        true
-    | _ -> false
-  in
-  String.split_on_char '\n' source
-  |> List.filter (fun line -> not (is_infile (String.trim line)))
-  |> String.concat "\n"
-
-let test_cu146_with_module _ =
-  assert_equal ~msg:"PingPong is not mined" None
-    (Datums.find "PingPong")
-    ~printer:(fun _ -> "some");
-  let dir = make_temp_dir "pingpong" in
-  ignore (write_file dir "PingPong.abas" pingpong_module);
-  let source =
-    with_uses
-      (strip_infile_pingpong_types (read_file cu146_path))
-      "PingPong"
-  in
-  let use_path = write_file dir "cu146.abas" source in
-  let arts = Ctx.compile_ok "CU-146 with module" ~filename:use_path source in
-  let _, _, ctx, _, _, _, _, _, _, _ = base_ctx () in
-  let with_redeemer redeemer = function
-    | U.Constr (tag, [ txinfo; _; script_info ]) ->
-        U.Constr (tag, [ txinfo; redeemer; script_info ])
-    | _ -> assert_failure "expected ScriptContext Constr"
-  in
-  let constr tag = U.Constr (Z.of_int tag, []) in
-  Ctx.reject arts "CU-146 Ping arm rejects" (with_redeemer (constr 0) ctx);
-  Ctx.reject arts "CU-146 Pong arm rejects" (with_redeemer (constr 1) ctx);
-  (* Lane 50 (r4 A1): the Stop arm fails closed -- the source reaches
-     its step table only through its typed datum decode (PingPong.hs),
-     which no USES/DIM spells, so a bare tag-2 accept would authorize
-     malformed-datum spends the source rejects. Module resolution
-     (the subject of this test) is unchanged: labels still resolve
-     from the module and the unit still compiles. *)
-  Ctx.reject arts "CU-146 Stop arm rejects (r4 A1 fail-closed)"
-    (with_redeemer (constr 2) ctx);
-  Ctx.reject arts "CU-146 unknown tag hits ELSE"
-    (with_redeemer (constr 9) ctx)
+let test_cu146_gap_refusal _ =
+  let source = read_file cu146_path in
+  (match Check.check_source ~filename:cu146_path source with
+  | Ok _ -> assert_failure "CU-146 state DIM unexpectedly checked"
+  | Error error ->
+      assert_equal ~msg:"CU-146 gap code" ~printer:(fun s -> s) "ABAS-E2279"
+        error.Syntax.code;
+      assert_equal ~msg:"CU-146 gap line" ~printer:string_of_int 115
+        error.Syntax.span.start.line;
+      assert_equal ~msg:"CU-146 gap column" ~printer:string_of_int 5
+        error.Syntax.span.start.column);
+  let out = Canonical.compile_source ~filename:cu146_path source in
+  assert_bool "CU-146 gap compiled an artifact"
+    (Option.is_none out.Compile.artifacts)
 
 (* ------------------------------------------------------------------ *)
 (* CU-136 RECORDED GAP (lane 99 r30 B2): the source datum is a bare   *)
@@ -432,7 +384,7 @@ let suite =
          "fixture keeps M2 verdicts" >:: test_fixture_keeps_verdicts;
          "vesting field types" >:: test_vesting_field_types;
          "tempdir datum module" >:: test_tempdir_datum_module;
-         "CU-146 with module" >:: test_cu146_with_module;
+         "CU-146 gap refusal" >:: test_cu146_gap_refusal;
          "CU-136 gap refusal" >:: test_cu136_gap_refusal;
          "sibling beats embedded" >:: test_sibling_beats_embedded;
          "USES nowhere is located" >:: test_uses_nowhere_located;

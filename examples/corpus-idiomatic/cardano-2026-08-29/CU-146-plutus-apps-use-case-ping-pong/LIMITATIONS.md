@@ -33,16 +33,10 @@ Lane uncertainties for the reviewer: three fix-lane judgment calls, all reversib
 
 ## adabasic
 
-- Turn legs fail closed (ABA-22 rung b): the old-state gate (Pinged vs Ponged) needs datum discrimination — PingPongState is a three-constructor enum, no schema module resolves for it, and SELECT CASE is sanctioned on REDEEMER only (ABA-20).
-- Turn-leg effects unspellable: the S5 runner check (continuing output at the script address with inline datum and preserved value, OnChain.hs:132-139) has no locked-surface spelling (ABA-08, ABA-20 value predicates).
-- No USES/DIM: a stand-in record cannot carry constructor discrimination of an enum datum (CU-141/CU-142 same-repo precedent), so the source's typed datum decode is structurally invisible to the artifact.
-- Decode-class fail-closed on Stop (r4 A1): the source's typed datum decode is unspellable here, so the arm is REJECT rather than accepting Stop-redeemer spends whose datum would fail the source's typed decode.
-- Net acceptance relation (adabasic, r4 A1): strictly stronger than the source — every arm fails closed (ABA-22 rung b); this unit has rejection coverage only.
+- RECORDED GAP (lane 99 r30 B3): the on-chain datum is the state-machine state (PingPongState, PingPong.hs:47-55): Pinged = Constr 0 [], Ponged = Constr 1 [], Stopped = Constr 2 []. The locked DIM decodes only tag-0 Constr records through USES modules; no multi-tag nullary datum spelling exists, and the source-declared `TYPE PingPongStateDatum AS CONSTR 0 ()` plus `DIM State AS PingPongStateDatum = Ctx.Datum` is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r4 A1 fail-closed arms are kept as the unreached policy attempt: every original-shaped accept (S1 Stop, T1 Ping transition) is rejected at the DIM.
+- Turn legs need datum discrimination (Pinged vs Ponged) plus the S5 runner checks (continuing output with inline datum and preserved value, OnChain.hs:132-139) — none sanctioned (ABA-08/13/20; ABA-22 rung b), unreached.
+- A datum-blind validator would accept spends over states the source rejects, so the DIM is load-bearing and must refuse rather than be deleted.
 - Off-chain half (endpoints, run drivers, combined service loop, simplePingPongAuto/simplePingPong, 1-/2-lovelace initial lock values) has no on-chain counterpart on this surface and is not translated.
-- Parse check 'dune exec adabasic -- parse <file>' not run (controller-owned); artifact is accepted-pending-route per style-guide §Verification protocol.
-
-Lane uncertainties for the reviewer: 1) CASE Stop revised r4 A1 from rung (a) to rung (b) fail-closed: the source arm (PingPong.hs:91) is policy-vacuous, but malformed-datum spends never reach the step table and the typed decode is unspellable here, so a bare ACCEPT authorized a class the source rejects; supersedes the earlier rung-(a) judgment. 2) The parse route was not run (interlock: the controller verifies); locked-surface conformance rests on text-level checks and the A5/A6 accepted-pending-route protocol. 3) 'No schema module resolves at this base' is grounded in repo greps (no PingPongState anywhere in src/) and CU-141/CU-142 precedent, not a checker run.
-
 ## karda
 
 - No redeemer carrier on the locked surface: Ping/Pong/Stop dispatch (source :62, :90-94) is unstatable (KRD-15(4)/KRD-15(6); CU-135/CU-138/CU-142/CU-149 precedent).

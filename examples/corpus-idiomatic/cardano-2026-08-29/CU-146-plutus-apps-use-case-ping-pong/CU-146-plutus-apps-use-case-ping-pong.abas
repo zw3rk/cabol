@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is the 3-tag nullary state machine state.
 ' unit-id: CU-146-plutus-apps-use-case-ping-pong
 ' corpus-row: CC-0146
 ' source-repo: IntersectMBO/plutus-apps
@@ -82,10 +83,11 @@
 ' is client and compile plumbing with no on-chain counterpart
 ' on this surface.
 '
-' Net acceptance relation (revised r4 A1): strictly stronger
-' than the source -- every arm fails closed (ABA-22 rung b).
-' This unit has rejection coverage only (no accept-leg evidence).
-' The artifact must not be deployed in the source's place.
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r4 A1 fail-closed arms are
+' kept as the unreached policy attempt; every original-shaped
+' accept (S1 Stop, T1 Ping transition) is rejected at the DIM
+' below (lane 99 r29 B3).
 
 CONTRACT FamilyPlutusAppsPingPong
 TARGET PlutusV3
@@ -93,13 +95,24 @@ TARGET PlutusV3
 ' Redeemer tags mined from the CABOL translation of this CU (Input,
 ' unstableMakeIsData order: Ping = Constr 0, Pong = Constr 1,
 ' Stop = Constr 2). Every arm fails closed (r4 A1); rejection
-' coverage only.
+' coverage only. Arms now unreached (the DIM below refuses).
 TYPE Ping AS CONSTR 0 ()
 TYPE Pong AS CONSTR 1 ()
 TYPE Stop AS CONSTR 2 ()
 
+' The on-chain datum is the state-machine state (PingPongState,
+' PingPong.hs:47-55): Pinged = Constr 0 [], Ponged = Constr 1 [],
+' Stopped = Constr 2 []. The locked DIM decodes only tag-0 Constr
+' records through USES modules, so no multi-tag nullary datum
+' spelling exists; the declaration below is refused with
+' [ABAS-E2279] at the DIM line. Do not "fix" this by deleting the
+' DIM: a datum-blind validator would accept spends over states the
+' source rejects (lane 99 r29 B3).
+TYPE PingPongStateDatum AS CONSTR 0 ()
+
 VALIDATOR PingPong
     SPENDING CONTEXT Ctx
+    DIM State AS PingPongStateDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE Ping

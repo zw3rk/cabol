@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is the unit value (no datum fields; key is a script parameter).
 ' unit-id: CU-148-plutus-apps-use-case-pubkey
 ' corpus-row: CC-0148
 ' source-repo: IntersectMBO/plutus-apps
@@ -12,19 +13,21 @@
 ' reviewer: queued
 ' The source (plutus-apps PubKey.hs) is a "pay-to-pubkey" output
 ' shaped as a Plutus contract: its spending validator mkValidator
-' accepts exactly when the spending transaction is signed by the
+' succeeds exactly when the spending transaction is signed by the
 ' payment key hash the validator was compiled against
 ' (V2.txSignedBy). Membership in Ctx.Signers is that same check
 ' on the locked surface.
 '
 ' The source carries the key hash as a validator parameter over a
-' unit datum and a unit redeemer. The locked surface has no
-' validator-parameter construct and no sanctioned identity
-' literal, so the key hash travels in the decoded datum instead
-' (recorded gap, ABA-24(3)). The off-chain half of the source
-' (building and submitting the locking transaction, awaiting
-' confirmation, and the chain-index sync loop) is client code with
-' no on-chain counterpart on this surface.
+' unit datum and a unit redeemer (PubKey.hs:39,44-52). The r29
+' record relocated the key into the decoded datum; that relocation
+' is WITHDRAWN in r30 (see below). A factory-PARAMETER rewrite is
+' not available: the source strictly decodes its unit redeemer,
+' which a datum/redeemer-blind parameter template would accept
+' (class (c)). The off-chain half of the source (building and
+' submitting the locking transaction, awaiting confirmation, and
+' the chain-index sync loop) is client code with no on-chain
+' counterpart on this surface.
 '
 ' The source decodes its unit redeemer strictly (mkUntypedValidator
 ' applies unsafeFromBuiltinData: a non-Constr or a Constr with a
@@ -33,7 +36,10 @@
 ' the source leaves nullary () args unread), anything else rejects.
 ' Redeemer-shape strictness is an allowed parity rule (ADDENDUM 3).
 '
-' Only the holder of the key named in the datum may spend.
+' Only the holder of the parameter key may spend; the arm below
+' is unreached (the DIM refuses). What it owes is stated in its
+' comments and in the lane limitations. This unit ships no
+' artifact and claims no acceptance.
 CONTRACT PlutusAppsPubKey
 TARGET PlutusV3
 USES PubKeyDatumV1
@@ -41,12 +47,25 @@ USES PubKeyDatumV1
 ' Unit redeemer (the source's () redeemer, PubKey.hs:44).
 TYPE UnitRedeemer AS CONSTR 0 ()
 
+' The source datum is the unit value () = Constr 0 [] (PubKey.hs:39):
+' no fields. The locked DIM decodes only tag-0 Constr records
+' through USES modules, so no zero-field datum spelling exists;
+' the declaration below is refused with [ABAS-E2279] at the DIM
+' line. Do not "fix" this by re-adding the one-field DIM: that
+' decodes Constr 0 [B] datums the source rejects and rejects the
+' unit datum the source accepts (lane 99 r29 B3).
+TYPE UnitDatum AS CONSTR 0 ()
+
 VALIDATOR Spend
     SPENDING CONTEXT Ctx
-    DIM SpendDatum AS PubKeyDatum = Ctx.Datum
+    DIM SpendDatum AS UnitDatum = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE UnitRedeemer
+            ' Source: txSignedBy the parameter key (PubKey.hs:44-52),
+            ' unreached (the DIM above refuses). The key owes a
+            ' script-parameter spelling; the strict unit dispatch
+            ' below is kept as the source's redeemer decode.
             REQUIRE SpendDatum.Owner IN Ctx.Signers
             ACCEPT
         CASE ELSE
