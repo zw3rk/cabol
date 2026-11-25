@@ -15645,9 +15645,12 @@ and lane86_exact_combine op n1 d1 one1 n2 d2 one2 k =
     arithmetic sides: both sides lower through the exact intermediate
     ([lane86_exact], which also runs the classic operand checks), an
     exact-zero divisor faults like a classic division by zero, and
-    [finish] receives the cross-product variables ([c1 = n1*d2],
-    [c2 = n2*d1], dens positive by construction) to emit the decision
-    — the caller mirrors the classic arm's primop/negation shapes. *)
+    [finish] receives the two aligned comparison terms to emit the
+    decision — the cross products ([c1 = n1*d2], [c2 = n2*d1], dens
+    positive by construction), or the two numerators directly when both
+    denominators are the static 1 (all-integer sides keep the historical
+    term byte-for-byte) — the caller mirrors the classic arm's
+    primop/negation shapes. *)
 let lane86_compare_scaled ctx ~statement left right finish =
   let fault =
     let k0 = fresh_cont "cmpdiv0" in
@@ -15655,11 +15658,13 @@ let lane86_compare_scaled ctx ~statement left right finish =
     TLetCont (k0, [dead], mk_value VUnit,
       TPrimApp (PDiv, [mk_value (VInt 1); mk_value (VInt 0)], k0))
   in
-  lane86_exact ctx ~statement ~zero:fault left (fun n1 d1 _one1 ->
-      lane86_exact ctx ~statement ~zero:fault right (fun n2 d2 _one2 ->
-          let c1 = fresh_var "cmpc1" and c2 = fresh_var "cmpc2" in
-          lane86_binop PMul n1 d2 c1
-            (lane86_binop PMul n2 d1 c2 (finish c1 c2))))
+  lane86_exact ctx ~statement ~zero:fault left (fun n1 d1 one1 ->
+      lane86_exact ctx ~statement ~zero:fault right (fun n2 d2 one2 ->
+          if one1 && one2 then finish n1 n2
+          else
+            let c1 = fresh_var "cmpc1" and c2 = fresh_var "cmpc2" in
+            lane86_binop PMul n1 d2 c1
+              (lane86_binop PMul n2 d1 c2 (finish (TVar c1) (TVar c2)))))
 
 let rec collect_indexed_by_entries acc entries =
   List.fold_left
@@ -16048,8 +16053,7 @@ and transform_condition_body ~position ctx cond =
             | Equal | NotEqual -> PEq
             | _ -> PLt
           in
-          lane86_compare_scaled ctx ~statement:"IF" l r (fun c1 c2 ->
-            let c1v = TVar c1 and c2v = TVar c2 in
+          lane86_compare_scaled ctx ~statement:"IF" l r (fun c1v c2v ->
             if not negate then TPrimApp (prim, [c1v; c2v], k)
             else
               let ne_result = fresh_var "cmpneg_result" in

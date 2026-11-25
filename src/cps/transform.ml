@@ -3702,8 +3702,10 @@ and transform_stmt_body ctx stmt =
                               | None -> false)
                           | _ -> false
                       in
-                      if s = slots && tens = 0
-                         && ((not abs_unsigned) || src_nonneg)
+                      if s = 0 && slots = 0 && tens = 0 then k value_term
+                      else if
+                        s = slots && tens = 0
+                        && ((not abs_unsigned) || src_nonneg)
                       then k value_term
                       else
                         let vvar = fresh_var "mval" in
