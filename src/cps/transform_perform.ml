@@ -8075,11 +8075,21 @@ let paragraph_stats paragraph_names raw_bodies entry_stmts =
     | Some body -> marker_occurrences body
     | None -> Hashtbl.create 0
   in
-  let occ_tables = List.map (fun name -> (name, occ_of name)) names in
+  (* Lane 86 r28 (review r26 B1c): the fixpoint below looks every
+     paragraph up in every iteration (4n iterations over n names with
+     two n-folds each). Association-list scans with string comparison
+     made a 120-member cycle take 23 s; hash tables keep the same
+     counts in well under a second. *)
+  let occ_tables =
+    let tbl = Hashtbl.create (max 16 n) in
+    List.iter (fun name -> Hashtbl.replace tbl name (occ_of name)) names;
+    tbl
+  in
   let occ_in name target =
-    match Hashtbl.find_opt (List.assoc name occ_tables) target with
-    | Some c -> c
+    match Hashtbl.find_opt occ_tables name with
     | None -> 0
+    | Some t -> (
+        match Hashtbl.find_opt t target with Some c -> c | None -> 0)
   in
   let entry_occs = direct_sites_in_stmts paragraph_names entry_stmts in
   let entry_occ target =
@@ -8087,10 +8097,24 @@ let paragraph_stats paragraph_names raw_bodies entry_stmts =
     | Some c -> c
     | None -> 0
   in
+  (* Loop-invariant: body sizes never change across fixpoint
+     iterations — count each body once (the per-iteration recount
+     cost as much as the scans it sat beside). *)
+  let own_sizes =
+    let tbl = Hashtbl.create (max 16 n) in
+    List.iter
+      (fun name ->
+        let size =
+          match List.assoc_opt name raw_bodies with
+          | Some body -> cps_node_count body
+          | None -> 0
+        in
+        Hashtbl.replace tbl name size)
+      names;
+    tbl
+  in
   let own name =
-    match List.assoc_opt name raw_bodies with
-    | Some body -> cps_node_count body
-    | None -> 0
+    match Hashtbl.find_opt own_sizes name with Some s -> s | None -> 0
   in
   (* Fixed point over both equations at once. DAG call graphs converge
      to the exact counts; cycles keep growing and are cut off by the
