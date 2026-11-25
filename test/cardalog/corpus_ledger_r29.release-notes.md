@@ -6,10 +6,10 @@
 
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
-| FAITHFUL | 4 | 28 | 11/11 | 17/17 |
+| FAITHFUL | 4 | 37 | 14/14 | 23/23 |
 | PARTIAL | 35 | 239 | 48/70 | 122/169 |
 | RECORDED-GAP | 116 | 263 | 6/78 | 159/185 |
-| total | 155 | 530 | 65/159 | 298/371 |
+| total | 155 | 539 | 68/162 | 304/377 |
 
 ## RELEASE-NOTES table
 
@@ -110,7 +110,7 @@
 | CU-133-plutus-cardano-samples | PARTIAL | 6 | 0/3 | 3/3 |  |
 | CU-134-plutus-scaffold | RECORDED-GAP | 5 | 0/2 | 3/3 |  |
 | CU-135-plutus-apps-use-case-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER,CAP-DATUM-PRODUCT |
-| CU-136-plutus-apps-use-case-crowdfunding | FAITHFUL | 8 | 2/2 | 6/6 |  |
+| CU-136-plutus-apps-use-case-crowdfunding | FAITHFUL | 17 | 5/5 | 12/12 |  |
 | CU-137-plutus-apps-use-case-currency | RECORDED-GAP | 5 | 0/2 | 3/3 |  |
 | CU-138-plutus-apps-use-case-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-139-plutus-apps-use-case-simple-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PKH-BIND |
