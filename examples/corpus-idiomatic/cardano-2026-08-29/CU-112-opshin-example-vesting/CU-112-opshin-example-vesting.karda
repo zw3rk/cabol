@@ -14,7 +14,8 @@
 / PARTIAL (lane 90 r36): the full vesting policy (vesting.py:31-37) on
 / both the canonical OpShin wire shape (default CONSTR_ID 1441327542
 / for VestingParams, which declares no CONSTR_ID) and the tag-0 shape
-/ the source's positional cast accepts. Exact for closed finite lower
+/ the source's positional cast accepts (vesting.py:35), of which only
+/ canonical and tag 0 are spelled here. Exact for closed finite lower
 / bounds (the only bounds the ledger builds); disclosed corners: the
 / one-tick permissive open lower bound at exactly deadline-1
 / (ledger-unreachable), the degenerate +inf lower bound reject, and
@@ -44,7 +45,7 @@
 imports:`PlutusV3;
 p:{[ctx]
   / VestingParams datum variants: the canonical OpShin default tag and
-  / the tag-0 shape the positional cast also accepts.
+  / the tag-0 shape (any other tag is source-accepted and rejected here).
   Canonical: Constr 1441327542 [beneficiary: ByteString; deadline: Integer];
   TagZero: Constr 0 [beneficiary: ByteString; deadline: Integer];
   s: Spending $ ctx`scriptInfo;

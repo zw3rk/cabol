@@ -29,8 +29,6 @@
 
 ## karda
 
-## karda
-
 - command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
   `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
 - exit: 0 at default and -O 1
@@ -39,6 +37,7 @@
 - lane 90 r36: full 14-row original-wire battery run through the pinned pluc at both levels (spec.json +
   verdict.md in T/l90-karda/r36/CU-112-opshin-example-vesting/): 10 source-matching rows hold plus the 4
   specified disclosed corners; no undisclosed path remains.
+- lane 90 r37 (review r36 B4): record corrected — the source's positional cast accepts any datum tag (vesting.py:35), so the 3 other-tag spends are disclosed DIFFs, and the open-lower-at-deadline-1 row is a source-reject the artifact accepts (ledger-unreachable disclosed wrong-accept). r37 battery carries the ORIGINAL's verdict in `expect`: 17 rows, 9 original accepts, 8 original rejects, 13 MATCH + 3 disclosed DIFFs + 1 disclosed wrong-accept, 0 ledger-reachable wrong-accepts at both levels.
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

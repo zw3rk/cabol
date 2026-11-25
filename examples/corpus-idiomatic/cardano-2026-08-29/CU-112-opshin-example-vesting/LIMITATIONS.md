@@ -38,16 +38,13 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 
 ## karda
 
-- PARTIAL (lane 90 r36): the full vesting policy (vesting.py:31-37) on both the canonical OpShin wire shape
-  (default CONSTR_ID 1441327542 for VestingParams, which declares no CONSTR_ID) and the tag-0 shape the
-  source's positional cast accepts, dispatched with inline Constr variants under anyValidator (Spending narrow
+- PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the full vesting policy (vesting.py:31-37) on both the canonical OpShin wire shape
+  (default CONSTR_ID 1441327542 for VestingParams, which declares no CONSTR_ID) and the tag-0 shape, dispatched with inline Constr variants under anyValidator (Spending narrow
   + Maybe-cell peel + `on[`). No module import is needed (inline variants declare the two accepted datum
-  shapes). Battery r36-batteries/CU-112-opshin-example-vesting.log proves the rows at default and -O1 (pinned
-  pluc).
-- Net acceptance relation: exact on closed finite lower bounds (the only bounds the ledger builds) for both
-  tags; the prior form's canonical-tag reject is fixed. Disclosed corners: the one-tick permissive open lower
-  bound at exactly deadline-1 (ledger-unreachable; the from-view reads t+1 where the source falls back
-  differently), the degenerate +inf lower-bound reject (source contains() returns True), and the exact-arity
+  shapes). Battery r36-batteries/CU-112-opshin-example-vesting.log pins the rows at default and -O1 (pinned
+  pluc). The source's positional cast accepts ANY tag (vesting.py:35); only canonical and tag 0 are spelled here -- spends with any other tag are source-accepted and rejected here (fail-closed; r37 extra-tag rows list them).
+- Net acceptance relation: exact on closed finite lower bounds (the only bounds the ledger builds) for the two spelled tags; the prior form's canonical-tag reject is fixed. Disclosed corners: the one-tick permissive open lower
+  bound at exactly deadline-1 is a source-REJECT the artifact accepts (ledger-unreachable disclosed wrong-accept; counted as a reject in the r37 ledger), the degenerate +inf lower-bound reject (source contains() returns True), and the exact-arity
   miss on extra datum fields (source has no field-count check).
 - Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against
   signatories preserved); deadline: Integer fence against the Posix_time view (attested bound spelling).
@@ -77,6 +74,11 @@ Lane uncertainties for the reviewer: 1) Register (adjudicated by senior review p
 - Proven subset: closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject.
 - Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-112-opshin-example-vesting.log).
 - Unmodeled: open lower bound at exactly deadline-1 is one tick permissive (effective-bound view spells t+1 where the source falls back differently); infinite lower bounds reject on access where the source falls back to time 0.
+
+## karda-r37 battery (CU-112-opshin-example-vesting)
+
+- Supersedes the karda-r36 battery record (14 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 17 rows (14 carried + 3 new any-tag rows), 9 original accepts, 8 original rejects, 13 MATCH + 3 disclosed DIFFs (tag 1, tag 121, tag canonical-minus-1, all fail-closed) + 1 disclosed ledger-unreachable wrong-accept (open-lower at deadline-1, counted as a reject), 0 ledger-reachable wrong-accepts at default and -O1.
+- Texts corrected per the executed source decoder: the source's positional cast accepts any datum tag (vesting.py:35); the artifact matches only canonical and tag 0.
 
 # lane-90-r36 addendum for CU-112-opshin-example-vesting
 
