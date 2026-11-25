@@ -18,10 +18,10 @@
 #   datum: Option<Data> (None = Constr 1 [], Some(x) = Constr 0 [x]), IGNORED
 #   redeemer: raw Data, IGNORED
 #   any other purpose: else(_) fail (oneshot.ak:20-22)
-# WIRE-DATUM: Constr(tags=1;arity=0) | Constr(tags=0;arity=1) @ oneshot.ak:11
-#   (the source ignores the datum; the battery feeds Some(unit), None, and
-#   None again; every fed shape decodes as Option<Data> so the datum never
-#   flips a verdict on either side)
+# WIRE-DATUM: Constr(tags=1;arity=0) @ oneshot.ak:11 | Constr(tags=0;arity=1) @ oneshot.ak:11 | Constr(tags=0;arity=0) @ oneshot.ak:13-17 | none @ oneshot.ak:11
+#   (the source ignores the datum; the battery feeds unit (Constr 0/0) on
+#   every row but row 3, which feeds an absent datum (None); every fed shape
+#   decodes as Option<Data> so the datum never flips a verdict on either side)
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | int @ oneshot.ak:11
 #   (raw Data, ignored; the battery feeds unit plus an int row proving any
 #   Data value is ignored)

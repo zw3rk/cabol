@@ -22,7 +22,9 @@
 #     and a 3-byte txid literal is unspellable on the locked surface, so
 #     the leg is dropped and disclosed (rows 2-3)
 # WIRE-DATUM: none @ nft.hl:13
-# WIRE-REDEEMER: ignored (any Data) @ nft.hl:13
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ nft.hl:15-28 | bytes @ nft.hl:13
+#   (the source ignores the redeemer (single-constructor enum Init, :13);
+#   rows 1-12 feed unit (Constr 0/0) and row 13 feeds bytes (B #ff))
 #   row 1: nft.hl:15-28 (mint {(P,""):1} + authority abc123#0: ACCEPT)
 #   row 2: nft.hl:24-27 (correct mint, no authority: original REJECT;
 #     artifact ACCEPT — disclosed, authority leg dropped)

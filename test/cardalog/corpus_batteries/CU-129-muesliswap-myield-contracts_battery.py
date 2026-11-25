@@ -17,7 +17,7 @@
 #   validateMint :: MintingParams -> BuiltinData -> BuiltinData -> ()
 #   datum: none; a minting policy takes no datum (only redeemer + context)
 #   redeemer: BuiltinData, IGNORED (validateMint ... _ rawContext, :85);
-#     the battery feeds unit () (Constr 0/0), the neutral Data value
+#     the battery feeds int (I 0), the neutral Data value
 #   policy branch: nOfMYield = minted qty of (ownSymbol, mpTokenName);
 #     the policy map under the own symbol must equal exactly [(name, n)],
 #     lookup miss or wrong shape -> error () (:97-102)
@@ -27,7 +27,9 @@
 #     range closes at or before D-1 (closed upper D rejects, open upper D
 #     accepts as == closed D-1; +inf upper rejects)
 # WIRE-DATUM: none @ Minting.hs:84-85
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ Minting.hs:85
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ Minting.hs:85 | int @ Minting.hs:88
+#   (the source ignores the redeemer; the battery feeds int (I 0) on every
+#   row, which never flips a verdict on either side)
 #   row 1: Minting.hs:87-90 (mint 1, owner, closed upper D-1: ACCEPT)
 #   row 2: Minting.hs:88 (mint, owner, closed upper D: REJECT, D > D false)
 #   row 3: Minting.hs:88 (mint, owner, open upper D == closed D-1: ACCEPT)

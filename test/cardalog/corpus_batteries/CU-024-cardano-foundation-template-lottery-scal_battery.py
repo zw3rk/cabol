@@ -23,7 +23,11 @@
 #   disclosed gaps: Empty + RevealPlayerOne continuation leg (:84-128)
 #     and PlayerOneRevealed + Lose leg (:203-219) have no clause
 #     (fail-closed under-accepts, rows 1 and 3)
-# WIRE-DATUM: Constr(tags=0;arity=4) with nested Constr status @ LotteryValidator.scala:15-26
+# WIRE-DATUM: Constr(tags=0;arity=4) @ LotteryValidator.scala:84-128 | none @ LotteryValidator.scala:80
+#   (State(playerOneSecret, playerTwoSecret, revealDeadline, lotteryState):
+#   Constr tag 0 arity 4; lotteryState nests Constr tags 0..2, arities 0..1
+#   (Empty 0 / PlayerOneRevealed 1 / PlayerTwoRevealed 2); row 8 feeds an
+#   absent datum, which getOrFail rejects)
 # WIRE-REDEEMER: Constr(tags=0..3;arity=0..2) @ LotteryValidator.scala:29-33
 #   row 1: LotteryValidator.scala:84-128 (Empty + RevealPlayerOne honest: disclosed fail-closed)
 #   row 2: LotteryValidator.scala:221-237 (Timeout(pre1), pot to P1: both ACCEPT)

@@ -19,8 +19,12 @@
 #     redeemer fails the () decode before mkValidator runs; a missing
 #     datum fails the V2 spend decode; a non-spending purpose fails the
 #     spending-only typed dispatch
-# WIRE-DATUM: Constr(tags=0;arity=0) required @ PubKey.hs:42-44
-# WIRE-REDEEMER: Constr(tags=0;arity=0) required @ PubKey.hs:42-44
+# WIRE-DATUM: Constr(tags=0;arity=0) @ PubKey.hs:38-39 | bytes @ PubKey.hs:44-45 | Constr(tags=1;arity=0) @ PubKey.hs:44-45 | none @ PubKey.hs:44-45
+#   (unit () required by the () decode: rows 6-7 feed non-unit datum shapes
+#   and row 10 feeds an absent datum, all rejected before mkValidator runs)
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ PubKey.hs:38-39 | Constr(tags=5;arity=1) @ PubKey.hs:44-45 | int @ PubKey.hs:44-45
+#   (unit () required by the () decode: rows 8-9 feed non-unit redeemer
+#   shapes, rejected before mkValidator runs)
 #   row 1: PubKey.hs:38-39 (key signs, unit datum/redeemer: ACCEPT)
 #   row 2: PubKey.hs:39 (key among several signers: ACCEPT)
 #   row 3: PubKey.hs:39 (no signer: REJECT)
