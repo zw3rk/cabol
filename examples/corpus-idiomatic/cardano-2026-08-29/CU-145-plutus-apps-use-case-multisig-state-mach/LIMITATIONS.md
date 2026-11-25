@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: Four surface compositions are flagged in th
 
 - Validator params mspSignatories/mspRequiredSigs (:87-92) have no surface form; datum relocation not taken (set-typed datum field unevidenced, CU-144/CU-061 evidence, Phase 8 LD-P2); rendered as the PAS-21(3) 56-zero const placeholder standing in for the whole signatory/threshold policy.
 - ProposePayment leg: isValidProposal (Value.leq, :164-165) inexpressible (PAS-15(11)/(12)); branch fail-closed on the placeholder (bare accept barred per the CU-061 bar); source-admitted proposes are rejected — liveness loss.
-- AddSignature leg: isSignatory membership, containsPk duplicate check, and mustBeSignedBy over the redeemer payload (no channel, PAS-13) all inexpressible; branch fail-closed on the placeholder.
+- AddSignature leg: isSignatory membership, containsPk duplicate check, and mustBeSignedBy over the redeemer payload (no channel, PAS-13) all inexpressible; branch fail-closed on the placeholder [CAP:LOOPS].
 - Pay leg threshold proposalAccepted (:176-179, count over collected list intersected with param signatories) inexpressible (PAS-15(9)/(10)); branch fail-closed on the placeholder.
 - Pay leg mustPayToAddress exact amount (:228) rendered as ValuePaidToAtLeast (no exact-equality form; PAS-12 bars inventing one) — recorded coarsening.
 - Pay leg validity fence lessThan (paymentDeadline - 1) (:225-227) — exclusive upper bound (ValidityInterval.hs:78-82, 103-106) plus - 1 arithmetic (PAS-15(11)) — dropped: no Ends* predicate exists on this surface (recorded CU-135/CU-136 gap); no Starts* stand-in spelled.

@@ -85,17 +85,17 @@ Lane uncertainties for the reviewer: singular_utxo_indexer (aiken_design_pattern
 - Batteries: CU-061.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-061.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
 - Minting leg (InitMultiSig bootstrap + EndMultiSig burn, validation.ak:14-57) not rendered — single-artifact law I-6; spend leg selected per the CU-005 dual-purpose precedent (pilot-r2 ACCEPT; CU-001/CU-037 same-wave siblings of like shape, unreviewed)
-- Datum-carried signer set / m-of-n threshold discipline (signed_within_threshold, utils.ak:76-81) inexpressible — no set-typed record field (PAS-15(10)) and no CountUnique over datum operands (the evidenced FC03 idiom takes a const configured set + integer literal only); Phase 8 LD-P2 confines Pascal sets to ordinal element types — the source's load-bearing signer set does not render at all
+- Datum-carried signer set / m-of-n threshold discipline (signed_within_threshold, utils.ak:76-81) inexpressible — no set-typed record field (PAS-15(10)) and no CountUnique over datum operands (the evidenced FC03 idiom takes a const configured set + integer literal only); Phase 8 LD-P2 confines Pascal sets to ordinal element types — the source's load-bearing signer set does not render at all [CAP:LOOPS]
 - All three spend branches fail closed (PAS-19(b), per round-1 review): each requires the 56-zero const nobody to have signed (PAS-21(3) instantiation placeholder, not a source value); no real key satisfies it. Documented fail-open (rung (c)) barred: an unthresholded Sign would authorize unverified fund extraction (the spending limit is also unenforceable)
 - Source datum field threshold renamed min_signatures — threshold is a reserved word on this surface (source field threshold, types.ak:9); the round-1 artifact's SignatorySet type and signers field were removed as unsanctioned forms
 - Datum record types the four expressible scalar fields in source order (types.ak:7-13 minus signers); all four retained fields (min_signatures, fund_policy_id, fund_asset_name, spending_limit) are declared but not dereferenced on this surface (CU-037 script_pointer pattern)
 - Source signer list unbounded and duplicate-sensitive (has_enough_signers decrements per matched position, utils.ak:56-74); with no datum-carried set and no count over datum operands, none of that discipline renders
 - Redeemer payloads input_index/output_index dropped — no constructor payload binding (PAS-13); only the constructor tag dispatches
-- singular_utxo_indexer own-input/own-output anchoring (validation.ak:66-115,126-180) inexpressible — no input/output indexing or scan on this surface
-- Script(own_policy) credential equality on own input and continuing output inexpressible — no output access (PAS-12 DON'T)
-- Multisig state-token continuity (quantity 1 under own policy in input and output) inexpressible — no value/token inspection (PAS-15(12))
-- Sign's spending limit in_funds - out_funds <= spending_limit (validation.ak:96-100) inexpressible — no arithmetic operators (PAS-15(11))
-- Sign's continuing-output datum == input datum immutability inexpressible — no continuing-output datum read
+- singular_utxo_indexer own-input/own-output anchoring (validation.ak:66-115,126-180) inexpressible — no input/output indexing or scan on this surface [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN]
+- Script(own_policy) credential equality on own input and continuing output inexpressible — no output access (PAS-12 DON'T) [CAP:OUTPUT-SCAN]
+- Multisig state-token continuity (quantity 1 under own policy in input and output) inexpressible — no value/token inspection (PAS-15(12)) [CAP:MINT]
+- Sign's spending limit in_funds - out_funds <= spending_limit (validation.ak:96-100) inexpressible — no arithmetic operators (PAS-15(11)) [CAP:ARITH]
+- Sign's continuing-output datum == input datum immutability inexpressible — no continuing-output datum read [CAP:DATUM-NESTED]
 - Update's controlled-mutation checks inexpressible: frozen fund id, fully-resigned new signer set, signers_nr >= threshold, threshold > 0 on the output datum (validation.ak:149-154)
 - Update's value checks inexpressible: unchanged non-ADA assets, non-decreasing ADA (validation.ak:162-170)
 - Remove's own-ref identity (own_ref == inputs[input_index]), in-token quantity 1, and burn amount -1 inexpressible (validation.ak:206-215)

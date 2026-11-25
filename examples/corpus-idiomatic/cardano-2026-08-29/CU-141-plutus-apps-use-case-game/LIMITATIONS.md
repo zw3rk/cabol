@@ -33,7 +33,7 @@ time (measured: `CU-141…pascard:48:6: error: [PASC-EP-E005] unknown type
 `pascard check`, `pascard compile` default and `-O1` all exit 1, no
 artifact). The r22 reject-all is gone by refusal:
 
-- Datum wire shape inexpressible: bare bytestring digest has no datum-binding spelling; the record wrap is removed, not kept as a coarsening.
+- Datum wire shape inexpressible: bare bytestring digest has no datum-binding spelling; the record wrap is removed, not kept as a coarsening [CAP:DATUM-BARE].
 - The single source leg (isGoodGuess actual == sha2_256 guess', Alonzo.hs:125) is kept in the refusing source as the documented policy core: the digest would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
 - GameParam (payee_pkh, start_time) dropped, not relocated: source-documented as validation-unused, script-address parameterization only (Alonzo.hs:115-118); no key-hash or time literal invented.
 - Off-chain endpoints lock/guess, datum-decode helpers, the contract loop are wallet/PAB host effects — not translated (PAS-15(14), A7); covIdx is tooling plumbing.

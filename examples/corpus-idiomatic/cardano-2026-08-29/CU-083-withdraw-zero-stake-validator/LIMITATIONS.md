@@ -33,7 +33,10 @@ Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling make
 - Every leg is inexpressible: positional redeemer/withdrawals lookups
   behind expect Some need collection access and Option partial lookups
   (PAS-15(6)/(8)); ScriptPurpose construction/equality and
-  credential equality have no form (only >= is evidenced, PAS-15(11));
+  credential equality stays unrendered (`=` is evidenced per CU-022/CU-058
+  precedent; the retired wording claimed only >= (retired form,
+  superseded r32)); the Credential operand type has no surface form
+  (PAS-15(10));
   the generic Pairs parameters and higher-order callbacks are
   undeclarable (PAS-15(9)/(7)); no accessor exposes the redeemer map or
   withdrawals list (PAS-11 bars invented accessors).
@@ -52,7 +55,7 @@ Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling make
 
 - Library module with no validator entry: rendered as one entry program shell; this surface has no library/module form (PAS-15(1)) — subject choice disclosed in header.
 - validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only.
-- ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st inexpressible (no purpose-inspection form; only >= evidenced, PAS-15(11)) — narrative only.
+- ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st: the artifact pins the spending clause and carries this check as narrative only; the ScriptPurpose and Credential operand types sit below the locked surface (PAS-15(10)).
 - Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential inexpressible (PAS-15(10); CU-088 same-repo precedent) — narrative only.
 - Generic Pairs<ScriptPurpose, Redeemer> / Pairs<Credential, Lovelace> parameter types undeclarable (PAS-15(9)) — narrative only.
 - Higher-order callbacks fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool undeclarable (PAS-15(7)) — the withdrawal-side logic stays outside the artifact, as it already does in the source.

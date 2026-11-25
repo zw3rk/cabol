@@ -24,10 +24,10 @@ Lane uncertainties for the reviewer: Lane law: no parser/build run (controller v
 ## pascard
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open bare accepts: the corpus body accepts on all three arms with no checks -- every source-rejected pool operation passes (own-output, datum-equality, math and mint-tally legs, pool_validator.py:98-128); the unit refuses instead of shipping the divergent corpus form.
-- find_own_output pool-NFT scan (:51-56) and quantity_of_asset reads (:18-27,76-80) inexpressible -- no output enumeration or Value algebra (PAS-15(6)/(12)).
-- continuing-datum reconstruction and field-equality tally (:82-106) inexpressible -- no output-datum read, no record equality (PAS-15(8)).
+- find_own_output pool-NFT scan (:51-56) and quantity_of_asset reads (:18-27,76-80) inexpressible -- no output enumeration or Value algebra (PAS-15(6)/(12)) [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
+- continuing-datum reconstruction and field-equality tally (:82-106) inexpressible -- no output-datum read, no record equality (PAS-15(8)) [CAP:DATUM-NESTED].
 - per-arm math (minted-tally equalities :108-117, check_swap fee pricing :39-49,119-128) inexpressible -- fractions and arithmetic (PAS-15(11)).
-- no-output-script / reference-script legs (:99-100) inexpressible -- no reference-script inspection.
+- no-output-script / reference-script legs (:99-100) inexpressible -- no reference-script inspection [CAP:REF-INPUT].
 - redeemer ABI deviation: source redeemer is a data Integer (0/1/2); the corpus enum binds Constr 0/1/2 -- a source-ABI Integer redeemer does not decode into the declared enum.
 - Honest guard: require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer)) in all three arms spells the source's continuing-output plus datum-preservation core (:71,82-96); the redeemer stands in as a shape placeholder and no key is fabricated (PAS-21(3)).
 - check reports the first arm gate (127:15); all three arms trip the same way.

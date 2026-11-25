@@ -29,7 +29,7 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row (copy
 ## pascard
 - Lane l88 r27 (batch C3, verified centrally):
 - RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The prior nobody-key body was vacuous (it rejected the source-accepted licensed swaps, deposits, withdrawals, admin-fee withdrawals and amp updates the battery names).
-- ApplyPool order engine (pool_validator.ak:30-40,454-616): input_indexes/license_index are redeemer payloads with no operand channel (PAS-15(3), PAS-13); OrderDatum decode, OrderStep dispatch, apply_orders fold inexpressible (loops/recursion PAS-15(6)/(7), variants PAS-15(3), Option PAS-15(8)).
+- ApplyPool order engine (pool_validator.ak:30-40,454-616): input_indexes/license_index are redeemer payloads with no operand channel (PAS-15(3), PAS-13); OrderDatum decode, OrderStep dispatch, apply_orders fold inexpressible (loops/recursion PAS-15(6)/(7), variants PAS-15(3), Option PAS-15(8)) [CAP:LOOPS].
 - Stableswap invariant solvers (get_d/get_d_mem/get_y/get_y_d) inexpressible: arithmetic (PAS-15(11)), if/else (PAS-15(5)).
 - License fence (:151-165, :1191-1198): input-by-index reads, value.tokens lookup, bytearray_to_int and deadline-window arithmetic inexpressible (PAS-15(6)/(11)/(12)); no deadline const fabricated.
 - Value algebra, address/credential comparisons, datum continuation checks, redeemers-dict single-script census (:95-149, :275-340, :310, :412) inexpressible (PAS-15(6)/(8)/(10)/(12)).
@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row (copy
 - License fence — license_idx-th input, single license token, bytearray_to_int name decode, deadline window vs validity range (:151-165, :1191-1198) — inexpressible (PAS-15(6)/(11)/(12)); no deadline const fabricated.
 - Address/credential comparisons — pool address identity, order_hash script-input filter, payment-credential-only output match — inexpressible (PAS-15(10)).
 - Datum continuation checks (record equality, inline-or-hash resolution via must_find_script_datum) inexpressible (PAS-15(8)/(11)).
-- dict.size(redeemers)==1 single-script uniqueness (:310, :412) inexpressible — no redeemers enumeration on this surface.
+- dict.size(redeemers)==1 single-script uniqueness (:310, :412): the artifact constrains the spending leg without enumerating redeemers.
 - PoolDatum/OrderDatum undeclared: List<Int>/ValidatorHash/Address/Option/variant fields undeclarable (PAS-15(3)/(8)/(10)); no expressible guard consumes a datum (CU-016/CU-110 convention).
 - Compile-time PoolParams (nft/lp/admin assets, license_symbol, assets, multiples, fee, admin_fee, fee_denominator, maximum_deadline_range) have no const form and feed only inexpressible legs — nothing fabricated (PAS-21(3)).
 - Source pins no signer (authorization is token-gated); the per-branch require Context.Tx.SignedBy(nobody) is the PAS-19(b) fail-closed mechanism (CU-106/CU-103 line), not a translated signer.

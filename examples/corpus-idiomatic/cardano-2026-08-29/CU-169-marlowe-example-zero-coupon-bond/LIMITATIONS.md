@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: The compiled marlowe-semantics validator is
 - Marlowe state machinery (datum-carried contract/state hash, accounts, role-payout outputs, merkleization) untranslated — artifact datum is a campaign stand-in ABI, not the Marlowe datum
 - Continuation advance (outer When -> repayment When) unenforceable: no datum-carried contract/state hash on this surface (umbrella 'Marlowe state machinery' clause), so both redeemer arms are independently reachable — the retired form accepted a BorrowerRepay spend with no preceding LenderDeposit, which the source rejects (no matching case at the outer When); strictly weaker on this axis
 - Role-token Mint operation (yaml:19-25) unmapped — a second program is not spellable (CU-092 precedent); driver/withdraw/balance ops are off-chain scenario machinery
-- POSIX millisecond deadlines kept as Integer fields (no PosixTime, PAS-15(10))
+- POSIX millisecond deadlines kept as Integer fields by the stale convention (the retired wording denied a PosixTime type (retired form, superseded r32); PosixTime is in the locked vocabulary; the gap rests on the upper-bound When fences above)
 - Net acceptance relation (PAS-19): neither weaker nor stronger — strictly weaker in time and in arm sequencing (BorrowerRepay reachable without a preceding LenderDeposit), incommensurable on authorization and settlement
 - Parse gate not run (ask forbids parsers/builds/compilers) — controller verifies per A5/A6; only static conformance checks run in this lane
 

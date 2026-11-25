@@ -34,8 +34,10 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
 
     Datum ABI: the record keeps the three expressible fields in source
     order — recipient: PaymentKeyHash, goal and deadline: Integer (the
-    source POSIX-time deadline stays an Integer field, no unit conversion;
-    no PosixTime type, PAS-15(10)). The per-donor ledger field wallets
+    source POSIX-time deadline stays an Integer field by the stale
+    convention, no unit conversion; the retired wording denied a
+    PosixTime type (retired form, superseded r32); PosixTime is in the
+    locked vocabulary). The per-donor ledger field wallets
     (Map PubKeyHash Integer) has no surface type (no map/list-of-pairs
     field types, PAS-15(9); evidenced field types are PaymentKeyHash and
     Integer only, PAS-04) and drops with the legs that read it. goal is

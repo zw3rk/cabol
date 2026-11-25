@@ -51,7 +51,9 @@
     statement, PAS-15(4)); the exhaustive case covers both declared
     constructors. creator/beneficiary are the source PubKeyHash fields as
     PaymentKeyHash; deadline keeps the source Time (POSIX time) in an
-    Integer field (no PosixTime type, PAS-15(10); no unit conversion).
+    Integer field by the stale convention (the retired wording denied a
+    PosixTime type (retired form, superseded r32); PosixTime is in the
+    locked vocabulary; no unit conversion).
     The source states no value, output, or mint constraint; none is added.
 
     unit-id: CU-204-vesting

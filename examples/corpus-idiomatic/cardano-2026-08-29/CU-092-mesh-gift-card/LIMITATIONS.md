@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: Three items flagged for the controller/revi
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. vacuous fail-closed: the corpus form rejects every source-accepted correct mint and burn (SignedBy of the 56-zero key in both arms) while the asset_name == token_name pin (oneshot.ak:17,41,43) is inexpressible in a case arm; the unit refuses instead of shipping the divergent corpus form.
 - redeem spending validator (oneshot.ak:10-23) unmapped -- a second purpose would be a second program (CU-050 precedent); the burn-field coupling is not represented.
-- asset_name == token_name pin inexpressible in a case arm (value predicates are flat-body guards, PAS-22 DON'T; refused in case arms, PAS-36 DON'T); token_name has no pinned source value and no ByteArray/AssetName type or mint-name accessor exists.
+- asset_name == token_name pin inexpressible in a case arm (value predicates are flat-body guards, PAS-22 DON'T; refused in case arms, PAS-36 DON'T); token_name has no pinned source value and no ByteArray/AssetName type or mint-name accessor exists [CAP:MINT].
 - utxo_ref stays the disclosed all-zero 64-hex tx id with index 0 inside AuthoritySpent (PAS-21(3) instantiation placeholder, CU-019 precedent); a deployment substitutes the real reference.
 - RBurn-equivalent Burn arm keeps its corpus shape; no negative-quantity form exists and MintsExactlyOne would twist the branch.
 - policy_id keeps the own-policy projection (deployed reading of the source parameter; CU-201 precedent).

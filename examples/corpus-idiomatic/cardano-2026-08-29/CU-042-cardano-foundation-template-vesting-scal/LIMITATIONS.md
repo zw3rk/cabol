@@ -72,7 +72,7 @@ Lane uncertainties for the reviewer: W1-selection.md:64 labels CU-042 'Scalus tw
 ## pascard
 - Lane l88 r27 (batch C3, verified centrally):
 - RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The expressible prefix (spend purpose binding, SignedBy(beneficiary), StartsAfter(startTimestamp)) is necessary but not sufficient; the security-feeding remainder is inexpressible, and the prior nobody-key fail-closed body was vacuous (it rejected the source-accepted releases the battery names).
-- Redeemer Action(amount) cap requested <= availableAmount (VestingValidator.scala:78-81) inexpressible — no = form, no redeemer-operand value predicates; require(amount > 0) (:51) inexpressible — no > form.
+- Redeemer Action(amount) cap requested <= availableAmount (VestingValidator.scala:78-81): the amount operand has a PAS-33 IntField read; the > 0 (:51) and <= cap comparisons stay with the VestingCapAvailable honest guard, which has no surface predicate (refusal E008).
 - linearVesting piecewise schedule (:124-131) inexpressible — needs if/then/else (PAS-15(5)) and * / - arithmetic (PAS-15(11)); released/availableAmount arithmetic (:70, :72) inexpressible.
 - Honest guard: require(VestingCapAvailable(ctx.TxInfo, D.startTimestamp, ctx.Redeemer)) spells the source's cap check (:78-81). VestingCapAvailable has no surface predicate, so check/compile refuse located [PASC-EP-E008] naming it (the redeemer stands in as a shape placeholder; no key or deadline is fabricated, PAS-21(3)).
 - Double-satisfaction guard (:59-62), beneficiary ADA accounting (:88-97), full-vs-partial branch (:99) and continuing-output legs (:101-121) remain dropped as recorded (input/output scans, value ops, data reconstruction — PAS-15(6)/(8)/(11)/(12)).
@@ -83,7 +83,7 @@ Lane uncertainties for the reviewer: W1-selection.md:64 labels CU-042 'Scalus tw
 - linearVesting piecewise schedule (:124-131) inexpressible — needs if/then/else (PAS-15(5)) and * / - arithmetic (PAS-15(11)); only its earliest-claim consequence is spelled as StartsAfter(startTimestamp).
 - released/availableAmount arithmetic (:70, :72) inexpressible (PAS-15(11)) — initialAmount - contractAmount and linearVesting - released not spelled.
 - Double-satisfaction guard, exactly one own-credential input (:59-62), has no surface check — dropped.
-- Beneficiary ADA exact-balance accounting adaOut == requested + adaIn - fee (:88-97) inexpressible — no arithmetic, no exact-balance predicate; ValuePaidToAtLeast not used because the source bound is computed and exact, not a datum constant.
+- Beneficiary ADA exact-balance accounting adaOut == requested + adaIn - fee (:88-97) inexpressible — no arithmetic, no exact-balance predicate; ValuePaidToAtLeast not used because the source bound is computed and exact, not a datum constant [CAP:ARITH] [CAP:VALUE-SUM].
 - Full-vs-partial withdrawal branch requested == contractAmount (:99) inexpressible (PAS-15(5)) — both cases collapse into the post-guard accept.
 - Partial-withdrawal continuing-output legs (:101-121) — exactly one contract output; continuing address == own address incl. staking credential; continuing value == own value minus request with native tokens kept; continuing datum == original — need output scanning (PAS-15(6)) and value ops (PAS-15(12)); dropped.
 - PosixTime/Lovelace nominal types mapped to Integer fields (PAS-15(10)); no unit conversion; datum keeps source declaration order for wire positions.

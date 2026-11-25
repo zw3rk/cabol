@@ -29,9 +29,9 @@ Lane uncertainties for the reviewer: 1) WHEN CONSTR bind arity strictness unveri
 - Battery refs: CU-014.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-014.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Minting-policy half entirely unmapped (CreateIdentity one-shot seed spend of the parameterized TxOutRef, AddDelegate, PublishAttribute, Burn): single-purpose artifact keeps the spending redeemer ABI; disclosed alternative subject per PAS-20 — a reviewer could prefer the minting half
-- blake2b_224 token-name derivation and the i/d/a prefix scheme inexpressible: only evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b); no byte-string concatenation or prefix scan (PAS-15(11))
+- blake2b_224 token-name derivation and the i/d/a prefix scheme inexpressible: only evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b); no byte-string concatenation or prefix scan (PAS-15(11)) [CAP:HASH-BLAKE] [CAP:CONCAT]
 - TransferOwnership new-owner countersignature (redeemer payload newOwnerPkh) dropped: no redeemer payload binding (PAS-13); leg strictly weaker — accepts owner-signed transfers the source rejects
-- TransferOwnership i-token-carry check on the spent input (findTokenWithPrefix) inexpressible: no value/token inspection (PAS-15(12)) or collection iteration (PAS-15(6))
+- TransferOwnership i-token-carry check on the spent input (findTokenWithPrefix) inexpressible: no value/token inspection (PAS-15(12)) or collection iteration (PAS-15(6)) [CAP:MINT]
 - TransferOwnership return-to-script-address output check at redeemer index identityOutIndex inexpressible: manual output scans forbidden (PAS-12), address/credential inspection unexercised (PAS-15(10)); the identity token need not stay script-locked
 - TransferOwnership updated-inline-datum check (newDatum.ownerPkh === newOwnerPkh) inexpressible: continuing-output datum inspection unexpressible (PAS-12/PAS-15(8))
 - RevokeDelegate/RevokeAttribute branches are bare accept, documented fail-open: identity-owner signature located via reference inputs (findIdentityOwner) and the exact -1 burn are both inexpressible; a revoke spend need not burn, so the delegation/attribute token survives and the UTXO moves freely

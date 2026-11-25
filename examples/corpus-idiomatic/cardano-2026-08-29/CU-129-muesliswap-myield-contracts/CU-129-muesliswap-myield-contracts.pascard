@@ -51,8 +51,10 @@ Family CU-129 MuesliSwap mYield contracts: the MYIELD minting policy
     direction: the retired form accepted owner-signed mints of any quantity
     and any token composition under the policy's own currency, including
     classes the source errors on. (2) The burn/mint split on sign(n)
-    (:86-90) has no carrier: no if/then/else (PAS-15(5)) and no minted
-    quantity to branch on (PAS-15(12)); the deadline leg applies to the
+    (:86-90) has no carrier in its retired wording (retired form,
+    superseded r32): the if-expression form ships, but there is no
+    minted-quantity operand to branch on (PAS-15(12)) [CAP:MINT];
+    the deadline leg applies to the
     mint branch only, so it cannot be carried even as a shared guard
     without misplacing it onto burns. (3) The deadline leg itself,
     mpDeadline after (txInfoValidRange info) (:88), is an UPPER-bound

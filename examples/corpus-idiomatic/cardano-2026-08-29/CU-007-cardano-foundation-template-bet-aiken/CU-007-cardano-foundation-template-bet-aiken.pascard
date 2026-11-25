@@ -68,10 +68,10 @@
    identity check - input value carries a token under the script's own
    policy (bet.ak:82-86; no token inspection, no own-policy accessor,
    PAS-15(12)/PAS-11); and valid_before(validity_range, expiration)
-   (bet.ak:117): this surface evidences only lower-bound validity
-   spellings (StartsAfter/StartsAtOrAfter), no upper-bound endpoint
-   method - a new capability gap beyond the PAS-15 register (PAS-16 pins
-   only the StartsAfter family).
+   (bet.ak:117): the retired wording denied an upper-bound endpoint
+   (retired form, superseded r32) - the EndsBefore upper-bound endpoint
+   is evidenced (CU-136 precedent); the Join arm renders no legs
+   (fail-closed via SignedBy(nobody)), so the bound choice is moot here.
 
    The BetDatum record preserves source field order (player1, player2,
    oracle, expiration, bet.ak:20-27); VerificationKeyHash maps to

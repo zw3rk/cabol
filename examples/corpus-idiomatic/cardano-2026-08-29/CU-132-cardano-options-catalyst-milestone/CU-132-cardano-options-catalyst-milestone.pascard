@@ -69,8 +69,10 @@
    mint-quantity reads (assets.quantity_of over tx.mint, :179-181,
    :270-271, :314-315, :317-318 - no mint accessor may be invented,
    PAS-11; Value operations, PAS-15(12)) with their ==/-amount,
-   ==-remaining_deposit and ==-1 equality/negation/arithmetic forms
-   (only >= is evidenced, PAS-15(11)); the continuing-output and
+   ==-remaining_deposit and ==-1 forms (`=` is evidenced per CU-022/CU-058
+   precedent; the retired wording claimed only >= (retired form,
+   superseded r32)); the -amount/-1 negation and arithmetic legs stay
+   below the surface (PAS-15(11)/(12)); the continuing-output and
    fee_output scans (find_deposit :70-76, funds_to_seller :278-288, the
    fee fold :238-249, reference-input scan :229-230 - PAS-15(6));
    find_fee_config's Option return and inline-datum decode (:78-98,

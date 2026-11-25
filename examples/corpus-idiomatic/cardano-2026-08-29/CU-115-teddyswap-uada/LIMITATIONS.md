@@ -33,7 +33,7 @@ Lane uncertainties for the reviewer: License recorded exactly as given ('unknown
 - Battery refs: CU-115.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-115.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Single-purpose artifact: the tri-purpose source (minting/spending/rewarding dispatch, uada.py:138-215) renders only the spending leg; the minting leg (spellable purpose, sole policy = withdrawal invocation :142) is the disclosed dropped alternative - net acceptance relation weaker
-- PAS-15(13): no `purpose rewarding` clause on this surface - the rewarding leg holding the circulating-supply invariant and treasury fees (:163-213) is unspellable and dropped
+- PAS-15(13): the surface offers a spending-only clause inventory - the rewarding leg holding the circulating-supply invariant and treasury fees (:163-213) is dropped
 - Redeemer ABI shift (PAS-18): source wire positions 1/2/6 (pinned blueprint anyOf) bind to surface positions 0/1/2 - Withdraw 1->0, ContractInteraction 2->1, Nothing 6->2
 - Fail-open arms: source-rejected spending redeemers ContractInteraction(2) and non-union constructor 0 accept here; Nothing(6) and constructors 3,4,5 match no branch and reject (aligned)
 - Redeemer operands dropped (unique_nft_input_index, parameter_auth_nft_ref_utxo_index, treasury_payout_tx_out_index): this surface binds redeemer payloads only through predicate checks (PAS-13); none applies

@@ -71,12 +71,12 @@ Lane uncertainties for the reviewer: ProxyDatumV1 is imported, not inlined (KRD-
 - Lane l88 r27 (batch B3, verified centrally):
 - RECORDED GAP (lane l88 r27, ADDENDUM 13(3)): The pre-conversion Upgrade arm is fail-OPEN: owner-signed upgrades are accepted without the continuation checks the source demands — continuation output present, value preserved, datum carrying the new logic hash with the owner unchanged (UpgradeableProxyValidator.scala:56-74,86-92) — value-proven by r27 battery CU-038.prefail (1 accept-of-reject row at default and -O1, pinned pluc). The honest guard data is the source redeemer `Upgrade(newLogicHash: ValidatorHash)` (:28-31): the rotation target the continuation datum must carry. The proposed replacement binds `constr 1 (newLogicHash: ValidatorHash)`; redeemer fields admit only Bytes or Integer, so `pascard check` and `pascard compile` (default and -O1) refuse with the located diagnostic `CU-038…pascard:91:29: error: [PASC-EP-E008] redeemer field 'newLogicHash' takes type Bytes or Integer, not 'ValidatorHash'`. The withdrawal observation (Call), the continuing-output datum reads, and the value preservation stay inexpressible; Call stays fail-closed (56-zero nobody). `pascard parse` still exits 0. R27 battery CU-038.json verifies the refusal (CLAIM-VERIFIED RECORDED-GAP).
 
-- Withdrawal/logic-invocation check (source :79-80) inexpressible — no withdrawal access on this surface (CU-037 precedent)
+- Withdrawal/logic-invocation check (source :79-80): the surface leaves withdrawal checks unrendered (CU-037 precedent), so the artifact carries no logic-invocation leg.
 - Own-input lookup tx.findOwnInputOrFail(ownRef) (source :51) has no form on this surface — plumbing whose consumers (:57 credential, :63 address, :72 value) are the recorded gaps above
-- Single-proxy-input count (:56-59) inexpressible — no input-set access or counting
-- Continuation-output lookup and inline-datum requirement (:61-69) inexpressible — no output scanning (PAS-15(6)/(8))
-- Value preservation (:71-74) inexpressible — no Value ops (PAS-15(12)); ValuePaidToAtLeast deliberately not substituted (different policy)
-- Call-branch state checks (:83-84) inexpressible — no continuation-datum access, no record-field equality (PAS-15(11))
+- Single-proxy-input count (:56-59) inexpressible — no input-set access or counting [CAP:INPUT-ENUM]
+- Continuation-output lookup and inline-datum requirement (:61-69) inexpressible — no output scanning (PAS-15(6)/(8)) [CAP:OUTPUT-SCAN]
+- Value preservation (:71-74) inexpressible — no Value ops (PAS-15(12)); ValuePaidToAtLeast deliberately not substituted (different policy) [CAP:VALUE-SUM]
+- Call-branch state checks (:83-84) inexpressible — no continuation-datum access, no record-field equality (PAS-15(11)) [CAP:DATUM-NESTED]
 - Upgrade redeemer payload newLogicHash (:31) has no carrier — constructor payloads are PAS-15(3); target-hash check (:91) unenforceable
 - Source failure-message strings (:95-104) are diagnostics with no carrier on this surface (PAS-15(4): no reject(...)); no policy lost
 - Source constructor Call (UpgradeableProxyValidator.scala:29) is unspellable on this surface — call is a reserved word of the PasCard lexer (src/pascard/lexer.mll:38); rendered Invoke at declaration position 0, so the wire ABI (Call=0, Upgrade=1) is unchanged

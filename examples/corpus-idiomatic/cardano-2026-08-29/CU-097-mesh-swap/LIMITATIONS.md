@@ -65,8 +65,8 @@ Lane uncertainties for the reviewer: vodka_* helpers are outside the corpus snap
 ## pascard
 - Lane l88 r27 (batch C6, verified centrally):
 - RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Swap arm: the corpus Swap reads to_receive as a lovelace-only Integer floor and drops the one-script-input and token-unlocked conditions (swap.ak:41-54) -- a token-unpaid double-satisfaction Swap the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
-- exactly-one-script-input condition (:41-46) inexpressible -- no input enumeration or counting (PAS-15(6)).
-- token-unlocked condition get_all_value_from(inputs_from_script) >= to_provide (:51-53) inexpressible -- no own-input value lookup (PAS-15(8) FindOutput family); to_provide stays declared but unconsumed.
+- exactly-one-script-input condition (:41-46) inexpressible -- no input enumeration or counting (PAS-15(6)) [CAP:INPUT-ENUM].
+- token-unlocked condition get_all_value_from(inputs_from_script) >= to_provide (:51-53) inexpressible -- no own-input value lookup (PAS-15(8) FindOutput family); to_provide stays declared but unconsumed [CAP:VALUE-SUM].
 - MValue (Pairs<PolicyId, Pairs<AssetName, Int>>) reduced to Integer lovelace-only fields -- no list/pair/map types (PAS-15(9)) or Value ops (PAS-15(12)); multi-asset quantities unexpressible.
 - initiator Address retyped PaymentKeyHash (CU-029/CU-094 precedent).
 - Aiken mocktail/vodka test blocks (:68-184) off-surface, nothing translated.

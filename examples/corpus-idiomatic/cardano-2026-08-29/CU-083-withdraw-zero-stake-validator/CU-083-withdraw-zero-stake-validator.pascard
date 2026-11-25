@@ -49,8 +49,11 @@ Family CU-083 withdraw-zero stake validator: Anastasia-Labs Aiken design
     withdrawals |> list.at(withdrawal_index) behind expect Some (PAS-15(8)
     Option/Some partial lookups; (6) collection access); the ScriptPurpose
     construction and equality Withdraw(Script(withdraw_script_hash)) ==
-    rdmr_pair.1st (no purpose-inspection, constructor, or equality form on
-    this surface; only >= is evidenced, PAS-15(11)); the typed credential
+    rdmr_pair.1st (the retired wording denied purpose-inspection,
+    constructor, and equality forms (retired form, superseded r32) —
+    `=` is evidenced per CU-022/CU-058 precedent, but the ScriptPurpose
+    and Credential operand types have no surface form, PAS-15(10));
+    the typed credential
     let withdrawal_credential: Credential = Script(withdraw_script_hash)
     and the credential equality withdrawal_pair.1st == withdrawal_credential
     (address/credential internals no evidenced form reaches - the CU-088

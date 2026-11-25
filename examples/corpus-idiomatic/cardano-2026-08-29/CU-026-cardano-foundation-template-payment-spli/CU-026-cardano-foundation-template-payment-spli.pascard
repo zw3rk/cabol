@@ -17,7 +17,9 @@
     input partition, the output scan and the per-payee accumulation fold
     are collection iteration and if/else (PAS-15(6), (5)); the lovelace
     sums need Value operations (PAS-15(12)); the split equality needs an
-    equality operator (PAS-15(11) — only >= is evidenced); the remainder
+    equality operator (PAS-15(11) — `=` is evidenced per CU-022/CU-058
+    precedent; the retired wording claimed only >= (retired form,
+    superseded r32)); the remainder
     bound needs + - < arithmetic (PAS-15(11)); the fee-payer, change and
     split Option plumbing has no declared form (PAS-15(8)); runtime
     payee-list membership and length are undeclarable (PAS-15(9), with
@@ -33,7 +35,9 @@
     a validator parameter (payeesData: Data on a
     DataParameterizedValidator, PaymentSplitterValidator.scala:37,40,47-49;
     each splitter group bakes its own payee list into the script), the
-    surface has no validator-parameter construct, and the artifact
+    surface exposes the validator-parameter construct (params form, CU-148
+   precedent; the retired wording denied it (retired form, superseded
+   r32)), and the artifact
     neither instantiates it nor fabricates payee key hashes, and does not
     relocate it into the datum: nothing on-chain consults it, no
     expressible check could consume a runtime payee collection, and

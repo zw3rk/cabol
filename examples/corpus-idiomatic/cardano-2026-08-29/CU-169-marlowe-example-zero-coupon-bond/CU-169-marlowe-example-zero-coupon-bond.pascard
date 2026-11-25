@@ -88,8 +88,10 @@
    campaign stand-in ABI, not the Marlowe datum (Constr 0 field
    order [lender, borrower, loanAmount, interestAmount,
    repaymentDue, depositDeadline, repaymentDeadline]); POSIX
-   millisecond deadlines stay Integer fields (no PosixTime,
-   PAS-15(10)).
+   millisecond deadlines stay Integer fields by the stale convention
+   (the retired wording denied a PosixTime type (retired form,
+   superseded r32); PosixTime is in the locked vocabulary; the gap
+   rests on the upper-bound When fences and Marlowe state machinery).
 
    Net acceptance relation vs the source (PAS-19): neither weaker nor
    stronger. On each arm the artifact is strictly weaker in time

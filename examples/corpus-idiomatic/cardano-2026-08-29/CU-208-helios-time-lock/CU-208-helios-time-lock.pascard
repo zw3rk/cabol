@@ -33,8 +33,10 @@
     reduction PAS-16 pins for vodka valid_after, so StartsAfter, not
     StartsAtOrAfter (cf. CU-005/CU-041 precedents). lockUntil keeps the
     source's POSIX-milliseconds convention (validator.js seeds it from
-    Date.getTime()) in an Integer field (no PosixTime type on this
-    surface; no unit conversion). owner and beneficiary are the source
+    Date.getTime()) in an Integer field by the stale convention (the
+    retired wording denied a PosixTime type (retired form, superseded
+    r32); PosixTime is in the locked vocabulary); no unit conversion.
+    owner and beneficiary are the source
     PubKeyHash fields as PaymentKeyHash; owner is declared in source
     field order to preserve the datum shape and is read by the owner
     arm's SignedBy below (the arm's time guard trips the refusal first).

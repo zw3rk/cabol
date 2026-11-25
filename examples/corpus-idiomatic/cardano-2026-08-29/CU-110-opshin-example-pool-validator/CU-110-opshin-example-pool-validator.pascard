@@ -26,7 +26,8 @@
     lookups (PAS-15(12); PAS-11 forbids invented mint accessors, and
     the evidenced MintsExactlyOne/AuthoritySpent would fabricate
     conditions the source never states - the CU-104/CU-113 precedent)
-    plus integer equality (only >= is evidenced, PAS-15(11)).
+    plus integer equality (`=` is evidenced per CU-022/CU-058 precedent;
+    the retired wording claimed only >= (retired form, superseded r32)).
     find_own_output (:51-56, :73) is an output scan with early return
     and a partial lookup (PAS-15(6)/(7)/(8)); it carries the
     NoScriptHash check on the continuing output (:99-100), the

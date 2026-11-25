@@ -95,8 +95,10 @@ Family CU-160 WSC programmable-token proof of concept (input-output-hk
     in any evidenced accessor; collection access PAS-15(6), partial lookups
     PAS-15(8) - the CU-083 same-pattern finding); the credential tag
     dispatch and equality (Credential is a nominal ledger type outside the
-    evidenced field types, PAS-15(10); only >= is evidenced, PAS-15(11);
-    constructor-tag Case is PAS-15(3)); and for the stake validators
+    evidenced field types, PAS-15(10); `=` is evidenced per CU-022/CU-058
+    precedent (the retired wording claimed only >= (retired form,
+    superseded r32)); constructor-tag Case is PAS-15(3)); and for the
+    stake validators
     additionally the params/directory datum decodes (PAS-15(6)/(8)), the
     Value aggregation, union, scale and lower-bound containment checks
     (PAS-15(12)), the sorted value/delta comparator walks (PAS-15(11)), and
