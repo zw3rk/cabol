@@ -655,8 +655,8 @@
      "id": "cardalog-human-source",
      "source": "examples/cardalog/bounded_auth.clog",
      "source_facts": {
-      "length": 1554,
-      "sha256": "53f4e31a17187fd999e594ea41c71812570a8e29b8a6dcba81f6a236093f1535"
+      "length": 1564,
+      "sha256": "7d1d335f43492c4fd0bb53b13e293a1c393ca799e6c0f49c4607da87b249f580"
      },
      "compile_command": {
       "argv": [
@@ -685,8 +685,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 12962,
-      "sha256": "7555d0a0de5b85e71b4b70851b63caa721f308f0ea46fa5445dc06012bc30aa2"
+      "length": 24760,
+      "sha256": "b56900de8229968a82825b82f861838f4b116cbd2da47a3953845f527e864674"
      },
      "version_command": {
       "argv": [
@@ -2597,8 +2597,8 @@
        "status": "present",
        "value": {
         "path": "examples/cardalog/bounded_auth.clog",
-        "bytes": 1554,
-        "sha256": "53f4e31a17187fd999e594ea41c71812570a8e29b8a6dcba81f6a236093f1535"
+        "bytes": 1564,
+        "sha256": "7d1d335f43492c4fd0bb53b13e293a1c393ca799e6c0f49c4607da87b249f580"
        }
       },
       "pretty_uplc": {
