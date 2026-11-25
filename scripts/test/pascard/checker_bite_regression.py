@@ -235,12 +235,16 @@ def c15(t):
     ledger_edit(t, "CU-133", lambda r: r.__setitem__("disclosure", ""))
 
 
-@case("CU-136", "gap starts compiling: CU-136 guard deleted + coverage re-pinned (checker)")
+@case("CU-136", "keeper guard deleted + coverage re-pinned, battery/log unchanged (CU-136)")
 def c16(t):
+    # r31 c16 deleted the CU-136 bare-key-hash guard; r32 converted
+    # CU-136 to PARTIAL with a literal EndsBefore bound, so the case now
+    # deletes that guard: the static pins still verify (repinned) while
+    # the re-run must fail on the widened artifact.
     p = pas(t, "CU-136")
     s = p.read_text()
-    s2 = re.sub(r"\n\s*require\(DatumIsBareKeyHash\([^\n]*\);", "", s)
-    assert s2 != s
+    s2 = re.sub(r"\n\s*require\(EndsBefore\(ctx\.TxInfo, 2000\)\);", "", s)
+    assert s2 != s, "CU-136 guard shape changed"
     p.write_text(s2)
     repin(t, "CU-136")
 
@@ -301,7 +305,9 @@ def c22(t):
 
 @case("CU-001", "generated table: STATUS.md split edited by hand")
 def c23(t):
-    resub(t / C / "STATUS.md", r"\| FAITHFUL \| 4 \|", "| FAITHFUL | 6 |")
+    # Current split is 6/23/126; any hand edit inside the generated
+    # block must fail.
+    resub(t / C / "STATUS.md", r"\| FAITHFUL \| 6 \|", "| FAITHFUL | 9 |")
 
 
 FOCUS["c23"] = "CU-001"
@@ -425,17 +431,14 @@ def main() -> int:
             if fn:
                 fn(t)
         except (AssertionError, FileNotFoundError, StopIteration) as e:
-            outs.append((n, desc, "SETUP-FAILED", str(e)[:200], ""))
+            outs.append((n, desc, "SETUP-FAILED", str(e)[:200], "", 0))
             shutil.rmtree(t, ignore_errors=True)
             continue
         focus = "" if n == "c00" else FOCUS.get(n, "")
         rc, first = run_checker(t, focus)
         extra = ""
         grc = 0
-        if n in ("c00", "c16"):
-            # c16 (a gap whose guard is deleted) is the gap-refusal
-            # gate's bite, not the checker's: the checker still passes
-            # the repinned record.
+        if n == "c00":
             grc, gout = run_gap(t, "CU-136")
             extra = "gap-refusal rc=%d %s" % (grc, gout)
         outs.append((n, desc, rc, first[:220], extra, grc))
@@ -453,10 +456,6 @@ def main() -> int:
         elif n == "c00":
             if rc != 0 or grc != 0:
                 print("  PRISTINE SHOULD PASS (checker + gap-refusal)")
-                ok = False
-        elif n == "c16":
-            if grc == 0:
-                print("  c16 SHOULD BITE VIA gap-refusal")
                 ok = False
         elif rc == 0:
             print("  SHOULD BITE (checker rc=0)")
