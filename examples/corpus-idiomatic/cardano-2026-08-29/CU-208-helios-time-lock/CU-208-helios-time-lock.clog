@@ -31,7 +31,11 @@
 % bound L to L+1 (LD-D1), so From > LockUntil is exact for both bound
 % kinds — the strict CLG-16/CU-041 spelling, not the fixture's inclusive
 % >=. The source else arm is that predicate's complement, LockUntil >=
-% From, exact as well (finite bounds).
+% From, exact as well (finite bounds). Infinite bounds have no endpoint
+% row (lower_endpoint/upper_endpoint fail closed): the -inf lower arm is
+% the lower_is_neginf clause below; a +inf lower bound would take the
+% source's beneficiary leg but no reachable transaction carries one (a
+% +inf lower bound is never satisfiable), so it stays unrendered.
 %
 % Branch mapping: the source if/else (source lines 22-28) becomes two
 % alternative clauses of the entry predicate, the locked-surface branch
@@ -87,7 +91,9 @@ time_lock(
 
 % Before the time lock: the time range does not start after lockUntil —
 % the exact complement of the strict guard above — and the owner signs
-% (source lines 25-28).
+% (source lines 25-28). Infinite lower bounds have no endpoint row, so
+% the -inf case rides a second clause matching the bound head
+% (lower_endpoint/upper_endpoint fail closed on infinite bounds).
 time_lock(
     script_context(
         TxInfo,
@@ -97,4 +103,21 @@ time_lock(
 ) :-
     tx_validity_start(TxInfo, From),
     LockUntil >= From,
+    tx_signer(TxInfo, Owner).
+
+% Before the time lock with no finite lower bound (source lines 25-28,
+% NegInf -> false arm): the range starts at -inf and the owner signs.
+:- predicate(lower_is_neginf/1).
+:- argument(lower_is_neginf/1, 1, validity_range, in).
+:- determinism(lower_is_neginf/1, semidet).
+lower_is_neginf(interval(bound(neg_inf, _), _)).
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(_LockUntil, Owner, _Beneficiary))))
+) :-
+    tx_info_range(TxInfo, Range),
+    lower_is_neginf(Range),
     tx_signer(TxInfo, Owner).

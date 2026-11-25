@@ -104,3 +104,9 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 (lane 94 r31, B6)
+- Class: FAITHFUL (was RECORDED-GAP E3102), rows=10 accepts=5/5 rejects=5/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-208-helios-time-lock_battery.py (10 rows read directly off validator.hl).
+- Change: sibling time_lock_datum_v1 installed next to the unit (E3102 retired); the pre-existing two-clause unit compiles unchanged, plus a -inf-lower owner clause (lower_is_neginf head match) rendering the NegInf -> false arm.
+- Note: +inf lower bound would take the source's beneficiary leg but no reachable transaction carries one (never satisfiable); unrendered, recorded in the unit header.

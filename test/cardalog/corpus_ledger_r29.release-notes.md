@@ -152,7 +152,7 @@
 | CU-204-vesting | RECORDED-GAP | 6 | 0/3 | 3/3 | CAP-DATUM-PKH |
 | CU-205-donation | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
 | CU-207-gimbalabs-helios-faucet | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-OUTPUT-COUNT,CAP-DATUM-EQ |
-| CU-208-helios-time-lock | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE,CAP-SIGNER-TYPED-DATUM-FIELD |
+| CU-208-helios-time-lock | FAITHFUL | 10 | 5/5 | 5/5 |  |
 | CU-210-helios-escrow | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PKH-BIND |
 | CU-211-pebble-linear-vesting | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-212-pebble-two-party-escrow | PARTIAL | 26 | 5/6 | 12/20 | CAP-DATUM-EQ,CAP-OUTPUT-INDEX |
