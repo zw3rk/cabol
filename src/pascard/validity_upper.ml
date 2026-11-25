@@ -22,9 +22,11 @@
                  reject.
 
    Only a FINITE upper bound is decodable. The infinite-upper-bound corner
-   is fail-closed BY THE FENCE: a PosInf upper bound (the default open-ended
-   transaction interval) and the degenerate NegInf both leave the fence
-   FALSE — the ordinary reject, never a wall-clock read, never a sentinel.
+   is leg-FALSE BY THE FENCE (lane 88 r33 (A)): a PosInf upper bound (the
+   default open-ended transaction interval) leaves the fence false through
+   the leg-false continuation — never a wall-clock read, never a sentinel —
+   so `or`/`not` compose by the field's semantics. The degenerate NegInf
+   upper bound still rejects.
 
    The closure boolean is honored with the kernel interval.ml
    effective-endpoint semantics the backend walk uses: a closed upper
@@ -339,9 +341,12 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
                         ( C.PLt, [ Vp.v b closure_tag; Vp.i b 2 ], rng_k )))))))
   in
   (* UpperBound = Constr 0 [Extended, Closure]: decode both sides and
-     demand the Extended side be FINITE (tag 1). PosInf (2) — the infinite
-     upper bound — and the degenerate NegInf (0) both reject: the fence is
-     FALSE there, fail-closed, never wall-clock, never a sentinel. *)
+     demand the Extended side be FINITE (tag 1). Lane 88 r33 (A): a
+     PosInf (2) upper bound — the default open-ended transaction — is
+     leg-FALSE (the fence against +inf never holds), never wall-clock,
+     never a sentinel, so `or`/`not` compose by the field's semantics.
+     The degenerate NegInf (0) upper bound and unknown tags still
+     reject. *)
   let decode_bound upper_data =
     Vp.expect_constr b ~scrut:upper_data
       ~tag:P3.Interval.Bound.constr_tag ~reject (fun bound_fields ->
@@ -352,11 +357,24 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
                 Vp.un_constr b ~scrut:ext_data (fun ext_tag ext_fields ->
                     let fin_k = Vp.fresh b "vu_fin" in
                     let finite = Vp.fresh b "vu_isfin" in
+                    let pos_k = Vp.fresh b "vu_pi" in
+                    let is_pos = Vp.fresh b "vu_piv" in
+                    let pos_inf_else_reject =
+                      Vp.lc b pos_k [ is_pos ]
+                        (C.TIf (Vp.v b is_pos, leg_false, reject))
+                        (C.TPrimApp
+                           ( C.PEq,
+                             [
+                               Vp.v b ext_tag;
+                               Vp.i b P3.Interval.Extended.pos_inf_tag;
+                             ],
+                             pos_k ))
+                    in
                     Vp.lc b fin_k [ finite ]
                       (C.TIf
                          ( Vp.v b finite,
                            decode_upper_value ~closure_data ext_fields,
-                           reject ))
+                           pos_inf_else_reject ))
                       (C.TPrimApp
                          ( C.PEq,
                            [

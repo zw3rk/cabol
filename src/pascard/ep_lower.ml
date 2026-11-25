@@ -1532,6 +1532,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                   (rej at
                      (Printf.sprintf "pascard locked: malformed %s interval"
                         range_name))
+                (* Lane 88 r33 (A): no lower endpoint (NegInf) is
+                   leg-false — the comparison against -inf is simply
+                   false — so `or`/`not` compose by the field's
+                   semantics instead of aborting the whole program. *)
+                ~infinite:fail_early
                 (fun eff ->
                   with_int_operand ~operand:deadline ~at
                     ~reject_malformed:
