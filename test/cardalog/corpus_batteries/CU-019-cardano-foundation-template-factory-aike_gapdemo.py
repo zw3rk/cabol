@@ -17,7 +17,8 @@
 #   datum: Option<FactoryDatum>, ignored by the source (_datum_opt, factory.ak:32)
 #   redeemer: CreateProduct(product_policy_id, product_id) = Constr 0 [bytes, bytes] (factory.ak:17-19)
 #   accept rule: marker input + continuing output + mint qty-1 + datum update + owner signs (factory.ak:32-62)
-# WIRE-DATUM: Constr 0 [list] i.e. FactoryDatum{products}, Some-wrapped by the purpose @ factory.ak:54-55
+# WIRE-DATUM: Constr 0 [list] @ factory.ak:54-55
+#   (FactoryDatum{products}, Some-wrapped by the purpose)
 #   (ignored)
 # WIRE-REDEEMER: Constr 0 [bytes, bytes] @ factory.ak:17-19
 #   row 1: factory.ak:32-62 (owner-signed full authorization: source ACCEPT; artifact REJECT: disclosed)

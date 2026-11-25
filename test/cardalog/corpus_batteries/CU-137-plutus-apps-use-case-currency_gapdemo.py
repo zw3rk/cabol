@@ -15,7 +15,7 @@
 #   purpose: Minting(own_symbol); ownSymbol = V2.ownCurrencySymbol ctx (Currency.hs:90)
 #   accept rule: minted == currencyValue ownSymbol c (C0, Currency.hs:92-99) AND spendsOutput txinfo refHash refIdx (C1, Currency.hs:101-105)
 # WIRE-DATUM: none @ Currency.hs:86-87
-# WIRE-REDEEMER: unit (redeemer () ignored) @ Currency.hs:86-87
+# WIRE-REDEEMER: unit @ Currency.hs:86-87
 #   row 1: Currency.hs:86-107 (exact single-name mint with designated output spent: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 2: Currency.hs:73-77 (exact two-name mint with designated output spent: source ACCEPTS, artifact REJECTS: the recorded gap)
 #   row 3: Currency.hs:97-99 (wrong minted amount, C0 fails: both REJECT)

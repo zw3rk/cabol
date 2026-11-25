@@ -16,8 +16,10 @@
 #   redeemer: pool redeemer variants incl. Apply (pool_validator.ak; types.ak:52-56 input_indexes/license_idx/admin_index/fee_to_index)
 #     fed here as Constr 0 [] (Apply) stand-in, disclosed
 #   accept rules: license-deadline gate, single-redemption, apply_orders pairwise engine, stableswap math (pool_validator.ak)
-# WIRE-DATUM: Constr 0 [4 fields] stand-in (field VALUES and order per types.ak, sibling cited but not field-verified) @ pool_validator.ak:21
-# WIRE-REDEEMER: Constr 0 [] (Apply) stand-in @ pool_validator.ak:29-30
+# WIRE-DATUM: Constr 0 [4 fields] @ pool_validator.ak:21
+#   (stand-in: field VALUES and order per types.ak, sibling cited but not field-verified)
+# WIRE-REDEEMER: Constr 0 [] @ pool_validator.ak:29-30
+#   ((Apply) stand-in)
 #   row 1: pool_validator.ak (licensed valid apply: source ACCEPT; artifact REJECT: disclosed; shapes stand-ins, disclosed)
 #   row 2: pool_validator.ak:310 (double redemption: both REJECT)
 #   row 3: pool_validator.ak:151-165 (expired license: both REJECT)

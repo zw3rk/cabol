@@ -22,7 +22,7 @@
 #     (exactly one list NFT + inline Element datum), continuation preserving
 #     address/NFT/link (checks 1-3a/3b), callbacks true (4a/4b).
 # WIRE-DATUM: Constr(tags=0;arity=2) @ linked-list.ak:460-463
-# WIRE-REDEEMER: unit Data (ignored) @ linked-list.ak:1216-1231
+# WIRE-REDEEMER: unit @ linked-list.ak:1216-1231
 #   row 1: linked-list.ak:1216-1314 (root update, continuation preserved, callbacks true: ACCEPT)
 #   row 2: linked-list.ak:1216-1314 (root lovelace-only change, callbacks true: ACCEPT)
 #   row 3: linked-list.ak:1193-1198,1473-1489 (no list-policy token: token-map empty -> REJECT;

@@ -12,7 +12,7 @@
 #   redeemer: none declared (parameterized 3-virtual-param shape; unit fed, disclosed)
 #   accept rule: (all_locked - all_unlocked) * wrapping_factor == all_minted
 #     (wrapped_token.py:96-98), with per-output inline empty-bytes datum assert (:54-56)
-# WIRE-DATUM: Constr 0 [] (Empty) | none on minting @ wrapped_token.py:5-8
+# WIRE-DATUM: Constr 0 [] (Empty) | none @ wrapped_token.py:5-8
 # WIRE-REDEEMER: unit (no redeemer declared) @ wrapped_token.py:60-68
 #   row 1: wrapped_token.py:96-98 (balanced unlock: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: wrapped_token.py:96-98 (unbalanced unlock: both REJECT)

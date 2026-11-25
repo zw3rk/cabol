@@ -15,7 +15,7 @@
 #   validator core: ContextsLib.signedBy(txInfo, datum.beneficiary()) (VestingValidator.java:13-15).
 #   accept rule: beneficiary membership in the transaction signatories (VestingValidator.java:15).
 # WIRE-DATUM: Constr(tags=0;arity=2) @ VestingValidator.java:5
-# WIRE-REDEEMER: unit Data (ignored) @ VestingValidator.java:12
+# WIRE-REDEEMER: unit @ VestingValidator.java:12
 #   row 1: VestingValidator.java:15 (beneficiary signs: present -> True)
 #   row 2: VestingValidator.java:15 (beneficiary plus outsider sign: present -> True)
 #   row 3: VestingValidator.java:15 (only outsider signs: absent -> False)

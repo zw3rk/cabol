@@ -20,7 +20,7 @@
 #   mint rule (n >= 0): accept iff signedByOwner AND after mpDeadline
 #     (txInfoValidRange info) (:88)
 # WIRE-DATUM: none @ Minting.hs:84-85
-# WIRE-REDEEMER: Constr(tag=0;arity=0) @ Minting.hs:85
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ Minting.hs:85
 #   row 1: Minting.hs:86 (burn n=-1, owner signs, pre-deadline range: burns deadline-free -> ACCEPT)
 #   row 2: Minting.hs:86 (burn n=-1, non-owner signs -> REJECT)
 #   row 3: Minting.hs:88 (mint n=5, owner signs, range strictly after deadline -> ACCEPT)
