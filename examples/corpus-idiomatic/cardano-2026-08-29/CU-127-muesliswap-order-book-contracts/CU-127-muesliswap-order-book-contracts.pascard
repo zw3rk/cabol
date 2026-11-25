@@ -110,16 +110,17 @@ above). Family CU-127 MuesliSwap order-book contracts: the order spending
     she ordered" (:90), "only matches of pairs of orders allowed" (:91),
     "invalid public key hash" (:111).
 
-    Net acceptance relation against the source: CancelOrder is neither
-    weaker nor stronger (the same creator-signature condition); FullMatch
-    is strictly stronger - the artifact accepts nothing where the source
-    accepts correctly priced two-party matches; overall the artifact's
-    acceptance set is a subset of the source's and no class is loosened.
-    The disclosed cost is the order book's entire match liveness: matches
-    are unreachable on this artifact while cancellations work exactly as
-    the source states. The source pins no literal key hash; the numeric
-    literals it pins (1500000 lovelace, :144 and :146) feed only the
-    dropped value legs and none is fabricated beyond the placeholder.
+    (Retired form, superseded r31) Net acceptance relation was:
+    CancelOrder neither weaker nor stronger (the same creator-signature
+    condition); FullMatch strictly stronger - the retired artifact
+    accepted nothing where the source accepts correctly priced two-party
+    matches; overall its acceptance set was a subset of the source's and
+    no class was loosened. The disclosed cost was the order book's
+    entire match liveness. No artifact ships in this shape any more
+    (r31 RECORDED GAP: nested-datum refusal, no artifact). The source
+    pins no literal key hash; the numeric literals it pins (1500000
+    lovelace, :144 and :146) feed only the dropped value legs and none
+    is fabricated beyond the placeholder.
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
