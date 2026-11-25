@@ -109,7 +109,6 @@ DC5 = C.Constr(5, ())
 R2 = C.Constr(2, ())
 R1I = C.Constr(1, (C.i(0),))
 R0X = C.Constr(0, (C.b(PRE), C.i(0)))
-MARKER = lambda: C.Constr(0, (C.b(b"m"),))
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 def iv(lo, lo_closed, hi, hi_closed):
