@@ -101,6 +101,32 @@ let expect_keyword ~startpos ~endpos expected actual =
    never a field name. *)
 let is_rounded_word s = String.uppercase_ascii s = "ROUNDED"
 
+(* Lane 86 r32 (review r30 B7): GIVING is not CABOL (the lexer has no
+   GIVING keyword; it arrives here as an identifier). *)
+let is_giving_word s = String.uppercase_ascii s = "GIVING"
+
+(* Lane 86 r32 (review r30 B7): check the optional trailing word after
+   an ADD/SUBTRACT receiver, raised in the marker's own action so the
+   diagnostic points at the word even when further trailing junk
+   follows (e.g. the GIVING receiver). ROUNDED is the phrase (true);
+   GIVING is a located PARSE-001 naming GIVING as unsupported with
+   the COMPUTE rewrite; any other word keeps the ROUNDED-expectation
+   wording (ROUNDED is optional, so the old message misled only for
+   GIVING). The receiver cannot reach this action (Menhir rule
+   parameters take symbols, not values), so the rewrite names the
+   receiver as a slot, exactly as the order sketches it. *)
+let check_trailing_word = function
+  | None -> false
+  | Some (id, sp, ep) ->
+      if is_rounded_word id then true
+      else if is_giving_word id then
+        raise_semantic "PARSE-001" sp ep
+          "GIVING is not supported; write COMPUTE <receiver> = ... instead"
+      else
+        raise_semantic "PARSE-001" sp ep
+          (Printf.sprintf "Expected ROUNDED after the receiving field, got %s"
+             id)
+
 let refuse_rounded_receiver startpos endpos what =
   raise_semantic "CBL-86" startpos endpos
     (Printf.sprintf
@@ -2981,21 +3007,16 @@ disclosure_suffix:
      if NOT follows the operands, it unambiguously starts
      NOT ON SIZE ERROR. *)
 
-(* Lane 86 r25 (ADDENDUM 14(1)): the ROUNDED phrase marker after
-   an ADD/SUBTRACT receiver. Only the ROUNDED word may appear here;
-   any other trailing word keeps a located refusal (PARSE-001). *)
-rounded_marker:
-  | id = IDENTIFIER
-    { if not (is_rounded_word id) then
-        raise_semantic "PARSE-001" $startpos(id) $endpos(id)
-          (Printf.sprintf "Expected ROUNDED after the receiving field, got %s" id) }
-
-rounded_opt:
+(* Lane 86 r25 (ADDENDUM 14(1)): the optional trailing word after an
+   ADD/SUBTRACT receiver, with positions for the located check
+   (lane 86 r32: GIVING names itself as unsupported). *)
+trailing_word_opt:
   | { false }
-  | rounded_marker { true }
+  | id = IDENTIFIER
+    { check_trailing_word (Some (id, $startpos(id), $endpos(id))) }
 
 add_statement:
-  | ADD src = operand TO dest = operand rounded = rounded_opt disclosure = disclosure_suffix
+  | ADD src = operand TO dest = operand rounded = trailing_word_opt disclosure = disclosure_suffix
     (* CBL-57 write_spans order: [dest]. *)
     { check_addsub_dest dest $startpos(dest) $endpos(dest) "an ADD";
       let stmt = mk_node (AddStmt { source = mk_node src $startpos(src) $endpos(src);
@@ -3006,7 +3027,7 @@ add_statement:
                           not_on_size_error = None }) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
       stmt }
-  | ADD src = operand TO dest = operand rounded = rounded_opt disclosure = disclosure_suffix
+  | ADD src = operand TO dest = operand rounded = trailing_word_opt disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_ADD
     { check_addsub_dest dest $startpos(dest) $endpos(dest) "an ADD";
@@ -3021,7 +3042,7 @@ add_statement:
       stmt }
 
 subtract_statement:
-  | SUBTRACT src = operand FROM dest = operand rounded = rounded_opt disclosure = disclosure_suffix
+  | SUBTRACT src = operand FROM dest = operand rounded = trailing_word_opt disclosure = disclosure_suffix
     (* CBL-57 write_spans order: [dest]. *)
     { check_addsub_dest dest $startpos(dest) $endpos(dest) "a SUBTRACT";
       let stmt = mk_node (SubtractStmt { source = mk_node src $startpos(src) $endpos(src);
@@ -3032,7 +3053,7 @@ subtract_statement:
                                not_on_size_error = None }) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(dest) $endpos(dest)];
       stmt }
-  | SUBTRACT src = operand FROM dest = operand rounded = rounded_opt disclosure = disclosure_suffix
+  | SUBTRACT src = operand FROM dest = operand rounded = trailing_word_opt disclosure = disclosure_suffix
     handlers = size_error_handlers
     END_SUBTRACT
     { check_addsub_dest dest $startpos(dest) $endpos(dest) "a SUBTRACT";

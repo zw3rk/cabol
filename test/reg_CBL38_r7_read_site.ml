@@ -519,19 +519,22 @@ let r7_compute_div =
         ~message:arith_binary_msg)
     [ "1"; "default" ]
 
-(* Lane 86 r31 (ex R7 parse-identity): ADD/SUBTRACT GIVING is still a
-   parse error on both exes, but HEAD reports its own decided
-   diagnostic. Oracle: the lane-86 r25 ROUNDED grammar change
-   (ADDENDUM 14(1)) added an optional ROUNDED after the receiver, so
-   a trailing word is diagnosed exactly where it stands: HEAD
-   [PARSE-001] 18:26 (ADD) / 18:33 (SUBTRACT), pointing at GIVING
-   with (Expected ROUNDED after the receiving field, got GIVING).
-   BASE (pre-ROUNDED grammar) keeps the generic (18:32 / 18:39
-   Syntax error) plus Unknown keyword (WS-N). Main-vs-branch
-   evidence lane-86 r31: MAIN keeps the 18:32/18:39 Syntax error;
-   HEAD reports PARSE-001 at default and -O 1. MULTIPLY/DIVIDE
-   statements still do not exist in the grammar: those two cells
-   stay byte-identical (assert_head_matches_base_error).
+(* Lane 86 r32 (review r30 B7; ex r31 parse-identity): ADD/SUBTRACT
+   GIVING is a parse error on both exes, but HEAD reports its own
+   decided diagnostic. GIVING is unsupported in CABOL (the lexer has
+   no GIVING keyword), so HEAD names it as unsupported with the
+   COMPUTE rewrite instead of the r25/r31 ROUNDED-expectation wording
+   (ROUNDED is optional, so that wording misled): HEAD [PARSE-001]
+   18:26 (ADD) / 18:33 (SUBTRACT), pointing at GIVING with (GIVING is
+   not supported; write COMPUTE <receiver> = ... instead). The
+   receiver cannot interpolate (the marker action runs before the
+   statement reduces, and Menhir rule parameters take symbols, not
+   values), so the order's e.g. text ships verbatim. BASE
+   (pre-ROUNDED grammar) keeps the generic (18:32 / 18:39 Syntax
+   error) plus Unknown keyword (WS-N). HEAD reports PARSE-001 at
+   default and -O 1. MULTIPLY/DIVIDE statements still do not exist in
+   the grammar: those two cells stay byte-identical
+   (assert_head_matches_base_error).
    Passes on L38R6 too (retained pins, old wording both sides). *)
 let r7_add_giving_parse =
   "r7-add-giving-parse" >:: fun _ ->
@@ -543,8 +546,8 @@ let r7_add_giving_parse =
     (fun opt ->
       assert_head_new_parse_error ~rule:"r7-add-giving-parse" ~src ~opt
         ~head_message:
-          "[PARSE-001]\n18:26: Expected ROUNDED after the receiving \
-           field, got GIVING"
+          "[PARSE-001]\n18:26: GIVING is not supported; write \
+           COMPUTE <receiver> = ... instead"
         ~base_message:"18:32: Syntax error\nUnknown keyword")
     [ "1"; "default" ]
 
@@ -558,8 +561,8 @@ let r7_sub_giving_parse =
     (fun opt ->
       assert_head_new_parse_error ~rule:"r7-sub-giving-parse" ~src ~opt
         ~head_message:
-          "[PARSE-001]\n18:33: Expected ROUNDED after the receiving \
-           field, got GIVING"
+          "[PARSE-001]\n18:33: GIVING is not supported; write \
+           COMPUTE <receiver> = ... instead"
         ~base_message:"18:39: Syntax error\nUnknown keyword")
     [ "1"; "default" ]
 
