@@ -39,7 +39,7 @@ Tallies: 1 FAITHFUL / 9 PARTIAL / 145 RECORDED-GAP
 | CU-030-cardano-foundation-template-simple-trans | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
 | CU-031-cardano-foundation-template-simple-walle | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-032-cardano-foundation-template-simple-walle | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 5 | 0/2 | 3/3 | True |
-| CU-033-cardano-foundation-template-storage-aike | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 3 | 0/0 | 3/3 | True |
+| CU-033-cardano-foundation-template-storage-aike | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 11 | 0/0 | 11/11 | True |
 | CU-035-cardano-foundation-template-token-transf | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-037-cardano-foundation-template-upgradable-p | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-038-cardano-foundation-template-upgradable-p | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
@@ -168,6 +168,7 @@ Tallies: 1 FAITHFUL / 9 PARTIAL / 145 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | RECORDED-GAP | 0 | 0/0 | 0/0 | True |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2/2 | 3/3 | True |
 <!-- ADABASIC-CORPUS-END -->
+
 
 
 

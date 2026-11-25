@@ -25,29 +25,36 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
      the r29 B4 present-tense set); every ledger refusal code is quoted in
      the unit's own .abas/LIMITATIONS record (E4) and every .abas:L:C cite
      there equals the ledger location (E5).
-  G. (r30) Dual-verdict battery rows. A migrated battery writes one row per
-     line as ("<name>", <data>, "<orig>", "<art>")  # <cite> <why>
+  G. (r30 B6) Dual-verdict battery rows are 6-tuples carrying the fed wire:
+     ("<name>", <data>, <datum>, <redeemer>, "<orig>", "<art>")
+     # <orig-base>:<line> <why>
      where <orig> is the ORIGINAL's verdict (its own execution or a
      source-derived oracle with file:line) and <art> is the artifact's
      documented verdict; the harness asserts the artifact behaves as <art>
-     at default and -O1 and the summary prints
-     BATTERY-RESULT: <unit> PASS rows=N acc=a/b rej=c/d disclosed=D ... .
+     at default and -O1 and prints one machine ROW line per row with the
+     COMPUTED wire shapes plus
+     BATTERY-RESULT: <unit> PASS rows=N b=B d=D disclosed=D dflt_o1_agree=...
      Ledger convention (checked statically in --check, confirmed live in
      --reverify): b = #{orig=accept, art=accept}, d = #{orig=reject,
      art=reject}, D = #{orig != art}; accepts_matched == "b/b",
      rejects_matched == "d/d", disclosed == D, rows_tested == b+d+D.
+     Every dual row carries a trailing <orig-base>:<line> oracle cite.
      No auto-pass: disclosed rows are counted differences, never matches.
      FAITHFUL requires D == 0. Every FAITHFUL/PARTIAL battery needs at
      least one honored original-shaped accept row (orig=accept,
      art=accept); a unit whose original accepts nothing instead carries
      `# ORIGINAL-NO-ACCEPT: <source-file>:<lines> <reason>`.
-     Batteries without dual-verdict rows keep the legacy checks (B/C/D/E4/E5)
-     until migrated; the legacy single-label "disclosed"/"param" form is
-     retired when the last battery migrates.
+     FAITHFUL/PARTIAL batteries without dual-verdict 6-tuple rows FAIL.
      (Gap battery/log fields are historical scratch pointers, grandfathered:
      the load-bearing gap evidence is the located refusal, re-proved live
      in --reverify mode, which additionally asserts the live first
      diagnostic equals the ledger refusal.)
+     WIRE (r30 B6): the battery header declares the ORIGINAL's datum and
+     redeemer wire values the rows must feed:
+     `# WIRE-DATUM: Constr(tags=0|1;arity=4)|none @ storage.ak:11`
+     with an original-rooted cite; --reverify compares every row's computed
+     shapes against the declaration and fails a battery whose datum shape
+     is the artifact's rather than the original's.
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the ledger
      (measure: "fidelity on source-shaped data"); --check verifies the
      committed blocks are byte-identical to generated output, --regen writes
@@ -268,22 +275,97 @@ def encoder_reason_ok(reason, base):
     m = re.search(r"([A-Za-z0-9_./-]+\.[A-Za-z0-9+]+)\:(\d+)", reason or "")
     return bool(m) and os.path.basename(m.group(1)) == base
 
-# Rule G (r30): one dual-verdict row per line:
-# ("<name>", <data-expr>, "<orig>", "<art>")  # <cite> <why>
+# Rule G (r30 B6): dual-verdict rows are 6-tuples carrying the fed wire:
+# ("<name>", <data-expr>, <datum-expr>, <redeemer-expr>, "<orig>", "<art>")
+#   # <orig-base>:<line> <why>
+# <datum-expr>/<redeemer-expr> are the exact Data objects fed (None when the
+# row carries no datum); the harness prints their computed wire shapes per
+# row and --reverify compares them against the WIRE declaration below.
 DUAL_ROW_RE = re.compile(
-    r'^\s*\("[^"]*",\s*.+,\s*"(accept|reject)",\s*"(accept|reject)"\)\s*,?\s*(?:#.*)?$')
+    r'^\s*\("[^"]*",\s*.+,\s*.+,\s*.+,\s*"(accept|reject)",\s*"(accept|reject)"\)\s*,?\s*(?:#.*)?$')
 NO_ACCEPT_RE = re.compile(
     r"^#\s+ORIGINAL-NO-ACCEPT:\s+(\S+?):(\d+)(?:-(\d+))?\s+(\S.*\S|\S)\s*$")
+# B6 wire-shape declaration: the ORIGINAL's datum/redeemer wire values the
+# rows must feed. Shapes separated by "|"; Constr tags/arity list alternatives
+# with "*" wildcard; "none" for datum-less rows (datum_obj None).
+#   # WIRE-DATUM: Constr(tags=0|1;arity=4)|none @ storage.ak:11
+#   # WIRE-REDEEMER: Constr(tags=0;arity=0)|int @ vesting.py:31-32
+WIRE_RE = re.compile(
+    r"^#\s+WIRE-(DATUM|REDEEMER):\s*(.+?)\s+@\s*(\S+?):(\d+)(?:-(\d+))?\s*$")
+WIRE_SHAPE_RE = re.compile(
+    r"^(Constr\(tags=[\d*|]+;arity=[\d*]+\)|none|bytes|int|list|map)$")
+ROW_LINE_RE = re.compile(
+    r"^ROW\s+(\S+)\t(.*)\tdatum=(\S+)\s+redeemer=(\S+)\s+"
+    r"original_verdict=(accept|reject)\s+artifact_verdict=(accept|reject)\s+"
+    r"dflt=(\S+)\s+o1=(\S+)(.*)$")
+RESULT_LINE_RE = re.compile(
+    r"^BATTERY-RESULT:\s+(\S+)\s+(PASS|FAIL)\s+rows=(\d+)\s+b=(\d+)\s+"
+    r"d=(\d+)\s+disclosed=(\d+)\s+dflt_o1_agree=(\S+)\s*$")
+
+
+def parse_wire(txt, u, orig):
+    """Parse # WIRE-DATUM: / # WIRE-REDEEMER: declarations. Returns
+    {"DATUM": [shapes], "REDEEMER": [shapes]} or None (fail recorded)."""
+    base = os.path.basename(orig.get("path") or "")
+    wire = {}
+    for line in txt.splitlines():
+        m = WIRE_RE.match(line)
+        if not m:
+            continue
+        which, shapes, efile = m.group(1), m.group(2), m.group(3)
+        if efile != base:
+            fail(u, "battery-wire",
+                 "WIRE-%s cite file %r != original %r" % (which, efile, base))
+            return None
+        parts = [s.strip() for s in shapes.split("|")]
+        if not parts or any(not WIRE_SHAPE_RE.match(p) for p in parts):
+            fail(u, "battery-wire",
+                 "WIRE-%s malformed shapes %r" % (which, shapes))
+            return None
+        wire[which] = parts
+    for which in ("DATUM", "REDEEMER"):
+        if which not in wire:
+            fail(u, "battery-wire", "battery header names no WIRE-%s" % which)
+            return None
+    return wire
+
+
+def wire_shape_ok(actual, declared):
+    """Check one runtime wire shape against declared WIRE shape alternatives."""
+    for shape in declared:
+        if shape in ("bytes", "int", "none", "list", "map"):
+            if actual == shape or actual.startswith(shape + ":"):
+                return True
+            continue
+        m = re.match(r"^Constr\(tags=([^;]+);arity=([^)]+)\)$", shape)
+        if m and actual.startswith("Constr:"):
+            try:
+                _, tag, arity = actual.split(":")
+            except ValueError:
+                continue
+            tags, want_arity = m.group(1).split("|"), m.group(2)
+            if (tag in tags or "*" in tags) and (arity == want_arity
+                                                 or want_arity == "*"):
+                return True
+    return False
 
 
 def check_dual_verdict_rows(u, cls, txt, row):
     """Rule G: reconcile dual-verdict battery rows with the ledger."""
+    base = os.path.basename((row.get("original") or {}).get("path") or "")
     pairs = []
     for line in txt.splitlines():
         m = DUAL_ROW_RE.match(line)
         if m:
             pairs.append((m.group(1), m.group(2)))
+            if base and not re.search(re.escape(base) + r":\d+", line):
+                fail(u, "dual-cite",
+                     "dual row lacks a %s:<line> oracle cite: %.80s"
+                     % (base, line.strip()))
     if not pairs:
+        fail(u, "dual-rows",
+             "FAITHFUL/PARTIAL battery has no dual-verdict 6-tuple rows; "
+             "migrate to (name, data, datum, redeemer, orig, art)")
         return False
     b = sum(1 for o, a in pairs if o == "accept" and a == "accept")
     d = sum(1 for o, a in pairs if o == "reject" and a == "reject")
@@ -416,7 +498,8 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
         fail(u, "battery", "empty log pointer")
     check_battery_encoder(u, txt, orig)
     check_dual_verdict_rows(u, row.get("class"), txt, row)
-    batteries.append((u, bpath))
+    wire = parse_wire(txt, u, orig)
+    batteries.append((u, bpath, wire))
 
 
 def ledger_diag_codes(diag):
@@ -581,14 +664,77 @@ def reverify(root, rows, batteries):
                          % (os.path.basename(live.group(1)), live.group(2),
                             live.group(3), live_codes[:len(want_codes)],
                             r.get("diagnostic")[:160]))
-    for u, bpath in sorted(batteries):
+    by_unit = {r.get("unit"): r for r in rows}
+    for u, bpath, wire in sorted(batteries):
+        # B6 self-verifying gate: re-run the battery with the release CLI
+        # and pluc, then independently reconcile EVERY row (never trust the
+        # summary alone): dflt==o1, artifact verdicts match the run,
+        # fed wire shapes match the WIRE declaration, and the live tally
+        # matches the ledger.
         p = subprocess.run([sys.executable, bpath, "--terse"],
                            capture_output=True, text=True, timeout=900)
-        m = re.search(r"BATTERY-RESULT: (\S+) (PASS|FAIL) (.*)", p.stdout or "")
+        out = p.stdout or ""
+        m = RESULT_LINE_RE.search(out)
         if p.returncode != 0 or not m or m.group(2) != "PASS":
-            tail = (p.stdout or "")[-400:] + (p.stderr or "")[-400:]
+            tail = out[-400:] + (p.stderr or "")[-400:]
             fail(u, "reverify-battery", "battery did not PASS (rc=%d): %s"
                  % (p.returncode, tail.replace("\n", " / ")))
+            continue
+        if m.group(1) != u:
+            fail(u, "reverify-battery",
+                 "BATTERY-RESULT names %s" % m.group(1))
+        r = by_unit.get(u, {})
+        lb = lbd = lbD = 0
+        for line in out.splitlines():
+            rm = ROW_LINE_RE.match(line)
+            if not rm:
+                continue
+            _tag, name, ds, rs, orig, art, dflt, o1, rest = rm.groups()
+            if dflt != o1:
+                fail(u, "reverify-row",
+                     "dflt/o1 split on row %.60s: %s vs %s" % (name, dflt, o1))
+            if dflt != art:
+                fail(u, "reverify-row",
+                     "row %.60s ran %s, artifact verdict %s"
+                     % (name, dflt, art))
+            if wire:
+                if not wire_shape_ok(ds, wire.get("DATUM", [])):
+                    fail(u, "reverify-wire",
+                         "row %.60s datum shape %s not in declared %s"
+                         % (name, ds, wire.get("DATUM")))
+                if not wire_shape_ok(rs, wire.get("REDEEMER", [])):
+                    fail(u, "reverify-wire",
+                         "row %.60s redeemer shape %s not in declared %s"
+                         % (name, rs, wire.get("REDEEMER")))
+            if orig == "accept" and art == "accept":
+                lb += 1
+            elif orig == "reject" and art == "reject":
+                lbd += 1
+            else:
+                lbD += 1
+        if ((lb, lbd, lbD) != (int(m.group(4)), int(m.group(5)),
+                               int(m.group(6)))):
+            fail(u, "reverify-tally",
+                 "ROW tally b=%d d=%d D=%d != summary b=%s d=%s disclosed=%s"
+                 % (lb, lbd, lbD, m.group(4), m.group(5), m.group(6)))
+        if r.get("accepts_matched") != "%d/%d" % (lb, lb):
+            fail(u, "reverify-tally",
+                 "live accepts %d/%d != ledger %r" % (lb, lb,
+                     r.get("accepts_matched")))
+        if r.get("rejects_matched") != "%d/%d" % (lbd, lbd):
+            fail(u, "reverify-tally",
+                 "live rejects %d/%d != ledger %r" % (lbd, lbd,
+                     r.get("rejects_matched")))
+        if r.get("disclosed", 0) != lbD:
+            fail(u, "reverify-tally",
+                 "live disclosed %d != ledger %r" % (lbD, r.get("disclosed")))
+        if r.get("rows_tested") != lb + lbd + lbD:
+            fail(u, "reverify-tally",
+                 "live rows %d != ledger rows_tested %r"
+                 % (lb + lbd + lbD, r.get("rows_tested")))
+        if r.get("class") == "FAITHFUL" and (lbD or lb + lbd + lbD == 0):
+            fail(u, "reverify-faithful",
+                 "FAITHFUL with disclosed=%d rows=%d" % (lbD, lb + lbd + lbD))
 
 
 def main(argv):
