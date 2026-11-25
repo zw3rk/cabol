@@ -86,3 +86,12 @@ Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 ex
 - Class: PARTIAL, rows=13 accepts=6/7 rejects=4/6 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-111-opshin-example-simple-script_battery.py.
 - Disclosure: Before-leg rewrite over tx_validity_end/2; 3 disclosed rows: open-bound 1ms slack x2, -inf-upper reject
+
+## r31 (lane 94, review r30 B5)
+- Class: PARTIAL, rows=41 accepts=14/14 rejects=19/27 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-111-opshin-example-simple-script_battery.py (per-form sidecars .sig/.after/.before).
+- Disclosure: per-form deployment discipline (BE-PARAM-ARITY refuses one form;
+  idle legs bind unreachable sentinels, idle Sig binds dead key 00*28). Sig form
+  exact (15 rows). After/Before: 1ms open-bound slack x2 per leg, +inf-lower /
+  -inf-upper narrowing, dead-key class (8 rows). All four r30 CROSS over-accepts
+  reject under every form.

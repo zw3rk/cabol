@@ -1,4 +1,17 @@
 % REWRITE (lane 94 r29 batch 3): adds the RequireBefore leg over tx_validity_end/2.
+% REWRITE (lane 94 r31 agent-b5named): deployment discipline for the
+% single-form rule. BE-PARAM-ARITY forces every sidecar to bind all three
+% deployed_* relations, so a three-live-form deployment accepts as
+% "signature OR after OR before" (r30 CROSS rows 18-21: unsigned spends
+% accepted against a single-form deployment - the B5 finding). Each
+% deployment therefore activates exactly one form and neutralizes the
+% other two with unreachable sentinels (shipped sidecars
+% rewrites/cu111_{sig,after,before}.params.json): the idle time leg takes
+% After = 2^64-1 (no validity lower bound reaches it) or Before = -2^63
+% (no validity upper bound reaches it), and a non-signature deployment
+% binds the signature key to the dead key 00*28 (no private key exists
+% for it). The unit policy text is unchanged; only this header records
+% the discipline. Sentinel/sentinel-key assumptions are disclosed below.
 % unit-id: CU-111-opshin-example-simple-script
 % corpus-row: CC-0111
 % source-repo: OpShin/opshin
@@ -37,11 +50,13 @@
 % source declares no spent datum (CU-201 skeleton note).
 %
 % Validator parameter: the locked surface has no validator-parameter
-% syntax, so the deployment registers its parameter by extending the two
+% syntax, so the deployment registers its parameter by extending the
 % deployment relations below (CLG-19.3, CU-019 factory_owner pattern:
-% values fixed at deployment, no hex literals fabricated). Deployment
-% registers exactly one parameter form - the source parameter is one
-% Script tree, so exactly one clause family can engage.
+% values fixed at deployment, no hex literals fabricated). The source
+% parameter is one Script tree, so each deployment activates exactly one
+% clause family and neutralizes the other two per the header discipline
+% (r31 rewrite): a three-live-form sidecar is NOT a deployment of this
+% unit - it accepts unsigned spends no single-form deployment accepts.
 %
 % Leg mapping (CLG-17 posture ladder, rung (a) where expressible):
 % - RequireSignature(h) (source lines 60-61): h in signatories is the
@@ -64,13 +79,15 @@
 %   104-105 vs relation failure). Deployment extends
 %   deployed_require_after/1 (out/semidet: it produces the deployed
 %   timestamp for the grounded comparison, LD-D3/CLG-07).
-% - RequireBefore(t) (source lines 80-92): needs the validity UPPER bound
-%   with closed/open arms. No locked or pre-lock relation exposes the
-%   upper bound - only tx_validity_start/2 is attested (CLG-07, CLG-15) -
-%   so the leg has no cardalog call site (CU-019 no-call-site precedent)
-%   and no accepting clause: every RequireBefore deployment rejects
-%   (fail-closed, CLG-17(b) - accepting would authorize spends past the
-%   deadline with the bound unchecked).
+% - RequireBefore(t) (source lines 80-92, r29 batch-3 rewrite): the
+%   validity UPPER bound with closed/open arms over tx_validity_end/2
+%   (upper_endpoint over the V3 range). Closed upper bounds are exact
+%   (source lines 84-85); an open upper @T reads T-1 (disclosed +1 ms
+%   slack, mirroring the After-leg note); +inf upper rejects in the source
+%   (lines 88-89: PosInf -> False) and fails the read here too - match;
+%   -inf upper accepts in the source (lines 90-91) but fails the read here
+%   (disclosed, mirroring the After-leg +inf note). Deployment extends
+%   deployed_require_before/1 (out/semidet, CLG-07).
 % - RequireAllOf / RequireAnyOf / RequireMOf (source lines 62-79):
 %   recursion over the sub-script list with all/any and a
 %   count-of-recursive threshold - unrestricted recursion, list-of-
@@ -81,15 +98,22 @@
 %   (fail-closed, CLG-17(b)). This includes the empty-list corners:
 %   RequireAllOf([]) and RequireMOf(0, _) accept in the source and
 %   reject here, within the same strictly-weaker disclosure.
-% Net acceptance relation (CLG-17): RequireSignature deployments accept
-% exactly when the source does; RequireAfter deployments are neither
-% weaker nor stronger (accepts open@(t-1) and open@t extra, rejects the
-% +inf-lower class the source accepts); RequireBefore / RequireAllOf /
-% RequireAnyOf / RequireMOf deployments are strictly weaker (fail-closed
-% reject-all where the source conditionally accepts). The assert messages
-% (source lines 107, 116) are off-chain error strings with no on-chain
-% counterpart (CU-112 precedent); the failing check rejects as ordinary
-% clause failure (LD-D1).
+% Net acceptance relation (CLG-17, r31 rewrite, per single-form deployment):
+% RequireSignature deployments accept exactly when the source does, under
+% the dead-key assumption for nobody-signs rows (the idle Sig binding is
+% 00*28; a context signed by 00*28 with dead time legs is the only class
+% the artifact accepts that the source rejects - disclosed); RequireAfter
+% deployments are neither weaker nor stronger (accept open@(t-1) and
+% open@t extra, reject the +inf-lower class the source accepts - both
+% disclosed); RequireBefore deployments are neither weaker nor stronger
+% (accept open@(t+1) and open@t extra, reject the -inf-upper class the
+% source accepts - both disclosed); RequireAllOf / RequireAnyOf /
+% RequireMOf deployments are strictly weaker (fail-closed reject-all where
+% the source conditionally accepts - disclosed). A three-live-form sidecar
+% is outside this relation (see header). The assert messages (source
+% lines 107, 116) are off-chain error strings with no on-chain counterpart
+% (CU-112 precedent); the failing check rejects as ordinary clause failure
+% (LD-D1).
 % The two entry clauses are the CLG-08 alternative-clause branching with
 % the discriminator in the body: which parameter form deployment
 % registered decides which clause can succeed. Locked-form artifact:
@@ -141,14 +165,6 @@ validate_script(
     deployed_require_after(Before),
     From >= Before.
 
-% REWRITE (lane 94 r29 batch 3): RequireBefore leg. The pilot header records
-% this leg as inexpressible for want of an upper-bound read (CLG-07); the
-% locked surface has since grown tx_validity_end/2 (upper_endpoint over the
-% V3 validity range). Closed upper bounds are exact (source simple_script.py:84-85);
-% open upper @T reads T-1 (disclosed +1ms slack, mirrors the After-leg note);
-% +inf upper rejects in the source (lines 88-89: PosInf -> False) and fails
-% the read here too -- match; -inf upper accepts in the source (lines 90-91)
-% but fails the read here (disclosed, mirrors the After-leg +inf note).
 :- param(deployed_require_before/1).
 :- argument(deployed_require_before/1, 1, integer, out).
 
