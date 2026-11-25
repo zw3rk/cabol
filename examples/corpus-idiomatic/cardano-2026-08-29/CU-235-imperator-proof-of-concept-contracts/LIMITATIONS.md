@@ -33,19 +33,13 @@ Lane uncertainties for the reviewer: License recorded verbatim as "unknown": thi
 
 ## adabasic
 
-- Counting loop and counter (validator.imp:5-12) have no locked-surface loop (ABA-13); folded into the exact membership form - net acceptance unchanged (identical relation, stated in artifact comments).
-- Four trace statements (found sigs / checking sig / sig valid / beneficiary sig missing) have no locked-surface trace construct; dropped as observational-only (expressible-subset posture, ABA-22(a)).
-- Datum instance format changes: source datum is the bare key hash itself; artifact decodes a USES-schema record whose Beneficiary field carries it (stand-in module BeneficiaryDatumV1; CU-029/CU-148 relocation pattern).
-- Compiled artifact's entry-name dispatch shell (==b "main"; "VNI" error arm) not translated - compiler harness, not policy.
-- Target era: source ships PlutusScriptV1 (validator.plutus + validator.addr); locked surface fixes TARGET PlutusV3 (ABA-03).
-- No key-hash literal or CONST spelling used or needed (ABA-16/FAM-2): identity travels in the datum; no placeholder const fabricated.
-- Uses module BeneficiaryDatumV1 is a stand-in name per prior-wave convention; no real schema module exists for this unit yet.
-- Parse route not executed (prohibited by the ask); artifact submitted for controller route verification.
-- Redeemer intentionally unbound (source ignores it); no CASE needed.
-- Net acceptance relation direction: on the source's bare key-hash datum encoding the artifact is strictly stronger — the spend fails at the DIM decode; on the wrapped BeneficiaryDatum record shape the policy relation is identical (same key hash, same signatory list).
-
-Lane uncertainties for the reviewer: License recorded exactly as given: unknown. Corroborated locally: the repo's .corpus-provenance.json has license_files: []. CU-235 is a W7 user-ruling promotion (license caveat in the ask), so provenance rests on that ruling, not an upstream license file - disclosed here per the ask. Datum-slot reading: pkh is treated as the datum per imperator's 3-arg (datum, redeemer, context) entry shape; corroborated by validator.plutus (PlutusScriptV1, 3-arg lambda chain) and validator.addr (spending script address), but imperator documents no explicit validator ABI at this commit. The signatories field index 7 matches the Plutus V1 TxInfo layout the source ships as. Parser route (dune exec adabasic -- parse) NOT run - the ask forbids running parsers/builds; route verification is controller-owned (locked-surface forms are fixture/authority-sanctioned). Hash check ran: shasum -a 256 output matched 177b2b48...87073 exactly.
-
+- RECORDED GAP (lane 99 r30 B3): the source passes the key hash positionally as the bare datum (function(pkh, _, ctx) at validator.pluto:1; validator.imp:1-18) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Pkh AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 one-field relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every positional datum the source accepts.
+- No factory-PARAMETER rewrite: the source takes its redeemer positionally ("_", read by position at validator.pluto:1), which a datum/redeemer-blind parameter template would mis-handle (class (c)).
+- Counting loop and counter (validator.imp:5-12) have no locked-surface loop (ABA-13); folded into the exact membership form, unreached here.
+- Four trace statements (found sigs / checking sig / sig valid / beneficiary sig missing) have no locked-surface trace construct; dropped as observational-only (ABA-22(a)).
+- Compiled artifact's entry-name dispatch shell not translated — compiler harness, not policy.
+- Target era: source ships PlutusScriptV1; locked surface fixes TARGET PlutusV3 (ABA-03).
+- License recorded exactly as given: unknown (corpus provenance license_files: []).
 ## karda
 
 - Diagnostic traces "found sigs", "checking sig", "sig valid" dropped — no trace construct on the locked surface (KRD-15 frozen extension list); no acceptance-relation change; failure-path message preserved as the require message.

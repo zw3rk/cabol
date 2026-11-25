@@ -32,15 +32,11 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids runn
 
 ## adabasic
 
-- Source datum is the bare beneficiary PubKeyHash (Offchain.hs:47); artifact requires the one-field BeneficiaryDatum record — bare-pkh-datum spends reject at the DIM (carrier deviation, policy unchanged; net relation stated in the artifact header).
-- Trace plumbing (traceIfFalse "beneficiary's sig missing", validator.pluto:58) untranslated: debug annotation, not policy (CU-204 disposition); failure surfaces as the failed REQUIRE.
-- Hand-rolled low-level plumbing (Y combinator, list/pair/product utilities, atIndex/hasElem) has no locked-surface counterpart; replaced by sanctioned Ctx.Signers + IN (ABA-15, LD-A3), not by invented syntax.
-- No redeemer CASE: the source redeemer is ignored unit (Haskell.hs:25; Offchain.hs:61) — CU-148 precedent that a unit redeemer needs no CASE.
+- RECORDED GAP (lane 99 r30 B3): the source datum is the bare beneficiary PubKeyHash (Offchain.hs:47 "Datum $ PlutusTx.toBuiltinData beneficiary"; decoded at Haskell.hs:24) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Beneficiary AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 one-field relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every bare-pkh datum the source accepts.
+- No factory-PARAMETER rewrite: the source strictly decodes its unit redeemer (Haskell.hs:25), which a datum/redeemer-blind parameter template would accept (class (c)).
+- Trace plumbing (traceIfFalse "beneficiary's sig missing", validator.pluto:58) untranslated: debug annotation, not policy; failure surfaces as the failed REQUIRE.
+- Hand-rolled low-level plumbing (Y combinator, list/pair/product utilities) has no locked-surface counterpart; replaced by sanctioned Ctx.Signers + IN (ABA-15, LD-A3).
 - Off-chain give/grab endpoints (Offchain.hs:42-90) are wallet/PAB client code with no on-chain locked-surface counterpart — not translated.
-- Parse gate not run by this lane (barred by the ask); controller verifies accepted-pending-route.
-
-Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids parsers/builds; locked-surface conformance was checked only by fixture/authority cross-reference (ABA sweep: no pre-lock forms, no tabs), so the artifact stands accepted-pending-route (A5/A6) pending the controller's `dune exec adabasic -- parse`. BeneficiaryDatumV1 is a named stand-in, not a repo schema product (fixture VestingDatumV1 status). Name choices (FamilyPlutoSignerCheck / Spend / SpendDatum / field Beneficiary) are ABA-17 judgment calls a reviewer may relabel. The datum-vs-parameter reading of argument 1 is grounded on the repo's own Haskell twin (Haskell.hs:22-29) and offchain driver (Offchain.hs:47,61), which place it in the datum slot — stronger evidence than the .pluto file alone. Source hash re-verified this session with shasum -a 256.
-
 ## karda
 
 - No syntax check run: the ask forbids parsers/compilers; controller verifies per A5/A6 — the base-commit route rejects locked forms (karda.md:239-252), so the artifact stands accepted-pending-route.
