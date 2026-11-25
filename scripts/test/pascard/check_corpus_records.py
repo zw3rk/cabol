@@ -59,7 +59,7 @@ UNITS = Path("examples/corpus-idiomatic/cardano-2026-08-29")
 # ... while the ledger, coverage, and batteries live here.
 CORPUS = Path("corpus-idiomatic/cardano-2026-08-29")
 BATTERY_DIRS = ("r27-batteries", "r28-batteries", "r30-batteries",
-                "r31-batteries")
+                "r31-batteries", "r32-batteries")
 
 HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
 HEX40 = re.compile(r"\A[0-9a-f]{40}\Z")
@@ -594,16 +594,33 @@ def check_log_body(batt_path: Path, batt: dict, log: str, is_prefail: bool) -> N
         if expect != (by_name[row_name].get("expect") or ""):
             fail("%s: log body row %s expect=%s != battery expect=%s"
                  % (name, row_name, expect, by_name[row_name].get("expect")))
-        if status == "CLAIM-VERIFIED" and ("MISMATCH" in tail or "OK" not in tail):
-            fail("%s: log body row %s not clean on a CLAIM-VERIFIED log"
-                 % (name, row_name))
-        if status in ("CLAIM-VERIFIED", "REFUSAL-VERIFIED"):
-            # review r31 N1 c17: the log's fresh artifact verdicts must
-            # equal the row's expect; flipping a verdict while keeping
-            # the OK tail (and the json expect) is still caught.
-            if default != expect or o1 != expect:
-                fail("%s: log body row %s verdicts default=%s o1=%s != expect=%s"
-                     % (name, row_name, default, o1, expect))
+        if status == "CLAIM-VERIFIED":
+            # The tail names the row's disclosure class (r32 batteries):
+            # OK (artifact behaved as expected), FAIL-CLOSED (a dropped
+            # leg the artifact rejects), DISCLOSED-DIFF (a disclosed
+            # artifact-accept/original-reject difference). Anything else
+            # (notably MISMATCH) fails a verified log.
+            tok = tail.strip().split()[-1] if tail.strip() else ""
+            if tok == "OK":
+                # review r31 N1 c17: the log's fresh artifact verdicts
+                # must equal the row's expect; flipping a verdict while
+                # keeping the OK tail (and the json expect) is caught.
+                if default != expect or o1 != expect:
+                    fail("%s: log body row %s verdicts default=%s o1=%s != expect=%s"
+                         % (name, row_name, default, o1, expect))
+            elif tok == "FAIL-CLOSED":
+                if (default != "reject" or o1 != "reject" or expect != "reject"
+                        or "FAILCLOSED" not in row_name.upper()):
+                    fail("%s: log body row %s bad FAIL-CLOSED row (%s/%s/%s)"
+                         % (name, row_name, expect, default, o1))
+            elif tok == "DISCLOSED-DIFF":
+                if (default != "accept" or o1 != "accept" or expect != "accept"
+                        or "DISCLOSED" not in row_name.upper()):
+                    fail("%s: log body row %s bad DISCLOSED-DIFF row (%s/%s/%s)"
+                         % (name, row_name, expect, default, o1))
+            else:
+                fail("%s: log body row %s not clean on a CLAIM-VERIFIED log (%r)"
+                     % (name, row_name, tok))
 
 
 def check_params_binding(batt_path: Path, batt: dict, log: str, root: Path) -> None:

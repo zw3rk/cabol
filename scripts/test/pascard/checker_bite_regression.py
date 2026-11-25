@@ -125,6 +125,7 @@ def hdr(t, short, k):
 
 B31 = lambda t, n: t / C / "r31-batteries" / n
 B27 = lambda t, n: t / C / "r27-batteries" / n
+R32 = lambda t, n: t / C / "r32-batteries" / n
 
 CASES = {}
 FOCUS = {}
@@ -161,9 +162,12 @@ def c04(t):
     jedit(B31(t, "CU-112.json"), lambda j: j["oracle"].pop("fetched_blob_sha256"))
 
 
-@case("CU-021", "provenance: r31 battery fetched_blob_sha256 flipped (CU-021)")
+@case("CU-021", "provenance: live battery fetched_blob_sha256 flipped (CU-021 r32)")
 def c05(t):
-    jedit(B31(t, "CU-021.json"),
+    # NOTE: the r31 CU-021 battery is superseded in r32 (B2(c) Guess leg
+    # live); corrupting a superseded battery must NOT fail, so this case
+    # targets the live r32 battery.
+    jedit(R32(t, "CU-021.json"),
           lambda j: j["oracle"].__setitem__("fetched_blob_sha256",
                                             flip(j["oracle"]["fetched_blob_sha256"])))
 
