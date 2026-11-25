@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "datum-relocated receiver gate is fail-open: attacker-configured datums accepted where the source demands the baked-in receiver (validator parameter has no surface form); located refusal, no artifact ships"
+ "reason": "datum-relocated receiver gate is fail-open: attacker-configured datums accepted where the source demands the baked-in receiver (validator parameter has no surface form); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-029.json (lane 88 r32 review-r31 B1: rewritten with the source parameter as a PAS-26 PaymentKeyHash script parameter; every row in the original wire shape; this r27 battery covered the refused/relocated-datum artifact shape only)"
 }

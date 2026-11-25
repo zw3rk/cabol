@@ -1,27 +1,26 @@
 (** Family CU-029 simple transfer: signature-gated spending with the
     recipient fixed per script instance (Cardano Foundation Aiken
-    template, spending purpose). One artifact over the route-register
-    PasCard surface (FC01-claim/FC04 body idiom). The source validator
-    is parameterized:
+    template, spending purpose). The source validator is
+    parameterized:
     validator simpleTransfer(receiver: VerificationKeyHash) bakes the
     recipient key hash into the script hash at apply time, so each
-    receiver gets a distinct script address; its spend arm ignores the
-    datum, redeemer, and output reference and gates only on
-    key_signed(self.extra_signatories, receiver) — "send funds, only X
-    can spend". The locked PasCard surface has no evidenced
-    script-parameter form: every fixture and example binds exactly one
-    params entry, the ScriptContext (locked fixture params ctx:
-    PlutusV3.ScriptContext; route examples params Context). The
-    parameterization is therefore translated as the expressible
-    subset: receiver becomes the sole field of the spending datum
-    (SimpleTransferDatum), and the gate becomes the evidenced
-    Context.Tx.SignedBy(Datum.receiver). This moves receiver selection
-    from apply-time script configuration to output-datum configuration
-    — a recorded capability gap and intentional deviation, not a
-    silent drop; no receiver key hash is invented. The source has no
-    validity-interval, value, output, or mint constraint; none is
-    added. The ignored redeemer stays unconstrained (no case
-    dispatch).
+    receiver gets a distinct script address; its spend arm gates only on
+    key_signed(self.extra_signatories, receiver) and ignores the
+    datum, redeemer, and output reference (simple-transfer.ak:8-12).
+    That single policy renders here as Context.Tx.SignedBy(receiver)
+    with the source parameter carried as a typed script parameter
+    (PAS-26 `params ... receiver: PaymentKeyHash`, valued per instance
+    from the deployment sidecar r32-batteries/CU-029.params.json): key
+    selection stays at script configuration, exactly like the source's
+    apply-time instantiation; no receiver key hash is invented and no
+    key moves into the datum (the retired r27 form relocated the
+    parameter into the datum and was fail-open — superseded). The
+    datum and redeemer stay unconstrained (no case dispatch): the
+    source ignores both, so every datum shape (absent, unit,
+    arbitrary) is accepted here exactly as the source accepts it. The
+    source has no validity-interval, value, output, or mint
+    constraint; none is added. A non-spending purpose fails the
+    SpendingScript cast.
 
     unit-id: CU-029-cardano-foundation-template-simple-trans
     corpus-row: CC-0029
@@ -40,28 +39,27 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-029-cardano-foundation-template-simple-trans
     (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): recorded gap — the relocated-datum form
+    was fail-open; the honest guard is the validator parameter itself,
+    spelled VerificationKeyHash, which the surface refuses ([PASC-EP-E005]).
+    lane l88 r32 (2026-11-25): FAITHFUL rewrite (review r31 B1, ADDENDUM 16)
+    — the parameter spelled PaymentKeyHash (the surface's key-hash type,
+    CU-148 precedent) compiles and value-matches the source on all 8
+    original-shaped rows (r32-batteries/CU-029.json, pinned pluc,
+    default and -O1).
 *)
 program CardanoFoundationTemplateSimpleTransfer;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; receiver: VerificationKeyHash;
-
-type
-  SimpleTransferDatum = record
-    receiver: PaymentKeyHash;
-  end;
+params ctx: PlutusV3.ScriptContext; receiver: PaymentKeyHash;
 
 var
   SpendScript: PlutusV3.SpendingScript;
-  D: SimpleTransferDatum;
 
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
-  D :=
-    SpendScript.Datum as SimpleTransferDatum;
-
-  require(SignedBy(ctx.TxInfo, D.receiver));
+  require(SignedBy(ctx.TxInfo, receiver));
   accept
 end.
