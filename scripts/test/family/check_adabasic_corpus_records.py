@@ -363,9 +363,10 @@ def wire_shape_ok(actual, declared):
                 _, tag, arity = actual.split(":")
             except ValueError:
                 continue
-            tags, want_arity = m.group(1).split("|"), m.group(2)
-            if (tag in tags or "*" in tags) and (arity == want_arity
-                                                 or want_arity == "*"):
+            tags = m.group(1).split("|")
+            arities = m.group(2).split("|")
+            if (tag in tags or "*" in tags) and (arity in arities
+                                                 or "*" in arities):
                 return True
     return False
 

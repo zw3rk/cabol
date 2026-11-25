@@ -671,6 +671,9 @@ test-adabasic-purpose-evidence: ## ADDENDUM 12(4) release evidence: one tracked 
 test-adabasic-corpus-records: ## Check every AdaBasic corpus unit record mechanically (coverage gate)
 	@timeout 300 python3 scripts/test/family/check_adabasic_corpus_records.py --check
 
+test-adabasic-corpus-records-reverify: ## Self-verifying gate: re-run every FAITHFUL/PARTIAL battery + gap refusals + capability probes (release gate)
+	@timeout 2800 python3 scripts/test/family/check_adabasic_corpus_records.py --check --reverify
+
 generate-adabasic-corpus-records: ## Regenerate AdaBasic corpus tallies + RELEASE-NOTES table from the ledger
 	@timeout 300 python3 scripts/test/family/check_adabasic_corpus_records.py --regen
 
