@@ -12,8 +12,9 @@
    lane: w7-cu-0082-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Family CU-082 WingRiders parsing comparison: the WingRiders
-   parsing-education pool spending validator (validators/pool.ak:19-37)
+   Family CU-082 WingRiders parsing comparison. The parsing-education
+   pool spending validator (config: PoolConfig,
+   validators/pool.ak:19-37)
    under the locked PasCard surface, spending purpose, shell 2 of
    style-guide PAS-17 (params before purpose, no era clause; the
    CU-110/CU-044 pool-validator shell - no action enum or case
@@ -111,8 +112,8 @@
    at-least-one-request guards need negation, list length and
    traversal (PAS-15(6)/(11)). PoolDatum (types.ak:23-36) fields are
    a ScriptHash plus four PolicyId/AssetName fields - no declarable
-   field types beyond PaymentKeyHash and Integer (PAS-15(10)) - and
-   no expressible guard consumes any field, so per the
+   field types beyond PaymentKeyHash and Integer (PAS-15(10)). No
+   expressible guard consumes any field, so per the
    CU-110/CU-044/CU-016 convention no datum record is declared and
    the Option<Data> spent-datum decode (pool.ak:27-28) drops with it
    (the CU-112 reading).

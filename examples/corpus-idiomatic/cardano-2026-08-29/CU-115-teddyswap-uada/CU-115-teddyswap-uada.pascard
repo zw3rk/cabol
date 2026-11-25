@@ -61,7 +61,8 @@
    leg's withdrawal invocation (:155, check_withdrawal_invoked :70-80:
    own staking credential in the tx withdrawals map) has no withdrawal
    or credential accessor on this surface (PAS-15(10)); the unique-NFT
-   check (:159-162, token_present_in_output, util.py:170-179) needs
+   check (:159-162, token_present_in_output, plus input indexing via
+   only_one_input_from_address, util.py:170-179) needs
    input indexing by the redeemer's integer operand (:159), value
    dictionary lookups (PAS-15(12)), and a PolicyId/TokenName datum
    (PAS-15(10): evidenced field types are PaymentKeyHash and Integer

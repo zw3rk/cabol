@@ -121,7 +121,8 @@
    satisfies. The single expressible fence above is deliberately not rendered
    as an accepting guard, for the reason stated - a recorded decision, not a
    silence. The source's payment_tokenname const "subscription"
-   (validation.ak:22) has no AssetName carrier on this surface and is
+   (payment-multi-validator/validation.ak:22) has no AssetName
+   carrier on this surface and is
    recorded here, not invented into a form.
 
    Net acceptance relation against the source, on the artifact's redeemer

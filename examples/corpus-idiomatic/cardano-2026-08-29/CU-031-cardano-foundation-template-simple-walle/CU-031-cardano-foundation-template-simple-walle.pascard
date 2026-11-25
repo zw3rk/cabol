@@ -1,5 +1,5 @@
 (** Family CU-031 funds vault: Withdraw arm exact via the owner
-    PaymentKeyHash script parameter (Cardano Foundation Aiken template,
+    VerificationKeyHash script parameter (Cardano Foundation Aiken template,
     spending purpose, funds.ak:15-18,20,75). The source validator
     funds(owner, wallet_script_hash) gates its Withdraw arm only on
     key_signed(owner) (funds.ak:75) and ignores the datum

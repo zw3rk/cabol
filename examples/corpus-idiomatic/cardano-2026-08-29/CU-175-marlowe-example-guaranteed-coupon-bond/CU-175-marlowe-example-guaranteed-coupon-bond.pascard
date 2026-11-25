@@ -70,7 +70,7 @@
    lender, borrower in contract appearance order (first mention
    GuarantorRoleToken yaml:40, then LenderRoleToken yaml:42,
    BorrowerRoleToken yaml:64) per PAS-21(3): authorization changes
-   from role-token presentation (Transaction.hs:167-175) to the tx
+   from role-token presentation (Safety/Transaction.hs:167-175) to the tx
    signature of the datum-named party - a disclosed trust-model
    change, incommensurable (neither subsumes the other); no key
    literals are invented (the source fixes no keys; the wallets are
@@ -126,9 +126,11 @@
    lender's account then the pass-through pay to the guarantor
    (yaml:89-98, :112-121). BorrowerFinalRepayment SignedBy(borrower) +
    ValuePaidToAtLeast(guarantor, finalRepayment) (yaml:137-150). A
-   disclosed payout-realization deviation: the source settles role
-   payments at the payout address carrying the (rolesCurrency, role)
-   datum (Transaction.hs:145-156), realized to the wallets by the
+   disclosed payout-realization deviation: the payout carries the
+   (rolesCurrency, role) datum (Safety/Transaction.hs:171). Role
+   payments settle at the payout address
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221),
+   realized to the wallets by the
    driver's later Withdraw operations (yaml:245, :328, :336), for
    which this single-program surface has no second program (PAS-01,
    the CU-169 precedent) and no script-address accessor. The at-least

@@ -85,7 +85,8 @@
    decodes the campaign stand-in one-field record - not a
    wire-identical datum. Malformed datum and context shapes reject
    on both sides (source: the unsafeFromBuiltinData pattern failure,
-   Haskell.hs:24, and the UnListData/atProduct plumbing; artifact:
+   Sample/Validator/Haskell.hs:24, and the UnListData/atProduct
+   plumbing; artifact:
    the typed boundary cast).
 
    Net acceptance relation of the retired r27 artifact against the

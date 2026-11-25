@@ -113,8 +113,9 @@
    preserves it on every path - the face-deposit arm's continuation is
    the un-split wait itself (Common.hs:10 both Close b = b), so the
    CounterpartyExercise arm spells
-   Context.Validity.StartsAtOrAfter(Datum.maturity), the source's own
-   direction (Semantics.hs:627), weakening nothing the source allows.
+   Context.Validity.StartsAtOrAfter(Datum.maturity). The source's own
+   direction is `timeout <= startTime` (Semantics.hs:627), weakening
+   nothing the source allows.
    The four upper-bound fences - fixing on the issue deposit, maturity
    on the face deposit, settlement on the exercise choice and on the
    underlying deposit (each arm appliable only while the interval end
@@ -194,7 +195,7 @@
    party key at the stated amount at least, where the source settles
    exact, balance-capped amounts at the role-payout address for later
    withdrawal (Transaction.hs:147-153) - a source-built
-   role-settlement tx is rejected here; the StartsAtOrAfter(maturity)
+   role-settlement tx is rejected here; the `timeout <= startTime`
    gate alone weakens nothing the source allows (Semantics.hs:627).
    Incommensurable (neither subsumes
    the other): authorization is a datum-named key signature here,

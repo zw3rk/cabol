@@ -37,7 +37,7 @@
    datum is flattened to the one field any expressible guard consumes
    (the CU-142 flattening): upgrade_approval - the upgrade-gate authority the
    UpgradeProtocol leg's check_owner_signed_tx consumes (:541). Its source type is
-   Owner = Union[PubKeyCredential, ScriptCredential] (types.py:11-12, field :54),
+   Owner = Union[PubKeyCredential, ScriptCredential] (types.py:4,11-12, field :54),
    coarsened to PaymentKeyHash: the pubkey arm maps exactly onto SignedBy, the
    script arm (owner_signed_tx :146-147, StakingHash(owner) in tx_info.wdrl.keys())
    has no withdrawal-map accessor and drops fail-closed (below). Every other datum

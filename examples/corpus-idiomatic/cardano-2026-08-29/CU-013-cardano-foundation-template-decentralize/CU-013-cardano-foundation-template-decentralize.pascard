@@ -25,10 +25,11 @@
    (identity.ak:30-34; PAS-18). Expressed: the owner signature gate on
    every arm — the source's key_signed(extra_signatories, owner)
    (identity.ak:70) — as Context.Tx.SignedBy(Datum.owner) against the
-   state cell's own datum, which is this surface's spelling of the
-   source's inline-datum unwrap (identity.ak:54-55); the owner field is
-   datum-carried exactly as in the source, so no parameter relocation or
-   placeholder constant is needed (PAS-21.3 not triggered).
+   state cell's own datum. The surface spelling of the source's
+   inline-datum unwrap (`expect InlineDatum... = input_datum`,
+   identity.ak:52-55) keeps the owner field datum-carried exactly as
+   in the source, so no parameter relocation or placeholder constant
+   is needed (PAS-21.3 not triggered).
 
    Dropped as capability gaps: the delegates list itself —
    List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no

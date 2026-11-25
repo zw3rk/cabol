@@ -83,7 +83,7 @@
    distributed by the driver at :21-27; role names "Ada provider",
    "Other provider") relocate to datum PaymentKeyHash fields
    adaProvider/otherProvider (PAS-21(3)): authorization changes from
-   role-token presentation (Transaction.hs:167-171) to the tx
+   role-token presentation (swap-of-ada-for-ada.yaml:21-27) to the tx
    signature of the datum-named party - a disclosed trust-model
    change, incommensurable (neither subsumes the other); no key
    literals are invented (the source fixes no keys; the wallets are
@@ -123,7 +123,9 @@
    ValuePaidToAtLeast(adaProvider, otherAmount) (the pay from Other
    provider's role account to Ada provider, :74-84) - a disclosed
    payout-timing deviation: the source realizes role payouts at the
-   payout validator (Transaction.hs:147-156) and the driver's later
+   payout validator
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221) and
+   the driver's later
    Withdraw operations (:165-185), for which this single-program
    surface has no second program (PAS-01) and no script-address
    accessor (the CU-170 payout precedent). The at-least direction is

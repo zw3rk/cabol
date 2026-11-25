@@ -16,9 +16,9 @@
     precedent; corroborated by the corpus's cardano-foundation vesting
     off-chain drivers, meshjs vesting.ts:216-219 "invalidBefore strictly
     after lockShortSlot" with lockShortSlot + 1, and pycardano
-    vesting.py:452,474 "validity_start must be strictly after
-    lock_until_slot"), plus SignedBy(beneficiary) (vesting.hl:31), in
-    source trace order. The repo's own tx builders set wall-clock validity
+    "validity_start must be strictly after lock_until_slot"
+    (vesting.py:452,474)), plus SignedBy(beneficiary) (vesting.hl:31),
+    in source trace order. The repo's own tx builders set wall-clock validity
     windows unrelated to the datum deadline (pages/index.tsx:384-385 Claim
     / :471-472 Cancel: validFrom(now − 5 min), validTo(now + 2 h), written
     as closed-finite bounds by the vendored helios.js toValidTimeRangeData,

@@ -26,7 +26,7 @@
   {
    "name": "reject-bad-redeemer-tag",
    "expect": "reject",
-   "why": "source rejects: no PoolRedeemer arm matches tag 5 (pool.ak:558-560 else fail)",
+   "why": "source rejects: no PoolRedeemer arm matches tag 5 (pool.ak:57,558-560 else fail)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 0, I 1, I 2, I 3, I 4]]]]))"
   }
  ],
