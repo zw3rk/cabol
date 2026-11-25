@@ -1,3 +1,36 @@
+## 2026-11-26 lane 94 r30 CardaLog review-r28 REVISE width-rule close-out (branch family/cardalog-count-20261114)
+
+- **FIXED (review r28 B1, ADDENDUM 12(1)/12(8), lane 94 r30):** every
+  entry-head binder joins the width analysis at its schema field
+  type (the analysis no longer skips entry heads). A valid 56-hex
+  minting-policy literal decodes to 28 bytes on every route — facts,
+  `=`, helpers, aggregates, disjunction, negation — exactly as
+  64-hex txids decode to 32; any other known width refuses located
+  `CLOG-E3014`. `P = "<56 hex>"` moves from `CLOG-E3010` (BASE) to
+  compiling the decoded bytes. Pinned in-tree in
+  `test/cardalog/test_locked_width_slots.ml` (entry policy route
+  cells with artifact byte-identity plus a minting pluc value
+  battery at default and -O1).
+- **FIXED (review r28 B2, lane 94 r30):** `datum_hash` is a 32-byte
+  field (blake2b-256), classed `W_hash32`: only a 64-hex literal
+  compiles (decoded to 32 bytes on every route); a 56-hex value
+  refuses located `CLOG-E3014`. Pinned in-tree (declared-helper
+  route cells with artifact byte-identity at default and -O1).
+- **FIXED (review r28 B3, lane 94 r30):** a currency-symbol field
+  takes two widths, 0 (Ada) and 28 (`W_currency`): `""` compiles on
+  every route including direct, and the BASE-accepting Ada program
+  `c(""). … sum(tx_output_value(_, Cs, _, Q), Q, S)` compiles again
+  with a pluc value battery (accepts 10 lovelace, rejects 3).
+- **FIXED (review r28 N1, ADDENDUM 12(1), lane 94 r30):** a
+  whole-record or always-Constr opaque entry-head binder (the own
+  TxOutRef, credentials, voter, proposal, the tx info) joined to a
+  string refuses located `CLOG-E3014` — a record compared against a
+  string can never match. The refusal stays quiet when a width
+  nominal in the same set accepts the literal
+  (destructure-then-test through a declared helper keeps decoding).
+  `datum`/redeemer stay bytes-capable (G6). Pinned in-tree
+  (whole-record refusal cells).
+
 ## 2026-11-25 lane 94 r26 CardaLog CLI spelling, governance audit, purpose evidence (branch family/cardalog-count-20261114)
 
 - **FIXED (r26-A, DEBT-L94-R25-O1-SPELL):** attached `-O0`/`-O1`/`-O2`/
