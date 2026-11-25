@@ -88,3 +88,9 @@ Lane uncertainties for the reviewer: W7 promotion disclosed: license GPL-3.0 rec
 - Net acceptance relation: strictly STRONGER than the source -- exactly the owner-signed UpdateSubscription spending class is accepted; every model-owner unlock/pause/resume the source conditionally accepts is rejected (sentence recorded in the artifact per CLG-17).
 
 Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the ask gives it; this is a user-ruling W7 promotion row (copyleft/empty corpus license record) -- disclosed per the ask's caveat, never upgraded. Reviewer token left 'queued (...)': senior review pending (GLM-5.3 interim review provider per AGENTS.md 2026-09-23 substitution); I never self-accept. Posture follows both sibling lanes' rulings for this exact unit (.pascard/.abas: fail-closed on the two model-owner legs) so the unit tells one policy story (CLG-18); the controller reconciles. The cardalog check route was NOT run -- the ask bars builds/parsers/compilers; the artifact is accepted-pending-route (A6) per the style guide's read-first item 1. The source's missing UnlockPayment datum-equality assert is recorded as-is, not repaired. Only checks executed on corpus material: shasum -a 256 (matched) and reads.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL (was RECORDED-GAP E3102), rows=8 accepts=1/3 rejects=5/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-118-smart-contracts-for-ai-inference-payments_battery.py (verify 8-row table).
+- Change: sibling subscription_datum_v1 installed (E3102 retired); UpdateSubscription leg exact.
+- Disclosure: Unlock + PauseResume legs fail-closed (rows 4-5, tags 0/2 carry no clause). CAP-DATUM-PKH-BIND retired.

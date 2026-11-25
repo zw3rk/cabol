@@ -97,7 +97,7 @@
 | CU-115-teddyswap-uada | PARTIAL | 5 | 0/0 | 4/5 | CAP-INPUT-INDEX,CAP-WITHDRAWALS |
 | CU-116-muesliswap-on-chain-token-verification | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-LOCAL-DATUM-SCHEMA |
 | CU-117-vesting-permissioned-oracle | PARTIAL | 8 | 1/2 | 6/6 |  |
-| CU-118-smart-contracts-for-ai-inference-payments | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PKH-BIND |
+| CU-118-smart-contracts-for-ai-inference-payments | PARTIAL | 8 | 1/3 | 5/5 |  |
 | CU-123-plinth-template-auction | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-PARAM-CLAUSELESS,CAP-DATUM-IMPORT |
 | CU-124-plinth-faucet-validator | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
 | CU-125-hydra-on-chain-scripts | RECORDED-GAP | 5 | 0/2 | 3/3 | CAP-REDEEMER-MAP,CAP-OUTPUT-HASH |
