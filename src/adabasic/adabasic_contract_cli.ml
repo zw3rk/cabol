@@ -954,11 +954,38 @@ let source_validator_params (named : source_validator_policy)
              policy it checks is written in the source"
             validator.Core.name (String.concat ", " given)))
   else if validator.Core.parameters = [] then
-    Error
-      (policy_refusal validator
-         (Printf.sprintf "%s binds no PARAMETER of validator %s, which \
-                          declares none; pass no policy flags for the template"
-            (String.concat ", " given) validator.Core.name))
+    (* Lane 99 r32 B8 (gen1 contract): a key-hex flag that agrees with a
+       stated source signer (source CONST or key literal) is redundant but
+       consistent — the template already bakes that key, so the flag takes
+       effect trivially. Anything else binds nothing: located refusal. *)
+    let stated =
+      List.map fst (stated_signer_keyhashes validator)
+    in
+    let hex_unmatched =
+      List.filter_map
+        (fun (flag, value) ->
+          match value with
+          | None -> None
+          | Some bytes ->
+              if List.exists (Bytes.equal bytes) stated then None
+              else Some flag)
+        hex_flags
+    in
+    let other_given =
+      List.filter_map
+        (fun (flag, is_given) -> if is_given then Some flag else None)
+        [ ("--deadline", named.deadline <> None);
+          ("--minimum", named.minimum <> None) ]
+    in
+    (match hex_unmatched @ other_given with
+    | [] -> Ok None
+    | unmatched ->
+        Error
+          (policy_refusal validator
+             (Printf.sprintf
+                "%s binds no PARAMETER of validator %s, which declares \
+                 none; pass no policy flags for the template"
+                (String.concat ", " unmatched) validator.Core.name)))
   else
     let take_hex used =
       List.find_opt
