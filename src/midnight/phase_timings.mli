@@ -1,5 +1,7 @@
 (** Internal, default-off elapsed instrumentation. Only the exact environment
-    value [CABOL_MIDNIGHT_PHASE_TIMINGS=1] enables a context. No mutable global
+    value [CABOL_MIDNIGHT_PHASE_TIMINGS=1] enables a context (dev/test builds
+    only: release builds ignore every compiler debug variable via
+    [Cabol_common.Debug_env]). No mutable global
     state is used. Disabled scopes call their body without clock or output work.
 
     Enabled scopes emit [midnight-phase <fixed-label>.ok|error <seconds>] to
