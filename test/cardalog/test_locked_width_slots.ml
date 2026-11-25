@@ -311,6 +311,32 @@ let test_txid_integer_join _ =
   in
   assert_refused ~label:"txid integer join" source
 
+let test_txid_atom_eq _ =
+  (* An atom beside a width-joined variable pins the nominal; the atom
+     denotes no bytes, so the late judge refuses. *)
+  let source =
+    module_header "width_atom_eq"
+    ^ entry_tx
+    ^ {|    X = some_atom,
+    authority_spent(X, 0).
+|}
+  in
+  assert_refused ~label:"txid atom eq" source
+
+let test_txid_pkh_join _ =
+  (* A 28-byte key constant joined to a 32-byte txid slot refuses: the
+     widths can never match. *)
+  let source =
+    module_header "width_pkh_join"
+    ^ Printf.sprintf {|key_fact(pkh('%s')).
+|} hash56
+    ^ entry_tx
+    ^ {|    key_fact(X),
+    authority_spent(X, 0).
+|}
+  in
+  assert_refused ~label:"txid pkh join" source
+
 (** {1 28-byte hash route cells (currency symbol and script hash)} *)
 
 let cs_header =
@@ -742,6 +768,8 @@ let suite =
          "txid negation short refused" >:: test_txid_negation_short;
          "txid atom join refused" >:: test_txid_atom_join;
          "txid integer join refused" >:: test_txid_integer_join;
+         "txid atom eq refused" >:: test_txid_atom_eq;
+         "txid pkh join refused" >:: test_txid_pkh_join;
          "cs direct accepts" >:: test_cs_direct;
          "cs direct short refused" >:: test_cs_direct_short;
          "cs fact join accepts" >:: test_cs_fact_join;

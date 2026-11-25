@@ -1537,6 +1537,28 @@ let check_equal st (env : var_env) (clause_span : Syntax.span)
          (if is_wild left then left.span else right.span)
          "anonymous `_` cannot be an equality operand (G6: name the value or test it in place)")
   else if is_atom left || is_atom right then
+    (* R28: an atom beside a width-joined variable pins the nominal
+       (Out discipline); the atom denotes no bytes, so the late judge
+       refuses (E3014). Unjoined atoms keep today's behavior. *)
+    let* () =
+      match (left.node, right.node) with
+      | Atom _, Variable var | Variable var, Atom _ -> (
+          match eager_var_nominal st clause_span var with
+          | Some nominal -> (
+              match width_class_of_nominal nominal with
+              | Some (W_txid | W_hash28 | W_token) ->
+                  let var_span =
+                    match left.node with
+                    | Variable _ -> left.span
+                    | _ -> right.span
+                  in
+                  let* () = pin_variable st.schema env var (named nominal) var_span in
+                  env.bound <- StringSet.add var env.bound;
+                  Ok ()
+              | _ -> Ok ())
+          | None -> Ok ())
+      | _ -> Ok ()
+    in
     let* left_arg = to_arg left in
     let* right_arg = to_arg right in
     Ok
@@ -2390,33 +2412,20 @@ let analyze_width_slots (st : check_state) :
               | W_hash28 | W_token | W_pkh -> true
             in
             if width_ok then None
-            else
-              Some
-                (Printf.sprintf "pkh('%s') (28 bytes of key, not %s)" (shorten value)
-                   (width_expectation cls))
+            else Some (Printf.sprintf "pkh('%s') (28 bytes of key)" (shorten value))
         | Atom value ->
-            Some
-              (Printf.sprintf "pkh('%s') (%s, not %s)" (shorten value)
-                 (hex_width_text value) (width_expectation cls))
-        | _ ->
-            Some
-              (Printf.sprintf "pkh/1 with a non-atom argument (not %s)"
-                 (width_expectation cls)))
+            Some (Printf.sprintf "pkh('%s') (%s)" (shorten value) (hex_width_text value))
+        | _ -> Some "pkh/1 with a non-atom argument")
     | Some cls, String_literal value ->
         if width_spelling_ok cls value then None
         else
           Some
-            (Printf.sprintf "string \"%s\" (%s, not %s)" (shorten value)
-               (hex_width_text value) (width_expectation cls))
-    | Some cls, Integer_literal value ->
+            (Printf.sprintf "string \"%s\" (%s)" (shorten value) (hex_width_text value))
+    | Some _, Integer_literal value ->
+        Some (Printf.sprintf "integer %s (not ledger bytes)" (shorten (Z.to_string value)))
+    | Some _, Atom value ->
         Some
-          (Printf.sprintf "integer %s (not ledger bytes; a %s takes only %s)"
-             (shorten (Z.to_string value)) (string_of_width_class cls)
-             (width_expectation cls))
-    | Some cls, Atom value ->
-        Some
-          (Printf.sprintf "free atom `%s` (atoms denote no ledger bytes; a %s takes only %s)"
-             (shorten value) (string_of_width_class cls) (width_expectation cls))
+          (Printf.sprintf "free atom `%s` (atoms denote no ledger bytes)" (shorten value))
     | _ -> None
   in
   (* Per-clause variable places: every node the variable touches. *)
