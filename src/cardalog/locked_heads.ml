@@ -133,7 +133,12 @@ let rec walk_datum_pattern ~(schema_env : Locked_schema.env) ~(schema : Locked_c
         | `Named name -> name
       in
       match hex_literal_problem flat value with
-      | Some problem -> Error (err "CLOG-E3011" term.span problem)
+      | Some problem ->
+          let code =
+            if String.equal flat "payment_key_hash" then "CLOG-E3011"
+            else "CLOG-E3014"
+          in
+          Error (err code term.span problem)
       | None ->
           Ok
             (Locked_typed.P_string
