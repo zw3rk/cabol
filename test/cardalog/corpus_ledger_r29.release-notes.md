@@ -7,9 +7,9 @@
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
 | FAITHFUL | 7 | 74 | 26/26 | 48/48 |
-| PARTIAL | 38 | 379 | 82/104 | 214/275 |
-| RECORDED-GAP | 110 | 242 | 3/74 | 148/168 |
-| total | 155 | 695 | 111/204 | 410/491 |
+| PARTIAL | 43 | 441 | 92/118 | 257/323 |
+| RECORDED-GAP | 105 | 250 | 4/75 | 151/175 |
+| total | 155 | 765 | 122/219 | 456/546 |
 
 ## RELEASE-NOTES table
 
@@ -61,7 +61,7 @@
 | CU-052-cip-113-programmable-tokens-core | RECORDED-GAP | 5 | 0/2 | 3/3 |  |
 | CU-053-cip-113-programmable-tokens-platform | PARTIAL | 6 | 0/2 | 4/4 |  |
 | CU-055-cardano-options | RECORDED-GAP | 4 | 0/2 | 2/2 | CAP-REDEEMER-MAP,CAP-WITHDRAWALS |
-| CU-056-cardano-swaps | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
+| CU-056-cardano-swaps | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-057-fluidswaps | PARTIAL | 7 | 1/2 | 5/5 | CAP-ED25519 |
 | CU-058-adasouls-cardano-evm-bridge | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-LOCAL-DATUM-SCHEMA |
 | CU-059-charli3-pull-oracle-contracts | RECORDED-GAP | 6 | 0/0 | 6/6 |  |

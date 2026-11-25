@@ -9,6 +9,8 @@
 # SOURCE COPY: repo artifact (r31: Timeout leg exact; Reveal leg fail-closed
 # (sha3_256 unspellable); sentinel + one-tick disclosed).
 # WIRE SHAPE (verified row-by-row against the fetched original HtlcValidator.scala):
+# WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:54
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Config(committer, receiver, image, timeout) (:54)
 #   redeemer: Timeout 0 / Reveal(preimage) 1 (:55, nullary/payload dispatch)

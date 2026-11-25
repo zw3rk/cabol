@@ -3,7 +3,7 @@
 #   unit: CU-118-smart-contracts-for-ai-inference-payments
 #   original: unboundedmarket/Smart-Contracts-for-AI @ 85fd9d2bf2632e517fcfc701291a37e3a7c84bf0 : onchain/contract.py
 #   fetched blob sha: 4f9b77aea9e09d2dfcf7b9a5b9fbac7105ad82f1 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2 (== SOURCE.md cardalog pin and fetch manifest row)
+#   source sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised (datum-borne config; schema rides the
 # sibling subscription_datum_v1 module).
 # SOURCE COPY: repo artifact (r31: UpdateSubscription leg exact; Unlock +

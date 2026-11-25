@@ -9,6 +9,8 @@
 # SOURCE COPY: repo artifact (r31: honest TransferOwnership leg exact;
 # Revoke + all mint legs fail-closed).
 # WIRE SHAPE (verified row-by-row against the fetched original DecentralizedIdentityValidator.scala):
+# WIRE-DATUM: Constr(tags=0;arity=1) | Constr(tags=0;arity=5) @ DecentralizedIdentityValidator.scala:16
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0..2) @ DecentralizedIdentityValidator.scala:38-46
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datums: IdentityDatum[ownerPkh] (:16); DelegationDatum[5 fields] (:19-26);
 #     AttributeDatum[3 fields] (:29-34); Scalus case-class ToData

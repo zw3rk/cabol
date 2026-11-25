@@ -9,6 +9,8 @@
 # SOURCE COPY: repo artifact (r31: bare-datum unwrap, CU-136 Refund shape;
 # the r29 gift_datum_v1 wrap is refuted and superseded).
 # WIRE SHAPE (verified row-by-row against the fetched original validator.pluto):
+# WIRE-DATUM: bytes | Constr(tags=0;arity=1) | int @ validator.pluto:50
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) | int @ validator.pluto:50
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: single Data value = beneficiary key hash as Data, bare B #pkh
 #     (newtype ToData, validator.pluto:50; Offchain.hs:47; Haskell.hs:22-28)

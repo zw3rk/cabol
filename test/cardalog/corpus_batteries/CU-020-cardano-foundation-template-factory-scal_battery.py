@@ -10,6 +10,8 @@
 # SOURCE COPY: repo artifact (r31: spend leg validateSpend exact; Create/Destroy
 # mint legs fail-closed, no minting-purpose head).
 # WIRE SHAPE (verified row-by-row against the fetched original Factory.scala):
+# WIRE-DATUM: Constr(tags=0;arity=2) @ Factory.scala:173
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ Factory.scala:172-191
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: ProductDatum(tag, creator) (:173); redeemer unread in spend (:172-191)
 #   spend: creator signs (:179); OWN input holds exactly one token pair
