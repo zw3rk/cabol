@@ -68,3 +68,8 @@ Lane uncertainties for the reviewer: The redeemer-blind soundness argument (sour
 - No parse/check route run by this lane (forbidden by the work order); controller verification pending - reviewer token left 'queued' per CLG-19.
 
 Lane uncertainties for the reviewer: Provenance verified this session: `shasum -a 256` output equals the ask's value; source read in full; hebi/prelude.py:60-62 and hebi/type_inference.py:637,645,673 read for the resolve_spent_utxo and constructor-default grounding; no check_integrity exists in the pinned hebi tree (grep), so unlike CU-105 no integrity-call mapping is claimed. Listing's Constr 0 rests on the compiler default (type_inference.py:637), not a source pin — the head pattern is positional, so the artifact is unaffected either way. listing_datum_v1 reuses CU-105's module name for the same Listing datum under the sibling <datum>_v1 convention; the resolvable schema product is controller-owned. No parser/build/route check was run — forbidden for this lane; the artifact ships accepted-pending-route (A6) like all locked-form precedents.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=7 accepts=2/2 rejects=2/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-234-hebi-example-contracts_battery.py.
+- Disclosure: Buy/Unlist gates faithful on tag+datum+owner; vendor-payment and single-UTxO preconditions dropped (disclosed accept-more).

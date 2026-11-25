@@ -127,3 +127,8 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=0/0 rejects=1/6 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-086-parameter-validation_battery.py.
+- Disclosure: Source is a design-pattern library with no validator; accept-all spending wrapper discloses 5 rows, 1 wrong-purpose row matched.

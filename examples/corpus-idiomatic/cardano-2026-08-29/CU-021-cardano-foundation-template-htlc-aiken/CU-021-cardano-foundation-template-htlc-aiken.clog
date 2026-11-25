@@ -52,7 +52,7 @@
 % Parameter relocation (CLG-19.3): the locked surface has no
 % validator-parameter construct, so secret, expiration, owner relocate to
 % the decoded spending datum in application order secret -> expiration ->
-% owner (pycardano/htlc.py:264-265), carried by htlc_datum_v1 as
+% owner (pycardano/htlc.py:264-265), carried by cu021_htlc_datum_v1 as
 % htlc_datum(SecretDigest, Expiration, Owner). Disclosed instance/trust
 % -model change: the source ignores its _datum entirely (Option<Data>,
 % pycardano/htlc.py:402) so that each HTLC instance has its own script
@@ -77,7 +77,7 @@
 
 :- module(cu021_cardano_foundation_template_htlc_aiken, [htlc_redeem/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(htlc_datum_v1).
+:- use_module(cu021_htlc_datum_v1).
 
 :- plutus(v3).
 :- export_validator(htlc_redeem/1).

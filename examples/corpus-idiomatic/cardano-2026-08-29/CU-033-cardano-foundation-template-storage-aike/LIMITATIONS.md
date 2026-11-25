@@ -59,3 +59,8 @@ Lane uncertainties for the reviewer: 1) Constant-Boolean policy: the bare-`0b` f
 
 Lane uncertainties for the reviewer: The fail-closed device is judgment, not evidence-copied: no locked artifact has spelled an unsatisfiable guard before, so I built it from sanctioned forms (PAS-21.3 56-zero placeholder + evidenced SignedBy) plus the ledger fact that no valid transaction can carry a verified witness for the all-zero key (ed25519 verification against the zero point fails, so phase-1 rejects any tx carrying such a witness). PAS-19 gives review the posture; it may prefer a different spelling or the CU-005 WITHDRAW-style flagged fail-open — I did not take that rung because (c) is restricted to no-op-ish-accept sources. Parse gate not run (L-4; ask forbids parsers); shell 2 is the accepted CU-019 shape, expected to parse. purpose: spending matches the sibling abas artifact. Const name 'unspendable' is my PAS-14 lowercase choice; controller may rename for cross-language consistency.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(unspendable zero-key const). Verdict battery pairs-2.json CU-033-cardano-foundation-template-storage-aike agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=3 accepts=0/0 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-033-cardano-foundation-template-storage-aike_battery.py.
+- Disclosure: import-drop rewrite; source accepts nothing on any purpose; artifact matches exactly; no honored accept exists by source semantics

@@ -93,3 +93,8 @@ Lane uncertainties for the reviewer: opshin runtime strictness details (KeyError
 - Source is explicitly not-for-production (source:2-3,613); preserved as-is with no policy repair.
 
 Lane uncertainties for the reviewer: Posture judgment: every leg (license gate, add/remove/swap/upgrade) rides on tx inputs/mint/outputs reads, value algebra, or fraction arithmetic, so I took CLG-17 rung (b) whole-policy reject-all, following sibling CU-104/CU-113. The unselected tag-fact ladder is CLG-17's named reject-all form and CU-017's leg precedent; a bare no-fact reject-all (CU-104 style) would be an equally acceptable spelling with identical net acceptance (all contexts reject) — the senior reviewer may prefer it. A spending-shell clause (purpose+datum head) was refused per CU-113's fail-open reasoning. The parser route was NOT run: the ask forbids parsers/compilers; the controller verifies; artifact is accepted-pending-route per A6. The source's winning_tally_result is itself a dummy (source:213); translated as pinned, not repaired.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=0/2 rejects=4/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-103-opshin-example-liquidity-pool_battery.py.
+- Disclosure: Tag-facts-only reject-all artifact; 2 source-accepted AddLiquidity flows disclosed (PoolState/AddLiquidity fed schematic), 4 source rejects matched.

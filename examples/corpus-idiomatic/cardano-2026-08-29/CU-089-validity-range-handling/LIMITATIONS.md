@@ -161,3 +161,8 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=3/5 rejects=0/1 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-089-validity-range-handling_battery.py.
+- Disclosure: Finite-lower probe faithful; -inf lower forced-tightening and [t,t] fail-open disclosed; library has no acceptance relation of its own.

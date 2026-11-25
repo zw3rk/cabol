@@ -83,3 +83,8 @@ Lane uncertainties for the reviewer: Scalar q addition ((datum`waitTime)+datum`l
 
 Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard while PAS-21(2) retires CC-row lane ids for wave-<unit-slug>-pascard; I followed the ask, matching same-wave sibling CU-037 (w1-cc-0037-pascard) — controller to reconcile. 2) reviewer token written verbatim 'queued (a senior review is pending; you never self-accept)', matching CU-037's identical header value. 3) Parse gate NOT run — lane law forbids parsers/builds; shell 2 is route-register, expected to parse per the style-guide parse-gate note; controller verifies. 4) owner-as-const vs owner-in-datum is a disclosed posture choice (PAS-21(3) carve-out); a reviewer could prefer CU-032/CU-148-style datum relocation. 5) waitTime >= 0 assumed (cool-down); a negative waitTime would flip limitation 4's direction.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), StartsAfter(lock_time); 3-arm constr dispatch. Verdict battery pairs-3.json CU-039 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=7 accepts=1/1 rejects=4/6 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-039-cardano-foundation-template-vault-aiken_battery.py.
+- Disclosure: FINALIZE faithful via int_add/3 rewrite; WITHDRAW/CANCEL drop conservation (disclosed); owner is LD-D4 placeholder, waitTime from sidecar.

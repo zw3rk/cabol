@@ -61,3 +61,8 @@ Lane uncertainties for the reviewer: 1) ABI reading: the pluto file's own commen
 - One artifact file written per lane law (L-7): LIMITATIONS.md/SOURCE.md/VERIFICATION.md companions are controller-owned integration.
 
 Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on the pinned driver's toBuiltinData round trip plus the CU-141 newtype-over-BuiltinByteString precedent; the pin's own PubKeyHash ToData derivation (plutus ae5f8b3, stack.yaml:176-185) is not locally checked out, so the instance line is unverifiable here - if it were Constr-wrapped, the one-field wrap would be wire-exact and the net relation tightens to neither-weaker-nor-stronger on the real ABI (disclosed in header for review). Cardalog route run by lane 91 r7 (exit 0, 651 flat bytes); the accepted-pending-route posture is closed. Datum modules are not resolvable products at the base commit (A6). The tree sweeps cite live counts (125 .clog files at final sweep) while concurrent sibling lanes were still landing; all four CU-231 siblings (pascard/adabasic/cabol/karda) were read post-landing and agree on ABI, subject, and net-relation shape - disclosed in a sibling note for controller reconciliation.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=1/3 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-231-pluto-assembler-examples_battery.py.
+- Disclosure: Beneficiary relocated into gift datum (just(bytes) wire, measured); datum-ignoring source accepts disclosed on 2 non-gift-datum rows, 3 rejects matched.

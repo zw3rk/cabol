@@ -1,0 +1,16 @@
+% CAP probe: datum-module import resolution (covers CU-008/CU-044/CU-062/CU-163,
+% and CU-018 after its parse fix). Attempts exactly the claimed feature:
+% naming datum fields through the unit's <name>_v1 datum module.
+:- module(cap_datum_module, [cap_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(probe_missing_datum_v1).
+
+:- plutus(v3).
+:- export_validator(cap_spend/1).
+
+cap_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(probe_datum(_Field0, _Field1))))).

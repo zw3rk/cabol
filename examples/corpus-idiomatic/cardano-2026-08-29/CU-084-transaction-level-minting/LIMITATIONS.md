@@ -151,3 +151,8 @@ posture: concrete first-order instances, per-language spellings above.
   unblocking form is a loop-bound map iteration statement (PERFORM VARYING
   over a map-valued expression) — a future statement-form campaign's work.
 - No artifact byte change — correct posture (accepted row byte-frozen).
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=5 accepts=1/1 rejects=1/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-084-transaction-level-minting_battery.py.
+- Disclosure: paired-mint widening disclosed (rows 1-4); mint_validator callback fixed to const-True.

@@ -96,3 +96,7 @@ Lane uncertainties for the reviewer: purpose token spelled 'spending/minting' pe
 
 Lane uncertainties for the reviewer: 1) require Datum.totalSum >= Datum.goal: >= is the one evidenced comparison (FC03:6, PAS-15(11)) but no register example compares two datum fields; disclosed in header — W2 r1 review confirmed the composition sanctioned (a6_confirmed: true), line kept. 2) isEntirelyAfter->StartsAfter follows CU-006's mapping of the same Scalus helper plus PAS-16's strict-family reasoning (whole range after t iff effective lower bound > t), but PAS-16's pinned citations name vodka/opshin helpers, not Scalus — reviewer may want Scalus semantics re-grounded. 3) Shell 2 (PAS-17) chosen to match siblings CU-011/CU-008; the ask pinned no shell. 4) Parse gate (dune exec pascard -- parse) not run — forbidden to lanes by the ask; controller verifies.
 
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=8 accepts=0/0 rejects=7/8 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-012-cardano-foundation-template-crowdfund-sc_battery.py.
+- Disclosure: Withdraw faithful on sig/sum/window; Donate/Reclaim fail-closed, minting uncovered; garbage-index Withdraw disclosed accept-more.

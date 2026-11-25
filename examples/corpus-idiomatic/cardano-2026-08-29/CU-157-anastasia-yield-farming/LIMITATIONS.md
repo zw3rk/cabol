@@ -94,3 +94,8 @@ Lane uncertainties for the reviewer: Posture: the owner-signature conjunct is th
 - Net acceptance relation vs source: mixed — Terminate equal on the surface's datum domain, HarvestRewards weaker (bounded by the Terminate class), AddRewards strictly stronger (rejects all); neither uniformly weaker nor uniformly stronger
 
 Lane uncertainties for the reviewer: Harvest posture: this lane took CLG-17(a) — signer-only clause, the ladder default, matching the PasCard sibling; the AdaBasic sibling failed closed ALL legs because its surface lacks the address-credential projection, which cardalog has via the CU-017 datum-typing convention — the controller reconciles cross-language (CLG-18). The datum module and tx_redeemer_constr/1 are pending-route (A6/CLG-15); today's check route rejects the locked surface, and this lane was forbidden to run builds/parsers, so no parse was runnable — the controller verifies the route. Source reads the datum via punsafeCoerce on the raw V3 datum argument; rendered as the just(...) envelope per sibling convention (missing/malformed datum rejects at the head). Net acceptance relation is stated per-leg in the header; no semantic-equivalence claim is made.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=1/1 rejects=4/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-157-anastasia-yield-farming_battery.py.
+- Disclosure: Terminate faithful; Harvest drops continuation equality (disclosed); AddRewards clauseless restructured to clause-absence, identical verdicts.

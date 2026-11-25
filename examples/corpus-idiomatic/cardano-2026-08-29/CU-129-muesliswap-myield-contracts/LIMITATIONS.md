@@ -116,3 +116,8 @@ work as recorded.
   non-canonical duplicate keys; ledger-canonical serializers emit unique
   keys (the bullet's own unreachable-corner note).
 - No artifact byte change — correct posture (accepted row byte-frozen).
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=8 accepts=3/3 rejects=2/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-129-muesliswap-myield-contracts_battery.py.
+- Disclosure: owner-signature leg only; deadline fence, only-token guard, minting-purpose narrowing dropped (3 disclosed rows)

@@ -58,7 +58,7 @@ EXE = os.path.join(W, "_build/install/default/bin/cardalog")
 UNIT = "CU-144-plutus-apps-use-case-multisig"
 TAG = "cu144"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
-SIDECAR = os.path.join(W, "test/cardalog/corpus_batteries", UNIT + ".params.json")
+SIDECAR = os.path.join(W, "test/cardalog/corpus_batteries", "CU-144-plutus-apps-use-case-multisig.params.json")
 ART = os.path.join(REPO, "_build", "cardalog-corpus", UNIT)
 
 S1 = bytes.fromhex("11" * 28)

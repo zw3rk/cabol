@@ -1,0 +1,5 @@
+:- module(probe_refinput, [probe_entry/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_entry/1).
+probe_entry(script_context(TxInfo, _, _)) :- tx_signer(TxInfo, _), tx_reference_input(TxInfo, _, _).

@@ -34,6 +34,7 @@ import os
 import sys
 import os as _os
 W = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+REPO = W
 sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C
 import battery_lib_cardalog as B

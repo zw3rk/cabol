@@ -61,3 +61,8 @@ Lane uncertainties for the reviewer: PubKeyDatumV1 is named, not present as a re
 
 Lane uncertainties for the reviewer: Field name `owner` (rather than `pk`) follows the CU-032 precedent for the identical allowed-spender role; the source names it only pk'. The datum ABI is doubly deviated (unit datum -> one-field datum hosting the former validator parameter); the only alternative on this surface, a typed const literal, would require fabricating a key hash, which this lane treats as forbidden. Purpose `spending` is inferred from the module's role (typed validator over mustPayToTheScriptWithDatumInTx script outputs) - the source declares no purpose explicitly. Parse gate not run: the ask forbids running parsers; the artifact uses route-register forms (like CU-032/CU-041) that the style guide expects to parse, but the parse check is the controller's.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner). Verdict battery pairs-2.json CU-148-plutus-apps-use-case-pubkey agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=7 accepts=2/2 rejects=3/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-148-plutus-apps-use-case-pubkey_battery.py.
+- Disclosure: Signer gate exact on placeholder key; non-unit datum/redeemer disclosed accept-more; minting uncovered.

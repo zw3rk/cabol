@@ -1,0 +1,25 @@
+% CAP-DATUM-SCHEMA-MODULE (lane 94 r29 probe): attempts to import a
+% per-contract datum schema module, the pilot pattern
+% (<contract>_datum_v1, e.g. vesting_datum_v1, auction_datum_v1,
+% marketplace_datum_v1), and use its constructor in a head. Expected:
+% check accepts by inference, compile refuses at default and -O1
+% (CLOG-E3102 import-unresolvable on units whose heads use the module,
+% CLOG-E3103 undeclared-constructor here at 23:30-23:58; verified
+% 2026-11-25). An unused unresolvable import alone compiles, so the
+% constructor use is part of the probe.
+:- module(probe_datum_schema_module, [p/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(p/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+p(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(_L, Owner, _B))))
+) :-
+    tx_signer(TxInfo, Owner).

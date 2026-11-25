@@ -71,3 +71,8 @@ Lane uncertainties for the reviewer: 1) Sibling-lane tension: CU-025/CU-026 rule
 Lane uncertainties for the reviewer: none open. Both W1 round-1 judgment calls were adjudicated: the set-typed datum field / dotted `CountUnique … in` operand / datum-field `>=` RHS compositions were ruled unsanctioned (class 2, blocking; a6_confirmed false) and the artifact was corrected to the fail-closed placeholder posture (CU-019 pattern); the PAS-17 shell-2 choice was confirmed. Round-2 review queued.
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(signatory zero-key const). Verdict battery pairs-2.json CU-144-plutus-apps-use-case-multisig agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=9 accepts=2/2 rejects=5/7 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-144-plutus-apps-use-case-multisig_battery.py.
+- Disclosure: deployed instance S={s1,s2,s3} enrolled facts + threshold 2 sidecar; datum/redeemer looseness disclosed (rows 7-8)

@@ -1,0 +1,6 @@
+:- module(probe_datum_schema, [probe_entry/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_entry/1).
+:- constructor(my_datum, 0, my_datum(integer)).
+probe_entry(script_context(_, _, spending_script(_, just(my_datum(_))))) :- tx_signer(_, _).

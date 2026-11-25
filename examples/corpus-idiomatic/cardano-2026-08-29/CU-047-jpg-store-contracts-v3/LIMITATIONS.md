@@ -86,3 +86,8 @@ Lane uncertainties for the reviewer: Posture: kept the single expressible guard 
 Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running parsers/builds (controller verifies); the artifact uses only route-register shell-1 forms the style guide says are expected to parse, but this lane did not execute 'dune exec pascard -- parse' (the W2-r1 senior review independently reproduced the clean parse, exit 0, and determined a6_confirmed = true). Posture note for review: the Buy branch's bare accept follows the accepted CU-005 (Bid/Withdraw) and CU-023 precedents for wholly-inexpressible legs, but PAS-19(c) literally reserves bare accept for source legs that are 'no-op-ish', and the source Buy leg is a heavy check — fail-closed (PAS-19(b)) has no expressible guard to require, so bare accept with the net relation stated in the header is the honest rendering; the W2-r1 senior review (moonshot-kimi/k3) confirmed bare accept as the sanctioned rung here. Program name JpgStoreContractsV3 derived from the unit slug per PAS-14; the ask pinned no name.
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 2-arm constr dispatch. Verdict battery pairs-3.json CU-047 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=1/1 rejects=5/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-047-jpg-store-contracts-v3_battery.py.
+- Disclosure: WithdrawOrUpdate faithful; Buy leg fail-closed (datum-tag needs blake2b); authorizer/discount path rejected on empty outputs.

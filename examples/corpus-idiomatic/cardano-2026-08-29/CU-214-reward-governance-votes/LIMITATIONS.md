@@ -89,3 +89,8 @@ Controller unit-level reconciliation (T-31 final review, 2026-09-30 — discharg
   (MAP-OF declarations + keyed probes) is landed and does not by itself
   expose the context votes field.
 - r7 (lane 91, B4/CLOG-E3013): artifact re-expressed — expiry/1 and owner_pkh/1 moved from clauseless deployment relations to declared-with-explicitly-empty-clause (literal heads where the out-mode call sites need a producer); :- param refuses at lowering (CLOG-LOCKED-ROUTE), so the empty clause is the compilable form. The guarded legs reject loudly with unchanged verdicts; the byte-freeze stands for everything else in this artifact.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=10 accepts=2/2 rejects=6/8 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-214-reward-governance-votes_battery.py.
+- Disclosure: recover leg exact; reward leg votes-check gapped (disclosed); open-lower tick disclosed.
