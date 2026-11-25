@@ -22,23 +22,23 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-owner-signed                        expect=accept default=accept o1=accept OK
-  why: source accepts: instance owner signed (PubKey.hs:38-39 txSignedBy); artifact accepts
+  why: source accepts: instance owner signed (PubKey.hs:38-39 txSignedBy); artifact accepts // original_verdict=accept (== lane expect)
 row accept-owner-among-others                  expect=accept default=accept o1=accept OK
-  why: source accepts: owner among signatories (PubKey.hs:38-39); artifact accepts
+  why: source accepts: owner among signatories (PubKey.hs:38-39); artifact accepts // original_verdict=accept (== lane expect)
 row accept-unconstrained-redeemer-int          expect=accept default=accept o1=accept OK
-  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread on this surface
+  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread on this surface // original_verdict=reject (V2 () unsafeFromData)
 row accept-unconstrained-redeemer-constr1      expect=accept default=accept o1=accept OK
-  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread on this surface
+  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread on this surface // original_verdict=reject (V2 () unsafeFromData index 1)
 row reject-unsigned                            expect=reject default=reject o1=reject OK
-  why: source rejects: no owner signature (PubKey.hs:38-39); artifact rejects
+  why: source rejects: no owner signature (PubKey.hs:38-39); artifact rejects // original_verdict=reject (== lane expect)
 row reject-wrong-signer                        expect=reject default=reject o1=reject OK
-  why: source rejects: signer is not the instance owner; artifact rejects
+  why: source rejects: signer is not the instance owner; artifact rejects // original_verdict=reject (== lane expect)
 row reject-malformed-datum-field               expect=reject default=reject o1=reject OK
-  why: source rejects: UTxO datum Constr 0 [I 1] fails the () decode (PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0)
+  why: source rejects: UTxO datum Constr 0 [I 1] fails the () decode (PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0) // original_verdict=accept (plutus-tx TH.hs:88 nullary ctor ignores fields)
 row reject-malformed-datum-tag1                expect=reject default=reject o1=reject OK
-  why: source rejects: UTxO datum Constr 1 [] fails the () decode (PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0)
+  why: source rejects: UTxO datum Constr 1 [] fails the () decode (PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0) // original_verdict=reject (== lane expect)
 row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
-  why: source has no minting policy (PubKey.hs spending only); artifact SpendingScript cast fails
-rows_tested=9 accepts_matched=4 rejects_matched=5
+  why: source has no minting policy (PubKey.hs spending only); artifact SpendingScript cast fails // original_verdict=accept (V2 partial application (3-ary validator, 2 args))
+rows_tested=9 accepts_matched=2 rejects_matched=3
 
 RESULT: CLAIM-VERIFIED PARTIAL

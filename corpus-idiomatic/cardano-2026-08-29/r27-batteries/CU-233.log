@@ -19,17 +19,17 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-beneficiary-signed                  expect=accept default=accept o1=accept OK
-  why: source accepts: ContextsLib.signedBy(txInfo, datum.beneficiary()) admits (VestingValidator.java:11-16); artifact accepts: SignedBy(D.beneficiary)
+  why: source accepts: ContextsLib.signedBy(txInfo, datum.beneficiary()) admits (VestingValidator.java:11-16); artifact accepts: SignedBy(D.beneficiary) // original_verdict=accept (== lane expect)
 row accept-beneficiary-signed-past-deadline    expect=accept default=accept o1=accept OK
-  why: source accepts: entrypoint states no validity-interval guard; deadline long past, signed (VestingValidator.java:11-16, isPastDeadline dead :7-9); artifact accepts: no time guard on either side
+  why: source accepts: entrypoint states no validity-interval guard; deadline long past, signed (VestingValidator.java:11-16, isPastDeadline dead :7-9); artifact accepts: no time guard on either side // original_verdict=accept (== lane expect)
 row reject-wrong-signer                        expect=reject default=reject o1=reject OK
-  why: source rejects: signedBy walks signatories, no byte-string match (ContextsLib.java:107-117); artifact rejects: SignedBy fails
+  why: source rejects: signedBy walks signatories, no byte-string match (ContextsLib.java:107-117); artifact rejects: SignedBy fails // original_verdict=reject (== lane expect)
 row reject-missing-signature                   expect=reject default=reject o1=reject OK
-  why: source rejects: empty signatories, no match; artifact rejects
+  why: source rejects: empty signatories, no match; artifact rejects // original_verdict=reject (== lane expect)
 row reject-malformed-datum                     expect=reject default=reject o1=reject OK
-  why: source rejects: Constr 0 [beneficiary] undecodable as two-field VestingDatum record (VestingValidator.java:5); artifact rejects: typed Datum cast fails
+  why: source rejects: Constr 0 [beneficiary] undecodable as two-field VestingDatum record (VestingValidator.java:5); artifact rejects: typed Datum cast fails // original_verdict=reject (== lane expect)
 row reject-mint-purpose                        expect=reject default=reject o1=reject OK
-  why: source rejects: @SpendingValidator applied at minting purpose fails; artifact rejects: MintingScript cast fails
+  why: source rejects: @SpendingValidator applied at minting purpose fails; artifact rejects: MintingScript cast fails // original_verdict=reject (== lane expect)
 rows_tested=6 accepts_matched=2 rejects_matched=4
 
 RESULT: CLAIM-VERIFIED FAITHFUL

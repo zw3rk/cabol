@@ -19,17 +19,17 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-pubkeyhash-signed                   expect=accept default=accept o1=accept OK
-  why: source accepts: any(datum.pubkeyhash == s.value for s in signatories) is True (real_sc.py:13-14); artifact accepts: SignedBy(D.pubkeyhash)
+  why: source accepts: any(datum.pubkeyhash == s.value for s in signatories) is True (real_sc.py:13-14); artifact accepts: SignedBy(D.pubkeyhash) // original_verdict=accept (NOTIONAL (source does not compile) == lane expect)
 row accept-pubkeyhash-signed-extra-signer      expect=accept default=accept o1=accept OK
-  why: source accepts: any() needs one match only; artifact accepts
+  why: source accepts: any() needs one match only; artifact accepts // original_verdict=accept (NOTIONAL (source does not compile) == lane expect)
 row reject-wrong-signer                        expect=reject default=reject o1=reject OK
-  why: source returns False (no match) = on-chain script failure; artifact rejects: SignedBy fails
+  why: source returns False (no match) = on-chain script failure; artifact rejects: SignedBy fails // original_verdict=reject (NOTIONAL (source does not compile) == lane expect)
 row reject-missing-signature                   expect=reject default=reject o1=reject OK
-  why: source returns False over empty signatories; artifact rejects
+  why: source returns False over empty signatories; artifact rejects // original_verdict=reject (NOTIONAL (source does not compile) == lane expect)
 row reject-malformed-datum                     expect=reject default=reject o1=reject OK
-  why: source rejects: Constr 0 [] undecodable as one-field CancelDatum (real_sc.py:4-6); artifact rejects: typed Datum cast fails
+  why: source rejects: Constr 0 [] undecodable as one-field CancelDatum (real_sc.py:4-6); artifact rejects: typed Datum cast fails // original_verdict=reject (NOTIONAL (source does not compile) == lane expect)
 row reject-mint-purpose                        expect=reject default=reject o1=reject OK
-  why: source rejects: 3-arg spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails
+  why: source rejects: 3-arg spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails // original_verdict=reject (NOTIONAL (source does not compile) == lane expect)
 rows_tested=6 accepts_matched=2 rejects_matched=4
 
-RESULT: CLAIM-VERIFIED FAITHFUL
+RESULT: CLAIM-VERIFIED PARTIAL

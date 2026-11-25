@@ -22,27 +22,27 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-fully-vested                        expect=accept default=accept o1=accept OK
-  why: source accepts: remainingExpected 0 <= locked 10 ADA and owner signed (Vesting.hs:131-145); artifact gates pass
+  why: source accepts: remainingExpected 0 <= locked 10 ADA and owner signed (Vesting.hs:131-145); artifact gates pass // original_verdict=accept (== lane expect)
 row accept-owner-among-others                  expect=accept default=accept o1=accept OK
-  why: source accepts: txSignedBy owner among signatories; artifact accepts
+  why: source accepts: txSignedBy owner among signatories; artifact accepts // original_verdict=accept (== lane expect)
 row accept-unconstrained-redeemer-int          expect=accept default=accept o1=accept OK
-  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread
+  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread // original_verdict=reject (V2 () unsafeFromData)
 row accept-unconstrained-redeemer-constr1      expect=accept default=accept o1=accept OK
-  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread
+  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread // original_verdict=reject (V2 () unsafeFromData index 1)
 row reject-before-t2                           expect=reject default=reject o1=reject OK
-  why: source rejects: remainingExpected (tranche2 100 ADA) > locked 10 ADA (Vesting.hs:140); artifact time gate fails
+  why: source rejects: remainingExpected (tranche2 100 ADA) > locked 10 ADA (Vesting.hs:140); artifact time gate fails // original_verdict=reject (== lane expect)
 row reject-partial-value-covered               expect=reject default=reject o1=reject OK
-  why: DISCLOSED DIFFERENCE (dropped value leg, PAS-19(b)): source ACCEPTS (locked 200 ADA covers tranche2 100 ADA, owner signed); artifact rejects (time gate needs validity from 2000)
+  why: DISCLOSED DIFFERENCE (dropped value leg, PAS-19(b)): source ACCEPTS (locked 200 ADA covers tranche2 100 ADA, owner signed); artifact rejects (time gate needs validity from 2000) // original_verdict=reject (== lane expect)
 row reject-unsigned                            expect=reject default=reject o1=reject OK
-  why: source rejects: owner signature missing (Vesting.hs:145); artifact rejects
+  why: source rejects: owner signature missing (Vesting.hs:145); artifact rejects // original_verdict=reject (== lane expect)
 row reject-wrong-signer                        expect=reject default=reject o1=reject OK
-  why: source rejects: signer is not the instance owner; artifact rejects
+  why: source rejects: signer is not the instance owner; artifact rejects // original_verdict=reject (== lane expect)
 row reject-malformed-datum-field               expect=reject default=reject o1=reject OK
-  why: source rejects: UTxO datum Constr 0 [I 1] fails the () decode (Vesting.hs:183-184); artifact rejects (UnitDatum tag-0 arity-0)
+  why: source rejects: UTxO datum Constr 0 [I 1] fails the () decode (Vesting.hs:183-184); artifact rejects (UnitDatum tag-0 arity-0) // original_verdict=accept (plutus-tx TH.hs:88 nullary ctor ignores fields)
 row reject-malformed-datum-tag1                expect=reject default=reject o1=reject OK
-  why: source rejects: UTxO datum Constr 1 [] fails the () decode; artifact rejects (UnitDatum)
+  why: source rejects: UTxO datum Constr 1 [] fails the () decode; artifact rejects (UnitDatum) // original_verdict=reject (== lane expect)
 row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
-  why: source has no minting policy (Vesting.hs spending only); artifact SpendingScript cast fails
-rows_tested=11 accepts_matched=4 rejects_matched=7
+  why: source has no minting policy (Vesting.hs spending only); artifact SpendingScript cast fails // original_verdict=accept (V2 partial application (3-ary validator, 2 args))
+rows_tested=11 accepts_matched=2 rejects_matched=5
 
 RESULT: CLAIM-VERIFIED PARTIAL

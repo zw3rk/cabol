@@ -25,8 +25,10 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     swap.ak:29) with an ECDSA secp256k1 signature over the preimage framed
     as a Bitcoin or Ethereum signed message (swap.ak:26-44). The password
     half is the FC06/CU-021 idiom — the preimage rides the
-    Context.Redeemer.Sha256 predicate, no constructor-payload binding
-    exists on this surface — against the placeholder const below. The
+    Context.Redeemer.Sha256 predicate against the placeholder const
+    below (constructor-payload binding ships on this surface, CU-022
+    precedent, but the Claim leg stays dead for the secp256k1 half
+    below regardless of how the preimage binds). The
     signature half is wholly below the expressive subset and is dropped,
     not substituted: no signature-verification verb exists here (the only
     evidenced cryptographic predicate is the redeemer Sha256 check,

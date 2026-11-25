@@ -19,13 +19,13 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-beneficiary-claim                   expect=accept default=accept o1=accept OK
-  why: source accepts: beneficiary signed, validity starts strictly after lock_until (vesting.ak:33-38; vodka valid_after STRICT)
+  why: source accepts: beneficiary signed, validity starts strictly after lock_until (vesting.ak:33-38; vodka valid_after STRICT) // original_verdict=accept (== lane expect)
 row reject-beneficiary-early                   expect=reject default=reject o1=reject OK
-  why: source rejects: lower bound 1000 is not strictly after lock_until 1000 (vesting.ak:36); artifact rejects: StartsAfter fails
+  why: source rejects: lower bound 1000 is not strictly after lock_until 1000 (vesting.ak:36); artifact rejects: StartsAfter fails // original_verdict=reject (== lane expect)
 row reject-wrong-signer                        expect=reject default=reject o1=reject OK
-  why: source rejects: neither owner nor beneficiary signed (vesting.ak:32-38); artifact rejects
+  why: source rejects: neither owner nor beneficiary signed (vesting.ak:32-38); artifact rejects // original_verdict=reject (== lane expect)
 row reject-owner-clawback-dropped              expect=reject default=reject o1=reject OK
-  why: source ACCEPTS via the owner clawback path (vesting.ak:30-33; cf. test success_unlocking_with_only_owner_signature) but the artifact drops that path fail-closed: beneficiary-only gate, disclosed liveness loss
-rows_tested=4 accepts_matched=1 rejects_matched=3
+  why: source ACCEPTS via the owner clawback path (vesting.ak:30-33; cf. test success_unlocking_with_only_owner_signature) but the artifact drops that path fail-closed: beneficiary-only gate, disclosed liveness loss // original_verdict=accept (vesting.ak:33)
+rows_tested=4 accepts_matched=1 rejects_matched=2
 
 RESULT: CLAIM-VERIFIED PARTIAL

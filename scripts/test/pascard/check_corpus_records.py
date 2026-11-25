@@ -102,6 +102,10 @@ GAP_HISTORY = re.compile(
 # filled from batteries carrying vacuous_source:true (the run_battery.py
 # escape hatch, requiring "unconditional" in reason+disclosure).
 VACUOUS_UNITS: set[str] = set()
+# Units whose original accepts nothing on the battery rows (B3 honest
+# recount, e.g. CU-232); filled from batteries carrying
+# original_accepts_nothing:true with a disclosure saying so.
+ORIGINAL_NOTHING_UNITS: set[str] = set()
 
 
 def pascard_section(lim_text: str) -> str:
@@ -235,6 +239,14 @@ def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
             fail("%s: vacuous_source set but accept rows present" % batt_path.name)
         if claim == "PARTIAL" and not batt.get("disclosure"):
             fail("%s: PARTIAL battery needs a disclosure pointer" % batt_path.name)
+    if batt.get("original_accepts_nothing") is True \
+            and "accepts nothing" in (batt.get("disclosure") or "").lower():
+        # lane 88 r32 B3: the original accepts nothing on the battery
+        # rows (e.g. CU-232); the FAITHFUL claim rests on all-reject
+        # agreement. Registered independent of the expects shape: the
+        # battery may still carry artifact-accept rows the original
+        # rejects (disclosed diffs).
+        ORIGINAL_NOTHING_UNITS.add(unit)
     if claim == "RECORDED-GAP" and not is_prefail:
         if batt.get("expect_compiles", True):
             fail("%s: gap battery must set expect_compiles false" % batt_path.name)
@@ -307,11 +319,22 @@ def check_log_body(batt_path: Path, batt: dict, log: str, is_prefail: bool) -> N
     if tested != len(rows):
         fail("%s: log body rows_tested=%d != battery rows %d"
              % (name, tested, len(rows)))
-    if status == "CLAIM-VERIFIED" and (acc, rej) != (
-            sum(1 for r in rows if r.get("expect") == "accept"),
-            sum(1 for r in rows if r.get("expect") == "reject")):
-        fail("%s: log body tallies accept=%d reject=%d do not match battery rows"
-             % (name, acc, rej))
+    if status == "CLAIM-VERIFIED":
+        if all(r.get("original_verdict") and r.get("artifact_verdict") for r in rows):
+            # lane 88 r32 B3: tallies compare the artifact's verdict with
+            # the ORIGINAL's verdict per row.
+            want = (
+                sum(1 for r in rows if r.get("original_verdict") == "accept"
+                    and r.get("artifact_verdict") == "accept"),
+                sum(1 for r in rows if r.get("original_verdict") == "reject"
+                    and r.get("artifact_verdict") == "reject"))
+        else:
+            want = (
+                sum(1 for r in rows if r.get("expect") == "accept"),
+                sum(1 for r in rows if r.get("expect") == "reject"))
+        if (acc, rej) != want:
+            fail("%s: log body tallies accept=%d reject=%d do not match battery rows"
+                 % (name, acc, rej))
     seen: dict[str, str] = {}
     for ln in log.splitlines():
         rm = re.match(r"row (\S+)\s+expect=(\S+) default=(\S+) o1=(\S+)(.*)$", ln)
@@ -435,7 +458,8 @@ def main() -> int:
         if cls == "RECORDED-GAP" and (tested, acc, rej) != (0, 0, 0):
             fail("ledger %s gap tallies must be 0/0/0, got %s" % (unit, (tested, acc, rej)))
         if cls == "FAITHFUL" and not (tested > 0 and rej > 0
-                                          and (acc > 0 or unit in VACUOUS_UNITS)):
+                                          and (acc > 0 or unit in VACUOUS_UNITS
+                                               or unit in ORIGINAL_NOTHING_UNITS)):
             fail("ledger %s FAITHFUL needs tested/accept/reject rows" % unit)
         if cls == "PARTIAL" and not (tested > 0 and acc + rej > 0):
             fail("ledger %s PARTIAL needs tested rows" % unit)

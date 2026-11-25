@@ -45,7 +45,10 @@
     source use was the dropped value math, so no stand-in is declared and
     none is read. The source unit datum () is the empty record UnitDatum
     (tag 0, exactly zero fields): the typed decode rejects every non-unit
-    datum, exactly like the source's () fromData decoder. The unit
+    datum. Decided strictness difference (review r31 B2(a)): the
+    source's plutus-tx () decoder checks only the constructor index
+    and ignores fields, so it ACCEPTS Constr 0 [I 1] where the
+    artifact rejects (battery row reject-malformed-datum-field). The unit
     redeemer stays unconstrained (no case dispatch): any redeemer is
     accepted here while the source's V2 () decoder rejects non-unit
     redeemers — a disclosed difference (review r30 N3). The

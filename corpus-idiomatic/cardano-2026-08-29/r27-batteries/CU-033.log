@@ -19,11 +19,11 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row reject-spend-owner-signed                  expect=reject default=reject o1=reject OK
-  why: source rejects: spend arm hard-fails, every snapshot is permanent (storage.ak:11-12); artifact rejects: zero-key signature unsatisfiable
+  why: source rejects: spend arm hard-fails, every snapshot is permanent (storage.ak:11-12); artifact rejects: zero-key signature unsatisfiable // original_verdict=reject (== lane expect)
 row reject-spend-unsigned                      expect=reject default=reject o1=reject OK
-  why: source rejects: spend always fails (storage.ak:11-12); artifact rejects
+  why: source rejects: spend always fails (storage.ak:11-12); artifact rejects // original_verdict=reject (== lane expect)
 row reject-spend-attacker-signed               expect=reject default=reject o1=reject OK
-  why: source rejects: spend always fails regardless of signer (storage.ak:11-12); artifact rejects
+  why: source rejects: spend always fails regardless of signer (storage.ak:11-12); artifact rejects // original_verdict=reject (== lane expect)
 rows_tested=3 accepts_matched=0 rejects_matched=3
 
 RESULT: CLAIM-VERIFIED FAITHFUL
