@@ -44,10 +44,12 @@ def wire_shape(v):
     return "unknown"
 
 
-def run(uplc, data):
-    p = subprocess.run([PLUC, "--timeout", "25", uplc, "--arg",
-                        _render(data)],
-                       capture_output=True, text=True, timeout=90)
+def run(uplc, data, prefix=None):
+    cmd = [PLUC, "--timeout", "25", uplc]
+    if prefix is not None:
+        cmd += ["--arg", prefix]
+    cmd += ["--arg", _render(data)]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     blob = p.stdout + p.stderr
     if p.returncode == 0 and "(con unit ())" in p.stdout:
         return "accept"
@@ -66,7 +68,8 @@ def firstline(p):
     return (p.stderr.strip().splitlines() or [""])[0][:200]
 
 
-def compile_levels(exe, src, outdir, unit, tag, cwd):
+def compile_levels(exe, src, outdir, unit, tag, cwd, extra=()):
+    """Compile default and -O1. `extra` appends CLI flags (e.g. --params sidecar)."""
     os.makedirs(outdir, exist_ok=True)
     ck = subprocess.run([exe, "check", src], capture_output=True,
                         text=True, timeout=300, cwd=cwd)
@@ -77,7 +80,8 @@ def compile_levels(exe, src, outdir, unit, tag, cwd):
         out = os.path.join(outdir, "%s.%s.uplc" % (unit, lvl))
         if os.path.exists(out):
             os.remove(out)
-        p = subprocess.run([exe, "compile"] + flag + [src, "-o", out],
+        p = subprocess.run([exe, "compile"] + flag + [src] + list(extra)
+                           + ["-o", out],
                            capture_output=True, text=True, timeout=300,
                            cwd=cwd)
         arts[lvl] = out if os.path.exists(out) else None
@@ -86,14 +90,18 @@ def compile_levels(exe, src, outdir, unit, tag, cwd):
     return arts
 
 
-def run_cases(tag, unit, cases, arts):
-    """Run dual-verdict cases, print ROW lines + BATTERY-RESULT. Returns rc."""
+def run_cases(tag, unit, cases, arts, prefix=None):
+    """Run dual-verdict cases, print ROW lines + BATTERY-RESULT. Returns rc.
+
+    `prefix` is an extra pluc --arg rendered verbatim before the ScriptContext
+    (factory-route parameter ABI: the applied instance argument).
+    """
     b = d = disclosed = 0
     agree = True
     fails = 0
     for name, data, datum, redeemer, orig, art in cases:
         ds, rs = wire_shape(datum), wire_shape(redeemer)
-        got = {lvl: (run(arts[lvl], data) if arts[lvl]
+        got = {lvl: (run(arts[lvl], data, prefix) if arts[lvl]
                      else "NO-ARTIFACT") for lvl in ("dflt", "o1")}
         flag = ""
         if got["dflt"] != got["o1"]:

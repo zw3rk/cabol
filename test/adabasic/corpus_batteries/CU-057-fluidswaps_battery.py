@@ -8,6 +8,8 @@
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
 #   datum: none (source ignores _datum: Option<Data>, swap.ak:20)
 #   redeemer: unknown (SwapRedeemer 2 variants Claim Constr 0 [preimage, signature] / Cancel Constr 1 [], def in lib/redeemer.ak outside fetched bytes, imported swap.ak:10)
+# WIRE-DATUM: Constr(tags=0|5;arity=0|1)|int|none @ swap.ak:20
+# WIRE-REDEEMER: Constr(tags=0;arity=2)|Constr(tags=1;arity=0|1)|Constr(tags=2;arity=0) @ swap.ak:10
 #   row 1: swap.ak:45-48
 #   row 2: swap.ak:47
 #   row 3: swap.ak:59-60
@@ -62,14 +64,12 @@ REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
 W = REPO
 sys.path.insert(0, os.path.join(W, "scripts/cost"))
 import contexts as C
-PLUC = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+import battery_lib as B
 EXE = os.path.join(W, "_build/install/default/bin/adabasic")
 UNIT = "CU-057-fluidswaps"
 TAG = "cu057"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".abas")
 ART = os.path.join(REPO, "_build", "adabasic-corpus", UNIT)
-os.makedirs(ART, exist_ok=True)
-
 def cbor_bytes(b):
     return "58%02x" % len(b) + b.hex()
 
@@ -91,33 +91,20 @@ _sc = {"params": [
 _sidecar = os.path.join(ART, "cu057.params.json")
 with open(_sidecar, "w") as f:
     _json.dump(_sc, f)
-
-def run(uplc, data):
-    p = subprocess.run([PLUC, "--timeout", "25", uplc, "--arg", C.render_arg(data)],
-                       capture_output=True, text=True, timeout=90)
-    blob = p.stdout + p.stderr
-    if p.returncode == 0 and "(con unit ())" in p.stdout: return "accept"
-    if p.returncode != 0 and ("error" in blob.lower() or "fail" in blob.lower()): return "reject"
-    return "UNKNOWN:" + blob[:160].replace("\n", " ")
-
-def firstline(p):
-    return (p.stderr.strip().splitlines() or [""])[0][:200]
-
-arts = {}
-for lvl, flag in (("dflt", []), ("o1", ["-O", "1"])):
-    out = os.path.join(ART, "%s.%s.uplc" % (UNIT, lvl))
-    if os.path.exists(out): os.remove(out)
-    p = subprocess.run([EXE, "compile"] + flag + [SRC, "--params", _sidecar, "-o", out],
-                       capture_output=True, text=True, timeout=300, cwd=W)
-    arts[lvl] = out if (os.path.exists(out) and p.returncode == 0) else None
-    print("compile %s rc=%d %s" % (lvl, p.returncode, firstline(p)), flush=True)
-
 TXID = bytes.fromhex("aa" * 32)
 CLAIM = lambda p, s: C.Constr(0, (C.b(p), C.b(s)))
 CANCEL = C.Constr(1, ())
 MARKER = lambda: C.Constr(0, (C.b(b"m"),))
 PRE = b"preimage-open-sesame"
 SIG = bytes.fromhex("ab" * 64)
+MARK = MARKER()
+CLP = CLAIM(PRE, SIG)
+CLW = CLAIM(b"wrong", SIG)
+CLB = CLAIM(PRE, bytes.fromhex("cd" * 64))
+C1I = C.Constr(1, (C.i(0),))
+C2 = C.Constr(2, ())
+DI0 = C.i(0)
+DC5 = C.Constr(5, ())
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 def iv(lo, lo_closed, hi, hi_closed):
@@ -130,44 +117,29 @@ def ctx(signers, redeemer, datum, validity, purpose=None):
     return C.script_context(info, redeemer, si)
 
 cases = [
-    ("cancel lo=D+1 owner-signed datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), iv(D + 1, True, D + 1000001, False)), "accept", "accept"),  # swap.ak:45-48 fence + signature
-    ("cancel lo=D+1 signers[C,A] datum=Some(bytes)", ctx([b"c" * 28, K_A], CANCEL, MARKER(), iv(D + 1, True, D + 1000001, False)), "accept", "accept"),  # swap.ak:47 list membership
-    ("cancel open lower (D+1,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D + 1), False), C.bound(C.finite(D + 1000001), False)))), "accept", "accept"),  # swap.ak:59-60 raw (D+1)>D
-    ("cancel lo=D+10^6 datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), iv(D + 10**6, True, D + 10**6 + 1, False)), "accept", "accept"),  # swap.ak:45-48 window
-    ("cancel lo=D+1 datum-less", ctx([K_A], CANCEL, None, iv(D + 1, True, D + 1000001, False)), "accept", "reject"),  # swap.ak:20 decided datum-absent difference
-    ("claim test vector datum-less", ctx([], CLAIM(PRE, SIG), None, iv(5, True, 1000005, False)), "accept", "reject"),  # swap.ak:26-43 fail-closed Claim
-    ("claim test vector datum=Some(bytes)", ctx([], CLAIM(PRE, SIG), MARKER(), iv(5, True, 1000005, False)), "accept", "reject"),  # swap.ak:26-43 fail-closed Claim
-    ("cancel datum=Some(I 0)", ctx([K_A], CANCEL, C.i(0), iv(D + 1, True, D + 1000001, False)), "accept", "reject"),  # swap.ak:20 wrong-shape strictness
-    ("cancel datum=Some(Constr 5 [])", ctx([K_A], CANCEL, C.Constr(5, ()), iv(D + 1, True, D + 1000001, False)), "accept", "reject"),  # swap.ak:20 wrong-shape strictness
-    ("cancel lo=D closed datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), iv(D, True, D + 1000000, False)), "reject", "reject"),  # swap.ak:59-61 strict fence
-    ("cancel lo=D-1 datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), iv(D - 1, True, D + 999999, False)), "reject", "reject"),  # swap.ak:59-61 strict fence
-    ("cancel NegInf lower datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), C.Constr(C.INTERVAL_TAG, (C.bound(C.Constr(C.NEG_INF_TAG, ()), True), C.bound(C.finite(D + 1000000), False)))), "reject", "reject"),  # swap.ak:61 catch-all False
-    ("cancel wrong signer datum=Some(bytes)", ctx([K_B], CANCEL, MARKER(), iv(D + 1, True, D + 1000001, False)), "reject", "reject"),  # swap.ak:47 key_signed fails
-    ("cancel no signers datum=Some(bytes)", ctx([], CANCEL, MARKER(), iv(D + 1, True, D + 1000001, False)), "reject", "reject"),  # swap.ak:47 key_signed fails
-    ("claim wrong preimage datum=Some(bytes)", ctx([], CLAIM(b"wrong", SIG), MARKER(), iv(5, True, 1000005, False)), "reject", "reject"),  # swap.ak:29 digest mismatch
-    ("claim bad signature datum=Some(bytes)", ctx([], CLAIM(PRE, bytes.fromhex("cd" * 64)), MARKER(), iv(5, True, 1000005, False)), "reject", "reject"),  # swap.ak:30-41 ECDSA fails
-    ("cancel minting purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), iv(D + 1, True, D + 1000001, False), purpose=MINT), "reject", "reject"),  # swap.ak:52-54 else fail
-    ("cancel rewarding purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), iv(D + 1, True, D + 1000001, False), purpose=C.rewarding_script_info()), "reject", "reject"),  # swap.ak:52-54 else fail
-    ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C.Constr(1, (C.i(0),)), MARKER(), iv(D + 1, True, D + 1000001, False)), "reject", "reject"),  # swap.ak:16-19 Aiken strict arity
-    ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C.Constr(2, ()), MARKER(), iv(D + 1, True, D + 1000001, False)), "reject", "reject"),  # swap.ak:16-19 two variants only
-    ("cancel open lower (D,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARKER(), C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D), False), C.bound(C.finite(D + 1000000), False)))), "reject", "accept"),  # swap.ak:59-61 raw D>D false; decided LD-A3 corner
+    ("cancel lo=D+1 owner-signed datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False)), MARK, CANCEL, "accept", "accept"),  # swap.ak:45-48 fence + signature
+    ("cancel lo=D+1 signers[C,A] datum=Some(bytes)", ctx([b"c" * 28, K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False)), MARK, CANCEL, "accept", "accept"),  # swap.ak:47 list membership
+    ("cancel open lower (D+1,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARK, C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D + 1), False), C.bound(C.finite(D + 1000001), False)))), MARK, CANCEL, "accept", "accept"),  # swap.ak:59-60 raw (D+1)>D
+    ("cancel lo=D+10^6 datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 10**6, True, D + 10**6 + 1, False)), MARK, CANCEL, "accept", "accept"),  # swap.ak:45-48 window
+    ("cancel lo=D+1 datum-less", ctx([K_A], CANCEL, None, iv(D + 1, True, D + 1000001, False)), None, CANCEL, "accept", "reject"),  # swap.ak:20 decided datum-absent difference
+    ("claim test vector datum-less", ctx([], CLP, None, iv(5, True, 1000005, False)), None, CLP, "accept", "reject"),  # swap.ak:26-43 fail-closed Claim
+    ("claim test vector datum=Some(bytes)", ctx([], CLP, MARK, iv(5, True, 1000005, False)), MARK, CLP, "accept", "reject"),  # swap.ak:26-43 fail-closed Claim
+    ("cancel datum=Some(I 0)", ctx([K_A], CANCEL, DI0, iv(D + 1, True, D + 1000001, False)), DI0, CANCEL, "accept", "reject"),  # swap.ak:20 wrong-shape strictness
+    ("cancel datum=Some(Constr 5 [])", ctx([K_A], CANCEL, DC5, iv(D + 1, True, D + 1000001, False)), DC5, CANCEL, "accept", "reject"),  # swap.ak:20 wrong-shape strictness
+    ("cancel lo=D closed datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D, True, D + 1000000, False)), MARK, CANCEL, "reject", "reject"),  # swap.ak:59-61 strict fence
+    ("cancel lo=D-1 datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D - 1, True, D + 999999, False)), MARK, CANCEL, "reject", "reject"),  # swap.ak:59-61 strict fence
+    ("cancel NegInf lower datum=Some(bytes)", ctx([K_A], CANCEL, MARK, C.Constr(C.INTERVAL_TAG, (C.bound(C.Constr(C.NEG_INF_TAG, ()), True), C.bound(C.finite(D + 1000000), False)))), MARK, CANCEL, "reject", "reject"),  # swap.ak:61 catch-all False
+    ("cancel wrong signer datum=Some(bytes)", ctx([K_B], CANCEL, MARK, iv(D + 1, True, D + 1000001, False)), MARK, CANCEL, "reject", "reject"),  # swap.ak:47 key_signed fails
+    ("cancel no signers datum=Some(bytes)", ctx([], CANCEL, MARK, iv(D + 1, True, D + 1000001, False)), MARK, CANCEL, "reject", "reject"),  # swap.ak:47 key_signed fails
+    ("claim wrong preimage datum=Some(bytes)", ctx([], CLW, MARK, iv(5, True, 1000005, False)), MARK, CLW, "reject", "reject"),  # swap.ak:29 digest mismatch
+    ("claim bad signature datum=Some(bytes)", ctx([], CLB, MARK, iv(5, True, 1000005, False)), MARK, CLB, "reject", "reject"),  # swap.ak:30-41 ECDSA fails
+    ("cancel minting purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False), purpose=MINT), MARK, CANCEL, "reject", "reject"),  # swap.ak:52-54 else fail
+    ("cancel rewarding purpose datum=Some(bytes)", ctx([K_A], CANCEL, MARK, iv(D + 1, True, D + 1000001, False), purpose=C.rewarding_script_info()), MARK, CANCEL, "reject", "reject"),  # swap.ak:52-54 else fail
+    ("Cancel-with-field Constr 1 [I 0] datum=Some(bytes)", ctx([K_A], C1I, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C1I, "reject", "reject"),  # swap.ak:16-19 Aiken strict arity
+    ("redeemer Constr 2 datum=Some(bytes)", ctx([K_A], C2, MARK, iv(D + 1, True, D + 1000001, False)), MARK, C2, "reject", "reject"),  # swap.ak:16-19 two variants only
+    ("cancel open lower (D,False) datum=Some(bytes)", ctx([K_A], CANCEL, MARK, C.Constr(C.INTERVAL_TAG, (C.bound(C.finite(D), False), C.bound(C.finite(D + 1000000), False)))), MARK, CANCEL, "reject", "accept"),  # swap.ak:59-61 raw D>D false; decided LD-A3 corner
 ]
 
-fails = 0
-agree = True
-b = d = disclosed = 0
-for name, data, orig, art in cases:
-    got = {lvl: (run(arts[lvl], data) if arts[lvl] else "NO-ARTIFACT") for lvl in ("dflt", "o1")}
-    split = "" if got["dflt"] == got["o1"] else "  <-- DFLT/O1 SPLIT"
-    if got["dflt"] != got["o1"]: agree = False
-    behav = got["dflt"] == art and got["o1"] == art
-    if not behav: fails += 1
-    if orig == art == "accept": b += 1
-    if orig == art == "reject": d += 1
-    if orig != art: disclosed += 1
-    cls = "MATCH" if orig == art else "DISCLOSED-DIFF(orig=%s,art=%s)" % (orig, art)
-    bad = "" if behav else "  <-- ARTIFACT BEHAVES %s, DOCUMENTED %s" % (got["dflt"], art)
-    print("%s\t%s\torig=%s\tart=%s\tdflt=%s\to1=%s\t%s%s%s" % (TAG, name, orig, art, got["dflt"], got["o1"], cls, split, bad), flush=True)
-print("MISMATCHES: %d" % fails)
-ok = fails == 0 and agree
-print("BATTERY-RESULT: %s %s rows=%d acc=%d/%d rej=%d/%d disclosed=%d dflt_o1_agree=%s" % (UNIT, "PASS" if ok else "FAIL", len(cases), b, b, d, d, disclosed, agree))
+if __name__ == "__main__":
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W, extra=["--params", _sidecar])
+    raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))
