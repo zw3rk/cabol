@@ -412,12 +412,18 @@ let set_scriptinfo si ctx =
       U.Constr (sc_tag, [ txinfo; redeemer; si ])
   | _ -> assert_failure "context is not Constr [txinfo; redeemer; si]"
 
-(* Lane 88 r31 (N2): the withdrawals map carries both reward credentials
-   so every rewarding row is ledger-shaped — a Rewarding ScriptInfo for
-   credential C needs C as a map key (the stub default is empty). The
-   purpose leg reads ScriptInfo only, so verdicts are unchanged. *)
+(* Lane 88 r32 (N2): the withdrawals map is keyed by real V3
+   credentials — bare B bytes are not withdrawal keys (a V3 withdrawals
+   key is a Credential, Constr 0|1 [B]). All four test identities are
+   present so every row's ScriptInfo credential is a map key; the
+   purpose leg reads ScriptInfo only, so verdicts are unchanged.
+   Amounts stay zero (the leg never reads them). *)
 let rewarding_wdrl =
-  U.Map [ (U.B target_bytes, U.I Z.zero); (U.B other_bytes, U.I Z.zero) ]
+  U.Map
+    [ (pubkey_cred target_bytes, U.I Z.zero);
+      (script_cred target_bytes, U.I Z.zero);
+      (pubkey_cred other_bytes, U.I Z.zero);
+      (script_cred other_bytes, U.I Z.zero) ]
 
 let rewarding_base =
   Fx.to_script_context_data ~signatories:[] ~wdrl:rewarding_wdrl

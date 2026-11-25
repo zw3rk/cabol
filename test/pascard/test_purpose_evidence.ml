@@ -420,11 +420,17 @@ let voting_ctx voter =
 let return_addr = pubkey_credential (String.make 28 'g')
 let info_action = U.Constr (Z.of_int 6, [])
 
-(* ParameterChange = Constr 0 [] (gov_boundary.ml action_kinds): a real
-   non-Info governance action with a qualifying deposit —
+(* ParameterChange = Constr 0 [prevAction|null, updateMap, policy|null]
+   (Conway parameter_change_action wire shape; gov_boundary.ml
+   action_kinds tag 0; lane precedent: the TreasuryWithdrawals fixture
+   Constr 2 [Map []; Constr 1 []] in test_xp_gov_boundaries.ml:276).
+   A real non-Info governance action with a qualifying deposit —
    ProposalDepositAtLeast alone would accept it, so the row below is the
-   load-bearing reject for the ProposalActionIs leg (r30 N1). *)
-let param_change_action = U.Constr (Z.zero, [])
+   load-bearing reject for the ProposalActionIs leg (r30 N1, r32 N2:
+   the degenerate Constr 0 [] was not wire-shaped). The leg reads only
+   the tag, so verdicts are unchanged. *)
+let param_change_action =
+  U.Constr (Z.zero, [ U.Constr (Z.one, []); U.Map []; U.Constr (Z.one, []) ])
 
 let proposal_proc_action deposit action =
   U.Constr (Z.zero, [ U.I (Z.of_int deposit); return_addr; action ])
