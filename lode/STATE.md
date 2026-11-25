@@ -196,15 +196,34 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
-### 2026-11-25 — CardaLog review-r25 REVISE B1-B2 (lane 94 r27, in progress)
+### 2026-11-25 — CardaLog review-r25 REVISE B1-B5 (lane 94 r27, shipped)
 
-Closes the r25 corpus findings: B1 purpose-gates `bounded_auth`,
+Closes the r25 corpus findings. B1 purpose-gates `bounded_auth`,
 `shared_paid_to`, `shared_signer_count` on Spending (the r25 rewrites
 accepted Minting/Rewarding the originals reject; Minting/Rewarding
-reject cells in `test_locked_retired_examples.ml`, 28/28). B2 re-ports
-the FC06 claim faithfully (Spending-only, raw-bytes redeemer,
-enrolled buyer, deployed hashlock from `claim.params.json`;
-`test_fc06_claim_faithful.ml`, 25/25 on the original's data).
+reject cells in `test_locked_retired_examples.ml`, 31/31 with the N3
+distinctness rows). B2 re-ports the FC06 claim faithfully
+(Spending-only, raw-bytes redeemer, enrolled buyer, deployed hashlock
+from `claim.params.json`; `test_fc06_claim_faithful.ml`, 25/25 on the
+original's data). B3 restores the `--flagship fc01|fc03|fc05` success
+pins on a locked module (exit 0, GEN-8 warning, byte-identical .uplc
+and .map; unknown value refused). B4 moves the K-04 leg-order cell to
+the locked FC02 port in both orders and removes the false WO-K:8 gap
+(`redeemer_as_bytes/2` ships) and its DEBT row. B5 decides R1/R2
+per entry clause on the artifact at every -O level (erased-head single
+probes reusing the classifier): multi-clause programs with an
+unconditional clause warn anywhere, and purpose-agnostic R2 programs
+with unconditional bodies warn too (controller ruling); USAGE and
+CLG-40 corrected. Nonblocking N3 re-ports `shared_signer_count` to the
+natural declarative count (N2 old-line-syntax dead facts left to the
+controller backlog). Evidence: purpose-evidence 14/14; tracked-source
+sweep 556 cells (278 sources x default/-O1) with 8 byte-moves confined
+to the 4 intended files; route sweep 775/775 HOLD, 0 REGRESS; suites
+`@test/cardalog/runtest --force` 103/103 OK and `@test/family/runtest
+--force` 4/4 OK; native-identity, parity-audit, coverage self-test +
+audit all exit 0; whole-tree `dune build @install -j 1` exit 0. Census
+re-pinned for the 4 changed sources (cell evidence regenerated; 8
+policy_roots re-pinned after the r26 SPEC-count re-pin).
 
 ### 2026-11-25 — CardaLog CLI spelling, governance audit, purpose evidence (lane 94 r26)
 
