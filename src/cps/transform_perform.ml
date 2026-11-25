@@ -11215,8 +11215,11 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
      handler body is pasted) binds the paragraph's writes through
      its return lambdas around the jump, and nested join parameters
      ride the same way; continuation names themselves are never
-     values. Only joins that carried a cycle-member marker change
-     shape; every other join resolves byte-identically. *)
+     values. (Lane 86 r32: the marker-carrying gate is gone; every
+     lane-86 join is examined, but a join with no dropped marker and
+     an empty [need] keeps its term physically unchanged, so only
+     joins whose body can read a stale store change shape and every
+     other join resolves byte-identically.) *)
   let is_lane86_join k =
     let p = "lane86join_k" in
     String.length k >= String.length p
@@ -11250,8 +11253,23 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
         in
         let c' = repair_joins bound_c c in
         let a' = repair_joins bound_a a in
-        if (not (is_lane86_join k)) || not (List.exists is_cycle_marker ps)
-        then
+        (* Lane 86 r32 (review r30 B1): repair every lane-86 join whose
+           body may read a stale outer store, not only joins that
+           carry a cycle-member marker as a parameter. A checked
+           statement inside IF/EVALUATE (or with guarded arms) whose
+           arm PERFORMs a cycle member loses the outer frame's state:
+           the arm's shared call rebinds the paragraph writes through
+           fresh return-lambda names around the jump, so a body-read
+           name that is no jump parameter keeps its pre-call value
+           while a parameterised sibling (C) threads correctly
+           (rr02b: N = 0, D = 1 instead of N = 3, D = 4). The [need]
+           computation below already restricts added parameters to
+           body-read names that are both bound above the join and
+           rebound by an arm (arm lets or any known callee's results,
+           pasted or shared); a join with no such name keeps its term
+           physically unchanged, so unaffected programs resolve
+           byte-identically. *)
+        if not (is_lane86_join k) then
           if c' == c && a' == a then t
           else
             let t' = TLetCont (k, ps, c', a') in
@@ -11338,6 +11356,10 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
               (VarSet.elements (free_vars VarSet.empty c'))
           in
           let ps' = kept @ need in
+          (* No marker dropped and nothing to add: the repair is a
+             no-op, so keep the term physically unchanged (with the
+             repaired children) to preserve byte-identity. *)
+          let noop = need = [] && List.length kept = List.length ps in
           let rec fix_jumps t =
             match t with
             | TLocated (loc, inner) ->
@@ -11398,10 +11420,17 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
                 if x' == x then t else THalt x'
             | (TValue _ | TVar _ | TError _ | TContApp _) as t -> t
           in
-          let a'' = fix_jumps a' in
-          let t' = TLetCont (k, ps', c', a'') in
-          Utils.cbl84_carry_binder ~from:t ~to_:t';
-          t'
+          if noop then
+            if c' == c && a' == a then t
+            else
+              let t' = TLetCont (k, ps, c', a') in
+              Utils.cbl84_carry_binder ~from:t ~to_:t';
+              t'
+          else
+            let a'' = fix_jumps a' in
+            let t' = TLetCont (k, ps', c', a'') in
+            Utils.cbl84_carry_binder ~from:t ~to_:t';
+            t'
     | TApp (f, args) ->
         let f' = repair_joins bound f in
         let args' = List.map (repair_joins bound) args in

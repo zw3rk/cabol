@@ -876,6 +876,124 @@ let nested_recursive _ =
             ]))
     ~expected:(int_result "42")
 
+(* Lane 86 r32 (review r30 B1): a checked statement inside IF (or
+   EVALUATE, or with guarded arms) whose arm PERFORMs a cycle member,
+   followed by another statement, must keep the outer frame's state.
+   The r28 join continuation carried only the tail-read names, so the
+   join body read the pre-call values of the other frame fields
+   (rr02b gave 140 for the COBOL 30440). repair_joins now extends
+   every lane-86 join with body-read names the arms rebind. Hand
+   traces count shared WORKING-STORAGE frames: each frame runs the
+   statements in order, PERFORM runs the paragraph and returns. *)
+let ws_b1 =
+  "       01 L PIC S9(18) VALUE 0.\n"
+  ^ "       01 N PIC 9 VALUE 0.\n       01 D PIC 99 VALUE 0.\n       01 C \
+     PIC 9(3) VALUE 0."
+
+(* B1 shape 1: IF-wrapped checked ADD, both arms PERFORM P, then
+   ADD 10 TO C. Frames D=1..5 recurse (N=4,8,1,5,9: the third
+   overflows, ON sets N=1); D=6 skips; C=60. L =
+   9*10000+6*100+60 = 90660. *)
+let checked_if_both_arms_then_tail _ =
+  check_value_budgets ~label:"checked-if-both-arms-then-tail"
+    ~source:
+      (prog ws_b1
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           COMPUTE L = N * 10000 + D * 100 + C.";
+              "           GOBACK RETURNING L.";
+              "       P.";
+              "           ADD 1 TO D.";
+              "           IF D < 6 ADD 4 TO N ON SIZE ERROR MOVE 1 TO N PERFORM P NOT ON SIZE ERROR PERFORM P END-ADD END-IF.";
+              "           ADD 10 TO C.";
+            ]))
+    ~expected:(int_result "90660")
+
+(* B1 shape 2: no IF; both arms guarded by IF D < 6 PERFORM P, then
+   ADD 10 TO C. Frames D=1..5 recurse as above; D=6 overflows, the ON
+   arm sets N=1 but the guard stops the recursion. N=1, D=6, C=60:
+   L = 10660. *)
+let checked_guarded_arms_then_tail _ =
+  check_value_budgets ~label:"checked-guarded-arms-then-tail"
+    ~source:
+      (prog ws_b1
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           COMPUTE L = N * 10000 + D * 100 + C.";
+              "           GOBACK RETURNING L.";
+              "       P.";
+              "           ADD 1 TO D.";
+              "           ADD 4 TO N ON SIZE ERROR MOVE 1 TO N IF D < 6 PERFORM P END-IF NOT ON SIZE ERROR IF D < 6 PERFORM P END-IF END-ADD.";
+              "           ADD 10 TO C.";
+            ]))
+    ~expected:(int_result "10660")
+
+(* B1 shape 3 (rr02b): IF-wrapped checked ADD, NOT arm PERFORMs P,
+   then ADD 10 TO C. Frames D=1..3 recurse (N=1,2,3); D=4 skips;
+   C=40. L = 3*10000+4*100+40 = 30440. *)
+let checked_if_not_arm_then_tail _ =
+  check_value_budgets ~label:"checked-if-not-arm-then-tail"
+    ~source:
+      (prog ws_b1
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           COMPUTE L = N * 10000 + D * 100 + C.";
+              "           GOBACK RETURNING L.";
+              "       P.";
+              "           ADD 1 TO D.";
+              "           IF D < 4 ADD 1 TO N ON SIZE ERROR MOVE 9 TO N NOT ON SIZE ERROR PERFORM P END-ADD END-IF.";
+              "           ADD 10 TO C.";
+            ]))
+    ~expected:(int_result "30440")
+
+(* B1 shape 4: IF-wrapped checked ADD, ON arm PERFORMs P, then
+   ADD 10 TO C, driven by three MAIN-LOGIC PERFORMs. D runs 1..3
+   across the calls; the third call's frames recurse to D=4 with
+   N=5; C=40. L = 50440. *)
+let checked_if_on_arm_then_tail _ =
+  check_value_budgets ~label:"checked-if-on-arm-then-tail"
+    ~source:
+      (prog ws_b1
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           PERFORM P.";
+              "           PERFORM P.";
+              "           COMPUTE L = N * 10000 + D * 100 + C.";
+              "           GOBACK RETURNING L.";
+              "       P.";
+              "           ADD 1 TO D.";
+              "           IF D < 6 ADD 4 TO N ON SIZE ERROR MOVE 1 TO N PERFORM P END-ADD END-IF.";
+              "           ADD 10 TO C.";
+            ]))
+    ~expected:(int_result "50440")
+
+(* B1 shape 5: EVALUATE-wrapped checked COMPUTE, NOT arm PERFORMs P,
+   then ADD 10 TO C. Same frame walk as shape 3: L = 30440. *)
+let checked_evaluate_not_arm_then_tail _ =
+  check_value_budgets ~label:"checked-evaluate-not-arm-then-tail"
+    ~source:
+      (prog ws_b1
+         (src
+            [
+              "       MAIN-LOGIC.";
+              "           PERFORM P.";
+              "           COMPUTE L = N * 10000 + D * 100 + C.";
+              "           GOBACK RETURNING L.";
+              "       P.";
+              "           ADD 1 TO D.";
+              "           EVALUATE TRUE WHEN D < 4 COMPUTE N = N + 1 ON SIZE ERROR MOVE 9 TO N NOT ON SIZE ERROR PERFORM P END-COMPUTE WHEN OTHER CONTINUE END-EVALUATE.";
+              "           ADD 10 TO C.";
+            ]))
+    ~expected:(int_result "30440")
+
 (* PERFORM the same recursive P twice: the N < 2 recursion bites
    only in the first call (N=1,2); the second call adds N=3. *)
 let double_perform_same_recursive _ =
@@ -932,6 +1050,12 @@ let suite =
          "fallthrough-after-perform" >:: fallthrough_after_perform;
          "nested-recursive" >:: nested_recursive;
          "double-perform-same-recursive" >:: double_perform_same_recursive;
+         "checked-if-both-arms-then-tail" >:: checked_if_both_arms_then_tail;
+         "checked-guarded-arms-then-tail" >:: checked_guarded_arms_then_tail;
+         "checked-if-not-arm-then-tail" >:: checked_if_not_arm_then_tail;
+         "checked-if-on-arm-then-tail" >:: checked_if_on_arm_then_tail;
+         "checked-evaluate-not-arm-then-tail"
+         >:: checked_evaluate_not_arm_then_tail;
        ]
 
 let () = run_test_tt_main suite
