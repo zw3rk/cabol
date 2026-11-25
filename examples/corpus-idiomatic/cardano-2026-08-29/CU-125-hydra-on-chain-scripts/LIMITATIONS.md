@@ -1,6 +1,6 @@
 # LIMITATIONS — CU-125-hydra-on-chain-scripts
 
-Round 2. Each bullet is a source check the kept text does not carry (no artifact ships: this file refuses at .abas:27:5, ledger diagnostic), or a form that is available and unused. Bullets cite the round-2 probe files as `r2/…`; those probes were machine-local scratch, are not shipped, and are not cited as paths — the reproducible record is the ledger diagnostic, re-verified live by `check_adabasic_corpus_records.py --reverify`. The compilers are the `bin2` binaries named in VERIFICATION.md. Round-1 probe names are not evidence for these bullets.
+Round 2. Each bullet is a source check the kept text does not carry (for adabasic: no artifact ships — this file refuses at .abas:27:5, ledger diagnostic; sibling languages state their own ship status in their sections below, which this lane does not rewrite), or a form that is available and unused. Bullets cite the round-2 probe files as `r2/…`; those probes were machine-local scratch, are not shipped, and are not cited as paths — the reproducible record is the ledger diagnostic, re-verified live by `check_adabasic_corpus_records.py --reverify`. The compilers are the `bin2` binaries named in VERIFICATION.md. Round-1 probe names are not evidence for these bullets.
 
 ## adabasic
 
