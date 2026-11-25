@@ -62,6 +62,7 @@ Verifies EVERY AdaBasic corpus unit record, no hand-maintained text:
 
 Usage:
   check_adabasic_corpus_records.py [--root R] [--check | --regen] [--reverify]
+  [--only U1,U2: restrict --reverify to named units (probes always run)]
 --reverify also recompiles every RECORDED-GAP unit (default and -O1, expects
 refusal, no artifact) and re-runs every FAITHFUL/PARTIAL battery (expects the
 ledger counts). Needs the built adabasic exe and the approved pluc; slow.
@@ -299,10 +300,10 @@ WIRE_SHAPE_RE = re.compile(
 ROW_LINE_RE = re.compile(
     r"^ROW\s+(\S+)\t(.*)\tdatum=(\S+)\s+redeemer=(\S+)\s+"
     r"original_verdict=(accept|reject)\s+artifact_verdict=(accept|reject)\s+"
-    r"dflt=(\S+)\s+o1=(\S+)(.*)$")
+    r"dflt=(\S+)\s+o1=(\S+)(.*)$", re.M)
 RESULT_LINE_RE = re.compile(
     r"^BATTERY-RESULT:\s+(\S+)\s+(PASS|FAIL)\s+rows=(\d+)\s+b=(\d+)\s+"
-    r"d=(\d+)\s+disclosed=(\d+)\s+dflt_o1_agree=(\S+)\s*$")
+    r"d=(\d+)\s+disclosed=(\d+)\s+dflt_o1_agree=(\S+)\s*$", re.M)
 
 
 def parse_wire(txt, u, orig):
@@ -855,6 +856,7 @@ def main(argv):
     root = REPO
     mode = "--check"
     do_reverify = False
+    only = None
     i = 0
     while i < len(argv):
         if argv[i] == "--root":
@@ -866,9 +868,12 @@ def main(argv):
         elif argv[i] == "--reverify":
             do_reverify = True
             i += 1
+        elif argv[i] == "--only" and i + 1 < len(argv):
+            only = set(argv[i + 1].split(","))
+            i += 2
         else:
             print("usage: check_adabasic_corpus_records.py [--root R] "
-                  "[--check|--regen] [--reverify]")
+                  "[--check|--regen] [--reverify] [--only U1,U2]")
             return 2
     ledger_p = os.path.join(root, LEDGER_REL)
     fetch_p = os.path.join(root, FETCH_REL)
@@ -919,6 +924,8 @@ def main(argv):
         if NOTES_BEGIN not in ntxt or want_n not in ntxt:
             fail("-", "generated", "RELEASE-NOTES.md corpus table not current; run --regen")
     if do_reverify:
+        if only is not None:
+            batteries = [b for b in batteries if b[0] in only]
         reverify(root, rows, batteries, probe_entries)
     if FAILURES:
         print("%d FAILURES:" % len(FAILURES))
