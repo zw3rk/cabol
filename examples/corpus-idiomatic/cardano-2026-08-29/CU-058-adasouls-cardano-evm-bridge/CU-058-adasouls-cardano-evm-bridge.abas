@@ -52,14 +52,15 @@
 ' accept). The validator declares no deployment parameters, so the
 ' ABA-24(3) relocation rule is not triggered.
 '
-' Net acceptance relation as written (ABA-22): this validator would
-' accept exactly the spends whose datum decodes as BridgeDatum and
-' whose transaction carries the datum owner's signature. The source
-' additionally requires the redeemer to decode as SpendRedeemer and to
-' carry provided_owner_hash equal to the datum owner. The artifact is
-' therefore weaker than the source, accepting every source-accepted
-' spend plus owner-signed spends with any other redeemer; it must not
-' be deployed in the source's place, and the unit ships no artifact.
+' Net acceptance relation: RECORDED GAP — no artifact ships (check
+' and compile refuse with [ABAS-E2279] at :77:5, ledger diagnostic).
+' As written (unreached) the kept text would accept exactly the spends
+' whose datum decodes as BridgeDatum and whose transaction carries the
+' datum owner's signature. The source additionally requires the
+' redeemer to decode as SpendRedeemer and to carry provided_owner_hash
+' equal to the datum owner; the kept text is therefore weaker than the
+' source on the redeemer leg and must not be deployed in the source's
+' place.
 '
 ' The rest of the pinned tree is EVM-side project plumbing
 ' (package.json, truffle-config.js, migrations/, src/); validators/

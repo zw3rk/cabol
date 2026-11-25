@@ -38,11 +38,13 @@
 ' unverified buy must not accept (it could pay no seller), so the
 ' arm fails closed.
 '
-' Net acceptance relation: identical to the source on
-' WithdrawOrUpdate; strictly stronger on Buy (the source accepts
-' correctly-constructed buys, this artifact rejects all of them);
-' the CASE ELSE arm is unreachable in the source, whose
-' two-variant match is total.
+' Net acceptance relation: RECORDED GAP — no artifact ships (check
+' and compile refuse with [ABAS-E2287] at :61:20, ledger
+' diagnostic). The kept text below is the unreached policy attempt:
+' WithdrawOrUpdate mirrors the source's conditions, and the Buy arm
+' is written fail-closed (as written it would reject even the
+' correctly-constructed buys the source accepts). The CASE ELSE arm
+' is unreachable in the source, whose two-variant match is total.
 
 CONTRACT FamilyJpgStoreAsk
 TARGET PlutusV3

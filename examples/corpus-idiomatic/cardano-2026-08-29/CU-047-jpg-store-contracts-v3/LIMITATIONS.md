@@ -20,7 +20,7 @@ deviation — never a silent simplification.
 
 Lane uncertainties for the reviewer: CASE arms kept in source order (Buy first), mirroring the Aiken match. Names (FamilyJpgStoreAsk / VALIDATOR Ask / AskDatumV1 / local Listing) follow ABA-17 and accepted siblings CU-007/CU-017/CU-041; a reviewer may rephrase. No validity-range or time-fence helper exists in this source, so ABA-21's pinned mappings are not exercised. Parse route NOT run: lane law forbids running parsers/builds; the artifact uses only fixture/authority-sanctioned forms, so a pre-lock-route rejection would be expected and handled as accepted-pending-route by the controller (A5/A6). The AskDatumV1 schema stub cannot express the nested List<Payout> datum (in-file type declarations are a gap); only Owner is load-bearing here.
 
-- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-047-jpg-store-contracts-v3.abas:59:20 (ledger diagnostic; r29 B4 record).
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-047-jpg-store-contracts-v3.abas:61:20 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

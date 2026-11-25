@@ -1,14 +1,10 @@
 # LIMITATIONS — CU-125-hydra-on-chain-scripts
 
-Round 2. Each bullet is a source check the artifact does not carry, or a form that is available and unused. The diagnostic for every such bullet is a file under
-
-`/private/tmp/claude-501/-Users-angerman-Projects-zw3rk-cabol/bbcabe46-94cd-43d2-81e9-ce97af61ae02/scratchpad/takeover/grok/cc0125/r2/`
-
-cited below as `r2/…`. The compilers are the `bin2` binaries named in VERIFICATION.md. Round-1 probe names are not evidence for these bullets.
+Round 2. Each bullet is a source check the kept text does not carry (no artifact ships: this file refuses at .abas:27:5, ledger diagnostic), or a form that is available and unused. Bullets cite the round-2 probe files as `r2/…`; those probes were machine-local scratch, are not shipped, and are not cited as paths — the reproducible record is the ledger diagnostic, re-verified live by `check_adabasic_corpus_records.py --reverify`. The compilers are the `bin2` binaries named in VERIFICATION.md. Round-1 probe names are not evidence for these bullets.
 
 ## adabasic
 
-The source is unchanged this round. The spending purpose, Claim as constructor 0 with no fields, and Recover as constructor 1 with one integer are declared. Both arms reject, and so does any other redeemer. That empty executed accept set is stronger than the source: a deposit the source would release is rejected here. The reason strings say "not expressible". The probes below are refused spellings, not a proof that no hash algorithm can be written. `adabasic compile` of this file exits 1 (`r2/abas-compile.err`): `[ABAS-LOWER] [ABAS-CTX-CORE]` at `.abas:25:5` (ledger diagnostic), the validator body must be `WITH … SCRIPT`, `WITH DATUM`, `MATCH REDEEMER`. Parse and check exit 0. This is an inspectable reject-all posture, not a deployed validator.
+The source is unchanged this round. The spending purpose, Claim as constructor 0 with no fields, and Recover as constructor 1 with one integer are declared. Both arms reject, and so does any other redeemer. That empty executed accept set is stronger than the source: a deposit the source would release is rejected here. The reason strings say "not expressible". The probes below are refused spellings, not a proof that no hash algorithm can be written. `adabasic compile` of this file exits 1 (`r2/abas-compile.err`): `[ABAS-LOWER] [ABAS-CTX-CORE]` at `.abas:27:5` (ledger diagnostic), the validator body must be `WITH … SCRIPT`, `WITH DATUM`, `MATCH REDEEMER`. Parse and check exit 0. This is an inspectable reject-all posture, not a deployed validator.
 
 - The datum (deposit.ak:19-23) is not read. An in-file DIM has no checked lowering (`r2/forms/abas-constr-deadline-check.err`, `adabasic check` exit 1, ABAS-E2279: the sanctioned datum form is a USES module). DepositDatumV1 is not an installed module (`r2/forms/abas-missing-module-check.err`, ABAS-E2285).
 - An inline record of head id, deadline, and a list of commits capped at 8 checks (`r2/forms/abas-inline-list-upper-check.out`, `adabasic check` exit 0, `ok:`). Compiling that file's upper fence refuses the commits field (`r2/forms/abas-inline-list-upper-compile.err`, exit 1, `[ABAS-LOWER] [ABAS-VE-CORE]` unsupported datum field type for "commits"). The cap of 8 is not in the source. That control does not supply this validator.

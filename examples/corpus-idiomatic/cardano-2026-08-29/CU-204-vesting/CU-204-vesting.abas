@@ -15,9 +15,14 @@
 ' (script `vesting`, vesting.hl:1). The creator locks funds at the
 ' script address; before the deadline only the creator may Cancel
 ' (recover the lock), after it only the beneficiary may Claim. Both
-' redeemer arms are fully expressible on the locked surface, so both
-' are translated with the source's own conditions in the source's
-' order (posture ladder rung a, ABA-22); no leg is dropped.
+' redeemer arms were translated with the source's own conditions in
+' the source's order (posture ladder rung a, ABA-22); no leg was
+' dropped from the attempt. The unit nevertheless stays refused —
+' the three-field struct Datum decodes on-chain as a Helios List
+' (unListData getters, vesting.hl:3-7), not a Constr record, so no
+' USES module spelling decodes it ([ABAS-E2218] at :94:34, ledger
+' diagnostic) — and ships no artifact; the text below is the
+' unreached policy attempt, not a shipped validator.
 '
 ' The source reads now as the transaction validity range's raw
 ' start (vesting.hl:16; the pinned vendored helios.js reads
@@ -51,14 +56,15 @@
 ' (vesting.hl:9-12); CASE ELSE is the sanctioned totality spelling
 ' (LD-A4) and is unreachable for the source's own redeemer type.
 '
-' Net acceptance relation: fail-closed (no artifact ships). The projection
-' as written tracks the source on every
-' ledger-built (closed) lower bound -- Cancel iff the
-' validity-range start is strictly before the deadline and the
-' creator signed; Claim iff it is strictly after the deadline and
-' the beneficiary signed; anything else rejects. On the finite
-' open-bound class Cancel is one tick stricter and Claim is one
-' tick wider (recorded above). Neither weaker nor stronger.
+' Net acceptance relation: RECORDED GAP — no artifact ships (the
+' file refuses at :94:34, above). As written (unreached) the attempt
+' would track the source on every ledger-built (closed) lower bound
+' -- Cancel iff the validity-range start is strictly before the
+' deadline and the creator signed; Claim iff it is strictly after the
+' deadline and the beneficiary signed; anything else rejects. On the
+' finite open-bound class Cancel would read one tick stricter and
+' Claim one tick wider (recorded above). Neither weaker nor stronger
+' as text; nothing here executes.
 '
 ' Schema note: USES VestingDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products

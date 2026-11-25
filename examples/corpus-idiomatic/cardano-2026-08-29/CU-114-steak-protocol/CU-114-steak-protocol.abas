@@ -126,19 +126,21 @@
 ' that datum class. This lane spells the DIM type StakeChainState,
 ' per the fixture's USES X...V1 / AS X pattern (CU-038 note).
 '
-' Net acceptance relation: neither weaker nor stronger, each direction
-' disclosed. The artifact accepts a transaction only under the
-' UpgradeProtocol arm when the state datum's upgrade approval is a
-' pubkey credential whose hash signed -- the source's condition for
+' Net acceptance relation: RECORDED GAP — no artifact ships (check
+' and compile refuse with [ABAS-E2287] at :154:23, ledger
+' diagnostic). The kept text below is the unreached, fail-closed
+' record of the owed policies and must not be deployed in the
+' source's place. As written it would accept a transaction only under
+' the UpgradeProtocol arm when the state datum's upgrade approval is
+' a pubkey credential whose hash signed -- the source's condition for
 ' the pubkey-credential class of genuine state-shaped datums
 ' (:538-541; util.py:144-145); a forged flattened datum naming the
-' attacker's key is accepted here and rejected by the source (nested
-' params.upgrade_approval, types.py:54) -- and accepts nothing else;
-' the source additionally accepts the four verified state transitions
-' and script-credential approvals authorized by a matching withdrawal
-' (util.py:146-147), every one of which the artifact rejects. It is a
-' fail-closed record of the owed policies and must not be deployed in
-' the source's place.
+' attacker's key would be accepted here and is rejected by the source
+' (nested params.upgrade_approval, types.py:54) -- and it would accept
+' nothing else; the source additionally accepts the four verified
+' state transitions and script-credential approvals authorized by a
+' matching withdrawal (util.py:146-147), every one of which the kept
+' text rejects.
 
 CONTRACT FamilySteakChain
 TARGET PlutusV3
