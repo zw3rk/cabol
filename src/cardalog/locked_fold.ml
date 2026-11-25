@@ -2913,6 +2913,9 @@ and enum_primitive scope (span : Builder.span) (loc : Syntax.span)
   | Locked_primitive.Redeemer_as_bytes when arity = 2 ->
       lower_redeemer_as_bytes scope ~mode span loc bound name args signature
         (fun bound' -> cont bound' mode seen rowkey)
+  | Locked_primitive.Datum_as_bytes when arity = 2 ->
+      lower_datum_as_bytes scope ~mode span loc bound name args signature
+        (fun bound' -> cont bound' mode seen rowkey)
   | Locked_primitive.Input_authority_spent when arity = 3 ->
       lower_input_authority_spent scope ~mode span loc bound name args signature
         (fun bound' -> cont bound' mode seen rowkey)

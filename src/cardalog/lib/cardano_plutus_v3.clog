@@ -830,6 +830,17 @@ output_inline_datum(tx_out(_, _, output_datum(D), _), D).
 :- determinism(redeemer_as_bytes/2, semidet).
 :- primitive(redeemer_as_bytes/2, redeemer_as_bytes).
 
+% R31 (review r30 B4): raw-bytes datum read, mirroring redeemer_as_bytes.
+% The datum is opaque Data; a Constr datum faults in the unwrap builtin
+% (straight unBData, no kind probe) — the same failure a typed validator
+% framework raises decoding a non-bytes datum. A leg that ignores its
+% datum value still calls this to hold the wire shape.
+:- predicate(datum_as_bytes/2).
+:- argument(datum_as_bytes/2, 1, datum, in).
+:- argument(datum_as_bytes/2, 2, string, out).
+:- determinism(datum_as_bytes/2, semidet).
+:- primitive(datum_as_bytes/2, datum_as_bytes).
+
 tx_output_datum(Pkh, Tag) :-
     own_tx_info(Tx),
     tx_info_outputs(Tx, Outs),

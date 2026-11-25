@@ -1697,6 +1697,36 @@ let lower_redeemer_as_bytes scope ?(mode = Bool) (span : Builder.span)
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (redeemer in, bytes out)" name)
 
+(* R31 (review r30 B4): the `datum_as_bytes` builtin unwraps a
+   raw-bytes datum to its byte string, mirroring `redeemer_as_bytes`
+   (G1): the datum is opaque Data; a Constr datum faults in the unwrap
+   builtin (straight PUnBData, no kind probe) — the same failure the
+   original's FromData raises on a non-bytes datum. Anything but
+   (datum in, bytes out) is a located refusal. *)
+let lower_datum_as_bytes scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (datum_typ, Locked_core.LIn); (bytes_typ, Locked_core.LOut) ] ->
+        rep_of_typ scope.env datum_typ = RData
+        && rep_of_typ scope.env bytes_typ = RBytes
+    | _ -> false
+  in
+  match args with
+  | [ datum_arg; bytes_arg ] when shape_ok ->
+      let* rep, datum_term = arg_term scope span loc bound datum_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` unwraps a datum value" name)
+      else
+        with_prim scope span C.PUnBData [ datum_term ] (fun bytes ->
+            out_unify scope ~mode span loc bound bytes_arg RBytes bytes k)
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (datum in, bytes out)" name)
+
 (* G4 (lane 91): the `input_authority_spent` builtin walks the inputs
    list and counts the inputs spent at an authority outref, succeeding
    iff exactly one matches — the FC04 one-shot mint on the locked route.

@@ -684,6 +684,23 @@ let test_parcel_modes _ =
         levels)
     modes
 
+(** R31 (review r30 B4): `datum_as_bytes/2` unwraps a raw-bytes
+    datum with unBData, mirroring `redeemer_as_bytes/2` (G1). A Constr
+    or integer datum faults (no script error term), the same failure a
+    typed validator framework raises decoding a non-bytes datum. *)
+let test_datum_as_bytes _ =
+  let src = spend_just "datum_as_bytes(D, \"ab\")" in
+  let program = compile ~label:"datum as bytes" ~schemas:[] src in
+  let program_o1 =
+    compile ~label:"datum as bytes o1" ~schemas:[]
+      ~level:(Some Cabol_common.Optimization_level.O1)
+      src
+  in
+  assert_accept ~label:"bytes datum" program (with_datum (bytes "ab") base_ctx);
+  assert_accept ~label:"bytes datum o1" program_o1 (with_datum (bytes "ab") base_ctx);
+  assert_fault ~label:"constr datum" program (with_datum bytes_field base_ctx);
+  assert_fault ~label:"int datum" program (with_datum int_datum base_ctx)
+
 let suite =
   "user data"
   >::: [
@@ -694,6 +711,7 @@ let suite =
          "record" >:: test_record;
          "ledger" >:: test_ledger;
          "parcel modes" >:: test_parcel_modes;
+         "datum as bytes" >:: test_datum_as_bytes;
        ]
 
 let () = run_test_tt_main suite
