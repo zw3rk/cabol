@@ -2,6 +2,7 @@
  "unit": "CU-088-linked-list",
  "corpus_row": "CC-0088",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.pascard",
+ "artifact_sha256": "effe09b88cf3667b4930bcf3891fc4ec206ee2c4cd45ebc3f44d0d99ff345a61",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",

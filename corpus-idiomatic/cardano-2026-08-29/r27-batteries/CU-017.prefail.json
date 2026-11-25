@@ -2,6 +2,7 @@
  "unit": "CU-017-cardano-foundation-template-escrow-aiken",
  "corpus_row": "CC-0017",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard",
+ "artifact_sha256": "9b179a983283e0248e2dab12387b8fb86003adcd07c6e350bd0dcb547a989164",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

@@ -2,6 +2,7 @@
  "unit": "CU-087-utxo-indexer",
  "corpus_row": "CC-0087",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard",
+ "artifact_sha256": "6606b1452fcdbaced062c16e338d7bd207e86f9f81a086f15ee2435a70d4eaac",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",

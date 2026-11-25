@@ -2,6 +2,7 @@
  "unit": "CU-029-cardano-foundation-template-simple-trans",
  "corpus_row": "CC-029",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard",
+ "artifact_sha256": "8a8639e00bf867f79dc9d98695c3b4f233ac57faccfa44ed277b2bdbae97ca81",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

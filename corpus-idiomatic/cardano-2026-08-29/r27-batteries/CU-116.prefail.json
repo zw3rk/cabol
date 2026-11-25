@@ -2,6 +2,7 @@
  "unit": "CU-116-muesliswap-on-chain-token-verification",
  "corpus_row": "CC-0116",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.pascard",
+ "artifact_sha256": "916387a290c7d597e74fc79461e63721b9bf05fc6c0bc2c20ea9937e039c6dd5",
  "oracle": {
   "repo": "MuesliSwapTeam/onchain-token-verification",
   "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7",

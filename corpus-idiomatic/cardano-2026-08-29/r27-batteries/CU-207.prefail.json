@@ -2,6 +2,7 @@
  "unit": "CU-207-gimbalabs-helios-faucet",
  "corpus_row": "CC-0207",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-207.head.pascard",
+ "artifact_sha256": "6a0f2343645cb62c28fc85358b8164935758a57b2be93661900b91b67892a10f",
  "oracle": {
   "repo": "gimbalabs/ppbl-2024-helios-examples",
   "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd",

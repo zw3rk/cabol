@@ -2,6 +2,7 @@
  "unit": "CU-212-pebble-two-party-escrow",
  "corpus_row": "CC-0212",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard",
+ "artifact_sha256": "173aaa00de44c6c19a2e9ee492fdb0923440e2ef4fc3a036233e8e91bb28c4fb",
  "oracle": {
   "repo": "HarmonicLabs/pebble",
   "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",

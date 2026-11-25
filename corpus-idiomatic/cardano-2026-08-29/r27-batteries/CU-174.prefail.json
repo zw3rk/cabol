@@ -2,6 +2,7 @@
  "unit": "CU-174-marlowe-example-escrow-with-collateral",
  "corpus_row": "CC-0174",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.pascard",
+ "artifact_sha256": "ca9db974a5cddc034b3a14ebff6d610005210294404c399782fd8ce6f3791e8f",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

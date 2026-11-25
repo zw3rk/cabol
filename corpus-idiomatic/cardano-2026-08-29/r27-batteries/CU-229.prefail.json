@@ -2,6 +2,7 @@
  "unit": "CU-229-scalus-merkle-patricia-forestry",
  "corpus_row": "CC-0229",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard",
+ "artifact_sha256": "5d8f21e83c447531cf14e5b490bca293eaccaa9e6b7c2ea28951baf543821100",
  "oracle": {
   "repo": "scalus3/scalus",
   "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",

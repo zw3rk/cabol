@@ -2,6 +2,7 @@
  "unit": "CU-056-cardano-swaps",
  "corpus_row": "CC-0056",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-056.head.pascard",
+ "artifact_sha256": "b050e75e7e9d27136692c46f58f63370b8cc40ed0e3d2bdaf913b873b08ae2b5",
  "oracle": {
   "repo": "fallen-icarus/cardano-swaps",
   "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9",

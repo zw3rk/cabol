@@ -2,6 +2,7 @@
  "unit": "CU-095-mesh-nft-minting-machine",
  "corpus_row": "CC-0095",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard",
+ "artifact_sha256": "14d82f503330e28a4bb5b09e88f65a466c18cb73eae58fd38095632ab4017f3e",
  "oracle": {
   "repo": "MeshJS/mesh",
   "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",

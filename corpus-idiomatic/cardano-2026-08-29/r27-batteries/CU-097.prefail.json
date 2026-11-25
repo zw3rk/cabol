@@ -2,6 +2,7 @@
  "unit": "CU-097-mesh-swap",
  "corpus_row": "CC-0097",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.pascard",
+ "artifact_sha256": "d993e444211d40b825eec3a6839d1ca5eb61a1e2811c3c66ee97f0b8e637896b",
  "oracle": {
   "repo": "MeshJS/mesh",
   "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",

@@ -2,6 +2,7 @@
  "unit": "CU-230-scalus-bilinear-accumulators",
  "corpus_row": "CC-0230",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard",
+ "artifact_sha256": "aa907174ab1110001c898370e4685fdcf561b07929aac471832c665be2353256",
  "oracle": {
   "repo": "scalus3/scalus",
   "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",

@@ -2,6 +2,7 @@
  "unit": "CU-016-cardano-foundation-template-editable-nft",
  "corpus_row": "CC-0016",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
+ "artifact_sha256": "248a0f5eb218e0b5bccdb8318c2c7d9b96356c205d3d8cdb2872e2718ed3e5c9",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

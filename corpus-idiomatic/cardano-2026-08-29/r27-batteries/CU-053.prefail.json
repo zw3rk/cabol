@@ -2,6 +2,7 @@
  "unit": "CU-053-cip-113-programmable-tokens-platform",
  "corpus_row": "CC-0053",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-053.head.pascard",
+ "artifact_sha256": "53dd4e171c13e6a4fb85a75a289b541fdc845fcad5b2e3b49d6831aab05220b5",
  "oracle": {
   "repo": "cardano-foundation/cip113-programmable-tokens-platform",
   "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89",

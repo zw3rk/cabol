@@ -2,6 +2,7 @@
  "unit": "CU-136-plutus-apps-use-case-crowdfunding",
  "corpus_row": "CC-136",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard",
+ "artifact_sha256": "ba4862d398abf0f8046c814cbccb23fb85c590dd55d8b83bd00448cd55f921ae",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

@@ -2,6 +2,7 @@
  "unit": "CU-063-zklogin-aiken",
  "corpus_row": "CC-0063",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard",
+ "artifact_sha256": "53b1ac6de4fabd688c6e7d544dcee31be9fbdbbf015c3457785bc804041af1e2",
  "oracle": {
   "repo": "eryxcoop/zklogin-aiken",
   "commit": "315893c64eb782634906992d47191489eb0f01c8",

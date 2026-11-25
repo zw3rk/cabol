@@ -2,6 +2,7 @@
  "unit": "CU-023-cardano-foundation-template-lottery-aike",
  "corpus_row": "CC-0023",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.pascard",
+ "artifact_sha256": "30030d33c76cdbdcd0515400a453fbe5f22bbdc50b4de0eda3429f9a141d3779",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

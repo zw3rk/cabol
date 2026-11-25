@@ -2,6 +2,7 @@
  "unit": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
  "corpus_row": "CC-0163",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.pascard",
+ "artifact_sha256": "6f3542c2d3ed28a7c37ee8cab22344888eb424be774d344074f6fd6909b482de",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

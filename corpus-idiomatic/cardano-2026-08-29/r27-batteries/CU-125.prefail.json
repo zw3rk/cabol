@@ -2,6 +2,7 @@
  "unit": "CU-125-hydra-on-chain-scripts",
  "corpus_row": "CC-0125",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard",
+ "artifact_sha256": "0d9c1ff00f6e179e4ba49019967fdbcaa69c03d9d4b1e4ffa5f0b4267fcabf85",
  "oracle": {
   "repo": "cardano-scaling/hydra",
   "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d",

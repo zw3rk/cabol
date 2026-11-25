@@ -2,6 +2,7 @@
  "unit": "CU-052-cip-113-programmable-tokens-core",
  "corpus_row": "CC-0052",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.pascard",
+ "artifact_sha256": "4960785cda39a3a857ecbd73d6d1aa94fcab8fc05e448693c8de2734e59d4e9f",
  "oracle": {
   "repo": "cardano-foundation/cip113-programmable-tokens",
   "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173",

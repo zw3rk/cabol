@@ -2,6 +2,7 @@
  "unit": "CU-110-opshin-example-pool-validator",
  "corpus_row": "CC-0110",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/CU-110-opshin-example-pool-validator.pascard",
+ "artifact_sha256": "f5a7463a13a05751db5b914d44564eeed873ce30f8870f03ea3bd18dbbcaf295",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",

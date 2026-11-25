@@ -2,6 +2,7 @@
  "unit": "CU-085-merkleized-validator",
  "corpus_row": "CC-0085",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard",
+ "artifact_sha256": "0bcffaa9a141c3aac893a037ec0fa4820c443cbe4a9774accf674b36dd01297b",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",

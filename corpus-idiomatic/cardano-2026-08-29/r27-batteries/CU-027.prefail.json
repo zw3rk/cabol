@@ -2,6 +2,7 @@
  "unit": "CU-027-cardano-foundation-template-price-bet-ai",
  "corpus_row": "CC-027",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard",
+ "artifact_sha256": "2c63b5ae0b54467aec1c9c035c3a9cd4825e7c0eece9f9d6b51c7699a2dfa448",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

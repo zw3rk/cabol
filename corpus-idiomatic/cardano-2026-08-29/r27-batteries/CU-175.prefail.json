@@ -2,6 +2,7 @@
  "unit": "CU-175-marlowe-example-guaranteed-coupon-bond",
  "corpus_row": "CC-0175",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.pascard",
+ "artifact_sha256": "b143c91587683110615fba99fe9771c03c68341e4dca057e0bb34c3f7e68166e",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

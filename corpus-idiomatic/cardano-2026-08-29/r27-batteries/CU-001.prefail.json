@@ -2,6 +2,7 @@
  "unit": "CU-001-cardano-foundation-template-anonymous-da",
  "corpus_row": "CC-0001",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard",
+ "artifact_sha256": "3935d8af5c44b64b6febd328e854beabee52574982da4ad5dff2374f26cea5a3",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

@@ -2,6 +2,7 @@
  "unit": "CU-149-plutus-apps-use-case-sealed-bid-auction",
  "corpus_row": "CC-0149",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard",
+ "artifact_sha256": "3b4f240c6b5b392f5323d6f9cf627ffae6c2bdc4dc14d40659de663f328a1ceb",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

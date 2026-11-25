@@ -2,6 +2,7 @@
  "unit": "CU-164-plinth-plutarch-comparison-vesting-spend",
  "corpus_row": "CC-0164",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard",
+ "artifact_sha256": "df5b46a2d436a20f2127aa1ec4f5960e28c13e6ec9fc3ebb761e7b858b3700ea",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

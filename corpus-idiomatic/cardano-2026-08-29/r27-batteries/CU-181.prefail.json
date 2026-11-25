@@ -2,6 +2,7 @@
  "unit": "CU-181-marlowe-example",
  "corpus_row": "CC-0181",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.pascard",
+ "artifact_sha256": "b2ab02d2eb82e6cf3bd213d5e7e7cd4a6f389e5834ff58fd2dfb49e7308fb135",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

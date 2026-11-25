@@ -2,6 +2,7 @@
  "unit": "CU-162-plinth-plutarch-comparison-guardrail-pro",
  "corpus_row": "CC-0162",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.pascard",
+ "artifact_sha256": "fea630f5fd27cebeaea7ec31aa493696bd4b2805e2402ec6766f81f2adfa492d",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

@@ -2,6 +2,7 @@
  "unit": "CU-150-plutus-apps-use-case-stablecoin",
  "corpus_row": "CC-0150",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.pascard",
+ "artifact_sha256": "d3f776d1463127606248c90db59e3e1a6bdfffac8459caea6c5793bcac28869e",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

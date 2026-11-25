@@ -2,6 +2,7 @@
  "unit": "CU-165-plinth-plutarch-comparison-sundaeswap-nf",
  "corpus_row": "CC-0165",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.pascard",
+ "artifact_sha256": "66605fcf0abe333137c034f7cfedfeb2ea2f34501e1a7a113863b352469d4512",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

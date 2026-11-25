@@ -2,6 +2,7 @@
  "unit": "CU-203-nft-multisig",
  "corpus_row": "CC-0203",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.pascard",
+ "artifact_sha256": "8ab6117c87989cbcc3a47fcb0d2b5d0b1f0c9a487e779c59c582d5ed69a0d5d1",
  "oracle": {
   "repo": "lley154/helios-examples",
   "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",

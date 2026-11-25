@@ -2,6 +2,7 @@
  "unit": "CU-157-anastasia-yield-farming",
  "corpus_row": "CC-0157",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.pascard",
+ "artifact_sha256": "ae6dcf3c07e82b16996b05bb1a6e1b3984d931c303f0f55c95edc0fa8ed131cd",
  "oracle": {
   "repo": "Anastasia-Labs/yieldfarming",
   "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4",

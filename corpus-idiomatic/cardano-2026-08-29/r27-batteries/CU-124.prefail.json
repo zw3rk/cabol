@@ -2,6 +2,7 @@
  "unit": "CU-124-plinth-faucet-validator",
  "corpus_row": "CC-0124",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.pascard",
+ "artifact_sha256": "f5ba947d488e9b776d1ec1b4559b36de9c35705b9a959cb7030c7b081098abf0",
  "oracle": {
   "repo": "lley154/cardano-plinth-examples",
   "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe",

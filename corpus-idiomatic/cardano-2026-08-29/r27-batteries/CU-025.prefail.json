@@ -2,6 +2,7 @@
  "unit": "CU-025-cardano-foundation-template-payment-spli",
  "corpus_row": "CC-025",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard",
+ "artifact_sha256": "a34d365ba6b52534aa04ea976390802e4083ea6868809b719efe04283bb83b7a",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

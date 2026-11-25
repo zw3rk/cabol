@@ -2,6 +2,7 @@
  "unit": "CU-132-cardano-options-catalyst-milestone",
  "corpus_row": "CC-132",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-132.head.pascard",
+ "artifact_sha256": "8c1bf1b6b9b56fca08c57fd771ad3090b794f2ea6364453ca624703aa7cd8bcf",
  "oracle": {
   "repo": "geniusyield/cardano-options-catalyst-m2",
   "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5",

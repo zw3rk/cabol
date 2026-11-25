@@ -2,6 +2,7 @@
  "unit": "CU-169-marlowe-example-zero-coupon-bond",
  "corpus_row": "CC-0169",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.pascard",
+ "artifact_sha256": "d9e133684a173558fbfaf6ae8bbbc80619b0f4605a17ea5ac41c81e5dabcabb5",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

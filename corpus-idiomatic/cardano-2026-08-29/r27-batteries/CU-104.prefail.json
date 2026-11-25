@@ -2,6 +2,7 @@
  "unit": "CU-104-opshin-example-lp-minting-policy",
  "corpus_row": "CC-0104",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.pascard",
+ "artifact_sha256": "a7b16f54eefe980b3147145e600cb0bb93251232e940d88c4bbb7862ab9b8fca",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",

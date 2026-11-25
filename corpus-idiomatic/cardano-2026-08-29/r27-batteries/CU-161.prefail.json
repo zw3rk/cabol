@@ -2,6 +2,7 @@
  "unit": "CU-161-plinth-plutarch-comparison-smart-tokens-",
  "corpus_row": "CC-0161",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.pascard",
+ "artifact_sha256": "04f83f45fc1199a64bf453c9103e9bc02c3dabed98a16152d955f313e34cf6d3",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

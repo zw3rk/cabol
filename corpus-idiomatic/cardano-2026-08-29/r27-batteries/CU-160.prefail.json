@@ -2,6 +2,7 @@
  "unit": "CU-160-wsc-programmable-token-proof-of-concept",
  "corpus_row": "CC-0160",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.pascard",
+ "artifact_sha256": "19e28e89ee558c7dd04d453ee51efa0f2d0e86b04b675b7ccd9e1bc9b7b08cb1",
  "oracle": {
   "repo": "input-output-hk/wsc-poc",
   "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28",

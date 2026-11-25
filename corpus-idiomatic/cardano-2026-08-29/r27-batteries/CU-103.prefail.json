@@ -2,6 +2,7 @@
  "unit": "CU-103-opshin-example-liquidity-pool",
  "corpus_row": "CC-0103",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard",
+ "artifact_sha256": "09f7f9bc9466782b6aca5756fefebc8a32d5b7de21f208152dbdffe7d8061d27",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",

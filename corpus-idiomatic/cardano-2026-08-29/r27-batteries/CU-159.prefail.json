@@ -2,6 +2,7 @@
  "unit": "CU-159-cardano-open-oracle-protocol",
  "corpus_row": "CC-0159",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.pascard",
+ "artifact_sha256": "73bbdab2c75c29bad7b591e9799203bf52d85e7c016178cf8d906f27817cfc39",
  "oracle": {
   "repo": "mlabs-haskell/cardano-open-oracle-protocol",
   "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",

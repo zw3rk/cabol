@@ -2,6 +2,7 @@
  "unit": "CU-040-cardano-foundation-template-vault-scalus",
  "corpus_row": "CC-040",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.pascard",
+ "artifact_sha256": "971e15792f4788c72e346f98f598fdeb462f39772c41f44931f7b2dd0322cc63",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

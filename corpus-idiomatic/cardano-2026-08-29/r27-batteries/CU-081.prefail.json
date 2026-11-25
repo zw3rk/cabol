@@ -2,6 +2,7 @@
  "unit": "CU-081-cardano-ctf-aiken-challenges",
  "corpus_row": "CC-0081",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-081.head.pascard",
+ "artifact_sha256": "ba1f3d876427807e9a6bda4bf22d5808a38ff5528fad39538716f84e7cc22110",
  "oracle": {
   "repo": "Invariant-0/cardano-ctf",
   "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d",

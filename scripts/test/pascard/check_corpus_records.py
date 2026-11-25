@@ -483,6 +483,19 @@ def check_battery(batt_path: Path, units: dict[str, tuple[str, str, str]],
         if not any(ln.startswith("row ") and "MISMATCH" in ln
                    for ln in log.splitlines()):
             fail("%s: prefail log shows no MISMATCH row" % batt_path.name)
+        # review r31 N1 c21: the prefail artifact file is pinned; the
+        # proof was recorded against that exact program, so repointing
+        # the artifact (or editing its content) fails until a human
+        # re-runs regen_checker_pins.py.
+        pin = batt.get("artifact_sha256", "")
+        art = root / (batt.get("artifact") or "")
+        if not HEX64.match(pin or ""):
+            fail("%s: prefail records no artifact_sha256" % batt_path.name)
+        elif not art.is_file():
+            fail("%s: prefail artifact %s missing" % (batt_path.name, batt.get("artifact")))
+        elif hashlib.sha256(art.read_bytes()).hexdigest() != pin:
+            fail("%s: prefail artifact %s content != pinned sha"
+                 % (batt_path.name, batt.get("artifact")))
     else:
         check_params_binding(batt_path, batt, log, root)
 
@@ -616,6 +629,31 @@ def check_params_binding(batt_path: Path, batt: dict, log: str, root: Path) -> N
         fail("%s: battery params %s has no sha-pinned log line" % (name, want))
 
 
+def check_cite_pins(root: Path) -> None:
+    """Review r31 N1 c09/c10: every path:lines source cite in a unit
+    header and in any battery row why is pinned in checker_cite_pins.txt.
+    A rewritten cite fails until a human re-runs regen_checker_pins.py
+    and reviews the manifest diff."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "regen_checker_pins",
+        str(root / "scripts/test/pascard/regen_checker_pins.py"))
+    regen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(regen)
+    man = root / "scripts/test/pascard/checker_cite_pins.txt"
+    if not man.is_file():
+        fail("cite pin manifest %s missing" % man)
+        return
+    want = man.read_text(encoding="utf-8").splitlines()
+    got = regen.extract_cites(root)
+    if want != got:
+        added = sorted(set(got) - set(want))[:8]
+        removed = sorted(set(want) - set(got))[:8]
+        fail("cite pins drift: +%d %s / -%d %s (regen_checker_pins.py --write)"
+             % (len(set(got) - set(want)), added,
+                len(set(want) - set(got)), removed))
+
+
 def check_status_table(corpus: Path, root: Path) -> None:
     """N1: the STATUS.md release table must equal the generator output
     byte-for-byte. Any hand edit inside the generated block fails."""
@@ -709,6 +747,7 @@ def main() -> int:
                 continue  # deployment sidecar, not a battery (r31)
             check_battery(bj, units, live, root)
     check_capability_tags([d.name for d in unit_dirs])
+    check_cite_pins(root)
     check_status_table(corpus, root)
 
     ledger_rows = [

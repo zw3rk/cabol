@@ -2,6 +2,7 @@
  "unit": "CU-147-plutus-apps-use-case-prism",
  "corpus_row": "CC-0147",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard",
+ "artifact_sha256": "5bb13d807c49e1bd8ff4fc34290717fc71445e020808d7154ded7a0678192ecf",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

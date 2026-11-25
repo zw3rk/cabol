@@ -2,6 +2,7 @@
  "unit": "CU-043-sundaeswap-v3-contracts",
  "corpus_row": "CC-0043",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-043.head.pascard",
+ "artifact_sha256": "85e8910cab116adaf79be6325c140513a7da3af2d92f5a5dedf769f601d46b88",
  "oracle": {
   "repo": "SundaeSwap-finance/sundae-contracts",
   "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835",

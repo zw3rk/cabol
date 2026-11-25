@@ -2,6 +2,7 @@
  "unit": "CU-234-hebi-example-contracts",
  "corpus_row": "CC-0234",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-234.head.pascard",
+ "artifact_sha256": "81118195990e84859cf858b6aac44dd114e678b010c2777a37c8c28d842aba22",
  "oracle": {
   "repo": "OpShin/hebi",
   "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac",

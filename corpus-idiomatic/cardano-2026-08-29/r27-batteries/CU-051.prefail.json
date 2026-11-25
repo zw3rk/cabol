@@ -2,6 +2,7 @@
  "unit": "CU-051-encoins-core-aiken",
  "corpus_row": "CC-0051",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-051.head.pascard",
+ "artifact_sha256": "b0b27280c168853ac9484fdf1235c8efd6eb1482d70d6b493815c7efbf4647db",
  "oracle": {
   "repo": "encryptedcoins/encoins-core-aiken",
   "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a",

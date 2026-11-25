@@ -2,6 +2,7 @@
  "unit": "CU-042-cardano-foundation-template-vesting-scal",
  "corpus_row": "CC-0042",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.pascard",
+ "artifact_sha256": "949b625a993d8c742c7628b3c9f9bf58a662aad2d3eccd318c32277fa3cd3352",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

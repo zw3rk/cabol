@@ -2,6 +2,7 @@
  "unit": "CU-211-pebble-linear-vesting",
  "corpus_row": "CC-0211",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard",
+ "artifact_sha256": "6ce187df71be4812b318bc26fe2ed93ae9abe8b695768e66fcc79660f8b3b24c",
  "oracle": {
   "repo": "HarmonicLabs/pebble",
   "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",

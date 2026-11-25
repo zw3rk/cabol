@@ -2,6 +2,7 @@
  "unit": "CU-086-parameter-validation",
  "corpus_row": "CC-0086",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard",
+ "artifact_sha256": "2c6eea76edb1eebe2a116c970aaeda4d27f0799712504ea55c24304ed70031a2",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-design-patterns",
   "commit": "dab059406035ed30a9464211822b1e5520d21cfc",

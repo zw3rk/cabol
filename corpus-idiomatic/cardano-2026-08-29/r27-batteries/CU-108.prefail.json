@@ -2,6 +2,7 @@
  "unit": "CU-108-opshin-example-nft-minting-policy",
  "corpus_row": "CC-0108",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard",
+ "artifact_sha256": "a2d69aa6c817baf2654acc6beb132fccc9a480822af76028c678ae06116823f6",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
