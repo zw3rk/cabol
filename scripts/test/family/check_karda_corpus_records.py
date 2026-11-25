@@ -60,7 +60,9 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      every/all/any object), while qualified comparative claims stay
      benign; the exact fail-closed registration "the artifact accepts
      nothing and rejects nothing" stays benign unless voided by "but".
-     Bare "fails OPEN" / "accepts exactly" anywhere still fail.
+     Bare "fails OPEN" / "accepts exactly" in the raw text still fail
+     (raw, so a comma-qualified "accepts, exactly as the source"
+     stays benign).
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the
      ledger (measure: "fidelity on source-shaped data"); --check verifies
      the committed blocks are byte-identical to generated output, --regen
@@ -1675,13 +1677,19 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
             fail(u, "gap-text", "%s contains %r (...%s...)"
                  % (name, m.group(0),
                     scrubbed[max(0, i - 60):i + 60]))
+        # Lane 90 r39 fix (review r38 B3): the bare backstop matches the
+        # RAW text, as r38 did. Normalisation blanks punctuation, so
+        # CU-201's qualified comparative "any redeemer accepts, exactly
+        # as the source" (LIMITATIONS.md: "exactly" modifies the "as the
+        # source" comparison) false-positived. Paraphrases carrying a
+        # bare universal object stay caught by ACCEPT_CLAIM_RE above.
         for pat in ("fails OPEN", "accepts exactly"):
-            pm = re.search(pat, scrubbed, re.IGNORECASE)
+            pm = re.search(pat, text, re.IGNORECASE)
             if pm:
                 i = pm.start()
                 fail(u, "gap-text", "%s contains %r (...%s...)"
                      % (name, pat,
-                        scrubbed[max(0, i - 60):i + 60]))
+                        text[max(0, i - 60):i + 60].replace("\n", " / ")))
 
 
 def check_release_manifest(root):

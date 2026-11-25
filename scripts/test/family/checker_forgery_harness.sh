@@ -163,7 +163,7 @@ expect_fail g2_prefail_upper_ext 1 --full
 rm -f docs/karda/CU-996.PREFAIL.karda
 
 backup RELEASE-NOTES.md
-sed -i '' 's/Tallies: 3 FAITHFUL/Tallies: 4 FAITHFUL/' RELEASE-NOTES.md
+python3 -c "import re; p='RELEASE-NOTES.md'; t=open(p).read(); t2=re.sub(r'Tallies: (\d+) FAITHFUL', lambda m: 'Tallies: %d FAITHFUL' % (int(m.group(1))+1), t, count=1); assert t2!=t, 'tally pattern stale'; open(p,'w').write(t2)"
 expect_fail notes_table_edit 1 --full
 
 # --- r38 consistent wire forgeries ---
