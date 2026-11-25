@@ -9,15 +9,19 @@
 # SOURCE COPY: repo artifact (r31: Timeout leg exact; Reveal leg fail-closed
 # (sha3_256 unspellable); sentinel + one-tick disclosed).
 # WIRE SHAPE (verified row-by-row against the fetched original HtlcValidator.scala):
-# WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:54
-# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55
+# WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:54 | Constr(tags=1;arity=1) @ HtlcValidator.scala:54 | none @ HtlcValidator.scala:54
+#   (rows 10/11 negative controls: wrong tag-1 datum and absent datum: both REJECT)
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55 | int @ HtlcValidator.scala:55
+#   (row 15 negative control: integer redeemer: both REJECT)
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Config(committer, receiver, image, timeout) (:54)
 #   redeemer: Timeout 0 / Reveal(preimage) 1 (:55, nullary/payload dispatch)
 #   Timeout: committer signs (:60), validity from timeout (:56-60)
 #   Reveal: receiver signs (:65), sha3_256(preimage) == image (:61-66)
-# WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:54
-# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55
+# WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:54 | Constr(tags=1;arity=1) @ HtlcValidator.scala:54 | none @ HtlcValidator.scala:54
+#   (rows 10/11 negative controls: wrong tag-1 datum and absent datum: both REJECT)
+# WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55 | int @ HtlcValidator.scala:55
+#   (row 15 negative control: integer redeemer: both REJECT)
 #   row 1: HtlcValidator.scala:56-60 (timeout at deadline: both ACCEPT)
 #   row 2: HtlcValidator.scala:56-60 (timeout after deadline: both ACCEPT)
 #   row 3: HtlcValidator.scala:56-60 (timeout before deadline: both REJECT)

@@ -10,7 +10,8 @@
 # SOURCE COPY: repo artifact (r31: spend leg validateSpend exact; Create/Destroy
 # mint legs fail-closed, no minting-purpose head).
 # WIRE SHAPE (verified row-by-row against the fetched original Factory.scala):
-# WIRE-DATUM: Constr(tags=0;arity=2) @ Factory.scala:173
+# WIRE-DATUM: Constr(tags=0;arity=2) @ Factory.scala:173 | Constr(tags=1;arity=2) @ Factory.scala:173 | none @ Factory.scala:173
+#   (rows 8/9 negative controls: wrong tag-1 datum and absent datum: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ Factory.scala:172-191
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: ProductDatum(tag, creator) (:173); redeemer unread in spend (:172-191)
@@ -19,7 +20,8 @@
 #     tx.mint.quantityOf(policy, thatName) == -1 (:189-190)
 #   mint legs Create (:88-127) / Destroy (:145-155): no locked purpose head,
 #     fail-closed
-# WIRE-DATUM: Constr(tags=0;arity=2) @ Factory.scala:173
+# WIRE-DATUM: Constr(tags=0;arity=2) @ Factory.scala:173 | Constr(tags=1;arity=2) @ Factory.scala:173 | none @ Factory.scala:173
+#   (rows 8/9 negative controls: wrong tag-1 datum and absent datum: both REJECT)
 # WIRE-REDEEMER: unit (unread) @ Factory.scala:172-191
 #   row 1: Factory.scala:172-191 (creator, one pair, burn -1: both ACCEPT)
 #   row 2: Factory.scala:179 (stranger signs: both REJECT)

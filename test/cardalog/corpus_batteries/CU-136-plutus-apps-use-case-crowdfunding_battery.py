@@ -24,8 +24,9 @@
 # WIRE-DATUM: bytes | Constr(tags=0;arity=1) @ Crowdfunding.hs:137
 #   (bytes is the original wire shape; the Constr alternative is the rejected
 #   non-original shape pinned by the wrapped-datum rows)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0..1) @ Crowdfunding.hs:101-103
-#   (tag 1 with a payload field is fed by the tag-dispatch row; dispatch ignores fields)
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ Crowdfunding.hs:101-103 | Constr(tags=1;arity=0..1) @ Crowdfunding.hs:101-103 | Constr(tags=2;arity=0) @ Crowdfunding.hs:101-103
+#   (row 15 negative control: tag-2 redeemer: both REJECT; tag 1 with a payload
+#   field is fed by the tag-dispatch row 16; dispatch ignores fields)
 #   row 1: Crowdfunding.hs:146-152 (Refund, contributor signs, From=2000: both ACCEPT)
 #   row 2: Crowdfunding.hs:146-152 (Refund, contributor signs, From=2500, no upper bound: both ACCEPT)
 #   row 3: Crowdfunding.hs:146-152 (Refund, stranger signs: both REJECT)

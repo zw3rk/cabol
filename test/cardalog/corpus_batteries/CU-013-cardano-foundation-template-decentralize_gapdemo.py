@@ -16,7 +16,8 @@
 #     RemoveDelegate{delegate} 2 (identity.ak:30-34)
 #   every leg: exactly one continuing output at same address with decoded next state (identity.ak:57-68);
 #     value preservation input_value == output_value (:80, :95, :107)
-# WIRE-DATUM: Constr(tags=0;arity=2) @ identity.ak:20-28
+# WIRE-DATUM: Constr(tags=0;arity=2) @ identity.ak:20-28 | Constr(tags=7;arity=1) @ identity.ak:54-55 | none @ identity.ak:54-55
+#   (rows 5/6 negative controls: malformed tag-7 datum and absent datum: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0..2;arity=0..2) @ identity.ak:30-34
 #   row 1: identity.ak:57-63 (TransferOwner, no continuing cell: disclosed over-accept)
 #   row 2: identity.ak:57-63 (AddDelegate, no continuing cell: disclosed over-accept)
