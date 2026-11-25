@@ -56,8 +56,8 @@ verdict per row; ledger counts are original-verdict counts). A nonzero
 pluc exit is a reject when stderr carries a deterministic evaluation
 failure ("Evaluation error" or a "Type mismatch: <builtin>() failed"
 builtin fault, which is how default-level D2 faults report). Needs the
-built karda exe and the approved pluc; slow. The make coverage gate runs
---check only (static, offline, fast).
+built karda exe and the approved pluc; slow. The make coverage gate
+(test-karda-corpus-records) runs --check and then --check --reverify.
 Exit 0 on pass; exit 1 with FAIL lines otherwise.
 """
 import json
@@ -83,6 +83,21 @@ EXE_REL = "_build/install/default/bin/karda"
 PLUC = ("/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc")
 MEASURE = "fidelity on source-shaped data"
 FORBIDDEN = ("the artifact accepts", "fails OPEN", "accepts exactly")
+# Lane 90 r38 (review r37 B3d): rule E matches case-insensitively and
+# for every determiner (the/this/that artifact accepts ...), so "The
+# artifact accepts every bid" and "this artifact accepts every bid" fail
+# like the lowercase "the" form. The fail-closed registration "the
+# artifact accepts nothing and rejects nothing" stays benign, but only
+# when it does not continue "... but <accept claim>" (negative
+# lookahead), and "<det> artifact accepts nothing" is benign wherever it
+# stands (a gap record registering no acceptance).
+ACCEPT_CLAIM_RE = re.compile(r"(the|this|that)\s+artifact\s+accepts\b",
+                             re.IGNORECASE)
+BENIGN_FAIL_CLOSED_RE = re.compile(
+    r"the artifact accepts nothing and rejects nothing(?!\s+but\b)",
+    re.IGNORECASE)
+BENIGN_ACCEPTS_NOTHING_RE = re.compile(
+    r"(the|this|that)\s+artifact\s+accepts\s+nothing\b", re.IGNORECASE)
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -533,6 +548,14 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         if brow.get("artifact") not in ("accept", "reject"):
             fail(u, "battery", "spec row %s artifact %r not accept/reject"
                  % (name, brow.get("artifact")))
+        # Lane 90 r38 (review r37 B3a): a FAITHFUL battery carries no
+        # DIFF row — expect and artifact agree on every row. (A row
+        # where they differ is a disclosed DIFF, PARTIAL only.)
+        if row.get("class") == "FAITHFUL" and \
+                brow.get("expect") != brow.get("artifact"):
+            fail(u, "battery", "FAITHFUL spec row %s is a DIFF row "
+                 "expect=%s artifact=%s" % (name, brow.get("expect"),
+                                            brow.get("artifact")))
         shape = brow.get("datum_shape")
         if shape is not None:
             if spec_purpose != "spending":
@@ -578,11 +601,39 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if len(rows) != rt:
         fail(u, "battery", "log has %d rows, ledger rows_tested=%d"
              % (len(rows), rt))
+    # Lane 90 r38 (review r37 B3b): every spec row is cross-checked
+    # against its log row — the name sets agree and expect/artifact are
+    # identical per row. A JSON-only flip (spec row expect/artifact
+    # changed with the log untouched) fails here.
+    spec_by_name = {}
+    for brow in spec_rows:
+        if brow.get("name") in spec_by_name:
+            fail(u, "battery", "spec has duplicate row %r" % brow.get("name"))
+        spec_by_name[brow.get("name")] = brow
+    log_by_name = {}
+    for lname, lexpect, lartifact, _why, _l1, _g1, _l2, _g2, _v in rows:
+        if lname in log_by_name:
+            fail(u, "battery", "log has duplicate row %r" % lname)
+        log_by_name[lname] = (lexpect, lartifact)
+    for sname, brow in sorted(spec_by_name.items()):
+        if sname not in log_by_name:
+            fail(u, "battery", "spec row %s has no log row" % sname)
+        elif log_by_name[sname] != (brow.get("expect"), brow.get("artifact")):
+            fail(u, "battery", "spec row %s is expect=%s artifact=%s, "
+                 "log row is expect=%s artifact=%s"
+                 % ((sname, brow.get("expect"), brow.get("artifact"))
+                    + log_by_name[sname]))
+    for lname in sorted(log_by_name):
+        if lname not in spec_by_name:
+            fail(u, "battery", "log row %s has no spec row" % lname)
     n_acc = n_rej = 0
     for name, expect, artifact, why, l1, g1, l2, g2, verdict in rows:
         if verdict != "OK" or g1 != artifact or g2 != artifact:
             fail(u, "battery", "row %s not default==o1==artifact %s"
                  % (name, artifact))
+        elif row.get("class") == "FAITHFUL" and expect != artifact:
+            fail(u, "battery", "FAITHFUL log row %s is a DIFF row "
+                 "expect=%s artifact=%s" % (name, expect, artifact))
         elif expect == "accept":
             n_acc += 1
         else:
@@ -683,29 +734,44 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
                     fail(u, "gap-prefail", "prefail log has no RESULT line")
     # --- rule E (text): no accept language in karda-owned record text ---
     # Lane 90 r37: the check covers every ## karda... section (rule E
-    # bit on the ## karda-r36 battery sections). The one benign form is
-    # the exact fail-closed sentence "the artifact accepts nothing and
-    # rejects nothing" (a gap unit registering no acceptance); every
-    # other "the artifact accepts ..." claim is fail-open language and
-    # fails, as do "fails OPEN" and "accepts exactly".
-    benign = "the artifact accepts nothing and rejects nothing"
+    # bit on the ## karda-r36 battery sections). The old single-section
+    # match skipped the ## karda-r36 battery sections, so accept-language
+    # planted there passed. Lane 90 r38 (review r37 B3d): the match is
+    # case-insensitive and determiner-robust ("The ...", "this ..."),
+    # and the benign fail-closed registration no longer masks a
+    # continuation ("... rejects nothing but every bid" fails). The
+    # scope stays karda-owned sections (the .karda header, ## karda...
+    # sections, the ledger disclosure): accept-language in other lanes'
+    # sections or free-form notes is out of scope by design.
     for name, text in karda_texts(root, u, row).items():
-        scrubbed = text.replace(benign, "")
-        for pat in FORBIDDEN:
-            if pat in scrubbed:
-                i = scrubbed.index(pat)
+        scrubbed = BENIGN_FAIL_CLOSED_RE.sub(
+            "", BENIGN_ACCEPTS_NOTHING_RE.sub("", text))
+        m = ACCEPT_CLAIM_RE.search(scrubbed)
+        if m:
+            i = m.start()
+            fail(u, "gap-text", "%s contains %r (...%s...)"
+                 % (name, m.group(0),
+                    scrubbed[max(0, i - 60):i + 60].replace("\n", " / ")))
+        for pat in ("fails OPEN", "accepts exactly"):
+            pm = re.search(pat, scrubbed, re.IGNORECASE)
+            if pm:
+                i = pm.start()
                 fail(u, "gap-text", "%s contains %r (...%s...)"
-                     % (name, pat, scrubbed[max(0, i - 60):i + 60].replace("\n", " / ")))
+                     % (name, pat,
+                        scrubbed[max(0, i - 60):i + 60].replace("\n", " / ")))
 
 
 def check_release_manifest(root):
-    """Rule G2 (r36, r37): the NOT-FOR-RELEASE manifest lists exactly
-    ALL tracked fail-open prefail sources in every frozen battery dir
-    (r31, r34, r36: 98 + 98 + 100 = 296 — evidence, not examples), and
-    no *.prefail.karda lives anywhere else in the tree. Lane 90 r37
-    (review r36 B5): the r36 check listed only the 100 r36 sources, so
-    196 tracked r31/r34 sources and new prefail files under docs/ (or
-    any other dir) passed unchecked."""
+    """Rule G2 (r36, r37, r38): the NOT-FOR-RELEASE manifest lists
+    exactly ALL tracked fail-open prefail sources in every frozen
+    battery dir (r31, r34, r36: 98 + 98 + 100 = 296 — evidence, not
+    examples), and no *.prefail.karda lives anywhere else in the tree.
+    Lane 90 r37 (review r36 B5): the r36 check listed only the 100 r36
+    sources, so 196 tracked r31/r34 sources and new prefail files under
+    docs/ (or any other dir) passed unchecked. Lane 90 r38 (review
+    r37 B3e): the extension match is case-insensitive (a .PREFAIL.karda
+    plant fails); the walk covers the whole tree on disk (untracked
+    plants included), not just git-tracked paths."""
     manp = os.path.join(root, RELEASE_MANIFEST_REL)
     if not os.path.exists(manp):
         fail("-", "release-manifest", "missing %s" % RELEASE_MANIFEST_REL)
@@ -720,7 +786,7 @@ def check_release_manifest(root):
         if not os.path.isdir(batt):
             continue
         for f in os.listdir(batt):
-            if f.endswith(".prefail.karda"):
+            if f.lower().endswith(".prefail.karda"):
                 present.add("corpus-idiomatic/cardano-2026-08-29/"
                             + batt_dir + "/" + f)
     for p in sorted(present - listed):
@@ -736,7 +802,7 @@ def check_release_manifest(root):
             dirnames[:] = []
             continue
         for f in files:
-            if f.endswith(".prefail.karda"):
+            if f.lower().endswith(".prefail.karda"):
                 fail("-", "release-manifest",
                      "prefail source outside frozen battery dirs: %s"
                      % os.path.relpath(os.path.join(dirpath, f), root))

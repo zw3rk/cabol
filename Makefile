@@ -679,7 +679,9 @@ examples-karda: ## Compile every examples/karda/*.karda via karda CLI
 test-karda-examples: examples-karda ## Gate: examples/karda compile (depends on examples-karda)
 
 test-karda-corpus-records: ## Check every Karda corpus unit record mechanically (coverage gate)
+	@DUNE_CACHE=disabled dune build -j 1 @install
 	@timeout 300 python3 scripts/test/family/check_karda_corpus_records.py --check
+	@timeout 1500 python3 scripts/test/family/check_karda_corpus_records.py --check --reverify
 
 generate-karda-corpus-records: ## Regenerate Karda corpus tallies + RELEASE-NOTES table from the ledger
 	@timeout 300 python3 scripts/test/family/check_karda_corpus_records.py --regen
