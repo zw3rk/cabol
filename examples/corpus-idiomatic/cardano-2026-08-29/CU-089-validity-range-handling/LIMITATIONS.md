@@ -6,16 +6,12 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Source has no validator/purpose; SPENDING CONTEXT is the artifact vehicle (ABA-20) — no purpose swapped because none exists. WITH Ctx.SCRIPT AS SPENDING is likewise sanctioned, but adds no purpose-specific branch here: upper-bound half stays unspellable in the direction the source needs
-(the ValidityEnd fence spells only the mirror, probe
-ABA-21-validity-end-fence.abas).
+- Source has no validator/purpose; SPENDING CONTEXT is the artifact vehicle (ABA-20) — no purpose swapped because none exists. WITH Ctx.SCRIPT AS SPENDING is likewise sanctioned, but adds no purpose-specific branch here: the tx-end fence direction compiles (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`), and this pure-library source has no tx range to fence — the unexpressed part is the source-datatype upper-half resolution below.
 - NormalizedTimeRange datatype (.ak:16-22) untranslated: in-file TYPEs
 compile (probe ABA-20-infile-type.abas) but the datatype ranges over the
 unspellable upper-bound half; variants named in comments only.
 - Function abstraction (normalize_time_range, resolve_lower, resolve_upper) kept as comments, not helpers: named FUNCTIONs exist, but the helpers range over the untranslated NormalizedTimeRange datatype; only resolve_lower's semantics are re-expressed, via the Ctx.ValidityStart checked view.
-- Upper-bound half untranslatable in the direction the source needs: the
-ValidityEnd fence spells only the mirror (probe
-ABA-21-validity-end-fence.abas) — resolve_upper, the Always/FromNegInf/ToPosInf arms, and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) are not expressed.
+- Upper-bound half: the tx-end fence direction compiles (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`), so no tx fence is missing — what is not expressed is the source-datatype resolution: resolve_upper over the Always/FromNegInf/ToPosInf arms and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) range over the untranslated NormalizedTimeRange datatype (ABA-20).
 - Fail-closed reject-all posture (ABA-22, CU-017 precedent; unreached --
 refuses at :87:5, no artifact ships): single REJECT; no branch points exist on this surface for per-leg messages.
 - Forced fail-closed deviation (unreached): NegativeInfinity-lower ranges,

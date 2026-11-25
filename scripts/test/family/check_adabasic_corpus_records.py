@@ -684,12 +684,23 @@ def check_capability_manifest(root, rows, entries, positives=()):
         # r33 B2: a control twin must test the same contract (optionally
         # suffixed Control). A trivial unrelated program as the control
         # (the review's M6) proves nothing about the probe's construct.
+        # r33 B3: existence is checked FIRST with fail (a missing probe
+        # or control must fail the gate; silently continuing is fail-open).
+        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
+        if not os.path.exists(ppath):
+            fail("-", "capability-manifest", "probe file missing: %s" % probe)
+            continue
+        cpath = os.path.join(root, CAPABILITY_PROBES_REL, control)
+        if not os.path.exists(cpath):
+            fail("-", "capability-manifest",
+                 "control twin missing: %s" % control)
+            continue
         try:
-            pcode = open(os.path.join(root, CAPABILITY_PROBES_REL, probe),
-                         encoding="utf-8").read()
-            ccode = open(os.path.join(root, CAPABILITY_PROBES_REL, control),
-                         encoding="utf-8").read()
-        except OSError:
+            pcode = open(ppath, encoding="utf-8").read()
+            ccode = open(cpath, encoding="utf-8").read()
+        except OSError as e:
+            fail("-", "capability-manifest",
+                 "probe/control unreadable: %s" % e)
             continue
         pname = re.search(r"(?m)^CONTRACT\s+(\S+)", pcode)
         cname = re.search(r"(?m)^CONTRACT\s+(\S+)", ccode)
@@ -700,13 +711,6 @@ def check_capability_manifest(root, rows, entries, positives=()):
                  "control contract %s is not the probe contract %s (+Control)"
                  % (cname.group(1) if cname else None,
                     pname.group(1) if pname else None))
-        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
-        if not os.path.exists(ppath):
-            fail("-", "capability-manifest", "probe file missing: %s" % probe)
-        cpath = os.path.join(root, CAPABILITY_PROBES_REL, control)
-        if not os.path.exists(cpath):
-            fail("-", "capability-manifest",
-                 "control twin missing: %s" % control)
         if not detail or len(detail) < 8:
             fail("-", "capability-manifest",
                  "probe %s detail %r is not a refusal substring" % (probe,
@@ -788,13 +792,20 @@ def check_capability_positives(root, rows, positives):
         # of the probe (the review's M5) compiles but proves none of
         # the claimed capability. Words the detail marks missing are
         # exempt (the live compile proves their absence).
+        # r33 B3: a missing positive probe must fail loudly, not skip.
+        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
+        if not os.path.exists(ppath):
+            fail("-", "capability-manifest",
+                 "positive probe file missing: %s" % probe)
+            continue
         try:
             code = "\n".join(
                 line for line in open(
-                    os.path.join(root, CAPABILITY_PROBES_REL, probe),
-                    encoding="utf-8").read().splitlines()
+                    ppath, encoding="utf-8").read().splitlines()
                 if not line.startswith("'"))
-        except OSError:
+        except OSError as e:
+            fail("-", "capability-manifest",
+                 "positive probe unreadable: %s" % e)
             continue
         exempt = set()
         for m in re.finditer(r"[A-Z][A-Z0-9_]{2,}", detail):
@@ -808,10 +819,6 @@ def check_capability_positives(root, rows, positives):
                 fail(probe, "probe-construct",
                      "positive probe code lacks its detail construct %r"
                      % tok)
-        ppath = os.path.join(root, CAPABILITY_PROBES_REL, probe)
-        if not os.path.exists(ppath):
-            fail("-", "capability-manifest",
-                 "positive probe file missing: %s" % probe)
         if not detail or len(detail) < 8:
             fail("-", "capability-manifest",
                  "positive probe %s detail %r too short" % (probe, detail))

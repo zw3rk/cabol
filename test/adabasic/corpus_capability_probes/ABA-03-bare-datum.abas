@@ -1,0 +1,16 @@
+' Capability probe ABA-03/bare-datum (lane 99 r33 B3): a bare-bytes datum
+' has no checked lowering on the Constr-only DIM surface. Mirror of the
+' attested zero-field record DIM (probe ABA-03-zero-field-datum.abas)
+' with the USES record replaced by a bare ByteString binding, so every
+' other leg is valid and the only refusal is the bare datum. Must refuse;
+' if it ever compiles, every bare-bytes/positional datum gap claim is false.
+CONTRACT ProbeBareDatum
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM Bare AS ByteString = Ctx.Datum
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

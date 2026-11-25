@@ -54,10 +54,7 @@ Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - lic
 - Whole evolve policy inexpressible -> fail-closed ladder (ABA-22 rung b): CASE Evolve rejects; artifact rejects every spend, strictly stronger than the source
 - No tx input/output/value/datums-dict access (ABA-08): ordered_inputs, tail_list compensations, output address/value/datum checks (pool.ak:62-71, :113, :137, :167, :181) untranslatable
 - No iteration (ABA-13): list.map over request_indices and the zip walk (pool.ak:62-69, :111; utils.ak:80-91) untranslatable
-- Validity-range upper bound unspellable in the direction the gate needs (ABA-20):
-the deadline gate reads validity END (:57-58, :169); the ValidityEnd fence spells
-only the mirror (probe ABA-21-validity-end-fence.abas); no deadline REQUIRE written
--- comparing against Ctx.ValidityStart would swap the bound
+- Deadline fence direction spellable (ABA-20): the deadline gate reads validity END (:57-58, :169) and the ValidityEnd fence spells that direction (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`); no deadline REQUIRE is written because the arm is fail-closed at dispatch on the input/output/iteration legs above — a fence alone would authorize nothing
 - Redeemer payload request_indices unreadable (ABA-12/ABA-20): scalar key/time
 views spell in REQUIRE positions (probe ABA-08-redeemer-key-view.abas); record
 payloads read only by bare SELECT CASE constructor selection, and these types are
