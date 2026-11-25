@@ -31,7 +31,7 @@
 | CU-019-cardano-foundation-template-factory-aike | RECORDED-GAP | 4 | 1/1 | 0/3 |  |
 | CU-020-cardano-foundation-template-factory-scal | PARTIAL | 14 | 3/3 | 11/11 |  |
 | CU-021-cardano-foundation-template-htlc-aiken | PARTIAL | 23 | 5/5 | 13/18 |  |
-| CU-022-cardano-foundation-template-htlc-scalus | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-LOCAL-DATUM-SCHEMA |
+| CU-022-cardano-foundation-template-htlc-scalus | PARTIAL | 16 | 2/4 | 11/12 |  |
 | CU-023-cardano-foundation-template-lottery-aike | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-INT-INFIX-PLUS,CAP-DATUM-SCHEMA-MODULE |
 | CU-024-cardano-foundation-template-lottery-scal | PARTIAL | 12 | 2/4 | 8/8 |  |
 | CU-025-cardano-foundation-template-payment-spli | RECORDED-GAP | 0 | 0/0 | 0/0 |  |

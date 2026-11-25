@@ -69,3 +69,9 @@ Lane uncertainties for the reviewer: Lane id: the ask mandates 'w1-cc-0022-karda
 - Net acceptance relation against the source (PAS-19): the commit arm is preserved; the reveal arm is weaker on time (no upper fence) and neither weaker nor stronger on the preimage (different hash family), so overall the artifact is neither weaker nor stronger — each accepts transactions the other rejects.
 
 Lane uncertainties for the reviewer: Main judgment call: StartsAtOrAfter vs StartsAfter. The Scalus source does a direct INCLUSIVE comparison (timeout <= validFrom; "validFrom is inclusive, hence 10 <= 10 is correct", HtlcValidator.scala:57-59) — not vodka valid_after — so PAS-16's by-helper rule gives the inclusive spelling; sibling CU-021 (same template, Aiken) took strict StartsAfter from its own vodka pin, so the two siblings intentionally differ. The source's finite(0) default (non-finite lower bound -> 0 -> commit fails) is folded into the inclusive spelling (non-finite -> fail), matching PAS-16's non-finite->False ground. Parse gate NOT run: this lane's ask forbids running parsers/compilers; shell 2 is the parse-expected route-register form (style-guide parse-gate note). The datum-Option unwrap and purpose guard are treated as structural absorptions, not policy gaps. Senior review is queued (reviewer: queued); I never self-accept.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL (was RECORDED-GAP E3102), rows=16 accepts=2/4 rejects=11/12 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-022-cardano-foundation-template-htlc-scalus_battery.py (verify 16-row table).
+- Change: sibling config_v1 installed (E3102 retired); Timeout leg exact.
+- Disclosure: Reveal leg fail-closed (sha3_256 unspellable, row 6); sentinel timeout<=0 corner (row 9); open-lower one-tick accept-more (row 16, non-ledger class). CAP-LOCAL-DATUM-SCHEMA retired.
