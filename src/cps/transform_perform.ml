@@ -398,6 +398,21 @@ let lane86_marked_exact_guard = function
       || String.starts_with ~prefix:"exzero" v
   | _ -> false
 
+(** Lane 86 r32 (review r30 B4): the COMPUTE per-receiver overflow
+    flag ([sizeovf...], minted at [transform.ml]'s checked-COMPUTE
+    lowering; the nested-take spelling is already [lane86ck]). The
+    outer size decision and the conditional-store guard read it, and
+    the historical splice copies the following statements into both
+    arms — one real copy per arm, so n consecutive checked COMPUTEs
+    build 2^n nodes. Like the exact guards above, recognised ONLY by
+    [lane86_share_join_rest] (never by [splice_kernel]'s marked
+    case), so loop-kernel splicing and binder spellings keep today's
+    shape; the join's own gates (no halt, no self, no exit) still
+    decline where the splice is required. *)
+let lane86_marked_sizeovf = function
+  | TVar v -> String.starts_with ~prefix:"sizeovf" v
+  | _ -> false
+
 (** If [e] is a loop fixpoint application [(fix (lambda self. ...))],
     return the self binder name. Loops are the only producers of
     [fix] applications. Deliberately NOT matched through [TLocated]
@@ -2076,11 +2091,12 @@ and append_tracked count ?(force_gate = false) ?(push = false)
     the tail a single time. Evaluation order and values are unchanged
     (the jump fires exactly where the inlined tail would have run).
 
-    Applies only to lane-86-marked joins (checked size branches
-    and exact-arithmetic guards) whose arms complete cleanly on every
-    path (no halt, no loop-self application, no loop-exit transfer);
-    anything else returns [None] and the caller keeps the historical
-    splice, which stays correct. Loop-kernel pushes ([push]) also keep
+    Applies only to lane-86-marked joins (checked size branches,
+    exact-arithmetic guards and COMPUTE size flags) whose arms
+    complete cleanly on every path (no halt, no loop-self application,
+    no loop-exit transfer); anything else returns [None] and the
+    caller keeps the historical splice, which stays correct.
+    Loop-kernel pushes ([push]) also keep
     the historical splice: a join continuation reads as transfer-tailed
     to an enclosing push, which would absorb (drop) the outer tail the
     historical inlined shape runs. Byte impact is confined to programs
@@ -2091,7 +2107,11 @@ and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
   let branch_applies_selfs branch =
     VarSet.exists (fun s -> contains_self_app s branch) selfs
   in
-  if not (lane86_marked_check c || lane86_marked_exact_guard c) then None
+  if
+    not
+      (lane86_marked_check c || lane86_marked_exact_guard c
+     || lane86_marked_sizeovf c)
+  then None
   else if push then None
   else if branch_halts th || branch_halts el then None
   else if branch_applies_selfs th || branch_applies_selfs el then None
