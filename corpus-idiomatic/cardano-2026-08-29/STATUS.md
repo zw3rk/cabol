@@ -849,6 +849,7 @@ Live split 7/22/126.
   -O1; r27 battery superseded.
 - **B1:** CU-031 RECORDED-GAP -> PARTIAL: Withdraw exact via owner param; ExecuteTx dropped fail-closed; r32 battery 8 rows (2+5).
 - **B1:** CU-032 RECORDED-GAP -> PARTIAL: combined owner-or-mof program over two sidecars; r32 battery 13 rows (6+7).
+- **B2 (r34, review r33):** CU-032 union split into two neutralized single-policy deployments (owner: required=4 kills the mof legs; mof: owner=nobody zero key); r32 battery rewritten to 17 rows (9+8) incl. the reviewer cross-sign rows (o1+o2, o1+o2+o3 reject on owner; o1-only rejects on mof) plus one disclosed nobody-signs residual.
 - **B1:** CU-106 RECORDED-GAP -> PARTIAL: TearDown exact incl same-key; Micropayments dropped; r32 battery 14 rows (4+7).
 - **B1:** CU-111 RECORDED-GAP -> PARTIAL: one static tree instance; r32 battery 10 rows (3+5).
 - **B1:** CU-117 RECORDED-GAP -> PARTIAL: Refund exact; Claim dropped; r32 battery 9 rows (2+5).
