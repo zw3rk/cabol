@@ -1408,17 +1408,18 @@ let build_isolated_closure () =
   in
   let bin = Filename.concat dest "_build/install/default/bin" in
   let marker = Filename.concat dest ".cabol-d123-closure" in
-  let binaries_present =
-    List.for_all
-      (fun name -> Sys.file_exists (Filename.concat bin name))
-      frontend_names
-  in
+  let lock_path = dest ^ ".lock" in
   let live_hashes () =
     List.map
       (fun name -> (name, hash_installed_executable bin name))
       frontend_names
   in
-  let ready_hashes =
+  let is_ready () =
+    let binaries_present =
+      List.for_all
+        (fun name -> Sys.file_exists (Filename.concat bin name))
+        frontend_names
+    in
     match parse_closure_marker marker with
     | Some (marked_tree, hashes)
       when binaries_present && String.equal marked_tree tree
@@ -1426,45 +1427,61 @@ let build_isolated_closure () =
         Some hashes
     | _ -> None
   in
+  let build_fresh () =
+    if Sys.file_exists dest then remove_tree dest;
+    Unix.mkdir dest 0o700;
+    let common =
+      git_capture ~repo:repo_root [ "rev-parse"; "--git-common-dir" ]
+    in
+    let common =
+      if Filename.is_relative common then Filename.concat repo_root common
+      else common
+    in
+    let tarball = Filename.concat dest "closure.tar" in
+    let stdout_path = Filename.concat dest "archive.stdout" in
+    let stderr_path = Filename.concat dest "archive.stderr" in
+    let code =
+      run_argv ~stdout_path ~stderr_path
+        [| git_executable (); "--git-dir"; common; "archive"; "--format=tar";
+           "-o"; tarball; tree |]
+    in
+    if code <> 0 then
+      assert_failure ("git archive failed: " ^ read_file stderr_path);
+    let code =
+      run_argv ~stdout_path ~stderr_path
+        [| tar_executable (); "-C"; dest; "-xf"; tarball |]
+    in
+    if code <> 0 then
+      assert_failure ("tar extract failed: " ^ read_file stderr_path);
+    Unix.unlink tarball;
+    let code =
+      run_cwd ~cwd:dest ~stdout_path ~stderr_path
+        [| dune_executable (); "build"; "-j"; "1"; "@install" |]
+    in
+    if code <> 0 then
+      assert_failure
+        ("isolated dune build @install failed: " ^ read_file stderr_path);
+    write_closure_marker ~path:marker ~tree ~bin;
+    live_hashes ()
+  in
+  (* The default processes runner forces the isolated-closure lazy in every
+     worker at once. The workers share one deterministic dest, so the
+     check-and-rebuild must be serialized: concurrent remove_tree / git
+     archive / tar extract / unlink races make the loser die with ENOENT on
+     closure.tar, and every later closure test in that worker re-raises the
+     memoized failure. lockf releases when the holder exits, so a killed
+     worker cannot wedge later runs. *)
   let hashes =
-    match ready_hashes with
-    | Some hashes -> hashes
-    | None ->
-        if Sys.file_exists dest then remove_tree dest;
-        Unix.mkdir dest 0o700;
-        let common =
-          git_capture ~repo:repo_root [ "rev-parse"; "--git-common-dir" ]
-        in
-        let common =
-          if Filename.is_relative common then Filename.concat repo_root common
-          else common
-        in
-        let tarball = Filename.concat dest "closure.tar" in
-        let stdout_path = Filename.concat dest "archive.stdout" in
-        let stderr_path = Filename.concat dest "archive.stderr" in
-        let code =
-          run_argv ~stdout_path ~stderr_path
-            [| git_executable (); "--git-dir"; common; "archive"; "--format=tar";
-               "-o"; tarball; tree |]
-        in
-        if code <> 0 then
-          assert_failure ("git archive failed: " ^ read_file stderr_path);
-        let code =
-          run_argv ~stdout_path ~stderr_path
-            [| tar_executable (); "-C"; dest; "-xf"; tarball |]
-        in
-        if code <> 0 then
-          assert_failure ("tar extract failed: " ^ read_file stderr_path);
-        Unix.unlink tarball;
-        let code =
-          run_cwd ~cwd:dest ~stdout_path ~stderr_path
-            [| dune_executable (); "build"; "-j"; "1"; "@install" |]
-        in
-        if code <> 0 then
-          assert_failure
-            ("isolated dune build @install failed: " ^ read_file stderr_path);
-        write_closure_marker ~path:marker ~tree ~bin;
-        live_hashes ()
+    let lock_fd =
+      Unix.openfile lock_path [ Unix.O_WRONLY; Unix.O_CREAT ] 0o600
+    in
+    Fun.protect
+      ~finally:(fun () -> Unix.close lock_fd)
+      (fun () ->
+        Unix.lockf lock_fd Unix.F_LOCK 0;
+        (match is_ready () with
+        | Some hashes -> hashes
+        | None -> build_fresh ()))
   in
   let receipt =
     `Assoc
