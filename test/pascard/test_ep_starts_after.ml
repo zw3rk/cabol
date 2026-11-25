@@ -838,8 +838,10 @@ let test_strict_or_composes _ =
     [] Accept
 
 (* + degenerate ranges reject on the locked route: a NegInf lower
-   bound starts before every deadline, and a malformed range faults
-   fail-closed. The Go redeemer runs the leg. The older-route case
+   bound is leg-false (effective -inf never reaches the deadline, so
+   the bare require rejects at the top level; lane 88 r33 proves the
+   `or`/`not` composition in test_ep_lazy_reads), and a malformed range
+   faults fail-closed. The Go redeemer runs the leg. The older-route case
    twin agrees (pinned in test_strict_case_agrees). *)
 let test_strict_degenerate _ =
   let uplc = compile_cli ~label:"locked case" ~opt:"" locked_case_src in

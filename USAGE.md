@@ -529,10 +529,15 @@ open-bound `StartsAtOrAfter` (6), integer datum reads + comparisons
 (7), `OutputDatum` continuation reads (8), `RewardCredIs` (9),
 redeemer-field reads (10), raw `Bytes` datum fields (11a),
 explicit-preimage `Sha256Of` (11b). Boolean connectives compose legs
-(`and`/`or`/`not`/`if`-`then`-`else`): a transaction with no validity
-start aborts the whole program even inside `or`/`not` (fail-closed —
-no false leg runs the other branch), while malformed shapes, overflow
-and duplicate mint/authority entries stay located rejects. Key slots (`SignedBy` signer,
+(`and`/`or`/`not`/`if`-`then`-`else`): a leg whose validity bound is
+absent is simply false on the path that reads it — a transaction with
+no validity start does not abort the program, so `A or
+StartsAtOrAfter(...)` with `A` true accepts and `not
+StartsAtOrAfter(...)` accepts too (lane 88 r33; symmetric for the
+upper-bound fences with no validity end) — while malformed shapes (a
+non-interval range, a degenerate NegInf upper bound, unknown extended
+tags), overflow and duplicate mint/authority entries stay located
+rejects. Key slots (`SignedBy` signer,
 `ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take a
 `PaymentKeyHash('<56 hex digits>')` const, a declared key constant, a
 `PaymentKeyHash` parameter, or a typed bytes read (datum field,
