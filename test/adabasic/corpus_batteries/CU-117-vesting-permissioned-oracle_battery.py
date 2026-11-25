@@ -109,6 +109,15 @@ def ctx_claim(red, signers, lo, dat=DAT, outs=None, refs=None, validity=None):
     si = C.spending_script_info(TXID, 0, dat)
     return C.script_context(info, red, si)
 
+# Lane 99 r31 C1/B4: infinite-bound validity intervals. The ledger allows
+# a missing lower bound (NegInf); the Refund arm never reads it, so the
+# original accepts and (after the lazy-read fix) the artifact accepts.
+# The Claim arm checks its bound, so both reject on NegInf.
+NEG_INF = C.Constr(0, ())
+def validity(lo_ext, lo_closed, hi_ext=None, hi_closed=True):
+    return C.Constr(0, (C.bound(lo_ext, lo_closed),
+                        C.bound(C.pos_inf() if hi_ext is None else hi_ext, hi_closed)))
+
 cases = [
     ("refund source-signed lower=500 (source ACCEPT)", ctx(REFUND, [SRCKEY], 500), DAT, REFUND, "accept", "accept"),  # contract.py:92-93
     ("refund source-signed lower=2000 (source ACCEPT anytime)", ctx(REFUND, [SRCKEY], 2000), DAT, REFUND, "accept", "accept"),  # contract.py:93
@@ -138,6 +147,11 @@ cases = [
     ("datum 27-byte source + same signer (source ACCEPT bytes equality; artifact stricter REJECT)", ctx(REFUND, [b"\x33" * 27], 500, dat=DAT_SRC27), DAT_SRC27, REFUND, "accept", "reject"),  # contract.py:17
     ("refund no-datum Nothing source-signed (source REJECT V3 wrapper)", ctx(REFUND, [SRCKEY], 500, dat=None), None, REFUND, "reject", "reject"),  # contract.py:92-93
     ("refund rewarding-purpose (source REJECT)", ctx(REFUND, [SRCKEY], 500, purpose=REWARD), DAT, REFUND, "reject", "reject"),  # contract.py:51-55
+    ("refund source-signed no lower bound (source ACCEPT; lane 99 r31 C1)", ctx_claim(REFUND, [SRCKEY], DL, validity=validity(NEG_INF, True)), DAT, REFUND, "accept", "accept"),  # contract.py:92-93
+    ("refund source-signed NegInf lower finite upper (source ACCEPT)", ctx_claim(REFUND, [SRCKEY], DL, validity=validity(NEG_INF, True, C.finite(DL), False)), DAT, REFUND, "accept", "accept"),  # contract.py:92-93
+    ("refund source-signed PosInf lower (source ACCEPT)", ctx_claim(REFUND, [SRCKEY], DL, validity=validity(C.pos_inf(), True)), DAT, REFUND, "accept", "accept"),  # contract.py:92-93
+    ("refund wrong-signer no lower bound (source REJECT)", ctx_claim(REFUND, [OTHER], DL, validity=validity(NEG_INF, True)), DAT, REFUND, "reject", "reject"),  # contract.py:93
+    ("claim beneficiary-signed no lower bound (source REJECT deadline leg)", ctx_claim(CLAIM, [BEN], DL, validity=validity(NEG_INF, True)), DAT, CLAIM, "reject", "reject"),  # contract.py:64-66
 ]
 
 if __name__ == "__main__":

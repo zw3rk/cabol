@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Datum shape is strict (ADDENDUM 2): the source's OpShin attribute access ignores the Constr tag and trailing fields (tag-1 and 7-field datums accept, refund arm), while the artifact's DIM accepts only the exact Constr 0 6-field shape -- the two disclosed shape rows reject here.
+- Datum shape is strict (ADDENDUM 2): the source's OpShin attribute access ignores the Constr tag, trailing fields, and the field types of fields the arm never reads (tag-1 and 7-field datums accept on refund, as do a bytestring deadline and a Constr limit, both unread on refund), while the artifact's DIM accepts only the exact Constr 0 6-field shape with exact field types -- the two disclosed shape rows reject here, and so would unread-field mistyped datums of the same class.
 - fee_address width is strict: the source types it bytes and never reads it on refund (32-byte and empty values accept), while the artifact decodes it as PaymentKeyHash (28 bytes) -- the two disclosed width rows reject here (review-r29 NOTE-ENCODER-UNREACHABLE).
 - Source-identity width is strict: the source compares 27-byte source bytes by equality and accepts when the same 27 bytes sign, while the locked surface has no sub-28-byte signer width (ledger-impossible) -- the disclosed 27-byte row rejects here.
 - Fee-payment leg (contract.py:70-78) inexpressible: output iteration (ABA-13), output-address payment-credential hash comparison and lovelace-amount comparison (ABA-08/ABA-20) all unexposed; Claim arm fails closed via REJECT after its expressible legs.
