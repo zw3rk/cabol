@@ -12,24 +12,34 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      blob sha and the manifest sha256 equals the SOURCE.md sha256.
   D. FAITHFUL/PARTIAL batteries: the ledger-named battery under
      corpus-idiomatic/.../r36-batteries/ (.log + sibling .json) carries the
-     pinned commit, the fetched blob sha + sha256, and per-row cites into
-     the original's wire shape (<source-basename>:<lines>, at least
-     rows_tested of them); every row carries its own `encode:` log line
-     naming the original's encoder for the datum/redeemer bytes used in
-     that row (the encoder definition, test vector, or datum constructor
-     in the fetched original, cited as <source-basename>:<lines>), and the
-     sibling spec row carries the same cite in its `encoder` field, so a
-     battery whose rows were not generated from the original's encoding
-     fails; tally lines parse and add up; every row is default==o1==expect;
-     claim line matches the class; RESULT is CLAIM-VERIFIED; no
-     machine-local absolute path in either file.
+     pinned commit, the fetched blob sha + sha256, the row purpose, and
+     per-row cites into the original's wire shape
+     (<source-basename>:<lines>, at least rows_tested of them); `expect`
+     holds the ORIGINAL's verdict and `artifact` the artifact's (a row
+     where they differ is a disclosed DIFF, PARTIAL only); every row
+     carries its own `encode:` log line naming the original's encoder
+     for the datum/redeemer bytes used in that row (the encoder
+     definition, test vector, or datum constructor in the fetched
+     original, cited as <source-basename>:<lines> with a `def:` quote
+     of the definition), and the sibling spec row carries the same cite
+     in its `encoder` field (also with `def:`); every cite names lines
+     within the recorded `source_lines` of the cited file; spending rows
+     claiming an original-shaped datum carry `datum_shape` (tag +
+     top-level field kinds), verified against the spending ScriptInfo's
+     Just datum extracted from the row arg. A battery whose rows were
+     not generated from the original's encoding fails; tally lines
+     parse and add up from ORIGINAL verdicts; every row is
+     default==o1==artifact; claim line matches the class; RESULT is
+     CLAIM-VERIFIED; no machine-local absolute path in either file.
   E. RECORDED-GAP: no .uplc/.flat artifact under the unit dir; the
      ledger-named refusal battery shows a located KARD-E refusal at default
      and -O1 with no artifact and RESULT CLAIM-VERIFIED (sibling .json
      refusal_re matches); prefail triples where present carry provenance
-     and wire-shape cites; karda-owned record text (.karda leading comment,
-     LIMITATIONS.md ## karda, VERIFICATION.md ## karda, ledger disclosure)
-     contains none of "the artifact accepts" / "fails OPEN" /
+     and wire-shape cites; every karda-owned record text (.karda leading
+     comment, LIMITATIONS.md ## karda... sections, VERIFICATION.md
+     ## karda... sections, ledger disclosure) contains none of
+     "the artifact accepts" (except the exact fail-closed sentence "the
+     artifact accepts nothing and rejects nothing") / "fails OPEN" /
      "accepts exactly".
   F. Tallies + the RELEASE-NOTES.md corpus table are generated from the
      ledger (measure: "fidelity on source-shaped data"); --check verifies
@@ -41,9 +51,13 @@ Usage:
 --reverify also recompiles every unit (default and -O1: gaps must refuse
 with a located diagnostic and ship nothing; FAITHFUL/PARTIAL must compile)
 and re-runs every FAITHFUL/PARTIAL battery spec against the built karda
-exe and the approved pluc (expects the ledger counts). Needs the built
-karda exe and the approved pluc; slow. The make coverage gate runs --check
-only (static, offline, fast).
+exe and the approved pluc (pluc output must equal the spec `artifact`
+verdict per row; ledger counts are original-verdict counts). A nonzero
+pluc exit is a reject when stderr carries a deterministic evaluation
+failure ("Evaluation error" or a "Type mismatch: <builtin>() failed"
+builtin fault, which is how default-level D2 faults report). Needs the
+built karda exe and the approved pluc; slow. The make coverage gate runs
+--check only (static, offline, fast).
 Exit 0 on pass; exit 1 with FAIL lines otherwise.
 """
 import json
@@ -132,6 +146,18 @@ def parse_original(orig):
     return (m.group(1), m.group(2), m.group(3))
 
 
+def karda_sections(sec):
+    """Every karda-owned markdown section: each `## karda...` header
+    (`## karda`, `## karda-r36 battery`, ...) through the next `## `
+    header or end of file. Lane 90 r37 (review r36 B5): the old
+    single-section match skipped the `## karda-r36` battery sections,
+    so accept-language planted there passed."""
+    return [
+        m.group(1)
+        for m in re.finditer(r"^## karda\S*(.*?)(?=^## |\Z)", sec, re.S | re.M)
+    ]
+
+
 def karda_texts(root, unit, row):
     """Karda-owned record text for the forbidden-phrase rule."""
     texts = {}
@@ -148,13 +174,13 @@ def karda_texts(root, unit, row):
     lim = os.path.join(root, UNITS_REL, unit, "LIMITATIONS.md")
     if os.path.exists(lim):
         sec = open(lim, errors="replace").read()
-        m = re.search(r"## karda(.*?)(?=\n## |\Z)", sec, re.S)
-        texts["limitations-karda"] = m.group(1) if m else ""
+        for i, body in enumerate(karda_sections(sec)):
+            texts["limitations-karda-%d" % i] = body
     ver = os.path.join(root, UNITS_REL, unit, "VERIFICATION.md")
     if os.path.exists(ver):
         sec = open(ver, errors="replace").read()
-        m = re.search(r"## karda(.*?)(?=\n## |\Z)", sec, re.S)
-        texts["verification-karda"] = m.group(1) if m else ""
+        for i, body in enumerate(karda_sections(sec)):
+            texts["verification-karda-%d" % i] = body
     texts["ledger-disclosure"] = row.get("disclosure") or ""
     return texts
 
@@ -308,6 +334,145 @@ def wire_cites(txt, base):
     return re.findall(re.escape(base) + r":\d+(?:-\d+)?", txt)
 
 
+def cite_range_ok(cite, base, source_lines):
+    """A `<base>:<lines>` cite names lines that exist: every line in
+    every range lies within the recorded file length. Lane 90 r37
+    (review r36 B5): the old D2 accepted `vesting.ak:9990-9999`."""
+    total = (source_lines or {}).get(base)
+    if not isinstance(total, int) or total <= 0:
+        return False
+    m = re.match(re.escape(base) + r":(\d+)(?:-(\d+))?$", cite)
+    if not m:
+        return False
+    lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+    return 1 <= lo <= hi <= total
+
+
+CONSTRUCTOR_WORDS = ("Constr", "struct", "data", "type", "makeIsData",
+                     "encode", "decode", "validator", "record", "datum",
+                     "redeemer", "deriving", "derive")
+
+
+def def_quote_ok(encoder):
+    """The encoder cite quotes the encoder definition (`def: ...`)
+    naming a constructor-ish construct. Lane 90 r37 (review r36 B5):
+    a bare `see vesting.ak:1` ("made up by hand") fails."""
+    if "def:" not in (encoder or ""):
+        return False
+    tail = encoder.split("def:", 1)[1]
+    return any(w in tail for w in CONSTRUCTOR_WORDS)
+
+
+def parse_data_sexpr(text):
+    """Minimal parser for the `(con data EXPR)` UPLC Data literals the
+    batteries carry in spec row args (the `uplc` pretty-printer leaves
+    constructors bare and parenthesises only `con` and Map pairs).
+    Returns nested tuples: ("Constr", tag, [fields]) /
+    ("Map", [(k, v)]) / ("List", [items]) / ("I", int) / ("B", hex).
+    Raises ValueError on malformed input."""
+    toks = re.findall(r"\(|\)|\[|\]|#[0-9a-fA-F]*|-?\d+|[A-Za-z_][A-Za-z0-9_]*", text)
+    pos = [0]
+
+    def peek():
+        return toks[pos[0]] if pos[0] < len(toks) else None
+
+    def next():
+        t = peek()
+        pos[0] += 1
+        return t
+
+    def parse_bare_inner():
+        t = next()
+        if t == "Constr":
+            tag = int(next())
+            assert next() == "["
+            fields = []
+            while peek() != "]":
+                fields.append(parse_bare())
+            next()
+            return ("Constr", tag, fields)
+        if t == "Map":
+            assert next() == "["
+            pairs = []
+            while peek() != "]":
+                assert next() == "("
+                k = parse_bare()
+                v = parse_bare()
+                assert next() == ")"
+                pairs.append((k, v))
+            next()
+            return ("Map", pairs)
+        if t == "List":
+            assert next() == "["
+            items = []
+            while peek() != "]":
+                items.append(parse_bare())
+            next()
+            return ("List", items)
+        if t == "I":
+            return ("I", int(next()))
+        if t == "B":
+            h = next()
+            if h.startswith("#"):
+                h = h[1:]
+            return ("B", h)
+        raise ValueError("unexpected token %r" % t)
+
+    def parse_bare():
+        # The pretty-printer parenthesises some nodes (always the
+        # outermost); accept either form. Map pairs are handled in
+        # parse_bare_inner and never take this branch.
+        if peek() == "(":
+            next()
+            node = parse_bare_inner()
+            assert next() == ")"
+            return node
+        return parse_bare_inner()
+
+    assert next() == "("
+    assert next() == "con"
+    assert next() == "data"
+    e = parse_bare()
+    assert next() == ")"
+    if pos[0] != len(toks):
+        raise ValueError("trailing tokens in data literal")
+    return e
+
+
+def data_kind(node):
+    if not isinstance(node, tuple):
+        return "?"
+    if node[0] == "I":
+        return "I"
+    if node[0] == "B":
+        return "B"
+    return node[0]
+
+
+def spending_datum(arg):
+    """The spending ScriptInfo's datum from a row arg, or None when the
+    context carries no datum (Nothing) or is not a spending context.
+    Raises ValueError on malformed args."""
+    ctx = parse_data_sexpr(arg)
+    if ctx[0] != "Constr" or ctx[1] != 0 or len(ctx[2]) != 3:
+        raise ValueError("row arg is not a ScriptContext Constr 0 [_,_,_]")
+    si = ctx[2][2]
+    if si[0] != "Constr" or si[1] != 1 or len(si[2]) != 2:
+        return None
+    maybe_d = si[2][1]
+    if maybe_d[0] != "Constr":
+        raise ValueError("spending datum cell is not a Constr")
+    if maybe_d[1] == 0 and len(maybe_d[2]) == 1:
+        return maybe_d[2][0]
+    if maybe_d[1] == 1 and len(maybe_d[2]) == 0:
+        return None
+    raise ValueError("spending datum cell is not Just/Nothing")
+
+
+PURPOSES = ("spending", "minting", "certifying", "rewarding", "voting",
+            "proposing")
+
+
 def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
                            rt, am, rm, batteries):
     logp, jsonp, err = battery_paths(root, row, u)
@@ -324,23 +489,77 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if len(cites) < max(rt, 1):
         fail(u, "battery", "battery cites wire shape %dx, need >= %d rows"
              % (len(cites), max(rt, 1)))
-    # --- rule D2 (r36): every row proves it was generated from the
-    # original's encoding: one `encode:` line per row block citing the
-    # encoder/test vector/datum constructor as <source-basename>:<lines>,
-    # and a matching `encoder` cite in the sibling spec row.
+    # --- rule D2 (r36/r37): every row proves it was generated from the
+    # original's encoding. Lane 90 r37 (review r36 B4/B5): `expect`
+    # holds the ORIGINAL's verdict and `artifact` the artifact's; the
+    # spec carries the row purpose, the cited files' line counts, an
+    # encoder definition quote, and (spending rows) the claimed datum
+    # shape, all verified below.
     try:
         spec = json.loads(spectxt or "{}")
     except ValueError:
         spec = {}
+    spec_purpose = spec.get("purpose")
+    if spec_purpose not in PURPOSES:
+        fail(u, "battery", "spec purpose %r not one of %s"
+             % (spec_purpose, "/".join(PURPOSES)))
+    source_lines = (spec.get("oracle") or {}).get("source_lines") or {}
+    if base and base not in source_lines:
+        fail(u, "battery", "spec oracle lacks source_lines for %s" % base)
     spec_rows = spec.get("rows", []) if isinstance(spec, dict) else []
     if len(spec_rows) != rt:
         fail(u, "battery", "spec has %d rows, ledger rows_tested=%d"
              % (len(spec_rows), rt))
     for brow in spec_rows:
+        name = brow.get("name")
         enc = brow.get("encoder", "") or ""
         if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
             fail(u, "battery", "spec row %s lacks encoder cite <%s>:<lines>"
-                 % (brow.get("name"), base))
+                 % (name, base))
+        for cite in wire_cites(enc, base):
+            if not cite_range_ok(cite, base, source_lines):
+                fail(u, "battery", "spec row %s encoder cite %s names no line"
+                     % (name, cite))
+        if not def_quote_ok(enc):
+            fail(u, "battery", "spec row %s encoder lacks a def: quote"
+                 % name)
+        for cite in wire_cites(brow.get("why", "") or "", base):
+            if not cite_range_ok(cite, base, source_lines):
+                fail(u, "battery", "spec row %s why cite %s names no line"
+                     % (name, cite))
+        if brow.get("expect") not in ("accept", "reject"):
+            fail(u, "battery", "spec row %s expect %r not accept/reject"
+                 % (name, brow.get("expect")))
+        if brow.get("artifact") not in ("accept", "reject"):
+            fail(u, "battery", "spec row %s artifact %r not accept/reject"
+                 % (name, brow.get("artifact")))
+        shape = brow.get("datum_shape")
+        if shape is not None:
+            if spec_purpose != "spending":
+                fail(u, "battery", "spec row %s datum_shape on %s purpose"
+                     % (name, spec_purpose))
+                continue
+            try:
+                datum = spending_datum(brow.get("arg", "") or "")
+            except ValueError as e:
+                fail(u, "battery", "spec row %s arg is not a context: %s"
+                     % (name, e))
+                continue
+            if datum is None:
+                fail(u, "battery", "spec row %s claims datum_shape but the "
+                     "context carries no datum" % name)
+                continue
+            want_tag = shape.get("tag")
+            want_fields = shape.get("fields", [])
+            got_fields = [data_kind(f) for f in datum[2]] \
+                if datum[0] == "Constr" else []
+            if datum[0] != "Constr" or datum[1] != want_tag \
+                    or got_fields != want_fields:
+                fail(u, "battery", "spec row %s datum is Constr %s [%s], "
+                     "not the claimed Constr %s [%s]"
+                     % (name, datum[1] if datum[0] == "Constr" else datum[0],
+                        " ".join(got_fields), want_tag,
+                        " ".join(want_fields)))
     m = re.search(r"^claim: (\S+)", logtxt, re.M)
     if not m or m.group(1) != row.get("class"):
         fail(u, "battery", "log claim %r != ledger class %r"
@@ -352,7 +571,7 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     for lvl in ("default", "o1"):
         if not re.search(r"^compile %s exit=0" % lvl, logtxt, re.M):
             fail(u, "battery", "log lacks compile %s exit=0" % lvl)
-    rows = re.findall(r"^row (\S+)  expect=(accept|reject)\n"
+    rows = re.findall(r"^row (\S+)  expect=(accept|reject) artifact=(accept|reject)\n"
                       r"^  why: (.*)\n"
                       r"^  (default|o1)=(accept|reject|ERROR[^\n]*) (o1|default)=(accept|reject|ERROR[^\n]*) (OK|MISMATCH)",
                       logtxt, re.M)
@@ -360,9 +579,10 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         fail(u, "battery", "log has %d rows, ledger rows_tested=%d"
              % (len(rows), rt))
     n_acc = n_rej = 0
-    for name, expect, why, l1, g1, l2, g2, verdict in rows:
-        if verdict != "OK" or g1 != expect or g2 != expect:
-            fail(u, "battery", "row %s not default==o1==%s" % (name, expect))
+    for name, expect, artifact, why, l1, g1, l2, g2, verdict in rows:
+        if verdict != "OK" or g1 != artifact or g2 != artifact:
+            fail(u, "battery", "row %s not default==o1==artifact %s"
+                 % (name, artifact))
         elif expect == "accept":
             n_acc += 1
         else:
@@ -371,13 +591,20 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if len(encodes) != len(rows):
         fail(u, "battery", "log has %d encode lines for %d rows"
              % (len(encodes), len(rows)))
-    for (name, expect, why, l1, g1, l2, g2, verdict), enc in \
+    for (name, expect, artifact, why, l1, g1, l2, g2, verdict), enc in \
             zip(rows, encodes + [""] * max(0, len(rows) - len(encodes))):
         if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
             fail(u, "battery", "row %s encode line lacks <%s>:<lines> cite"
                  % (name, base))
+        for cite in wire_cites(enc, base):
+            if not cite_range_ok(cite, base, source_lines):
+                fail(u, "battery", "row %s encode cite %s names no line"
+                     % (name, cite))
+        if not def_quote_ok(enc):
+            fail(u, "battery", "row %s encode line lacks a def: quote"
+                 % name)
     if (n_acc, n_rej) != (am, rm):
-        fail(u, "battery", "log counts %d/%d != ledger %d/%d"
+        fail(u, "battery", "log original-verdict counts %d/%d != ledger %d/%d"
              % (n_acc, n_rej, am, rm))
     m = re.search(r"^rows_tested=(\d+) accepts_matched=(\d+) rejects_matched=(\d+)",
                   logtxt, re.M)
@@ -455,19 +682,30 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
                    "RESULT: CLAIM-VERIFIED" not in plt:
                     fail(u, "gap-prefail", "prefail log has no RESULT line")
     # --- rule E (text): no accept language in karda-owned record text ---
+    # Lane 90 r37: the check covers every ## karda... section (rule E
+    # bit on the ## karda-r36 battery sections). The one benign form is
+    # the exact fail-closed sentence "the artifact accepts nothing and
+    # rejects nothing" (a gap unit registering no acceptance); every
+    # other "the artifact accepts ..." claim is fail-open language and
+    # fails, as do "fails OPEN" and "accepts exactly".
+    benign = "the artifact accepts nothing and rejects nothing"
     for name, text in karda_texts(root, u, row).items():
+        scrubbed = text.replace(benign, "")
         for pat in FORBIDDEN:
-            if pat in text:
-                i = text.index(pat)
+            if pat in scrubbed:
+                i = scrubbed.index(pat)
                 fail(u, "gap-text", "%s contains %r (...%s...)"
-                     % (name, pat, text[max(0, i - 60):i + 60].replace("\n", " / ")))
+                     % (name, pat, scrubbed[max(0, i - 60):i + 60].replace("\n", " / ")))
 
 
 def check_release_manifest(root):
-    """Rule G2 (r36): the generated NOT-FOR-RELEASE manifest lists exactly
-    the fail-open prefail sources in the active battery dir (evidence, not
-    examples), and no *.prefail.karda lives outside the frozen battery dirs
-    (never under examples/)."""
+    """Rule G2 (r36, r37): the NOT-FOR-RELEASE manifest lists exactly
+    ALL tracked fail-open prefail sources in every frozen battery dir
+    (r31, r34, r36: 98 + 98 + 100 = 296 — evidence, not examples), and
+    no *.prefail.karda lives anywhere else in the tree. Lane 90 r37
+    (review r36 B5): the r36 check listed only the 100 r36 sources, so
+    196 tracked r31/r34 sources and new prefail files under docs/ (or
+    any other dir) passed unchecked."""
     manp = os.path.join(root, RELEASE_MANIFEST_REL)
     if not os.path.exists(manp):
         fail("-", "release-manifest", "missing %s" % RELEASE_MANIFEST_REL)
@@ -475,20 +713,33 @@ def check_release_manifest(root):
     listed = set()
     for m in re.finditer(r"^-\s+(\S+)$", open(manp).read(), re.M):
         listed.add(m.group(1))
-    batt = os.path.join(root, os.path.dirname(LEDGER_REL), "r36-batteries")
-    present = set("corpus-idiomatic/cardano-2026-08-29/r36-batteries/" + f
-                  for f in os.listdir(batt) if f.endswith(".prefail.karda")) \
-        if os.path.isdir(batt) else set()
+    camp = os.path.join(root, os.path.dirname(LEDGER_REL))
+    present = set()
+    for batt_dir in BATTERY_DIRS:
+        batt = os.path.join(camp, batt_dir)
+        if not os.path.isdir(batt):
+            continue
+        for f in os.listdir(batt):
+            if f.endswith(".prefail.karda"):
+                present.add("corpus-idiomatic/cardano-2026-08-29/"
+                            + batt_dir + "/" + f)
     for p in sorted(present - listed):
         fail("-", "release-manifest", "prefail source not listed: %s" % p)
     for p in sorted(listed - present):
         fail("-", "release-manifest", "listed prefail source missing: %s" % p)
-    for dirpath, _, files in os.walk(os.path.join(root, "examples")):
+    frozen = set(os.path.join(camp, d) for d in BATTERY_DIRS)
+    for dirpath, dirnames, files in os.walk(root):
+        if dirpath == root:
+            dirnames[:] = [d for d in dirnames
+                           if d not in (".git", "_build")]
+        if dirpath in frozen:
+            dirnames[:] = []
+            continue
         for f in files:
             if f.endswith(".prefail.karda"):
                 fail("-", "release-manifest",
-                     "prefail source outside battery dirs: %s"
-                     % os.path.join(dirpath, f))
+                     "prefail source outside frozen battery dirs: %s"
+                     % os.path.relpath(os.path.join(dirpath, f), root))
 
 
 def short(u):
@@ -562,6 +813,25 @@ def splice(path, begin, end, block):
     return txt + ("" if txt.endswith("\n") or not txt else "\n") + "\n" + block
 
 
+BUILTIN_FAIL = re.compile(r"Type mismatch: \w+\(.*\) failed")
+
+
+def pluc_reject(se):
+    """A nonzero pluc exit after a successful compile is a reject when
+    stderr carries a deterministic evaluation failure: the standard
+    "Evaluation error" or a UPLC builtin failure ("Type mismatch:
+    <builtin>() failed", e.g. unConstrData on a non-Constr datum at
+    default level while -O1 reports Evaluation error for the same
+    input). Lane 90 r37 (review r36 B5): the old law required
+    "Evaluation error" only, so every default-level D2 fault (exit 6)
+    misclassified as ERROR. Anything else (timeout, harness crash) is
+    not a reject."""
+    se = se or ""
+    if "Evaluation error" in se:
+        return True
+    return BUILTIN_FAIL.search(se) is not None
+
+
 def run_cmd(args, timeout=300):
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -632,20 +902,21 @@ def reverify(root, rows, batteries):
             n_acc = n_rej = 0
             for brow in spec.get("rows", []):
                 expect = brow.get("expect")
+                artifact = brow.get("artifact")
                 got = {}
                 bad = None
                 for lvl in ("default", "o1"):
                     code, so, se = run_cmd([PLUC, outs[lvl], "--arg", brow.get("arg", "")])
                     if code == 0 and "con unit" in (so or ""):
                         got[lvl] = "accept"
-                    elif code != 0 and "Evaluation error" in (se or ""):
+                    elif code != 0 and pluc_reject(se):
                         got[lvl] = "reject"
                     else:
                         bad = "pluc %s ERROR(code=%s)" % (lvl, code)
-                if bad or got.get("default") != expect or got.get("o1") != expect:
-                    fail(u, "reverify-battery", "row %s: default=%s o1=%s expect=%s%s"
+                if bad or got.get("default") != artifact or got.get("o1") != artifact:
+                    fail(u, "reverify-battery", "row %s: default=%s o1=%s artifact=%s%s"
                          % (brow.get("name"), got.get("default"), got.get("o1"),
-                            expect, (" " + bad) if bad else ""))
+                            artifact, (" " + bad) if bad else ""))
                 elif expect == "accept":
                     n_acc += 1
                 else:
