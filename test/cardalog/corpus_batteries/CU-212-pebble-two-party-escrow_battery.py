@@ -24,8 +24,8 @@
 #   seller output >= price pinned by the spent-ref inline datum (:41-70); refund - buyer
 #   signs, txEarliest > deadline (:73-82); settle - both sign (:85-89); recover - datum
 #   does not parse (:92-95, escrow.ts:16-17)
-# WIRE-DATUM: Constr(tags=0;arity=1) @ index.pebble (state Escrow)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) @ offchain/escrow.ts:12-16
+# WIRE-DATUM: Constr(tags=0;arity=1) | bytes @ index.pebble:39-40
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) @ index.pebble:41-89
 #   row 1: index.pebble:41-70 (seller signs, tagged payment, in-window: both ACCEPT)
 #   row 2: index.pebble:49-50 (upper bound past deadline: both REJECT)
 #   row 3: index.pebble:49-50 (infinite upper bound: Finite destructure fails: both REJECT)

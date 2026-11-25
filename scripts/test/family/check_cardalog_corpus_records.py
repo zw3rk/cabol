@@ -350,14 +350,14 @@ def static_check(root, errors):
             route = str(ref.get("route", ""))
             if route not in ("check", "compile"):
                 fail(errors, "%s: gap refusal route %r" % (u, route))
-            if code != "REJECT-ALL" and not CLOG_CODE_RE.match(code):
+            if code not in ("REJECT-ALL", "ACCEPT-MORE") \
+                    and not CLOG_CODE_RE.match(code):
                 fail(errors, "%s: gap refusal code %r" % (u, code))
             loc = str(ref.get("location", ""))
             if not loc.startswith(u + "/") and not loc.startswith(u + ".clog"):
                 fail(errors, "%s: gap refusal location %r" % (u, loc))
-            if code == "REJECT-ALL" and bat is None:
-                fail(errors, "%s: REJECT-ALL gap without reject-all battery"
-                     % u)
+            if code in ("REJECT-ALL", "ACCEPT-MORE") and bat is None:
+                fail(errors, "%s: %s gap without gapdemo battery" % (u, code))
             for art in (u + ".uplc",):
                 if os.path.exists(os.path.join(corp, u, art)):
                     fail(errors, "%s: gap ships artifact %s" % (u, art))
@@ -606,16 +606,36 @@ def live_reverify(root, ctx, errors, args):
             check_battery_output(errors, u, (dw, []), (rw, []), out[0],
                                  out[1], r)
             if r["class"] == "RECORDED-GAP":
-                # Rule 10: a gapdemo honors no original-shaped accept.
-                n = 0
+                # Rule 10: a gapdemo honors no original-shaped accept;
+                # REJECT-ALL rejects everything (with a demonstrated
+                # original accept); ACCEPT-MORE shows an artifact accept
+                # where the original rejects.
+                code = (r.get("refusal") or {}).get("code")
+                n_ora = n_ara = n_ra = 0
+                bad = False
                 for line in out[0].splitlines():
                     m = ROW_RE.match(line)
-                    if m and m.group(3) == "accept" \
-                            and m.group(4) == "accept":
+                    if not m:
+                        continue
+                    if m.group(3) == "accept" and m.group(4) == "accept":
                         fail(errors, "%s: gapdemo honors an original accept"
                              % u)
-                        n += 1
+                        bad = True
                         break
+                    if m.group(3) == "accept":
+                        n_ora += 1
+                    if m.group(4) == "reject":
+                        n_ara += 1
+                    if m.group(3) == "reject" and m.group(4) == "accept":
+                        n_ra += 1
+                if not bad:
+                    if code == "REJECT-ALL" and \
+                            (n_ara != result["rows"] or n_ora == 0):
+                        fail(errors, "%s: REJECT-ALL gapdemo must reject all "
+                             "rows incl. an original accept" % u)
+                    if code == "ACCEPT-MORE" and n_ra == 0:
+                        fail(errors, "%s: ACCEPT-MORE gapdemo shows no "
+                             "artifact-accept/original-reject row" % u)
         else:
             ref = r.get("refusal") or {}
             code, route = ref.get("code"), ref.get("route")

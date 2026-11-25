@@ -12,10 +12,11 @@
 # (beneficiary, deadline), matching VestingParams declaration order
 # (vesting.py:4-7). Battery SRC = batch copy; see ledger row.
 # WIRE SHAPE (verified against fetched vesting.py):
-# ENCODER: VestingParams(PlutusData) {beneficiary: bytes, deadline: POSIXTime} (vesting.py:4-7);
-#   validator(context) reads datum via resolve_datum_unsafe (vesting.py:37), no redeemer.
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   datum: VestingParams(PlutusData) {beneficiary: bytes, deadline: POSIXTime} (vesting.py:4-7);
+#   validator(context) reads datum via resolve_datum_unsafe (vesting.py:35), no redeemer.
 # WIRE-DATUM: Constr(tags=0;arity=2) @ vesting.py:4-7
-# WIRE-REDEEMER: Constr(tags=0;arity=0) @ vesting.py:33 (validator takes context only)
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ vesting.py:31-33
 #   row 1: vesting.py:10-11,19-31 (beneficiary signs, range after deadline)
 #   row 2: vesting.py:10-11,19-31 (beneficiary signs, later range)
 #   row 3: vesting.py:19-31 (range starts before deadline -> reject)

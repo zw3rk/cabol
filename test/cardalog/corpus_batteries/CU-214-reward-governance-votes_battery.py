@@ -25,8 +25,8 @@
 #   (src/offchain/emulated/rewardVote.ts: userVoter DRepKeyHash).
 #   redeemer: Constr 0 [] = rewardVote, Constr 1 [] = recoverExpired
 #   (rewardVote.ts / recoverExpired.ts drivers; DataConstr(0/1,[])).
-# WIRE-DATUM: just(Constr(1,(bytes28))) i.e. Some(DRep{credential}) @ index.pebble:11
-# WIRE-REDEEMER: Constr 0 [] | Constr 1 [] @ rewardVote.ts / recoverExpired.ts
+# WIRE-DATUM: Constr(tags=1;arity=1) | none @ index.pebble:11
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ index.pebble:8-24
 #   row 1: index.pebble:14-15 (datum-named voter voted on govActionId: source ACCEPT)
 #   row 2: index.pebble:14-15 (no votes entry: source REJECT "missing vote"; artifact ACCEPT: disclosed)
 #   row 3: index.pebble:11 (absent datum: source REJECT Some-destructure; artifact REJECT just-head)

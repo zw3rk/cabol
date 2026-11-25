@@ -5,7 +5,8 @@
 #   source sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; artifact is clauseless reject-all).
 # WIRE SHAPE (verified against fetched MathBounty.hs):
-# ENCODER: MathBountyDatum {mTarget :: Integer} (MathBounty.hs:50-53, unstableMakeIsData);
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   datum: MathBountyDatum {mTarget :: Integer} (MathBounty.hs:50-53, unstableMakeIsData);
 #   RedeemerType = Integer, DatumType = MathBountyDatum (MathBounty.hs:76-78);
 #   check: x*x == y (MathBounty.hs:63-64).
 # WIRE-DATUM: Constr(tags=0;arity=1) @ MathBounty.hs:50-53

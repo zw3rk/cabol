@@ -16,7 +16,7 @@
 #   redeemer: ChannelAction = Micropayments{payments} = Constr 0 [list] (micropayments.py:50-53) | TearDown = Constr 1 [] (micropayments.py:58-61)
 #   validator core: TearDown -> either party signs AND each party's outputs cover its datum balance (micropayments.py:85-107); Micropayments -> per-payment fold with nonce/signature/balance checks (micropayments.py:110-173)
 # WIRE-DATUM: Constr(tags=0;arity=5) @ micropayments.py:14-21
-# WIRE-REDEEMER: Constr(tags=1;arity=0) | Constr(tags=0;arity=1) @ micropayments.py:58-61, :50-53
+# WIRE-REDEEMER: Constr(tags=0;arity=1) | Constr(tags=1;arity=0) @ micropayments.py:50-61
 #   row 1: micropayments.py:85-107 (TearDown, alice signs, floor outputs present: both ACCEPT; spent input carries the channel inline, outputs cover balances)
 #   row 2: micropayments.py:85-107 (TearDown, bob signs, floor outputs present: both ACCEPT)
 #   row 3: micropayments.py:87-90 (TearDown, nobody signs: both REJECT)

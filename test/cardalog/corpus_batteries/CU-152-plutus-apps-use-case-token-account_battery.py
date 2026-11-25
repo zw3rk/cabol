@@ -8,9 +8,11 @@
 # instantiates the ADA asset class (currency = lovelace symbol + empty name,
 # qty 1), so accountToken = 1 lovelace and valueSpent >= 1 lovelace accepts.
 # WIRE SHAPE (verified row-by-row against fetched TokenAccount.hs):
-# ENCODER: DatumType TokenAccount = (), RedeemerType TokenAccount = ()
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   datum: DatumType TokenAccount = (), redeemer: RedeemerType TokenAccount = ()
 #   (TokenAccount.hs:76-78); check: valueSpent >= accountToken (TokenAccount.hs:128).
-# WIRE-DATUM: Constr(tags=0;arity=0) @ TokenAccount.hs:77
+#   row 4 feeds bytes (non-unit datum, source wrap rejects): disclosed.
+# WIRE-DATUM: Constr(tags=0;arity=0) | bytes @ TokenAccount.hs:76-78
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ TokenAccount.hs:76
 #   row 1: TokenAccount.hs:128 (5M lovelace spent >= 1: source ACCEPT)
 #   row 2: TokenAccount.hs:128 (1 lovelace spent >= 1: source ACCEPT)

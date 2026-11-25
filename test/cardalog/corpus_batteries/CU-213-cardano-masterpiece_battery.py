@@ -5,12 +5,14 @@
 #   source sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters in artifact; artifact is tag-facts-only reject-all).
 # WIRE SHAPE (verified against fetched masterpiece.pebble):
-# ENCODER: mint init(...) one-shot genesis asserting the exact mint
-#   (masterpiece.pebble:103-117); spend commit/edit/hatch legs over the
-#   validator-maintained datums with ascending leaf indices
-#   (masterpiece.pebble:176-248, 264-, 345-).
-# WIRE-DATUM: Constr(tags=0;arity=3) @ masterpiece.pebble:18 (root datum Constr 0 [metadata, version, extra])
-# WIRE-REDEEMER: int @ masterpiece.pebble (leg selector; fed i(0)/i(1))
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   mint init(genesisUtxoIdx: int, ...) one-shot genesis asserting the exact mint
+#   (masterpiece.pebble:103-117); root datum Constr 0 [metadata, version, extra]
+#   (masterpiece.pebble:18, first state declared :165-168); spend commit/edit/hatch
+#   legs over the validator-maintained datums with ascending leaf indices
+#   (masterpiece.pebble:176-248, 264-, 345-); fed redeemer i(0)/i(1) is schematic.
+# WIRE-DATUM: Constr(tags=0;arity=3) @ masterpiece.pebble:18
+# WIRE-REDEEMER: int @ masterpiece.pebble:103-104
 #   row 1: masterpiece.pebble:103-117 (exact genesis mint -> source ACCEPT, artifact rejects -> disclosed)
 #   row 2: masterpiece.pebble:176-248 (well-formed commit -> source ACCEPT -> disclosed)
 #   row 3: masterpiece.pebble:186 (commit spending non-root input -> source REJECT)

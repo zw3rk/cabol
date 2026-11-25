@@ -18,8 +18,8 @@
 #   Present accept rule: state Active AND mustBeSignedBy ucAddress (StateMachine.hs:66-70)
 #   Revoke accept rule: state Active AND mustBeSignedBy authority AND mustMintValue burn
 #     (StateMachine.hs:71-78).
-# WIRE-DATUM: Constr:0:2 (State envelope: stateData + value)
-# WIRE-REDEEMER: Constr:0:0 (Present) | Constr:1:0 (Revoke)
+# WIRE-DATUM: Constr(tags=0;arity=2) @ StateMachine.hs:62
+# WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ StateMachine.hs:42-44
 #   row 1: StateMachine.hs:66-70 (holder presents Active: ACCEPT)
 #   row 2: StateMachine.hs:66-70 (non-holder presents: REJECT)
 #   row 3: StateMachine.hs:71-78 (holder revokes: authority check fails -> REJECT)

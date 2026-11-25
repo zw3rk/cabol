@@ -10,11 +10,12 @@
 # sidecar (buyer=0x11*28, seller=0x22*28). The NFT name is deployment data;
 # the battery uses b"nft1".
 # WIRE SHAPE (verified against fetched index.tsx):
-# ENCODER: minting script `func main(ctx)` (index.tsx:179-196); mint redeemer
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   minting script `func main(ctx)` takes no datum (index.tsx:179-196); mint redeemer
 #   is new ConstrData(0, []) (index.tsx:212); checks: minted == 1 of
 #   (mph,name) NFT1 (index.tsx:188), own outputId spent NFT2 (index.tsx:189-191),
 #   buyer/seller/admin signatures NFT3-5 (index.tsx:192-194).
-# WIRE-DATUM: none (minting policy takes no datum)
+# WIRE-DATUM: none @ index.tsx:179-196
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ index.tsx:212
 #   row 1: index.tsx:188-194 (3 signatures + 1 NFT minted + own input spent -> source ACCEPT)
 #   row 2: index.tsx:192-194 (only buyer+seller sign -> source REJECT)

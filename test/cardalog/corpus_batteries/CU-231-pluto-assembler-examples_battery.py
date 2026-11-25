@@ -8,10 +8,13 @@
 # gift datum (gift_datum_v1, Constr 0 [payment_key_hash]); the battery's
 # beneficiary is 0x33*28.
 # WIRE SHAPE (verified against fetched validator.pluto):
-# ENCODER: (\pkh _ ctx -> ... isBeneficiary = hasElem pkh signatories):
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   (\pkh _ ctx -> ... isBeneficiary = hasElem pkh signatories) (validator.pluto:50-60):
 #   first arg pkh, datum IGNORED, redeemer IGNORED, accept iff pkh in signatories.
-# WIRE-DATUM: Constr(tags=0;arity=1) @ gift_datum_v1 (relocated beneficiary as just(bytes); original ignores datum)
-# WIRE-REDEEMER: Constr(tags=0;arity=0) (original ignores redeemer; fed unit)
+#   artifact relocates beneficiary into gift datum just(bytes) (measured 2026-11-25).
+#   rows 4-5 feed bytes / absent datum (source ACCEPT since datum ignored): disclosed.
+# WIRE-DATUM: Constr(tags=0;arity=1) | bytes | none @ validator.pluto:50
+# WIRE-REDEEMER: Constr(tags=0;arity=0) @ validator.pluto:50
 #   row 1: validator.pluto (beneficiary signs, gift datum -> source ACCEPT)
 #   row 2: validator.pluto (stranger signs -> source REJECT)
 #   row 3: validator.pluto (nobody signs -> source REJECT)
