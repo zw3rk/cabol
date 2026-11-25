@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-024-cardano-foundation-template-lottery-scal):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-024-cardano-foundation-template-lottery-scal):
 #   unit: CU-024-cardano-foundation-template-lottery-scal
-#   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72
-#     : lottery/fullstack/scalus/LotteryValidator.scala
+#   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : lottery/fullstack/scalus/LotteryValidator.scala
 #   fetched blob sha: cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2 (origin: github)
 #   source sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -12,7 +11,7 @@
 # SOURCE COPY: repo artifact (r31: PlayerOneRevealed + Timeout leg exact;
 # every other leg fail-closed).
 # WIRE SHAPE (verified row-by-row against the fetched original LotteryValidator.scala):
-# ENCODER (original datum + redeemer + Timeout leg, :15-33, :221-237):
+# ENCODER (original type definitions fixing tag/arity/field order): State(playerOneSecret, playerTwoSecret, revealDeadline, lotteryState) (LotteryValidator.scala:15-26,80); redeemer tags 0-3 (LotteryValidator.scala:29-33); Timeout leg (LotteryValidator.scala:221-237)
 #   datum: State(playerOneSecret, playerTwoSecret, revealDeadline,
 #     lotteryState), required via datum.getOrFail (:80); LotteryState =
 #     Empty 0 / PlayerOneRevealed(length, pkh) 1 / PlayerTwoRevealed 2
@@ -24,9 +23,20 @@
 #   disclosed gaps: Empty + RevealPlayerOne continuation leg (:84-128)
 #     and PlayerOneRevealed + Lose leg (:203-219) have no clause
 #     (fail-closed under-accepts, rows 1 and 3)
-# WIRE-DATUM: Constr(tags=0;arity=4) with nested Constr status @ :15-26,80
-# WIRE-REDEEMER: Constr(tags=0..3;arity=0..2) @ :29-33
-#   (row cites below name the exact original lines)
+# WIRE-DATUM: Constr(tags=0;arity=4) with nested Constr status @ LotteryValidator.scala:15-26
+# WIRE-REDEEMER: Constr(tags=0..3;arity=0..2) @ LotteryValidator.scala:29-33
+#   row 1: LotteryValidator.scala:84-128 (Empty + RevealPlayerOne honest: disclosed fail-closed)
+#   row 2: LotteryValidator.scala:221-237 (Timeout(pre1), pot to P1: both ACCEPT)
+#   row 3: LotteryValidator.scala:203-219 (Lose leg: disclosed fail-closed)
+#   row 4: LotteryValidator.scala:88-89 (wrong preimage: both REJECT)
+#   row 5: LotteryValidator.scala:227-230 (Timeout before deadline: both REJECT)
+#   row 6: LotteryValidator.scala:234-237 (Timeout pays stranger: both REJECT)
+#   row 7: LotteryValidator.scala:174-175 (Empty + Lose: both REJECT)
+#   row 8: LotteryValidator.scala:80 (datum absent, getOrFail: both REJECT)
+#   row 9: LotteryValidator.scala:234-237 (Timeout pot-1, paysAtLeast: both REJECT)
+#   row 10: LotteryValidator.scala:227-230 (Timeout lower = deadline closed, strict: both REJECT)
+#   row 11: LotteryValidator.scala:227-230 (Timeout lower = deadline+1: both ACCEPT)
+#   row 12: LotteryValidator.scala:223-225 (Timeout wrong preimage: both REJECT)
 """Battery CU-024-cardano-foundation-template-lottery-scal (PARTIAL:
 Timeout leg 10/12 match; Reveal/Lose legs disclosed fail-closed).
 

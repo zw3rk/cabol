@@ -1,9 +1,8 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-236-pyscc-prototype-example):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-236-pyscc-prototype-example):
 #   unit: CU-236-pyscc-prototype-example
-#   original: OpShin/pyscc @ 252a1e091b03785ac0d8240fabcdf6bee8020246
-#     : examples/real_sc.py
-#   fetched blob sha: 6396d0eef0b14931795abc639e8549c5dcd (origin: github)
+#   original: OpShin/pyscc @ 252a1e091b03785ac0d8240fabcdf6bee8020246 : examples/real_sc.py
+#   fetched blob sha: d6b0c8ef10154931797cc946ec63916ddd0f2b4b (origin: github)
 #   source sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
 #     (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised. The authorized key is datum
@@ -12,7 +11,7 @@
 # SOURCE COPY: repo artifact (r31: sibling installed, E3102 retired; the
 # pre-existing complete clause compiles unchanged).
 # WIRE SHAPE (verified row-by-row against the fetched original real_sc.py):
-# ENCODER (original validator, real_sc.py:4-14):
+# ENCODER (original type definitions fixing tag/arity/field order): CancelDatum(pubkeyhash) (real_sc.py:4-6); CancelRedeemer (real_sc.py:9-10); validator (real_sc.py:13-14)
 #   datum: CancelDatum(pubkeyhash: bytes), Constr 0
 #   redeemer: CancelRedeemer, Constr 0, never read
 #   policy: any(datum.pubkeyhash == s.value for s in signatories)
@@ -22,7 +21,12 @@
 #     raw bytes (row 5; unreachable on chain — signatories are 28-byte)
 # WIRE-DATUM: Constr(tags=0;arity=1) @ real_sc.py:4-6
 # WIRE-REDEEMER: Constr(tags=0;arity=0), never read @ real_sc.py:9-10
-#   (row cites below name the exact original lines)
+#   row 1: real_sc.py:14 (datum key signs: both ACCEPT)
+#   row 2: real_sc.py:14 (datum key among several signers: both ACCEPT)
+#   row 3: real_sc.py:14 (no signer: both REJECT)
+#   row 4: real_sc.py:14 (stranger only: both REJECT)
+#   row 5: real_sc.py:14 (non-28-byte datum key: disclosed fail-closed tightening)
+#   row 6: real_sc.py:13-14 (absent datum, typed param: both REJECT)
 """Battery CU-236-pyscc-prototype-example (PARTIAL: 5/6 match, row 5 disclosed).
 
 Oracle: pinned original real_sc.py @ 252a1e09 (14 lines, read directly).

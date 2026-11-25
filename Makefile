@@ -243,6 +243,10 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	# use the installed compilers and the pluc on PATH.
 	@$(MAKE) --no-print-directory test-cost-unit
 	@dune build @install
+	# Lane 94 r31 B7: the corpus release gate runs the LIVE reverify, not
+	# only the static --check. The checker refuses without the sha-verified
+	# originals cache (no silent network fetch). Slow (~50 min); keep last.
+	@$(MAKE) --no-print-directory test-cardalog-corpus-ledger-reverify
 	@$(MAKE) --no-print-directory test-cost-fixture-matrix
 	@$(MAKE) --no-print-directory test-cost-rewarding-accept
 	@$(MAKE) --no-print-directory test-cost-unchecked-user-matrix

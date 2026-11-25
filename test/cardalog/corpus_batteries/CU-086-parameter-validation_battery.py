@@ -44,11 +44,11 @@ UNIT_DATA = C.Constr(0, ())
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 
-def ctx(signers=(), datum=UNIT_DATA, purpose=None, mint=None):
+def ctx(signers=(), datum=UNIT_DATA, redeemer=UNIT_DATA, purpose=None, mint=None):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, A, 5_000_000)],
                      signatories=list(signers), mint=mint)
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
-    return C.script_context(info, UNIT_DATA, si)
+    return C.script_context(info, redeemer, si)
 
 
 WRAPPED_DATUM = C.Constr(0, (C.b(A), C.b(bytes.fromhex("ab" * 28))))
@@ -58,7 +58,7 @@ cases = [
     ("plain spending (source defines no verdict)", ctx(), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # parameter-validation.ak:1-33
     ("spending with signer (source defines no verdict)", ctx([A]), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # parameter-validation.ak:1-33
     ("spending with assets (source defines no verdict)", ctx([A], mint=C.mint_value(bytes([7]) * 28, b"tok", 3)), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # parameter-validation.ak:1-33
-    ("wrapper-style datum+redeemer (source defines no verdict)", ctx([A], datum=WRAPPED_DATUM), WRAPPED_DATUM, WRAPPED_REDEEMER, "reject", "accept"),  # parameter-validation.ak:170-299
+    ("wrapper-style datum+redeemer (source defines no verdict)", ctx([A], datum=WRAPPED_DATUM, redeemer=WRAPPED_REDEEMER), WRAPPED_DATUM, WRAPPED_REDEEMER, "reject", "accept"),  # parameter-validation.ak:170-299
     ("spending no signatories (source defines no verdict)", ctx([]), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # parameter-validation.ak:1-33
     ("minting purpose (both reject)", ctx([A], purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # no spending script
 ]

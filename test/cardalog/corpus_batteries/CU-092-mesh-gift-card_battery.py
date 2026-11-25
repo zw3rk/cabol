@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-092-mesh-gift-card):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-092-mesh-gift-card):
 #   unit: CU-092-mesh-gift-card
-#   original: MeshJS/mesh @ bb18f6138413b74a575ab71928e32afc2dd334dc
-#     : packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+#   original: MeshJS/mesh @ bb18f6138413b74a575ab71928e32afc2dd334dc : packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
 #   fetched blob sha: 4089af17ce2a06450cbfe40ad0fe66e7c88f51dd (origin: github)
 #   source sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
 #     (== SOURCE.md cardalog pin and fetch.jsonl pin)
@@ -14,7 +13,7 @@
 # the pinned utxo + amount == 1, Burn needs amount == -1) is NOT implemented
 # and stays a located gap (see LIMITATIONS.md). Class: PARTIAL.
 # WIRE SHAPE (verified row-by-row against the fetched original oneshot.ak):
-# ENCODER (original handler head fixing the envelope, oneshot.ak:11):
+# ENCODER (original type definitions fixing tag/arity/field order): spend(_d: Option<Data>, _r: Data) (oneshot.ak:11); else fail (oneshot.ak:20-22)
 #   spend(_d: Option<Data>, _r: Data, _input: OutputReference, tx)
 #   datum: Option<Data> (None = Constr 1 [], Some(x) = Constr 0 [x]), IGNORED
 #   redeemer: raw Data, IGNORED

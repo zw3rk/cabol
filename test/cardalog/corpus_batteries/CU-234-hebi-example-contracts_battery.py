@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-234-hebi-example-contracts):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-234-hebi-example-contracts):
 #   unit: CU-234-hebi-example-contracts
-#   original: OpShin/hebi @ c598196f2d20b5a053d1a0dedd7e551d74299cac
-#     : examples/smart_contracts/marketplace.py
+#   original: OpShin/hebi @ c598196f2d20b5a053d1a0dedd7e551d74299cac : examples/smart_contracts/marketplace.py
 #   fetched blob sha: b79de4ddf0a1498191be009d483f330aea659e23 (origin: github)
 #   source sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -11,7 +10,7 @@
 # SOURCE COPY: repo artifact (r31: whole-address vendor payment in two
 # clauses + own-credential single-UTxO count; owner-signed unlist).
 # WIRE SHAPE (verified row-by-row against the fetched original marketplace.py):
-# ENCODER (original dataclasses + validator, marketplace.py:4-26,55-69):
+# ENCODER (original type definitions fixing tag/arity/field order): Listing(price, vendor, owner) (marketplace.py:4-12); Buy/Unlist tags (marketplace.py:14-26); validator (marketplace.py:55-69)
 #   datum: Listing (price int, vendor Address, owner PubKeyHash), Constr 0
 #   redeemer: Buy = Constr 0 / Unlist = Constr 1 (payload-free tags)
 #   buy: some single output carries >= price lovelace to the WHOLE vendor
@@ -29,7 +28,21 @@
 #     here and no local copy exists; recorded, not resolved.
 # WIRE-DATUM: Constr(tags=0;arity=3) | none @ marketplace.py:55
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ marketplace.py:14-26
-#   (row cites below name the exact original lines)
+#   row 1: marketplace.py:29-36,55-63 (buy, vendor paid = price: both ACCEPT)
+#   row 2: marketplace.py:33 (buy, vendor paid price-1: both REJECT)
+#   row 3: marketplace.py:31-36 (buy, nothing paid to vendor: both REJECT)
+#   row 4: marketplace.py:39-48,61 (buy, two own-script inputs: both REJECT)
+#   row 5: marketplace.py:33 (buy, vendor key w/ foreign staking: disclosed payment-credential approximation)
+#   row 6: marketplace.py:31-35 (buy, price split over two outputs: both REJECT)
+#   row 7: marketplace.py:55 (buy, absent datum: both REJECT)
+#   row 8: marketplace.py:63 (buy, datum I 5, non-Constr: both REJECT)
+#   row 9: marketplace.py:51-52,64-65 (unlist, owner signs: both ACCEPT)
+#   row 10: marketplace.py:52 (unlist, stranger signs: both REJECT)
+#   row 11: marketplace.py:39-48,61 (unlist, two own-script inputs: both REJECT)
+#   row 12: marketplace.py:66-67 (redeemer Constr 2: both REJECT)
+#   row 13: marketplace.py:68-69 (minting purpose: both REJECT)
+#   row 14: marketplace.py:65 (unlist, vendor I 0, owner-only read: both ACCEPT under lazy decode, UNVERIFIED strict alternative)
+#   row 15: marketplace.py:33 (buy, script vendor paid whole address: both ACCEPT)
 """Battery CU-234-hebi-example-contracts (PARTIAL: 14/15 match, B5 disclosed).
 
 Oracle: pinned original marketplace.py @ c598196f (reviewer 15-row table,

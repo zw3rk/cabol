@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-201-nft-mint):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-201-nft-mint):
 #   unit: CU-201-nft-mint
-#   original: lley154/helios-examples @ 186166e1a8dff66b1ddc6a064bc28f322e57150d
-#     : nft/contracts/nft.hl
+#   original: lley154/helios-examples @ 186166e1a8dff66b1ddc6a064bc28f322e57150d : nft/contracts/nft.hl
 #   fetched blob sha: dc8d0ee250af6a911e4afff6c501702c639532b4 (origin: github)
 #   source sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -13,7 +12,7 @@
 # minting head, mints_exactly_one + empty-name qty-1 pin, count(tx_mint/3)
 # <= 1; authority-input leg dropped as unspellable 3-byte txid).
 # WIRE SHAPE (verified row-by-row against the fetched original nft.hl):
-# ENCODER (original main + constants, nft.hl:7-28):
+# ENCODER (original type definitions fixing tag/arity/field order): consts TX_ID/TX_IDX/TN (nft.hl:7-11); main(_, ctx) (nft.hl:13-28)
 #   datum: none; a minting policy takes no datum
 #   redeemer: single-constructor enum Init, IGNORED (main(_, ctx), :13)
 #   mint rule: value_minted == Value::new(AssetClass(mph, ""), 1), i.e. the

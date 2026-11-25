@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-212-pebble-two-party-escrow):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-212-pebble-two-party-escrow):
 #   unit: CU-212-pebble-two-party-escrow
-#   original: HarmonicLabs/pebble @ 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
-#     : examples/two-party-escrow/src/index.pebble
+#   original: HarmonicLabs/pebble @ 9f1ee2edb7d8a9e12093146bf0757118ac957ae1 : examples/two-party-escrow/src/index.pebble
 #   fetched blob sha: 00b80153a11b517f35549c78f89f3bbf409e65e6 (origin: github)
 #   source sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -14,7 +13,7 @@
 # own-credential input count + per-output price existential; buyer-signed +
 # From>deadline refund; both-sign settle; absent-datum recover).
 # WIRE SHAPE (verified row-by-row against the fetched original index.pebble):
-# ENCODER (original endpoints, index.pebble:37-95):
+# ENCODER (original type definitions fixing tag/arity/field order): Escrow state + accept/refund/settle/recover endpoints (index.pebble:37-95)
 #   datum: Escrow state (deadline, Constr 0 [I deadline]); recover reads
 #     a missing/malformed datum (escrow.ts:16-17, index.pebble:92-95)
 #   redeemer: Constr tag selects accept = 0 / refund = 1 / settle = 2
@@ -29,7 +28,32 @@
 #     malformed-present-datum recover x1 (no negation; fail-closed)
 # WIRE-DATUM: Constr(tags=0;arity=1) | none @ index.pebble:92-95
 # WIRE-REDEEMER: Constr(tags=0..2;arity=0) @ index.pebble:37-40
-#   (row cites below name the exact original lines)
+#   row 1: index.pebble:41-70 (accept, seller, closed upper D: both ACCEPT)
+#   row 2: index.pebble:49-50 (accept, closed upper D+1: both REJECT)
+#   row 3: index.pebble:49-50 (accept, open upper D+1: disclosed slack)
+#   row 4: index.pebble:49-50 (accept, open upper D: both ACCEPT)
+#   row 5: index.pebble:48-49 (accept, +inf upper, Finite destructure: both REJECT)
+#   row 6: index.pebble:64 (accept, pay price-1: both REJECT)
+#   row 7: index.pebble:45 (accept, buyer signs: both REJECT)
+#   row 8: index.pebble:66-69 (accept, pay without ref-tag: disclosed datum pin)
+#   row 9: index.pebble:68 (accept, wrong ref-tag: disclosed datum pin)
+#   row 10: index.pebble:54-56 (accept, sibling own-credential input: both REJECT)
+#   row 11: index.pebble:61-64 (accept, first short 2nd full: disclosed first-match)
+#   row 12: index.pebble:92-95 (accept tag + malformed datum I 5: disclosed narrower recover)
+#   row 13: index.pebble:73-82 (refund, buyer, closed lower D+1: both ACCEPT)
+#   row 14: index.pebble:81 (refund, closed lower D: both REJECT)
+#   row 15: index.pebble:80-81 (refund, open lower D: disclosed slack)
+#   row 16: index.pebble:80 (refund, -inf lower, Finite destructure: both REJECT)
+#   row 17: index.pebble:76 (refund, seller signs: both REJECT)
+#   row 18: index.pebble:85-89 (settle, both sign: both ACCEPT)
+#   row 19: index.pebble:88 (settle, buyer only: both REJECT)
+#   row 20: index.pebble:87 (settle, seller only: both REJECT)
+#   row 21: index.pebble:92-95 (recover, absent datum: both ACCEPT)
+#   row 22: index.pebble:37-95 (redeemer Constr 3, no 4th method: both REJECT)
+#   row 23: index.pebble:37-95 (minting purpose, spend-only: both REJECT)
+#   row 24: index.pebble:61-69 (accept, tag on 2nd output: disclosed datum pin)
+#   row 25: index.pebble:69 (accept, tag index 1: disclosed datum pin)
+#   row 26: index.pebble:66 (accept, hashed datum on payout: disclosed datum pin)
 """Battery CU-212-pebble-two-party-escrow (PARTIAL: 17/26 match, 9 disclosed).
 
 Oracle: pinned original index.pebble @ 9f1ee2ed (reviewer 23+3-row table,

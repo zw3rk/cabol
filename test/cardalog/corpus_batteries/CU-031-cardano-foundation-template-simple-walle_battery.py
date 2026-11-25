@@ -11,6 +11,12 @@
 # payload, not fabricated). The battery instantiates owner = S1 (enrolled
 # source fact) via the sidecar funds_owner/1 (CBOR bytes of the 28-byte key).
 # WIRE SHAPE (verified row-by-row against the fetched original funds.ak):
+# ENCODER (original type definitions fixing tag/arity/field order):
+#   datum: Option<Data>, ignored (spend _datum_opt, funds.ak:22)
+#   redeemer: Action = ExecuteTx (Constr 0, no fields) | Withdraw
+#     (Constr 1, no fields) (funds.ak:15-18); other tags/int payloads
+#     fail the strict Aiken cast
+#   any other purpose: else fail (funds.ak:79-81)
 # WIRE-DATUM: none | Constr(tags=9;arity=1) @ funds.ak:22
 #   (the source ignores Option<Data>; the battery feeds absent plus a
 #   Constr-payload datum on the unread-datum row)

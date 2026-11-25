@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-208-helios-time-lock):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-208-helios-time-lock):
 #   unit: CU-208-helios-time-lock
-#   original: wowica/helios-time-lock @ 877a24b54b6dc087bcc8487e592090e59d8f8973
-#     : validator.hl
+#   original: wowica/helios-time-lock @ 877a24b54b6dc087bcc8487e592090e59d8f8973 : validator.hl
 #   fetched blob sha: 02b978b5840713748225e9b2e7d5442a4a2b9636 (origin: github)
 #   source sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -17,7 +16,7 @@
 # complement on finite bounds, and the lower_is_neginf clause renders the
 # NegInf -> false arm.
 # WIRE SHAPE (verified row-by-row against the fetched original validator.hl):
-# ENCODER (original datum + main, validator.hl:1-29):
+# ENCODER (original type definitions fixing tag/arity/field order): Datum{lockUntil, owner, beneficiary} (validator.hl:3-7); main(datum, ctx) (validator.hl:18-29)
 #   datum: Datum { lockUntil: Time, owner: PubKeyHash,
 #     beneficiary: PubKeyHash }, Constr 0
 #   redeemer: none (main takes datum and ctx only)
@@ -27,7 +26,16 @@
 #   open L -> L+1 > lock; so a straddling range takes the owner leg
 # WIRE-DATUM: Constr(tags=0;arity=3) @ validator.hl:3-7
 # WIRE-REDEEMER: none (any Data ignored) @ validator.hl:18
-#   (row cites below name the exact original lines)
+#   row 1: validator.hl:25-27 (owner, range ends at lock-1: both ACCEPT)
+#   row 2: validator.hl:25-27 (owner, closed upper = lock: both ACCEPT)
+#   row 3: validator.hl:22-24 (owner, range starts at lock+1: both REJECT)
+#   row 4: validator.hl:22-24 (beneficiary, lower = lock+1: both ACCEPT)
+#   row 5: validator.hl:22-24 (beneficiary, closed lower = lock, strict: both REJECT)
+#   row 6: validator.hl:22-28 (stranger after lock: both REJECT)
+#   row 7: validator.hl:3-7 (datum absent, Datum typed param: both REJECT)
+#   row 8: validator.hl:25-27 (owner, straddling range, else-branch: both ACCEPT)
+#   row 9: validator.hl:25-27 (owner, +inf upper below lock, else-branch: both ACCEPT)
+#   row 10: validator.hl:1 (minting purpose, spending-only: both REJECT)
 """Battery CU-208-helios-time-lock (FAITHFUL: all 10 rows match).
 
 Oracle: pinned original validator.hl @ 877a24b5 (29 lines, read directly).

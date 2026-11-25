@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-129-muesliswap-myield-contracts):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-129-muesliswap-myield-contracts):
 #   unit: CU-129-muesliswap-myield-contracts
-#   original: MuesliSwapTeam/muesliswap-myield-contracts @ ece98ab609a9c11f5329f5532038fb33504aaa73
-#     : src/MuesliSwapMYield/Minting.hs
+#   original: MuesliSwapTeam/muesliswap-myield-contracts @ ece98ab609a9c11f5329f5532038fb33504aaa73 : src/MuesliSwapMYield/Minting.hs
 #   fetched blob sha: 999fcc0df621db66a1b625f9941c2028963d4013 (origin: software-heritage)
 #   source sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -14,7 +13,7 @@
 # SOURCE COPY: repo artifact (r31: minting head narrowing, only-token guard,
 # burn/mint sign split, `after mpDeadline` fence as To <= D-1).
 # WIRE SHAPE (verified row-by-row against the fetched original Minting.hs):
-# ENCODER (original handler head fixing the envelope, Minting.hs:84-85):
+# ENCODER (original type definitions fixing tag/arity/field order): validateMint params -> redeemer -> ctx (Minting.hs:84-85); MintingParams (Minting.hs:49-55)
 #   validateMint :: MintingParams -> BuiltinData -> BuiltinData -> ()
 #   datum: none; a minting policy takes no datum (only redeemer + context)
 #   redeemer: BuiltinData, IGNORED (validateMint ... _ rawContext, :85);

@@ -57,7 +57,7 @@ cases = [
     ("5M lovelace spent (source ACCEPT)", ctx(), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # TokenAccount.hs:128
     ("1 lovelace spent (source ACCEPT)", ctx(lovelace=1), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # TokenAccount.hs:128
     ("0 lovelace spent (source REJECT)", ctx(lovelace=0), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # TokenAccount.hs:128
-    ("non-unit datum (source REJECT decode)", ctx(), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # TokenAccount.hs:76-78
+    ("non-unit datum (source REJECT decode)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # TokenAccount.hs:76-78
     ("extra signers ignored (source ACCEPT)", ctx(signers=[A]), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # TokenAccount.hs:128
     ("minting purpose (source REJECT)", ctx(purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # TokenAccount.hs:131-133
 ]

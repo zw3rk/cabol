@@ -1,8 +1,7 @@
 # PROVENANCE (lane 94 r31, mechanically checked against the sha-verified
-# orig-cache ground truth T/l94-count/r29/orig-cache/CU-148-plutus-apps-use-case-pubkey):
+# orig-cache ground truth r29 sha-verified orig-cache entry CU-148-plutus-apps-use-case-pubkey):
 #   unit: CU-148-plutus-apps-use-case-pubkey
-#   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
-#     : plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+#   original: IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a : plutus-use-cases/src/Plutus/Contracts/PubKey.hs
 #   fetched blob sha: 8005a08b463913235f42ef5e6764bdec835e5341 (origin: github)
 #   source sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
 #     (== SOURCE.md cardalog pin and fetch manifest row)
@@ -12,7 +11,7 @@
 # SOURCE COPY: repo artifact (r31: spending-only head with just(D) datum
 # presence, datum constr tag 0, tx_redeemer_constr(0), owner-signer gate).
 # WIRE SHAPE (verified row-by-row against the fetched original PubKey.hs):
-# ENCODER (original validator + type instances, PubKey.hs:38-44):
+# ENCODER (original type definitions fixing tag/arity/field order): mkValidator (PubKey.hs:38-39); DatumType/RedeemerType = () (PubKey.hs:42-44)
 #   mkValidator pk' _ _ p = txSignedBy ... (datum () and redeemer ()
 #     pattern-ignored at the Haskell level, :38-39)
 #   DatumType = () / RedeemerType = () decoded by the typed-validator
@@ -77,7 +76,7 @@ rows = [
   ("non-unit redeemer Constr 5 [I 1]", "Reject", "Reject", c([KEY], red="Constr 5 [I 1]"), ORIG + ":44-45"),
   ("redeemer I 0", "Reject", "Reject", c([KEY], red="I 0"), ORIG + ":44-45 not a Constr"),
   ("missing datum (Nothing)", "Reject", "Reject", c([KEY], datum=None), ORIG + ":V2 needs a datum"),
-  ("minting purpose, key signs", "Reject", "Reject", c([KEY], purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":spending-only typed validator"),
+  ("minting purpose, key signs", "Reject", "Reject", c([KEY], purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":38-52 spending-only typed validator"),
 ]
 
 if __name__ == "__main__":

@@ -73,7 +73,7 @@ SPEND = C.spending_script_info(TXID, 0, UNIT_DATA)
 cases = [
     ("treasury withdrawals (source ACCEPT outright; artifact REJECT: the recorded gap)", ctx(TREASURY_WITHDRAWALS), None, UNIT_DATA, "accept", "reject"),  # ConstitutionSorted.hs:263
     ("parameter change unsanctioned param (source REJECT; artifact REJECT)", ctx(PARAM_CHANGE_BAD), None, UNIT_DATA, "reject", "reject"),  # ConstitutionSorted.hs:225-226,231
-    ("spending purpose (source REJECT not-proposing; artifact REJECT)", ctx(TREASURY_WITHDRAWALS, purpose=SPEND), None, UNIT_DATA, "reject", "reject"),  # ConstitutionSorted.hs:266
+    ("spending purpose (source REJECT not-proposing; artifact REJECT)", ctx(TREASURY_WITHDRAWALS, purpose=SPEND), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # ConstitutionSorted.hs:266
 ]
 
 if __name__ == "__main__":

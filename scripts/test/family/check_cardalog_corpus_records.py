@@ -31,6 +31,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import time
 
 UNIT_RE = re.compile(r"^CU-\d{3}-[a-z0-9-]+$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -44,7 +46,201 @@ ROWCITE_RE = re.compile(r"^#\s+row\s+(\d+)\s*:\s*(.+)$")
 CITEPIECE_RE = re.compile(r"(\S+?):(\d+)(?:-(\d+))?")
 TALLY_RE = re.compile(r"^(\d+)/(\d+)$")
 
+# K2: a cite that names only imports (or blanks) witnesses nothing. Lines
+# matching IMPORT_LINE_RE carry no wire-shape or verdict information.
+IMPORT_LINE_RE = re.compile(r"^\s*(use|import|from)\b")
+IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# K3: battery tally claims inside ledger disclosure prose. b/d/disclosed/rows
+# must equal the ledger tallies (static) and the live BATTERY-RESULT (live).
+B_COUNT_RE = re.compile(r"(?<![A-Za-z])b=(\d+)")
+D_COUNT_RE = re.compile(r"(?<![A-Za-z])d=(\d+)")
+DISCLOSED_COUNT_RE = re.compile(r"disclosed=(\d+)")
+ROWS_COUNT_RE = re.compile(r"(?<![A-Za-z])rows=(\d+)")
+# K4b: "row N" named inside a disclosure sentence about disclosed differences.
+NAMED_ROW_RE = re.compile(r"\brow\s+(\d+)\b")
+# Default sha-verified originals cache (the release-gate default; the live
+# rule refuses without a cache, the static K2 rule best-efforts with it).
+DEFAULT_ORIG_CACHE = ("/Users/angerman/Projects/zw3rk/cabol/"
+                      ".controller/l94-count/r29/orig-cache")
+
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
+
+
+def clean_cite_file(path):
+    return os.path.basename(path).lstrip("([")
+
+
+def refs_in_text(text):
+    """All (file, start, end) cites in free text (ENCODER prose, row notes)."""
+    out = []
+    for m in CITEPIECE_RE.finditer(text):
+        if "=" in m.group(1):
+            continue
+        f = clean_cite_file(m.group(1))
+        if "." not in f and "/" not in f:
+            continue
+        out.append((f, int(m.group(2)), int(m.group(3) or m.group(2))))
+    return out
+
+
+def encoder_paragraph(lines):
+    """The header's ENCODER declaration: marker line through the following
+    contiguous # lines (stops at WIRE/row lines or non-# lines)."""
+    enc = []
+    inenc = False
+    for line in lines:
+        if not inenc:
+            if "ENCODER" in line and ("original type definitions" in line
+                                     or "original shapes fixing" in line):
+                inenc = True
+                enc.append(line)
+        else:
+            if not line.startswith("#"):
+                break
+            if re.match(r"^#\s+row\s+\d+\s*:", line) or WIRE_RE.match(line):
+                break
+            enc.append(line)
+    return enc
+
+
+def encoder_idents(lines):
+    return {w for w in IDENT_RE.findall("\n".join(encoder_paragraph(lines)))
+            if len(w) >= 3}
+
+
+def encoder_refs(lines):
+    return [x for x in refs_in_text("\n".join(encoder_paragraph(lines)))]
+
+
+def wire_cite_sites(line):
+    """Every @ file:lines site on one WIRE-DATUM/WIRE-REDEEMER header line
+    (a WIRE line may carry several alternatives, each with its own cite)."""
+    m = re.match(r"^#\s+WIRE-(?:DATUM|REDEEMER):\s+(.*?)\s*$", line)
+    if not m or "@" not in m.group(1):
+        return []
+    sites = []
+    for chunk in m.group(1).split("@")[1:]:
+        for cm in CITEPIECE_RE.finditer(chunk):
+            if "=" in cm.group(1):
+                continue
+            f = clean_cite_file(cm.group(1))
+            if "." not in f and "/" not in f:
+                continue
+            sites.append((f, int(cm.group(2)), int(cm.group(3) or cm.group(2))))
+            break
+    return sites
+
+
+def row_cite_sites(header_row_text):
+    return refs_in_text(header_row_text)
+
+
+def check_cite_content(errors, u, base, battery_path, blob_lines):
+    """K2: cites must witness substance against the ORIGINAL itself.
+
+    - Every same-basename cite (WIRE or row) whose every substantive line
+      is an import witnesses nothing: the declaration it should anchor has
+      been moved to an unrelated line. Purely blank ranges are left alone.
+    - Every same-basename WIRE cite must additionally anchor to the header's
+      ENCODER declaration: overlap an ENCODER-cited range, share vocabulary
+      (identifiers, len>=3, case-sensitive) with the ENCODER paragraph over
+      the cited lines +-2 (imports excluded), or equal a same-file row cite
+      (the wire alternative witnesses exactly its row's oracle lines).
+    Without the original bytes (static run with no reachable cache) the rule
+    is skipped; the live rule always enforces it because live refuses to run
+    without the cache (K7b)."""
+    if blob_lines is None:
+        return
+    try:
+        lines = open(battery_path).read().splitlines()
+    except FileNotFoundError:
+        fail(errors, "%s: battery unreadable: %s" % (u, battery_path))
+        return
+    eids = encoder_idents(lines)
+    enc_refs = [x for x in encoder_refs(lines) if x[0] == base]
+    wire_sites = []
+    for line in lines:
+        if WIRE_RE.match(line):
+            for (f, s, e) in wire_cite_sites(line):
+                if f == base:
+                    wire_sites.append((s, e))
+    row_sites = set()
+    for line in lines:
+        m = ROWCITE_RE.match(line)
+        if m:
+            for (f, s, e) in row_cite_sites(m.group(2)):
+                if f == base:
+                    row_sites.add((s, e))
+    for (s, e) in wire_sites + sorted(row_sites):
+        if not (1 <= s <= e <= len(blob_lines)):
+            continue  # range sanity is enforced elsewhere
+        rng = blob_lines[s - 1:e]
+        # K2 vacuity: a cite whose every substantive line is an import
+        # witnesses nothing (moved to an unrelated line). Purely blank
+        # ranges are sloppy but pre-existing, so they are left alone.
+        nonblank = [ln for ln in rng if ln.strip()]
+        if nonblank and all(IMPORT_LINE_RE.match(ln) for ln in nonblank):
+            fail(errors, "%s: cite %s:%d-%d witnesses only imports "
+                 "(moved to an unrelated line)" % (u, base, s, e))
+    for (s, e) in wire_sites:
+        if not (1 <= s <= e <= len(blob_lines)):
+            continue
+        if any(s <= he and es <= e for (_, es, he) in enc_refs):
+            continue
+        lo = max(1, s - 2)
+        hi = min(len(blob_lines), e + 2)
+        win = [ln for ln in blob_lines[lo - 1:hi]
+               if ln.strip() and not IMPORT_LINE_RE.match(ln)]
+        if set(IDENT_RE.findall("\n".join(win))) & eids:
+            continue
+        if (s, e) in row_sites:
+            continue
+        fail(errors, "%s: WIRE cite %s:%d-%d shares nothing with the "
+             "ENCODER declaration" % (u, base, s, e))
+
+
+def static_orig_lines(root, o, u, errors):
+    """Original bytes for the static K2 rule: the sha-verified cache when
+    reachable (CARDALOG_ORIG_DIR, else the release-gate default). Returns
+    decoded lines, or None when no cache is reachable (rule skipped)."""
+    d = os.environ.get("CARDALOG_ORIG_DIR") or DEFAULT_ORIG_CACHE
+    p = os.path.join(d, u)
+    if not os.path.isfile(p):
+        return None
+    blob = open(p, "rb").read()
+    if hashlib.sha256(blob).hexdigest() != o["sha256"]:
+        fail(errors, "%s: cached original != pinned sha256" % u)
+        return None
+    if len(blob.split(b"\n")) != o["source_lines"]:
+        fail(errors, "%s: cached original lines != source_lines" % u)
+        return None
+    return blob.decode("utf-8", "replace").splitlines()
+
+
+def check_disclosure_counts(errors, u, r, b, d, disclosed, rows):
+    """K3: every b=/d=/disclosed=/rows= claim in the disclosure prose must
+    equal the authoritative counts (ledger tallies statically, the live
+    BATTERY-RESULT in live mode)."""
+    dis = r.get("disclosure") or ""
+    for pat, name, want in ((B_COUNT_RE, "b", b),
+                            (D_COUNT_RE, "d", d),
+                            (DISCLOSED_COUNT_RE, "disclosed", disclosed),
+                            (ROWS_COUNT_RE, "rows", rows)):
+        for m in pat.finditer(dis):
+            if int(m.group(1)) != want:
+                fail(errors, "%s: disclosure %s=%s != %d"
+                     % (u, name, m.group(1), want))
+
+
+def named_disclosed_rows(disclosure):
+    """Row numbers the disclosure prose names as disclosed differences:
+    singular 'row N' inside a sentence about disclosed content."""
+    out = []
+    for sent in re.split(r"[.!?;]\s+", disclosure or ""):
+        if "disclos" in sent.lower():
+            for m in NAMED_ROW_RE.finditer(sent):
+                out.append(int(m.group(1)))
+    return out
 
 
 def fail(errors, msg):
@@ -148,7 +344,54 @@ def check_tally(errors, unit, name, value, total_must=None):
     return (a, b)
 
 
-def check_battery_header(errors, u, o, bdir, bf, rt):
+_GAP_EXE_NOTE_DONE = []
+
+
+def static_gap_refusal(errors, root, bdir, u, r):
+    """K6 (static half of the compiling-gap bite): a RECORDED-GAP unit with
+    no battery ships no artifact, so its .clog must still refuse with the
+    recorded code. Uses the built compiler when present; when the exe is
+    absent the rule is skipped (noted once) and the live gate enforces it."""
+    ref = r.get("refusal") or {}
+    route, code = ref.get("route"), ref.get("code")
+    clog = os.path.join(root, "examples/corpus-idiomatic/cardano-2026-08-29",
+                        u, u + ".clog")
+    exe = os.path.join(root, "_build/install/default/bin/cardalog")
+    if not os.path.isfile(exe):
+        if not _GAP_EXE_NOTE_DONE:
+            print("note: cardalog exe missing; static gap-refusal "
+                  "enforcement skipped (live gate enforces it)")
+            _GAP_EXE_NOTE_DONE.append(True)
+        return
+    params = []
+    sc = r.get("sidecar")
+    if isinstance(sc, dict) and sc.get("file"):
+        params = ["--params", os.path.join(bdir, sc["file"])]
+    if route == "check":
+        rc, got = clog_run(exe, ["check", clog], 300, root)
+        if rc == 0 or got != code:
+            fail(errors, "%s: static check rc=%d code=%s want refusal %s"
+                 % (u, rc, got, code))
+    elif route == "compile":
+        rc, got = clog_run(exe, ["check", clog], 300, root)
+        if rc != 0:
+            fail(errors, "%s: static check refuses but route=compile" % u)
+            return
+        for flag in ([], ["-O", "1"]):
+            fd, out = tempfile.mkstemp(suffix=".uplc")
+            os.close(fd)
+            try:
+                rc, got = clog_run(exe, ["compile", clog] + flag + params
+                                   + ["-o", out], 300, root)
+            finally:
+                if os.path.exists(out):
+                    os.remove(out)
+            if rc == 0 or got != code:
+                fail(errors, "%s: static compile%s rc=%d code=%s want "
+                     "refusal %s" % (u, flag, rc, got, code))
+
+
+def check_battery_header(errors, u, o, bdir, bf, rt, blob_lines=None):
     """Shared F/P + gapdemo header verification. Returns hdr or None."""
     hdr = battery_header(bf)
     if hdr is None:
@@ -200,6 +443,7 @@ def check_battery_header(errors, u, o, bdir, bf, rt):
     if len(hdr["rows"]) != rt:
         fail(errors, "%s: battery header rows=%d != rows_tested=%d"
              % (u, len(hdr["rows"]), rt))
+    check_cite_content(errors, u, os.path.basename(o["path"]), bf, blob_lines)
     return hdr
 
 
@@ -294,6 +538,19 @@ def static_check(root, errors):
                  % (u, aa[1] + dd[1], rt))
         if not isinstance(r.get("dflt_o1_agree"), bool):
             fail(errors, "%s: dflt_o1_agree not bool" % u)
+        # K3 (static): disclosure tally claims must equal the ledger tallies.
+        check_disclosure_counts(errors, u, r, aa[0], dd[0],
+                                rt - aa[0] - dd[0], rt)
+        # K4b (static): a disclosure that names disclosed rows must show a
+        # disclosed row in the tallies (an oracle relabeling with consistent
+        # tallies zeroes the disclosed count while the prose still names it).
+        if named_disclosed_rows(r.get("disclosure")) \
+                and aa[0] + dd[0] >= rt:
+            fail(errors, "%s: disclosure names disclosed rows %s but "
+                 "tallies show none disclosed" %
+                 (u, named_disclosed_rows(r.get("disclosure"))))
+        # K2 (static, best effort): original bytes from the reachable cache.
+        blob_lines = static_orig_lines(root, o, u, errors)
         # Rule 3b: any sidecar (deployment binding) must exist and match
         # the pinned sha256 (SUB-PARAM-1: it configures checks, never
         # identity; keys enrolled as source facts stay in battery code).
@@ -325,7 +582,8 @@ def static_check(root, errors):
             for k in bat:
                 if k not in ("file", "result"):
                     fail(errors, "%s: unexpected battery key %r" % (u, k))
-            hdr = check_battery_header(errors, u, o, bdir, bf, rt)
+            hdr = check_battery_header(errors, u, o, bdir, bf, rt,
+                                         blob_lines)
             if hdr is None:
                 continue
             if "refusal" in r and r["refusal"] is not None:
@@ -358,7 +616,8 @@ def static_check(root, errors):
                     fail(errors, "%s: gapdemo result != PASS" % u)
                 else:
                     check_battery_header(errors, u, o, bdir,
-                                         os.path.join(bdir, bat["file"]), rt)
+                                         os.path.join(bdir, bat["file"]), rt,
+                                         blob_lines)
             ref = r.get("refusal") or {}
             for k in ref:
                 if k not in ("route", "code", "location", "detail"):
@@ -378,6 +637,8 @@ def static_check(root, errors):
             for art in (u + ".uplc",):
                 if os.path.exists(os.path.join(corp, u, art)):
                     fail(errors, "%s: gap ships artifact %s" % (u, art))
+            if bat is None and code not in ("REJECT-ALL", "ACCEPT-MORE"):
+                static_gap_refusal(errors, root, bdir, u, r)
         for tag in r.get("probes") or []:
             if tag not in probes:
                 fail(errors, "%s: probe %s not in manifest" % (u, tag))
@@ -399,9 +660,12 @@ RESULT_RE = re.compile(
     r"^BATTERY-RESULT:\s+(\S+)\s+(PASS|FAIL)\s+rows=(\d+)\s+b=(\d+)\s+"
     r"d=(\d+)\s+disclosed=(\d+)\s+dflt_o1_agree=(\S+)\s*$")
 def in_range(v, spec):
+    # K1b: the value participates. A range spec binds v (lo <= v <= hi); a
+    # point spec binds v exactly. The old body ignored v for ranges, so a
+    # forged Constr 9 sailed through a declared Constr 0..4.
     if ".." in spec:
         lo, hi = spec.split("..")
-        return int(lo) <= int(hi)
+        return int(lo) <= v <= int(hi)
     return v == int(spec)
 
 
@@ -528,7 +792,16 @@ def parse_wire_decl(line):
 
 
 def run_battery(root, bdir, rel, timeout_s, errors, tag):
+    """K4b: run the battery in a real subprocess with the real CLI toolchain.
+    The battery runs under `timeout` with a minimal environment (PATH only),
+    so only the pinned absolute cardalog/pluc CLIs the battery invokes can
+    produce its verdicts; the checker additionally verifies the battery
+    really compiled (fresh artifacts) and re-evaluates every row itself."""
     bf = os.path.join(bdir, rel)
+    if os.path.commonpath([os.path.abspath(bf),
+                           os.path.abspath(root)]) != os.path.abspath(root):
+        fail(errors, "%s: battery escapes root: %s" % (tag, rel))
+        return None
     try:
         with open(bf) as f:
             src = f.read()
@@ -542,9 +815,12 @@ def run_battery(root, bdir, rel, timeout_s, errors, tag):
     for m in re.finditer(r"SRC\s*=\s*(.+)", src):
         if "BATCH" in m.group(1) or "_artifacts" in m.group(1):
             fail(errors, "%s: battery SRC is a batch copy" % tag)
-    p = subprocess.run([sys.executable, bf], capture_output=True, text=True,
-                       timeout=timeout_s, cwd=root)
-    return p.stdout + p.stderr, p.returncode
+    t0 = time.time()
+    clean_env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    p = subprocess.run(["timeout", str(timeout_s), sys.executable, "-B", bf],
+                       capture_output=True, text=True,
+                       timeout=timeout_s + 60, cwd=root, env=clean_env)
+    return p.stdout + p.stderr, p.returncode, t0
 
 
 def check_battery_output(errors, unit, dw, rw, text, rc, ledger_row):
@@ -568,7 +844,7 @@ def check_battery_output(errors, unit, dw, rw, text, rc, ledger_row):
                       "agree": m.group(7)}
     if result is None:
         fail(errors, "%s: no BATTERY-RESULT line" % unit)
-        return
+        return None, []
     if result["unit"] != unit:
         fail(errors, "%s: result for %s" % (unit, result["unit"]))
     if result["pass"] != "PASS":
@@ -604,7 +880,7 @@ def check_battery_output(errors, unit, dw, rw, text, rc, ledger_row):
         if not shape_matches(row["redeemer"], rw[0]):
             fail(errors, "%s row %d: redeemer shape %s vs %s"
                  % (unit, i, row["redeemer"], rw[0]))
-    return result
+    return result, rows
 
 
 def first_clog_code(text):
@@ -623,26 +899,16 @@ def clog_run(exe, args, timeout_s, cwd):
     return p.returncode, first_clog_code(p.stdout + p.stderr)
 
 
-def fetch_original_bytes(unit, o, cache_dir, errors, timeout_s=60):
-    """Original bytes at the pinned commit: cache hit or pinned fetch."""
+def fetch_original_bytes(unit, o, cache_dir, errors):
+    """K6b: original bytes ONLY from the sha-verified cache. There is no
+    network fallback: without the cache the live rule refuses to run (the
+    live_reverify gate fails before reaching any unit)."""
     dest = os.path.join(cache_dir, unit) if cache_dir else None
-    if dest and os.path.isfile(dest):
-        blob = open(dest, "rb").read()
-    else:
-        url = "https://raw.githubusercontent.com/%s/%s/%s" % (
-            o["repo"], o["commit"], o["path"])
-        try:
-            tmp = os.path.join(cache_dir or "/tmp", unit + ".fetch")
-            p = subprocess.run(
-                ["timeout", str(timeout_s), "curl", "-sL", url, "-o", tmp],
-                capture_output=True, timeout=timeout_s + 30)
-            if p.returncode != 0 or not os.path.exists(tmp):
-                fail(errors, "%s: fetch failed" % unit)
-                return None
-            blob = open(tmp, "rb").read()
-        except subprocess.TimeoutExpired:
-            fail(errors, "%s: fetch timed out" % unit)
-            return None
+    if dest is None or not os.path.isfile(dest):
+        fail(errors, "%s: original not in cache (no network fetch; refusing)"
+             % unit)
+        return None
+    blob = open(dest, "rb").read()
     if hashlib.sha256(blob).hexdigest() != o["sha256"]:
         fail(errors, "%s: original bytes != pinned sha256" % unit)
         return None
@@ -660,10 +926,188 @@ def fetch_original_bytes(unit, o, cache_dir, errors, timeout_s=60):
     return blob
 
 
+def load_battery_cases(root, bdir, rel, errors, u):
+    """Import a battery module WITHOUT running it (all batteries guard
+    execution under `if __name__ == "__main__"`) and return (mod, cases).
+    A battery that exposes no importable cases (e.g. a captured-transcript
+    stub) fails here: there is nothing the checker could re-evaluate."""
+    cost_dir = os.path.join(root, "scripts/cost")
+    if cost_dir not in sys.path:
+        sys.path.insert(0, cost_dir)
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import contexts as C
+        import battery_lib_cardalog as B
+        import ctx28 as LANE_CTX
+    except ImportError as e:
+        fail(errors, "%s: cannot import toolchain modules: %s" % (u, e))
+        return None, None
+    import importlib.util
+    import io
+    import contextlib
+    bf = os.path.join(bdir, rel)
+    name = "checker_battery_" + re.sub(r"[^A-Za-z0-9_]", "_", u)
+    try:
+        spec = importlib.util.spec_from_file_location(name, bf)
+        mod = importlib.util.module_from_spec(spec)
+        with contextlib.redirect_stdout(io.StringIO()):
+            spec.loader.exec_module(mod)
+    except Exception as e:
+        fail(errors, "%s: battery import failed: %r" % (u, e))
+        return None, None
+    cases = getattr(mod, "cases", None)
+    if not isinstance(cases, list) or not cases:
+        fail(errors, "%s: battery exposes no importable cases "
+             "(transcript stub?)" % u)
+        return None, None
+    for i, case in enumerate(cases, 1):
+        if not (isinstance(case, tuple) and len(case) == 6
+                and case[4] in ("accept", "reject")
+                and case[5] in ("accept", "reject")):
+            fail(errors, "%s: battery case %d malformed" % (u, i))
+            return None, None
+    return (mod, cases), (C, B, LANE_CTX)
+
+
+def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
+                        rows, t0):
+    """K1/K3-live/K4b/K5: bind the battery to the real toolchain.
+
+    - K1: every ROW datum=/redeemer= shape must match the object actually
+      fed to pluc inside the row's ScriptContext (Maybe-level or inner
+      level for datum; exact for redeemer), never just the declared object.
+    - K3-live: disclosure b/d/disclosed/rows claims must equal the live
+      BATTERY-RESULT.
+    - K4b-live: disclosure-named disclosed rows must actually differ.
+    - K5/K4b/K6: the checker recompiles the unit from source with the real
+      cardalog CLI (both levels, same sidecar) and re-evaluates every fed
+      context with the real pluc; verdicts must equal the reported artifact
+      verdicts. A transcript stub or a weakened unit cannot survive this.
+    - K4b/K6: the battery must have produced fresh artifacts during its own
+      subprocess run (freshness vs the run start): proof the real CLI ran.
+    """
+    loaded = load_battery_cases(root, bdir, rel, errors, u)
+    if loaded[0] is None:
+        return
+    (mod, cases), (C, B, LANE_CTX) = loaded
+    if len(cases) != len(rows):
+        fail(errors, "%s: importable cases=%d != reported rows=%d"
+             % (u, len(cases), len(rows)))
+        return
+    for i, (case, row) in enumerate(zip(cases, rows), 1):
+        name, data, datum_obj, red_obj, orig, art = case
+        if row["orig"] != orig or row["art"] != art:
+            fail(errors, "%s row %d: reported %s/%s != battery cases %s/%s"
+                 % (u, i, row["orig"], row["art"], orig, art))
+        fed = LANE_CTX.fed_shapes(C, B, data)
+        if fed is None:
+            fail(errors, "%s row %d: fed context is not a recognizable "
+                 "ScriptContext (forged datum slot?)" % (u, i))
+            continue
+        maybe_shape, inner_shape, red_shape, is_spending = fed
+        if red_shape != row["redeemer"]:
+            fail(errors, "%s row %d: fed redeemer %s != reported redeemer %s"
+                 % (u, i, red_shape, row["redeemer"]))
+        if is_spending and row["datum"] not in (maybe_shape, inner_shape):
+            fail(errors, "%s row %d: fed datum %s/%s != reported datum %s"
+                 % (u, i, maybe_shape, inner_shape, row["datum"]))
+    check_disclosure_counts(errors, u, r, bres["b"], bres["d"],
+                            bres["disclosed"], bres["rows"])
+    for n in named_disclosed_rows(r.get("disclosure")):
+        if not (1 <= n <= len(rows)):
+            fail(errors, "%s: disclosure names row %d beyond %d rows"
+                 % (u, n, len(rows)))
+        elif rows[n - 1]["orig"] == rows[n - 1]["art"]:
+            fail(errors, "%s: disclosure names row %d as disclosed but it "
+                 "agrees (%s)" % (u, n, rows[n - 1]["orig"]))
+    corp_unit = os.path.join(root,
+                             "examples/corpus-idiomatic/cardano-2026-08-29",
+                             u, u + ".clog")
+    src = getattr(mod, "SRC", None) or corp_unit
+    if not (isinstance(src, str) and os.path.isfile(src)):
+        fail(errors, "%s: battery SRC missing: %r" % (u, src))
+        return
+    if os.path.commonpath([os.path.abspath(src),
+                           os.path.abspath(root)]) != os.path.abspath(root):
+        fail(errors, "%s: battery SRC escapes root: %s" % (u, src))
+        return
+    extra = []
+    sid = getattr(mod, "SIDECAR", None)
+    sc = r.get("sidecar") or {}
+    if isinstance(sc, dict) and sc.get("file"):
+        want = os.path.join(bdir, sc["file"])
+        if sid != want:
+            fail(errors, "%s: battery SIDECAR %r != ledger sidecar %r"
+                 % (u, sid, want))
+            return
+        extra = ["--params", want]
+    elif isinstance(sid, str):
+        if not os.path.isfile(sid):
+            fail(errors, "%s: battery SIDECAR missing: %s" % (u, sid))
+            return
+        extra = ["--params", sid]
+    import shutil
+    tmpd = tempfile.mkdtemp(prefix="checker-reverify-")
+    try:
+        arts = B.compile_levels(exe, src, tmpd, u, u + "-checker", root,
+                                extra=tuple(extra))
+    except Exception as e:
+        shutil.rmtree(tmpd, ignore_errors=True)
+        fail(errors, "%s: checker recompile failed: %r" % (u, e))
+        return
+    try:
+        for lvl in ("dflt", "o1"):
+            if not arts.get(lvl):
+                fail(errors, "%s: checker recompile produced no %s artifact"
+                     % (u, lvl))
+                return
+        for i, (case, row) in enumerate(zip(cases, rows), 1):
+            data, art = case[1], case[5]
+            for lvl in ("dflt", "o1"):
+                try:
+                    got = B.run(arts[lvl], data)
+                except Exception as e:
+                    fail(errors, "%s row %d: checker evaluation failed: %r"
+                         % (u, i, e))
+                    continue
+                if got != row["art"]:
+                    fail(errors, "%s row %d: checker-evaluated %s=%s != "
+                         "artifact %s" % (u, i, lvl, got, row["art"]))
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
+    art_base = getattr(mod, "ART", None)
+    unit_name = getattr(mod, "UNIT", None) \
+        or getattr(mod, "UNIT_NAME", None) or u
+    if not isinstance(art_base, str):
+        fail(errors, "%s: battery exposes no ART dir" % u)
+        return
+    if os.path.commonpath([os.path.abspath(art_base),
+                           os.path.abspath(root)]) != os.path.abspath(root):
+        fail(errors, "%s: battery ART escapes root" % u)
+        return
+    for lvl in ("dflt", "o1"):
+        af = os.path.join(art_base, "%s.%s.uplc" % (unit_name, lvl))
+        if not os.path.isfile(af):
+            fail(errors, "%s: battery produced no %s artifact "
+                 "(transcript stub?)" % (u, lvl))
+        elif os.path.getmtime(af) < t0 - 5:
+            fail(errors, "%s: battery %s artifact is stale "
+                 "(predates this run)" % (u, lvl))
+
+
 def live_reverify(root, ctx, errors, args):
     exe = os.path.join(root, "_build/install/default/bin/cardalog")
     if not os.path.isfile(exe):
         fail(errors, "cardalog exe missing: build first")
+        return
+    # K7b: refuse without the sha-verified originals cache. A silent
+    # network fetch proves nothing about the pinned bytes.
+    if not args.orig_dir or not os.path.isdir(args.orig_dir):
+        fail(errors, "live reverify refuses without the sha-verified "
+             "originals cache (set CARDALOG_ORIG_DIR to the r29 orig-cache "
+             "dir; no network fetch)")
         return
     corp = os.path.join(root, "examples/corpus-idiomatic/cardano-2026-08-29")
     bdir = os.path.join(root, "test/cardalog/corpus_batteries")
@@ -693,11 +1137,13 @@ def live_reverify(root, ctx, errors, args):
                               errors, u)
             if out is None:
                 continue
-            bres = check_battery_output(errors, u, (dw, []), (rw, []),
-                                        out[0], out[1], r)
+            bres, rows = check_battery_output(errors, u, (dw, []), (rw, []),
+                                              out[0], out[1], r)
             if bres is None:
                 continue
             result = bres
+            live_verify_battery(errors, root, exe, bdir, u, r, bat["file"],
+                                out, bres, rows, out[2])
             if r["class"] == "RECORDED-GAP":
                 # Rule 10: REJECT-ALL rejects everything. ACCEPT-MORE
                 # shows at least one artifact accept where the original
@@ -767,6 +1213,8 @@ def live_reverify(root, ctx, errors, args):
                         fail(errors, "%s: compile%s rc=%d code=%s want %s"
                              % (u, flag, rc, got, code))
         # Rule 11: original bytes verify; cites land on real lines.
+        # K5: the fetched bytes are verified against BOTH the source sha256
+        # and the git blob sha (binary identity), plus the line count.
         blob = fetch_original_bytes(u, o, args.orig_dir, errors)
         if blob is not None and bat is not None:
             hdr = battery_header(os.path.join(bdir, bat["file"]))
@@ -780,6 +1228,10 @@ def live_reverify(root, ctx, errors, args):
                     continue
                 if not (1 <= c["start"] <= c["end"] <= o["source_lines"]):
                     fail(errors, "%s: cite out of range" % u)
+            # K2 (live): cites must witness substance against the ORIGINAL.
+            check_cite_content(errors, u, base,
+                               os.path.join(bdir, bat["file"]),
+                               blob.decode("utf-8", "replace").splitlines())
     # Rule 12: every capability probe still refuses as recorded.
     for tag, pr in sorted(ctx["probes"].items()):
         if only and tag not in only:
