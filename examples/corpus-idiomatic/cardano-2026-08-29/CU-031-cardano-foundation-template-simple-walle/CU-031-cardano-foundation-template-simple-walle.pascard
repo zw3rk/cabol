@@ -1,48 +1,27 @@
-(** Family CU-031 funds vault: intent-gated wallet spending with an
-    owner-only withdrawal escape hatch (Cardano Foundation Aiken
-    template, spending purpose). One artifact over the route-register
-    PasCard surface (FC05/CU-005 case-dispatch idiom, PAS-17 shell 2).
-    The source funds validator spends its own UTxO under redeemer
-    Action = ExecuteTx | Withdraw. ExecuteTx must consume exactly one
-    intent UTxO held at the parameterised wallet script (an output of
-    wallet_script_hash carrying an INTENT_MARKER), read that input's
-    inline PaymentIntent datum (recipient, lovelace_amt), pay the
-    recipient exactly that amount, burn the marker under the wallet
-    policy so the intent cannot replay, and carry the owner's
-    signature; Withdraw is an unconditional owner-only sweep.
-    Expressed subset: the redeemer ABI (ExecuteTx, Withdraw in source
-    constructor order), the owner signature on both branches, and the
-    recipient payment on ExecuteTx as
-    Context.Tx.ValuePaidToAtLeast(Datum.recipient, Datum.lovelaceAmt) —
-    the only evidenced payment form; the source's exact-equality
-    amount check ("precisely the intent, no unauthorised tip") has no
-    exact form on this surface, so overpayments are accepted.
-    Trust-model moves: the source funds output carries an unused
-    Option<Data> datum and the validator takes two parameters; the
-    locked surface has no validator-parameter form, so owner becomes a
-    datum field and the PaymentIntent fields ride the same spent-output
-    datum instead of the consumed intent UTxO's inline datum — owner,
-    recipient, and amount selection move into output-datum
-    configuration, and the burn-based replay block is lost.
-    Dropped as recorded capability gaps, never silenced: the
-    exactly-one-intent-input selection at the wallet credential
-    (inputs_with + expect [x]), the inline-datum read of that input,
-    the marker-provenance re-check of wallet_script_hash against the
-    marker's currency symbol (wallet_script_hash therefore has no
-    surviving use and is not carried as a dead datum field), and the
-    marker burn (mint of -1 under the wallet policy; only the positive
-    one-shot MintsExactlyOne is evidenced, which asserts the opposite
-    of a burn). Also typed gaps: recipient is Address in the source,
-    rendered as PaymentKeyHash (only evidenced identity type — a
-    script-address recipient is unrepresentable), and PaymentIntent's
-    opaque data field is dropped (no ByteArray type); lovelace_amt is
-    spelled lovelaceAmt (PAS-14 snake_case ban). The source has no
-    validity-interval constraint; none is added. Net acceptance
-    relation: neither weaker nor stronger — the artifact adds a
-    datum-shape requirement the source lacks (the source accepts any
-    or no datum on the spent output) while dropping the intent-flow
-    constraints, and it moves signer, recipient, and amount selection
-    to the spent datum, so neither accepting set contains the other.
+(** Family CU-031 funds vault: Withdraw arm exact via the owner
+    PaymentKeyHash script parameter (Cardano Foundation Aiken template,
+    spending purpose, funds.ak:15-18,20,75). The source validator
+    funds(owner, wallet_script_hash) gates its Withdraw arm only on
+    key_signed(owner) (funds.ak:75) and ignores the datum
+    (Option<Data>, funds.ak:22); that policy renders here as
+    require(SignedBy(ctx.TxInfo, owner)) on constr 1 with the source
+    parameter carried as a typed script parameter (PAS-26 `params ...
+    owner: PaymentKeyHash`, valued per instance from the deployment
+    sidecar r32-batteries/CU-031.params.json): key selection stays at
+    script configuration, exactly like the source's apply-time
+    instantiation; no owner key hash is invented and no key moves into
+    the datum (the retired r27 form relocated the parameter into the
+    datum and was fail-open — superseded). The datum stays unread (no
+    datum binding): the source ignores it, so every datum shape
+    (absent, unit, arbitrary) is accepted here exactly as the source
+    accepts it. The ExecuteTx arm (exactly-one intent input, inline
+    PaymentIntent datum read, marker re-check, exact payment, marker
+    burn, funds.ak:34-70) is dropped fail-closed: no constr-0 branch,
+    so every ExecuteTx-shaped spend rejects — including the
+    source-accepted full-valid claim (intent input, exact 5 ADA
+    payment, marker burned, owner signed), which the source accepts
+    and this artifact rejects. A non-spending purpose fails the
+    SpendingScript cast.
 
     unit-id: CU-031-cardano-foundation-template-simple-walle
     corpus-row: CC-0031
@@ -61,35 +40,27 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — the Withdraw arm kept exact with the owner spelled
+    PaymentKeyHash (the surface's key-hash type, CU-148 precedent)
+    compiles and value-matches the source on all 7 Withdraw-shaped
+    rows plus the FAILCLOSED source-accept ExecuteTx row
+    (r32-batteries/CU-031.json, pinned pluc, default and -O1).
 *)
 program CardanoFoundationTemplateSimpleWallet;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; owner: VerificationKeyHash; wallet_script_hash: ScriptHash;
-
-type
-  FundsDatum = record
-    owner: PaymentKeyHash;
-    recipient: PaymentKeyHash;
-    lovelaceAmt: Integer;
-  end;
+params ctx: PlutusV3.ScriptContext; owner: PaymentKeyHash;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: FundsDatum;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as FundsDatum;
   case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.lovelaceAmt));
-      accept;
     constr 1:
-      require(SignedBy(ctx.TxInfo, D.owner));
+      require(SignedBy(ctx.TxInfo, owner));
       accept;
   end;
 end.

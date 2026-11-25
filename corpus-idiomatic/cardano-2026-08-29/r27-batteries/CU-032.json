@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "datum-relocated owner gate is fail-open: attacker-configured datums accepted where the source wallet demands the owner signature (no validator-parameter form; m-of-n second policy inexpressible); located refusal, no artifact ships"
+ "reason": "datum-relocated owner gate is fail-open: attacker-configured datums accepted where the source wallet demands the owner signature (no validator-parameter form; m-of-n second policy inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-032.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

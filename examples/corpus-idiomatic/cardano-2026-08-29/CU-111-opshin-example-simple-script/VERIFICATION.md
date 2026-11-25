@@ -44,6 +44,7 @@
 - verdict battery pairs-2.json CU-111-opshin-example-simple-script: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
 
 - lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-111.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted real-key and post-time instantiations; script-parameter type inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (80:45), no artifact. R27 battery CU-111.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the static tree instance over `PaymentKeyHash`/`Integer` leaf parameters compiles; `pascard parse` and `pascard check` exit 0 (params [ctx, a, b, c, d, t]). R32 battery r32-batteries/CU-111.json verifies 8/8 tree-shaped rows plus 2 FAIL-CLOSED rows (NegInf-lower AnyOf, mint purpose) at default and -O1 with the pinned pluc. The r27 vacuous-instance and refusal history stay recorded above (superseded).
 
 ## R4-P2 CU-111-opshin-example-simple-script provenance (lane R4P2L, 2026-10-13)
 

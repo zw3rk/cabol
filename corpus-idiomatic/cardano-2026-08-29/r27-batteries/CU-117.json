@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'OracleReferenceInputExceedsLimit'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (Claim accepts beneficiary-signed/deadline-passed/fee-paid claims with no oracle input satisfying info > limit); located refusal, no artifact ships"
+ "reason": "fail-open (Claim accepts beneficiary-signed/deadline-passed/fee-paid claims with no oracle input satisfying info > limit); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-117.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

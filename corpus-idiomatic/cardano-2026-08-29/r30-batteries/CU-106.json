@@ -14,5 +14,6 @@
  "rows": [],
  "claim": "RECORDED-GAP",
  "disclosure": "unit header + LIMITATIONS.md pascard section: same-key TearDown (no key inequality on surface, PAS-15(11)); retired r27 both-signed form wrong-accepted same-key teardowns",
- "reason": "same-key wire-wrong retired artifact (accepts TearDowns the source rejects, r30 same-key probes both levels); located refusal, no artifact ships"
+ "reason": "same-key wire-wrong retired artifact (accepts TearDowns the source rejects, r30 same-key probes both levels); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-106.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

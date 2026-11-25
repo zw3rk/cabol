@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "ExecuteTx is fail-open: overpayments and intent-less/burn-less flows accepted where the source demands exact intent payment plus marker burn (intent selection, inline-datum read, burn inexpressible); located refusal, no artifact ships"
+ "reason": "ExecuteTx is fail-open: overpayments and intent-less/burn-less flows accepted where the source demands exact intent payment plus marker burn (intent selection, inline-datum read, burn inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-031.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
 }

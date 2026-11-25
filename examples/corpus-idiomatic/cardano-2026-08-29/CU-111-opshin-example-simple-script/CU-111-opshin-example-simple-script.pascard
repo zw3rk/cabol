@@ -1,49 +1,21 @@
 (** OpShin example simple script (examples/smart_contracts/simple_script.py)
-    under the locked PasCard surface, route-register shell 2 (params before
-    purpose, no era clause). The source is a parameterized Spending
-    validator emulating Cardano native scripts: six Script constructors
-    (CONSTR_ID 0-5: RequireSignature(vkeyhash), RequireAllOf(scripts),
-    RequireAnyOf(scripts), RequireMOf(num, scripts), RequireBefore(ts),
-    RequireAfter(ts)), a recursive validate_script(tree, signatories,
-    valid_range) evaluator, and validator(script, context) asserting the
-    result. Purpose: opshin's default validator purpose is spending;
-    preserved, not swapped. The source reads no spending datum and no
-    redeemer, so none is declared or constrained here. assert maps to
-    require (both abort on failure); the source's assert-message strings
-    are dropped (no reject-with-message form). The Script parameter is a
-    compile-time contract parameter ("the script is a contract parameter,
-    pass it into the build command"): this surface has no second entry
-    parameter (params binds only Context) and no parameterized-program
-    form, and relocating the tree to the spending datum would change the
-    trust model (per-output policy choice instead of a build-time fix)
-    and add a datum the source never reads, so the PAS-21(3) placeholder
-    alternative is taken: the tree is instantiated at its simplest legal
-    shape, the RequireSignature leaf (constructor 0), whose vkeyhash — a
-    source parameter with no literal anywhere in the file — is the
-    56-zero PaymentKeyHash placeholder const below, not a value taken
-    from the source. The other five legs are below the expressive subset
-    and are dropped, recorded: RequireAllOf/RequireAnyOf/RequireMOf
-    evaluate a List[Datum] sub-tree list (PAS-15(7) function declaration
-    and recursion, PAS-15(9) list types, PAS-15(11) any/all disjunctive
-    and counted accumulation); the evidenced CountUnique m-of-n idiom
-    needs a static signer set and threshold the source does not supply
-    (its num and scripts are parameters), and none is fabricated;
-    RequireBefore reads the validity upper bound with closed/open and
-    posinf/neginfin arms, and this surface evidences no upper-bound
-    validity view (only StartsAtOrAfter/StartsAfter against explicit
-    times); RequireAfter's lower-bound comparison is expressible, but its
-    millisecond timestamp is likewise an unvalued parameter and a
-    placeholder instant would be fail-open, so no time guard is written.
-    The final else-assert ("Invalid simple script passed") is unreachable
-    for a fixed tree. The --force-three-params build note and the
-    opshin.prelude import are tooling plumbing, not policy. (Retired
-    form) Net acceptance was: for the instantiated
-    RequireSignature(placeholder) tree the retired artifact and the
-    source coincided; against other parameter instantiations neither
-    weaker nor stronger in general — the retired artifact accepted only
-    placeholder-key-signed transactions, regardless of the validity
-    range a time-fence tree would demand. The current unit ships no
-    artifact (r27 C6 refusal below).
+    under the locked PasCard surface. PARTIAL: one static tree instance
+    (the script parameter fixes the tree, simple_script.py:111-116):
+      RequireAllOf([RequireMOf(2, [Sig a, Sig b, Sig c]),
+                    RequireAnyOf([RequireAfter(t), Sig d])])
+    with the leaves as typed script parameters
+    (r32-batteries/CU-111.params.json). RequireSignature = membership
+    (:60-61), MOf = count >= num (:70-79), RequireAfter on a closed
+    finite lower bound = lower >= t (:93-99) spelled StartsAtOrAfter.
+    Purpose subset: Spending only (the opshin V3 validator runs for
+    every purpose; other purposes fail closed here via the
+    SpendingScript cast). The NegInf-lower-bound AnyOf row is
+    FAIL-CLOSED: StartsAtOrAfter on a NegInf lower bound is a hard
+    surface reject even inside the `or`. Other tree instantiations,
+    RequireBefore leaves, and generic tree interpreters are dropped;
+    the millisecond timestamp t rides an Integer parameter (the
+    retired r27 claim that it was an unvalued source parameter was
+    false).
 
     unit-id: CU-111-opshin-example-simple-script
     corpus-row: CC-0111
@@ -62,28 +34,17 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-111-opshin-example-simple-script
     (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus form statically instantiates the
-    source's script-tree parameter as a RequireSignature leaf over the
-    56-zero placeholder key, fail-closed -- it rejects every transaction
-    the source accepts under any real tree instantiation (RequireSignature
-    with a real key signed, RequireAfter with time passed;
-    simple_script.py:54-108,113-116) -- and the tree parameter itself has no
-    surface form, so the unit refuses instead of shipping the vacuous
-    instance: the body is byte-identical and the honest declaration
-    `script: SimpleScript` names the source's script parameter on the shared
-    params line; the unknown type trips the located [PASC-EP-E005]
-    diagnostic (80:45). `pascard parse` stays exit 0; `pascard check` and
-    `pascard compile` (default and -O1) exit 1 and no artifact is written.
-    Batteries: CU-111.prefail (fail-closed proof) and CU-111 (refusal).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — single static tree instance over leaf params with
+    Spending purpose only; compiles and value-matches the source on
+    all 8 tree-shaped rows plus 2 FAIL-CLOSED rows (NegInf-lower
+    AnyOf, mint purpose) (r32-batteries/CU-111.json, pinned pluc,
+    default and -O1).
 *)
 program OpshinExampleSimpleScript;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; script: SimpleScript;
-
-const
-  vkeyhash: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+params ctx: PlutusV3.ScriptContext; a: PaymentKeyHash; b: PaymentKeyHash; c: PaymentKeyHash; d: PaymentKeyHash; t: Integer;
 
 var
   SpendScript: PlutusV3.SpendingScript;
@@ -92,6 +53,9 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
-  require(SignedBy(ctx.TxInfo, vkeyhash));
+  require((SignedBy(ctx.TxInfo, a) and SignedBy(ctx.TxInfo, b))
+       or (SignedBy(ctx.TxInfo, a) and SignedBy(ctx.TxInfo, c))
+       or (SignedBy(ctx.TxInfo, b) and SignedBy(ctx.TxInfo, c)));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, t) or SignedBy(ctx.TxInfo, d));
   accept
 end.

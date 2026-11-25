@@ -1,59 +1,18 @@
 (** CU-117 vesting + permissioned oracle (cardano-apexpool
     opshin-smart-contract-examples, opshin spending validator
     "validator", vesting_oracle_fee/vesting/contract.py:51-95) under the
-    locked PasCard surface, route-register shell 2 of style-guide PAS-17
-    (params before purpose, no era clause; CU-112/CU-204/CU-041
-    precedent). Source policy: spending validator over datum
-    VestingParams [source: PubKeyHash, beneficiary: PubKeyHash,
-    fee_address: bytes, fee: int, deadline: POSIXTime, limit: int]
-    (contract.py:4-22) with redeemer ClaimRedeemer/RefundRedeemer
-    (CONSTR_ID 0/1, contract.py:39-48) kept in source constructor order
-    as (Claim, Refund) so wire positions 0/1 keep their own policies
-    (PAS-18).
-
-    Expressed. Claim arm expressible-subset faithful, in source trace
-    order: SignedBy(beneficiary) (contract.py:61-63); the deadline fence
-    contains(make_from(deadline), tx_info.valid_range)
-    (contract.py:64-66) is INCLUSIVE per the by-helper rule (PAS-16:
-    opshin make_from builds a closed lower bound at the deadline and
-    contains requires the whole validity range at or after it, F >= d)
-    — spelled StartsAtOrAfter, the CU-112 r1-ACCEPT precedent for this
-    exact helper; and the fee leg (contract.py:70-78, the ff/fp output
-    scan: an output whose payment credential hash equals fee_address
-    carrying lovelace >= fee) becomes
-    ValuePaidToAtLeast(fee_address, fee), the FC05:19 form (PAS-12),
-    which keeps the source's at-least semantics and its output-scan
-    intent (fee address found AND fee covered in one guard). Refund arm:
-    SignedBy(source) (contract.py:92-93), exactly the source relation.
-
-    Capability gap (recorded, not silenced). The permissioned-oracle leg
-    (contract.py:82-91, dc): the source scans tx_info.reference_inputs
-    for a non-script output carrying SomeOutputDatum whose PublishParams
-    info exceeds datum.limit. This surface has no reference-input or
-    other-input access, no loops or collection iteration (PAS-15(6)),
-    and no Option/SomeOutputDatum handling (PAS-15(8)); PublishParams
-    (contract.py:25-36) is therefore not declared. The leg is dropped.
-    The datum limit field is kept unread in source field order
-    (CU-041 precedent) to preserve the datum shape.
-
-    Net acceptance relation against the source: strictly weaker on
-    Claim — the retired form accepted a beneficiary-signed, deadline-passed,
-    fee-paid claim with no oracle reference input satisfying
-    info > limit, which the source rejects; Refund is exactly the source
-    relation; a redeemer outside the two declared constructors matches
-    no case branch and rejects, as the source assert False
-    (contract.py:94-95).
-
-    fee_address is the source bytes payment-credential hash typed
-    PaymentKeyHash (the only evidenced hash field type, PAS-04): a
-    script-hash fee credential is outside this typing, a recorded
-    narrowing. deadline keeps the source POSIX-time integer in an
-    Integer field (no PosixTime type, PAS-15(10); no unit conversion);
-    fee and limit keep the source ints. The assert message strings are
-    dropped (no reject-with-message form, PAS-15(4); a failed require
-    aborts). The opshin.ledger.interval import is library plumbing, not
-    policy, and is not translated. No key hash is invented: source,
-    beneficiary, and fee_address stay datum-configured fields.
+    locked PasCard surface. PARTIAL: Refund arm exact
+    (contract.py:92-93 datum.source in signatories) over the 6-field
+    VestingParams datum in the opshin 0.14.0 / pycardano 0.9 wire shape
+    (CONSTR_ID default 0; contract.py:4-22); Claim arm
+    (contract.py:56-91) dropped fail-closed — no case branch for
+    constr 0, so every Claim rejects, including the source-accepted
+    full-valid claim (beneficiary-signed, after deadline, fee paid,
+    oracle info 100 > 50). Datum strictness disclosed: the typed
+    decode rejects the 7-field datum the source accepts by index
+    (source reads datum.source without an arity check, :93). A
+    redeemer outside the declared constructors matches no case branch
+    and rejects, as the source assert False (contract.py:94-95).
 
     unit-id: CU-117-vesting-permissioned-oracle
     corpus-row: CC-0117
@@ -72,7 +31,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch F1): the Claim arm is value-proven fail-open on source-shaped scenarios (r27 battery CU-117.prefail: a beneficiary-signed, deadline-passed, fee-paid claim with no oracle reference input satisfying info > limit is accepted here while the source rejects it - the reference-input scan (contract.py:82-91) cannot be spelled on the locked surface). The honest guard above spells that source check, but the operand is inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. The Refund arm is exact and unchanged; the file refuses on the Claim guard. Battery refs: r27 battery CU-CU-117.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-117.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — Refund arm exact; Claim arm dropped fail-closed;
+    compiles and value-matches the source on all 7 non-Claim rows
+    plus 2 FAILCLOSED rows (source-accept full-valid Claim,
+    7-field-datum strictness) (r32-batteries/CU-117.json, pinned pluc,
+    default and -O1).
 *)
 program VestingPermissionedOracle;
 uses PlutusV3;
@@ -83,7 +47,7 @@ type
   VestingParams = record
     source: PaymentKeyHash;
     beneficiary: PaymentKeyHash;
-    fee_address: PaymentKeyHash;
+    fee_address: Bytes;
     fee: Integer;
     deadline: Integer;
     limit: Integer;
@@ -99,12 +63,6 @@ begin
   D :=
     Spend.Datum as VestingParams;
   case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.beneficiary));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.fee_address, D.fee));
-      require(OracleReferenceInputExceedsLimit(ctx.TxInfo, D.limit));
-      accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.source));
       accept;

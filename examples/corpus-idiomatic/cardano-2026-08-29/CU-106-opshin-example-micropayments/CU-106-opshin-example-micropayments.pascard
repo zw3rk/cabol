@@ -1,137 +1,42 @@
-(**
-   unit-id: CU-106-opshin-example-micropayments
-   corpus-row: CC-0106
-   source-repo: OpShin/opshin
-   source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
-   source-path: examples/smart_contracts/micropayments.py
-   source-sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3
-   license: MIT
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-106-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+(** OpShin micropayments channel (examples/smart_contracts/micropayments.py)
+    under the locked PasCard surface, spending purpose. PARTIAL:
+    TearDown arm (micropayments.py:66-84) exact with the source's
+    if/elif per-key crediting: alice != bob -> both payout floors,
+    alice = bob -> every output credits alice and bob receives 0, so
+    balance_bob <= 0 is required — spelled `if D.alice = D.bob then
+    ... else ...` (bytes equality is on the surface; the retired r27
+    claim that key inequality has no surface form was false). The
+    either-party authorization (alice OR bob, :87-90) is the `or`
+    disjunction the retired form claimed inexpressible — likewise
+    false. The Micropayments arm (micropayments.py:85-133: ed25519
+    over str(amount)+str(nonce), list iteration, continuing output)
+    is dropped fail-closed: no constr-0 branch, so every payment
+    batch rejects. Datum PaymentChannel keeps the source field order
+    (micropayments.py:14-22); redeemer ABI keeps source constructor
+    order (Micropayments, TearDown) = wire positions 0/1.
 
-   RECORDED GAP (lane 88 r30; the r27 PARTIAL below is superseded): the
-   unit refuses at check time with a located diagnostic and ships no
-   artifact. The source TearDown credits per key with an if/elif chain
-   (micropayments.py:94-100): when alice and bob are the same key every
-   output credits alice, so a positive bob balance can never be met and
-   the source rejects. The retired r27 artifact's two independent
-   ValuePaidToAtLeast existence checks are both satisfiable by a single
-   output, so it accepted a same-key TearDown the source rejects (lane
-   88 r30 same-key probes, r30-batteries/cu106_samekey.r30.log, default
-   and -O1; the datum's keys and balances are chosen by whoever locks
-   the UTxO, so the transaction is ledger-reachable). Key inequality
-   has no surface form (no strict/inequality comparison, PAS-15(11)),
-   so the honest KeysDiffer guard below trips the located
-   unknown-predicate refusal. (Second, disclosed, difference in the
-   retired form: it was stricter on negative balances — the source
-   accepts balance_bob = -5 since 0 >= -5, while the typed Integer
-   decode rejects — likewise unguardable.) The current unit ships no
-   artifact, so the net relation is liveness-only; review sets the
-   posture (PAS-19).
-
-   OpShin micropayments channel (examples/smart_contracts/micropayments.py)
-   under the locked PasCard surface, spending purpose, route-register
-   shell 2 of style-guide PAS-17 (params before purpose, no era clause;
-   the CU-008 sibling shape: const + datum record + action enum + case
-   dispatch). Source: a two-party payment channel between Alice and Bob
-   whose setup is implicit - send a UTxO to the channel address with the
-   PaymentChannel datum and amounts (micropayments.py:64) - so there is
-   no on-chain setup leg to translate; the spending validator (the
-   isinstance-Spending assert, micropayments.py:73, is the purpose
-   pinning) runs TearDown or a batched Micropayments state transition
-   over datum PaymentChannel [balance_alice, pubkeyhash_alice,
-   balance_bob, pubkeyhash_bob, nonce] (micropayments.py:14-22).
-
-   Redeemer ABI: ChannelAction keeps both source constructors in
-   CONSTR_ID order, (Micropayments, TearDown) = wire positions 0/1
-   (PAS-18). The payload of Micropayments - a List of
-   MicropaymentAlice/MicropaymentBob [amount, nonce, sig]
-   (CONSTR 0/1, micropayments.py:24-46) - has no surface form: no
-   constructor payloads (PAS-15(3)), no lists (PAS-15(9)); the nested
-   per-payment union is a recorded capability gap and the redeemer
-   carries no operands into the policy (PAS-13).
-
-   TearDown expressible subset (micropayments.py:85-107): the two payout
-   floors are faithful. The source scans the outputs, sums the lovelace
-   paid to each party's payment-credential hash (micropayments.py:94-100,
-   the lovelace-only .get(b"", ...) reading; Integer minimum = lovelace,
-   the CU-097 precedent) and asserts at-least the datum balances
-   (micropayments.py:101-106); spelled
-   ValuePaidToAtLeast(Datum.pubkeyhash_alice, Datum.balance_alice) and
-   the Bob pair - the CU-117 fee-leg form that keeps the source's
-   at-least semantics and its output-scan intent in one guard (PAS-12).
-   The either-party authorization (pubkeyhash_alice in signatories OR
-   pubkeyhash_bob, micropayments.py:87-90) has no disjunction on this
-   surface (PAS-15(11); PAS-07 bars compound conditions); per the
-   CU-017 escrow precedent it is translated fail-closed as BOTH
-   signatures - the source accepts either party alone, so a unilateral
-   teardown by one party is rejected here (a disclosed liveness loss,
-   not a silencing). The source remark that a real teardown should also
-   match the stake credential (micropayments.py:95) is commentary, not
-   policy.
-
-   Micropayments branch (micropayments.py:108-173): every leg is
-   inexpressible - per-payment iteration over the payload list
-   (PAS-15(6)); the strictly-increasing nonce check payment.nonce >
-   nonce and the positive-amount check payment.amount > 0 (no payload
-   access, no strict/inequality comparison; only >= is evidenced,
-   PAS-15(11)); the core off-chain authorization
-   verify_ed25519_signature(pkh, str(amount) + str(nonce), sig)
-   (micropayments.py:122-137) - an ed25519 signature over a rendered
-   message carried in the redeemer, while the surface's sole signature
-   form is SignedBy over transaction signatories (PAS-08) and there is
-   no arbitrary-message signature check, no integer-to-string rendering,
-   no byte-string concatenation; the balance arithmetic (PAS-15(11));
-   the continuing-output lookup at the script's own address
-   (micropayments.py:141-151; no output scan or FindOutput family,
-   PAS-12/PAS-15(6)/(8)); the per-token value non-decrease of the locked
-   value (micropayments.py:152-157, PAS-15(12)); the inline-datum
-   requirement (micropayments.py:158-161, PAS-15(8)); and the
-   exact-equality state check of the continuing datum against
-   PaymentChannel(updated balances, same parties, new nonce)
-   (micropayments.py:163-173). The branch is load-bearing - it
-   authorizes the balance rewrite and is the only guard of the locked
-   value - so documented fail-open is barred (PAS-19(c)) and the branch
-   fails closed per PAS-19(b) with the CU-008 Join mechanism: it
-   requires the signature of the 56-zero const nobody (PAS-21(3)
-   instantiation placeholder, not a source value), which no real key
-   satisfies.
-
-   Net acceptance relation of the retired r27 artifact against the
-   source (retired form; superseded by the RECORDED GAP paragraph
-   above): strictly stronger on distinct-key datums - every transaction
-   it accepted was source-valid (TearDown with both signatures and both
-   payout floors sat inside the source's either-signature plus floors
-   relation; Micropayments accepted nothing), while single-signature
-   teardowns and every source-valid payment batch were rejected there
-   (a disclosed liveness loss on the channel's fast path) - but it
-   wrongly accepted same-key TearDowns the source rejects, which is why
-   no artifact ships now. A redeemer outside the two declared
-   constructors matches no case branch and rejects, as the source's
-   final assert False (micropayments.py:174-176); the inner
-   invalid-payment assert (micropayments.py:138-139) lives inside the
-   dropped list iteration. check_integrity on the redeemer and datum
-   (micropayments.py:71,76) is absorbed into the typed datum and
-   redeemer bindings (a missing or malformed datum rejects at the
-   binding, the resolve_datum_unsafe reading of CU-112); the continuing
-   output's check_integrity (micropayments.py:165) dies with the
-   inexpressible continuing-output leg. assert message strings are
-   dropped (a failed require aborts; no reject channel,
-   PAS-07/PAS-15(4)). pubkeyhash_alice/pubkeyhash_bob are the source
-   bytes verification-key hashes typed PaymentKeyHash (the only
-   evidenced hash field type, PAS-04/CU-117 precedent); balance and
-   nonce ints keep Integer (no PosixTime type, PAS-15(10) family; no
-   unit conversion). Datum fields keep the source names and order;
-   nonce is declared but never dereferenced here (its only source uses
-   sit in the dropped branch, the CU-008 player2 precedent).
+    unit-id: CU-106-opshin-example-micropayments
+    corpus-row: CC-0106
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/micropayments.py
+    source-sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-106-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — TearDown exact incl the same-key case via
+    if D.alice = D.bob; Micropayments arm dropped fail-closed;
+    redeemer-extra-field row DISCLOSED (verdicts match, kept name)
+    (r32-batteries/CU-106.json, pinned pluc, default and -O1).
 *)
 program OpshinExampleMicropayments;
 uses PlutusV3;
@@ -140,16 +45,12 @@ params ctx: PlutusV3.ScriptContext;
 
 type
   PaymentChannel = record
-    balance_alice: Integer;
-    pubkeyhash_alice: PaymentKeyHash;
-    balance_bob: Integer;
-    pubkeyhash_bob: PaymentKeyHash;
+    balanceAlice: Integer;
+    alice: Bytes;
+    balanceBob: Integer;
+    bob: Bytes;
     nonce: Integer;
   end;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Spend: PlutusV3.SpendingScript;
@@ -161,15 +62,12 @@ begin
   D :=
     Spend.Datum as PaymentChannel;
   case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
     constr 1:
-      require(SignedBy(ctx.TxInfo, D.pubkeyhash_alice));
-      require(SignedBy(ctx.TxInfo, D.pubkeyhash_bob));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.pubkeyhash_alice, D.balance_alice));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.pubkeyhash_bob, D.balance_bob));
-      require(KeysDiffer(D.pubkeyhash_alice, D.pubkeyhash_bob));
+      require(SignedBy(ctx.TxInfo, D.alice) or SignedBy(ctx.TxInfo, D.bob));
+      if D.alice = D.bob then
+        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and (D.balanceBob <= 0));
+      else
+        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and ValuePaidToAtLeast(ctx.TxInfo, D.bob, D.balanceBob));
       accept;
   end;
 end.
