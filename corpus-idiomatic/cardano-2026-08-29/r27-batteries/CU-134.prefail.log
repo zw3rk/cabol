@@ -21,7 +21,7 @@ compile -O1 exit=0
 row accept-valid-oneshot                       expect=accept default=accept o1=accept OK
   why: source accepts: ref consumed and pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-31)
 row reject-ref-unconsumed                      expect=reject default=accept o1=accept MISMATCH
-  why: source rejects: UTxO-not-consumed guard fails though quantity==1 (ExampleContracts.hs:27-29); artifact accepts (ref leg missing)
+  why: source rejects: UTxO-not-consumed guard pguardC fails though quantity==1 (ExampleContracts.hs:27-29); artifact accepts (ref leg missing)
   default exit=0 tail: ({cpu: 7419049 | mem: 30335})
   o1 exit=0 tail: ({cpu: 26549034 | mem: 104262})
 row reject-wrong-quantity                      expect=reject default=reject o1=reject OK

@@ -20,7 +20,7 @@
   {
    "name": "reject-ref-unconsumed",
    "expect": "reject",
-   "why": "source rejects: UTxO-not-consumed guard fails though quantity==1 (ExampleContracts.hs:27-29); artifact accepts (ref leg missing)",
+   "why": "source rejects: UTxO-not-consumed guard pguardC fails though quantity==1 (ExampleContracts.hs:27-29); artifact accepts (ref leg missing)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #746e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #71717171717171717171717171717171717171717171717171717171]]))"
   },
   {

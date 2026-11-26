@@ -22,7 +22,7 @@ Lane uncertainties for the reviewer: License: row record empty, user ruling 2026
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (ref-consumption leg missing, quantity-only mint accepts); located refusal, no artifact ships
-- Honest guard MintConsumesAnchorUtxo: the anchor-UTxO-consumed leg beside pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-29); no spent-input-identity spelling beyond the value fence. [CAP:INPUT-ENUM] [CAP:MINT]
+- Honest guard MintConsumesAnchorUtxo: the anchor-UTxO-consumed pguardC leg beside pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-29); no spent-input-identity spelling beyond the value fence. [CAP:INPUT-ENUM] [CAP:MINT]
 - Battery refs: CU-134.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-134.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
