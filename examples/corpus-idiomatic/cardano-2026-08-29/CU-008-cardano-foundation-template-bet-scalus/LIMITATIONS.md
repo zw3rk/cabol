@@ -85,7 +85,7 @@ Lane uncertainties for the reviewer: The Scalus prelude's isEntirelyAfter/isEnti
 - Timeout arm keeps player1 arm and adds TimeoutRefundsStakesAndBurnsBetToken: single input, refunds, burn (BettingValidator.scala:200-232); the player2-solo arm stays collapsed fail-closed.
 - Battery refs: CU-008.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-008.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Minting entry (bet-token CREATE/BURN policy, BettingValidator.scala:261-305) dropped entirely - single-purpose artifact, disclosed alternative under I-6/PAS-01 (CU-005/CU-006/CU-007 precedent)
+- Minting entry (bet-token CREATE/BURN mint policy, BettingValidator.scala:261-305) dropped entirely - single-purpose artifact, disclosed alternative under I-6/PAS-01 (CU-005/CU-006/CU-007 precedent)
 - Join branch fails closed via 56-zero const nobody signature placeholder (PAS-19(b)/PAS-21(3)) - rejects all joins including source-valid ones (liveness loss)
 - Join continuing-output leg (single script output with inline new config, 97-108) inexpressible - no output scan or continuing-datum read (PAS-12/PAS-15(6)/(8)) [CAP:OUTPUT-SCAN]
 - Join player2-empty sentinel check (109-112): the sentinel tests the stored hash against the empty-hash literal, which lies outside the evidenced literal forms (PAS-15(11))
