@@ -6,8 +6,8 @@
    - A datum module in a temporary directory that Family_datums does not
      hold works end to end; a wrong constructor index and a wrong arity
      reject.
-   - CU-146 (RECORDED GAP r30 B3) refuses at its state DIM with
-     located ABAS-E2279 and ships no artifact.
+   - CU-146 (PARTIAL r33 B3 Pinged-slice) checks clean and ships
+     an artifact through the mined datum module.
    - A sibling module beats the embedded library (order proved by a
      shadowed VestingDatumV1 with a different arity).
    - A USES name that resolves nowhere is a located check error.
@@ -246,56 +246,44 @@ let test_tempdir_datum_module _ =
        good)
 
 (* ------------------------------------------------------------------ *)
-(* CU-146 RECORDED GAP (lane 99 r30 B3): the source datum is    *)
-(* the 3-tag nullary state-machine state (PingPongState,            *)
-(* PingPong.hs:47-55), inexpressible on the Constr-only DIM        *)
-(* surface. The unit refuses at its state DIM with located        *)
-(* ABAS-E2279 and ships no artifact on any route. The former      *)
-(* module-resolution vehicle (in-file Ping/Pong/Stop labels from  *)
-(* a temp module) is retired with the unit's compilability.       *)
+(* CU-146 PARTIAL (lane 99 r33 B3, ADDENDUM 16 Pinged-slice       *)
+(* rewrite): the unit now renders the Pinged-datum slice through *)
+(* the mined USES module PingPongStateV1, dispatches the three    *)
+(* input tags strictly, accepts Stop and rejects turns. It       *)
+(* checks clean and ships an artifact on the spending route.     *)
 
-let test_cu146_gap_refusal _ =
+let test_cu146_partial_compiles _ =
   let source = read_file cu146_path in
   (match Check.check_source ~filename:cu146_path source with
-  | Ok _ -> assert_failure "CU-146 state DIM unexpectedly checked"
+  | Ok _ -> ()
   | Error error ->
-      assert_equal ~msg:"CU-146 gap code" ~printer:(fun s -> s) "ABAS-E2279"
-        error.Syntax.code;
-      (* Lane 99 r32 B2: pinned at 118 since r31 B6-docs (24d9a0c08),
-         which added three comment lines above the DIM; the refusal site
-         is still the `DIM State ... = Ctx.Datum` line, column 5. *)
-      assert_equal ~msg:"CU-146 gap line" ~printer:string_of_int 118
-        error.Syntax.span.start.line;
-      assert_equal ~msg:"CU-146 gap column" ~printer:string_of_int 5
-        error.Syntax.span.start.column);
+      assert_failure
+        ("CU-146 slice unexpectedly refused: " ^ error.Syntax.code));
   let out = Canonical.compile_source ~filename:cu146_path source in
-  assert_bool "CU-146 gap compiled an artifact"
-    (Option.is_none out.Compile.artifacts)
+  assert_bool "CU-146 slice shipped no artifact"
+    (Option.is_some out.Compile.artifacts)
 
 (* ------------------------------------------------------------------ *)
-(* CU-136 RECORDED GAP (lane 99 r30 B2): the source datum is a bare   *)
-(* contributor key hash (Crowdfunding.hs:137), inexpressible on the   *)
-(* Constr-only DIM surface. The unit refuses at its bare-bytes DIM    *)
-(* with located ABAS-E2279 and ships no artifact on any route.        *)
+(* CU-136 PARTIAL (lane 99 r33 B3, ADDENDUM 16 CONST-Collect       *)
+(* rewrite): the unit now renders the Collect leg of the applied  *)
+(* campaign instance as CONSTs with owner-signer and window       *)
+(* fences; the bare-bytes Refund leg rejects. It checks clean    *)
+(* and ships an artifact on the spending route.                   *)
 
 let cu136_path =
   Filename.concat project_root
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas"
 
-let test_cu136_gap_refusal _ =
+let test_cu136_partial_compiles _ =
   let source = read_file cu136_path in
   (match Check.check_source ~filename:cu136_path source with
-  | Ok _ -> assert_failure "CU-136 bare-bytes DIM unexpectedly checked"
+  | Ok _ -> ()
   | Error error ->
-      assert_equal ~msg:"CU-136 gap code" ~printer:(fun s -> s) "ABAS-E2279"
-        error.Syntax.code;
-      assert_equal ~msg:"CU-136 gap line" ~printer:string_of_int 80
-        error.Syntax.span.start.line;
-      assert_equal ~msg:"CU-136 gap column" ~printer:string_of_int 5
-        error.Syntax.span.start.column);
+      assert_failure
+        ("CU-136 slice unexpectedly refused: " ^ error.Syntax.code));
   let out = Canonical.compile_source ~filename:cu136_path source in
-  assert_bool "CU-136 gap compiled an artifact"
-    (Option.is_none out.Compile.artifacts)
+  assert_bool "CU-136 slice shipped no artifact"
+    (Option.is_some out.Compile.artifacts)
 
 (* ------------------------------------------------------------------ *)
 (* Resolution order and located errors                                  *)
@@ -387,8 +375,8 @@ let suite =
          "fixture keeps M2 verdicts" >:: test_fixture_keeps_verdicts;
          "vesting field types" >:: test_vesting_field_types;
          "tempdir datum module" >:: test_tempdir_datum_module;
-         "CU-146 gap refusal" >:: test_cu146_gap_refusal;
-         "CU-136 gap refusal" >:: test_cu136_gap_refusal;
+         "CU-146 partial compiles" >:: test_cu146_partial_compiles;
+         "CU-136 partial compiles" >:: test_cu136_partial_compiles;
          "sibling beats embedded" >:: test_sibling_beats_embedded;
          "USES nowhere is located" >:: test_uses_nowhere_located;
          "MODULE rejects VALIDATOR" >:: test_module_rejects_validator;
