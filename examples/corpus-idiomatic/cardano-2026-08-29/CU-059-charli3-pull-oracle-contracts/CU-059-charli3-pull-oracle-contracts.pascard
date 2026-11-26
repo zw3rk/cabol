@@ -132,9 +132,9 @@
    (core/datum.ak:152-154) with check_pause_does_not_change_settings
    (:625), and the Some(get_current_time(...)) construction
    (oracle.ak:419-472). ScaleDown (RewardAccount and AggState arms,
-   oracle.ak:476-501) dies on: validate_dismissing_period
-   (core/checks.ak:826-836, last_update_time + reward_dismissing_period_
-   length - arithmetic), auth_by_nft, does_not_produce_own_nft_outputs,
+   oracle.ak:476-501) dies on validate_dismissing_period interval
+   is_entirely_after (core/checks.ak:826-836, last_update_time +
+   reward_dismissing_period_length - arithmetic), auth_by_nft, does_not_produce_own_nft_outputs,
    and is_aggstate_expired. DismissRewards (oracle.ak:503-532) dies on dismissal.
    Function count_dismissed_reward_accounts (core/checks.ak:235), an
    input-plus-redeemer scan), returns_empty_account_outputs (:96), and
@@ -166,8 +166,8 @@
    Net acceptance relation against the source's spending entry: strictly
    stronger. The artifact accepts nothing - every well-formed redeemer
    lands on a fail-closed branch, and a redeemer outside the six declared
-   constructors matches no branch and rejects, mirroring the source's
-   _other -> fail @"E3" (oracle.ak:534) and else(_) fail @"E2" (:538-540).
+   constructors matches no branch and rejects, mirroring the source
+   arms. _other fail E3 (oracle.ak:534). Else fail E2 (:538-540).
    Source-rejected transactions are rejected here too, so no class is
    loosened - including across the dropped (redeemer, datum) pair-match:
    each redeemer constructor fails closed regardless of the spent datum
