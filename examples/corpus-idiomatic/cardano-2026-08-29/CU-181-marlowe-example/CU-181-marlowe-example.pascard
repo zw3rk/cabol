@@ -28,10 +28,10 @@
    to (read for grounding, outside the row-pinned hash):
    zeroCouponBond' (ZeroCouponBond.hs:60-68 transfer Close composition) and option / exercise /
    depositAndPay (waitUntil European, Options.hs:88-97, :118-132, :148-155).
-   barrierReverseConvertible is the disclosed dropped sibling subject
+   The variant is the disclosed dropped sibling subject
    (the CU-055/CU-056 dropped-alternative wording): its delta is the
-   barrier wrapper - foldl over the observationDates list
-   (Options.hs:342) of DownAndIn knock-in Whens, initially Close
+   wrapper that folds over the per-event knock-in whens
+   (Options.hs:342), initially Close
    (:351), each observation a choice gated by the oracle ValueGT test
    (:362) or the manual "Barrier Breach" choice owned by the issuer
    role (:366), fenced at its own observation date - a variable-length
@@ -102,16 +102,17 @@
    CU-169 token-pin precedent). The priceFeed Maybe ChoiceId parameter
    has no oracle form (no value-of-choice accessor, PAS-13): the
    artifact pins the Nothing instantiation - the manual "Exercise Put"
-   choice owned by the buyer role (Options.hs:129) - and the Just
-   instantiation's oracle-owned choice with its 0..100000000000 bounds
-   and ValueGT in-the-money test (Options.hs:132, :186-189) is a
-   recorded gap.
+   choice owned by the buyer role (Options.hs:129) - and the
+   instantiation's third-party selection with its bounds test
+   (Options.hs:132, :186-189) is a recorded gap. The oracle-owned
+   choice with 0..100000000000 bounds and ValueGT test stays
+   uncarried.
 
-   Time legs (PAS-16, the source helper decides): the put leg's
-   waitUntil-expiry gate (Options.hs:89 = When [] expiry,
-   Common.hs:68) is an INCLUSIVE lower bound, and the `both` merge
+   The source helper decides (PAS-16): the put leg's
+   time gate (Options.hs:89, Common.hs:68) = When [] expiry is an
+   INCLUSIVE lower bound, and the `both` merge
    preserves it on every path - the face-deposit arm's continuation is
-   the un-split wait itself (Common.hs:10 both Close b = b), so the
+   the un-split wait itself (Common.hs:10), so the
    CounterpartyExercise arm spells
    Context.Validity.StartsAtOrAfter(Datum.maturity). The source's own
    direction is `timeout <= startTime` (Semantics.hs:627), weakening
@@ -119,7 +120,7 @@
    The four upper-bound fences - fixing on the issue deposit, maturity
    on the face deposit, settlement on the exercise choice and on the
    underlying deposit (each arm appliable only while the interval end
-   is strictly before its timeout, Semantics.hs:623) - are dropped as
+   is strictly before its cutoff, Semantics.hs:623) - are dropped as
    gaps: only effective-lower-bound views are evidenced on this
    surface (StartsAfter / StartsAtOrAfter), and spelling either would
    INVERT the fence direction, so every arm is fail-open in the upper
@@ -144,9 +145,9 @@
    realized in the deposit-applying tx (the CU-169 idiom); on
    source-reachable states the investor account always covers the
    strike, the face deposit preceding and balancing it exactly. The
-   at-least direction is kept even though the source transfers are
-   exact and balance-capped (Semantics.hs:607, :612) - a recorded
-   widening, never a silent tighten (PAS-12). A disclosed
+   at-least direction is kept. The source paidAmount is min balance
+   amountToPay (Semantics.hs:607, :612) - a recorded widening, never
+   a silent tighten (PAS-12). A disclosed
    payout-realization deviation: the two role-literal payees'
    payments settle at the role-payout address for later withdrawal
    (Safety/Transaction.hs:147-153), for which this single-program surface
@@ -170,9 +171,9 @@
    the exercise arm is fail-open on the decision. (5) The two token
    identities (above). (6) The priceFeed Just instantiation (above).
    (7) Close-payout distribution through the Marlowe payout validator
-   is untranslated (no second program, PAS-01); both legs end in
-   Close (StructuredProducts.hs:106, ZeroCouponBond.hs:61-68), so no
-   continuation datum exists to carry. (8) The Marlowe state
+   is untranslated (no second program, PAS-01); both legs end there
+   (StructuredProducts.hs:106, ZeroCouponBond.hs:61-68), so no
+   continuation datum exists to carry. Both legs end in Close. (8) The Marlowe state
    machinery - account bookkeeping, the datum-carried
    contract/state hash, merkleization - is the Marlowe compiler's
    machinery, not translated; this datum record is a campaign

@@ -20,17 +20,17 @@ Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (first arm accepts with no 30M deposit, both arms drop fences); located refusal, no artifact ships
-- Deposit honest guard AdaProviderDepositsThirtyAdaExactly: Ada-provider-owned 30M leg (swap.yaml:39-41); no deposit-amount spelling.
+- Deposit honest guard AdaProviderDepositsThirtyAdaExactly: Ada-provider-owned 30M leg. Deposit CheckBalance AParty (swap.yaml:39-41); no deposit-amount spelling.
 - Settlement honest guard SwapPaysThirtyAdaAndTwentyFiveAdaExactly (30M/25M payouts): exact-amount legs inexpressible; both arms drop their timeout fences (1929587625000 / 1961123625000 timeout_continuation close). [CAP:VALUE-SUM]
 - Battery refs: CU-182.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-182.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Two upper-bound time fences (1929587625000 :88-89, 1961123625000 :86-87) dropped (uncarried): the upper-bound view spells via EndsBefore over the Integer timeout (CU-136 precedent, Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable
+- Two upper-bound fences dropped (uncarried): the upper-bound view spells it before the cutoff (CU-136 precedent, Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable. The fences are 1929587625000 (:88-89) and 1961123625000 (:86-87).
 - State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612) [CAP:OUTPUT-SCAN]
 - Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source matches EQUAL amounts (Semantics.hs:684-685) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
-- Payout-timing deviation: both counterparty payments demanded in the input-applying tx; source realizes role payouts later via the payout validator (Transaction.hs:147-156) and driver Withdraws (:165-185); AtLeast kept, a recorded widening
-- Authorization trust-model change: role-token presentation (Transaction.hs:167-171) relocated to datum-named key signatures (PAS-21(3)), incommensurable; no key literals invented
+- Payout-timing deviation: both counterparty payments demanded in the input-applying tx; source realizes role payouts later via the payout validator hashScript selectAsset (Transaction.hs:147-156) and driver Withdraws (:165-185); AtLeast kept, a recorded widening
+- Authorization trust-model change: role-token presentation is relocated to datum-named key signatures. LedgerProtocolParameters ReferenceScript imports (Transaction.hs:167-171), incommensurable; no key literals invented
 - Role-token mint and close-payout distribution untranslated: no second program on this surface (PAS-01); driver ops and balance checks are harness effects (PAS-15(14)) [CAP:MINT]
 - ADA token identity (currency_symbol ''/token_name '') implicit: no token-identity form on this surface [CAP:MINT]
 - Net acceptance relation (PAS-19): neither weaker nor stronger in general — weaker on time/state/amount legs, stronger on the swap-tx payment shape, incommensurable on authorization

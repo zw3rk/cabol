@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: No parser/build/parse was run - the ask for
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (deposit arms accept with no deposit, every arm drops its timeout fence); located refusal, no artifact ships
-- Deposit honest guard SellerPostsTenAdaCollateralDeposit: the seller-role 10M collateral leg (escrow-with-collateral.yaml:42-44); no deposit-amount spelling.
+- Deposit honest guard SellerPostsTenAdaCollateralDeposit. The seller role deposit (escrow-with-collateral.yaml:42-44); no deposit-amount spelling.
 - Price/collateral honest guards BuyerPostsFiftyAdaPriceDeposit and BuyerPostsTenAdaCollateralDeposit; dispute/mediation honest guards DisputePaysTenAdaFromEachAccountToMediator, ConfirmClosesRefundingEachAccountBalance / AlrightClosesRefundingEachAccountBalance, ProblemReportTransfersFiftyAdaToBuyerAccount (yaml legs): exact-amount and into-account legs inexpressible. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Timeout fences dropped on every arm (past-timeout continuation close takes over, Semantics.hs:620-630; yaml:73-81, :111-118); no timeout-continuation spelling.
 - Battery refs: CU-174.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-174.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).

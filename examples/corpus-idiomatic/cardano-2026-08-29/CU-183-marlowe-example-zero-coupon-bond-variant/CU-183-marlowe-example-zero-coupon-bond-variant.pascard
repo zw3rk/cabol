@@ -64,10 +64,12 @@
    amountToPay, ReducePartialPay);
    src/Language/Marlowe/Analysis/Safety/Transaction.hs:167-175 - a
    role-party input carries one token (rolesCurrency, roleName) among
-   the tx inputs. Role payments settle at the payout address
-   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222); the
-   payout carries the (rolesCurrency, role) datum
-   (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171).
+   the tx inputs. Role payments settle at the payout address. The
+   payoutHash hashScript payoutValidator and openRolesValidator hash
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222). The
+   roles fmap over findRole inputs with rolesCurrency singleton
+   (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171); the payout
+   carries the (rolesCurrency, role) datum.
 
    Mapping. The pay legs become Context.Tx.ValuePaidToAtLeast on the
    counterparty (the CU-139/CU-017 idiom); the at-least direction is

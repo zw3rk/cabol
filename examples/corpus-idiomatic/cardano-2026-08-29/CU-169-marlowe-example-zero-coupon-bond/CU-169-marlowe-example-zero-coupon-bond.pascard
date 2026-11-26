@@ -47,9 +47,11 @@
    balance amountToPay, ReducePartialPay);
    src/Language/Marlowe/Analysis/Safety/Transaction.hs:167-175 - a
    role-party input carries one token (rolesCurrency, roleName)
-   among the tx inputs. Role payments settle at the payout address
+   among the tx inputs. Role payments settle at the payout address.
+   The payout payoutHash hashScript payoutValidator openRolesValidator
    (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222); the
-   payout carries the (rolesCurrency, role) datum
+   payout carries the (rolesCurrency, role) datum.
+   The roles findRole txInputs rolesCurrency
    (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171).
 
    Mapping. The two deposit arms become the redeemer enum:
@@ -121,7 +123,7 @@
         RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing and time at default and -O1 (BorrowerRepay without a prior LenderDeposit becomes an accept). The guard cannot be
     restored on the locked surface (no Marlowe state threading or upper-bound validity fence on this surface), so the unit refuses instead
     of shipping it: the honest guards below spell the source check
-    (50M LenderRoleToken into_account leg + inner when ordering, zero-coupon-bond.yaml:27-77), but the operands are inexpressible on the locked
+    (50M LenderRoleToken into_account case + inner when ordering, zero-coupon-bond.yaml:27-77), but the operands are inexpressible on the locked
     surface, so `pascard check` and `pascard compile` (default and -O1)
     refuse with the located unknown-predicate diagnostic and no artifact is
     written. Battery refs: r27 battery CU-169.prefail (gap proof vs the

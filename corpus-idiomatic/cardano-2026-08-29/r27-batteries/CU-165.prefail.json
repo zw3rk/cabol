@@ -20,7 +20,7 @@
   {
    "name": "accept-no-settings-output",
    "expect": "reject",
-   "why": "PROBE fail-open: source demands paysToSettingsScript (Settings.hs:397-398); a \"settings\" mint with the boot ref spent but no script output passes the artifact and fails the source",
+   "why": "PROBE fail-open: source demands pfindSettingsOutput paysToSettingsScript (Settings.hs:397-398); a \"settings\" mint with the boot ref spent but no script output passes the artifact and fails the source",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #73657474696e6773, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
   },
   {

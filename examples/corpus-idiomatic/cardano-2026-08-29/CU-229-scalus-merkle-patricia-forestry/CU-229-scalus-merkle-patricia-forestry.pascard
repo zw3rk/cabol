@@ -20,9 +20,11 @@
     blake2b_256 routed through the sibling Merkling helpers
     combine/nibble/nibbles/suffix/merkle16/sparseMerkle16 imported at :17;
     that dependency lies outside the pinned source path and is not
-    translated (the CU-085 utils.ak precedent) - its NullHash = 64-hex-zero
-    empty-trie convention (Merkling.scala:13) and precomputed NullHash2/4/8
-    literals (Merkling.scala:17-22) are recorded here, not instantiated.
+    translated (the CU-085 utils.ak precedent). NullHash ByteString
+    (Merkling.scala:13). The NullHash 64-hex-zero empty-trie convention
+    is recorded here, not instantiated. NullHash2 NullHash4 NullHash8
+    ByteString (Merkling.scala:17-22). The precomputed literals are
+    recorded here, not instantiated.
 
     Subject choice for a library row (PAS-20): the source is a compiled
     library object, not a validator - it declares no script purpose, no

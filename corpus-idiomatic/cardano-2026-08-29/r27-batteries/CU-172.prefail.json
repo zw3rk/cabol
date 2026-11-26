@@ -14,7 +14,7 @@
   {
    "name": "accept-swap-without-deposits",
    "expect": "reject",
-   "why": "PROBE fail-open: source swap pays need both deposits locked first (swap-of-ada-for-ada.yaml:35-84); artifact arm 1 accepts with no deposit state",
+   "why": "PROBE fail-open: source swap pays need both deposits locked first case (swap-of-ada-for-ada.yaml:35-84); artifact arm 1 accepts with no deposit state",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 30000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 25000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262]]]]))"
   },
   {

@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: The compiled marlowe-semantics validator is
 ## pascard
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (BorrowerRepay reachable with no prior LenderDeposit; no upper-bound timeout fence); located refusal, no artifact ships
-- LenderDeposit honest guard LenderDepositLocksFiftyMillionToScript (exact 50M deposit into the Lender account, zero-coupon-bond.yaml:39-50): the timeout fences spell as EndsBefore over per-instance literals (CU-136/CU-171 precedent); the gap rests on Marlowe state threading and the exact-50M deposit check (value sums missing [CAP:VALUE-SUM]).
+- LenderDeposit honest guard LenderDepositLocksFiftyMillionToScript. The lender token pay from account (zero-coupon-bond.yaml:39-50). The timeout fences spell as EndsBefore over per-instance literals (CU-136/CU-171 precedent); the gap rests on Marlowe state threading and the exact-50M deposit check (value sums missing [CAP:VALUE-SUM]).
 - Battery refs: r27 battery CU-169.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: BorrowerRepay with no prior deposit + repay past the inner timeout) and CU-169.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Role-token authorization (one token under rolesCurrency per role-party input, Transaction.hs:167-175) has no surface carrier — substituted by datum-key SignedBy; neither subsumes the other [CAP:MINT]

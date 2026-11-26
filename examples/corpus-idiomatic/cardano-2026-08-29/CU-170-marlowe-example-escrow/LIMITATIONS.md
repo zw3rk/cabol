@@ -19,7 +19,7 @@ Lane uncertainties for the reviewer: 1) The chain-level role-coverage and locked
 ## pascard
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (funded-state payments fire with no prior deposit; amounts and timeout fences dropped); located refusal, no artifact ships
-- Deposit honest guard BuyerDepositLocksFiftyMillionToScript (exact 50M buyer deposit into the seller account, escrow.yaml:39-55); state threading, amount legs and the four timeout fences are inexpressible. [CAP:VALUE-SUM]
+- Deposit honest guard BuyerDepositLocksFiftyMillionToScript (exact 50M buyer deposit into the seller account case, escrow.yaml:39-55); state threading, amount legs and the four timeout fences are inexpressible. [CAP:VALUE-SUM]
 - Battery refs: r27 battery CU-170.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: seller payment with no deposit + unfunded mediator payment) and CU-170.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Four per-state timeout fences (1929587625000/:135, 1961123625000/:133, 1992659625000/:131, 2024195625000/:129) dropped: upper-bound requirements with a shipped spelling (EndsBefore, CU-136); the arms stay dropped on state threading and amount legs, so the fences are not instantiated and every arm is fail-open in time; not carried as dead datum fields (CU-142 precedent).

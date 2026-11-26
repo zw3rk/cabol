@@ -17,7 +17,7 @@ Lane uncertainties for the reviewer: The parser/compiler was NOT run (the ask fo
 ## pascard
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (oracle reports and settlement fire with no prior margin; price and timeout legs dropped); located refusal, no artifact ships
-- Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin, contract-for-differences.yaml:39-50): the upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); the gap rests on state threading, choice values and settlement arithmetic [CAP:VALUE-SUM] [CAP:ARITH].
+- Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin case, contract-for-differences.yaml:39-50): the upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); the gap rests on state threading, choice values and settlement arithmetic [CAP:VALUE-SUM] [CAP:ARITH].
 - Battery refs: r27 battery CU-171.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: unfunded oracle report + unordered settlement) and CU-171.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Deposit exact-amount legs (Semantics.hs:685) unexpressible: no value-received-by-script accessor (PAS-12 bars output scans) - both deposit arms fail-open on amount. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]

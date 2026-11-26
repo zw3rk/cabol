@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: Parse/build verification is the controller'
 - Curve-element parameter types G1Element/G2Element (:36-40, :66-71) are inexpressible (PAS-15(10)); the (G2Element, G1Element) proof pair with projection (:73-74) needs tuples; setup !! 0 indexing (:41, :68) and the commitment fold need list-index/fold (PAS-15(7)). [CAP:DATUM-LIST] [CAP:LOOPS]
 - Battery refs: CU-230.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-230.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- G1Element/G2Element curve-element parameter types (G1Accumulator.scala:36-40,66-71) stay off-surface: PAS-15(10) — evidenced field types are PaymentKeyHash and Integer only.
+- G1Element/G2Element curve-element parameter types stay off-surface: PAS-15(10) — evidenced field types are PaymentKeyHash and Integer only. G1Element G2Element Boolean (G1Accumulator.scala:36-40,66-71).
 - BLS12-381 builtins bls12_381_millerLoop/finalVerify/mulMlResult (:42-44,:73-77) and Poly's bls12_381_G2_scalarMul/G2_add (Poly.scala:68,70) stay off-surface — only evidenced crypto predicates are SignedBy and Context.Redeemer.Sha256 (PAS-08/PAS-13); grep over all prior-wave pascard artifacts finds bls/pairing/miller only in header prose (sole hit CU-087:53).
 - CRS head element setup !! 0 (:41,:72) is positional list indexing — PAS-15(6).
 - Non-membership proof pair (G2Element, G1Element) with ._1/._2 projection (:61,:73-74): the surface record forms exclude tuple projection (PAS-15(9) covers sets only).

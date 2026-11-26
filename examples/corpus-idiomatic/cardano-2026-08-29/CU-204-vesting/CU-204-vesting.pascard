@@ -1,13 +1,13 @@
-(** CU-204 vesting (lley154/helios-examples, Helios spend validator
+(** CU-204 vesting (lley154/helios-examples, Helios validator
     "vesting", vesting.hl:1) under the locked PasCard surface,
     route-register shell 2 of style-guide PAS-17 (params before purpose,
     no era clause; CU-041/CU-112/CU-039 precedent). Source policy: the
     creator locks funds at the script address; datum Datum
-    {creator, beneficiary, deadline} (vesting.hl:3-7) carried as the
-    VestingDatum record in source field order; redeemer enum Redeemer
+    {creator, beneficiary, deadline} (vesting.hl:3-7) as declared. It
+    is carried as the VestingDatum record in source field order; redeemer enum Redeemer
     {Cancel, Claim} (vesting.hl:9-12) kept in source constructor order as
     (Cancel, Claim) so wire positions 0/1 keep their own policies
-    (PAS-18). The source reads now = tx.time_range.start (vesting.hl:16).
+    (PAS-18). The source defines Now: Time from tx.time_range.start (vesting.hl:16).
 
     Expressed. Claim arm expressible-subset faithful: the source demands
     now > deadline (vesting.hl:28), a strict > on the validity lower
@@ -15,10 +15,10 @@
     strict lower-bound compare reduces to F > t, the CU-005/CU-041 strict
     precedent; corroborated by the corpus's cardano-foundation vesting
     off-chain drivers, meshjs vesting.ts:216-219 "invalidBefore strictly
-    after lockShortSlot" with lockShortSlot + 1, and pycardano
-    "validity_start must be strictly after lock_until_slot"
-    (vesting.py:452,474)), plus SignedBy(beneficiary) via is_signed_by (vesting.hl:31),
-    in source trace order. The repo's own tx builders set wall-clock validity
+    after lockShortSlot" with lockShortSlot + 1), plus SignedBy(beneficiary)
+    via is_signed_by (vesting.hl:31), in source trace order. The pycardano
+    bound must be strictly after (vesting.py:452,474). The repo's own tx builders
+    set wall-clock validity
     windows unrelated to the datum deadline (pages/index.tsx:384-385 Claim
     / :471-472 Cancel: validFrom(now − 5 min), validTo(now + 2 h), written
     as closed-finite bounds by the vendored helios.js toValidTimeRangeData,

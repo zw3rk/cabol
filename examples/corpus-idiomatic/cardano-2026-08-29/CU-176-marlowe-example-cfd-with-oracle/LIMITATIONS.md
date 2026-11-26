@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: Reviewer should confirm: (1) line-width - 2
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Four upper-bound arm fences (1929587625000 :190-191, 1961123625000 :188-189, 2024195625000 :186-187, 2087267625000 :184-185) unexpressible: only effective-lower-bound validity views are evidenced (StartsAfter/StartsAtOrAfter); every arm is fail-open in the upper time direction (Semantics.hs:623).
+- Four upper-bound arm fences (1929587625000 :190-191, 1961123625000 :188-189, 2024195625000 :186-187, 2087267625000 :184-185) unexpressible: only effective-lower-bound validity views are evidenced (StartsAfter/StartsAtOrAfter); every arm is fail-open in the upper direction (Semantics.hs:623).
 - Settlement unexpressible end to end: revaluation let (:100-116) needs value-of-choice + arithmetic (PAS-15(11)); three-way direction branch (:118-122/:151-155/:183) needs if/then/else (PAS-15(5)); min caps and loser-to-winner role-account pays (:131-149, :164-182) have no carrying form; the let-bound notional/margins (:41-48) stay uncarried, not dead consts. [CAP:ARITH] [CAP:OUTPUT-SCAN]
 - Deposit arms fail-open on amount: EQUAL-deposit match (Semantics.hs:685) into the depositor's own role account has no surface form (no value-received accessor; PAS-12 bars output scans). [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - No state threading (PAS-15(3)): arms fireable in any order, without a prior margin, price reports in either order.

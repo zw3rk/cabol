@@ -47,8 +47,9 @@
    Recorded capability gap, not silenced: check_single_utxo_spent
    (marketplace.py:39-48, called at :61) demands exactly one spent
    input at the script's own address (count == 1, :48); this needs
-   input enumeration and counting plus own-input resolution
-   (resolve_spent_utxo, marketplace.py:59, defined hebi/prelude.py:60-62
+   input enumeration and counting plus own-input resolution.
+   resolve_spent_utxo tx_info inputs purpose own_utxo
+   (marketplace.py:59, defined hebi/prelude.py:60-62
    - needed only for that check), and no loops, collection iteration,
    or own-input predicate is evidenced (PAS-15(6)); the identical
    condition is recorded in CU-105 and CU-094. The source applies this

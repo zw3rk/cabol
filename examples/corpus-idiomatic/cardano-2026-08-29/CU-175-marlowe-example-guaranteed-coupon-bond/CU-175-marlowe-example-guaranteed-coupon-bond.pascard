@@ -127,8 +127,10 @@
    (yaml:89-98, :112-121). BorrowerFinalRepayment SignedBy(borrower) +
    ValuePaidToAtLeast(guarantor, finalRepayment) (yaml:137-150). A
    disclosed payout-realization deviation: the payout carries the
-   (rolesCurrency, role) datum (Safety/Transaction.hs:171). Role
-   payments settle at the payout address
+   (rolesCurrency, role) datum.
+   The roles findRole txInputs rolesCurrency (Safety/Transaction.hs:171). Role
+   payments settle at the payout address.
+   The payout payoutHash hashScript payoutValidator openRolesValidator
    (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222),
    realized to the wallets by the
    driver's later Withdraw operations (yaml:245, :328, :336), for

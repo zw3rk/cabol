@@ -25,7 +25,7 @@
    The input-list ABI: Marlowe's redeemer is a dynamic input list, not a static
    constructor enum, so this surface's Constr binding is an artifact-side
    ABI: the seven inputs the contract can consume - the opening deposit
-   (escrow.yaml:42-50) and the six choices, each choose_between a
+   case (escrow.yaml:42-50) and the six choices, each choose_between a
    singleton range (from = to), so (choice, chosen number) is fixed per
    input - are declared in flat source-appearance order Deposit,
    EverythingIsAlright, ReportProblem, ConfirmProblem [Seller],
@@ -110,7 +110,7 @@
         RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing, amounts and time at default and -O1 (funded-state payments fire without any prior deposit). The guard cannot be
     restored on the locked surface (no state threading (PAS-15(3)), no value-received-by-script accessor (PAS-12)), so the unit refuses instead
     of shipping it: the honest guards below spell the source check
-    (50M buyer deposit into seller account + state order, escrow.yaml:39-55), but the operands are inexpressible on the locked
+    (50M buyer deposit into seller account case + state order, escrow.yaml:39-55), but the operands are inexpressible on the locked
     surface, so `pascard check` and `pascard compile` (default and -O1)
     refuse with the located unknown-predicate diagnostic and no artifact is
     written. Battery refs: r27 battery CU-170.prefail (gap proof vs the

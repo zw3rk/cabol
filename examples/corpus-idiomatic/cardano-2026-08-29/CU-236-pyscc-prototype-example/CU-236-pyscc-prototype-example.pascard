@@ -7,8 +7,8 @@
     any(datum.pubkeyhash == s.value for s in context.tx_info.signatories)
     (real_sc.py:13-14): the spend is admitted iff some transaction
     signatory equals the datum's pubkeyhash bytes. That single policy
-    renders here as Context.Tx.SignedBy(Context.Datum.pubkeyhash)
-    (signatories are TxInfo.signatories: List[PubKeyHash], prelude.py:185).
+    renders here as Context.Tx.SignedBy(Context.Datum.pubkeyhash).
+    signatories List PubKeyHash (prelude.py:185).
     CancelDatum (CONSTR_ID 0, a single bytes field) becomes the typed
     spending datum record CancelDatum with field pubkeyhash:PaymentKeyHash:
     the source's raw-bytes field is rendered with the surface's evidenced

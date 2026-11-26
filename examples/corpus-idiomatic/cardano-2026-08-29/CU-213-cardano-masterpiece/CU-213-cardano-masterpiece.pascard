@@ -1,7 +1,9 @@
 (** Family CU-213 Cardano Masterpiece: the collaborative on-chain bitmap
     canvas (HarmonicLabs Pebble contract). Code constants N_LEAFS=84,
     ROWS_PER_LEAF=12, LINE_LENGTH=1008 give a 1008x1008 8-bit canvas in 84
-    leaf chunks of 12096 bytes (masterpiece.pebble:43-46); the file's own
+    leaf chunks of 12096 bytes. const N_LEAFS 84 LINE_LENGTH 1008
+    ROWS_PER_LEAF 12 CHUNK_SIZE bytes leaf (masterpiece.pebble:43-46);
+    the file's own
     header comments still describe a superseded 1024x1024 / 128-leaf /
     8192-byte layout - this artifact follows the code constants. One
     script carries four entries: mint init (one-shot genesis), spend

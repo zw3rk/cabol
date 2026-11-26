@@ -26,7 +26,7 @@
   {
    "name": "reject-wrong-redeemer",
    "expect": "reject",
-   "why": "PROBE fail-open: source rejects a non-Withdraw redeemer (SPV6 else=>false, Withdraw arm, faucet.hl:25,59); artifact redeemer is unconstrained and accepts Constr 9",
+   "why": "PROBE fail-open: the arm rejects other redeemers (faucet.hl:25,59); artifact redeemer is unconstrained and accepts Constr 9. The source spells the Withdraw arm at red:Withdraw and the else case as false with an SPV6 trace",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
   },
   {

@@ -14,7 +14,7 @@
   {
    "name": "accept-lender-deposit-valid",
    "expect": "accept",
-   "why": "source accepts: lender deposits 50000000, paid onward to borrower (zero-coupon-bond-delayed-timeout.yaml:38-55); artifact arm0 accepts (lender sig + >= loanAmount to borrower)",
+   "why": "source accepts: lender deposits 50000000 into account, pay to borrower (zero-coupon-bond-delayed-timeout.yaml:38-55); artifact arm0 accepts (lender sig + >= loanAmount to borrower)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 50000000, I 3000000, I 53000000]]]]))"
   },
   {
@@ -26,13 +26,13 @@
   {
    "name": "reject-repay-one-lovelace",
    "expect": "reject",
-   "why": "PROBE fail-open: artifact pins amounts only via the spent datum (repaymentDue=1, pays 1); source demands exactly add(50000000,3000000)=53000000 (zero-coupon-bond-delayed-timeout.yaml:62-80) and rejects",
+   "why": "PROBE fail-open: artifact pins amounts only via the spent datum (repaymentDue=1, pays 1); source add of 50000000 and 3000000 for borrower (zero-coupon-bond-delayed-timeout.yaml:62-80). It demands exactly add(50000000,3000000)=53000000 and rejects",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 1, I 0, I 1]]]]))"
   },
   {
    "name": "reject-lender-arm-wrongparty",
    "expect": "reject",
-   "why": "source rejects: lender-owned loan leg by borrower (zero-coupon-bond-delayed-timeout.yaml:38-40); artifact rejects: SignedBy(lender) fails",
+   "why": "source rejects: lender party deposits (zero-coupon-bond-delayed-timeout.yaml:38-40); lender-owned loan leg by borrower; artifact rejects: SignedBy(lender) fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 50000000, I 3000000, I 53000000]]]]))"
   }
  ],

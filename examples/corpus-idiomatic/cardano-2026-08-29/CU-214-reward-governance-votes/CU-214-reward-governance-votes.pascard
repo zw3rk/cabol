@@ -13,13 +13,14 @@
    recoverExpired.ts:59, wrongUserVote.ts:64). The redeemer enum keeps
    those wire positions in source order (PAS-18): (RewardVote,
    RecoverExpired).
-   Datum: rewardVote demands the datum be present and Voter-shaped
-   (optionalDatum: Some{ value: expectedVoter as Voter },
-   index.pebble:11; README.md:39); recoverExpired binds only tx and
+   Datum: rewardVote demands the datum be present and Voter-shaped.
+   The optionalDatum is Some value expectedVoter as Voter
+   (index.pebble:11; README.md:39); recoverExpired binds only tx and
    ignores the datum (index.pebble:18-19). Voter is a sum type with no
    record form on this surface (PAS-15(3)); the pinned drivers construct
-   DRepKeyHash voters keyed by the voter's payment credential hash
-   (rewardVote.ts:14-17, wrongUserVote.ts:15-18) and DRepScript voters
+   DRepKeyHash voters via new Voter keyed by the voter's payment
+   credential hash (rewardVote.ts:14-17), mirrored as new Voter
+   (wrongUserVote.ts:15-18), and DRepScript voters
    (fundContract.ts:40-46), so the record field expectedVoter:
    PaymentKeyHash carries the key-hash voter class only - the script-hash
    class has no evidenced field type (PAS-15(10)) and rejects at decode.
@@ -40,7 +41,8 @@
    voter, must carry a vote on the parameterized gov action (the !
    unwrap and the assert reject absence; wrongUserVote.ts:68-77 builds
    the source's own failing probe - redeemer 0 with a different voter's
-   vote, README.md:107 "should fail"). No votes accessor, map lookup, or
+   vote. The cited command runs the failing probe (README.md:107
+   "should fail"). No votes accessor, map lookup, or
    TxInfo view beyond the evidenced SignedBy/value/validity/mint forms
    exists on this surface (grep census of the 12 route examples, the
    locked fixture and all accepted corpus artifacts; confirmed against
@@ -55,10 +57,12 @@
    too, and the arm's datum-presence leg is subsumed by the reject-all).
    recoverExpired (index.pebble:18-24) keeps its expressible leg: the
    time fence tx.validityInterval.from.boundary.finite() > expiry
-   (index.pebble:21; README.md:50 "tx.validityInterval.from > expiry";
-   the driver sets invalidBefore to now, recoverExpired.ts:58-63) is a
-   strict raw-bound reading, spelled StartsAfter(Datum.expiry) per the
-   pinned strict helper mapping (PAS-16). Pebble reads the RAW finite
+   (index.pebble:21; README.md:50 states the endpoint fence in prose;
+   the driver sets invalidBefore to now via posixToSlot. invalidBefore
+   via posixToSlot and totalBatches via ceil (recoverExpired.ts:58-63)).
+   The leg is a strict raw-bound reading of
+   "tx.validityInterval.from > expiry", spelled StartsAfter(Datum.expiry)
+   per the pinned strict helper mapping (PAS-16). Pebble reads the RAW finite
    bound and ignores the closed/open flag (the CU-211/CU-212 sibling
    reading; this repo pins pebble-cli 0.1.4, README.md:10,28, and does
    not vendor the prelude source), while the surface view exposes the

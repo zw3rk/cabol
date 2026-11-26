@@ -14,13 +14,13 @@
   {
    "name": "accept-paySeller-without-deposit",
    "expect": "reject",
-   "why": "PROBE fail-open: source pays the seller only after the 50M buyer deposit into the seller account (escrow.yaml:44-50); artifact arm 1 accepts with no deposit state",
+   "why": "PROBE fail-open: source pays the seller only after the buyer deposit; artifact arm 1 accepts with no deposit state. The buyer deposit into seller account (escrow.yaml:44-50).",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
   },
   {
    "name": "accept-mediate-unfunded",
    "expect": "reject",
-   "why": "PROBE fail-open: source mediator payment needs funded complaint state (escrow.yaml:103-118); artifact arm 5 accepts on mediator sig + payment",
+   "why": "PROBE fail-open: source mediator payment needs funded complaint state; artifact arm 5 accepts on mediator sig + payment. Source mediator pay choice claim (escrow.yaml:103-118).",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
   },
   {

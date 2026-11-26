@@ -12,10 +12,10 @@
    lane: w2-cu-205-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Helios donation splitter (spending validator named "vesting",
-   donation.hl:1) under the locked PasCard surface, PAS-17 shell 2
-   (CU-019 typed consts, CU-011 const + case shape, FC05 record-then-
-   action-type order). The source splits each order: on Spend, an
+   Helios donation splitter (validator, donation.hl:1) under the locked
+   PasCard surface, PAS-17 shell 2 (CU-019 typed consts, CU-011 const +
+   case shape, FC05 record-then-action-type order). The spending validator
+   is named "vesting". The source splits each order: on Spend, an
    admin-signed transaction must pay the merchant exactly
    orderAmount - donationAmt and the donor exactly donationAmt, where
    donationAmt = max(minAda, orderAmount * (100 - SPLIT) / 100) with
@@ -27,12 +27,12 @@
    signature leg of both branches (tx.is_signed_by(adminPkh),
    donation.hl:63,72, source ADMIN_PKH donation.hl:27, as the PAS-08
    typed hex const); and the strongest sound lower-bound fragment of
-   each exact-amount output leg — the donor floor (donation >= the
-   source's own minAda const, donation.hl:34,42-46, so
-   ValuePaidToAtLeast(donor, minAda)) and the refund leg (the source's
-   == orderAmount implies >=, so ValuePaidToAtLeast(refund,
-   Datum.orderAmount)), both the FC05:19 form (PAS-12) with
-   const/field arguments per FC05-claim:6 and CU-031:73.
+   each exact-amount output leg. The source minAda const
+   (donation.hl:34,42-46). The donor floor (donation >= the source's
+   own minAda const, so ValuePaidToAtLeast(donor, minAda)) and the refund
+   leg (the source's == orderAmount implies >=, so
+   ValuePaidToAtLeast(refund, Datum.orderAmount)), both the FC05:19 form
+   (PAS-12) with const/field arguments per FC05-claim:6 and CU-031:73.
 
    Dropped as capability gaps, never silenced: the split arithmetic —
    getDonationAmt's multiply/divide (donation.hl:39-40), the merchant
@@ -44,16 +44,17 @@
    exact-amount leg (donation.hl:64) and both exact-equality checks
    (no value-equality form; only the AtLeast payment form exists, and
    silently tightening to exact equality is forbidden, PAS-12); the
-   head-of-outputs selection tx.outputs_sent_to(pkh).head
-   (donation.hl:60-61,70) — no output enumeration or collection head
-   (PAS-15(6)/(8)); the AtLeast form is a recipient-level lower bound,
+   TxOutput outputs_sent_to outputs (donation.hl:60-61,70). The
+   head-of-outputs selection tx.outputs_sent_to(pkh).head has no output
+   enumeration or collection head (PAS-15(6)/(8)); the AtLeast form is a
+   recipient-level lower bound,
    not a first-output exact check; the datum fields orderId and
    adaUsdPrce (ByteArray) — no ByteArray field type on this surface
    (PAS-15(10); CU-005/CU-207 precedent), so the record ABI becomes one
    field where the source has three; the source consts SPLIT = 90
-   (donation.hl:31, only use is the dropped arithmetic) and version = 2
-   (donation.hl:37, never read); the merchantPkh const itself
-   (donation.hl:15-16, its only use is the dropped merchant leg; CU-011
+   (donation.hl:31). And const version (donation.hl:37), never read.
+   The dropped arithmetic stays dropped; the merchantPkh const
+   (donation.hl:15-16); its only use is the dropped merchant leg (CU-011
    goal precedent); and the trace labels DN1..DN5 (donation.hl:63-73,
    no trace form; a failed require aborts silently). The source states
    no validity-interval constraint; none is added.

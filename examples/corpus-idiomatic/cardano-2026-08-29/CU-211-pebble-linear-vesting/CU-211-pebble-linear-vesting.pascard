@@ -52,9 +52,10 @@
    relation: strictly stronger (fail-closed) — no real-key
    transaction is accepted here, so nothing the artifact accepts
    does the source reject, and every source-accepted claim
-   (including fully-valid ones under the drivers' claimed: 0n
-   deployment, offchain/e2e.ts:58, offchain/preprod.ts:50) is
-   rejected here; review sets the posture (PAS-19). The former
+   (including fully-valid ones under the drivers' deployment) is
+   rejected here. Claimed 0n (offchain/e2e.ts:58,
+   offchain/preprod.ts:50 claimed); review sets the posture
+   (PAS-19). The former
    one-tick fail-open subclass and the degenerate claimed < 0 class
    are subsumed: every spend now rejects.
 

@@ -84,9 +84,10 @@
    proofs, amounts, the close timeout).
 
    Redeemer ABI: type ActionType = (Close, CompletePegIn) preserves the
-   source constructor order (types/peg-in.ak:74, :85 - Close binds Constr
-   0, CompletePegIn Constr 1; the pinned validator's match order agrees,
-   peg-in.ak:237, :338; PAS-18). An undeclared redeemer matches no arm and
+   source constructor order. Close (types/peg-in.ak:74).
+   CompletePegIn (types/peg-in.ak:85). Close binds Constr 0,
+   CompletePegIn binds Constr 1; the pinned validator's match order agrees,
+   peg-in.ak:237, :338; PAS-18. An undeclared redeemer matches no arm and
    rejects. The Close payloads (burnt_peg_in_nft_asset_name, proof) and
    the ten CompletePegIn payloads bind via constr for Bytes/Integer
    fields (CU-022 precedent); the operands stay unread — the BIP-322

@@ -138,10 +138,13 @@
     Not translated: the DisputeResolutionScript companion
     (compiledPlutusV3Program, the script hash, address(n), :654-671) - host
     compilation and addressing, not on-chain policy (no host-language
-    code, A7; no procedures-as-effects, PAS-15(14)); findRegimeReference
-    and cip67BeaconTokenPrefix (RuleBasedTreasuryScript.scala:135,145) and
-    the RuleBasedTreasuryDatum / RuleBasedRegimeDatum state
-    (TreasuryState.scala:21-32, RegimeState.scala:21-26) are consumed
+    code, A7; no procedures-as-effects, PAS-15(14)). findRegimeReference
+    and cip67BeaconTokenPrefix are consumed dependencies whose defining
+    validators are sibling units' subjects. findRegimeReference
+    RuleBasedRegimeDatum (RuleBasedTreasuryScript.scala:145).
+    cip67BeaconTokenPrefix ByteString hex (RuleBasedTreasuryScript.scala:135).
+    The RuleBasedTreasuryDatum Unresolved case and the RuleBasedRegimeDatum
+    state (TreasuryState.scala:21-32, RegimeState.scala:21-26) are consumed
     dependencies whose defining validators are sibling units' subjects.
     The source file fixes no signer key, deadline, amount, or hash literal
     - every such value is cross-UTxO or redeemer-carried state - and none

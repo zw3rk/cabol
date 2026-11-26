@@ -58,30 +58,31 @@
    outside the row-pinned hash): marlowe
    src/Language/Marlowe/Core/V1/Semantics.hs:684-685 - a Deposit
    case matches only an IDeposit with an EQUAL amount and equal
-   account/party/token (exact, not at-least); Semantics.hs:623 - a
-   When arm is appliable only while the interval end is strictly
-   before its timeout (an upper-bound requirement spanning the
+   account/party/token (exact, not at-least); Semantics.hs:623 is the
+   appliable cutoff view (an upper-bound requirement spanning the
    whole validity range), :627 - the timeout continuation takes
    over once timeout <= interval start, and a straddling interval
    is an AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 -
    a pay leg transfers exactly min(balance, amountToPay)
-   (ReducePartialPay); Transaction.hs:147-156 (selectAsset, lovelaceToValue imports) - a role-party payment settles at the
+   (ReducePartialPay). hashScript selectAsset selectLovelace
+   (Transaction.hs:147-156) - a role-party payment settles at the
    payout address carrying the (rolesCurrency, role) datum, and
    :167-171 - a role-party input carries one (rolesCurrency, role)
    token among the tx inputs.
 
    Time legs: the contract's only time content is the two
-   upper-bound arm fences - the outer deposit window 1929587625000
-   (:88-89) and the inner swap window 1961123625000 (:86-87), each
-   with timeout_continuation close - and both are dropped as
+   upper-bound arm fences - the outer deposit window and the inner
+   swap window, each closing - and both are dropped as
    capability gaps, never silenced: a When arm is appliable only
-   while the interval end is strictly before its timeout
+   while the interval end is strictly before its cutoff
    (Semantics.hs:623), and only effective-lower-bound views are
    evidenced on this surface (StartsAfter / StartsAtOrAfter,
    PAS-16), so spelling either would INVERT the fence direction;
    every arm is fail-open in time (the CU-138 Redeem precedent) and
    the timeout_continuation close consequences are unenforceable.
-   Unlike the CU-171 CFD this contract has no lower-bound `when []`
+   The outer deposit window is 1929587625000 (:88-89) and the inner
+   swap window 1961123625000 (:86-87). Unlike the CU-171 CFD this
+   contract has no lower-bound `when []`
    time-wait, so no StartsAtOrAfter gate exists to spell. The
    fences are not carried as dead datum fields (the CU-142
    GameParam precedent: no zero-consumption fields).
@@ -90,8 +91,9 @@
    and distributed by the driver at :21-27; role names "Ada
    provider", "Other provider" of RoleTokenCurrency) relocate to datum PaymentKeyHash
    fields adaProvider/otherProvider (PAS-21(3)): authorization
-   changes from role-token presentation (swap-of-ada-for-ada.yaml:21-27)
-   to the tx signature of the datum-named party - a disclosed
+   changes from role-token presentation in the Mint stanza
+   (swap-of-ada-for-ada.yaml:21-27) to the tx signature of the
+   datum-named party - a disclosed
    trust-model change, incommensurable (neither subsumes the
    other); no key literals are invented (the source fixes no keys;
    the wallets are created at test time, :5-19). The ADA token
@@ -131,13 +133,14 @@
    pay from Ada provider's role account to Other provider,
    :62-72), then ValuePaidToAtLeast(adaProvider, otherAmount) (the
    pay from Other provider's role account to Ada provider,
-   :74-84) - a disclosed payout-timing deviation: the source
-   realizes role payouts at the payout validator
-   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221) and
-   the driver's later Withdraw
-   operations (:165-185), for which this single-program surface
-   has no second program (PAS-01) and no script-address accessor
-   (the CU-170 payout precedent). The at-least direction is kept
+   :74-84) - a disclosed payout-timing deviation. The source
+   payoutHash hashScript payoutValidator
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221). The
+   source realizes role payouts at the payout validator, and the
+   driver's later Withdraw operations (:165-185), for which this
+   single-program surface has no second program (PAS-01) and no
+   script-address accessor (the CU-170 payout precedent). The
+   at-least direction is kept
    even though the source transfers are exact and balance-capped
    (min(balance, amountToPay), Semantics.hs:607-612) - a recorded
    widening, never a silent tighten.

@@ -57,7 +57,7 @@
 
    Source-semantics grounding (same-repo sibling reads, in-session,
    outside the row-pinned hash): marlowe
-   src/Language/Marlowe/Core/V1/Semantics.hs:620-630 - a When arm is
+   src/Language/Marlowe/Core/V1/Semantics.hs:620-630 - a When timeout arm is
    appliable only while the interval end is strictly before its
    timeout (endTime < timeout, :623), the timeout continuation takes
    over once timeout <= interval start (:627), and a straddling
@@ -120,9 +120,9 @@
    party-margin deposit when :50), 1961123625000 (:188-189, closing
    the counterparty-margin deposit when :62), 2024195625000
    (:186-187, closing the ADA/USD choice when :77) and
-   2087267625000 (:184-185, closing the USD/ADA choice when :90) -
-   require the interval end strictly before the timeout
-   (Semantics.hs:623), and only effective-lower-bound views are
+   2087267625000 (:184-185, closing the USD/ADA choice when :90).
+   The fence view is uncarried (Semantics.hs:623). Only
+   effective-lower-bound views are
    evidenced on this surface (StartsAfter / StartsAtOrAfter), so
    every arm is fail-open in the upper time direction (the CU-138
    Redeem precedent); the fences are not carried as dead datum fields

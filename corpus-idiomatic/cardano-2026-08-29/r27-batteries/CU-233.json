@@ -46,7 +46,7 @@
   {
    "name": "reject-malformed-datum",
    "expect": "reject",
-   "why": "source rejects: Constr 0 [beneficiary] undecodable as two-field VestingDatum record (VestingValidator.java:5); artifact rejects: typed Datum cast fails",
+   "why": "source rejects: constructor zero with one field undecodable as two-field datum (VestingValidator.java:5); artifact rejects: typed Datum cast fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "reject"

@@ -14,8 +14,9 @@
 
    RECORDED GAP (lane 88 r30; the r27 FAITHFUL below is superseded):
    the unit refuses at check time with a located diagnostic and ships
-   no artifact. The source locks the bare key-hash Data as the datum
-   (Offchain.hs:47 toBuiltinData pkh) and its on-chain body compares
+   no artifact. The source locks the bare key-hash Data as the datum.
+   The give locks the bare key hash (Offchain.hs:47). toBuiltinData
+   beneficiary shapes that Data, and its on-chain body compares
    that Data against the signatory entries (txInfoSignatories isBeneficiary, validator.pluto:50-62).
    The surface's datum cast decodes a Constr-0 record only and has no
    bare key-hash spelling — a scalar `as PaymentKeyHash` bind refuses
@@ -49,8 +50,9 @@
    the ScriptContext - a spending validator (grab spends it via
    mustSpendScriptOutput, Offchain.hs:61). The driver fixes the datum
    position: give locks Datum (toBuiltinData beneficiary)
-   (Offchain.hs:45-48) and grab spends the unit redeemer
-   (Offchain.hs:61). The beneficiary key is therefore datum-carried
+   (Offchain.hs:45-48) and grab spends the unit redeemer.
+   mustSpendScriptOutput oref redeemer (Offchain.hs:61). The beneficiary
+   key is therefore datum-carried
    in the source itself, so this artifact's one-field datum record is
    a faithful carrier, not a parameter relocation.
 
@@ -63,8 +65,9 @@
    Context.Tx.SignedBy(Context.Datum.beneficiary) (PAS-08), which
    performs the signatory decode itself. The source reads signatories
    at V1-TxInfo field 7 (its era's layout - the repo GUIDE reads
-   outputs as "the second field" of the same record, GUIDE.md:910);
-   the V3 context this surface targets carries signatories at field 8
+   outputs as "the second field" of the same record). The era's layout
+   is cited (GUIDE.md:910); the V3 context this surface targets carries
+   signatories at field 8
    (Phase 8 authority, common FC01 validation profile). The
    era-correct decode lives inside SignedBy, so the artifact is
    position-correct by construction. The Error fail path (:60) is a
@@ -84,10 +87,9 @@
    key-hash Data (toBuiltinData of a PubKeyHash) where this surface
    decodes the campaign stand-in one-field record - not a
    wire-identical datum. Malformed datum and context shapes reject
-   on both sides (source: the unsafeFromBuiltinData pattern failure,
-   Sample/Validator/Haskell.hs:24, and the UnListData/atProduct
-   plumbing; artifact:
-   the typed boundary cast).
+   on both sides. The source mkValidator pattern failure is cited
+   (Sample/Validator/Haskell.hs:23-24); the UnListData/atProduct
+   plumbing and the artifact typed boundary cast complete the shape check.
 
    Net acceptance relation of the retired r27 artifact against the
    source (retired form; superseded by the RECORDED GAP paragraph
