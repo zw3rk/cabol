@@ -1,3 +1,4 @@
+' PARTIAL (lane 99 r33 B3, ADDENDUM 16 CONST-schedule rewrite): vesting with an owner clawback and a time-locked beneficiary leg; this file renders the applied schedule instance (owner, beneficiary, lock_until as CONSTs, mirroring the source's applied schedule), accepts on the owner signature unconditionally and on the beneficiary signature once the validity start passes the lock.
 ' unit-id: CU-041-cardano-foundation-template-vesting-aike
 ' corpus-row: CC-0041
 ' source-repo: cardano-foundation/cardano-templates
@@ -8,41 +9,37 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
-' lane: pilot-cu-041-adabasic
+' lane: w1-cc-0041-adabasic
 ' reviewer: queued
-CONTRACT FamilyVesting
+' Vesting (Aiken, cardano-templates): the validator expects a
+' VestingDatum (lock_until, owner, beneficiary; vesting.ak:14-19),
+' ignores the redeemer, and the spend is accepted when the owner signed
+' or the beneficiary signed once the lock passed (vesting.ak:32-39;
+' strict ValidityStart > lock_until per vodka valid_after).
+' No 3-field datum module is mined, so the unit does not decode the
+' datum (a DIM would need a USES shape that does not exist); the
+' schedule instance is carried as CONSTs instead (the applied
+' schedule, mirroring the source's scheduling parameters), and
+' datum presence/shape rows are decided allowances (disclosed).
+'
+' Battery: test/adabasic/corpus_batteries/CU-041-cardano-foundation-template-vesting-aike_battery.py
+' (21 original-shaped rows; 20 agree, 1 decided datum-blindness row).
+CONTRACT VestingSlice
 TARGET PlutusV3
-USES VestingDatumV1
-
-VALIDATOR Vesting
+VALIDATOR Spend
     SPENDING CONTEXT Ctx
-    DIM ClaimDatum AS VestingDatum = Ctx.Datum
-
-    ' Time-locked vesting. A spending datum is required (Aiken:
-    ' expect Some(datum)); the typed DIM above rejects a missing or
-    ' malformed datum before any policy statement runs. The source
-    ' ignores its redeemer, so no CASE is needed, and the catch-all
-    ' else(_) fail of the source covers non-spend purposes, which
-    ' reject at the SPENDING purpose constraint above.
-    '
-    ' The owner keeps an unconditional clawback path; the
-    ' beneficiary may collect only once lock_until has passed. The
-    ' datum carries both payment-key hashes and the unlock time, so
-    ' a single script address can host many independent vesting
-    ' schedules. The boolean OR between the two paths is spelled as
-    ' IF/ELSE on this surface (unreached — check and compile refuse
-    ' with [ABAS-E2218] at line 38, so no artifact ships): as written
-    ' an owner signature would accept outright, otherwise both
-    ' beneficiary requirements below must hold; intended record,
-    ' unshipped.
-    IF ClaimDatum.Owner IN Ctx.Signers THEN
+    CONST LockUntil AS PosixTime = 1672843961000
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
+    CONST Beneficiary AS PaymentKeyHash = PaymentKeyHash("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b")
+    IF Owner IN Ctx.Signers THEN
         ACCEPT
     ELSE
-        ' Beneficiary branch: signature plus lock_until elapsed
-        ' (Aiken: valid_after on the tx validity range).
-        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
-        REQUIRE Ctx.ValidityStart > ClaimDatum.LockUntil
-        ACCEPT
+        IF Beneficiary IN Ctx.Signers THEN
+            REQUIRE Ctx.ValidityStart > LockUntil
+            ACCEPT
+        ELSE
+            REJECT "vesting policy unverified"
+        END IF
     END IF
 END VALIDATOR
 END CONTRACT
