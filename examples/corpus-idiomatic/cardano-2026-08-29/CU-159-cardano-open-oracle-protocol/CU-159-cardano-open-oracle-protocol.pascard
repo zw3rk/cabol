@@ -19,7 +19,8 @@
    spending validators. fsV (Plutus.hs:39-43, @FsV) and certV (@CertV,
    :396-400), the minting policies mkFsMp (:46-53), mkCertMp
    (:403-410) and mkAuthMp (:507-514), each dispatched on a
-   Burn/Mint redeemer (Coop/Plutus/Types.hs:64-66, 179-181, 149-151),
+   Burn/Mint redeemer spelling PFsMpBurn/PFsMpMint, PCertMpBurn/PCertMpMint
+   and PAuthMpBurn/PAuthMpMint (Coop/Plutus/Types.hs:64-66, 179-181, 149-151),
    and the trusted-oracle-parameterized exampleConsumer (:608-682).
    One (**
    RECORDED GAP (lane 88 r27 batch E2): the body is a bare accept: it admits unsigned, early and auth-less spends that the source FsMp/CertV gates reject (mustBeSignedBy submitter, time validation, mint currency, auth-input validation, Coop/Plutus.hs:60-138 and certV gates :396-530; FsV delegates spending validation to FsMp, :64). The honest guard spells the Fs basket authorization, which has no surface form (no sig/time/mint/auth-input legs jointly).
