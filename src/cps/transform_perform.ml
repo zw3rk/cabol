@@ -1561,6 +1561,27 @@ let refuse_exit_unthreadable ?(site = "?") term =
     instead of sequencing [after] past them. [count] is lane 42's
     splice statistics record. *)
 
+(** Lane 86 r32 (review r30 B4 follow-up): true iff [after] is already
+    a bare transfer to a shared join continuation (seen through
+    locations). An enclosing [lane86_share_join_rest] built the tail
+    once and threads its jump into the arms; joining again would share
+    only the jump (no asymptotic gain — splicing a jump copies O(1)
+    nodes) while the new join's parameters close over arm-scope values
+    the historical splice would rebind per path. A self-applying arm
+    (recursion through a cycle member) then resumes past its own
+    stores: the shared body reads the stale outer values (r32 rr05:
+    EVALUATE-wrapped checked COMPUTE with PERFORM in the NOT arm gave
+    10140 instead of 30440). Declining keeps the historical splice,
+    which stays correct. *)
+let after_is_shared_jump t =
+  let rec strip t =
+    match t with
+    | TLocated (_, t) -> strip t
+    | TContApp _ -> true
+    | _ -> false
+  in
+  strip t
+
 
 
 
@@ -2112,6 +2133,7 @@ and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
       (lane86_marked_check c || lane86_marked_exact_guard c
      || lane86_marked_sizeovf c)
   then None
+  else if after_is_shared_jump after then None
   else if push then None
   else if branch_halts th || branch_halts el then None
   else if branch_applies_selfs th || branch_applies_selfs el then None
