@@ -63,7 +63,7 @@
 
 ## lane 90 r37 provenance
 
-- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 7 rows, 4 original accepts, 3 original rejects, all MATCH except disclosed DIFFs (owner-gated exact, 0 DIFFs), 0 wrong-accepts at both levels.
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 8 rows, 5 original accepts, 3 original rejects, 7 MATCH + 1 disclosed DIFF (source-built-no-required-signers: witness-signed source-built spend accepted by the source's vkey-witness authorization, rejected at the signatories gate), 0 wrong-accepts at both levels.
 
 ## lane 90 r36 provenance
 

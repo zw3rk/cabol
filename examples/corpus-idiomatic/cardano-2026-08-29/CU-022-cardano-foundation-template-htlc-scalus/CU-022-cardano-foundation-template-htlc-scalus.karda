@@ -75,8 +75,12 @@
 / accepted by the source via finite(0) and rejected here (battery row
 / timeout-zero-no-validity); (2) non-28-byte committer/receiver keys
 / are accepted by the source (PubKeyHash decodes with no length check)
-/ and rejected here (battery row timeout-short-27-receiver). Malformed
-/ redeemers and non-spend purposes reject on both sides. The r38 battery
+/ and rejected here (battery row timeout-short-27-receiver). Junk
+/ redeemer (I 7), missing datum, and non-spend (minting) purpose reject
+/ on both sides. Trailing-field redeemer/datum shapes are not covered
+/ by any battery row: the source's FromDataMacros decode accepts them
+/ (FromDataMacros.scala:168-171, :91-100, reasoned -- no Scalus
+/ toolchain) while the exact on-arms reject them here. The r38 battery
 / pins every row at default and -O1 (14/5/9).
 
 imports:`PlutusV3`HtlcConfigV1;

@@ -31,10 +31,12 @@
 / Claim: PARTIAL. The threshold gate and the constrTag redeemer gate
 / coincide with the source on every row except the disclosed datum-side
 / classes: (a) extra-field datum shapes the source's () decode accepts
-/ but this form's MultiSigDatum shape gate rejects (fail-closed), and
-/ (b) KRD-19(3) relocation rows where the signer set / threshold is
-/ read from the spent output datum instead of the script instance
-/ (trust-model change, wrong-accept vs the instance-matched source).
+/ but this form's MultiSigDatum shape gate rejects (fail-closed), (b)
+/ the source's own () datum, which the shape gate also rejects
+/ (fail-closed), and (c) KRD-19(3) relocation rows where the signer set
+/ / threshold is read from the spent output datum instead of the script
+/ instance (trust-model change, wrong-accept vs the instance-matched
+/ source).
 imports:`PlutusV3`MultiSigDatumV1;
 p:{[ctx]
   s: Spending $ ctx`scriptInfo;

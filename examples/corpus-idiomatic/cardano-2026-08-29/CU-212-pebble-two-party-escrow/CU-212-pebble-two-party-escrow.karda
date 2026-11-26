@@ -59,10 +59,13 @@
 / redeemer check, running only as the datum fallback (datum None, datum
 / not a Constr, or datum tag >= 1); a well-formed datum with redeemer
 / Constr 3 hits the per-state else-Fail, so the source rejects it too
-/ (MATCH). The source's recover fallback (datum-less, non-Constr, or
-/ tag>=1 datums with any redeemer) accepts where this form's datum gate
-/ rejects -- a disclosed decoder deviation (the sole remaining
-/ original-accept class besides the accept leg).
+/ (MATCH). The source-accept classes that reject here (disclosed, all
+/ fail-closed) are the accept leg x2 (tagged seller-paid spends, whose
+/ payment, tag, and input-scan views are outside the locked contract),
+/ the recover fallback x5 (the no-datum settle row is accepted via
+/ recover; datum-less, non-Constr, Int-datum, and tag>=1 datums, which
+/ the datum gate refuses), and extra-field shapes x2 (exact-shape
+/ gates).
 
 / Instance constants (KRD-19(3), lane 90 r37, CU-148 precedent): buyer,
 / seller, and price are contract parameters in the source
@@ -80,12 +83,13 @@
 
 / Net acceptance relation: on spends of this instance, settle and refund
 / accepts here are source accepts; the source-accept classes that reject
-/ here (disclosed, all fail-closed) are: (a) settle-accept x3 -- tagged
-/ seller-paid spends x2 (accept leg needs payment, tag, and input-scan
-/ views outside the locked contract, KRD-15(5),(6)) + the no-datum settle
-/ accept x1 (datum gate); (b) the source's recover fallback x4
-/ (datum-less, non-Constr, Int-datum, tag>=1 datums, which the datum gate
-/ refuses); (c) extra datum/redeemer fields x2 (exact-shape gates). Every
+/ here (disclosed, all fail-closed) are: (a) the accept leg x2 --
+/ tagged seller-paid spends (accept leg needs payment, tag, and
+/ input-scan views outside the locked contract, KRD-15(5),(6));
+/ (b) the source's recover fallback x5 -- the no-datum settle row is
+/ accepted via recover, plus datum-less, non-Constr, Int-datum, and
+/ tag>=1 datums, which the datum gate refuses; (c) extra
+/ datum/redeemer fields x2 (exact-shape gates). Every
 / source rejection (early refund, single-signer settle, wrong purpose,
 / junk redeemer, well-formed Constr 3) rejects here. Battery: 24
 / original-shaped rows, 15 MATCH + 9 disclosed DIFFs, 0 wrong-accepts at

@@ -31,9 +31,11 @@
 / ctx`scriptInfo (non-spend ScriptInfo fails the cast), never decodes a
 / datum, never dispatches on a redeemer (the source has no redeemer
 / schema; every redeemer shape is accepted, as the source has no gate to
-/ reject one), and states the source's only authorization -- the owner's
-/ key hash among the transaction signatories
-/ (SimpleWalletTransactions.scala:35).
+/ reject one). The artifact's gate is the owner's key hash among the
+/ transaction signatories; the source itself authorizes by vkey witness
+/ (.sign, SimpleWalletTransactions.scala:31,45), which never appears in
+/ txInfo.signatories -- a disclosed deviation (battery row
+/ source-built-no-required-signers).
 
 / Recorded deviation, forced by the locked surface: the owner travels as
 / an instance-pinned 0x literal (28 bytes; KARD-E2825 attests the 0x
@@ -42,14 +44,15 @@
 / datum. The source performs no time check, so no validity view is
 / referenced here.
 
-/ Net acceptance relation: the spend decision on datum-less inputs is the
-/ source model's own -- owner-signed spends accept (whatever redeemer the
-/ ScriptContext carries), all others reject. PARTIAL only for the
-/ no-on-chain-original caveat: there is no on-chain validator, datum, or
-/ redeemer schema in the source to coincide with, so "original-shaped"
-/ means the datum-less ScriptContext the source model admits. Battery: 8
-/ original-shaped rows, 7 MATCH + 1 disclosed DIFF
-/ (source-built-no-required-signers), 0 wrong-accepts at default and -O1.
+/ Net acceptance relation: on datum-less inputs owner-signed spends
+/ accept (whatever redeemer the ScriptContext carries) and all others
+/ reject, except source-built spends: the source authorizes by vkey
+/ witness, so a witness-signed spend with empty required-signers is
+/ source-accepted and rejected here at the owner-in-signatories gate
+/ (battery row source-built-no-required-signers). PARTIAL for the
+/ no-on-chain-original caveat plus this disclosed DIFF. Battery: 8
+/ original-shaped rows (5 original-accept, 3 original-reject), 7 MATCH
+/ + 1 disclosed DIFF, 0 wrong-accepts at default and -O1.
 
 p:{[ctx]
   s: Spending $ ctx`scriptInfo;
