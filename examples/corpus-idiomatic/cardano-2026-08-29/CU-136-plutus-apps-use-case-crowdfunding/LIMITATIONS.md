@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B2): the source datum is the bare contributor payment key hash (DatumType Crowdfunding = PaymentPubKeyHash, Crowdfunding.hs:137) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Contributor AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 4-field Campaign relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every bare-bytes datum the source accepts.
+- RECORDED GAP (lane 99 r30 B2): the source datum is the bare contributor payment key hash (DatumType Crowdfunding = PaymentPubKeyHash, Crowdfunding.hs:137) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Contributor AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 4-field Campaign relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every bare-bytes datum the source accepts. (probe ABA-03-bare-datum.abas)
 - The r29 Collect restoration (lane 50 r5) and its ABA-46 upper fence are withdrawn with the relocation; the arm bodies are kept in the record as the unreached policy attempt, with what each arm owes stated in comments. No acceptance is claimed: this unit ships no artifact.
 - Off-chain legs (contribute :203-230, scheduleCollection :235-254, theCampaign :192-197, traces :258-279) are client code with no on-chain counterpart; not translated.
 

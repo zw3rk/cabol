@@ -41,8 +41,9 @@
 ' None of that policy is expressible on this surface. SHA2_256 spells
 ' (probe ABA-20-sha2-ok.abas) but the needed blake2b_256 does not --
 ' other crypto predicates are pre-lock (ABA-20; the CU-086 record) --
-' and no byte-string primitive at all: no
-' length read, byte index, slice, or append (the source's
+' and no attested byte-string length/index/slice/append primitive beyond
+' ByteString CONSTs (probe ABA-16-const-bytes.abas): no length read,
+' byte index, slice, or append (the source's
 ' lengthOfByteString/indexByteString/sliceByteString/
 ' appendByteString, :32,:50-51,:53-54), and no sanctioned
 ' constant-literal spelling exists to carry a root or a sibling
@@ -56,7 +57,7 @@
 ' REQUIRE legs ([ABAS-CTX-CORE], pinned by ABA-20-let.abas), so no arm-LET
 ' names them ([ABAS-E2101]); they inline. The mod-33
 ' well-formedness gate (:33) needs a bytestring length read, which has
-' no locked-surface spelling (the integer modulus spells -- MOD, probe
+' no attested length-read spelling (the integer modulus spells -- MOD, probe
 ' ABA-20-int-mod.abas -- but there is no length to feed it; scalar =
 ' spells, probe ABA-20-keyhash-eq.abas, but neither side here is
 ' computable). With hash and walk both unspellable, the root

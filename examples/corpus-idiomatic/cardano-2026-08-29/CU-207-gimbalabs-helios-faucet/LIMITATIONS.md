@@ -21,7 +21,7 @@ enforcement would need readable operands even with value access.
 spell (probe ABA-16-const-bytes.abas) but the consuming asset-class legs stay
 inexpressible (ABA-16/FAM-2 open decision); not relocated to the datum per ABA-24(3) - relocation would change the trust model and no check becomes expressible.
 - In-file type declarations exist on this base (verified compiling) but cannot feed the datum-DIM path; datum imported as module FaucetDatumV1 (mined schema, family_datums_data.ml:562; sibling convention). The module resolves — the gap is the wire shape: the source datum is a Helios List, which the Constr-only DIM cannot decode.
-- SPV trace labels survive only as comments; no TRACE construct on the surface.
+- SPV trace labels survive only as comments (trace emission is unmanifested).
 - Renames disclosed: struct Datum -> FaucetDatum(FaucetDatumV1), validator faucet -> Faucet, PascalCase fields WithdrawalAmount/FaucetTokenName (ABA-17).
 - Datum wire shape (lane 99 r29 B3): the source struct Datum (faucet.hl:3-6) decodes on-chain as a List [withdrawalAmount, faucetTokenName] (Helios unListData field getters); the sanctioned datum DIM (line 76) decodes Constr 0 only, so a List datum would reject there too - a second gap leg alongside the Ctx.TxOutputs refusal at line 77 (see RECORDED GAP above). Typed datum DIMs exist on this base (the line-76 DIM checks clean; the refusal names the typed datum DIM as the sanctioned form) - the missing pieces are the List wire shape and the TxOutputs projection. Do not "fix" by re-adding a Constr DIM: that accepts Constr datums the source rejects and rejects every List datum the source accepts. No datum-gate behavior beyond the source's own cast failure is claimed.
 

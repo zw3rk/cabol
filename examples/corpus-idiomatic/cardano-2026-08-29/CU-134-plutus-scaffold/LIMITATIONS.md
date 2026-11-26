@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the controller 
 - Only SPENDING CONTEXT is sanctioned: both minting policies (nftMp, mkSimpleMP) are purpose-gap companions mapped in comments, never rendered or purpose-swapped (ABA-20; CU-108/CU-159 precedent).
 - No SHA3-256 or any crypto predicate on the locked surface: the password leg is an unshipped REJECT record (record only; nothing ships); the source's acceptance class (record, not a claim) is exactly the preimage spend (ABA-20; ABA-22 rung b).
 - No validator-parameter construct and no constant-literal spelling: the password/hash parameter is recorded, not relocated — the source datum is PUnit and relocation would change the trust model (ABA-16/FAM-2, ABA-24).
-- Raw bytestring redeemer: SELECT CASE labels are deliberately unwritten — they would fabricate a redeemer ABI the source lacks (CU-133/CU-081 posture).
+- Raw bytestring redeemer: SELECT CASE labels are deliberately unwritten — writing them would invent a redeemer ABI with no source counterpart (CU-133/CU-081 posture).
 - nftMp/mkSimpleMP policy legs (input scan, TxOutRef equality, mint valueOf, quantity comparison) are unspellable — recorded gaps (ABA-08, ABA-13, ABA-20).
 - alwaysSucceeds (accept-all) is expressible as a bare ACCEPT but not rendered: subject selection rendered the file's policy-bearing spending entry, disclosed in the artifact (CU-159 precedent).
 - Source's own security warning (:61-65, brute-forceable password) recorded; the artifact must not be deployed in the source's place.

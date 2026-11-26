@@ -43,7 +43,7 @@
 ' records through USES modules, so the bare positional datum has no (probe ABA-03-bare-datum.abas)
 ' checked lowering (refused at the DIM below). The counting loop
 ' (validator.imp:6-12) and the four trace statements have no
-' locked-surface constructs (no loop, ABA-13; no trace statement);
+' locked-surface constructs (no loop, ABA-13; trace emission is unmanifested);
 ' they are observational mechanics that drop without changing
 ' acceptance (expressible-subset posture, ABA-22(a)). The ignored
 ' redeemer "_" needs no CASE. The compiled artifact's name-dispatch

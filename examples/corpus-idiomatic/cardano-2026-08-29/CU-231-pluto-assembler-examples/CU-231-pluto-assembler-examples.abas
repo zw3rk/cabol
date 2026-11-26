@@ -78,7 +78,7 @@ VALIDATOR Spend
     ' The on-chain datum is the bare beneficiary key hash
     ' (Offchain.hs:47; Haskell.hs:24): bytes, not a Constr record.
     ' The locked DIM decodes only tag-0 Constr records through USES
-    ' modules; a bare-bytes DIM has no checked lowering and is
+    ' modules; a bare-bytes DIM (probe ABA-03-bare-datum.abas) has no checked lowering and is
     ' refused with [ABAS-E2279] at the line below. Do not "fix" this
     ' by re-adding the one-field DIM: that decodes Constr 0 datums
     ' the source rejects and rejects every bare-pkh datum the source
