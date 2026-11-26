@@ -625,10 +625,34 @@ def _about_ok(wt, drop):
     return True
 
 
+def _word_tokens(text):
+    """Normalized identifier tokens of a text: the full lowercase
+    identifier (`committed_id`, `campaignDeadline`), its underscores
+    stripped (`committedid`, `campaigndeadline`), and its underscore
+    parts (`committed`, `id`, `constrdata` from `__core__constrData`).
+    No camel-splitting: `campaignDeadline` is not `campaign` (an
+    accessor use does not evidence a claim ABOUT the datum type), and
+    `NftMarketplaceRedeemerBuy` is not `buy` (a use of the tag constant
+    does not evidence the validator body). r35 B1."""
+    out = set()
+    for m in re.finditer(r"[A-Za-z_][A-Za-z0-9_]*", text or ""):
+        raw = m.group(0).lower()
+        out.add(raw)
+        stripped = raw.replace("_", "")
+        if stripped:
+            out.add(stripped)
+        for p in raw.split("_"):
+            if p:
+                out.add(p)
+    return out
+
+
 def _range_quality(rng, hits):
-    lines = (rng or "").splitlines()
-    if len(lines) >= 2:
-        return True, "multi-line"
+    # r35 B1: no multi-line auto-pass. A 2+-line range binds only
+    # through the quality gauntlet below (a token-exact code hit on a
+    # logic line); a substring hit in a comment, string literal, or a
+    # longer identifier (`// TimeRange builtins`, `"__helios__timerange"`,
+    # `addDataFuncs`, `campaignDeadline`) does not evidence the claim.
     if _ABOUT_ENF_RX.search(rng or ""):
         return True, "enforcement"
     return False, ""
@@ -782,19 +806,26 @@ def about_binds(ctx, rng, drop):
     """Does the cited range contain what this context is ABOUT?
 
     ABOUT words name the claim; hits are those occurring in the
-    range. A hit binds on a multi-line range or an enforcement line,
-    and on an import line (an import evidences an import claim
-    whichever side names the module). On a single logic line the hit
-    must be the defined thing: a BEFORE word matching a defined name
-    by substring (the use names the definition), an AFTER word only by
-    exact match (incidental after-words such as "buy" must not bind).
-    A context with no ABOUT words makes no linkable claim. A range
-    sharing no word with the sentence fails when it is non-logic
-    without a kind claim, or when the sentence names code identifiers
-    the range lacks; a bare logic line with no shared words is
-    vacuous (synonym and entrypoint cites point nearby, not by token).
-    An action claim on a bare declaration fails (a use-site claim
-    needs logic, not a label). Returns (binds, reason).
+    range. A hit binds on an enforcement line, and on an import line
+    (an import evidences an import claim whichever side names the
+    module). On a multi-line range the hit must be a token-exact code
+    hit on a logic line (comments and string literals stripped, `_`
+    split, no camel-splitting, no pure-substring): a name occurring
+    only in a comment, a string, or inside a longer identifier
+    (`// TimeRange builtins`, `"__helios__timerange"`, `addDataFuncs`,
+    `campaignDeadline`, `NftMarketplaceRedeemerBuy`) does not evidence
+    the claim. On a single logic line the hit must be the defined
+    thing: a BEFORE word matching a defined name by substring (the use
+    names the definition), an AFTER word only by exact match
+    (incidental after-words such as "buy" must not bind). A context
+    with no ABOUT words makes no linkable claim. A range sharing no
+    word with the sentence fails when it is non-logic without a kind
+    claim, when the sentence names code identifiers the range lacks
+    (as whole tokens), or when the sentence names claim-words but no
+    code identifier at all (vacuous-logic is for claim-free fragments
+    only: existence+range). An action claim on a bare declaration
+    fails (a use-site claim needs logic, not a label). Returns
+    (binds, reason).
     """
     pre, post = _about_words(ctx, drop)
     pre = [(w, s) for (w, s) in pre if _about_ok((w, s), drop)]
@@ -813,7 +844,8 @@ def about_binds(ctx, rng, drop):
                 return False, "non-logic range, no kind claim"
             return True, "kind-matched"
         ids = _identifiers(ctx, drop)
-        if any(i not in rl for i in ids) and ids:
+        rtoks = _word_tokens(rng)
+        if any(i not in rtoks for i in ids) and ids:
             return False, "missing identifiers"
         return True, "vacuous-logic"
     # An action claim on a bare label fails only when the range shares
@@ -895,10 +927,27 @@ def about_binds(ctx, rng, drop):
             if not s:
                 continue
             if _is_decl_line(ln):
+                if re.match(r"(import|from|include|open|use|require)\b", s):
+                    continue
+                # A declaration line evidences claims ABOUT the thing it
+                # declares: keep the declared head name (`poolCheckStakeChange
+                # = ...`, `collectionRange :: ...`, `Collect -> ...`) and
+                # any stated type (`player: Option<VerificationKeyHash>`).
+                # r35 B1: signature/type cites (the parameter's declared
+                # type) must keep binding after the multi-line
+                # auto-pass went away.
+                keep = []
+                m0 = re.match(
+                    r"(?:(?:val|def|let|var|const|local|final|pub|inline|"
+                    r"override|annotation)\s+)*([A-Za-z_][A-Za-z0-9_]*)", s)
+                if m0:
+                    keep.append(m0.group(1))
+                keep.extend(_type_names(s))
                 # A definition's right-hand side is still logic
                 # (`val x = f(y)` computes): keep it for code hits.
                 m = re.search(r"=(?![=>])", s)
-                s = s[m.end():] if m else ""
+                rhs = s[m.end():] if m else ""
+                s = " ".join(keep) + " " + rhs
                 if not s.strip():
                     continue
             s = re.sub(r"//.*$|--.*$|#.*$", " ", s)
@@ -906,7 +955,8 @@ def about_binds(ctx, rng, drop):
                        s)
             body.append(s)
         codel = "\n".join(body).lower()
-        codehits = [w for w in hits if w in codel]
+        bodytoks = _word_tokens(codel)
+        codehits = [w for w in hits if w in bodytoks]
         if codehits:
             return True, "%s+quality(multi-line)" % codehits[-1]
         missing = [w for w in aws
@@ -914,6 +964,15 @@ def about_binds(ctx, rng, drop):
         if missing:
             return False, "declaration lacks %s" % missing[-1]
         return True, "declaration names all"
+    # A documentation-comment range evidences a claim ABOUT a word the
+    # comment itself states (lifecycle, invariant, and arithmetic notes
+    # are cited for what they say). r35 B1: the hit must be a whole
+    # token (`settlement` in "until settlement"), never an inflected
+    # substring (`collect` in "collects").
+    if kind == "comment" and len((rng or "").splitlines()) >= 2:
+        chits = [w for w in hits if w in _word_tokens(rng)]
+        if chits:
+            return True, "%s+comment-token" % chits[-1]
     # A case-arm hit binds once narrow passed: `None -> True` shows
     # the mapping the sentence names (rich leg-claims failed above).
     if kind == "single" and re.match(
@@ -965,7 +1024,9 @@ def about_binds(ctx, rng, drop):
     for h in hits:
         if h in types:
             return True, "%s+type-name" % h
-    return False, "hits %s but single-line label" % hits[-1]
+    if hits:
+        return False, "hits %s but single-line label" % hits[-1]
+    return False, "no hit binds"
 
 
 def linkage_in_window(why, lines, lohi, drop=(), width=LINK_WINDOW):

@@ -860,11 +860,12 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
             lines = raw.decode("utf-8", errors="replace").splitlines()
         _fn, lohi = L.cite_file_and_spec(cite)
         if any(b > len(lines) for _, b in lohi):
-            if strict:
-                fail("originals[%s]: cite %s beyond EOF (%d lines)"
-                     % (unit, cite, len(lines)))
-                return True
-            return False
+            # r35 B1: a resolved-but-out-of-range cite evidences
+            # nothing (the lenient lim half skips only unresolvable
+            # cites, never a range past end-of-file).
+            fail("originals[%s]: cite %s beyond EOF (%d lines)"
+                 % (unit, cite, len(lines)))
+            return True
         fn0 = cite.split(":")[0]
         stem = fn0.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
         drop = {stem} | set(re.split(r"[_.-]+", stem))
