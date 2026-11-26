@@ -689,10 +689,13 @@ def _range_kind(rng):
 
 # Kind words: a sentence naming the kind of thing it cites licenses a
 # non-logic range of that kind (an import claim cites an import line).
+# Reference/see describe the cite act ("see the X reference"), never
+# the claim, so a reference cite needs only its target present.
 _KIND_WORDS = frozenset(
     "import imports comment comments type types enum enums variant "
     "variants function functions definition definitions defines defined "
-    "declares declared declaration declarations signature signatures".split())
+    "declares declared declaration declarations signature signatures "
+    "reference references referenced refer see".split())
 
 
 def _call_args(rng):
@@ -923,6 +926,18 @@ def about_binds(ctx, rng, drop):
     for h in prehits:
         if any(h == d or d.rstrip("?!").endswith(h) for d in defined):
             return True, "%s+defines-clause-word" % h
+    # A `hit_rest?` predicate is the check for hit (`goal_failed?`
+    # evidences "goal failed"); a bare `!hit` / `not hit` shows the
+    # flag the sentence names.
+    for h in prehits + posthits:
+        if any(re.fullmatch(r"%s(_[a-z0-9]+)+\?" % re.escape(h), d)
+               for d in defined):
+            return True, "%s+predicate" % h
+    for h in prehits + posthits:
+        if re.search(r"!\s*%s\b|\bnot\s+%s\b" % (re.escape(h),
+                                                 re.escape(h)),
+                     rng or "", re.I):
+            return True, "%s+negated-flag" % h
     for h in posthits:
         if h in defined:
             return True, "%s+defines-clause-word" % h
