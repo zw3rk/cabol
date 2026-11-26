@@ -38,7 +38,7 @@
   {
    "name": "deposit-class",
    "expect": "accept",
-   "why": "source ACCEPTS the DepositLiquidity class when the mint-tally and x-y-k legs hold (pool_validator.py:107-112); row carries a well-formed deposit-shaped redeemer with funded outputs standing in for that class (exact math satisfaction off-surface, disclosed); artifact accepts every well-formed redeemer",
+   "why": "source ACCEPTS the DepositLiquidity class when the mint-tally minted_lp_tokens + new_minted_lp == out_minted_lp_tokens holds (pool_validator.py:107-112); row carries a well-formed deposit-shaped redeemer with funded outputs standing in for that class (exact math satisfaction off-surface, disclosed); artifact accepts every well-formed redeemer",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
   }
  ],

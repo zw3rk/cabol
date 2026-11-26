@@ -33,7 +33,7 @@ row arm2-empty                                 expect=reject default=accept o1=a
 row bad-redeemer                               expect=reject default=reject o1=reject OK
   why: source REJECTS unknown redeemer (:129-130); artifact rejects (no arm)
 row deposit-class                              expect=accept default=accept o1=accept OK
-  why: source ACCEPTS the DepositLiquidity class when the mint-tally and x-y-k legs hold (pool_validator.py:107-112); row carries a well-formed deposit-shaped redeemer with funded outputs standing in for that class (exact math satisfaction off-surface, disclosed); artifact accepts every well-formed redeemer
+  why: source ACCEPTS the DepositLiquidity class when the mint-tally minted_lp_tokens + new_minted_lp == out_minted_lp_tokens holds (pool_validator.py:107-112); row carries a well-formed deposit-shaped redeemer with funded outputs standing in for that class (exact math satisfaction off-surface, disclosed); artifact accepts every well-formed redeemer
 rows_tested=5 accepts_matched=-1 rejects_matched=-1
 
 RESULT: CLAIM-NOT-VERIFIED
