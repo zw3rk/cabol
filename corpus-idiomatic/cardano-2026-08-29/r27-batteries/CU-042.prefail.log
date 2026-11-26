@@ -19,7 +19,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-valid-release                       expect=accept default=reject o1=reject MISMATCH
-  why: source accepts: beneficiary-signed post-start within-cap release with well-formed remainder (VestingValidator.scala:51,75-81,124-131; start=1000 duration=5000 t=2000 amount=100)
+  why: source accepts: beneficiary-signed post-start within-cap release computed by linearvesting with well-formed remainder (VestingValidator.scala:51,75-81,124-131; start=1000 duration=5000 t=2000 amount=100)
   default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-042.prefail/prog-default.uplc:126:333: Evaluation error: Encountered error term
   o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-042.prefail/prog-o1.uplc:205:669: Evaluation error: Encountered error term
 row reject-no-beneficiary-sig                  expect=reject default=reject o1=reject OK

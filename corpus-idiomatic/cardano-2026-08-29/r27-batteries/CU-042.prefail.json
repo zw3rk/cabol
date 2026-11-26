@@ -14,7 +14,7 @@
   {
    "name": "accept-valid-release",
    "expect": "accept",
-   "why": "source accepts: beneficiary-signed post-start within-cap release with well-formed remainder (VestingValidator.scala:51,75-81,124-131; start=1000 duration=5000 t=2000 amount=100)",
+   "why": "source accepts: beneficiary-signed post-start within-cap release computed by linearvesting with well-formed remainder (VestingValidator.scala:51,75-81,124-131; start=1000 duration=5000 t=2000 amount=100)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 5000, I 1000000]]]]))"
   },
   {

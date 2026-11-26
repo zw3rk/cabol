@@ -16,7 +16,8 @@
     expressible prefix above plus require(SignedBy(nobody)), which is
     VACUOUS: it rejects every source-shaped transaction, including the
     source-accepted releases (a beneficiary-signed, post-start,
-    within-cap withdrawal with well-formed remainder is accepted by the
+    within-cap withdrawal (requestedAmount under the linearvesting cap)
+    with well-formed remainder is accepted by the
     source per VestingValidator.scala:51,75-81,124-131 and rejected by the
     artifact — value-proven on source-shaped data at default and -O1,
     r27 battery CU-042.prefail). The guard cannot be restored on the
