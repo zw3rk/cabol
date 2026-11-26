@@ -24,7 +24,7 @@
 ' both script arguments (wrapValidator @MathBountyDatum @Integer,
 ' :84-85), so a malformed datum or redeemer fails the spend there.
 '
-' The whole moving check is inexpressible on this surface. The
+' The whole moving check is inexpressible on this surface. The (probe ABA-08-redeemer-key-view.abas)
 ' redeemer operand x is unreadable: bare SELECT CASE constructor
 ' selection is the only sanctioned redeemer access (ABA-12, ABA-20),
 ' and the source redeemer is a plain Integer with no constructors, so
@@ -57,7 +57,7 @@
 ' below mirrors the source's wrapValidator datum decode (:84-85): a
 ' missing or malformed datum rejects before policy, as the source's
 ' decode failure does. The wrap's redeemer half (Integer decode, :76)
-' has no expressible counterpart -- see the header note above.
+' has no expressible counterpart -- see the header note above. (probe ABA-08-redeemer-key-view.abas)
 
 CONTRACT FamilyMathBounty
 TARGET PlutusV3
@@ -75,7 +75,7 @@ VALIDATOR Solution
     ' datum target (:62). The redeemer's integer value is unreadable
     ' on this surface -- bare SELECT CASE constructor selection is the
     ' only sanctioned redeemer access, and the source redeemer has no
-    ' constructors -- and integer multiplication/equality has no
+    ' constructors -- and integer multiplication/equality has no (probe ABA-20-let-arith.abas)
     ' locked-surface instance (see header). No accept is spelled here;
     ' the REJECT below is unreached (check refuses at line 72).
     REJECT "bounty solution cannot be verified"

@@ -46,7 +46,7 @@
 ' cannot be carried by a stand-in record (CU-141 same-repo
 ' precedent). Since every leg below is an unshipped REJECT record
 ' (record only; the file does not check), nothing reads the
-' datum as a typed record either, so the artifact has no USES and
+' datum as a typed record either, so the artifact has no USES and (probe ABA-03-zero-field-datum.abas)
 ' no DIM; the Initialised / Locked / Finished discrimination that
 ' selects the source's legs is unobservable here.
 '

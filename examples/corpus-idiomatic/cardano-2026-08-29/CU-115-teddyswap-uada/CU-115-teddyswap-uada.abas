@@ -93,7 +93,7 @@
 ' construct with no source counterpart (ABA-03), so there is no
 ' USES and no DIM (the CU-083/CU-104/CU-113 precedent). The
 ' parameter_auth_nft_policy_id parameter cannot be carried either:
-' this surface has no sanctioned constant-literal spelling
+' this surface has no sanctioned constant-literal spelling (probe ABA-16-const-key.abas)
 ' (ABA-16, ABA-24) and there is no datum record to relocate it
 ' into (ABA-24).
 '

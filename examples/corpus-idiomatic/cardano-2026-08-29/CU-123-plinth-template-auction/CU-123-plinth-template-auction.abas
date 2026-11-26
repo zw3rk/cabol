@@ -24,7 +24,7 @@
 ' (:54-60). The redeemer is NewBid Bid | Payout (:74-82).
 '
 ' NEWBID is recorded under rung b (ABA-22; nothing ships): all four of
-' its conditions are inexpressible. sufficientBid (:132-135) needs
+' its conditions are inexpressible. sufficientBid (:132-135) needs (probe ABA-08-redeemer-key-view.abas)
 ' the new bid's amount from the redeemer payload (bare constructor
 ' selection is the only sanctioned redeemer access, ABA-20) and the
 ' minimum-bid parameter; validBidTime (:136-137) checks the validity
@@ -57,7 +57,7 @@
 ' Parameter relocation (ABA-24(3)): apEndTime relocates into the
 ' datum as EndTime (parameter selection moves to output-datum
 ' configuration). apSeller, apCurrencySymbol, apTokenName and
-' apMinBid are consumed only by inexpressible legs and relocate
+' apMinBid are consumed only by inexpressible legs and relocate (probe ABA-08-redeemer-key-view.abas)
 ' nowhere.
 '
 ' Schema note: USES AuctionDatumV1 is a campaign datum-module

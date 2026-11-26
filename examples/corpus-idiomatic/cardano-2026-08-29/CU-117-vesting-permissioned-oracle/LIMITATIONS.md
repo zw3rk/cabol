@@ -8,12 +8,12 @@ deviation — never a silent simplification.
 
 - Datum shape is strict (ADDENDUM 2): the source's OpShin attribute access ignores the Constr tag, trailing fields, and the field types of fields the arm never reads (tag-1 and 7-field datums accept on refund, as do a bytestring deadline and a Constr limit, both unread on refund), while the artifact's DIM accepts only the exact Constr 0 6-field shape with exact field types -- the two disclosed shape rows reject here, and so would unread-field mistyped datums of the same class.
 - fee_address width is strict: the source types it bytes and never reads it on refund (32-byte and empty values accept), while the artifact decodes it as PaymentKeyHash (28 bytes) -- the two disclosed width rows reject here (review-r29 NOTE-ENCODER-UNREACHABLE).
-- Source-identity width is strict: the source compares 27-byte source bytes by equality and accepts when the same 27 bytes sign, while the locked surface has no sub-28-byte signer width (ledger-impossible) -- the disclosed 27-byte row rejects here.
+- Source-identity width is strict: the source compares 27-byte source bytes by equality and accepts when the same 27 bytes sign, while the locked surface has no sub-28-byte signer width (ledger-impossible) -- the disclosed 27-byte row rejects here. (probe ABA-20-keyhash-eq.abas)
 - Fee-payment leg (contract.py:70-78) inexpressible: output iteration (ABA-13), output-address payment-credential hash comparison and lovelace-amount comparison (ABA-08/ABA-20) all unexposed; Claim arm fails closed via REJECT after its expressible legs.
 - Oracle-condition leg (contract.py:82-91) inexpressible: reference-input access, resolved output datum, PublishParams decode, and strict info > limit comparison unexposed (ABA-20); covered by the same fail-closed REJECT.
 - PublishParams oracle datum type (contract.py:25-36) has no mapping: no USES schema provides it and in-file type declarations are pre-lock (ABA-20); its owner/deadline fields are unused.
 - Net acceptance relation: artifact strictly stronger than source (accepts strictly fewer) - Claim accepts nothing where source accepts signature+deadline+fee-paid+oracle-exceeded claims; Refund accepts exactly when source signs; unsupported redeemers reject as in source (:94-95).
-- Datum fields FeeAddress/Fee/Limit are carried by the declared schema but read by no expressible statement (their consuming legs are inexpressible).
+- Datum fields FeeAddress/Fee/Limit are carried by the declared schema but read by no expressible statement (their consuming legs are inexpressible). (probe ABA-13-foreach.abas)
 - Parse check not run - prohibited for lanes by the ask; controller owns verification (expected accepted-pending-route at base 2c2700dc per HARNESS.md).
 - License unknown - no SPDX identifier claimed, recorded verbatim per the ask.
 

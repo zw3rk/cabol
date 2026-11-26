@@ -58,7 +58,7 @@
 ' and the CancelOrder signature leg are expressible; the
 ' FullMatch arm fails closed (ABA-22 rung b) rather than
 ' authorize an unverified payout of the escrowed order. The
-' source has no validator-level parameters -- the order data
+' source has no validator-level parameters -- the order data (probe ABA-08-ctx-outputs.abas)
 ' already lives in the datum -- so the ABA-24(3) relocation
 ' default adds nothing here.
 '
@@ -74,7 +74,7 @@
 ' (named for the source record OrderDatum); no DIM resolves through
 ' it since the deficit is the nested datum shape, not the module.
 ' The source nests the order inside the datum (odOrder :: Order,
-' :72-74). The surface has no nested-record spelling: the source-
+' :72-74). The surface has no nested-record spelling: the source- (probe ABA-03-nested-datum.abas)
 ' declared nested declaration plus the DIM below are refused with
 ' [ABAS-E2279] at the DIM line (the locked decode lowers only USES-
 ' module tag-0 Constr records). Do not "fix" this by re-adding the

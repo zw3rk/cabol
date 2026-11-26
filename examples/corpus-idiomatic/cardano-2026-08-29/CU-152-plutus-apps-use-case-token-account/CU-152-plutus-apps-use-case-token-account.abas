@@ -55,7 +55,7 @@
 ' the account's tokens (:129).
 
 ' The Account parameter is deliberately NOT relocated into the datum:
-' its only consumer is the inexpressible custody check, the artifact
+' its only consumer is the inexpressible custody check, the artifact (probe ABA-08-ctx-inputs.abas)
 ' never reads it, and a datum field would be dead payload (ABA-24(3);
 ' CU-031 wallet_script_hash and CU-094 owner/fee precedent). The
 ' source datum itself is unit (:78, paid as () at :149), so there is

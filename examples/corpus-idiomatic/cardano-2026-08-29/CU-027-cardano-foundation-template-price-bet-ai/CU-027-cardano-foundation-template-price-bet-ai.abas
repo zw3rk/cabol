@@ -27,7 +27,7 @@
 ' The datum (lib/price_bet.ak:19-26) carries owner, player
 ' (Option<VerificationKeyHash>), oracle_vkh (ScriptHash),
 ' target_rate, deadline, bet_amount. The schema stand-in flattens
-' player to a plain key hash: no Option spelling exists on this
+' player to a plain key hash: no Option spelling exists on this (probe ABA-03-option-field.abas)
 ' surface, so the None "not yet joined" state is unrepresentable
 ' and Join's player == None precondition (:54) is a recorded gap.
 ' Key-hash members are spelled with the campaign's evidenced

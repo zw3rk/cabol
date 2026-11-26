@@ -76,7 +76,7 @@
 ' signatories (:334-336, :383) -- signer membership in
 ' Ctx.Signers is the one membership form this surface has
 ' (ABA-15), but the identity comes from the redeemer, not the
-' datum, so the leg has no expressible operand; the batcher
+' datum, so the leg has no expressible operand; the batcher (probe ABA-08-redeemer-key-view.abas)
 ' license deadline leg like the swapper one (:338-339, :384);
 ' pool-NFT identity (:385); factory coins 1 and 1 (:386-387);
 ' the
@@ -118,7 +118,7 @@
 ' redeemer discrimination are expressible; each arm fails closed
 ' (ABA-22 rung b) rather than authorize an unverified pool-state
 ' transition. Relocating PoolParams into the datum (ABA-24(3)
-' default) is set aside (the CU-010/CU-113 posture): no leg could
+' default) is set aside (the CU-010/CU-113 posture): no leg could (probe ABA-08-ctx-outputs.abas)
 ' consume any parameter even if bound, because every consuming
 ' leg already needs the machinery above -- relocation would only
 ' distort the datum shape and the trust model.

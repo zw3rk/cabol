@@ -28,7 +28,7 @@
 '
 ' Expressible subset, mapped:
 ' - Win player signature (:103-105): the source's isDefined guard
-'   plus .get has no surface spelling (the Option has no
+'   plus .get has no surface spelling (the Option has no (probe ABA-03-option-field.abas)
 '   emptiness test, ABA-20); its force is carried by the
 '   membership test on the coarsened Player field below — the
 '   sentinel an unjoined bet carries can match no genuine signer
@@ -118,7 +118,7 @@
 ' PaymentKeyHash, Player PaymentKeyHash (coarsened from
 ' Option[PaymentKeyHash]; the None decode is stand-in-specified
 ' at this base), Deadline PosixTime, ExchangeRate
-' Rational (no surface spelling — carried nominally by the
+' Rational (no surface spelling — carried nominally by the (probe ABA-20-rational.abas)
 ' decode; every comparison on it is a recorded gap). Deliberately
 ' distinct from sibling CU-027's aiken price-bet shape and from
 ' CU-008's Bet ConfigV1. The spend entry's own-input precondition

@@ -9,7 +9,7 @@ deviation — never a silent simplification.
 - All four arms fail closed (REJECT): every arm's core legs (continuing-output inspection, output-datum decode, lovelace conservation, enum Status comparisons) are inexpressible under ABA-20, and partial acceptance would authorize unverified vault transitions.
 - Net acceptance relation: the artifact rejects every spend — strictly stronger than the source, which accepts its four action shapes.
 - Expressible legs (Owner/RecoveryKey IN Ctx.Signers; Finalize deadline Ctx.ValidityStart > FinalizationDeadline) are documented in owe-comments, not spelled — a spelled REQUIRE could not lead to ACCEPT and would not change the net relation (CU-022 Reveal-arm precedent).
-- InitiateWithdrawal's requestTime requires the validity-range upper bound (:136); only the lower-bound validity start is exposed, and substituting it would reintroduce the backdating attack the source rules out (:132-135).
+- InitiateWithdrawal's requestTime requires the validity-range upper bound (:136); only the lower-bound validity start is exposed, and substituting it would reintroduce the backdating attack the source rules out (:132-135; probe ABA-21-bound-value.abas).
 - requestTime + waitTime arithmetic (:137) needs datum-operand addition, unattested (LET plus Int arithmetic spells over literal operands, probe ABA-20-let-arith.abas).
 - Status Idle/Pending comparisons (:106-109, :139, :147, :172, :182) have no enum-equality or constructor-literal spelling (ABA-16/ABA-20).
 - Datum Owner/RecoveryKey are ByteStrings in the source, lifted to PubKeyHash at :113/:168; the stand-in schema presents them as key hashes (same policy, recorded type presentation).

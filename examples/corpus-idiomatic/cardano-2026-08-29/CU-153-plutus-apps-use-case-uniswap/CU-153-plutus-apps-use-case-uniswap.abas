@@ -84,7 +84,7 @@
 ' discrimination (CU-141/CU-142/CU-146 same-repo precedent), and
 ' since every leg below is an unshipped REJECT record (record only)
 ' nothing reads the datum as a typed record either. The file therefore
-' has no USES and no
+' has no USES and no (probe ABA-03-zero-field-datum.abas)
 ' DIM, and the source's datum-side dispatch -- which rejects
 ' mismatched datum/redeemer pairs at :303 -- is structurally
 ' invisible here; on those pairs both renderings reject, and the
@@ -145,7 +145,7 @@ VALIDATOR Uniswap
             ' The Factory-datum leg (validateCreate :86-136); the
             ' pool pair it names is a redeemer payload, not bindable
             ' here (ABA-20). Its conditions need value, mint,
-            ' output-datum, and sqrt machinery this surface lacks
+            ' output-datum, and sqrt machinery this surface lacks (probe ABA-20-let-arith.abas)
             ' (see the provenance notes); the REJECT below stands rather
             ' than authorize an unverified pool creation (intended).
             REJECT "pool creation cannot be verified"
@@ -161,7 +161,7 @@ VALIDATOR Uniswap
             ' (:174-185); the factory leg burns the pool NFT and LP
             ' supply exactly, the pool leg needs the Uniswap coin
             ' among spent inputs; both need value/mint machinery this
-            ' surface lacks, so the REJECT below stands rather than
+            ' surface lacks, so the REJECT below stands rather than (probe ABA-08-ctx-inputs.abas)
             ' authorize an unverified shutdown (intended record).
             REJECT "close cannot be verified"
         CASE Remove

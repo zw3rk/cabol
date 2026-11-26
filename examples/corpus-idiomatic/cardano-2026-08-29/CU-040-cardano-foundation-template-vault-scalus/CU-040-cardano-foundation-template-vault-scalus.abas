@@ -109,7 +109,7 @@ VALIDATOR Vault
             ' surface (ABA-20 full-interval gap), and reading the
             ' lower-bound Ctx.ValidityStart instead would
             ' reintroduce the backdating attack the source's own
-            ' comment rules out (:132-135); the sum has no
+            ' comment rules out (:132-135); the sum has no (probe ABA-21-bound-value.abas)
             ' spelling either. The signature alone would let a
             ' stolen owner key drain the vault in one unchecked
             ' tx.

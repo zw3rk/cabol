@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Output/value verification inexpressible: tx.outputs_sent_to(pkh).head.value == Value::lovelace(n) legs (donation.hl:60-65,69-73) have no locked-surface exact-pin construct (asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell,
+- Output/value verification inexpressible: tx.outputs_sent_to(pkh).head.value == Value::lovelace(n) legs (donation.hl:60-65,69-73) have no locked-surface exact-pin construct (asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell, (probe ABA-20-value-predicate.abas)
 probe ABA-20-value-predicate.abas, but not exact pins; ABA-08/ABA-20); both arms
 fail closed (unreached -- refuses at :70:26, no artifact ships) -- net acceptance:
 the text would reject every input, strictly stronger than the source.

@@ -98,7 +98,7 @@
 ' rewarding validators have no boundary construct at all and are
 ' carried by this header unrendered -- re-heading them as spending
 ' validators would swap their purposes (CU-055 precedent). The base
-' spend's single delegation leg is inexpressible: the locked
+' spend's single delegation leg is inexpressible: the locked (probe ABA-08-ctx-inputs.abas)
 ' context exposes only Ctx.Signers and Ctx.ValidityStart (ABA-08),
 ' so there is no withdrawals projection; there is no indexed list
 ' lookup and no iteration at all (ABA-13, ABA-20); redeemer access
@@ -110,7 +110,7 @@
 ' Parameters: the base spend takes two script parameters,
 ' globalCred and seizeCred (:793) -- the deployment-time
 ' credentials of the two stake validators. The surface has no
-' parameter construct and no sanctioned constant-literal spelling
+' parameter construct and no sanctioned constant-literal spelling (probe ABA-16-const-key.abas)
 ' (FAM-2, ABA-16), and relocating them into a spender-supplied
 ' datum would move stake-validator selection into transaction
 ' data, changing the policy (ABA-24); they are recorded, not

@@ -12,12 +12,12 @@ deviation — never a silent simplification.
 - JOIN arm has no expressible condition (REJECT "join cannot be verified" kept below the check refusal, unreached): zero of its ten source conditions are expressible; the unit ships nothing, so the REJECT deploys no fail-closed posture and nothing is accepted, rejected, or fail-closed by it.
 - Empty-bytes sentinel comparisons (player2 == "" / != "") inexpressible: no bytestring literal spelling on the locked surface (ABA-16/FAM-2).
 - JOIN has_bet_token (spent-value mint-policy membership) inexpressible: no value inspection on the locked surface.
-- JOIN updated-datum conditions (joiner signature, oracle/player1/expiration unchanged, joiner != player1/oracle) inexpressible: no continuing-output or output-datum access.
+- JOIN updated-datum conditions (joiner signature, oracle/player1/expiration unchanged, joiner != player1/oracle) inexpressible: no continuing-output or output-datum access. (probe ABA-16-empty-sentinel.abas)
 - JOIN exact-double lovelace check (lovelace_of(output) == 2 * lovelace_of(input)) inexpressible: no value/lovelace access or arithmetic.
 - JOIN valid_before(validity_range, expiration) inexpressible: validity upper bound has no locked spelling (ABA-20) even though the strict helper mapping is pinned by ABA-21.
 - ANNOUNCE_WINNER redeemer field (winner) inaccessible: redeemer-field access beyond bare SELECT CASE is unattested (ABA-20) and boolean OR is unattested, so the winner-is-player1-or-player2 disjunction is dropped.
 - ANNOUNCE_WINNER joined-bet precondition (player2 != "") dropped: same sentinel-literal gap.
-- ANNOUNCE_WINNER payout-shape checks dropped (exactly one output, NoDatum on payout, payout address == from_verification_key(winner)): no transaction-output inspection. The arm keeps its REJECT statement below the check refusal (unreached) rather than spelling a signature-and-time check. Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it.
+- ANNOUNCE_WINNER payout-shape checks dropped (exactly one output, NoDatum on payout, payout address == from_verification_key(winner)): no transaction-output inspection. The arm keeps its REJECT statement below the check refusal (unreached) rather than spelling a signature-and-time check. Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. (probe ABA-16-empty-sentinel.abas)
 - Action labels renamed JOIN -> Join, ANNOUNCE_WINNER -> AnnounceWinner (PascalCase per ABA-17); mapping documented in the artifact comments.
 - Source's embedded Aiken test blocks (bet.ak:154-312) are host-side harness code, not policy; not translated.
 - Parse route dune exec adabasic -- parse NOT run — prohibited by this lane's work order; controller verifies per checklist A5/A6.

@@ -62,7 +62,7 @@ VALIDATOR Auction
             ' asset to the highest bidder, and a seller payment of
             ' at least the highest bid. Output scanning, asset
             ' inspection, and lovelace comparison are all
-            ' inexpressible on the locked surface, so as written the arm
+            ' inexpressible on the locked surface, so as written the arm (probe ABA-16-empty-sentinel.abas)
             ' ends in REJECT (ABA-22 rung b, r4 B2): time plus the seller
             ' signature alone would authorize unpaid settlements the
             ' source rejects.

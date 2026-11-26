@@ -121,7 +121,7 @@
 ' functions/fixpoints it does not declare (ABA-20); conjunction
 ' ladders over the checked conditions have no sanctioned AND/OR
 ' spelling (ABA-20); value inspection and per-asset arithmetic
-' over token maps have no surface form (value predicates are
+' over token maps have no surface form (value predicates are (probe ABA-20-value-predicate.abas)
 ' pre-lock, ABA-20); decoding reference-input datums into
 ' PDirectorySetNode / ProgrammableLogicGlobalParams needs in-file
 ' type declarations and raw-Data unpacking (ABA-07, ABA-20); the

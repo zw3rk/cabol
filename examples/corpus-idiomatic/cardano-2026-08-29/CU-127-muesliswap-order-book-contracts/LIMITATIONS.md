@@ -36,7 +36,7 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` as the a
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B3): the source nests the order inside the datum (odOrder :: Order, OrderValidator.hs:72-74; OrderValidator.hs:48-53). The locked DIM decodes only tag-0 Constr records through USES modules; the source-declared nested declaration plus DIM are refused with [ABAS-E2279] at the DIM line (recorded in the ledger diagnostic with the live file:line:col). The r29 flattened relocation is withdrawn: it decoded flat datums the source rejects and rejected every nested datum the source accepts.
+- RECORDED GAP (lane 99 r30 B3): the source nests the order inside the datum (odOrder :: Order, OrderValidator.hs:72-74; OrderValidator.hs:48-53). The locked DIM decodes only tag-0 Constr records through USES modules; the source-declared nested declaration plus DIM are refused with [ABAS-E2279] at the DIM line (recorded in the ledger diagnostic with the live file:line:col; probe ABA-03-nested-datum.abas). The r29 flattened relocation is withdrawn: it decoded flat datums the source rejects and rejected every nested datum the source accepts.
 - CancelOrder owes the datum creator signature (checkSig, :148-149), FullMatch owes the correctFull/twoParties output/value/counting legs (none sanctioned, ABA-08/13/20) — all unreached.
 - The 1500000-lovelace value floors (:141-146) need a value literal; no constant-literal spelling exists (ABA-16/FAM-2).
 - License recorded exactly as given: unknown (corpus license record empty for this W7 promotion row).

@@ -40,8 +40,8 @@ Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as th
 ## adabasic
 
 - purpose gap: the source's second validator validate_pool_batching is a WithdrawFrom (rewarding) script; only SPENDING CONTEXT is sanctioned on this surface (ABA-20), so the entire order-application policy (batcher authorization, get_batching_pool continuity, apply_orders, SwapMultiRouting) is unrendered
-- Batching spending leg: the withdrawals-key membership of datum pool_batching_stake_credential (pool_validator.ak:34-38) is inexpressible (no withdrawals projection) - fail-closed REJECT
-- UpdatePoolParameters leg: GlobalSetting reference-input read, action->authorizer selection, authorize_pool_license, has_only_pool_and_author, zero-mint, and validate_update_pool_parameters datum/value pins all inexpressible - fail-closed REJECT
+- Batching spending leg: the withdrawals-key membership of datum pool_batching_stake_credential (pool_validator.ak:34-38) is inexpressible (no withdrawals projection) - fail-closed REJECT (probe ABA-08-ctx-withdrawals.abas)
+- UpdatePoolParameters leg: GlobalSetting reference-input read, action->authorizer selection, authorize_pool_license, has_only_pool_and_author, zero-mint, and validate_update_pool_parameters datum/value pins all inexpressible - fail-closed REJECT (probe ABA-08-ctx-withdrawals.abas)
 - redeemer payload binding: UpdatePoolParameters.action cannot be read (bare SELECT CASE only, ABA-12/ABA-20); the three action variants and their datum pins are described in comments, not enforced
 - WithdrawFeeSharing leg: fee_sharing_taker authorization and validate_withdraw_fee_sharing exact earned-fee payout (pool_validation.ak:349-422) inexpressible - fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
 - signer arm of authorize_pool_license also fail-closed: every authorizer identity comes from a GlobalSetting reference input, never the datum, so Ctx.Signers has no expressible operand (ABA-15)

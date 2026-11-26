@@ -40,8 +40,8 @@
 ' context exposes only the signers and the validity lower bound
 ' (ABA-08): no spent-value or currency-symbol access, no
 ' value-paid-to or quantity lookup, no own-input or
-' continuing-output access, no value arithmetic, no datum of an
-' output or datum equality, and no iteration for the symbols scan
+' continuing-output access, no value arithmetic, no datum of an (probe ABA-08-ctx-outputs.abas)
+' output or datum equality, and no iteration for the symbols scan (probe ABA-20-recursion.abas)
 ' (ABA-13); the redeemer's fields cannot be read either (bare
 ' SELECT CASE selection is the only sanctioned redeemer access,
 ' ABA-20) (recorded gap). Every inexpressible leg keeps its REJECT below
@@ -54,15 +54,15 @@
 ' at line 90; source guard per line-1 comment: spent-value scan unproven; REJECTs unreached.
 '
 ' Parameter relocation (ABA-24(3)): both lifted currency symbols
-' are consumed only by inexpressible legs and relocate nowhere;
-' no currency-symbol literal spelling exists to hold them as
+' are consumed only by inexpressible legs and relocate nowhere; (probe ABA-08-ctx-outputs.abas)
+' no currency-symbol literal spelling exists to hold them as (probe ABA-16-const-key.abas)
 ' constants (ABA-16, FAM-2).
 '
 ' Schema note: USES FaucetDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products
 ' resolve at this base), named for the source's FaucetDatum
 ' newtype: WithdrawalAmount integer, FaucetTokenName token-name
-' bytes. Both fields are consumed only by inexpressible legs, but
+' bytes. Both fields are consumed only by inexpressible legs, but (probe ABA-08-ctx-outputs.abas)
 ' the typed decode leg itself is kept: the source's untyped
 ' wrapper reads the spend datum from the SpendingScript purpose
 ' and traceErrors "No datum found" otherwise (:178-190), and the

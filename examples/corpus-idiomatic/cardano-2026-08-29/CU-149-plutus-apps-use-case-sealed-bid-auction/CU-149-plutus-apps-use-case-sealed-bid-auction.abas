@@ -35,10 +35,10 @@
 ' feeds only the gapped payout outputs (:204, :231), and is not
 ' carried.
 '
-' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid
+' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid (probe ABA-08-redeemer-key-view.abas)
 ' is unreadable (redeemer binding beyond constructor selection is
 ' unattested, ABA-20), the one-bid-per-bidder guard (:179) needs a
-' scan of the datum-carried bid list (no iteration or list machinery,
+' scan of the datum-carried bid list (no iteration or list machinery, (probe ABA-20-recursion.abas)
 ' ABA-13/ABA-20), the seal requires sha2_256 (:142-154, :160-162;
 ' crypto predicates are a gap, ABA-20), the fence Interval.lessThan
 ' (apEndTime - 1) (:180) is an upper bound (LD-A3 exposes only
@@ -48,7 +48,7 @@
 ' unverifiable PlaceBid would let a transaction append an arbitrary
 ' sealed bid without proof, so it fails closed (ABA-22 rung b).
 '
-' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on
+' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on (probe ABA-08-redeemer-key-view.abas)
 ' hash membership, sealBid bid elem bids (:191) and its outbid form
 ' (:215-216), which also compares the redeemer bid against the datum
 ' highest; that needs the hash preimage, list membership and numeric
@@ -59,7 +59,7 @@
 ' apEndTime apPayoutTime (:192, a closed lower bound at apEndTime
 ' plus an inexpressible upper bound) versus Interval.lessThan
 ' (1 + apPayoutTime) (:217, upper bound only), and discriminating the
-' datum state is inexpressible, so no fence is kept and the leg fails
+' datum state is inexpressible, so no fence is kept and the leg fails (probe ABA-03-zero-field-datum.abas)
 ' closed (ABA-22 rung b).
 '
 ' PAYOUT (:201-210, :227-237) keeps its one expressible leg: both
@@ -101,7 +101,7 @@
 ' the relocated Owner, EndTime and PayoutTime plus HighestBid
 ' (lovelace) and HighestBidder, the AwaitingPayout payload
 ' (RevealedBid :106-112, :119), carried for datum-shape faithfulness;
-' no expressible leg reads them. The source Ongoing, AwaitingPayout
+' no expressible leg reads them. The source Ongoing, AwaitingPayout (probe ABA-08-ctx-outputs.abas)
 ' and Finished constructors are flattened into that record (no in-file
 ' type declarations on this surface, ABA-20); the sealed-bid list
 ' [SealedBid] (:93-99, :118) has no locked-surface type (hashed byte

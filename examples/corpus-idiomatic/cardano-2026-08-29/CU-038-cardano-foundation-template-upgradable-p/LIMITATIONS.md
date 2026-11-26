@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Reject-all posture (ABA-22 rung b): both arms REJECT; net relation strictly stronger — accepts nothing where the source accepts verified Call and owner-signed value-preserving Upgrade spends.
-- Call arm wholly inexpressible: withdrawal from ScriptCredential(logicHash) (:79-80) has no locked-surface spelling (no withdrawal access); leg fails closed.
+- Call arm wholly inexpressible: withdrawal from ScriptCredential(logicHash) (:79-80) has no locked-surface spelling (no withdrawal access); leg fails closed. (probe ABA-08-ctx-withdrawals.abas)
 - Single-proxy-input double-satisfaction guard (:51,56-59) inexpressible: no input enumeration/count on the locked surface; dropped (subsumed by reject-all). (probe ABA-08-ctx-inputs.abas)
 - Continuation-output legs inexpressible: same-address output filter (:61-65) and inline-datum requirement (:67-69); no output/output-datum access; fail closed. (probe ABA-08-ctx-outputs.abas)
 - Value-preservation equality (:71-74) inexpressible: exact conservation needs output enumeration (probe ABA-08-ctx-outputs.abas); minimum-amount predicates spell (probe ABA-20-value-predicate.abas); fail closed.

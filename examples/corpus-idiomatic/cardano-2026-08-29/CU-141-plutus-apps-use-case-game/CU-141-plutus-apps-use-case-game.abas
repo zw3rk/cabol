@@ -72,7 +72,7 @@ VALIDATOR Guess
     DIM ClearSecret AS Integer = Ctx.RedeemerBytes
 
     ' The whole policy (datum digest == sha2_256 of the clear
-    ' redeemer) is inexpressible here (grounding above); nothing is
+    ' redeemer) is inexpressible here (grounding above); nothing is (probe ABA-03-bare-datum.abas)
     ' accepted unverified.
     REJECT "guess cannot be verified"
 END VALIDATOR

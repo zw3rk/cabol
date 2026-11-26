@@ -29,7 +29,7 @@
 ' from a bare key hash to the record {Contributor, Deadline}; that
 ' relocation is WITHDRAWN in r30 (see the net-relation note below).
 '
-' Redeem (:210-212): wholly inexpressible, so the arm fails closed
+' Redeem (:210-212): wholly inexpressible, so the arm fails closed (probe ABA-13-foreach.abas)
 ' (ABA-22 rung b; CU-012/CU-017 pattern). The fence (escrowDeadline
 ' `after` txInfoValidRange, :211) is an upper-bound test -- pinned
 ' Interval.hs (plutus c3077e3665ff): after h (Interval _ t) =
@@ -37,7 +37,7 @@
 ' before the deadline. The fence direction compiles on the locked
 ' surface (REQUIRE Ctx.ValidityEnd < bound, probe
 ' ABA-21-validity-end-fence.abas); the after-fence is not the blocker.
-' meetsTarget (:195-204) stays inexpressible, which requires each
+' meetsTarget (:195-204) stays inexpressible, which requires each (probe ABA-13-foreach.abas)
 ' target paid at least its amount: to a pubkey via valuePaidTo
 ' (:197-198), or to a script address as its single output with the
 ' matching datum hash via scriptOutputsAt and OutputDatumHash
@@ -93,7 +93,7 @@ VALIDATOR Escrow
     ' The on-chain datum is the contributor's bare payment key
     ' hash (DatumType Escrow = PaymentPubKeyHash, Escrow.hs:180):
     ' bytes, not a Constr record. The locked DIM decodes only tag-0
-    ' Constr records through USES modules; a bare-bytes DIM has no
+    ' Constr records through USES modules; a bare-bytes DIM has no (probe ABA-03-bare-datum.abas)
     ' checked lowering and is refused with [ABAS-E2279] at the line
     ' below. Do not "fix" this by re-adding the 2-field DIM: that
     ' decodes Constr 0 datums the source rejects and rejects every

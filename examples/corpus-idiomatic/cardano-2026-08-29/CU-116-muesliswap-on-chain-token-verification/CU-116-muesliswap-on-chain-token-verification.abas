@@ -51,7 +51,7 @@ VALIDATOR TokenTrust
     ' entry point at all: only SPENDING CONTEXT is sanctioned
     ' (ABA-20), so its policy-id-to-address derivation is
     ' unrenderable and the "Wrong purpose" rejection (:26-27)
-    ' cannot be spelled.
+    ' cannot be spelled. (probe ABA-20-minting-own.abas)
     '
     ' Fail-closed (ABA-22(b)): accepting on the signer check alone
     ' would authorize exactly the state transitions the source

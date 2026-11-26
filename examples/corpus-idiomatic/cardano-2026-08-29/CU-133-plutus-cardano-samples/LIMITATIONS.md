@@ -38,7 +38,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Recorded gap (ABA-22 rung b): the unit ships no artifact (refuses at line 72); the REJECT is unreached, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts a spend iff datum decodes, redeemer decodes to Integer x, and x*x == y (:60-62). Nothing here may be deployed in the source's place.
 - Deadline leg not translated because the source itself has it commented out (mDeadline :51, deadlineReached :63-66) — absent from the pinned policy, not a lane deviation.
 - Off-chain code untranslated (campaign scope): BountyParams/SolutionParams, bounty/solution endpoints, endpoints loop, emulator trace (:100-181, :188-204; target 4, 10_000_000 lovelace, solution 2).
-- USES MathBountyDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); DIM decode leg kept mirroring wrapValidator (:84-85); Target field has no expressible consumer after the policy gap.
+- USES MathBountyDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); DIM decode leg kept mirroring wrapValidator (:84-85); Target field has no expressible consumer after the policy gap. (probe ABA-08-redeemer-key-view.abas)
 - Parse route not run (lane forbidden from parsers/builds); artifact pending controller verification (accepted-pending-route candidate, A5/A6).
 - License recorded verbatim as given (Apache-2.0) under the W7 user-ruling promotion; no independent corpus-license check performed (see uncertainties).
 

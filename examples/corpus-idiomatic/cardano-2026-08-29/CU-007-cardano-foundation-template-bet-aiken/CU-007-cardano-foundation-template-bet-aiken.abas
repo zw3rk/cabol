@@ -57,7 +57,7 @@ VALIDATOR Bet
 
     SELECT CASE REDEEMER
         CASE Join
-            ' JOIN owes all of: the current datum still has no
+            ' JOIN owes all of: the current datum still has no (probe ABA-16-empty-sentinel.abas)
             ' opponent (empty-bytes sentinel; no bytestring
             ' literal spelling exists on this surface), the spent
             ' value carries the bet token whose policy equals the
@@ -83,7 +83,7 @@ VALIDATOR Bet
             ' payout output pays the winner's key address carrying
             ' no datum. Only the oracle signature and the time
             ' fence are expressible here; the redeemer's winner
-            ' field (no redeemer-field access beyond bare SELECT
+            ' field (no redeemer-field access beyond bare SELECT (probe ABA-16-empty-sentinel.abas)
             ' CASE), the joined-bet precondition (empty-bytes
             ' sentinel again), and the payout-shape checks
             ' (exactly one output, winner key address, NoDatum)

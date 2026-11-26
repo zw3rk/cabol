@@ -39,7 +39,7 @@ Lane uncertainties for the reviewer: The pinned sundae-yield-v2 snapshot carries
 ## adabasic
 
 - Single policy leg multisig.satisfied(datum.owner, extra_signatories, validity_range) (freezer.ak:27-31) is wholly inexpressible — no MultisigScript type, tree traversal, or Data destructuring on the locked surface (ABA-20); artifact fails closed: REJECT only, accepts nothing, strictly stronger than the source.
-- Degenerate single-signature subset deliberately not rendered: it would weaken the datum-carried multisig tree to 1-of-1 (CU-144 posture), and the owner field has no key-hash projection on this surface anyway.
+- Degenerate single-signature subset deliberately not rendered: it would weaken the datum-carried multisig tree to 1-of-1 (CU-144 posture), and the owner field has no key-hash projection on this surface anyway. (probe ABA-03-address-field.abas)
 - Full validity-range access absent: the source hands the whole range to the multisig evaluation (timelock arms over both bounds); only the Ctx.ValidityStart effective lower bound is spelled (ABA-08/ABA-20 recorded gap).
 - No AND/OR or threshold combination on the locked surface (ABA-20) — even a fixed tree shape could not be spelled.
 - USES StakeDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); fields Owner and Data are carried opaque and never read — disclosed in the artifact's schema note.

@@ -31,7 +31,7 @@
 ' they feed only the gapped output and continuity legs, and are not
 ' carried.
 '
-' BID (:131-142) is inexpressible: the guard newBid > highestBid
+' BID (:131-142) is inexpressible: the guard newBid > highestBid (probe ABA-08-redeemer-key-view.abas)
 ' (:131) reads the redeemer payload, and redeemer binding beyond
 ' constructor selection is unattested (ABA-20), so the bid amount and
 ' bidder are unreadable. The refund of the previous highest bid --

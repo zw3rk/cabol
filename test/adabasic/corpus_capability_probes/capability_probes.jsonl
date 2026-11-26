@@ -15,3 +15,4 @@
 {"tag": "ABA-03", "probe": "ABA-03-address-field.abas", "control": "ABA-03-address-field-control.abas", "refusal": "[ABAS-E2201]", "detail": "unknown type \"Address\""}
 {"tag": "ABA-03", "probe": "ABA-03-option-field.abas", "control": "ABA-03-option-field-control.abas", "refusal": "[ABAS-E2101]", "detail": "malformed RECORD field declaration"}
 {"tag": "ABA-20", "probe": "ABA-20-rational.abas", "control": "ABA-20-rational-control.abas", "refusal": "[ABAS-E2201]", "detail": "unknown type \"Rational\""}
+{"tag": "ABA-03", "probe": "ABA-03-nested-datum.abas", "control": "ABA-03-nested-datum-control.abas", "refusal": "[ABAS-E2279]", "detail": "no checked lowering"}

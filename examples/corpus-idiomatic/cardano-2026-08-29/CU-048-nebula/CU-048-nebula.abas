@@ -53,7 +53,7 @@
 ' accept (it could pay no royalties, protocol fee, or seller). Cancel's
 ' signer check is expressed as the datum owner's membership in the
 ' signer set - the payment-key arm of tx_signed_by_address; the
-' script-owner arm is inexpressible. Both source variants carry the
+' script-owner arm is inexpressible. Both source variants carry the (probe ABA-03-address-field.abas)
 ' same owner field, so the rendered datum record carries Owner once;
 ' the variant payloads (requested_lovelace, private_listing,
 ' requested_option) are unrepresented and their consuming arms fail
@@ -83,7 +83,7 @@ TYPE Cancel AS CONSTR 2 ()
 ' The source datum is a two-variant union (nebula.ak:14,22,33):
 ' Listing { owner: Address, requested_lovelace: Int, private_listing:
 ' Option<Address> } | Bid { owner: Address, requested option }. The
-' surface has no union, Address, Option, or nested spelling; the
+' surface has no union, Address, Option, or nested spelling; the (probe ABA-03-address-field.abas)
 ' declaration below is refused with [ABAS-E2201] (unknown type
 ' "Address") at the field line. Do not "fix" this by flattening to
 ' key hashes: an address is not a key hash, and the flattened decode
@@ -115,7 +115,7 @@ VALIDATOR Trade
             ' declaration above refuses): the variant owner must have
             ' signed (source: tx_signed_by_address, utils.ak:43-49).
             ' The payment-key arm owes the signer set; the script-owner
-            ' arm is inexpressible.
+            ' arm is inexpressible. (probe ABA-03-address-field.abas)
             REQUIRE TradeDatum.Owner IN Ctx.Signers
             ACCEPT
         CASE ELSE

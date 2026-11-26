@@ -82,7 +82,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 98
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM ProofInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, membership still
+' has no checked lowering. Per the line-1 guard, membership still (probe ABA-03-bare-datum.abas)
 ' needs blake2b_256, bytestring ops, and the merkleUp walk; the
 ' source guard stands. The source's verifyMembership accepts
 ' exactly when the proof length is a multiple of 33 and the

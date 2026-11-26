@@ -56,8 +56,8 @@
 ' hardcoded key hash and this surface has no constant-literal spelling
 ' for one (ABA-16, FAM-2). Relocating MintingParams into a datum
 ' (ABA-24(3) default) is set aside (the CU-128 posture): the source
-' policy has no datum at all, and with the parameters bound the gate
-' and the deadline leg would stay inexpressible -- relocation would
+' policy has no datum at all, and with the parameters bound the gate (probe ABA-20-minting-own.abas)
+' and the deadline leg would stay inexpressible -- relocation would (probe ABA-20-minting-own.abas)
 ' only distort the datum shape and the trust model. The deadline leg
 ' reads the validity range's upper bound (after h (Interval _ t) =
 ' upperBound h > t); this surface spells only the effective lower

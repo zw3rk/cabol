@@ -52,7 +52,7 @@
 ' or malformed datum rejects before any policy. AddRewards never
 ' receives the datum (:156-157, :180-181); the eager DIM changes
 ' nothing there because the arm below is an unconditional REJECT
-' regardless. Every policy leg is inexpressible. There is no
+' regardless. Every policy leg is inexpressible. There is no (probe ABA-08-ctx-inputs.abas)
 ' transaction-input or -output access, no indexing by the redeemer's
 ' indices, and no iteration to run ptryOwnInput (ABA-08, ABA-13); no
 ' out-ref projection from the script purpose; no value lookup,
@@ -61,13 +61,13 @@
 ' between input and output; and no address-credential projection for
 ' the signer legs -- the owner field is an Address and the source
 ' matches PPubKeyCredential over it, failing PScriptCredential
-' (:133, :150-152), so even the membership half has no expressible
+' (:133, :150-152), so even the membership half has no expressible (probe ABA-20-keyhash-eq.abas)
 ' operand; the field is kept Address-typed rather than flattened to
 ' a key hash. The redeemer's ownIndex/authIndex payload fields have
 ' no binding beyond bare variant selection (ABA-20). The validator
 ' parameters batcherCS and batcherTN have no locked-surface
 ' construct either; they are not relocated into the datum (ABA-24)
-' because every leg that consumes them is inexpressible regardless,
+' because every leg that consumes them is inexpressible regardless, (probe ABA-08-ctx-inputs.abas)
 ' and no constant-literal spelling exists (ABA-16, FAM-2).
 '
 ' Posture (record only; nothing ships -- see the lane-99-r27 note

@@ -87,7 +87,7 @@ VALIDATOR Lottery
             ' datum still shows n1 unrevealed, the revealed bytes
             ' hash under blake2b_256 to commit1, and the state
             ' UTxO continues (lottery.ak:81-84). The commitment
-            ' check is the leg's core and is inexpressible here,
+            ' check is the leg's core and is inexpressible here, (probe ABA-20-blake2b-256.abas)
             ' so accepting on signature alone would record an
             ' unproven number as P1's reveal.
             REJECT "reveal 1 cannot be verified"
@@ -95,7 +95,7 @@ VALIDATOR Lottery
             ' P2 publishes only after P1 has revealed (the n1
             ' sentinel enforces order against grinding), the
             ' revealed bytes must hash to commit2, and the state
-            ' UTxO continues (lottery.ak:89-92). Same inexpressible
+            ' UTxO continues (lottery.ak:89-92). Same inexpressible (probe ABA-20-blake2b-256.abas)
             ' commitment core; ends in REJECT as written.
             REJECT "reveal 2 cannot be verified"
         CASE Timeout1

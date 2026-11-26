@@ -53,7 +53,7 @@ Lane uncertainties for the reviewer: 1) At the pinned commit the policy body ref
 - Minting-policy leg unrendered: only SPENDING CONTEXT is sanctioned (ABA-20); heading encoinsPolicyCheck (encoins.ak:65-165) as a spending validator would swap its purpose, so it is carried by the artifact header only.
 - cond0 (minted token list equals redeemer deposit list and no other policy mints; encoins.ak:84-85) inexpressible: whole-mint census and token-list equality exceed per-asset exact pins (probe ABA-20-spend-mint-watch.abas); no tx mint-field projection.
 - cond1 (ed25519 verifier signature over sha2_256(serialise_data(...)); encoins.ak:40-43,88) inexpressible: no crypto/serialisation predicates (SHA2_256_EQ is pre-lock only, ABA-20).
-- cond2 (some reference input at ledgerAddr holds the beacon; encoins.ak:91-100) inexpressible: no reference-input or value merge/negate projection.
+- cond2 (some reference input at ledgerAddr holds the beacon; encoins.ak:91-100) inexpressible: no reference-input or value merge/negate projection. (probe ABA-08-ctx-inputs.abas)
 - cond3/cond4 Wallet/Ledger-mode balance equalities (encoins.ak:127,130) inexpressible: no input/output value merge/equality or abs/scaling legs (per-asset predicates and Int arithmetic spell per probes ABA-20-value-predicate.abas, ABA-20-let-arith.abas).
 - cond5 (per-output lovelace/asset-count ladder via recursive checkLedgerOuputValue1/2; encoins.ak:18,45-63,132) inexpressible: no iteration and no functions on the locked surface (ABA-13, ABA-20).
 - cond6 (protocol skim covered by a changeAddr output; encoins.ak:134-151) inexpressible: no output-address or lovelace predicates (OUTPUT_PAID_TO family is pre-lock, ABA-20).

@@ -75,7 +75,7 @@
 '   and yields its tx constraints. Signature verification over a
 '   message has no sanctioned predicate here (crypto predicates are
 '   pre-lock only, ABA-20), and the ABA-15 signer-membership idiom
-'   has no spellable key value to test: the oracle is a lifted
+'   has no spellable key value to test: the oracle is a lifted (probe ABA-20-keyhash-eq.abas)
 '   PaymentPubKey parameter with no constant spelling (ABA-16) and no
 '   datum position to relocate into.
 ' - The MintStablecoin leg (:293-298) prices the coins at
@@ -98,7 +98,7 @@
 '   the reserves must sit inside [minReserve, maxReserve] (:342-349;
 '   ratio times converted stablecoin amount, :207-215, :218-225) --
 '   every operand is a computed Rational figure of the unspellable
-'   state, so the guard cannot be spelled.
+'   state, so the guard cannot be spelled. (probe ABA-20-let-arith.abas)
 ' - The interval fence mustValidateInTimeRange (Interval.from
 '   obsTime) (:305) lower-bounds validity at the observation time
 '   carried inside the unreadable signed message (a closed lower

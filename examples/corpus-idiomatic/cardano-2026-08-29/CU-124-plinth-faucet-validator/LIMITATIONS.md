@@ -48,9 +48,9 @@ Lane uncertainties for the reviewer: Parser conclusions come from reading src/pa
 - Spent-value currency-symbol scan (symbols/valueSpent, :122-126) unenforceable: no value access, no list iteration (ABA-13, ABA-08).
 - Access-token return payment to redeemer's sender (valuePaidTo/valueOf >= 1, :128-132) unenforceable: no value/payment predicates (ABA-20).
 - Faucet-token payout >= withdrawalAmount (:134-135) unenforceable: same value-predicate gap; withdrawalAmount is decoded but unreadable in policy.
-- Remaining-balance leg (input faucet tokens - withdrawalAmount == continuing output's, :154-157) unenforceable: no own-input/continuing-output access, no value arithmetic.
+- Remaining-balance leg (input faucet tokens - withdrawalAmount == continuing output's, :154-157) unenforceable: no own-input/continuing-output access, no value arithmetic. (probe ABA-08-ctx-outputs.abas)
 - Exactly-one continuing output and findOwnInput legs, traceError "faucet input missing" / "expected exactly one faucet output" (:137-146), unenforceable: no context input/output fields (ABA-08).
-- Datum-immutability leg "Cannot change datum" (:159-169) unenforceable: no datum-of-output access, no datum equality.
+- Datum-immutability leg "Cannot change datum" (:159-169) unenforceable: no datum-of-output access, no datum equality. (probe ABA-08-ctx-outputs.abas)
 - Redeemer payload (senderPkh, accessTokenName) unreadable: bare SELECT CASE selection is the only sanctioned redeemer access (ABA-20), so the recipient is unverifiable.
 - Lifted params accessTokenSymbol/faucetTokenSymbol relocate nowhere (consumed only by inexpressible legs; no currency-symbol literal spelling exists, ABA-16/FAM-2) — they remain compile-time lifted as in source (trust model unchanged).
 - CASE ELSE covers redeemer decode failure (:188-190); unreachable for the source's own constructor.

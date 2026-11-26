@@ -39,7 +39,7 @@ Lane uncertainties for the reviewer: Placeholder posture: I kept leg C1 as an in
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the one-shot mint equality C0 (mint-value projection, Ctx.Mint) per the line-1 header guard, which the DIM line itself names.
 - Purpose gap: source is a Plutus V2 MINTING policy (curPolicy, Currency.hs:109-113); only SPENDING CONTEXT is sanctioned (ABA-20), so the owed policy is recorded as unshipped REJECT records under the spending boundary (record only; nothing ships).
 - Leg C0 inexpressible: no mint-value access, no ownCurrencySymbol projection, no Value.singleton construction, no value equality, no AssocMap iteration (recorded at artifact :39-48).
-- Leg C1 inexpressible: no transaction-input/spendsOutput access, no output-reference literals or field access (artifact :46-47).
+- Leg C1 inexpressible: no transaction-input/spendsOutput access, no output-reference literals or field access (artifact :46-47). (probe ABA-20-minting-own.abas)
 - Conjunction mintOK && txOutputSpent (Currency.hs:107) inexpressible: boolean AND/OR combinations unattested on the locked surface (ABA-20).
 - OneShotCurrency parameter (Currency.hs:60-67, lifted at :109-113) has no carrier: no parameter construct, no in-file record declarations, no USES schema module exists; ABA-24(3) datum relocation declined and disclosed (artifact :49-52).
 - Trace labels "C0"/"C1" (Currency.hs:99,105) have no carrier on this surface; preserved by name in comments only (artifact :53-54).

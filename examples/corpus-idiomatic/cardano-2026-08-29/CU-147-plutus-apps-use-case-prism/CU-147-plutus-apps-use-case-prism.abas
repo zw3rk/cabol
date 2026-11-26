@@ -43,7 +43,7 @@
 ' pattern). Disclosed trust-model change: the checked parties are
 ' now whoever the spending datum names instead of compile-time
 ' applied constants. The token name/value feed only the
-' inexpressible burn leg below, so they are not carried (CU-154
+' inexpressible burn leg below, so they are not carried (CU-154 (probe ABA-20-minting-own.abas)
 ' pattern: parameters feeding gapped legs stay out of the datum).
 '
 ' IDState's Active/Revoked constructors carry no payload and have

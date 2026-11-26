@@ -46,7 +46,7 @@
 ' types has a locked-surface spelling, in-file type declarations
 ' are pre-lock only (ABA-20), no schema module for GovState
 ' resolves at this base, and the state datum sits in the generic
-' runner State wrapper -- so the artifact has no USES and no DIM
+' runner State wrapper -- so the artifact has no USES and no DIM (probe ABA-03-zero-field-datum.abas)
 ' and the Nothing/Just voting discrimination (:99) that selects the
 ' source's ProposeChange vs AddVote/FinishVoting legs is
 ' unobservable (CU-142/CU-145 same-repo precedent). Redeemer

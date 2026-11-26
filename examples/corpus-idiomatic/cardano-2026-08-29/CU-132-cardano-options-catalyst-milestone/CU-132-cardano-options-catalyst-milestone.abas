@@ -99,7 +99,7 @@
 ' spelling exists to hold them instead (ABA-16) -- recorded as a gap. The
 ' OptionFeeConfigDatum (types.ak:72-82) has no USES schema and in-file
 ' type declarations are pre-lock (ABA-20); its only consumer is the
-' inexpressible fee leg.
+' inexpressible fee leg. (probe ABA-13-foreach.abas)
 '
 ' Posture: every arm fails closed (ABA-22 rung b) -- accepting an
 ' execution, retrieval, or early cancellation without its burn, value, and
@@ -121,7 +121,7 @@
 ' field access — R1 A1 rename, spelling only, no policy change);
 ' Ref, Token,
 ' CancelCutoff, Deposit, Payment, and Price stay in the datum shape but
-' are read by no expressible statement (CU-116 convention).
+' are read by no expressible statement (CU-116 convention). (probe ABA-08-ctx-outputs.abas)
 
 CONTRACT FamilyCardanoOptionsCatalyst
 TARGET PlutusV3

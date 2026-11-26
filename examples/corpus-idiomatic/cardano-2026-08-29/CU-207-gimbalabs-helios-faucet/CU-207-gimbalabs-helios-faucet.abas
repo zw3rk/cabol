@@ -45,7 +45,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 77
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.TxOutputs projection (DIM FaucetOutputs AS Integer =
-' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard,
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard, (probe ABA-08-ctx-outputs.abas)
 ' the locked-value/output/datum legs SPV1-SPV6 still need
 ' Ctx.TxOutputs; the source guard stands. The source accepts
 ' correctly shaped withdrawals; no acceptance is claimed here.

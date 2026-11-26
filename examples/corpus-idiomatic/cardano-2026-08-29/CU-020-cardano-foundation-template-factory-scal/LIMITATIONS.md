@@ -44,7 +44,7 @@ Lane uncertainties for the reviewer: Parse/check NOT run (lane law; controller v
 - Diagnostic-vs-capability note: the diagnostic names the unsanctioned mint projection (no checked lowering for the `Ctx.Mint` shape); the gap is the seed-consumption/one-shot mint-name and creator-sign/NFT-burn policy per the line-1 comment.
 - Minting policy (validateCreate/validateDestroy, Factory.scala:88-127,145-155) has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20 row 1); owed policy recorded in comments, not executable
 - Seed-UTxO-consumed one-shot check (:96) inexpressible: no transaction-input access on locked surface (probe ABA-08-ctx-inputs.abas)
-- Token-name derivation blake2b_256(serialiseData(seedUtxo)) (:62-63) inexpressible: no crypto/serialisation builtins or Data spelling
+- Token-name derivation blake2b_256(serialiseData(seedUtxo)) (:62-63) inexpressible: no crypto/serialisation builtins or Data spelling (probe ABA-20-blake2b-256.abas)
 - Mint-map inspection (exactly one token, quantity +1/-1) (:102-107,150-154) inexpressible: no mint access and no iteration (ABA-13/ABA-20)
 - Product-output scan at spendingScriptHash with NFT qty 1 and inline datum (:110-116,121-126) inexpressible: no output/value/output-datum access (probe ABA-13-foreach.abas)
 - Redeemer payload binding Create(tag,seedUtxo) unattested beyond SELECT CASE selection (ABA-20); moot here since the minting side is unwritable and the spending entry takes no redeemer

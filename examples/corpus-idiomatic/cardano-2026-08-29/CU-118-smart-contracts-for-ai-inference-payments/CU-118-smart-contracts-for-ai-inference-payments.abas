@@ -76,7 +76,7 @@
 ' the datum's boolean is unattested -- no boolean literal,
 ' comparison or negation exists on the locked surface (ABA-20).
 ' Transaction inputs and outputs by index, other UTxOs' resolved
-' data, and value counts by policy id and token name have no
+' data, and value counts by policy id and token name have no (probe ABA-08-ctx-inputs.abas)
 ' sanctioned context projection (ABA-08), and there is no
 ' arithmetic for the interval advance or the pause-duration
 ' extension. The two model-owner legs therefore keep their

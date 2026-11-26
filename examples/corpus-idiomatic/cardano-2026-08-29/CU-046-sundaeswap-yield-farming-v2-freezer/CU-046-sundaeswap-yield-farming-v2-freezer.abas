@@ -45,7 +45,7 @@
 ' Ctx.ValidityStart; full interval access is a recorded gap (ABA-08,
 ' ABA-20). The degenerate single-signature subset (one datum key hash
 ' checked against Ctx.Signers) is not rendered either: the owner field
-' has no key-hash projection on this surface, and where such a subset
+' has no key-hash projection on this surface, and where such a subset (probe ABA-03-address-field.abas)
 ' existed it was refused as a weakening of a multi-party rule to 1-of-1
 ' (CU-144 posture); the freezer's policy is precisely the owner script,
 ' so accepting without it would unlock a frozen position unverified.

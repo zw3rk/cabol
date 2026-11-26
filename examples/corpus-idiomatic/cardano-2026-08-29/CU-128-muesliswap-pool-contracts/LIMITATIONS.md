@@ -48,20 +48,20 @@ Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the as
 
 - Expressible shell only: SPENDING boundary + typed PoolDatum DIM + ApplyPool/DirectSwap SELECT CASE; every policy leg fails closed (ABA-22 rung b) -- this validator accepts nothing (net relation: strictly stronger than the source).
 - DirectSwap pool-value shape (assertPoolValue entry count 4/5/6, Utils/OnChainUtils.hs:29-43) inexpressible -- no value access.
-- DirectSwap pool-NFT continuity between spent input and the unique NFT-carrying output at the own address (OnChain.hs:171-193, :230) inexpressible -- no output access/iteration/value lookup.
-- DirectSwap factory-coin ==1 on both sides (:231-232) inexpressible -- no value lookup.
-- DirectSwap LP continuity, LP token name taken from the pool NFT (:195, :233) inexpressible -- no value lookup.
+- DirectSwap pool-NFT continuity between spent input and the unique NFT-carrying output at the own address (OnChain.hs:171-193, :230) inexpressible -- no output access/iteration/value lookup. (probe ABA-08-ctx-outputs.abas)
+- DirectSwap factory-coin ==1 on both sides (:231-232) inexpressible -- no value lookup. (probe ABA-20-value-predicate.abas)
+- DirectSwap LP continuity, LP token name taken from the pool NFT (:195, :233) inexpressible -- no value lookup. (probe ABA-20-value-predicate.abas)
 - DirectSwap empty-mint check (:234) inexpressible -- no mint access.
 - DirectSwap fee-adjusted constant-product invariant, feeNum=swapFee feeDen=10000, Uniswap Eq (11) (:207-227) inexpressible -- operands unreadable, no arithmetic.
-- DirectSwap datum-equality leg (:190, :236) inexpressible -- no output-datum resolution or datum equality; source PoolDatum Eq compares coinA/coinB/totalLiquidity but not swapFee (Types.hs:34-39).
+- DirectSwap datum-equality leg (:190, :236) inexpressible -- no output-datum resolution or datum equality; source PoolDatum Eq compares coinA/coinB/totalLiquidity but not swapFee (Types.hs:34-39). (probe ABA-08-ctx-outputs.abas)
 - DirectSwap swapper-license expiry leg (:204-205, :237; OnChainUtils.hs:79-97) inexpressible -- indexed input access, license token-name-to-integer decode, and the deadline comparison; no ABA-21 >/>= spelling pinned since no deadline REQUIRE exists.
-- DirectSwap hasNoInputFromBatcher (:238; ConstantProductPool/Utils.hs:76-86) inexpressible -- input iteration + input-datum decode + "MuesliSwap_AMM" bytestring equality.
+- DirectSwap hasNoInputFromBatcher (:238; ConstantProductPool/Utils.hs:76-86) inexpressible -- input iteration + input-datum decode + "MuesliSwap_AMM" bytestring equality. (probe ABA-08-ctx-inputs.abas)
 - ApplyPool batcher-signature leg (:334-336, :383) inexpressible -- the identity lives in redeemer field apBatcherAddress, not the datum, so Ctx.Signers membership has no expressible operand (ABA-15/ABA-20).
-- ApplyPool batcher-license expiry leg (:338-339, :384) inexpressible (same missing machinery as the swapper leg).
+- ApplyPool batcher-license expiry leg (:338-339, :384) inexpressible (same missing machinery as the swapper leg). (probe ABA-08-ctx-outputs.abas)
 - ApplyPool minted-LP == total-liquidity delta (:317, :326, :388) inexpressible -- no mint access or arithmetic.
 - ApplyPool applyOrders fold over user inputs/outputs (:328-376) inexpressible -- no iteration (ABA-13), no second-UTxO OrderDatum decode.
-- ApplyPool Deposit/Withdraw/OneSideDeposit step math (:441-530, :540-610, :625-698) inexpressible -- rebalance/pro-rata/sqrt arithmetic, value and address checks, and validOutDatum datum-hash matching all unsupported.
-- ApplyPool untamperedDatum coinA/coinB/swapFee pin (:378-380, :390) inexpressible -- no datum equality.
+- ApplyPool Deposit/Withdraw/OneSideDeposit step math (:441-530, :540-610, :625-698) inexpressible -- rebalance/pro-rata/sqrt arithmetic, value and address checks, and validOutDatum datum-hash matching all unsupported. (probe ABA-08-ctx-outputs.abas)
+- ApplyPool untamperedDatum coinA/coinB/swapFee pin (:378-380, :390) inexpressible -- no datum equality. (probe ABA-08-ctx-outputs.abas)
 - PoolParams (NFT/LP/factory symbols, hardcoded license policy ids b686e45c.../f94fd008..., Factory/OnChain.hs:72-87) not carried: no sanctioned constant-literal spelling (ABA-16); ABA-24(3) datum relocation set aside (CU-010 posture) as no leg could consume them.
 - Redeemer fields (batcherAddress, licenseIndex) readable only as constructor selection (ABA-12/ABA-20); CASE ELSE covers the source's redeemer decode failure (:122).
 - License recorded as GPL-3.0 exactly as the work order gives (W7 user-ruling promotion; disclosed in uncertainties).

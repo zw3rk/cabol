@@ -38,7 +38,7 @@ Lane uncertainties for the reviewer: Subject choice (PAS-20): sibling-language l
 
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 36 ("initialized DIM has no checked lowering for this shape").
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM AccumulatorInputs AS Integer = Ctx.Inputs); the gap is the pairing checks (BLS12-381 millerLoop/finalVerify, G1/G2 element ops) per the line-1 header guard.
-- No BLS12-381/crypto spelling on the locked surface: millerLoop, mulMlResult, finalVerify, G1/G2 element types and scalar multiplication are unspellable (recorded gap, ABA-20).
+- No BLS12-381/crypto spelling on the locked surface: millerLoop, mulMlResult, finalVerify, G1/G2 element types and scalar multiplication are unspellable (recorded gap, ABA-20; probe ABA-20-bls-pairing.abas).
 - No list values, index-0 head access, element arithmetic or equality: setup/subset/disjointSet handling and the product-polynomial fold are unspellable (ABA-13/ABA-20).
 - No functions, parameters or tuples: the two-entry library API and the (G2,G1) proof pair cannot be represented (ABA-20).
 - No sanctioned constant-literal spelling (FAM-2 open decision): none invented, none needed by the all-REJECT body.

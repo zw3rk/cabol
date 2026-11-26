@@ -1,0 +1,23 @@
+' Capability probe ABA-03/nested-datum (lane 99 r33 B3): an in-file
+' nested RECORD datum declaration plus DIM has no checked lowering.
+' Mirrors the CU-127 OrderDatum{odOrder::Order} shape: TYPE Inner then
+' TYPE Outer with an Inner-typed field, DIM D AS Outer = Ctx.Datum,
+' and a nested field read. Must refuse [ABAS-E2279]; if it ever
+' compiles, every nested-datum gap claim is false. The flat USES-module
+' DIM that does lower is pinned separately (control twin + positive
+' probe ABA-03-zero-field-datum.abas).
+CONTRACT ProbeNestedDatum
+TARGET PlutusV3
+TYPE Inner AS RECORD
+  X AS Integer
+END TYPE
+TYPE Outer AS RECORD
+  A AS Inner
+END TYPE
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM D AS Outer = Ctx.Datum
+    REQUIRE D.A.X = 1
+    ACCEPT
+END VALIDATOR
+END CONTRACT

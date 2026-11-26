@@ -51,8 +51,8 @@ VALIDATOR MintCurrency
     ' REJECT records, not a rewrite of it -- record only; nothing
     ' ships (see the lane-99-r27 note above). There is no mint-value
     ' access, no own-symbol projection, no singleton value
-    ' construction or value equality, no map iteration over the
-    ' amounts, no transaction-input or spendsOutput access, no
+    ' construction or value equality, no map iteration over the (probe ABA-20-minting-own.abas)
+    ' amounts, no transaction-input or spendsOutput access, no (probe ABA-08-ctx-inputs.abas)
     ' output-reference literals or field access, no parameter
     ' construct for the lifted OneShotCurrency, and no conjunction
     ' of two legs. The parameter cannot be relocated into a datum

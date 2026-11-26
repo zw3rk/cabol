@@ -50,12 +50,12 @@
 ' the leg fails closed, rung (b): a bare ACCEPT would authorize
 ' Stop spends of datum-less or malformed-datum UTxOs the source
 ' rejects. The two turn legs are
-' inexpressible, rung (b) fail-closed. Their gates need the
+' inexpressible, rung (b) fail-closed. Their gates need the (probe ABA-03-zero-field-datum.abas)
 ' old-state datum discrimination: PingPongState is a
 ' three-constructor enum, no schema module for it resolves at
 ' this base (in-file TYPE declarations exist -- RECORD and
 ' CONSTR compile and CASE dispatch on tags compiles on this
-' base -- but no multi-tag nullary datum spelling exists for
+' base -- but no multi-tag nullary datum spelling exists for (probe ABA-03-bare-datum.abas)
 ' the DIM path, which decodes only tag-0 Constr records through
 ' USES modules); a stand-in record cannot carry constructor
 ' discrimination (CU-141/CU-142 same-repo precedent), and
