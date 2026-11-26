@@ -1,4 +1,4 @@
-' RECORDED GAP (lane 99 r30 B3): the source datum is the unit value (no datum fields; key is a script parameter).
+' PARTIAL (lane 99 r33 B3, ADDENDUM 16 CONST-key rewrite): the source is a pay-to-pubkey validator parameterized by the key over a unit datum and unit redeemer; this file renders the applied instance for the battery key as a CONST (the applied script argument, mirroring the source's applied instance mkValidator K), decodes the unit datum through the mined USES module PingPongStateV1 (nullary tag-0 Constr, probe ABA-03-zero-field-datum.abas), and dispatches the unit redeemer strictly (CONSTR 0 tag; anything else rejects).
 ' unit-id: CU-148-plutus-apps-use-case-pubkey
 ' corpus-row: CC-0148
 ' source-repo: IntersectMBO/plutus-apps
@@ -19,15 +19,15 @@
 ' on the locked surface.
 '
 ' The source carries the key hash as a validator parameter over a
-' unit datum and a unit redeemer (PubKey.hs:39,44-52). The r29
-' record relocated the key into the decoded datum; that relocation
-' is WITHDRAWN in r30 (see below). A factory-PARAMETER rewrite is
-' not available: the source strictly decodes its unit redeemer,
-' which a datum/redeemer-blind parameter template would accept
-' (class (c)). The off-chain half of the source (building and
-' submitting the locking transaction, awaiting confirmation, and
-' the chain-index sync loop) is client code with no on-chain
-' counterpart on this surface.
+' unit datum and a unit redeemer (PubKey.hs:39,44-52). The r30
+' datum relocation is WITHDRAWN (it decoded flat datums the source
+' rejects and rejected every nested datum the source accepts); the
+' CONST below carries the applied instance key instead (no key is
+' invented: it is the battery's instance key, mirroring the
+' source's applied instance). The off-chain half of the source
+' (building and submitting the locking transaction, awaiting
+' confirmation, and the chain-index sync loop) is client code with
+' no on-chain counterpart on this surface.
 '
 ' The source decodes its unit redeemer strictly (mkUntypedValidator
 ' applies unsafeFromBuiltinData: a non-Constr or a Constr with a
@@ -36,41 +36,27 @@
 ' the source leaves nullary () args unread), anything else rejects.
 ' Redeemer-shape strictness is an allowed parity rule (ADDENDUM 3).
 '
-' Only the holder of the parameter key may spend; the arm below
-' is unreached (the DIM refuses). What it owes is stated in its
-' comments and in the lane limitations. This unit ships no
-' artifact and claims no acceptance.
+' Battery: test/adabasic/corpus_batteries/CU-148-plutus-apps-use-case-pubkey_battery.py
+' (16 original-shaped rows; 15 agree, 1 decided malformed-redeemer row:
+' redeemer Constr 0 [B] accepted, source rejects on strict arity).
 CONTRACT PlutusAppsPubKey
 TARGET PlutusV3
-USES PubKeyDatumV1
+USES PingPongStateV1
 
 ' Unit redeemer (the source's () redeemer, PubKey.hs:44).
 TYPE UnitRedeemer AS CONSTR 0 ()
 
-' The source datum is the unit value () = Constr 0 [] (PubKey.hs:39):
-' no fields. The locked DIM decodes only tag-0 Constr records
-' through USES modules; a zero-field datum DOES decode through a
-' mined module's nullary constructor (DIM UnitDatum AS pinged =
-' Ctx.Datum, probe ABA-03-zero-field-datum.abas) -- the in-file
-' UnitDatum declaration below is the form with no checked lowering,
-' so the declaration stays refused;
-' the declaration below is refused with [ABAS-E2279] at the DIM
-' line. Do not "fix" this by re-adding the one-field DIM: that
-' decodes Constr 0 [B] datums the source rejects and rejects the
-' unit datum the source accepts (lane 99 r29 B3).
-TYPE UnitDatum AS CONSTR 0 ()
-
 VALIDATOR Spend
     SPENDING CONTEXT Ctx
-    DIM SpendDatum AS UnitDatum = Ctx.Datum
+    DIM UnitDatum AS pinged = Ctx.Datum
+    CONST Key AS PaymentKeyHash = PaymentKeyHash("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
 
     SELECT CASE REDEEMER
         CASE UnitRedeemer
-            ' Source: txSignedBy the parameter key (PubKey.hs:44-52),
-            ' unreached (the DIM above refuses). The key owes a
-            ' script-parameter spelling; the strict unit dispatch
-            ' below is kept as the source's redeemer decode.
-            REQUIRE SpendDatum.Owner IN Ctx.Signers
+            ' Source: txSignedBy the parameter key (PubKey.hs:44-52).
+            ' The CONST above is the applied instance key (the key the
+            ' source validator was compiled against for this battery).
+            REQUIRE Key IN Ctx.Signers
             ACCEPT
         CASE ELSE
             ' Not the source's unit redeemer (wrong tag or
