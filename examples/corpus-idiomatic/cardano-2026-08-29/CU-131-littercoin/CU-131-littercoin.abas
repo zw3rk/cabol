@@ -36,7 +36,7 @@
 ' token/owner constants (:21-55) — none is exposed on the locked
 ' surface (ABA-08, ABA-13, ABA-16, ABA-20). The owner-signature
 ' checks (:108,153) are expressible only in kind as membership in
-' Ctx.Signers: OWNER_PKH (:54) has no locked constant-literal
+' Ctx.Signers: OWNER_PKH (:54) spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas); token-identifier
 ' spelling, datum relocation would change the trust model
 ' (ABA-24(3)), and a lone signer REQUIRE amid unverified mint/burn
 ' legs would authorize unverified state transitions, so every leg

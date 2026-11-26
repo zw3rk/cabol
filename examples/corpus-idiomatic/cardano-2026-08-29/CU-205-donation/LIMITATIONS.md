@@ -11,7 +11,7 @@ probe ABA-20-value-predicate.abas, but not exact pins; ABA-08/ABA-20); both arms
 fail closed (unreached -- refuses at :70:26, no artifact ships) -- net acceptance:
 the text would reject every input, strictly stronger than the source.
 - Split arithmetic untranslated as helpers: getDonationAmt, SPLIT=90, minAda=1000000 floor (donation.hl:31-47) inline as literals -- LET named constants, Int arithmetic and named FUNCTIONs exist, but the unit ships no artifact for the outputs legs; the policy each arm owes is recorded in comments.
-- Merchant/donor/refund baked key hashes (donation.hl:15-24) not carried into the datum: they appear only in inexpressible payout legs, and baking instance keys as
+- Merchant/donor/refund baked key hashes (donation.hl:15-24) not carried into the datum: they appear only in payout legs inexpressible beyond the attested threshold predicates (ABA-20-value-predicate), and baking instance keys as
 CONSTS is a trust-model change (CONST literals spell, probe
 ABA-20-keyhash-eq.abas; ABA-16/FAM-2).
 - AdminPkh relocation to the datum (donation.hl:27-28) is an instance/trust-model change: the admin identity is chosen by whoever creates the output datum rather than baked at compile time (ABA-24(3), CU-029 pattern).

@@ -24,7 +24,7 @@
 ' (validators/examples/stake-validator.ak:15-43), which also shows
 ' the trick's zero-amount withdrawal check (:40-42). The withdrawal
 ' staking script of the trick is the delegated leg: it is not
-' defined in this source file, and it has no purpose boundary here
+' defined in this source file, and its withdrawal leg exceeds REWARDING pins (probe ABA-20-rewarding.abas), so it has no purpose boundary here
 ' (SPENDING is the chosen vehicle -- MINTING/REWARDING spell, probes
 ' ABA-20-minting-own.abas, ABA-20-rewarding.abas, but the trick's
 ' endpoint is a withdrawal check with no projectable legs) -- the

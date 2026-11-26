@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Bid leg fails closed (ABA-22 rung b): guard newBid > highestBid (Auction.hs:131) needs redeemer payload binding, unattested beyond constructor selection (ABA-20); artifact rejects all bids where the source accepts well-formed higher bids inside the deadline.
-- Bid refund is conditional on highestBid == 0 (Auction.hs:132): no equality operator or numeric literal has a locked-surface instance.
+- Bid refund is conditional on highestBid == 0 (Auction.hs:132): the zero-test spells over a readable Int (ABA-20-int-mod.abas) but the refund outputs need output access (ABA-08-ctx-outputs.abas), so the leg stays inexpressible.
 - Bid deadline fence Interval.lessThan (1 + apEndTime) (Auction.hs:134) rides the validity upper bound; the surface exposes only Ctx.ValidityStart and the full-interval spelling is itself an unspelled gap (ABA-20).
 - Payout leg fails closed after its expressible time gate: owner payout (Auction.hs:147), winner asset payout (:148) and empty-value finish (:149) are output/value legs with no locked spelling; net acceptance relation - artifact accepts no spends, strictly stronger than source (stated in artifact comments). (probe ABA-08-ctx-outputs.abas)
 - Source Payout constraints require no signature, so none was added; the CU-005/CU-006 seller-signature tightening does not apply to this source.

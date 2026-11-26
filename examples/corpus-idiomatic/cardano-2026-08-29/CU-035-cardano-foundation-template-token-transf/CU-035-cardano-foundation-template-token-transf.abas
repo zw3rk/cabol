@@ -64,7 +64,7 @@ VALIDATOR TokenTransfer
     ' the target-asset-name check, and the anti-batching scan over the
     ' outputs are inexpressible here.
     ' The Policy and AssetName datum fields record the instance
-    ' configuration, but no policy statement can consult them.
+' configuration, but no consuming leg can use them without the output/value machinery above (probe ABA-08-ctx-outputs.abas).
     '
     ' Posture (ABA-22 rung b, unreached — the DIM above refuses):
     ' the receiver-signature leg is kept as the policy attempt;

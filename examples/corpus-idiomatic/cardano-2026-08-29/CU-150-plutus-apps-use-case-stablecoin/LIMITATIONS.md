@@ -43,8 +43,8 @@ Lane uncertainties for the reviewer: 1) The W4 r1 correction withdraws the first
 - purpose: source is dual (spending runner + forwarding mint policy, Stablecoin.hs:51-53,:161); only SPENDING sanctioned (ABA-20) - file written as spending, minting half is a capability gap (CU-142 precedent; intended record, unshipped)
 - oracle signature verification (verifySignedMessageConstraints :290,:312) unspellable: no crypto predicate (ABA-20); oracle PaymentPubKey parameter has no constant spelling (ABA-16/FAM-2) and no datum position to relocate into
 - redeemer payload binding limited to constructor selection (ABA-20): MintStablecoin/MintReserveCoin nested in the Input record are indistinguishable - one CASE Input arm covers both legs
-- Rational fee/nominal-price/min/recip/round arithmetic (:54-55,:227-243,:252-260) unspellable - no arithmetic expressions sanctioned on the locked surface
-- mustMintCurrency mint constraints (:298,:304) and reserves/stablecoin/reservecoin state updates (:295-297,:301-303) unspellable - no mint-field or state-value access
+- Rational fee/nominal-price/min/recip/round arithmetic (:54-55,:227-243,:252-260) unspellable - arithmetic spells only over Int (ABA-20-let-arith.abas); no Rational expressions.
+- mustMintCurrency mint constraints (:298,:304) and reserves/stablecoin/reservecoin state updates (:295-297,:301-303) unexpressible: no exact mint-shape or state-value access (MINTING CONTEXT is own-policy at-least inspection only, ABA-20-minting-own.abas).
 - validity guard checkValidState (:332-349) unspellable - every operand is a computed figure of the unspellable BankState (non-negativity :336-340, min/max reserve band :342-349)
 - time fence mustValidateInTimeRange (Interval.from obsTime, closed lower bound) (:305) unspellable - obsTime lives inside the unreadable signed message; full validity interval has no locked spelling (ABA-20)
 - no USES/no DIM: BankState sits in the runner State wrapper, its MintingPolicyHash field (:149) is unspellable, no schema module resolves - CU-124's datum-module stand-in alternative not taken (CU-142/CU-145 precedent)

@@ -61,7 +61,7 @@
 ' Initialised/MintToken leg (:198-205) mints exactly one guess token
 ' under the datum-carried policy symbol (:199) and re-locks the
 ' value unchanged as Locked: mint-field access, a policy-symbol
-' projection and token-singleton values have no sanctioned spelling
+' projection and token-singleton values exceed MINTING CONTEXT (ABA-20-minting-own.abas).
 ' (ABA-20). The Locked/Guess leg (:206-218) is gated by checkGuess
 ' (:176-177), sha2_256 equality between the datum-carried digest and
 ' the redeemer's clear string; crypto predicates are pre-lock only

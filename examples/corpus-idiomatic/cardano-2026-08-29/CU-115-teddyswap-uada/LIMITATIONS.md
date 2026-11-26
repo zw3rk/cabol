@@ -54,7 +54,7 @@ Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: thi
 - Spending leg's NFT-presence check unrenderable: no indexed input access, no value lookup by policy/token name (ABA-08/ABA-13); redeemer field unique_nft_input_index unreadable (bare SELECT CASE only, ABA-12/ABA-20).
 - Datum guard 'datum is UAdaStakingPosition, not Nothing' unenforceable: no USES/DIM — datum types are in-source, no schema module exists, a stand-in would fabricate (ABA-03).
 - parameter_auth_nft_policy_id not carried: no sanctioned constant-literal spelling (ABA-16) and no datum record to relocate into (ABA-24).
-- Fraction/ceiling arithmetic (mul_fraction_int/ceil_fraction) and quantity subtraction/negation unspellable: no arithmetic on the locked surface.
+- Fraction/ceiling arithmetic (mul_fraction_int/ceil_fraction) and quantity subtraction/negation unspellable over value-derived operands: operands unreadable (no value reads, ABA-08-ctx-outputs.abas); integer arithmetic spells (ABA-20-let-arith.abas) but has no operands here.
 - Recorded gap (ABA-22 rung b): the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts WithdrawUAdaStakingPosition spends). Nothing here may be deployed in the source's place.
 - CASE ELSE folds Nothing/ContractInteractionRedeemer under the source's combination-assert message rather than explicit CASE arms; acceptance relation unaffected.
 - license 'unknown' is verbatim from the W7-promoted row (empty corpus license record); not invented or upgraded.

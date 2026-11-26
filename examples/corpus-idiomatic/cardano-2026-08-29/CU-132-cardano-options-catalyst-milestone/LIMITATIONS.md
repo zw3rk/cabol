@@ -51,8 +51,8 @@ Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running
 - All three spend arms fail closed: net acceptance relation is strictly stronger — artifact accepts nothing, source accepts passing Execute/Retrieve/CancelEarly
 - Execute: token-burn, NFT-continuity, unchanged-datum, deposit/ADA-cap, price-payment, and fee legs inexpressible (tx output/value/mint/reference-input access, iteration, arithmetic, redeemer payload; ABA-08/13/20)
 - Execute validity window: only the lower-bound half spelled; upper-bound half (valid_until_at_most, :63-68, :177) has no surface spelling (ABA-20 full-interval gap)
-- Retrieve: NFT-burn and seller-payout legs inexpressible (mint-value and output/address access)
-- CancelEarly: cutoff upper bound (:305), remaining-token burn, and NFT burn inexpressible (validity end, mint access, min-ADA arithmetic)
+- Retrieve: NFT-burn and seller-payout legs inexpressible (exact-burn and payout addressing exceed own-policy at-least inspection, ABA-20-minting-own.abas, and output/address access).
+- CancelEarly: remaining-token burn and NFT burn inexpressible (exact-burn mint access, min-ADA arithmetic); the cutoff upper-bound fence spells (ABA-21-validity-end-fence.abas) but cannot stand alone without the burn co-legs.
 - sha2_256 token-name/NFT-class derivation (:45-47, :152-156) inexpressible (ABA-20 crypto row)
 - Validator parameters nft_policy_id/fee_config_nft/spend_hash: no locked construct; datum relocation would change the trust model and no CONST spelling exists (ABA-24(3)/ABA-16) — recorded gap
 - ADA sentinel empty-bytestring literals and option_min_ada constant have no literal spelling (ABA-16)

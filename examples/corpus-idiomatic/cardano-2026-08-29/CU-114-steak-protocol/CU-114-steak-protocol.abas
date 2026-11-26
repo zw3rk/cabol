@@ -98,7 +98,7 @@
 ' (ABA-13: no loop; ABA-20: no value predicates), plus sha2_256 block
 ' hashing and byte concatenation, the committed-signature reveal, and
 ' the weighted-sample leader election (ABA-20: no crypto predicates;
-' no arithmetic). Accepting on the decode alone would authorize
+' weighted sums over unreadable holder weights (operators spell per probe ABA-20-let-arith.abas). Accepting on the decode alone would authorize
 ' unverified chain-state transitions -- minting or burning the auth
 ' NFT, rewriting holder weights, or extending the block chain without
 ' a correct producer -- so every such arm rejects.

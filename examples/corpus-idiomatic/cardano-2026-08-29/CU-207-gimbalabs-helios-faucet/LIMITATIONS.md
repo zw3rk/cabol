@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 77 ("initialized DIM has no checked lowering for this shape").
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.TxOutputs projection the policy needs (DIM FaucetOutputs AS Integer = Ctx.TxOutputs); the gap is the locked-value/output/datum legs SPV1-SPV6 per the line-1 header guard.
-- Source acceptance (record, not a claim): the source accepts correctly shaped withdrawals. The locked surface lacks the tx input/output/value inspection SPV1-SPV5 need. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- Source acceptance (record, not a claim): the source accepts correctly shaped withdrawals. The locked surface lacks the tx input/output/value inspection SPV1-SPV5 need beyond the attested threshold predicates and projections (ABA-20-value-predicate, ABA-08-ctx-inputs, ABA-08-ctx-outputs). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Redeemer field access (red.senderPkh, red.accessTokenName): scalar key view
 spells in REQUIRE positions (probe ABA-08-redeemer-key-view.abas); record fields
 bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING CONTEXT + SELECT CASE arm cannot use (ABA-20) - recipient and access-token legs recorded, not expressible.

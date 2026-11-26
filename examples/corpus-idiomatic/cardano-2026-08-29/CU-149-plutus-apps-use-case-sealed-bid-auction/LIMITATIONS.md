@@ -7,13 +7,13 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Redeemer payloads (SealedBid/RevealedBid) unreadable beyond constructor selection (ABA-20); PlaceBid and RevealBid arms fail closed (ABA-22 rung b).
-- No locked-surface crypto predicate: the sha2_256 seal chain packInteger/hashInteger/sealBid (:142-162) is inexpressible, so bid sealing is unverifiable on-chain.
+- The sha2_256 seal chain packInteger/hashInteger/sealBid (:142-162) is inexpressible: integer-to-bytes conversion and multi-step hashing have no spelling (SHA2_256_EQ covers only redeemer-preimage-vs-datum-digest, ABA-20-sha2-ok.abas), so bid sealing is unverifiable on-chain.
 - One-bid-per-bidder guard (:179) needs a datum-list scan; no iteration or list machinery on the locked surface (ABA-13/ABA-20).
 - Upper-bound fences Interval.lessThan (apEndTime - 1) (:180) and Interval.lessThan (1 + apPayoutTime) (:217) inexpressible: LD-A3 exposes only Ctx.ValidityStart and the full validity interval has no locked spelling (ABA-20).
 - RevealBid keeps no time fence: source legs fence differently per datum state (closed-lower [endTime,payoutTime] :192 vs upper-bound-only :217) and datum-state discrimination is inexpressible; flagged as a reviewer decision point. (probe ABA-21-validity-end-fence.abas)
 - Payout payment legs (:204, :230-231) need output/value predicates (ABA-20); only the shared closed lower bound Ctx.ValidityStart >= PayoutTime is enforced, then the leg fails closed.
 - Validator parameters apOwner/apEndTime/apPayoutTime relocated into the decoded datum (ABA-24(3) instance/trust-model change: parameter selection moves to output-datum configuration).
-- apAsset (multi-asset Value, :83) has no locked-surface type; not carried, feeds only gapped payout legs.
+- apAsset (multi-asset Value, :83) has no Value-typed field spelling (value reasoning spells only through scalar-field at-least predicates, ABA-20-value-predicate.abas); not carried, feeds only gapped payout legs.
 - AuctionState sum flattened into stand-in record (no in-file type declarations, ABA-20); HighestBid/HighestBidder carried for datum-shape faithfulness but read by no expressible leg; [SealedBid] hash list not carried (no bytestring/list-of-record types).
 - USES SealedBidAuctionStateV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema products resolve at base 2c2700dcc.
 - Off-chain surface (SecretArgument bid with escape_sha2_256 :66/:156-158/:289-293, reveal/payout endpoints, startAuction, seller/bidder drivers :277-310) has no on-chain counterpart on this surface.

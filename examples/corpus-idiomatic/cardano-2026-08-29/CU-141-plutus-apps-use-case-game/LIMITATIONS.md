@@ -35,12 +35,12 @@ Lane uncertainties for the reviewer: The Context.Redeemer.Sha256(X) predicate se
 - RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-141-plutus-apps-use-case-game.abas` with [ABAS-E2279] at line 72 (the `DIM ClearSecret AS Integer = Ctx.RedeemerBytes` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the clear-redeemer-bytes projection feeding the sha2_256 equality per the line-1 header guard, which the DIM line itself names.
 - sha2_256 hashing is a recorded gap (ABA-20: crypto predicates pre-lock only) - the game's acceptance leg cannot be verified
-- Byte-string equality unsanctioned (fixture/authority sanction only IN and PosixTime comparisons) - digest == sha2_256(guess) inexpressible even with hashing
+- digest == sha2_256(guess) inexpressible on these operands: the datum digest is a bare bytestring with no DIM carrier (ABA-03-bare-datum.abas) and the clear-redeemer-bytes projection is refused ([ABAS-E2279] at .abas:72); byte-string equality and SHA2_256_EQ spell only over readable operands (ABA-20-sha2-ok.abas).
 - Redeemer payload inaccessible: only SELECT CASE constructor selection is sanctioned and ClearString has no constructors (probe ABA-08-redeemer-key-view.abas)
-- Datum (HashedString bare digest, not a record) has no typed DIM/USES carrier; in-file type declarations are pre-lock only
+- Datum (HashedString bare digest, not a record) has no typed DIM/USES carrier (bare-bytes DIM refused, ABA-03-bare-datum.abas); in-file LIST types spell (ABA-20-infile-type.abas) but no record twin is attempted here.
 - Source acceptance (record, not a claim; this unit ships no artifact): the source's accepted set is exactly spends whose redeemer hashes to the datum digest (recorded gap)
 - Off-chain lock/guess endpoints, findSecretWordValue/secretWordValue, and the selectList loop are not rendered (no on-chain counterpart on this surface)
-- GameParam (payeePkh, startTime) not relocated: unused by source validation, so no policy content lost; its address-parameterization role has no surface construct
+- GameParam (payeePkh, startTime) not relocated: unused by source validation, so no policy content lost; no PARAMETER is bound here (PARAMETERs spell in legacy shells per ABA-13-foreach-ok.abas) since the script address needs no on-chain witness.
 - No USES datum-module stand-in written (CU-137 precedent) - datum decode is a gap, not a schema deviation
 - Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 72; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
 

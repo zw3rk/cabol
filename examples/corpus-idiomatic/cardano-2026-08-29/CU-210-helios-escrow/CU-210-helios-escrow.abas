@@ -108,7 +108,7 @@ VALIDATOR Escrow
             ' ended (direct source comparison, strict >).
             REQUIRE EscrowState.CancelWindowEnd > Ctx.ValidityStart
             ' Window containment, the party-signer dispatch, and
-            ' the full-repayment/cancel-fee legs are inexpressible.
+' the full-repayment/cancel-fee legs are inexpressible (input summation unprojectable per ABA-08-ctx-inputs; exact payouts exceed the attested threshold predicates per ABA-20-value-predicate).
             REJECT "escrow cancellation repayment cannot be verified"
         CASE Complete
             ' Source traces "7" and "8": only the beneficiary may
@@ -116,11 +116,11 @@ VALIDATOR Escrow
             REQUIRE EscrowState.BeneficiaryPkh IN Ctx.Signers
             REQUIRE Ctx.ValidityStart > EscrowState.ReleaseDate
             ' Input summation, the beneficiary payout, and the
-            ' treasury service-fee equality are inexpressible.
+' treasury service-fee equality are inexpressible (exact fee equality exceeds the attested threshold predicates per ABA-20-value-predicate).
             REJECT "escrow completion payout cannot be verified"
         CASE Recycle
             ' The treasury signature (hard-coded key) and the
-            ' one-year fence (Time + Duration) are inexpressible.
+' one-year fence (Time + Duration) are inexpressible (Time arithmetic exceeds Int arithmetic in legacy SELECT bodies per ABA-20-let-arith).
             REJECT "escrow recycle cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"

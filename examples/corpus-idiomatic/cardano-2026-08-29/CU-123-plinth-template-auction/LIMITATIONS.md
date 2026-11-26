@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 100 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
 - Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability SellerOutputCount (the seller-payout output census); the gap is the payout leg paying the seller exactly the highest bid and the asset to the winner per the in-body comment.
-- NewBid branch has no expressible leg (REJECT kept below the check refusal, unreached): all four source conditions inexpressible; the unit ships nothing, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it (stated in header).
+- NewBid branch has no expressible leg (REJECT kept below the check refusal, unreached): sufficientBid, refund and correctOutput conditions inexpressible; validBidTime's upper-bound fence spells (ABA-21-validity-end-fence.abas) but cannot stand alone without the co-legs; the unit ships nothing, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it (stated in header).
 - sufficientBid (:132-135) untranslated: the new bid's amount rides the redeemer payload; bare constructor selection is the only sanctioned redeemer access (ABA-20).
 - apMinBid first-bid arm (:133-135) untranslated with sufficientBid; the parameter is consumed by no expressible leg and is not relocated. (probe ABA-08-redeemer-key-view.abas)
 - validBidTime (:136-137) untranslated: containment of the validity range in `to endTime` checks the range's UPPER bound; no upper-bound spelling on the locked surface (ABA-20 full-interval row).
@@ -17,9 +17,9 @@ deviation — never a silent simplification.
 - sellerGetsHighestBid (:188-199) untranslated: an output to the seller with lovelace == highest-bid amount needs output/value access.
 - highestBidderGetsAsset (:201-214) untranslated: an output to the winner (highest bidder, or seller when no bid) with exactly one auction token; the no-bid fallback additionally needs the Maybe datum state.
 - Payout keeps its fence leg on paper (CU-006 settle posture): the kept leg bounds no payout, so the REQUIRE below the check refusal is unreached and the REJECT after it deploys nothing; the unit ships nothing, so nothing is accepted, rejected, or fail-closed by it.
-- Maybe Bid datum (:65) unrepresentable: no optional/sum construct on the locked surface; the stand-in schema flattens to HighestBidder/HighestBidAmount, so the no-bid state (first-bid >= min-bid arm, refund skip, asset-to-seller fallback) is inexpressible.
+- Maybe Bid datum (:65) unrepresentable beyond a tag-0 flattening: the locked DIM decodes only tag-0 Constr records through USES modules (ABA-03-zero-field-datum.abas); the stand-in schema flattens to HighestBidder/HighestBidAmount, so the no-bid state (first-bid >= min-bid arm, refund skip, asset-to-seller fallback) is inexpressible.
 - Bid.bAddr (:41) dropped from the stand-in schema: never read by the policy; the source's own Eq ignores it (:54-60).
-- apSeller/apCurrencySymbol/apTokenName (:21-27) relocate nowhere: consumed only by inexpressible legs; no sanctioned key-hash or token-identifier literal spelling exists either (FAM-2 open decision).
+- apSeller/apCurrencySymbol/apTokenName (:21-27) relocate nowhere: consumed only by inexpressible legs; token-identifier literals carry no predicate spelling (ABA-16-const-key.abas), while the seller key spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas) (FAM-2 open decision).
 - apEndTime relocated into the datum as EndTime (ABA-24(3)): instance/trust-model change - parameter selection moves to output-datum configuration.
 - USES AuctionDatumV1 is a campaign stand-in module (fixture VestingDatumV1 pattern); no schema product resolves at base 2c2700dcc (A6 accepted-pending-route situation).
 - CASE ELSE REJECT "unsupported redeemer" added defensively per LD-A4 totality; maps the source's redeemer decode failure (:98-100), unreachable for well-typed redeemers.

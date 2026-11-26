@@ -25,7 +25,7 @@
 ' The locked AdaBasic surface exposes no transaction output or
 ' value inspection, so the three exact-payout legs (the head
 ' output sent to a party equals an exact lovelace-only value,
-' donation.hl:58-65,69-73) cannot be spelled (asset predicates spell
+' donation.hl:58-65,69-73) cannot be spelled beyond the attested threshold predicates (ABA-20-value-predicate.abas; asset predicates spell
 ' but not exact pins, probe ABA-20-value-predicate.abas); the split helper
 ' (donation.hl:31-47) spells its bindings (named FUNCTIONs, key-hash
 ' CONSTs and Int arithmetic compile -- probes ABA-20-function-ok.abas,

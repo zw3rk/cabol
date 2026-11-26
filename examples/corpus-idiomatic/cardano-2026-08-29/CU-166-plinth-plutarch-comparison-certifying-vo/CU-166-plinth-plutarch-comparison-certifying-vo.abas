@@ -93,7 +93,7 @@
 ' fabricate a construct with no source counterpart (ABA-03),
 ' per the CU-085/CU-086/CU-087 posture. The expiration is
 ' deployment-time configuration in the script-argument
-' position; the surface has no parameter construct and no
+' position; the surface offers no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok) and no
 ' sanctioned constant-literal spelling (FAM-2, ABA-16), and
 ' relocating it into a spender-supplied datum would change the
 ' policy as above (ABA-24), so it is recorded, not relocated

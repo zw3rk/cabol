@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - Redeem arm fails closed (ABA-22 rung b): its before-deadline fence (SimpleEscrow.hs:114) is an upper-bound test on the whole validity range; surface exposes only Ctx.ValidityStart (ABA-20 full-interval gap), and accepting without it would authorize unverified escrow drainage
 - Redeem payee-payment leg (valuePaidTo txInfo payee `geq` expecting, :116) inexpressible: output enumeration, value aggregation and Value comparison have no locked-surface sanction (ABA-13/ABA-20); artifact rejects every Redeem the source accepts
-- Datum schema narrowed: source Value fields paying/expecting (:52-54) have no locked-surface type and are not carried in the stand-in record (CU-135 apAsset precedent); source-shaped 4-field datums narrow to {Payee, Deadline} at the DIM
+- Datum schema narrowed: source Value fields paying/expecting (:52-54) have no Value-typed spelling (value reasoning spells only through scalar-field at-least predicates, ABA-20-value-predicate.abas) and are not carried in the stand-in record (CU-135 apAsset precedent); source-shaped 4-field datums narrow to {Payee, Deadline} at the DIM.
 - USES EscrowParamsV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc; fixture VestingDatumV1 pattern), named for the source data type and kept distinct from CU-138's EscrowDatumV1
 - PosInf/empty validity ranges: source `before` fence accepts (Finite h < PosInf is True), artifact rejects -- fail-closed on a class the ledger never emits; NegInf lower bound rejects on both sides
 - Off-chain endpoints lockEp/redeemEp/refundEp (:131-182) have no on-chain counterpart on this surface (client code; wave convention)

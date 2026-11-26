@@ -69,7 +69,7 @@ VALIDATOR Bet
             ' the oracle, the output lovelace is exactly double
             ' the input, and the tx upper validity bound is
             ' before expiration (source valid_before; the
-            ' validity upper bound has no spelling here). Nothing
+' validity upper bound fence spells here (probe ABA-21-validity-end-fence.abas), but the value/output co-legs below do not (probe ABA-08-ctx-outputs.abas). Nothing
             ' of the leg is enforceable, so as written it ends in REJECT.
             REJECT "join cannot be verified"
         CASE AnnounceWinner

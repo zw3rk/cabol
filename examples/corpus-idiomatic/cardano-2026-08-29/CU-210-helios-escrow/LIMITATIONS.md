@@ -24,9 +24,9 @@ selection spelled for these shapes.
 - Treasury signer (:129) unexpressed: TREASURY_PKH is a hard-coded ByteArray constant (key-hash CONSTs spell, probe
 ABA-20-keyhash-eq.abas, but baking this instance key is a trust-model change per
 ABA-16/FAM-2); datum relocation would change the trust model, so recorded as gap per ABA-24(3).
-- Recycle one-year fence (:131) unexpressed: Time + Duration arithmetic (Duration::new(1000*60*60*24*365), :72) has no locked spelling.
-- Beta-tester-token detection (:35,:51-53,:71) unexpressed: needs input-value MPS predicate + iteration; only affects the inexpressible fee legs.
-- Cancel party-signer dispatch (:87,:98,:100) not spelled as control flow: every dispatch leaf guards inexpressible legs, so the branch structure is disclosed in comments only, not as dead IF/ELSE.
+- Recycle one-year fence (:131) unexpressed: Time + Duration arithmetic (Duration::new(1000*60*60*24*365), :72) has no locked spelling beyond Int arithmetic in legacy SELECT bodies (ABA-20-let-arith).
+- Beta-tester-token detection (:35,:51-53,:71) unexpressed: needs input-value MPS predicate + iteration; only affects the fee legs inexpressible beyond the attested threshold predicates (ABA-20-value-predicate).
+- Cancel party-signer dispatch (:87,:98,:100) not spelled as control flow: every dispatch leaf guards legs inexpressible on the input/value side (ABA-08-ctx-inputs, ABA-08-ctx-outputs), so the branch structure is disclosed in comments only, not as dead IF/ELSE.
 - now = tx.time_range.start (:70) mapped to Ctx.ValidityStart per LD-A3; infinite/malformed lower bounds would reject at evaluation here (unreached record -- refuses at :98:33, no
 artifact ships) - a fail-closed corner relative to the source.
 - Datum fields re-spelled PascalCase (BeneficiaryPkh, ..., PaymentTokens) per ABA-17 in the EscrowDatumV1 schema; PaymentTokens is carried by the decode but unread by policy, exactly as in the source main.

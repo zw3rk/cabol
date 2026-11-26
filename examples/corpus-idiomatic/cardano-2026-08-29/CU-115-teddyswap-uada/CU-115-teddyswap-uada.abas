@@ -77,7 +77,7 @@
 ' and Rewarding branches have no boundary at all and there is no
 ' purpose dispatch. There is no withdrawal-map projection, no
 ' transaction input, output or reference-input access and no
-' indexed lookup, no value or mint access by policy id and token
+' indexed lookup (value predicates are at-least-only, ABA-20-value-predicate.abas); no exact value reads by policy id and token
 ' name, no own-script-hash or payment-credential projection
 ' (get_script_hash spans all three purposes), no address or
 ' output-datum equality, no datum-variant discrimination (the

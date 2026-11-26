@@ -57,7 +57,7 @@
 ' highest (:219) and the noAda swap (:223), needs value access
 ' (ABA-20). The two legs also fence differently: Interval.interval
 ' apEndTime apPayoutTime (:192, a closed lower bound at apEndTime
-' plus an inexpressible upper bound) versus Interval.lessThan
+' plus a fenceable upper bound (ABA-21-validity-end-fence.abas)) versus Interval.lessThan
 ' (1 + apPayoutTime) (:217, upper bound only), and discriminating the
 ' datum state is inexpressible, so no fence is kept and the leg fails (probe ABA-03-zero-field-datum.abas)
 ' closed (ABA-22 rung b).

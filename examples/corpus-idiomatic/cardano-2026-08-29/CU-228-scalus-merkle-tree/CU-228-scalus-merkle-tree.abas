@@ -60,7 +60,7 @@
 ' ABA-20-int-mod.abas -- but there is no length to feed it; scalar =
 ' spells, probe ABA-20-keyhash-eq.abas, but neither side here is
 ' computable). With hash and walk both unspellable, the root
-' equality (:35) has no computable side.
+' equality (:35) has no computable side (hash side exceeds the SHA2-only spelling per ABA-20-sha2-ok; walk side needs iteration per ABA-20-recursion).
 '
 ' root, element and proof are caller-supplied per-call arguments, not
 ' deploy-time validator parameters (PARAMETERs spell, probe
@@ -98,7 +98,7 @@ VALIDATOR VerifyMembership
     DIM ProofInputs AS Integer = Ctx.Inputs
 
     ' The leaf hash, the mod-33 length gate, the interleaved proof
-    ' walk and the root equality have no locked-surface reading;
+' walk (ABA-20-recursion) and the root equality (hash side beyond ABA-20-sha2-ok) have no locked-surface reading;
     ' nothing is authorized without them.
     REJECT "merkle tree membership cannot be verified on this surface"
 END VALIDATOR
