@@ -33,9 +33,9 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x176 (post-opt x86, pre-opt x90); rerun with --verbose for the full list
 row acc-owner-signed-matching                expect=accept default=accept o1=accept OK
-  why: original=accept (provided==owner && list.has(sigs, owner) (bridge.ak:20,28-30)); artifact=accept
+  why: original=accept (provided==owner && list.has(extra_signatories, owner) (bridge.ak:20,28-30)); artifact=accept
 row acc-owner-among-signers                  expect=accept default=accept o1=accept OK
-  why: original=accept (list.has membership (bridge.ak:29)); artifact=accept
+  why: original=accept (list.has VK membership (bridge.ak:29)); artifact=accept
 row rej-cosigned-mismatch                    expect=reject default=reject o1=reject OK
   why: original=reject (provided_owner_hash X != owner O (bridge.ak:20) even though both sign); artifact=reject
 row rej-unsigned                             expect=reject default=reject o1=reject OK
