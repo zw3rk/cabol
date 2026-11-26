@@ -8,7 +8,7 @@
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
 #   datum: PingPong.hs:53-53 KIND PingPongState = Pinged Constr 0 [] | Ponged Constr 1 [] | Stopped Constr 2 []
 #   redeemer: PingPong.hs:62-62 KIND Input = Ping Constr 0 [] | Pong Constr 1 [] | Stop Constr 2 []
-# WIRE-DATUM: Constr(tags=0|1|2;arity=0)|Constr(tags=0;arity=1)|int|bytes|none @ PingPong.hs:53-53
+# WIRE-DATUM: Constr(tags=0|1|2|3;arity=0)|Constr(tags=0;arity=1)|int|none @ PingPong.hs:53-53
 # WIRE-REDEEMER: Constr(tags=0|1|2;arity=0)|Constr(tags=2;arity=1) @ PingPong.hs:62-62
 #   row 1: PingPong.hs:89-94, OnChain.hs:114-141
 #   row 2: PingPong.hs:89-94, OnChain.hs:114-141

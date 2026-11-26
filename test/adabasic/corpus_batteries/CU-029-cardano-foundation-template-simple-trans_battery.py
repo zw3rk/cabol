@@ -8,7 +8,7 @@
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):
 #   datum: none (source ignores _datum_opt: Option<Data>, simple-transfer.ak:10)
 #   redeemer: none (source ignores _redeemer: Data, simple-transfer.ak:10)
-# WIRE-DATUM: none|int|map|Constr(tags=0|5;arity=0|1) @ simple-transfer.ak:10
+# WIRE-DATUM: none|int|Constr(tags=0|5;arity=0|1) @ simple-transfer.ak:10
 # WIRE-REDEEMER: Constr(tags=0;arity=0)|int|map @ simple-transfer.ak:11
 #   row 1: simple-transfer.ak:10-12
 #   row 2: simple-transfer.ak:10-12
