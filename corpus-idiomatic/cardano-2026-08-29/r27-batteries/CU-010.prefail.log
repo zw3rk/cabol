@@ -19,7 +19,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-deposit-valid                       expect=accept default=accept o1=accept OK
-  why: source accepts: positive amounts, ratio kept, datum updated, reserves bound (AmmValidator.scala:126-152,113-123)
+  why: source accepts: positive amounts, ratio kept, datum updated to newDatum, reserves bound (AmmValidator.scala:126-152,113-123)
 row reject-swap-draining                       expect=reject default=accept o1=accept MISMATCH
   why: PROBE fail-open: swap draining the pool; source rejects (slippage/invariant AmmValidator.scala:203-204, reserve binding 116-123); artifact bare-accepts
   default exit=0 tail: ({cpu: 5622090 | mem: 26717})

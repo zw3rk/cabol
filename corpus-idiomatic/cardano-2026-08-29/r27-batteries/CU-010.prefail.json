@@ -14,7 +14,7 @@
   {
    "name": "accept-deposit-valid",
    "expect": "accept",
-   "why": "source accepts: positive amounts, ratio kept, datum updated, reserves bound (AmmValidator.scala:126-152,113-123)",
+   "why": "source accepts: positive amounts, ratio kept, datum updated to newDatum, reserves bound (AmmValidator.scala:126-152,113-123)",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #7430, I 1000), (B #7431, I 1000)])], Constr 1 [Constr 0 [I 1000, I 1000, I 100]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 1000, I 100]]]]))"
   },
   {
