@@ -512,7 +512,7 @@ _ABOUT_NONWORDS = frozenset(
 
 _ABOUT_ENF_RX = re.compile(
     r"expect|require|assert|trace_if_false|trace_if\b|must[A-Z]|ensure|"
-    r"error|fail|==|>=|<=|&&|\|\||\bcheck\b|\bverify\b|throw|\breject\b|"
+    r"error|fail|==|!=|>=|<=|&&|\|\||\bcheck\b|\bverify\b|throw|\breject\b|"
     r"perror")
 _ABOUT_DEF_RX = re.compile(
     r"\b(?:spend|def|let|val)\s+([A-Za-z_][A-Za-z0-9_]*)|"
@@ -656,11 +656,13 @@ def about_binds(ctx, rng, drop):
     # (f09: "buy" must not bind a label).
     defined = _defined_names(rng)
     is_import = bool(re.match(r"\s*(import|from)\b", rng or ""))
+    if is_import and hits:
+        # An import line evidences an import claim whichever side names
+        # the module: the module words are the claim, wherever they sit.
+        return True, "%s+import-line" % hits[-1]
     for h in prehits:
         if any(h == d or h in d or d in h for d in defined):
             return True, "%s+defines-clause-word" % h
-        if is_import:
-            return True, "%s+import-line" % h
     for h in posthits:
         if h in defined:
             return True, "%s+defines-clause-word" % h
