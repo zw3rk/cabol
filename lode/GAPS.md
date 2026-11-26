@@ -9797,3 +9797,18 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   32-byte/28-byte authentic rows accept and the malformed-tag/arity
   rows reject (exit 6), pinned by `make
   test-cabol-purpose-evidence`.
+
+## 2026-11-26 lane 86 r32: reg_D9 f9 call-site source mappings fail (pre-existing r25-r31)
+
+- **OPEN (pre-existing, not r32): `reg_D9_perform_calls:22` (f9
+  call-site source mappings) fails at r31 eaf9da78a and HEAD
+  identically, passes at main 53da77f9c.** A forced-shared paragraph
+  with two PERFORM call sites maps every `__cabol_perf_*` span to the
+  enclosing paragraph header line (MAIN., line 25) instead of the two
+  call-site lines (26/27) and the callee line (34); main maps all
+  three. Value behavior is unaffected (26/27 pass; only the
+  sourcemap-fidelity cell fails). Cause sits in the r25-r31
+  shared-PERFORM join/span propagation, not in r32 (walk untouched
+  by r32; verified by CLI map comparison main-vs-HEAD on the
+  reconstructed f9 probe). Span-propagation redesign is out of scope
+  for r32; do not weaken the cell.
