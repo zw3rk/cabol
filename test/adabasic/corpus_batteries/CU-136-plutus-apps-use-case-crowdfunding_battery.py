@@ -114,7 +114,7 @@ cases = [
     ("Refund contributor post-deadline", ctx([O], D, R_REFUND, ival(CD + 100, True, CD + 200, True)), D, R_REFUND, "accept", "reject"),  # Crowdfunding.hs:146-152 valid Refund (disclosed stricter)
     ("Refund contributor open lower==collectionDeadline", ctx([O], D, R_REFUND, ival(CD, False, CD + 200, True)), D, R_REFUND, "accept", "reject"),  # Crowdfunding.hs:130-132 (disclosed stricter)
     ("Refund contributor pre-deadline", ctx([O], D, R_REFUND, ival(DL + 100, True, CD - 100, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:130-132 range outside from
-    ("Refund owner post-deadline", ctx([O], D, R_REFUND, ival(CD + 100, True, CD + 200, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:152 contributor signature
+    ("Refund non-contributor post-deadline", ctx([X], D, R_REFUND, ival(CD + 100, True, CD + 200, True)), D, R_REFUND, "reject", "reject"),  # Crowdfunding.hs:152 contributor signature
 ]
 
 if __name__ == "__main__":
