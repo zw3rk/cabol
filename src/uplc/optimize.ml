@@ -175,6 +175,103 @@ module ExactNameSet = Set.Make (struct
   let compare = Stdlib.compare
 end)
 
+(** Lane 86 r32 (review r30 B4): count capped at [cap], exiting early.
+    [count_name_uses] walks the whole subtree per redex; the gates only
+    need 0-vs->=1 (deadbind, float branches) or 0/1/many (beta), so a
+    use near the root answers in O(distance) instead of O(subtree). *)
+let count_name_uses_capped cap name term =
+  let rec go acc = function
+    | _ when acc >= cap -> acc
+    | TLocated (_, t) -> go acc t
+    | Var n -> if n = name then acc + 1 else acc
+    | Lambda (n, body) -> if n = name then acc else go acc body
+    | Apply (f, x) -> go (go acc f) x
+    | Delay t -> go acc t
+    | Force t -> go acc t
+    | Case (scrutinee, branches) ->
+        List.fold_left go (go acc scrutinee) branches
+    | _ -> acc
+  in
+  go 0 term
+
+(** Lane 86 r32 (review r30 B4): use counts for every binder in one
+    traversal, each capped at [cap]. A pass consults the map (O(1))
+    instead of walking the term per redex. The map stays exact through
+    single-use inlines (the argument moves, counts are preserved) and
+    dead removals (counts only decrease, so a mapped 0 is a true 0);
+    a multi-use duplicating inline sets the dirty flag and the rest of
+    the pass falls back to exact per-redex walks. See the correctness
+    note on shadowing below. *)
+module NameUseMap = Map.Make (struct
+  type t = name
+  let compare = Stdlib.compare
+end)
+
+(** Correctness note: unlike [count_name_uses], this traversal does not
+    skip occurrences under a same-name binder. Binders are globally
+    unique, so every occurrence is a genuine use of its single binder
+    and the map is exact. If duplicate names ever occurred, counting
+    every occurrence only ever overcounts — the safe direction for
+    every gate (keep instead of remove, duplicate instead of move). *)
+let build_use_map cap term =
+  let rec go acc = function
+    | TLocated (_, t) -> go acc t
+    | Var n ->
+        let c = try NameUseMap.find n acc with Not_found -> 0 in
+        if c >= cap then acc else NameUseMap.add n (c + 1) acc
+    | Lambda (_, body) -> go acc body
+    | Apply (f, x) -> go (go acc f) x
+    | Delay t -> go acc t
+    | Force t -> go acc t
+    | Case (scrutinee, branches) ->
+        List.fold_left go (go acc scrutinee) branches
+    | _ -> acc
+  in
+  go NameUseMap.empty term
+
+let map_uses map name = try NameUseMap.find name map with Not_found -> 0
+
+(** Lane 86 r32 (review r30 B4): term weight with an early exit past
+    [cap] (returns at least [cap + 1] without finishing the walk).
+    The multi-use inline gate only pays for tiny arguments (only
+    weight <= 3 can beat the binding overhead at 2 uses, <= 2 at 3
+    uses, = 1 at 4+), so capping by use count decides profitability
+    exactly in O(1): [weight_cap_for_uses]. *)
+let term_weight_capped cap term =
+  let rec go acc = function
+    | _ when acc > cap -> acc
+    (* TLocated carries no weight in [term_weight]; match it exactly. *)
+    | TLocated (_, t) -> go acc t
+    | Var _ | Constant _ | Builtin _ | Error -> acc + 1
+    | Lambda (_, body) -> go (acc + 1) body
+    | Apply (f, x) -> go (go (acc + 1) f) x
+    | Delay t -> go (acc + 1) t
+    | Force t -> go (acc + 1) t
+    | Case (scrutinee, branches) ->
+        List.fold_left go (go (acc + 1) scrutinee) branches
+  in
+  go 0 term
+
+(** Exact profitability cap for a use count (see [is_inline_profitable]
+    and [term_weight_capped]): [2+w > n*(w-1)] holds only for w below
+    the cap, so a capped walk at or past the cap is exactly
+    unprofitable. *)
+let weight_cap_for_uses = function
+  | 0 | 1 -> max_int (* unused or single-use: no weight walk at all *)
+  | 2 -> 3
+  | 3 -> 2
+  | _ -> 1
+
+(** Term size for the default-off pass timer (counts every node). *)
+let rec node_count = function
+  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
+  | Apply (f, x) -> 1 + node_count f + node_count x
+  | Case (scrutinee, branches) ->
+      1 + node_count scrutinee
+      + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
+  | Var _ | Constant _ | Error | Builtin _ -> 1
+
+
 let rec free_name_set = function
   | TLocated (_, term) -> free_name_set term
   | Var name -> ExactNameSet.singleton name
@@ -378,54 +475,107 @@ let rec uplc_subst_name_fresh_copies target arg = function
           List.map (uplc_subst_name_fresh_copies target arg) branches )
   | term -> term
 
-let rec beta_reduce = function
-  | TLocated (loc, term) -> TLocated (loc, beta_reduce term)
-  | Apply (Lambda (name, body), arg) ->
-      let body' = beta_reduce body in
-      let arg' = beta_reduce arg in
-      let uses = count_name_uses name body' in
-      (* Soundness gates (in addition to the size-profitability check):
-         - Strictness: in strict UPLC the argument is evaluated eagerly
-           before the body runs. Inlining can move it under a Delay
-           (an if-branch), turning an unconditional evaluation into a
-           conditional one. For a non-total arg that changes whether the
-           script aborts, so only inline a non-total arg when at least
-           one use is strict (always evaluated), which keeps the
-           evaluation unconditional.
-         - Capture: exact-name substitution does not alpha-rename, so refuse to
-           substitute when it would capture a free variable of arg'. *)
-      let arg_is_total =
-        if Totality.trace_active () then
-          Totality.asked
-            (if occurs_strict_name name body' then "beta_profit" else "beta_strict")
-            arg'
-        else is_total arg'
+(** Lane 86 r32 (review r30 B4): beta reduction with linear-time gates.
+    Decisions are byte-exact with the naive traversal: the per-redex
+    [count_name_uses]/[term_weight] walks are replaced by a use-count
+    map built once per pass ([build_use_map], cap 4 covers every gate:
+    0/1/2/3/4+) and an early-exit weight walk capped at the exact
+    profitability bound ([weight_cap_for_uses]); gates evaluate in
+    fail-fast order so a skipped redex costs O(1). Unchanged subterms
+    come back physically equal (like [constant_fold_children]), so
+    callers can test change in O(1). *)
+let rec beta_reduce_mapped uses_map dirty = function
+  | TLocated (loc, term) as orig ->
+      let term' = beta_reduce_mapped uses_map dirty term in
+      if term' == term then orig else TLocated (loc, term')
+  | Apply (Lambda (name, body), arg) as orig ->
+      let body' = beta_reduce_mapped uses_map dirty body in
+      let arg' = beta_reduce_mapped uses_map dirty arg in
+      let rebuilt () =
+        if body' == body && arg' == arg then orig
+        else Apply (Lambda (name, body'), arg')
       in
-      let strictness_ok = arg_is_total || occurs_strict_name name body' in
-      if uses >= 1 && strictness_ok && subst_name_is_safe name arg' body' then
-        let w = term_weight arg' in
-        if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
+      let uses =
+        if !dirty then count_name_uses name body' else map_uses uses_map name
+      in
+      if uses < 1 then rebuilt ()
+      else if
+        (* Fail fast on size before any argument walk: a capped walk at
+           the exact profitability bound decides multi-use inlining
+           without reading a large argument (e.g. a join continuation).
+           Single-use needs no weight walk at all. *)
+        uses >= 2
+        && not
+             (is_inline_profitable
+                ~weight:(term_weight_capped (weight_cap_for_uses uses) arg')
+                ~uses)
+      then rebuilt ()
+      else
+        (* Soundness gates (in addition to the size-profitability check):
+           - Strictness: in strict UPLC the argument is evaluated eagerly
+             before the body runs. Inlining can move it under a Delay
+             (an if-branch), turning an unconditional evaluation into a
+             conditional one. For a non-total arg that changes whether the
+             script aborts, so only inline a non-total arg when at least
+             one use is strict (always evaluated), which keeps the
+             evaluation unconditional.
+           - Capture: exact-name substitution does not alpha-rename, so refuse to
+             substitute when it would capture a free variable of arg'. *)
+        (* Keep the historical gate order (strictness walk, then the
+           traced totality query labelled by it) so debug traces match. *)
+        let strict_first = occurs_strict_name name body' in
+        let arg_is_total =
+          if Totality.trace_active () then
+            Totality.asked
+              (if strict_first then "beta_profit" else "beta_strict")
+              arg'
+          else is_total arg'
+        in
+        let strictness_ok = arg_is_total || strict_first in
+        (* Historical multi-use rule (see the pass docstring): a
+           non-total argument never duplicates, even when duplication
+           is byte-cheaper — duplicating partial decoders expands
+           Blaster's proof-preparation workload. *)
+        let multi_ok = uses = 1 || arg_is_total in
+        (* Profitability is settled: single-use always pays; multi-use
+           passed the exact capped-weight check above. *)
+        if multi_ok && strictness_ok && subst_name_is_safe name arg' body'
+        then (
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
              Don't recurse into the result — the fixpoint loop handles it.
              M13: multi-use splices carry alpha-freshened binders. *)
           if uses = 1 then uplc_subst_name name arg' body'
-          else uplc_subst_name_fresh_copies name arg' body'
-        else
-          Apply (Lambda (name, body'), arg')
-      else
-        (* 0 uses, or inlining would be unsound (strictness/capture) —
-           leave the binding for dead-binding elimination to handle. *)
-        Apply (Lambda (name, body'), arg')
-  | Apply (f, arg) ->
-      Apply (beta_reduce f, beta_reduce arg)
-  | Lambda (name, body) ->
-      Lambda (name, beta_reduce body)
-  | Delay t -> Delay (beta_reduce t)
-  | Force t -> Force (beta_reduce t)
-  | Case (scrutinee, branches) ->
-      Case (beta_reduce scrutinee, List.map beta_reduce branches)
+          else (
+            dirty := true;
+            uplc_subst_name_fresh_copies name arg' body'))
+        else rebuilt ()
+  | Apply (f, arg) as orig ->
+      let f' = beta_reduce_mapped uses_map dirty f in
+      let arg' = beta_reduce_mapped uses_map dirty arg in
+      if f' == f && arg' == arg then orig else Apply (f', arg')
+  | Lambda (name, body) as orig ->
+      let body' = beta_reduce_mapped uses_map dirty body in
+      if body' == body then orig else Lambda (name, body')
+  | Delay t as orig ->
+      let t' = beta_reduce_mapped uses_map dirty t in
+      if t' == t then orig else Delay t'
+  | Force t as orig ->
+      let t' = beta_reduce_mapped uses_map dirty t in
+      if t' == t then orig else Force t'
+  | Case (scrutinee, branches) as orig ->
+      let scrutinee' = beta_reduce_mapped uses_map dirty scrutinee in
+      let branches' = List.map (beta_reduce_mapped uses_map dirty) branches in
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then orig
+      else Case (scrutinee', branches')
   | term -> term
+
+(** Entry point: build the use-count map once, then run the mapped pass.
+    The [dirty] flag starts clear; a multi-use duplicating inline sets
+    it, and later redexes in the same pass fall back to exact walks. *)
+let beta_reduce term =
+  beta_reduce_mapped (build_use_map 4 term) (ref false) term
 
 (** Check if a term contains an Error node anywhere.
     Bindings whose arguments contain Error must be kept even when unused,
@@ -447,15 +597,24 @@ let rec contains_error = function
       || List.exists contains_error branches
   | Var _ | Constant _ | Builtin _ -> false
 
-let rec eliminate_dead_bindings = function
-  | TLocated (loc, term) -> TLocated (loc, eliminate_dead_bindings term)
-  | Apply (Lambda (name, body), arg) ->
-      let body' = eliminate_dead_bindings body in
-      let arg' = eliminate_dead_bindings arg in
-      if is_name_used name body' then
-        Apply (Lambda (name, body'), arg')
+(** Lane 86 r32 (review r30 B4): dead binding elimination consulting
+    a use-count map built once per pass instead of walking the body
+    per redex. A mapped 0 is a true 0 (removals only decrease counts);
+    a mapped hit with no actual use left merely defers the removal to
+    the next fixpoint iteration, so the fixpoint is unchanged. *)
+let rec eliminate_dead_bindings_mapped uses_map = function
+  | TLocated (loc, term) as orig ->
+      let term' = eliminate_dead_bindings_mapped uses_map term in
+      if term' == term then orig else TLocated (loc, term')
+  | Apply (Lambda (name, body), arg) as orig ->
+      let body' = eliminate_dead_bindings_mapped uses_map body in
+      let arg' = eliminate_dead_bindings_mapped uses_map arg in
+      if map_uses uses_map name > 0 then
+        (if body' == body && arg' == arg then orig
+         else Apply (Lambda (name, body'), arg'))
       else if contains_error arg' then
-        Apply (Lambda (name, body'), arg')  (* Keep: arg has intentional error paths *)
+        (if body' == body && arg' == arg then orig
+         else Apply (Lambda (name, body'), arg'))  (* Keep: arg has intentional error paths *)
       else if not (Totality.asked "deadbind" arg') then
         (* DEF-A-03 / decision D-2: an arg with no literal [Error] node can
            still fail at runtime (unConstrData on attacker-controlled Data,
@@ -466,17 +625,29 @@ let rec eliminate_dead_bindings = function
         Apply (Lambda (name, body'), arg')
       else
         body'  (* x unused, arg is total — safe to drop *)
-  | Apply (f, x) ->
-      Apply (eliminate_dead_bindings f, eliminate_dead_bindings x)
-  | Lambda (name, body) ->
-      Lambda (name, eliminate_dead_bindings body)
-  | Delay t -> Delay (eliminate_dead_bindings t)
-  | Force t -> Force (eliminate_dead_bindings t)
-  | Case (scrutinee, branches) ->
-      Case
-        ( eliminate_dead_bindings scrutinee,
-          List.map eliminate_dead_bindings branches )
+  | Apply (f, x) as orig ->
+      let f' = eliminate_dead_bindings_mapped uses_map f in
+      let x' = eliminate_dead_bindings_mapped uses_map x in
+      if f' == f && x' == x then orig else Apply (f', x')
+  | Lambda (name, body) as orig ->
+      let body' = eliminate_dead_bindings_mapped uses_map body in
+      if body' == body then orig else Lambda (name, body')
+  | Delay t as orig ->
+      let t' = eliminate_dead_bindings_mapped uses_map t in
+      if t' == t then orig else Delay t'
+  | Force t as orig ->
+      let t' = eliminate_dead_bindings_mapped uses_map t in
+      if t' == t then orig else Force t'
+  | Case (scrutinee, branches) as orig ->
+      let scrutinee' = eliminate_dead_bindings_mapped uses_map scrutinee in
+      let branches' = List.map (eliminate_dead_bindings_mapped uses_map) branches in
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then orig
+      else Case (scrutinee', branches')
   | term -> term
+
+let eliminate_dead_bindings term =
+  eliminate_dead_bindings_mapped (build_use_map 1 term) term
 
 (** Run dead binding elimination to fixpoint *)
 let eliminate_dead_bindings_fixpoint term =
@@ -490,20 +661,34 @@ let eliminate_dead_bindings_fixpoint term =
     This pattern arises from TIf codegen which wraps branches in
     Delay for laziness then Forces the result. After inlining or
     simplification, the Force and Delay become adjacent and can
-    be cancelled. *)
+    be cancelled.
+    Lane 86 r32 (review r30 B4): unchanged subterms come back physically
+    equal (like the other linear passes), so callers can test change
+    in O(1). *)
 let rec eliminate_force_delay = function
-  | TLocated (loc, term) -> TLocated (loc, eliminate_force_delay term)
+  | TLocated (loc, term) as orig ->
+      let term' = eliminate_force_delay term in
+      if term' == term then orig else TLocated (loc, term')
   | Force (Delay t) -> eliminate_force_delay t
-  | Apply (f, x) ->
-      Apply (eliminate_force_delay f, eliminate_force_delay x)
-  | Lambda (name, body) ->
-      Lambda (name, eliminate_force_delay body)
-  | Delay t -> Delay (eliminate_force_delay t)
-  | Force t -> Force (eliminate_force_delay t)
-  | Case (scrutinee, branches) ->
-      Case
-        ( eliminate_force_delay scrutinee,
-          List.map eliminate_force_delay branches )
+  | Apply (f, x) as orig ->
+      let f' = eliminate_force_delay f in
+      let x' = eliminate_force_delay x in
+      if f' == f && x' == x then orig else Apply (f', x')
+  | Lambda (name, body) as orig ->
+      let body' = eliminate_force_delay body in
+      if body' == body then orig else Lambda (name, body')
+  | Delay t as orig ->
+      let t' = eliminate_force_delay t in
+      if t' == t then orig else Delay t'
+  | Force t as orig ->
+      let t' = eliminate_force_delay t in
+      if t' == t then orig else Force t'
+  | Case (scrutinee, branches) as orig ->
+      let scrutinee' = eliminate_force_delay scrutinee in
+      let branches' = List.map eliminate_force_delay branches in
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then orig
+      else Case (scrutinee', branches')
   | term -> term
 
 (** Run Force/Delay cancellation to fixpoint *)
@@ -776,33 +961,47 @@ let rec float_lets_inward = function
   | Apply (Lambda (name, body), arg) ->
       let body' = float_lets_inward body in
       let arg' = float_lets_inward arg in
-      (* Check if the body is an if-then-else and x is used in only one branch *)
+      (* Check if the body is an if-then-else and x is used in only one branch.
+         Lane 86 r32 (review r30 B4): the three branch counts exit early
+         (0 vs >= 1 is all the gate needs) and the condition is checked
+         first, so a used-in-condition binding skips the branch walks. *)
       (match body' with
        | Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
                               Delay then_br), Delay else_br)) ->
-           let then_uses = count_name_uses name then_br in
-           let else_uses = count_name_uses name else_br in
-           let cond_uses = count_name_uses name cond in
-           (* Floating the binding into a Delay'd branch defers the
-              argument's evaluation to when (and if) that branch is
-              forced. For a non-total argument that converts an
-              unconditional evaluation (and possible abort) into a
-              conditional one, changing semantics — so only float total
-              arguments. *)
-           if not (Totality.asked "float" arg') then
+           (* Only one branch may use the variable, never the condition:
+              decide with early-exit 0-vs->=1 counts, condition first. *)
+           let target =
+             if count_name_uses_capped 1 name cond > 0 then `Keep
+             else if count_name_uses_capped 1 name then_br = 0 then
+               if count_name_uses_capped 1 name else_br = 0 then `Keep
+               else `Else
+             else if count_name_uses_capped 1 name else_br > 0 then `Keep
+             else `Then
+           in
+           (* The totality gate stays exactly where it was: floating the
+              binding into a Delay'd branch defers the argument's
+              evaluation, so only float total arguments. *)
+           if target = `Keep || not (Totality.asked "float" arg') then
              Apply (Lambda (name, body'), arg')
-           else if cond_uses = 0 && then_uses > 0 && else_uses = 0 then
-             (* Used only in then-branch: float binding into Delay *)
-             Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
-                                  Delay (Apply (Lambda (name, then_br), arg'))),
-                           Delay else_br))
-           else if cond_uses = 0 && then_uses = 0 && else_uses > 0 then
-             (* Used only in else-branch: float binding into Delay *)
-             Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
-                                  Delay then_br),
-                           Delay (Apply (Lambda (name, else_br), arg'))))
-           else
-             Apply (Lambda (name, body'), arg')
+           else (
+             match target with
+             | `Then ->
+                 (* Used only in then-branch: float binding into Delay *)
+                 Force
+                   (Apply
+                      (Apply
+                         (Apply (Force (Builtin IfThenElse), cond),
+                          Delay (Apply (Lambda (name, then_br), arg'))),
+                       Delay else_br))
+             | `Else ->
+                 (* Used only in else-branch: float binding into Delay *)
+                 Force
+                   (Apply
+                      (Apply
+                         (Apply (Force (Builtin IfThenElse), cond),
+                          Delay then_br),
+                       Delay (Apply (Lambda (name, else_br), arg'))))
+             | `Keep -> Apply (Lambda (name, body'), arg'))
        | _ -> Apply (Lambda (name, body'), arg'))
   | Apply (f, x) -> Apply (float_lets_inward f, float_lets_inward x)
   | Lambda (name, body) -> Lambda (name, float_lets_inward body)
@@ -5729,14 +5928,6 @@ let beta2_reduce term =
   | _ :: _ -> keeper_log "leftover requests: %d (binder never met)" (List.length leftover));
   renamed |> beta_reduce |> eliminate_dead_bindings_fixpoint
 
-(** Term size for the default-off pass timer (counts every node). *)
-let rec node_count = function
-  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
-  | Apply (f, x) -> 1 + node_count f + node_count x
-  | Case (scrutinee, branches) ->
-      1 + node_count scrutinee
-      + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
-  | Var _ | Constant _ | Error | Builtin _ -> 1
 
 (** Default-off continuation statistics (lane 42 W1): with
     [CABOL_DEBUG_CONT_STATS=1], each pipeline stage below reports one
@@ -5766,6 +5957,33 @@ let optimize_o3_term ~factor term =
      then lazycase on pv11case's output as before. *)
   let module PT = Cabol_common.Phase_timings in
   let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
+  (* Lane 86 r32 (review r30 B4): forcedelay/beta/constfold to a local
+     fixpoint. Checked-statement join chains propagate constants one
+     join per outer round (~5 rounds per join: each round's forcedelay
+     cancels one pair, beta inlines the newly-constant guards,
+     constfold folds and selects — but beta already ran). Looping the
+     trio until it stops changing collapses the whole cascade into one
+     round; the budget only guards against a pathological cycle and
+     falling through to the outer round preserves convergence. *)
+  let rec beta_constfold_fixpoint_inner budget term =
+    (* Forcedelay joins the loop under its usual gate: each outer
+       round's peel is a Force/Delay cancellation exposing the next
+       beta/constfold step, so the trio must iterate together. The
+       single-traversal pass (not the fixpoint wrapper) runs here;
+       the outer pass still runs its own gated fixpoint.
+       Recurse on any structural change (a non-shrinking step still
+       progresses the cascade); the budget only guards against a
+       pathological cycle and falling through to the outer round
+       preserves convergence. *)
+    if budget <= 0 then term
+    else
+      let term1 = gate "forcedelay" eliminate_force_delay term in
+      let term2 = beta_reduce term1 in
+      let term3 = constant_fold term2 in
+      if term3 = term then term
+      else beta_constfold_fixpoint_inner (budget - 1) term3
+  in
+  let beta_constfold_fixpoint term = beta_constfold_fixpoint_inner 10000 term in
   let rec fixpoint round term =
     if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
     let term =
@@ -5780,8 +5998,7 @@ let optimize_o3_term ~factor term =
       |> timed ~round "identity" optimize_identity_applications
       |> timed ~round "forcedelay" (gate "forcedelay" eliminate_force_delay_fixpoint)
       |> timed ~round "deadbind" eliminate_dead_bindings_fixpoint
-      |> timed ~round "beta" beta_reduce
-      |> timed ~round "constfold" constant_fold
+      |> timed ~round "beta-constfold" beta_constfold_fixpoint
       |> timed ~round "eta" (gate "eta" eta_reduce_fixpoint)
       |> timed ~round "float" (gate "float" float_lets_inward_fixpoint)
       |> timed ~round "deadbind2" eliminate_dead_bindings_fixpoint
