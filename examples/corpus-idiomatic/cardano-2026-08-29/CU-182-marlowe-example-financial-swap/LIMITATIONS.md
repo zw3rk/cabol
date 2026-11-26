@@ -28,7 +28,7 @@ Lane uncertainties for the reviewer: (1) Twin row: units.jsonl rows 111 (CC-0172
 
 - Two upper-bound fences dropped (uncarried): the upper-bound view spells it before the cutoff (CU-136 precedent, Semantics.hs:623); arms fail-open in time, timeout close consequences unenforceable. The fences are 1929587625000 (:88-89) and 1961123625000 (:86-87).
 - State threading inexpressible (PAS-15(3)): arms fireable in any order; the swap arm fireable without the outer deposit or the 30 ADA held (source pays min(balance, 25000000), Semantics.hs:607-612) [CAP:OUTPUT-SCAN]
-- Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source matches EQUAL amounts (Semantics.hs:684-685) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
+- Deposit arm's exact-amount and into-account legs fail-open: no value-received-by-script accessor (PAS-12 bars output scans); source applyAction matches EQUAL amounts (Semantics.hs:684-685) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Payout-timing deviation: both counterparty payments demanded in the input-applying tx; source realizes role payouts later via the payout validator hashScript selectAsset (Transaction.hs:147-156) and driver Withdraws (:165-185); AtLeast kept, a recorded widening
 - Authorization trust-model change: role-token presentation is relocated to datum-named key signatures. LedgerProtocolParameters ReferenceScript imports (Transaction.hs:167-171), incommensurable; no key literals invented
 - Role-token mint and close-payout distribution untranslated: no second program on this surface (PAS-01); driver ops and balance checks are harness effects (PAS-15(14)) [CAP:MINT]
