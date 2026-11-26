@@ -57,7 +57,7 @@
     (has_enough_signers decrements per matched position,
     utils.ak:56-74); with no datum-carried signer set and no count
     over datum operands, none of that discipline renders here.
-    The datum record types the four expressible scalar fields in
+    The datum record types the four expressible scalar fields including threshold in
     source field order (types.ak:7-13, minus the dropped signer
     set); the source field threshold is renamed min_signatures
     because threshold is a reserved word on this surface;
