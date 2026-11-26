@@ -4,7 +4,7 @@
     precedent; sibling CU-025 renders the same template's Aiken validator).
     The source splits the contract UTxO lovelace equally among a
     parameter-fixed payee set: the paying transaction may contain only
-    contract inputs, each lovelace-only
+    contract inputs, each lovelace-only via withoutLovelace
     (PaymentSplitterValidator.scala:63-71), plus exactly one input from a
     payee, the fee payer (Scala:56-62, 75-77); any other input fails
     (Scala:72). Every output must go to a pubkey credential, script
