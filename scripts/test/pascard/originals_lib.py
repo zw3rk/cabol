@@ -517,7 +517,10 @@ _ABOUT_ENF_RX = re.compile(
 _ABOUT_DEF_RX = re.compile(
     r"\b(?:spend|def|let|val)\s+([A-Za-z_][A-Za-z0-9_]*)|"
     r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?!=)|"
-    r"([A-Za-z_][A-Za-z0-9_]*)\s*\(|"
+    # Function calls define their callee (`key_signed(...)`); a
+    # parenthesised Capitalised name is a cast (`(PlutusData)(...)`),
+    # not a definition the sentence can evidence.
+    r"([a-z_][A-Za-z0-9_]*)\s*\(|"
     # Constructor/type openings (Aiken `GUESS {`, records) and field
     # declarations (`_datum:`) name the line's subject, which an
     # after-word may evidence on a single cited line.
@@ -620,17 +623,95 @@ def _defined_names(rng):
     return out
 
 
+def _range_kind(rng):
+    """Structural kind of a cited range for the ABOUT rule."""
+    ls = [ln.strip() for ln in (rng or "").splitlines() if ln.strip()]
+    if not ls:
+        return "empty"
+    if all(re.match(r"(import|from|require|include|open|use)\b", ln)
+           for ln in ls):
+        return "import"
+    if all(re.match(r"(//|--|#|\*|/\*|\"\"\"|''')", ln) for ln in ls):
+        return "comment"
+    if len(ls) == 1:
+        ln = ls[0]
+        if re.match(r"(pub\s+)?(fn|def|function|procedure)\b", ln):
+            return "fndef"
+        if re.match(r"(enum|struct|type|data|newtype)\b", ln):
+            return "typedef"
+        if re.match(r"[A-Za-z_][A-Za-z0-9_]*"
+                    r"(\s*,\s*[A-Za-z_][A-Za-z0-9_]*)+\s*,?\s*$", ln):
+            return "enumlist"
+        return "single"
+    return "multi"
+
+
+# Kind words: a sentence naming the kind of thing it cites licenses a
+# non-logic range of that kind (an import claim cites an import line).
+_KIND_WORDS = frozenset(
+    "import imports comment comments type types enum enums variant "
+    "variants function functions definition definitions defines defined "
+    "declares declared declaration declarations signature signatures".split())
+
+
+def _identifiers(ctx, drop):
+    """Code-shaped names the sentence uses (dotted, snake_case,
+    CamelCase, Titlecase-4+, CAPS/digit mixes, long digit runs).
+    Plain lowercase words are prose, not names. Filename parts are
+    locations, not claims."""
+    out = set()
+    rx = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+|"
+                    r"[a-z]+(?:_[a-z0-9]+)+|"
+                    r"[A-Za-z]*[a-z][A-Z][A-Za-z0-9]*|"
+                    r"[A-Z][a-z]{3,}|[0-9]{4,}")
+    for m in rx.finditer(ctx or ""):
+        w = m.group(0).lower()
+        parts = re.split(r"[._]", w)
+        if any(p in drop or stem(p) in drop for p in parts):
+            continue
+        if w in _ABOUT_GLUE or w in LANG_STOPWORDS:
+            continue
+        out.add(w)
+    return out
+
+
+_ACTION_WORDS = frozenset(
+    "decode decodes decoded reads checks validates consumes verifies "
+    "enforces computes returns parses evaluates runs executes uses used "
+    "feeds demands requires spells spelled ensures".split())
+
+
+def _is_bare_decl(rng):
+    ls = [ln.strip() for ln in (rng or "").splitlines() if ln.strip()]
+    if len(ls) != 1:
+        return False
+    ln = ls[0]
+    if _ABOUT_ENF_RX.search(ln):
+        return False
+    if re.search(r"[A-Za-z_][A-Za-z0-9_]*\s*\(", ln):
+        return False
+    if re.match(r"\s*(import|from)\b", ln):
+        return False
+    return True
+
+
 def about_binds(ctx, rng, drop):
     """Does the cited range contain what this context is ABOUT?
 
-    hits: ABOUT words of the context occurring in the range. A hit
-    binds on a multi-line range or an enforcement line. On a
-    single-line label the hit must be the defined thing: a BEFORE
-    word matching a defined name by substring (the use names the
-    definition, e.g. "payout" for `payoutHash = ... payoutValidator`),
-    an AFTER word only by exact match (incidental after-words such as
-    "buy" must not bind `NftMarketplaceRedeemerBuy = 0`). Returns
-    (binds, reason).
+    ABOUT words name the claim; hits are those occurring in the
+    range. A hit binds on a multi-line range or an enforcement line,
+    and on an import line (an import evidences an import claim
+    whichever side names the module). On a single logic line the hit
+    must be the defined thing: a BEFORE word matching a defined name
+    by substring (the use names the definition), an AFTER word only by
+    exact match (incidental after-words such as "buy" must not bind).
+    A context with no ABOUT words makes no linkable claim. A range
+    sharing no word with the sentence fails when it is non-logic
+    without a kind claim, or when the sentence names code identifiers
+    the range lacks; a bare logic line with no shared words is
+    vacuous (synonym and entrypoint cites point nearby, not by token).
+    An action claim on a bare declaration fails (a use-site claim
+    needs logic, not a label). Returns (binds, reason).
     """
     pre, post = _about_words(ctx, drop)
     pre = [w for (w, _s) in pre if _about_ok((w, _s), drop)]
@@ -641,24 +722,25 @@ def about_binds(ctx, rng, drop):
     prehits = [w for w in pre if w in rl]
     posthits = [w for w in post if w in rl]
     hits = prehits + posthits
+    kind = _range_kind(rng)
+    aws = set(pre + post)
     if not hits:
-        return False, "no about word in range"
+        if kind in ("import", "comment", "typedef", "enumlist", "fndef"):
+            if not (aws & _KIND_WORDS):
+                return False, "non-logic range, no kind claim"
+            return True, "kind-matched"
+        ids = _identifiers(ctx, drop)
+        if any(i not in rl for i in ids) and ids:
+            return False, "missing identifiers"
+        return True, "vacuous-logic"
+    if _is_bare_decl(rng) and (aws & _ACTION_WORDS):
+        return False, "action claim on bare declaration"
     ok, why = _range_quality(rng, hits)
     if ok:
         return True, "%s+quality(%s)" % (hits[-1], why)
-    # Single non-enforcement line: a BEFORE word binds when it is the
-    # line's defined name (the use names the definition), or when the
-    # line is an import statement (an import line carries no defined
-    # name yet correctly evidences an import claim). A bare incidental
-    # mention on a logic line does not bind (a wrong move to a line
-    # that merely mentions the check). An AFTER word is incidental to
-    # the claim and binds only by exact match on a defined name
-    # (f09: "buy" must not bind a label).
     defined = _defined_names(rng)
-    is_import = bool(re.match(r"\s*(import|from)\b", rng or ""))
-    if is_import and hits:
-        # An import line evidences an import claim whichever side names
-        # the module: the module words are the claim, wherever they sit.
+    is_import = kind == "import"
+    if is_import:
         return True, "%s+import-line" % hits[-1]
     for h in prehits:
         if any(h == d or h in d or d in h for d in defined):
