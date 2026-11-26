@@ -62,8 +62,16 @@
     other rejects across the sha3/sha256 substitution, those three
     disclosed corners, and the strict-shape boundary rows (stated as
     source-accept/artifact-reject), and the record claims no further
-    divergence. The source states no value,
-    output, or mint constraint and none is added.
+    divergence beyond the field-type accept-more below. The source
+    states no value, output, or mint constraint and none is added.
+
+    Confirmed field-type accept-more (lane 88 r35; review r34 N4 CU-022,
+    stated as artifact-accept/source-reject): a datum with a non-bytes
+    receiver or image field is accepted by the artifact Timeout arm,
+    which never reads those fields, but the original rejects it at
+    entry — decode datum.to[Config] applies the derived strict
+    per-field FromData (HtlcValidator entry; FromDataMacros per-field
+    getters) before arm dispatch.
 
     Strict-shape boundary (decided behaviour, lane 88 r30; stated as
     source-accept/artifact-reject per review r30 B3b, lane 88 r31): the
