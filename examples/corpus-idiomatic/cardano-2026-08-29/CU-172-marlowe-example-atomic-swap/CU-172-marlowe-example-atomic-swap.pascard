@@ -56,8 +56,9 @@
    timeout <= interval start, and a straddling interval is an
    AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 - a pay
    leg transfers exactly min(balance, amountToPay)
-   (ReducePartialPay); Transaction.hs:147-156 (selectAsset, lovelaceToValue imports) - a role-party payment settles at the
-   payout address carrying the (rolesCurrency, role) datum, and
+   (ReducePartialPay), with the role-party payout settling via selectAsset
+   and lovelaceToValue (Transaction.hs:147-156) at the payout address
+   carrying the (rolesCurrency, role) datum, and
    :167-171 - a role-party input carries one (rolesCurrency, role)
    token among the tx inputs.
 
