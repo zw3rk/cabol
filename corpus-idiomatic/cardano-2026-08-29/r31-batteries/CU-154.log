@@ -30,7 +30,7 @@ row accept-unconstrained-redeemer-int          expect=accept default=accept o1=a
 row accept-unconstrained-redeemer-constr1      expect=accept default=accept o1=accept OK
   why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread // original_verdict=reject (V2 () unsafeFromData index 1)
 row reject-before-t2                           expect=reject default=reject o1=reject OK
-  why: source rejects: remainingExpected (tranche2 100 ADA) > locked 10 ADA (Vesting.hs:140); artifact time gate fails // original_verdict=reject (== lane expect)
+  why: source rejects: tranche2 100 ADA above locked (Vesting.hs:139-140); artifact time gate fails // original_verdict=reject (== lane expect)
 row reject-partial-value-covered               expect=reject default=reject o1=reject OK
   why: DISCLOSED DIFFERENCE (dropped value leg, PAS-19(b)): source ACCEPTS (locked 200 ADA covers tranche2 100 ADA, owner signed); artifact rejects (time gate needs validity from 2000) // original_verdict=reject (== lane expect)
 row reject-unsigned                            expect=reject default=reject o1=reject OK
