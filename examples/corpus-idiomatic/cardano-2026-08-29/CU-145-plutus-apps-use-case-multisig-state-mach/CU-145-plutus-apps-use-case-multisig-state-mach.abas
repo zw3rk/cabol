@@ -77,9 +77,9 @@
 ' - Cancel (:214-221) is unguarded, but its constraint
 '   mustValidateInTimeRange (from the proposal deadline) (:215)
 '   lower-bounds validity at a deadline carried inside the unreadable
-'   CollectingSignatures payload, and the full validity interval has no
-'   locked spelling (ABA-20); accepting would authorize the return to
-'   Holding (:218) without that fence.
+'   CollectingSignatures payload; the upper-bound fence spells given a readable
+'   bound (ABA-21-validity-end-fence.abas) but the bound here is unreadable, so
+'   the arm keeps no fence and the return to Holding stays unguarded.
 ' - Pay from CollectingSignatures (:222-237) is guarded by
 '   proposalAccepted (:223; :176-179), exactly the n-of-m
 '   count-of-signatories >= requiredSigs rule CU-144 found

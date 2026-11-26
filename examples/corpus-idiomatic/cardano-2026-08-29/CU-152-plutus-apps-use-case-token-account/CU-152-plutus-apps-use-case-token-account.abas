@@ -45,10 +45,10 @@
 ' The locked AdaBasic surface exposes no transaction input or value
 ' inspection (ABA-08: only Ctx.Signers and Ctx.ValidityStart are
 ' sanctioned context reads) and no value containment or asset-class
-' predicate (ABA-20: value/payment predicates are pre-lock only), so
-' the custody check -- the entire policy -- cannot be spelled.
-' Accepting anyway would authorize spending the account without the
-' token, so the file records unshipped REJECT records (ABA-22(b); CU-094
+' predicate (ABA-20): at-least value predicates spell only through scalar datum
+' fields (ABA-20-value-predicate.abas), and the unrelocated Account parameter leaves
+' the custody check without an operand; accepting anyway would authorize spending
+' the account without the token, so the file records unshipped REJECT records (ABA-22(b); CU-094
 ' and CU-084 precedent) -- record only; nothing ships (see the
 ' lane-99-r27 note above). Source acceptance (record, not a claim):
 ' the source accepts every transaction that consumes at least one of

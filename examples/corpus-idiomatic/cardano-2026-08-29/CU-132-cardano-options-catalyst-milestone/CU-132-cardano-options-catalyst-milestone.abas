@@ -54,8 +54,8 @@
 ' the deposit quantity (:308-315, is_ada :336-338); and the NFT burnt
 ' (:317-318).
 '
-' option_mint has no spending boundary, and only SPENDING CONTEXT is
-' sanctioned here (ABA-20), so it is carried by this header unrendered. It
+' option_mint is unrendered in this spending shell (a MINTING CONTEXT twin spells
+' per ABA-20-minting-own.abas but not the derived-address/output/value legs); it
 ' owes: the token name expected_token_name(redeemer) where the redeemer IS
 ' an output reference (:352-354); burn always allowed (:360-362); and, for
 ' a mint, the redeemer-referenced input consumed (:381-382); a single
@@ -97,9 +97,9 @@
 ' the datum would move parameter selection from script creation to
 ' whoever writes the datum, changing the trust model, and no CONST
 ' spelling exists to hold them instead (ABA-16) -- recorded as a gap. The
-' OptionFeeConfigDatum (types.ak:72-82) has no USES schema and in-file
-' type declarations are pre-lock (ABA-20); its only consumer is the
-' inexpressible fee leg. (probe ABA-13-foreach.abas)
+' OptionFeeConfigDatum (types.ak:72-82) resolves to no USES schema at this base;
+' its only consumer is the inexpressible fee leg (ABA-13-foreach.abas; in-file
+' LIST types spell per ABA-20-infile-type.abas, but no record twin is attempted here).
 '
 ' Posture: every arm fails closed (ABA-22 rung b) -- accepting an
 ' execution, retrieval, or early cancellation without its burn, value, and

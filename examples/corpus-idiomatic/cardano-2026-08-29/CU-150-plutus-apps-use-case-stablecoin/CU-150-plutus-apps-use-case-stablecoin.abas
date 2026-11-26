@@ -44,8 +44,8 @@
 ' Nothing is decodable on this surface. BankState is a four-field
 ' record of Integer token/reserve counts (:116-141, :144-150) plus a
 ' MintingPolicyHash (:149); the datum travels inside the runner's
-' State wrapper, the hash field and the wrapper have no locked-surface
-' type, in-file type declarations are pre-lock only (ABA-20), and no
+' State wrapper; the hash field and the wrapper exceed the flat tag-0 DIM
+' route (ABA-03-zero-field-datum.abas), and no
 ' schema module for BankState resolves at this base -- so the file
 ' has no USES and no DIM, and since every leg below is an unshipped
 ' REJECT record (record only), nothing reads the datum as a typed
@@ -73,19 +73,19 @@
 ' - The oracle fence: verifySignedMessageConstraints (:290, repeated
 '   in step :312) checks the oracle's signature on the rate message
 '   and yields its tx constraints. Signature verification over a
-'   message has no sanctioned predicate here (crypto predicates are
-'   pre-lock only, ABA-20), and the ABA-15 signer-membership idiom
-'   has no spellable key value to test: the oracle is a lifted (probe ABA-20-keyhash-eq.abas)
-'   PaymentPubKey parameter with no constant spelling (ABA-16) and no
-'   datum position to relocate into.
+'   message has no sanctioned message-signature predicate here (ABA-20-sha2-ok.abas
+'   bounds the locked crypto surface to SHA2_256_EQ plus signer membership);
+'   the oracle key spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas), but
+'   the lifted parameters, with nowhere to relocate into, so the
+'   signer-membership idiom cannot stand alone without the message predicate.
 ' - The MintStablecoin leg (:293-298) prices the coins at
 '   stablecoinNominalPrice (:234-243, the lesser of one converted peg
 '   unit and the liabilities, :240), adds the calcFees fee (:252-260),
 '   rounds the Ratio sum into the reserves (:295-297; the
 '   Ratio-then-round convention :54-55), updates the stablecoin
 '   figure (:296) and mints under the forwarding policy (:298):
-'   arithmetic, min and rounding have no fixture or authority
-'   instance (ABA-20), mint constraints and state updates are
+'   Rational arithmetic, min and rounding have no locked-surface instance (ABA-20-let-arith.abas
+'   bounds arithmetic to Int); mint constraints and state updates are
 '   unspellable, and the amount is a redeemer payload.
 ' - The MintReserveCoin leg (:299-304) is the mirror image priced at
 '   reservecoinNominalPrice (:227-232, equity per reservecoin via

@@ -119,10 +119,9 @@
 ' (ABA-08); every leg walks lists, so it needs the iteration and
 ' recursion this surface does not have (ABA-13) and the helper
 ' functions/fixpoints it does not declare (ABA-20); conjunction
-' ladders over the checked conditions have no sanctioned AND/OR
-' spelling (ABA-20); value inspection and per-asset arithmetic
-' over token maps have no surface form (value predicates are (probe ABA-20-value-predicate.abas)
-' pre-lock, ABA-20); decoding reference-input datums into
+' ladders over the checked conditions compose with AND/OR (ABA-20-or-and.abas);
+' value inspection and per-asset arithmetic over token maps exceed the at-least
+' predicates (ABA-20-value-predicate.abas); decoding reference-input datums into
 ' PDirectorySetNode / ProgrammableLogicGlobalParams needs in-file
 ' type declarations and raw-Data unpacking (ABA-07, ABA-20); the
 ' dropFast-style indexed access and the redeemers-map scan are
@@ -130,12 +129,11 @@
 ' fields (proof lists, indexes) are unobservable because only
 ' bare SELECT CASE REDEEMER labels are sanctioned (ABA-12,
 ' ABA-20). The script arguments (protocolParamsCS, and the base
-' validator's stakeCred) are deployment-time configuration with
-' no parameter construct and no sanctioned constant-literal
-' spelling (FAM-2, ABA-16), and a rewarding endpoint reads no
-' script datum they could relocate into (ABA-24), so they are
-' recorded, not relocated (CU-060/CU-227 precedent). The base
-' validator (mkProgrammableLogicBase) is the file's second entry
+' validator's stakeCred) are recorded here rather than carried; credential-typed
+' parameters are not spelled in this shell (FAM-2, ABA-16), and a rewarding
+' endpoint reads no script datum for relocation (ABA-24), so they are
+' recorded, not relocated (CU-060/CU-227 precedent). The base validator
+' (mkProgrammableLogicBase) is the file's second entry
 ' point; per the one-validator-per-artifact convention its owed
 ' policy is documented above, not rendered as a second shell.
 '

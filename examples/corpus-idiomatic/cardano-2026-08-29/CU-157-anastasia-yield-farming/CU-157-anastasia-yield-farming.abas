@@ -65,8 +65,8 @@
 ' operand; the field is kept Address-typed rather than flattened to
 ' a key hash. The redeemer's ownIndex/authIndex payload fields have
 ' no binding beyond bare variant selection (ABA-20). The validator
-' parameters batcherCS and batcherTN have no locked-surface
-' construct either; they are not relocated into the datum (ABA-24)
+' parameters batcherCS and batcherTN spell only as inert ByteString CONSTs
+' (ABA-16-const-bytes.abas); they are not relocated into the datum (ABA-24)
 ' because every leg that consumes them is inexpressible regardless, (probe ABA-08-ctx-inputs.abas)
 ' and no constant-literal spelling exists (ABA-16, FAM-2).
 '

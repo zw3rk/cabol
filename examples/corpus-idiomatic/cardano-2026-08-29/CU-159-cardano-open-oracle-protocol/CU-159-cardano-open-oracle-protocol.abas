@@ -107,17 +107,19 @@
 ' reference-input access or list-head selection, no value or
 ' currency predicate (ABA-20), no reference-output datum decode,
 ' no map lookup or Data-shape inspection, no iteration (ABA-13),
-' no bytestring/hash values or literal spelling for byte strings,
-' currency symbols or token names (FAM-2, ABA-16), and no crypto
-' predicates (blake2b_256 is pre-lock). The subject exercises all
-' of these; the companions additionally need input/output/mint
+' ByteString literals spell (ABA-16-const-bytes.abas), but hash predicates, map lookup
+' and Data-shape inspection do not; currency symbols and token names carry no
+' predicate-usable literal spelling (FAM-2, ABA-16-const-key.abas). The only hashing
+' predicate on the surface is SHA2_256_EQ; the blake2b_256 seal checks are
+' inexpressible, with no broader hash support (ABA-20-sha2-ok.abas). The subject
+' exercises all of these; the companions additionally need input/output/mint
 ' access and address equality.
 '
-' The trustedCs parameter is deployment-time configuration: the
-' surface has no parameter construct and no sanctioned
-' constant-literal spelling (FAM-2, ABA-16), and relocating it
-' into a spender-supplied datum would move trusted-oracle
-' selection into transaction data, changing the policy (ABA-24);
+' The trustedCs parameter is deployment-time configuration, recorded here rather
+' than spelled (a ByteString CONST spells the bytes per ABA-16-const-bytes.abas but
+' cannot select the trusted oracle); relocating it into a spender-supplied datum
+' would move trusted-oracle selection into transaction data, changing the policy
+' (ABA-24);
 ' it is recorded, not relocated (CU-064/CU-060/CU-227 precedent).
 ' No USES module is declared and no DIM is written: the source
 ' binds its spent datum and redeemer unused (:610), and the

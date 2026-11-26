@@ -47,10 +47,11 @@ VALIDATOR Unlock
     ' surface's default for a parameter is relocation into the decoded
     ' datum, but relocation recovers nothing: checking n-of-m needs
     ' list traversal, counting, and threshold logic, and this surface
-    ' has no loop, no list count or element access, and no AND/OR
-    ' combination. The single-signer spelling (one datum key checked
-    ' against Ctx.Signers) exists but would weaken the source's
-    ' multi-party rule to 1-of-m, accepting spends the source rejects.
+    ' has no loop (recursion refused, ABA-20-recursion.abas), no list count or element
+    ' access (AND/OR spells per ABA-20-or-and.abas, but the signatory list is unreadable
+    ' here). The single-signer spelling (one datum key checked against Ctx.Signers)
+    ' exists but would weaken the source's multi-party rule to 1-of-m, accepting
+    ' spends the source rejects.
     '
     ' The file therefore records unshipped REJECT records rather than
     ' authorize a spend whose signature threshold has not been proven --

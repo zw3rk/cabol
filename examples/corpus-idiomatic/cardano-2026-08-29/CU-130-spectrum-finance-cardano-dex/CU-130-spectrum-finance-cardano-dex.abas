@@ -75,9 +75,9 @@
 ' ChangeStakingPool needs mint-value access and head-of-list
 ' (:177-184); Deposit/Redeem need the two proportional-share
 ' inequalities (:276-279). There is no input, output, value or mint
-' access (ABA-08), no iteration (ABA-13), no datum or value
-' comparison, no arithmetic, no list access, and even a conjunction
-' of expressible checks is unattested (boolean AND/OR, ABA-20) --
+' access (ABA-08), no general iteration (ABA-13-foreach.abas), and no datum or value comparison over
+' value maps; value-typed arithmetic and list access are missing, though integer
+' arithmetic and boolean conjunctions spell (ABA-20-let-arith.abas, ABA-20-or-and.abas).
 ' every operand comes from the unreadable machinery above. Each arm
 ' therefore rejects rather than authorize an unverified pool-state
 ' transition.

@@ -95,9 +95,9 @@
 '
 ' Expressibility: only the base spend's purpose exists on this
 ' surface (only SPENDING CONTEXT is sanctioned, ABA-20); the two
-' rewarding validators have no boundary construct at all and are
-' carried by this header unrendered -- re-heading them as spending
-' validators would swap their purposes (CU-055 precedent). The base
+' rewarding validators stay unrendered in this spending shell (a REWARDING CONTEXT
+' twin spells per ABA-20-rewarding.abas); re-heading them as spending validators
+' would swap their purposes (CU-055 precedent). The base
 ' spend's single delegation leg is inexpressible: the locked (probe ABA-08-ctx-inputs.abas)
 ' context exposes only Ctx.Signers and Ctx.ValidityStart (ABA-08),
 ' so there is no withdrawals projection; there is no indexed list
@@ -109,13 +109,12 @@
 '
 ' Parameters: the base spend takes two script parameters,
 ' globalCred and seizeCred (:793) -- the deployment-time
-' credentials of the two stake validators. The surface has no
-' parameter construct and no sanctioned constant-literal spelling (probe ABA-16-const-key.abas)
-' (FAM-2, ABA-16), and relocating them into a spender-supplied
-' datum would move stake-validator selection into transaction
-' data, changing the policy (ABA-24); they are recorded, not
-' relocated (CU-060/CU-227 precedent). The base spend reads no
-' script datum, so there is no DIM to relocate into.
+' credentials of the two stake validators, recorded here rather than carried:
+' credential-typed parameters are not spelled in this shell (FAM-2, ABA-16),
+' and relocating them into a spender-supplied datum would move stake-validator
+' selection into transaction data, changing the policy (ABA-24); they are recorded,
+' not relocated (CU-060/CU-227 precedent). The base spend reads no script datum,
+' so there is no DIM to relocate into.
 '
 ' No USES module is declared: the rendered endpoint decodes no
 ' script datum (its inputs are the two credential parameters and

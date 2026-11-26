@@ -104,8 +104,8 @@
 ' no expressible leg reads them. The source Ongoing, AwaitingPayout (probe ABA-08-ctx-outputs.abas)
 ' and Finished constructors are flattened into that record (no in-file
 ' type declarations on this surface, ABA-20); the sealed-bid list
-' [SealedBid] (:93-99, :118) has no locked-surface type (hashed byte
-' strings and addresses) and is not carried.
+' [SealedBid] (:93-99, :118) is not carried: no datum-carried list-of-records
+' spelling exists on this surface (scalar predicates only, ABA-20-value-predicate.abas).
 
 CONTRACT FamilySealedBidAuction
 TARGET PlutusV3

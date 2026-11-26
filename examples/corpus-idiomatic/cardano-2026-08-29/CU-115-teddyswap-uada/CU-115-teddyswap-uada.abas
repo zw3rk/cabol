@@ -73,17 +73,18 @@
 '   False (uada.py:214-215).
 '
 ' None of that policy is expressible on this surface. Only the
-' SPENDING CONTEXT boundary exists here (ABA-20), so the Minting
-' and Rewarding branches have no boundary at all and there is no
-' purpose dispatch. There is no withdrawal-map projection, no
+' SPENDING CONTEXT boundary carries this file (ABA-20); the Minting and Rewarding
+' branches stay unrendered -- their withdrawal-coupling, fee and supply-invariant
+' legs exceed the boundary (ABA-20-minting-own.abas), including the withdrawal-map projection, no
 ' transaction input, output or reference-input access and no
 ' indexed lookup (value predicates are at-least-only, ABA-20-value-predicate.abas); no exact value reads by policy id and token
 ' name, no own-script-hash or payment-credential projection
 ' (get_script_hash spans all three purposes), no address or
 ' output-datum equality, no datum-variant discrimination (the
 ' source datum is Union[UAdaStakingPosition, Nothing]), no
-' fraction arithmetic or ceiling, and no quantity arithmetic
-' (subtraction, negation) or comparison over amounts. The redeemer
+' volume-derived fraction and ceiling quotients, and quantity subtraction, negation
+' and comparison over unreadable value operands; integer arithmetic spells over
+' readable operands only (ABA-20-let-arith.abas); the redeemer
 ' variants carry the indices the policy indexes by, and redeemer
 ' access is limited to bare SELECT CASE REDEEMER selection
 ' (ABA-12, ABA-20), so no field of it can be read. The source

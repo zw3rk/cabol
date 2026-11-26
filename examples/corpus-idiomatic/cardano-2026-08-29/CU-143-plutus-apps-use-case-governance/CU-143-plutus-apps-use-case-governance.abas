@@ -67,8 +67,9 @@
 ' votes map (ABA-13). baseTokenName (:126) has no on-chain consumer
 ' at all: it seeds only the off-chain token naming of the new-law
 ' endpoint (:225, mkTokenName :171-172). No parameter relocates and
-' no placeholder is invented: this surface has no sanctioned
-' constant-literal spelling (ABA-16, ABA-24(3)).
+' endpoint (:225, mkTokenName :171-172). No parameter relocates: the datum
+' position is unspellable, consumers are gapped, and ByteString CONSTs
+' (ABA-16-const-bytes.abas) cannot wire parameter selection into the policy.
 '
 ' All four policy legs are inexpressible (ABA-22 rung b):
 ' - MintTokens (:187-191) folds votingValue over zip initialHolders
@@ -90,9 +91,10 @@
 '   (votingDeadline p - 1) (:199): map traversal (ABA-13), output
 '   payment (ABA-20) and the - 1 arithmetic are gapped, the
 '   deadline operand sits inside the unreadable Voting payload
-'   (:83, :90), and the full validity interval has no locked
-'   spelling (ABA-20); accepting would record an unverified vote
-'   without its fence.
+'   deadline operand sits inside the unreadable Voting payload (:83, :90);
+'   the upper-bound fence spells given a readable bound (ABA-21-validity-end-fence.abas)
+'   but the bound here is unreadable, so the arm keeps no fence and accepting
+'   would record an unverified vote without it.
 ' - FinishVoting (:204-206) counts the True votes (Sum ayes, :205),
 '   accepts the proposal only when ayes >= requiredVotes (:206,
 '   threshold :130), then swaps the law and clears the vote (:206):

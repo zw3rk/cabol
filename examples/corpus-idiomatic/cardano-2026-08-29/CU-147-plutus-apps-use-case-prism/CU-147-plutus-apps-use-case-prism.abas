@@ -75,9 +75,9 @@
 ' record (ABA-22 rung b; record only): the source destroys
 ' the token with
 ' mustMintValue (inv ucToken) (:74, "-- Destroy the token") and
-' moves to State Revoked with an empty value (:75). Mint-field
-' inspection has no sanctioned spelling here (the CU-092 mint
-' gap; ABA-20) and neither has the continuation output, and
+' moves to State Revoked with an empty value (:75). The continuation output
+' is unspellable here (ABA-08-ctx-outputs.abas), so the burn leg fails closed
+' with or without a mint inspection spelling, and
 ' accepting a revoke without the burn proof would retire the
 ' credential while its token stays live -- an unverified state
 ' transition.
@@ -135,10 +135,9 @@ VALIDATOR Credential
             REQUIRE CredentialDatum.AuthorityAddress IN Ctx.Signers
             ' The source's revoke also burns the credential token
             ' and parks the machine at Revoked
-            ' (StateMachine.hs:74-75); mint inspection and the
-            ' continuation output have no sanctioned spelling here,
-            ' so the REJECT below stands after the signature gate
-            ' (intended record; the file does not check).
+            ' (StateMachine.hs:74-75, ABA-08-ctx-outputs.abas); the continuation output
+            ' has no sanctioned spelling on this surface (ABA-08-ctx-outputs.abas), so the
+            ' REJECT below stands after the signature gate (intended record; the file does not check).
             REJECT "credential token burn cannot be verified"
         CASE ELSE
             ' Any other redeemer shape fails the source's IDAction

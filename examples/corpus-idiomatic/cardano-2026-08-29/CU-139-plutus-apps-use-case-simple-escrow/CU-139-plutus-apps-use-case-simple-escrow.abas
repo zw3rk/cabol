@@ -34,8 +34,8 @@
 '   on inclusiveUpperBound :335-340): every validity instant strictly
 '   before the deadline -- an upper-bound test, while the surface
 '   exposes only the lower bound Ctx.ValidityStart; LD-A3 names a
-'   separately exposed full validity interval with no locked spelling
-'   (ABA-20 gap), so the fence is inexpressible.
+'   separately exposed full-validity spelling: the upper-bound fence
+'   (ABA-21-validity-end-fence.abas), unkeepable here for want of the deadline operand.
 ' - Payment (:116): valuePaidTo txInfo (unPaymentPubKeyHash payee)
 '   `geq` expecting. valuePaidTo = mconcat (pubKeyOutputsAt pkh ptx)
 '   (pinned PlutusLedgerApi.V2.Contexts.hs:238-240) enumerates the

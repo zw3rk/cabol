@@ -53,9 +53,9 @@
 ' sanctioned context readings here are Ctx.Signers and Ctx.ValidityStart
 ' (ABA-08). The owner signature is the one leg whose check form exists
 ' (typed membership in Ctx.Signers, ABA-15), but its operand is a
-' hardcoded key hash and this surface has no constant-literal spelling
-' for one (ABA-16, FAM-2). Relocating MintingParams into a datum
-' (ABA-24(3) default) is set aside (the CU-128 posture): the source
+' hardcoded key hash spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas); the
+' FAM-2 gap is policy/token-name literals (ABA-16), so relocating MintingParams
+' into a datum (ABA-24(3) default) is set aside (the CU-128 posture): the source
 ' policy has no datum at all, and with the parameters bound the gate (probe ABA-20-minting-own.abas)
 ' and the deadline leg would stay inexpressible -- relocation would (probe ABA-20-minting-own.abas)
 ' only distort the datum shape and the trust model. The deadline leg
@@ -89,10 +89,10 @@ VALIDATOR Mint
     DIM MintedUnderSymbol AS Integer = Ctx.Mint
 
     ' The whole MYIELD policy -- mint-shape gate, owner signature, the
-    ' before-deadline mint window -- is inexpressible here (see the
-    ' provenance notes above): the minting purpose, mint-value access,
-    ' the owner key-hash literal and the validity-range upper bound are
-    ' all gapped (ABA-08, ABA-16, ABA-20). No accept is spelled here;
+    ' before-deadline mint window -- is inexpressible here (ABA-20-minting-own.abas;
+    ' see the provenance notes above): the exact single-entry mint-shape gate and the fixed-
+    ' deadline bound operand are gapped (ABA-08, ABA-16-const-key.abas, ABA-20-minting-own.abas); key-hash CONSTs
+    ' and upper-bound fences spell (ABA-20-keyhash-eq.abas, ABA-21-validity-end-fence.abas). No accept is spelled here;
     ' the REJECT below is unreached (check refuses at line 89).
     REJECT "myield mint policy cannot be verified on this surface"
 END VALIDATOR

@@ -56,11 +56,10 @@
 ' serialized script can brute-force the password against the
 ' embedded hash (:61-65).
 '
-' Nothing of that guard is expressible on this surface. There is no
-' SHA3-256 or any crypto predicate (ABA-20; the pre-lock FC06
-' spelling is not locked-surface syntax), no bytestring values and
-' no sanctioned constant spelling for an embedded hash or password
-' (FAM-2, ABA-16), and no validator-parameter construct (ABA-24).
+' Nothing of that guard is expressible here (SHA3-256 lacks a locked predicate, ABA-20-crypto-sha3.abas);
+' the pre-lock FC06 spelling is not locked-surface syntax, while hash and password
+' operands spell as ByteString CONSTs (ABA-16-const-bytes.abas); no PARAMETER is
+' bound in this shell (PARAMETERs spell in legacy shells, ABA-13-foreach-ok.abas).
 ' The redeemer is a constructor-less bytestring, so even LD-A4's
 ' bare SELECT CASE shape would fabricate a redeemer ABI the source
 ' does not have (CU-133/CU-081 posture). The password parameter
