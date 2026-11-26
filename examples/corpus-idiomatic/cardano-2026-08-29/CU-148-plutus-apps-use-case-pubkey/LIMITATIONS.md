@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Source validator is parameterized by PaymentPubKeyHash (mkTypedValidatorParam, PubKey.hs:47-52); the locked surface has no validator-parameter construct (style-guide ABA-20 gap table), so the key hash travels in the datum field Owner - boundary deviation, accept condition unchanged.
-- Source datum is unit () (PubKey.hs:44-45); translated datum PubKeyDatum carries one field Owner AS PaymentKeyHash - consequence of the parameter-to-datum move above.
+- Source datum is unit (). type instance PubKeyContract (PubKey.hs:44-45); translated datum PubKeyDatum carries one field Owner AS PaymentKeyHash - consequence of the parameter-to-datum move above.
 - Off-chain lock flow (Constraints.mustPayToTheScriptWithDatumInTx :79, mkTxConstraints/submitUnbalancedTx :81-82, awaitTxConfirmed :84, script-output ref discovery :85-87) is PAB client monad code with no on-chain locked-surface counterpart - not translated.
 - Chain-index sync workaround (awaitChainIndexSlot polling loop and TipAtGenesis handling, :111-132, and the source TODO block :92-110) is off-chain client code - not translated.
 - PubKeyError variants (ScriptOutputMissing, MultipleScriptOutputs, PKContractError, :54-59) are client-side error types - not translated; the on-chain surface fails via failed REQUIRE only.
@@ -17,7 +17,7 @@ Lane uncertainties for the reviewer: Schema module PubKeyDatumV1 (field Owner: P
 ## cabol
 
 - Validator parameter moved into datum: source parameterizes mkValidator by PaymentPubKeyHash (PubKey.hs:38-39, 47-52); the locked surface has no parameterized-validator construct, so AUTHORIZED-PKH is carried in the spending datum (CBL-25/26 gap).
-- Datum shape changed: source datum is unit () with no policy content (PubKey.hs:44-45); replaced by the pkh-carrying PUBKEY-DATUM (consequence of the parameter move).
+- Datum shape changed: source datum is unit () with no policy content. type instance PubKeyContract (PubKey.hs:44-45); replaced by the pkh-carrying PUBKEY-DATUM (consequence of the parameter move).
 - Added omitted-datum guard: IF PUBKEY-DATUM IS NOT OMITTED ... ELSE REJECT has no source counterpart (compile-time key; unit datum always inline) - carrier necessity, not a strengthening of the signer check.
 - Off-chain contract machinery untranslated: tx build/submit (mustPayToTheScriptWithDatumInTx, mkTxConstraints, adjustUnbalancedTx, submitUnbalancedTx, PubKey.hs:76-82), awaitTxConfirmed (:84), produced-output ref filtering (:85-87), unspentTxOutFromRef (:114) and the PubKeyError taxonomy (:54-64) are PAB client-side with no on-chain cabol surface.
 - awaitChainIndexSlot chain-index sync polling (:119-132) is off-chain only; untranslated.
@@ -52,7 +52,7 @@ Lane uncertainties for the reviewer: PubKeyDatumV1 is named, not present as a re
 ## pascard
 
 - Validator parameter PaymentPubKeyHash (typedValidator, PubKey.hs:47-52) is a typed script parameter on the locked surface (PAS-26 `params ... owner: PaymentKeyHash`, valued per instance from the deployment sidecar r31-batteries/CU-148.params.json): key selection stays at script configuration, exactly like the source's mkTypedValidatorParam instantiation. No key-hash literal is invented and no key moves into the datum (lane l88 r31, review r30 B1; the retired r27 form relocated the parameter into the datum — superseded).
-- Source datum () (PubKey.hs:44-45) is the empty record UnitDatum (tag 0, exactly zero fields). Decided strictness difference (review r31 B2(a)): the source ACCEPTS Constr 0 [I 1] (plutus-tx TH nullary-constructor decoder checks only the index and ignores fields) while the artifact rejects (r31 battery row reject-malformed-datum-field, source-accept/artifact-reject). Constr 1 [] is rejected by both (index mismatch; row reject-malformed-datum-tag1).
+- Source datum declaration: DatumType type instance for PubKeyContract (PubKey.hs:44-45). It is the empty record UnitDatum (tag 0, exactly zero fields). Decided strictness difference (review r31 B2(a)): the source ACCEPTS Constr 0 [I 1] (plutus-tx TH nullary-constructor decoder checks only the index and ignores fields) while the artifact rejects (r31 battery row reject-malformed-datum-field, source-accept/artifact-reject). Constr 1 [] is rejected by both (index mismatch; row reject-malformed-datum-tag1).
 - DISCLOSED V2-TO-V3 DIFFERENCE (review r31 N5): the mint-purpose twin is notionally source-accept (V1/V2 3-argument validator at minting returns a lambda) and artifact-reject (SpendingScript cast fails on a minting ScriptInfo; battery row reject-mint-purpose-twin).
 - DISCLOSED DIFFERENCE (review r30 N3): the redeemer stays unconstrained (no case dispatch), so any redeemer is accepted here while the source — a Plutus V2 typed validator — rejects every non-unit redeemer in its () decoder (battery rows accept-unconstrained-redeemer-int, accept-unconstrained-redeemer-constr1: original reject, artifact accept — disclosed accept-more). The V2 source runs the V3 context here; the read validity/signatory/mint legs coincide.
 - Off-chain pubKeyContract driver (lock via mustPayToTheScriptWithDatumInTx, adjustUnbalancedTx/submitUnbalancedTx, awaitTxConfirmed, script-output-ref selection, PubKey.hs:68-116) untranslated: wallet/PAB host effects, no I/O on this surface (PAS-15(14)).
