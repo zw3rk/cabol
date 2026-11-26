@@ -19,7 +19,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-redeem-valid                        expect=accept default=accept o1=accept OK
-  why: source accepts: validity [100,200) before deadline 5000, recipient paid 1500 (Escrow.hs:211-212)
+  why: source accepts: validity [100,200) before deadline 5000 (escrowDeadline-after fence), recipient paid 1500 via meetsTarget (Escrow.hs:211-212)
 row reject-redeem-late                         expect=reject default=accept o1=accept MISMATCH
   why: source rejects: escrowDeadline-after fails past deadline 5000 (Escrow.hs:211) though target paid; artifact accepts on payment alone
   default exit=0 tail: ({cpu: 15044439 | mem: 65253})
