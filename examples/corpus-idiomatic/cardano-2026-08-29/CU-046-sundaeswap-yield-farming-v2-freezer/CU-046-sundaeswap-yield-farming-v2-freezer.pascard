@@ -7,8 +7,9 @@
    ctx.transaction.validity_range) (freezer.ak:27-31). Datum ABI: the
    record keeps the consumed subset only (owner: PaymentKeyHash,
    coarsened from the source's MultisigScript tree per the
-   CU-145/CU-157 nominal-coarsening precedent); the data field is never
-   read on-chain (freezer.ak:14). No redeemer dispatch: the source
+   CU-145/CU-157 nominal-coarsening precedent); note: the StakeDatum
+   Data above is an unused store type (freezer.ak:9-14). The data
+   field is never read on-chain. No redeemer dispatch: the source
    redeemer is Void and never read. RECORDED GAP (lane 88 r27): the unit
    ships no artifact. The r22 form requires SignedBy(Datum.owner) and
    compiles, but it is VACUOUS on source-shaped data: the declared

@@ -32,7 +32,7 @@
   {
    "name": "reject-withdraw-always",
    "expect": "reject",
-   "why": "PROBE fail-open: artifact Withdraw arm bare-accepts; source WITHDRAW is unconditional fail (auction.ak:179)",
+   "why": "PROBE fail-open: artifact Withdraw arm bare-accepts; WITHDRAW will fail (auction.ak:179)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
   },
   {

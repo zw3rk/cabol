@@ -75,10 +75,12 @@
    surface, PAS-10 - CU-050 wording); the Aiken trace strings are
    dropped with the reject channel (PAS-07).
 
-   Datum ABI: all twelve SwapDatum fields are typed outside the
-   evidenced {PaymentKeyHash, Integer} set - PolicyId, AssetName,
-   Rational{numerator, denominator}, Option<OutputReference>,
-   Option<Int> (types.ak:5-20, common/types.ak:11-14; PAS-15(10)) -
+   Datum SwapDatum beacon_id pair_beacon offer_id offer_name
+   offer_beacon ask_id ask_name ask_beacon swap_price prev_input
+   expiration PolicyId AssetName Rational Option OutputReference Int
+   (types.ak:5-20, common/types.ak:11-14; All twelve SwapDatum fields
+   are typed outside the evidenced {PaymentKeyHash, Integer} set.
+   PAS-15(10)) -
    and none feeds an expressible guard (the prices' only
    comparison-shaped use, the >0 checks, lives in the unmapped
    beacon_destination_check path: trace_if_false offer_beacon
