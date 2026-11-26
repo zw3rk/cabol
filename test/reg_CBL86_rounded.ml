@@ -290,6 +290,47 @@ let expect_parse_refusal ~code ~label ~source ~needle =
         (label ^ ": refusal mentions " ^ needle ^ ", got: " ^ msg)
         (go 0)
 
+(** Assert the program is refused in lowering with the located CBL-80
+    carrying exactly [body] at ([line], [col]). Mirrors the
+    decimal-alignment suite's [check_refused_cbl80]: file-backed (temp
+    .cabol + parse_file) so the VALUE-literal slice resolves exactly
+    like the CLI. *)
+let check_refused_cbl80 ~label ~source ~line ~col ~body =
+  let path = Filename.temp_file "reg_c86r_refuse_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      (match Parse.parse_file path with
+      | Error err ->
+          assert_failure
+            (Printf.sprintf "%s: parse error: %s" label
+               (Parse.format_error err))
+      | Ok program -> (
+      match
+        (try
+           let _ = Transform.transform_program_with_locations program in
+           None
+         with Transform_error.Error
+                (Transform_error.StringRule (loc, code, got)) ->
+           Some (loc, code, got))
+      with
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: expected CBL-80 refusal, compiled" label)
+      | Some (loc, code, got) ->
+          (* Stored locs stay 0-based (D4); the CLI prints [col_start
+             + 1], so [~col] pins the CLI-visible column. *)
+          assert_equal ~msg:(label ^ ": code") "CBL-80" code;
+          assert_equal ~msg:(label ^ ": line") line
+            loc.Cabol_common.Ast.line_start;
+          assert_equal ~msg:(label ^ ": col") col
+            (loc.Cabol_common.Ast.col_start + 1);
+          assert_equal ~msg:(label ^ ": body") body got)))
+
 let int_result s = Printf.sprintf "(program 1.1.0 (con integer %s))" s
 
 (* ------------------------------------------------------------------ *)
@@ -679,27 +720,39 @@ let add_v_half _ =
          \           GOBACK RETURNING WS-M.")
     ~expected:(int_result "50")
 
-(* Oracle (17(1)): VALUE 10 into 9V9 aligns to 10.0;
-   SUBTRACT 1 gives 9.0 -> 90. *)
+(* Lane 86 r32 (review r30 B3): VALUE 10 into 9V9 refuses with a
+   located CBL-80 (two integer digits into one integer slot), so the
+   17(1) runtime oracle (SUBTRACT 1 gives 9.0 -> 90) no longer applies:
+   its premise — that the source compiles — was the r29 total-digit
+   rule B3 corrected. COBOL refuses the same-shape VALUE 12 (reviewer
+   COBOL table); VALUE 10 is the identical shape and refuses the same
+   way. Runtime SUBTRACT alignment stays covered by the s01 family. *)
 let subtract_aligns_scale _ =
-  check_value ~label:"subtract-aligns-scale"
+  check_refused_cbl80 ~label:"subtract-aligns-scale"
     ~source:
       (prog "       01 WS-M PIC 9V9 VALUE 10."
          "       MAIN.\n\
          \           SUBTRACT 1 FROM WS-M ROUNDED.\n\
          \           GOBACK RETURNING WS-M.")
-    ~expected:(int_result "90")
+    ~line:8 ~col:30
+    ~body:
+      "numeric item WS-M (PIC 9V9) cannot have the VALUE 10: 10 needs 2 \
+       digits but PIC 9V9 holds 1; use a wider PIC or a smaller VALUE"
 
-(* Oracle (17(1)): VALUE 15 into 9V9 aligns to 15.0;
-   SUBTRACT 1 gives 14.0 -> 140. *)
+(* Lane 86 r32 (review r30 B3): VALUE 15 into 9V9 refuses with a
+   located CBL-80, same reason as above (the 17(1) oracle expected
+   14.0 -> 140 under the old accept). *)
 let subtract_v_half _ =
-  check_value ~label:"subtract-v-half"
+  check_refused_cbl80 ~label:"subtract-v-half"
     ~source:
       (prog "       01 WS-M PIC 9V9 VALUE 15."
          "       MAIN.\n\
          \           SUBTRACT 1 FROM WS-M ROUNDED.\n\
          \           GOBACK RETURNING WS-M.")
-    ~expected:(int_result "140")
+    ~line:8 ~col:30
+    ~body:
+      "numeric item WS-M (PIC 9V9) cannot have the VALUE 15: 15 needs 2 \
+       digits but PIC 9V9 holds 1; use a wider PIC or a smaller VALUE"
 
 (* Oracle: 19/2 into PIC 9 with ON SIZE ERROR: 9.5 rounds to 10,
    which overflows; N keeps 0 and the ON body runs (F = 7). *)
