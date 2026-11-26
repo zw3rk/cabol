@@ -31,7 +31,7 @@
    spelled ValuePaidToAtLeast with the source's deliberate at-least excess
    tolerance; the guard (Escrow.hs:211) is above, an upper-bound requirement,
    the whole validity range strictly before the deadline
-   (vendored plutus Interval.hs:430-431), and
+   via after-upperBound (vendored plutus Interval.hs:430-431), and
    no upper-bound Validity predicate is evidenced on this surface, so that
    leg is dropped and the Redeem residual is fail-open in time. The Refund
    branch keeps both source legs: (escrowDeadline - 1) before
