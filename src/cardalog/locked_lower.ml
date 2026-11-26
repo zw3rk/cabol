@@ -1604,18 +1604,15 @@ let compile_with ?requested_optimization ?output_file
     match !offered_policy with
     | Some policy -> policy
     | None ->
-        (* Lane 94 r31: key D2 off the effective level exactly as the CLI
-           wrapper and [with_effective_policy] do (D2 user decision
-           2026-11-05: kind probes drop at default/O3, -O0/-O1 keep them).
-           A direct [LL.compile] caller otherwise lowers d2-off even at
-           O3-effective, emitting a deeper term than the product route
-           for the same source (locked-range:51 measured 1036 vs 960). *)
-        let policy =
-          policy_of_program ~filename typed
-          |> Cabol_common.Check_policy.with_d2_for_level
-               (Option.value requested_optimization
-                  ~default:Cabol_common.Optimization_level.default)
-        in
+        (* Direct-LL callers lower without D2 (d2-off), exactly like
+           [CP.all_on]: D2 kind-probe drops live only in the CLI wrapper
+           and [with_effective_policy] (D2 user decision 2026-11-05).
+           Do NOT key D2 here: test_default_identical pins direct-LL
+           default byte-identical to all_on, and the epf1/head-redeemer
+           suites pin the d2-off programmed-error behavior. A direct-LL
+           program that fits only with D2 (e.g. locked-range:51, 1036 vs
+           960) refuses loudly; the CLI product route accepts it. *)
+        let policy = policy_of_program ~filename typed in
         Cabol_common.Check_policy.report policy;
         policy
   in
