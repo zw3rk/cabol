@@ -536,6 +536,7 @@ let perform_marker_name (v : string) =
   else None
 
 module VarSet = Set.Make (String)
+module VarMap = Map.Make (String)
 
 (** Storage base name: sees through [_q_] qualification
     ([GROUP_q_LEAF] and [LEAF] name the same storage). *)
@@ -579,45 +580,133 @@ let rec lambda_params t acc =
   | THalt x -> lambda_params x acc
   | _ -> acc
 
+(** Lane 86 r32 (review r30 B4): physical-identity memo for free-variable
+    queries. Statement chaining queries free variables of the growing rest
+    once per statement ([lane86_share_join_rest]'s join parameters,
+    [share_after_at_top]'s sweep params), and resolution queries them per
+    binder ([repair_joins], [uses_var]); each query walks the whole subterm
+    while the queried rests nest physically (each new rest embeds the
+    previous rest node unchanged), so the total is quadratic. Memoizing per
+    physical node makes the total linear in distinct nodes: an inner rest
+    hits the memo in O(1); only genuinely new nodes are visited, once each.
+    Keys are weak ([Ephemeron]) so rebuilt/discarded intermediates do not
+    leak — entries vanish with their nodes. Identity is physical ([==])
+    with pointer-bits hashing: the [Obj.magic] reinterprets the pointer as
+    an int for hashing only and the key is never dereferenced through it;
+    dead keys can never match by Ephemeron semantics, and a reused address
+    implies the old key is dead, so hits are always the same immutable
+    term. Terms are never mutated in place, so a node's set never changes.
+    Two tables because the traversals treat continuation binders
+    differently ([free_vars] binds them, [body_free_vars] does not). *)
+module PhysTerm = struct
+  type t = term
+
+  let equal = ( == )
+  let hash t = Hashtbl.hash (Obj.magic t : int)
+end
+
+module TermMemo = Ephemeron.K1.Make (PhysTerm)
+
+let free_memo_full : VarSet.t TermMemo.t = TermMemo.create 1024
+let free_memo_body : VarSet.t TermMemo.t = TermMemo.create 1024
+
+(** Absolute free variables ([free_vars] with an empty bound), memoized. *)
+let rec abs_free_full t =
+  match TermMemo.find free_memo_full t with
+  | s -> s
+  | exception Not_found ->
+      let s =
+        match t with
+        | TLocated (_, t) -> abs_free_full t
+        | TValue _ -> VarSet.empty
+        | TVar v -> VarSet.singleton v
+        | TLet (x, e, b) ->
+            VarSet.union (abs_free_full e)
+              (VarSet.remove x (abs_free_full b))
+        | TLetCont (k, ps, c, a) ->
+            let fc = abs_free_full c in
+            let fc =
+              List.fold_left (fun s p -> VarSet.remove p s) fc ps
+            in
+            let fc = VarSet.remove k fc in
+            VarSet.union fc (VarSet.remove k (abs_free_full a))
+        | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+            VarSet.remove v (abs_free_full inner)
+        | TApp (f, args) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_full t))
+              (abs_free_full f) args
+        | TContApp (k, args) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_full t))
+              (VarSet.singleton k) args
+        | TPrimApp (_, args, k) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_full t))
+              (VarSet.singleton k) args
+        | TIf (c, th, el) ->
+            VarSet.union (abs_free_full c)
+              (VarSet.union (abs_free_full th) (abs_free_full el))
+        | TSelect (e, _) -> abs_free_full e
+        | THalt x -> abs_free_full x
+        | TError _ -> VarSet.empty
+      in
+      TermMemo.add free_memo_full t s;
+      s
+
+(** Absolute free variables ([body_free_vars]: continuation binders in
+    [TContApp]/[TPrimApp]/[TLetCont] position are not value variables),
+    memoized. *)
+let rec abs_free_body t =
+  match TermMemo.find free_memo_body t with
+  | s -> s
+  | exception Not_found ->
+      let s =
+        match t with
+        | TLocated (_, t) -> abs_free_body t
+        | TValue _ -> VarSet.empty
+        | TVar x -> VarSet.singleton x
+        | TLet (x, e, b) ->
+            VarSet.union (abs_free_body e)
+              (VarSet.remove x (abs_free_body b))
+        | TLetCont (_, ps, c, a) ->
+            let fc = abs_free_body c in
+            let fc =
+              List.fold_left (fun s p -> VarSet.remove p s) fc ps
+            in
+            VarSet.union fc (abs_free_body a)
+        | TApp (TValue (VBuiltin "lambda"), [ TVar p; b ]) ->
+            VarSet.remove p (abs_free_body b)
+        | TApp (f, args) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_body t))
+              (abs_free_body f) args
+        | TContApp (_, args) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_body t))
+              VarSet.empty args
+        | TPrimApp (_, args, _) ->
+            List.fold_left
+              (fun s t -> VarSet.union s (abs_free_body t))
+              VarSet.empty args
+        | TIf (c, th, el) ->
+            VarSet.union (abs_free_body c)
+              (VarSet.union (abs_free_body th) (abs_free_body el))
+        | TSelect (e, _) -> abs_free_body e
+        | THalt x -> abs_free_body x
+        | TError _ -> VarSet.empty
+      in
+      TermMemo.add free_memo_body t s;
+      s
+
 (** True free variables of a term (paragraph markers included: they
     are never bound). *)
-let rec free_vars bound t =
-  match t with
-  | TLocated (_, t) -> free_vars bound t
-  | TValue _ -> VarSet.empty
-  | TVar v ->
-      if VarSet.mem v bound then VarSet.empty else VarSet.singleton v
-  | TLet (x, e, b) ->
-      VarSet.union (free_vars bound e)
-        (free_vars (VarSet.add x bound) b)
-  | TLetCont (k, ps, c, a) ->
-      let bound_k = VarSet.add k bound in
-      let bound_c =
-        List.fold_left (fun s p -> VarSet.add p s) bound_k ps
-      in
-      VarSet.union (free_vars bound_c c) (free_vars bound_k a)
-  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
-      free_vars (VarSet.add v bound) inner
-  | TApp (f, args) ->
-      List.fold_left
-        (fun s t -> VarSet.union s (free_vars bound t))
-        (free_vars bound f) args
-  | TContApp (k, args) ->
-      List.fold_left
-        (fun s t -> VarSet.union s (free_vars bound t))
-        (if VarSet.mem k bound then VarSet.empty else VarSet.singleton k)
-        args
-  | TPrimApp (_, args, k) ->
-      List.fold_left
-        (fun s t -> VarSet.union s (free_vars bound t))
-        (if VarSet.mem k bound then VarSet.empty else VarSet.singleton k)
-        args
-  | TIf (c, th, el) ->
-      VarSet.union (free_vars bound c)
-        (VarSet.union (free_vars bound th) (free_vars bound el))
-  | TSelect (e, _) -> free_vars bound e
-  | THalt x -> free_vars bound x
-  | TError _ -> VarSet.empty
+let free_vars bound t =
+  (* A bound name only filters the absolute set: binders are handled
+     identically inside [abs_free_full], so diffing afterwards is
+     exact. The common empty-bound call is the memo hit itself. *)
+  if VarSet.is_empty bound then abs_free_full t
+  else VarSet.diff (abs_free_full t) bound
 
 (** True iff a term still calls an unresolved paragraph marker (whose
     body may read anything). *)
@@ -2160,41 +2249,10 @@ and lane86_share_join_rest count ?(force_gate = false) ?(push = false)
        same binding); continuation names live in a separate namespace
        and never occur as free value variables, so they are never
        parameters. *)
-    let rec fv bound t =
-      match t with
-      | TLocated (_, t) -> fv bound t
-      | TValue _ -> VarSet.empty
-      | TVar v ->
-          if VarSet.mem v bound then VarSet.empty else VarSet.singleton v
-      | TLet (x, e, b) ->
-          VarSet.union (fv bound e) (fv (VarSet.add x bound) b)
-      | TLetCont (_, ps, c, a) ->
-          let bound_c =
-            List.fold_left (fun s p -> VarSet.add p s) bound ps
-          in
-          VarSet.union (fv bound_c c) (fv bound a)
-      | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
-          fv (VarSet.add v bound) inner
-      | TApp (f, args) ->
-          List.fold_left
-            (fun s t -> VarSet.union s (fv bound t))
-            (fv bound f) args
-      | TContApp (_, args) ->
-          List.fold_left
-            (fun s t -> VarSet.union s (fv bound t))
-            VarSet.empty args
-      | TPrimApp (_, args, _) ->
-          List.fold_left
-            (fun s t -> VarSet.union s (fv bound t))
-            VarSet.empty args
-      | TIf (c, th, el) ->
-          VarSet.union (fv bound c)
-            (VarSet.union (fv bound th) (fv bound el))
-      | TSelect (e, _) -> fv bound e
-      | THalt x -> fv bound x
-      | TError _ -> VarSet.empty
-    in
-    let params = VarSet.elements (fv VarSet.empty after) in
+    (* Lane 86 r32 (review r30 B4): memoized ([abs_free_body],
+       arm-for-arm identical); the per-statement walk of the growing
+       rest was the transform share of the B4 superlinearity. *)
+    let params = VarSet.elements (abs_free_body after) in
     let k = fresh_cont "lane86join" in
     let jump = TContApp (k, List.map (fun v -> TVar v) params) in
     (* Value arms (a bare variable or literal, as in the sign
@@ -2388,41 +2446,16 @@ let rec wrap_trailing_marker body_term =
     continuation names in [TContApp]/[TPrimApp] position are NOT
     collected. A shared continuation keeps its outer continuation
     references bound to the enclosing scope; they must never become
-    value parameters (which would mistarget the jump at codegen). *)
-let rec free_cps_vars bound t =
-  match t with
-  | TLocated (_, t) -> free_cps_vars bound t
-  | TValue _ -> VarSet.empty
-  | TVar v ->
-      if VarSet.mem v bound then VarSet.empty else VarSet.singleton v
-  | TLet (x, e, b) ->
-      VarSet.union (free_cps_vars bound e)
-        (free_cps_vars (VarSet.add x bound) b)
-  | TLetCont (_, ps, c, a) ->
-      let bound_c =
-        List.fold_left (fun s p -> VarSet.add p s) bound ps
-      in
-      VarSet.union (free_cps_vars bound_c c) (free_cps_vars bound a)
-  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
-      free_cps_vars (VarSet.add v bound) inner
-  | TApp (f, args) ->
-      List.fold_left
-        (fun s t -> VarSet.union s (free_cps_vars bound t))
-        (free_cps_vars bound f) args
-  | TContApp (_, args) ->
-      List.fold_left
-        (fun s t -> VarSet.union s (free_cps_vars bound t))
-        VarSet.empty args
-  | TPrimApp (_, args, _) ->
-      List.fold_left
-        (fun s t -> VarSet.union s (free_cps_vars bound t))
-        VarSet.empty args
-  | TIf (c, th, el) ->
-      VarSet.union (free_cps_vars bound c)
-        (VarSet.union (free_cps_vars bound th) (free_cps_vars bound el))
-  | TSelect (e, _) -> free_cps_vars bound e
-  | THalt t -> free_cps_vars bound t
-  | TError _ -> VarSet.empty
+    value parameters (which would mistarget the jump at codegen).
+    Lane 86 r32 (review r30 B4): arm-for-arm identical to
+    [body_free_vars], so memoized ([abs_free_body]); a bound only
+    filters afterwards, exactly as in [free_vars]. *)
+let free_cps_vars bound t =
+  if VarSet.is_empty bound then abs_free_body t
+  else VarSet.diff (abs_free_body t) bound
+[@@warning "-32"]
+(* Lane 86 r32: currently unused (share_after_at_top fuses the query
+   with its veto walk); kept as shared utility. *)
 
 (** Final-tree hash-cons groups (lane 42 W4). Push-time recording
     proved stale: pushed continuations are rewritten beyond
@@ -2459,68 +2492,75 @@ let combine_hash h1 h2 = h1 * 65599 + h2
     occurrence counts keep their lane-42 R3 meaning (a [TLocated]
     wrapper and its inner term register as two occurrences, as before:
     deduping them flips the profit estimate and loses shares whose
-    delta is genuinely negative, so the R3 choice is kept). *)
+    delta is genuinely negative, so the R3 choice is kept).
+
+    Lane 86 r32 (review r30 B4): sequence-number environments. The old
+    association lists re-incremented every entry per binder and scanned
+    per variable — O(depth) each, O(n·d) on deep nests (13 s of the f10
+    sweep). Each map stores the binder's sequence number; the current
+    sequence rides alongside, so depth is [current - bound] with no
+    per-binder rewalk: O(log U) per operation. Value and continuation
+    namespaces keep separate sequences (binders in one never shifted
+    the other's depths before, and still don't). Shadowing keeps the
+    latest binding exactly as the cons-cell version did; every depth
+    value produced is identical to the old walk's, so hashes, groups
+    and shares are unchanged. *)
 let scan_subtrees table body =
-  let rec scan depth_vals depth_conts t =
+  let rec scan sv sc vm cm t =
     let h =
       match t with
-      | TLocated (_, t) -> scan depth_vals depth_conts t
+      | TLocated (_, t) -> scan sv sc vm cm t
       | TValue v -> combine_hash 1 (Hashtbl.hash v)
       | TVar v -> (
-          match List.assoc_opt v depth_vals with
-          | Some d -> combine_hash 2 d
+          match VarMap.find_opt v vm with
+          | Some b -> combine_hash 2 (sv - b)
           | None -> combine_hash 3 (Hashtbl.hash v))
       | TError e -> combine_hash 4 (Hashtbl.hash e)
       | TLet (x, e, b) ->
-          let he = scan depth_vals depth_conts e in
-          let env' = (x, 0) :: List.map (fun (n, d) -> (n, d + 1)) depth_vals in
-          combine_hash he (scan env' depth_conts b)
+          let he = scan sv sc vm cm e in
+          combine_hash he (scan (sv + 1) sc (VarMap.add x (sv + 1) vm) cm b)
       | TLetCont (k, ps, c, a) ->
-          let hc_env =
-            (k, 0) :: List.map (fun (n, d) -> (n, d + 1)) depth_conts
-          in
-          let hv_env =
+          let sc1 = sc + 1 in
+          let cm1 = VarMap.add k sc1 cm in
+          let sv1, vm1 =
             List.fold_left
-              (fun e p -> (p, 0) :: List.map (fun (n, d) -> (n, d + 1)) e)
-              depth_vals ps
+              (fun (s, m) p -> (s + 1, VarMap.add p (s + 1) m))
+              (sv, vm) ps
           in
-          combine_hash (scan hv_env hc_env c) (scan depth_vals hc_env a)
+          combine_hash (scan sv1 sc1 vm1 cm1 c) (scan sv sc1 vm cm1 a)
       | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
-          let env' = (v, 0) :: List.map (fun (n, d) -> (n, d + 1)) depth_vals in
-          combine_hash 11 (scan env' depth_conts inner)
+          combine_hash 11 (scan (sv + 1) sc (VarMap.add v (sv + 1) vm) cm inner)
       | TApp (f, args) ->
           List.fold_left
-            (fun acc a -> combine_hash acc (scan depth_vals depth_conts a))
-            (scan depth_vals depth_conts f)
+            (fun acc a -> combine_hash acc (scan sv sc vm cm a))
+            (scan sv sc vm cm f)
             args
       | TContApp (k, args) ->
           let hk =
-            match List.assoc_opt k depth_conts with
-            | Some d -> combine_hash 5 d
+            match VarMap.find_opt k cm with
+            | Some b -> combine_hash 5 (sc - b)
             | None -> combine_hash 6 (Hashtbl.hash k)
           in
           List.fold_left
-            (fun acc a -> combine_hash acc (scan depth_vals depth_conts a))
+            (fun acc a -> combine_hash acc (scan sv sc vm cm a))
             hk args
       | TPrimApp (op, args, k) ->
           let hk =
-            match List.assoc_opt k depth_conts with
-            | Some d -> combine_hash 7 d
+            match VarMap.find_opt k cm with
+            | Some b -> combine_hash 7 (sc - b)
             | None -> combine_hash 8 (Hashtbl.hash k)
           in
           List.fold_left
-            (fun acc a -> combine_hash acc (scan depth_vals depth_conts a))
+            (fun acc a -> combine_hash acc (scan sv sc vm cm a))
             (combine_hash 9 (combine_hash (Hashtbl.hash op) hk))
             args
       | TIf (c, th, el) ->
           combine_hash
-            (scan depth_vals depth_conts c)
-            (combine_hash
-               (scan depth_vals depth_conts th)
-               (scan depth_vals depth_conts el))
+            (scan sv sc vm cm c)
+            (combine_hash (scan sv sc vm cm th) (scan sv sc vm cm el))
       | TSelect (e, f) ->
-          combine_hash (scan depth_vals depth_conts e) (Hashtbl.hash f)
-      | THalt t -> combine_hash 10 (scan depth_vals depth_conts t)
+          combine_hash (scan sv sc vm cm e) (Hashtbl.hash f)
+      | THalt t -> combine_hash 10 (scan sv sc vm cm t)
     in
     (match Hashtbl.find_opt table h with
     | Some g ->
@@ -2530,13 +2570,16 @@ let scan_subtrees table body =
         Hashtbl.add table h { count = 1; sample1 = t; sample2 = None });
     h
   in
-  scan [] [] body
+  scan 0 0 VarMap.empty VarMap.empty body
 
 
 (** Continuation names referenced but not bound within [t] (lane 42
     W4). A continuation hoisted to program top would leave such a
     reference unbound (or captured), so groups whose body references
     an outer continuation are conservatively skipped. *)
+(* Lane 86 r32: kept for lane 42 (its only caller now uses the
+   early-exit [has_outer_cont_ref] below, which mirrors this arm for
+   arm). *)
 let rec outer_cont_refs bound t =
   match t with
   | TLocated (_, t) -> outer_cont_refs bound t
@@ -2569,6 +2612,7 @@ let rec outer_cont_refs bound t =
   | TSelect (e, _) -> outer_cont_refs bound e
   | THalt t -> outer_cont_refs bound t
   | TValue _ | TVar _ | TError _ -> VarSet.empty
+[@@warning "-32"]
 
 (** Minimum subtree size (CPS nodes) for a hash-cons share
     candidate (lane 42 W4, raised lane 42 R2 option B). CPS-node
@@ -2745,6 +2789,13 @@ let replace_occurrences pat by term =
   in
   snd (go term)
 
+(** Lane 86 r32 (review r30 B4): boolean version of [outer_cont_refs]
+    with the identical traversal and shadowing, but exiting on the first
+    outer continuation reference. [share_after_at_top] only tests
+    emptiness, so the full set construction (a VarSet union per node)
+    is pure overhead on vetoed groups. *)
+exception Outer_cont_ref
+
 (** Share one repeated continuation at program top (lane 42 W4).
     Binds [after] once as [TLetCont] around [body] with [after]'s
     free variables as parameters and replaces every occurrence with
@@ -2761,12 +2812,65 @@ let replace_occurrences pat by term =
     once only continuations whose binder carries the ["shared"] fresh
     prefix, so only sweep-created shares (never natural multi-use
     continuations) take the emit-once path. *)
-let share_after_at_top body after occ =
-  let params = VarSet.elements (free_cps_vars VarSet.empty after) in
-  if not (VarSet.is_empty (outer_cont_refs VarSet.empty after)) then body
+
+let share_after_at_top ?nodes body after occ =
+  (* Lane 86 r32 (review r30 B4): single traversal for both the
+     parameter set and the outer-reference veto (was: a memoized
+     free-vars query plus a separate veto walk). Mirrors
+     [abs_free_body] (term namespace) and [outer_cont_refs] (cont
+     namespace) arm for arm, including the raw (non-view) lambda
+     shape and the TLetCont binding scopes. *)
+  let free = ref VarSet.empty in
+  let vetoed =
+    let rec walk tbound cbound t =
+      match t with
+      | TLocated (_, t) -> walk tbound cbound t
+      | TValue _ -> ()
+      | TVar x ->
+          if not (VarSet.mem x tbound) then free := VarSet.add x !free
+      | TLet (y, t1, t2) ->
+          walk tbound cbound t1;
+          walk (VarSet.add y tbound) cbound t2
+      | TLetCont (k, ps, c, a) ->
+          let cbound' = VarSet.add k cbound in
+          let tbound' =
+            List.fold_left (fun b p -> VarSet.add p b) tbound ps
+          in
+          walk tbound' cbound' c;
+          walk tbound cbound' a
+      | TApp (TValue (VBuiltin "lambda"), [ TVar p; b ]) ->
+          walk (VarSet.add p tbound) cbound b
+      | TApp (f, args) ->
+          walk tbound cbound f;
+          List.iter (walk tbound cbound) args
+      | TContApp (k, args) ->
+          List.iter (walk tbound cbound) args;
+          if not (VarSet.mem k cbound) then raise Outer_cont_ref
+      | TPrimApp (_, args, k) ->
+          List.iter (walk tbound cbound) args;
+          if not (VarSet.mem k cbound) then raise Outer_cont_ref
+      | TIf (c, th, el) ->
+          walk tbound cbound c;
+          walk tbound cbound th;
+          walk tbound cbound el
+      | TSelect (record, _) -> walk tbound cbound record
+      | THalt t -> walk tbound cbound t
+      | TError _ -> ()
+    in
+    match walk VarSet.empty VarSet.empty after with
+    | () ->
+        false
+    | exception Outer_cont_ref ->
+        true
+  in
+  let params = VarSet.elements !free in
+  if vetoed then body
   else
+    let size =
+      match nodes with Some n -> n | None -> cps_node_count after
+    in
     let profit =
-      (occ - 1) * cps_node_count after
+      (occ - 1) * size
       - occ * (1 + List.length params)
       - 1 - (2 * occ) - 2
     in
@@ -2778,10 +2882,18 @@ let share_after_at_top body after occ =
         sweep_timeit sweep_t_replace (fun () ->
             replace_occurrences after (TContApp (k, args)) body)
       in
-      let shared = TLetCont (k, params, after, body') in
-      (match after with
-      | TLocated (loc, _) -> TLocated (loc, shared)
-      | _ -> shared)
+      (* Lane 86 r32 (review r30 B4): no replacement means the trial
+         cannot pay (a single replacement nets 1+R>0 under the
+         stored-pattern count; zero nets the bare wrapper). Return the
+         input physically intact so the trial's R5 early-out fires
+         (delta 0, no recounts) instead of measuring a dead wrapper.
+         Success paths (body' != body) wrap exactly as before. *)
+      if body' == body then body
+      else
+        let shared = TLetCont (k, params, after, body') in
+        (match after with
+        | TLocated (loc, _) -> TLocated (loc, shared)
+        | _ -> shared)
 
 (* Shares performed by the most recent [sweep_shared_continuations] call
    (lane 42 R7: the artifact gate reruns the pipeline without the sweep
@@ -2876,7 +2988,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
                       sweep_timeit sweep_t_trial (fun () ->
                           let body' =
                             sweep_timeit sweep_t_share (fun () ->
-                                share_after_at_top body g.sample1 occ)
+                                share_after_at_top ~nodes body g.sample1 occ)
                           in
                           (* Lane 42 R5: a trial that changes nothing
                              returns the input tree physically intact
@@ -2888,7 +3000,8 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
                           if body' == body then (body', 0)
                           else
                             let before = cps_node_count body in
-                            (body', cps_node_count body' - before))
+                            let after_n = cps_node_count body' in
+                            (body', after_n - before))
                     in
                     if delta < 0 && !remaining > 0 then begin
                       decr remaining;
@@ -2905,7 +3018,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
                     end else try_groups rest)
         in
         incr scanned;
-        try_groups by_size_desc)
+         try_groups by_size_desc)
     end
   in
   if sweep_is_suppressed () then (sweep_note_shared 0; body)
@@ -8715,32 +8828,9 @@ let is_cycle_member sccs ~has_self_edge name =
 (** Lambda-aware free variables of a body ([TApp (VBuiltin "lambda",
     [TVar p; b])] binds [p], as do [TLet] and [TLetCont]). *)
 let body_free_vars term =
-  let module S = Set.Make (String) in
-  let rec fv bound = function
-    | TLocated (_, t) -> fv bound t
-    | TValue _ -> S.empty
-    | TVar x -> if S.mem x bound then S.empty else S.singleton x
-    | TLet (x, e, b) -> S.union (fv bound e) (fv (S.add x bound) b)
-    | TLetCont (_, ps, c, a) ->
-        let inner = List.fold_left (fun s p -> S.add p s) bound ps in
-        S.union (fv inner c) (fv bound a)
-    | TApp (TValue (VBuiltin "lambda"), [ TVar p; b ]) ->
-        fv (S.add p bound) b
-    | TApp (f, args) ->
-        List.fold_left
-          (fun s t -> S.union s (fv bound t))
-          (fv bound f) args
-    | TContApp (_, args) ->
-        List.fold_left (fun s t -> S.union s (fv bound t)) S.empty args
-    | TPrimApp (_, args, _) ->
-        List.fold_left (fun s t -> S.union s (fv bound t)) S.empty args
-    | TIf (c, t, e) ->
-        S.union (fv bound c) (S.union (fv bound t) (fv bound e))
-    | TSelect (e, _) -> fv bound e
-    | THalt t -> fv bound t
-    | TError _ -> S.empty
-  in
-  fv S.empty term
+  (* Lane 86 r32 (review r30 B4): memoized ([abs_free_body]); same set
+     ([VarSet.t] is [Set.Make (String).t]). *)
+  abs_free_body term
 
 (** Sorted free-variable list (for the interface; sets do not cross
     it). *)
