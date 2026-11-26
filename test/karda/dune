@@ -29,6 +29,19 @@
   audit_fc05.text.golden)
  (package cabol))
 
+;; Lane 90 r40 (work order item (0)): the reviewer-probe regression
+;; suite. Two modules form one OUnit exe: the GENERATED rows
+;; (test_karda_reviewer_probe_rows.ml, 1552 probes r22..r39 with
+;; expected check/default/-O1 outcomes) and the hand-written runner
+;; with the live accept/reject sample
+;; (test_karda_reviewer_probes.ml).
+(test
+ (name test_karda_reviewer_probes)
+ (modules test_karda_reviewer_probes test_karda_reviewer_probe_rows)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
+ (package cabol))
+
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
