@@ -11,8 +11,9 @@
     the continuing-output inline-datum and value checks have no surface
     form. The framework's smCheck is trivially true and the machine carries
     no thread token (SM.mkStateMachine Nothing, PingPong.hs:98), so no
-    further leg exists. The off-chain endpoints and run drivers
-    (PingPong.hs:120-181) are wallet/PAB host plumbing, not on-chain
+    further leg exists. The off-chain endpoints and runPing/runPong
+    run drivers (PingPong.hs:120-181) are wallet/PAB host plumbing,
+    not on-chain
     policy: none is translated.
 
     unit-id: CU-146-plutus-apps-use-case-ping-pong
