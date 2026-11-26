@@ -62,7 +62,7 @@
     lib/state.ak (StateId, find) and lib/pyth/governance.ak
     (UpdateTrustedSigner(VerificationKey, Option<ValidityRange>), :18) are
     present and ground the readings above. The subtree's Wormhole VAA path
-    verify_ecdsa-verifies off-chain-recovered secp256k1 keys (lib/secp256k1.ak:52-59;
+    verify_ecdsa-verifies off-chain-recovered secp256k1 keys via verify_ecdsa_signature (lib/secp256k1.ak:52-59;
     DESIGN.md "recover keys off-chain"); the price-message signature scheme
     itself is not evidenced in the snapshot — the file's own tests bind
     32-byte (64-hex) verification keys with validity windows
