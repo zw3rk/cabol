@@ -598,7 +598,13 @@ _ABOUT_GLUE = frozenset(
     "surfaces pascard "
     # Record-convention jargon, never the claim: battery row types and
     # unit/lane cross-references (PROBE, CU-211, PAS-15, FC04, ...).
-    "probe cu pas fc ep dn".split())
+    "probe cu pas fc ep dn "
+    # Shout-verbs name no check: "source REJECTS X" is ABOUT X, and a
+    # bare "rejects (f:10)" makes no linkable claim. (The bare-decl
+    # action rule still sees holds/decodes/checks-verbs.)
+    "reject rejects rejected rejecting accept accepts accepted accepting "
+    # "honest guard" is scene-setting: the code never spells it.
+    "honest dishonest".split())
 
 
 # Record cross-references are never required names (CU-211 precedent,
@@ -807,7 +813,12 @@ def about_binds(ctx, rng, drop):
         if any(i not in rl for i in ids) and ids:
             return False, "missing identifiers"
         return True, "vacuous-logic"
-    if _is_bare_decl(rng) and (aws & _ACTION_WORDS):
+    # An action claim on a bare label fails only when the range shares
+    # no word with the sentence: a definition line naming the check
+    # (`UAdaRedeemer = Union[…, Nothing, …]`) evidences a claim that
+    # names its members, but a bare label never evidences a use-site
+    # claim (`pisEntirelyAfter holds` needs logic, not the signature).
+    if not hits and _is_bare_decl(rng) and (aws & _ACTION_WORDS):
         return False, "action claim on bare declaration"
     # Declarations name things; they do not evidence claims ABOUT
     # other things. When the range is declaration-shaped (an arm
@@ -817,6 +828,16 @@ def about_binds(ctx, rng, drop):
     # `Execute`, not burn/payment legs; `val tokenName = …` evidences
     # `tokenName`, not `take(4)`. (Logic lines — calls, args, types,
     # enforcement, multi-line bodies — bind broadly.)
+    def _norm(s):
+        return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+    nrl = _norm(rl)
+
+    def _present(w):
+        # Spelling-insensitive for names (`signedBy` vs `signed_by`);
+        # exact for pure values (`1000` is not `10000`).
+        if re.search(r"[a-z]", w):
+            return _norm(w) in nrl
+        return w in rl
     def _is_decl_line(ln):
         s = ln.strip()
         if not s:
@@ -848,7 +869,10 @@ def about_binds(ctx, rng, drop):
             or (kind == "multi" and all(
                 _is_decl_line(ln) for ln in (rng or "").splitlines()
                 if ln.strip()))):
-        missing = [w for w in aws if w not in rl and w not in _KIND_WORDS]
+        # Presence is spelling-insensitive: record prose uses camelCase
+        # (`signedBy`) where code uses snake_case (`signed_by`).
+        missing = [w for w in aws
+                   if not _present(w) and w not in _KIND_WORDS]
         if missing:
             return False, "declaration lacks %s" % missing[-1]
     # Multi-line quality needs a code hit on a logic line: a name
@@ -861,8 +885,15 @@ def about_binds(ctx, rng, drop):
         body = []
         for ln in (rng or "").splitlines():
             s = ln.strip()
-            if not s or _is_decl_line(ln):
+            if not s:
                 continue
+            if _is_decl_line(ln):
+                # A definition's right-hand side is still logic
+                # (`val x = f(y)` computes): keep it for code hits.
+                m = re.search(r"=(?![=>])", s)
+                s = s[m.end():] if m else ""
+                if not s.strip():
+                    continue
             s = re.sub(r"//.*$|--.*$|#.*$", " ", s)
             s = re.sub(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'", " ",
                        s)
@@ -872,7 +903,7 @@ def about_binds(ctx, rng, drop):
         if codehits:
             return True, "%s+quality(multi-line)" % codehits[-1]
         missing = [w for w in aws
-                   if w not in rl and w not in _KIND_WORDS]
+                   if not _present(w) and w not in _KIND_WORDS]
         if missing:
             return False, "declaration lacks %s" % missing[-1]
         return True, "declaration names all"
@@ -883,12 +914,14 @@ def about_binds(ctx, rng, drop):
     is_import = kind == "import"
     if is_import:
         return True, "%s+import-line" % hits[-1]
-    # A BEFORE word binds on the defined thing it names or nests
-    # under (`validator` names `validateCreate`'s subject); a shorter
-    # word is not evidenced by a longer defined name it sits inside
-    # (`datum` is not evidenced by a `datums()` call site).
+    # A BEFORE word binds on the defined thing it names, or on a
+    # longer defined name it heads (`redeemer` names `UAdaRedeemer`;
+    # `mint` names `just_single_mint?`). A shorter word is not
+    # evidenced by a longer name it merely sits inside (`datum` is
+    # not evidenced by a `datums()` call site; `token` is not
+    # evidenced by `token_name`).
     for h in prehits:
-        if any(h == d or d in h for d in defined):
+        if any(h == d or d.rstrip("?!").endswith(h) for d in defined):
             return True, "%s+defines-clause-word" % h
     for h in posthits:
         if h in defined:
