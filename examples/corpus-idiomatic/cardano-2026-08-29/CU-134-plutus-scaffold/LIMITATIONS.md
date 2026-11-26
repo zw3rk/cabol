@@ -36,7 +36,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the controller 
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-134-plutus-scaffold.abas` with [ABAS-E2279] at line 117 (the `DIM SpentOutRef AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-134-plutus-scaffold.abas` with [ABAS-E2279] at line 116 (the `DIM SpentOutRef AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the one-shot UTxO-consumed leg (input outRef scan, Ctx.Inputs) plus the password SHA3-256 guard per the line-1 header guard, which the DIM line itself names.
 - Only SPENDING CONTEXT is sanctioned: both minting policies (nftMp, mkSimpleMP) are purpose-gap companions mapped in comments, never rendered or purpose-swapped (ABA-20; CU-108/CU-159 precedent).
 - No SHA3-256 or any crypto predicate on the locked surface: the password leg is an unshipped REJECT record (record only; nothing ships); the source's acceptance class (record, not a claim) is exactly the preimage spend (ABA-20; ABA-22 rung b).

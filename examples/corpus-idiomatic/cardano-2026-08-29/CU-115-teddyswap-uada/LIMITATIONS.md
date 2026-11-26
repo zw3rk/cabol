@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: thi
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 135 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 136 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
 - Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability OwnWithdrawalCount (the own-staking-credential withdrawal coupling census); the gap is the withdrawal coupling every source arm requires per the in-body comment.
 - Minting branch unrendered: non-spending purposes have no boundary on the locked surface (ABA-20); withdrawal-coupling check owed (uada.py:138-145, :70-80).
 - Rewarding branch unrendered (ABA-20): supply invariant (uADA mint == lovelace locked minus unlocked at own credential, uada.py:163-181) recorded in comments only.

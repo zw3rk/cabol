@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Datum wire shape (lane 99 r29 B3): the source struct Datum (EscrowContract.hl:5-14, eight fields) decodes on-chain as a List (Helios unListData field getters); the Constr-2-field EscrowDatumV1 assumption ([contributor, deadline]) is wrong-kind as well as wrong-arity. The unit stays refused at the unknown Helios field ([ABAS-E2218] at CU-210-helios-escrow.abas:98:33, pinned by WP2); do not "fix" with a Constr re-decode, which would accept Constr datums the source rejects and reject every List datum the source accepts.
+- Datum wire shape (lane 99 r29 B3): the source struct Datum (EscrowContract.hl:5-14, eight fields) decodes on-chain as a List (Helios unListData field getters); the Constr-2-field EscrowDatumV1 assumption ([contributor, deadline]) is wrong-kind as well as wrong-arity. The unit stays refused at the unknown Helios field ([ABAS-E2218] at CU-210-helios-escrow.abas:109:33, pinned by WP2); do not "fix" with a Constr re-decode, which would accept Constr datums the source rejects and reject every List datum the source accepts.
 - All three redeemer arms fail closed (ABA-22 rung b): every source accept path is guarded by value/input legs this surface cannot express, so the text would reject every spend (unreached -- refuses at :98:33, no
 artifact ships) - strictly stronger than source (net relation stated in artifact
 comments).

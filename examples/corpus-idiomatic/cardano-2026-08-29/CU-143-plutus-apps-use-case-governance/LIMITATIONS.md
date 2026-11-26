@@ -37,7 +37,7 @@ Lane uncertainties for the reviewer: Posture judgment flagged for senior review:
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-143-plutus-apps-use-case-governance.abas` with [ABAS-E2279] at line 136 (the `DIM VotingMint AS Integer = Ctx.Mint` projection); the refusal line is kept (ledger pins it).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-143-plutus-apps-use-case-governance.abas` with [ABAS-E2279] at line 138 (the `DIM VotingMint AS Integer = Ctx.Mint` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the MintTokens leg's mint-field access for the voting-value distribution per the line-1 header guard, which the DIM line itself names.
 - All four policy legs are unshipped REJECT records (ABA-22 rung b record; nothing ships); source acceptance (record, not a claim) stated in the file's provenance comments.
 - State datum (GovState :96-100 in the generic runner State pair) not decoded: no USES and no DIM; the Nothing/Just voting discrimination (:99) selecting ProposeChange vs AddVote/FinishVoting legs is unobservable (CU-142/CU-145 same-repo precedent).

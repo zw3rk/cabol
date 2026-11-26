@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 76 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 81 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
 - Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability ValidateTreeResult (the Script-tree evaluation result); the gap is the recursive tree evaluation over signatories and validity range per the in-body comment.
 - Entire policy is a build-time Script-tree parameter (simple_script.py:111-112); no USES schema module exists for the six-constructor union (ABA-03), in-file
 TYPEs compile (probe ABA-20-infile-type.abas) but cannot feed the tree walk

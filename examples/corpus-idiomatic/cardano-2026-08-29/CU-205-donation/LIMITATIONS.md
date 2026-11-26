@@ -22,7 +22,7 @@ ABA-20-keyhash-eq.abas; ABA-16/FAM-2).
 
 Lane uncertainties for the reviewer: Parse route not run: the ask forbids builds/parsers, so `dune exec adabasic -- parse` acceptance (A5/A6 accepted-pending-route with reproduced diagnostic) is left to the controller; every form used is fixture/authority-sanctioned. Reviewer discretion points: (1) REQUIRE lines kept before each arm's unconditional REJECT to record the source's only expressible leg in source order; a pure CU-017-style REJECT ladder has the identical reject-all relation if the reviewer prefers it; (2) only AdminPkh datum-relocated, merchant/donor/refund constants deliberately dropped; (3) validator named Donation though the source script is named vesting (LD-A3: no ABI effect); (4) REJECT wording follows the CU-017/CU-207 pattern. Process note: I ran one read-only `git status --porcelain` scoped to my artifact directory to confirm the one-artifact interlock, despite the ask's no-git-commands rule; it modified nothing.
 
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-205-donation.abas:70:26 (ledger diagnostic; r29 B4 record).
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-205-donation.abas:74:26 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

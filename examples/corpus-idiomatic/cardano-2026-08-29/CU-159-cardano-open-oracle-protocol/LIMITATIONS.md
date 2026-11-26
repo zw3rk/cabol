@@ -33,7 +33,7 @@ Lane uncertainties for the reviewer: Parse gate not run: the ask forbids parsers
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-159-cardano-open-oracle-protocol.abas` with [ABAS-E2279] at line 144 (the `DIM OracleInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-159-cardano-open-oracle-protocol.abas` with [ABAS-E2279] at line 146 (the `DIM OracleInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the exampleConsumer reference-input value/datum/map legs per the line-1 header guard, which the DIM line itself names.
 - Single-VALIDATOR surface: five of the module's six scripts are recorded as header companion notes, not rendered as on-chain entries (only SPENDING CONTEXT sanctioned, ABA-20; no purpose swaps).
 - The whole oracle-authentication policy is inexpressible: no reference-input access (ABA-08-ctx-inputs.abas), no reference-output datum decode (ABA-08-ctx-outputs.abas), no map/Data-shape inspection, no iteration (ABA-13-foreach.abas), no hash predicates beyond SHA2_256_EQ (ABA-20-sha2-ok.abas) - an unshipped REJECT-all record (record only; nothing ships).

@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 81 of the .abas. Needs source guard per line-1 comment.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 84 of the .abas. Needs source guard per line-1 comment.
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is Withdraw-purpose redeemer lookup (delegated validation) per the header.
 - Source is a lib module, not a validator: artifact renders the spending-side integration point as vehicle — source states no script purpose of its own (disclosed in header purpose token and comment block)
 - Withdrawal ("computation staking") half of the coupling has no boundary: WITH Ctx.SCRIPT AS SPENDING is sanctioned, but the purpose-specific branches (withdrawals list, ScriptPurpose values, redeemers-list access) are inexpressible (ABA-08), so computation_withdrawal_wrapper/validation_withdrawal_wrapper endpoints are unwritable

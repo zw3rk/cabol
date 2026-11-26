@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: License: BSD-3-Clause recorded exactly as t
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-161-plinth-plutarch-comparison-smart-tokens-.abas` with [ABAS-E2279] at line 174 (the `DIM RewardInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-161-plinth-plutarch-comparison-smart-tokens-.abas` with [ABAS-E2279] at line 172 (the `DIM RewardInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the rewarding transfer/seize proofs (withdrawals, mint, inputs, outputs, reference inputs) per the line-1 header guard, which the DIM line itself names.
 - Purpose gap: source purpose is rewarding (drivers: withRewardingScript, Builder.hs:438) and only SPENDING CONTEXT is sanctioned (ABA-20); file renders a spending shell (CU-201 precedent; intended record, unshipped).
 - Recorded posture (ABA-22 rung b record; nothing ships): both redeemer arms are unshipped REJECT records; source acceptance (record, not a claim) stated in the file header.

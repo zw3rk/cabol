@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 72 of the .abas. Needs source guard per line-1 comment.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 71 of the .abas. Needs source guard per line-1 comment.
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is solution check x*x == y over the datum target integer per the header.
 - Redeemer Integer value (x) unreadable: bare SELECT CASE constructor selection is the only sanctioned redeemer access (ABA-20); the source redeemer has no constructors, so no SELECT CASE written (CU-081 posture) — CASE labels would fabricate a redeemer ABI the source does not have.
 - Policy x*x == y inexpressible: integer multiplication and integer equality have no fixture or authority instance on the locked surface (ABA-20); corpus-wide grep found no arithmetic operator in policy code (CU-128 records integer arithmetic as unsanctioned).
