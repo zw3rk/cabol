@@ -214,7 +214,12 @@ let eval_uplc uplc_text arg =
     the list-case-first Maybe dispatch, and at lane 95 r3 B1 for the
     TLet-unit dispatch); the value checks below each pin still prove
     the verdicts. The actual md5 rides in the failure message so a
-    dispatch-shape change is re-pinnable from the test output. *)
+    dispatch-shape change is re-pinnable from the test output.
+    Lane 86 r32 B4: re-pinned for the single-use-continuation move
+    (continuations jumped to once are moved, not copied: same term,
+    new binder numbering, smaller artifacts). Values are proved by
+    the per-cell check_accept_value asserts, which run green on the
+    re-pinned bytes. *)
 let check_accept_hash ~label ~uplc ~md5 =
   assert_equal
     ~msg:(label ^ ": UPLC md5 (BASE byte identity), actual "
@@ -997,7 +1002,7 @@ let test_call_data_to_group _ =
     | `Child_failed msg ->
         assert_failure ("d76-callp: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"d76-callp" ~uplc ~md5:"9c28ff0189c3c04d64682bcea33803d7";
+  check_accept_hash ~label:"d76-callp" ~uplc ~md5:"f94118087151cc2ee37718073706f236";
   check_accept_value ~label:"d76-callp" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 0))"
 
@@ -1047,7 +1052,7 @@ let test_call_data_to_group_shared_b0 _ =
     | `Child_failed msg ->
         assert_failure ("d76-calls-b0: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"d76-calls-b0" ~uplc ~md5:"b7cbf257c7e1c2595668d340fe35c0d4";
+  check_accept_hash ~label:"d76-calls-b0" ~uplc ~md5:"7edb6d602eb9f89e04fc80237849058d";
   check_accept_value ~label:"d76-calls-b0" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 0))"
 
@@ -1500,7 +1505,7 @@ let test_wint_elem_to_picx _ =
 
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte. BASE returns (program 1.1.0
-   (con integer 7)); HEAD same, byte-identical UPLC (md5 a7d8c05f7ecd5921fc2879bf2a42c9ef, asserted below). *)
+   (con integer 7)); HEAD same, byte-identical UPLC (md5 06f82f6e4863093c67d64b1e768467c1, asserted below). *)
 let test_r1_call_pasted _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -1541,14 +1546,14 @@ let test_r1_call_pasted _ =
     | `Child_failed msg ->
         assert_failure ("r1-call-pasted: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r1-call-pasted" ~uplc ~md5:"a7d8c05f7ecd5921fc2879bf2a42c9ef";
+  check_accept_hash ~label:"r1-call-pasted" ~uplc ~md5:"06f82f6e4863093c67d64b1e768467c1";
   check_accept_value ~label:"r1-call-pasted" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte (shared path, budget 0). BASE
    returns (program 1.1.0 (con integer 7)); HEAD same, byte-identical
-   UPLC (md5 7f21d6f499e8e6d00ee5f85d9300567c, asserted below). *)
+   UPLC (md5 35844a38a3c39d673b3cc01b12a2d3d5, asserted below). *)
 let test_r1_call_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -1592,7 +1597,7 @@ let test_r1_call_shared _ =
     | `Child_failed msg ->
         assert_failure ("r1-call-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r1-call-shared" ~uplc ~md5:"7f21d6f499e8e6d00ee5f85d9300567c";
+  check_accept_hash ~label:"r1-call-shared" ~uplc ~md5:"35844a38a3c39d673b3cc01b12a2d3d5";
   check_accept_value ~label:"r1-call-shared" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -3716,7 +3721,7 @@ let test_r2_q1_match_binary_shared_r2 _ =
 
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte. BASE returns (program 1.1.0
-   (con integer 7)); HEAD same, byte-identical UPLC (md5 a7d8c05f7ecd5921fc2879bf2a42c9ef, asserted below). *)
+   (con integer 7)); HEAD same, byte-identical UPLC (md5 06f82f6e4863093c67d64b1e768467c1, asserted below). *)
 let test_r2_q2_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -3757,7 +3762,7 @@ let test_r2_q2_call _ =
     | `Child_failed msg ->
         assert_failure ("r2-q2-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r2-q2-call" ~uplc ~md5:"a7d8c05f7ecd5921fc2879bf2a42c9ef";
+  check_accept_hash ~label:"r2-q2-call" ~uplc ~md5:"06f82f6e4863093c67d64b1e768467c1";
   check_accept_value ~label:"r2-q2-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -3807,7 +3812,7 @@ let test_r2_q2_call_into_data_ok _ =
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte (shared path, budget 0). BASE
    returns (program 1.1.0 (con integer 7)); HEAD same, byte-identical
-   UPLC (md5 d59b24a8c5a554d6060c3771d1ebb33e, asserted below). *)
+   UPLC (md5 7ab2cefb1786e2ac654c9fdb07f21d44, asserted below). *)
 let test_r2_q2_call_shared_r2 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -3851,7 +3856,7 @@ let test_r2_q2_call_shared_r2 _ =
     | `Child_failed msg ->
         assert_failure ("r2-q2-call-shared-r2: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r2-q2-call-shared-r2" ~uplc ~md5:"d59b24a8c5a554d6060c3771d1ebb33e";
+  check_accept_hash ~label:"r2-q2-call-shared-r2" ~uplc ~md5:"7ab2cefb1786e2ac654c9fdb07f21d44";
   check_accept_value ~label:"r2-q2-call-shared-r2" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -6592,7 +6597,7 @@ let test_r4_extra_nested_match _ =
   check_refusal ~label:"r4-extra-nested-match" ~source:src
     ~needle:"MOVE MBIND TO GD" ~group:"GD" ~budget:None
 
-(* Lane 76 r4 probe extra-q2-sel-rewrite: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2362b0169c8977cbbf456117f1fcb164, asserted below). *)
+(* Lane 76 r4 probe extra-q2-sel-rewrite: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 efc7600022ef0583c66b55f5bad7bfbe, asserted below). *)
 let test_r4_extra_q2_sel_rewrite _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6637,7 +6642,7 @@ let test_r4_extra_q2_sel_rewrite _ =
     | `Child_failed msg ->
         assert_failure ("r4-extra-q2-sel-rewrite: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-extra-q2-sel-rewrite" ~uplc ~md5:"4d6d265958d2f36c5c761118d5cfb039";
+  check_accept_hash ~label:"r4-extra-q2-sel-rewrite" ~uplc ~md5:"efc7600022ef0583c66b55f5bad7bfbe";
   check_accept_value ~label:"r4-extra-q2-sel-rewrite" ~uplc ~arg:(spending_arg d_constr)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6688,7 +6693,7 @@ let test_r4_extra_q2_utxo_rewrite _ =
   in
   check_fault ~label:"r4-extra-q2-utxo-rewrite" ~uplc ~arg:(spending_arg d_constr) ~head:"Expected data constant"
 
-(* Lane 76 r4 probe new-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4360188f4c74d2bd86fd95a4715ab189, asserted below). *)
+(* Lane 76 r4 probe new-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8b401ec9aff80c946d1c59accf746827, asserted below). *)
 let test_r4_new_before_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6730,11 +6735,11 @@ let test_r4_new_before_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-before-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-before-call" ~uplc ~md5:"4360188f4c74d2bd86fd95a4715ab189";
+  check_accept_hash ~label:"r4-new-before-call" ~uplc ~md5:"8b401ec9aff80c946d1c59accf746827";
   check_accept_value ~label:"r4-new-before-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 53f0d04df1d64f0eb112b3ea84a600f4, asserted below). *)
+(* Lane 76 r4 probe new-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ce5157109d824e26f01fe7e7d2f709ce, asserted below). *)
 let test_r4_new_before_call_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6777,11 +6782,11 @@ let test_r4_new_before_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-before-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-before-call-element" ~uplc ~md5:"53f0d04df1d64f0eb112b3ea84a600f4";
+  check_accept_hash ~label:"r4-new-before-call-element" ~uplc ~md5:"ce5157109d824e26f01fe7e7d2f709ce";
   check_accept_value ~label:"r4-new-before-call-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-no-competing: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a2248e779826ace0f7c7a2672b53aed2, asserted below). *)
+(* Lane 76 r4 probe new-call-no-competing: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 eef6a52967d5c455232b25a3dd57c95b, asserted below). *)
 let test_r4_new_call_no_competing _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6823,11 +6828,11 @@ let test_r4_new_call_no_competing _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-no-competing: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-no-competing" ~uplc ~md5:"a2248e779826ace0f7c7a2672b53aed2";
+  check_accept_hash ~label:"r4-new-call-no-competing" ~uplc ~md5:"eef6a52967d5c455232b25a3dd57c95b";
   check_accept_value ~label:"r4-new-call-no-competing" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 50adbcfc27fcbc53f9a380390c26573d, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 671b497f575587011dd6f66c9fd226c5, asserted below). *)
 let test_r4_new_call_shadow_map _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6871,11 +6876,11 @@ let test_r4_new_call_shadow_map _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map" ~uplc ~md5:"50adbcfc27fcbc53f9a380390c26573d";
+  check_accept_hash ~label:"r4-new-call-shadow-map" ~uplc ~md5:"671b497f575587011dd6f66c9fd226c5";
   check_accept_value ~label:"r4-new-call-shadow-map" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-map-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 28b9697cdddd5c97cd23fb06edfe71f9, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-map-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8e0ad59e604dc4ae078a12c8f4b347c9, asserted below). *)
 let test_r4_new_call_shadow_map_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6920,11 +6925,11 @@ let test_r4_new_call_shadow_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map-element" ~uplc ~md5:"28b9697cdddd5c97cd23fb06edfe71f9";
+  check_accept_hash ~label:"r4-new-call-shadow-map-element" ~uplc ~md5:"8e0ad59e604dc4ae078a12c8f4b347c9";
   check_accept_value ~label:"r4-new-call-shadow-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 dd53595bcd16bee519c12723b0468f30, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e8180030a65985144e96a6e32dc98c53, asserted below). *)
 let test_r4_new_call_shadow_map_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6971,11 +6976,11 @@ let test_r4_new_call_shadow_map_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map-shared" ~uplc ~md5:"dd53595bcd16bee519c12723b0468f30";
+  check_accept_hash ~label:"r4-new-call-shadow-map-shared" ~uplc ~md5:"e8180030a65985144e96a6e32dc98c53";
   check_accept_value ~label:"r4-new-call-shadow-map-shared" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-match: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 f3bc472b13e03004e52f5753cd8953c2, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-match: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 f8d05a374687b3acf851e63f4419ea72, asserted below). *)
 let test_r4_new_call_shadow_match _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7021,11 +7026,11 @@ let test_r4_new_call_shadow_match _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-match: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-match" ~uplc ~md5:"f3bc472b13e03004e52f5753cd8953c2";
+  check_accept_hash ~label:"r4-new-call-shadow-match" ~uplc ~md5:"f8d05a374687b3acf851e63f4419ea72";
   check_accept_value ~label:"r4-new-call-shadow-match" ~uplc ~arg:(spending_arg d_mapd_mm)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-constr-data: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e27de5d43dc97f361c9d39541fda5aa4, asserted below). *)
+(* Lane 76 r4 probe new-callee-constr-data: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e4738fb21b9b618a28bdf45fa77fd66c, asserted below). *)
 let test_r4_new_callee_constr_data _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7067,11 +7072,11 @@ let test_r4_new_callee_constr_data _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-constr-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-constr-data" ~uplc ~md5:"e27de5d43dc97f361c9d39541fda5aa4";
+  check_accept_hash ~label:"r4-new-callee-constr-data" ~uplc ~md5:"e4738fb21b9b618a28bdf45fa77fd66c";
   check_accept_value ~label:"r4-new-callee-constr-data" ~uplc ~arg:(spending_arg d_mm)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-map-bytes: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ac738f16745bb791f67500d24762c349, asserted below). *)
+(* Lane 76 r4 probe new-callee-map-bytes: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 bf59496dac3a8ab587550a2f7d6934da, asserted below). *)
 let test_r4_new_callee_map_bytes _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7112,11 +7117,11 @@ let test_r4_new_callee_map_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-bytes" ~uplc ~md5:"ac738f16745bb791f67500d24762c349";
+  check_accept_hash ~label:"r4-new-callee-map-bytes" ~uplc ~md5:"bf59496dac3a8ab587550a2f7d6934da";
   check_accept_value ~label:"r4-new-callee-map-bytes" ~uplc ~arg:(spending_arg d_map_bytes)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-map-int: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5a553ee5e7c9259e47485c6968a46dc0, asserted below). *)
+(* Lane 76 r4 probe new-callee-map-int: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 504721029cbca89ebaf5f66fea938daa, asserted below). *)
 let test_r4_new_callee_map_int _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7157,11 +7162,11 @@ let test_r4_new_callee_map_int _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-int: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-int" ~uplc ~md5:"5a553ee5e7c9259e47485c6968a46dc0";
+  check_accept_hash ~label:"r4-new-callee-map-int" ~uplc ~md5:"504721029cbca89ebaf5f66fea938daa";
   check_accept_value ~label:"r4-new-callee-map-int" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-map-undeclared: BASE (program 1.1.0 (con integer 7)); HEAD same, byte-identical UPLC (md5 a7d8c05f7ecd5921fc2879bf2a42c9ef, asserted below). *)
+(* Lane 76 r4 probe new-callee-map-undeclared: BASE (program 1.1.0 (con integer 7)); HEAD same, byte-identical UPLC (md5 06f82f6e4863093c67d64b1e768467c1, asserted below). *)
 let test_r4_new_callee_map_undeclared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7202,11 +7207,11 @@ let test_r4_new_callee_map_undeclared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-undeclared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-undeclared" ~uplc ~md5:"a7d8c05f7ecd5921fc2879bf2a42c9ef";
+  check_accept_hash ~label:"r4-new-callee-map-undeclared" ~uplc ~md5:"06f82f6e4863093c67d64b1e768467c1";
   check_accept_value ~label:"r4-new-callee-map-undeclared" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r4 probe new-conditional-perform: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 116cef447b80a894286ecad5b6873665, asserted below). *)
+(* Lane 76 r4 probe new-conditional-perform: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e7cf7351cf5f735f6e3192a064361be8, asserted below). *)
 let test_r4_new_conditional_perform _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7250,11 +7255,11 @@ let test_r4_new_conditional_perform _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-conditional-perform: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-conditional-perform" ~uplc ~md5:"116cef447b80a894286ecad5b6873665";
+  check_accept_hash ~label:"r4-new-conditional-perform" ~uplc ~md5:"e7cf7351cf5f735f6e3192a064361be8";
   check_accept_value ~label:"r4-new-conditional-perform" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-conditional-perform-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 0bb58036809384d82881d49938d3ed89, asserted below). *)
+(* Lane 76 r4 probe new-conditional-perform-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 7d7d0759717f3c486db3270f0d1f3d81, asserted below). *)
 let test_r4_new_conditional_perform_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7299,11 +7304,11 @@ let test_r4_new_conditional_perform_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-conditional-perform-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-conditional-perform-element" ~uplc ~md5:"0bb58036809384d82881d49938d3ed89";
+  check_accept_hash ~label:"r4-new-conditional-perform-element" ~uplc ~md5:"7d7d0759717f3c486db3270f0d1f3d81";
   check_accept_value ~label:"r4-new-conditional-perform-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-corresponding-self: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a2248e779826ace0f7c7a2672b53aed2, asserted below). *)
+(* Lane 76 r4 probe new-corresponding-self: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 eef6a52967d5c455232b25a3dd57c95b, asserted below). *)
 let test_r4_new_corresponding_self _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7346,7 +7351,7 @@ let test_r4_new_corresponding_self _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-corresponding-self: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-corresponding-self" ~uplc ~md5:"a2248e779826ace0f7c7a2672b53aed2";
+  check_accept_hash ~label:"r4-new-corresponding-self" ~uplc ~md5:"eef6a52967d5c455232b25a3dd57c95b";
   check_accept_value ~label:"r4-new-corresponding-self" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7398,7 +7403,7 @@ let test_r4_new_loop_before_call _ =
   in
   check_fault ~label:"r4-new-loop-before-call" ~uplc ~arg:(spending_arg d_mapd) ~head:"Expected integer constant"
 
-(* Lane 76 r4 probe new-loop-skipped-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 adf3d767c33f956938fa745fc407a419, asserted below). *)
+(* Lane 76 r4 probe new-loop-skipped-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 d993eb94fa1da8f172fc6022fef8826a, asserted below). *)
 let test_r4_new_loop_skipped_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7447,11 +7452,11 @@ let test_r4_new_loop_skipped_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-loop-skipped-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-loop-skipped-call" ~uplc ~md5:"adf3d767c33f956938fa745fc407a419";
+  check_accept_hash ~label:"r4-new-loop-skipped-call" ~uplc ~md5:"d993eb94fa1da8f172fc6022fef8826a";
   check_accept_value ~label:"r4-new-loop-skipped-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-nested-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4958691679be89531febead8c88144a8, asserted below). *)
+(* Lane 76 r4 probe new-nested-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e98e385a295d0fdca1535a3eb6ed3535, asserted below). *)
 let test_r4_new_nested_map _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7495,11 +7500,11 @@ let test_r4_new_nested_map _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-nested-map: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-nested-map" ~uplc ~md5:"4958691679be89531febead8c88144a8";
+  check_accept_hash ~label:"r4-new-nested-map" ~uplc ~md5:"e98e385a295d0fdca1535a3eb6ed3535";
   check_accept_value ~label:"r4-new-nested-map" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-nested-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 cdf3ed41480b3f6633c6d873a6306221, asserted below). *)
+(* Lane 76 r4 probe new-nested-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 9e090cabce2a82b475bc2be9cc7c86a7, asserted below). *)
 let test_r4_new_nested_map_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7546,11 +7551,11 @@ let test_r4_new_nested_map_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-nested-map-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-nested-map-shared" ~uplc ~md5:"cdf3ed41480b3f6633c6d873a6306221";
+  check_accept_hash ~label:"r4-new-nested-map-shared" ~uplc ~md5:"9e090cabce2a82b475bc2be9cc7c86a7";
   check_accept_value ~label:"r4-new-nested-map-shared" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-never-called: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 dab98ccfe7a1adb1c4a116fc35f50550, asserted below). *)
+(* Lane 76 r4 probe new-never-called: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 78885448215dae44d1736459a93f030e, asserted below). *)
 let test_r4_new_never_called _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7593,11 +7598,11 @@ let test_r4_new_never_called _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called" ~uplc ~md5:"3c3ad5e446dc64df736b6d9d756f9941";
+  check_accept_hash ~label:"r4-new-never-called" ~uplc ~md5:"78885448215dae44d1736459a93f030e";
   check_accept_value ~label:"r4-new-never-called" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-never-called-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a6cbe15b99460b126be626af608015e1, asserted below). *)
+(* Lane 76 r4 probe new-never-called-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 748e5f02decf52a2874d480df63515a3, asserted below). *)
 let test_r4_new_never_called_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7641,11 +7646,11 @@ let test_r4_new_never_called_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"e86dcfe718574797930cce8001809df5";
+  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"748e5f02decf52a2874d480df63515a3";
   check_accept_value ~label:"r4-new-never-called-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-q2-sel-rebound: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 c04770bc3960f072535ed846cd4a47c0, asserted below). *)
+(* Lane 76 r4 probe new-q2-sel-rebound: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 c65dbb04c68f1a9ac26acea64754a0e8, asserted below). *)
 let test_r4_new_q2_sel_rebound _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7689,11 +7694,11 @@ let test_r4_new_q2_sel_rebound _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-q2-sel-rebound: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-q2-sel-rebound" ~uplc ~md5:"c04770bc3960f072535ed846cd4a47c0";
+  check_accept_hash ~label:"r4-new-q2-sel-rebound" ~uplc ~md5:"c65dbb04c68f1a9ac26acea64754a0e8";
   check_accept_value ~label:"r4-new-q2-sel-rebound" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-q2-sel-rebound-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2a8a921e00f35363865da51272f7acfe, asserted below). *)
+(* Lane 76 r4 probe new-q2-sel-rebound-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4a718d232417015e00b002f1c291680c, asserted below). *)
 let test_r4_new_q2_sel_rebound_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7741,7 +7746,7 @@ let test_r4_new_q2_sel_rebound_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-q2-sel-rebound-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-q2-sel-rebound-shared" ~uplc ~md5:"2a8a921e00f35363865da51272f7acfe";
+  check_accept_hash ~label:"r4-new-q2-sel-rebound-shared" ~uplc ~md5:"4a718d232417015e00b002f1c291680c";
   check_accept_value ~label:"r4-new-q2-sel-rebound-shared" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7841,7 +7846,7 @@ let test_r4_new_q2_utxo_rebound_shared _ =
   in
   check_fault ~label:"r4-new-q2-utxo-rebound-shared" ~uplc ~arg:(spending_arg d_map_int) ~head:"Expected data constant"
 
-(* Lane 76 r4 probe new-set88: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8f23d20cc00a067cc59335c1fa51759d, asserted below). *)
+(* Lane 76 r4 probe new-set88: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 b9dd74f84b0d6250c9ff4c7bbc09aa6b, asserted below). *)
 let test_r4_new_set88 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7884,11 +7889,11 @@ let test_r4_new_set88 _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-set88: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-set88" ~uplc ~md5:"8f23d20cc00a067cc59335c1fa51759d";
+  check_accept_hash ~label:"r4-new-set88" ~uplc ~md5:"b9dd74f84b0d6250c9ff4c7bbc09aa6b";
   check_accept_value ~label:"r4-new-set88" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-shared-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8b0f6572a7594aed80c125f15e33fa34, asserted below). *)
+(* Lane 76 r4 probe new-shared-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 485ffa05792e325b002c446a3b102fc8, asserted below). *)
 let test_r4_new_shared_before_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7933,11 +7938,11 @@ let test_r4_new_shared_before_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-shared-before-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-shared-before-call" ~uplc ~md5:"8b0f6572a7594aed80c125f15e33fa34";
+  check_accept_hash ~label:"r4-new-shared-before-call" ~uplc ~md5:"485ffa05792e325b002c446a3b102fc8";
   check_accept_value ~label:"r4-new-shared-before-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-shared-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e512b9a915cc94f92dd58fe86695a2e6, asserted below). *)
+(* Lane 76 r4 probe new-shared-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5cf5f4f2808e2bc338268cfd0edf082a, asserted below). *)
 let test_r4_new_shared_before_call_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7983,7 +7988,7 @@ let test_r4_new_shared_before_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-shared-before-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-shared-before-call-element" ~uplc ~md5:"e512b9a915cc94f92dd58fe86695a2e6";
+  check_accept_hash ~label:"r4-new-shared-before-call-element" ~uplc ~md5:"5cf5f4f2808e2bc338268cfd0edf082a";
   check_accept_value ~label:"r4-new-shared-before-call-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8156,7 +8161,7 @@ let test_r4_new_subscript_write _ =
 (* ---------- Lane 76 r5: review-r4 extra probes (B1/B2 + pic9 controls) ---------- *)
 
 (* Lane 76 r5 probe minimal-call-int-picx: review r4 B1: CALL data-equals RETURNING a PIC X name holds a native integer at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 be52f44c68fa2a41064854c1bc654cc1, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4073691fd60c1906eba020b1a631f3d5, asserted below). *)
 let test_r5_minimal_call_int_picx _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8194,12 +8199,12 @@ let test_r5_minimal_call_int_picx _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"be52f44c68fa2a41064854c1bc654cc1";
+  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"4073691fd60c1906eba020b1a631f3d5";
   check_accept_value ~label:"r5-minimal-call-int-picx" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-call-int-picx-shared: review r4 B1: as above, through a twice-performed paragraph. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 1b2b0a98f8f20826555d3fe355ccb3d8, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 da5921704816d23e35657468f7595284, asserted below). *)
 let test_r5_minimal_call_int_picx_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8240,12 +8245,12 @@ let test_r5_minimal_call_int_picx_shared _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"1b2b0a98f8f20826555d3fe355ccb3d8";
+  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"da5921704816d23e35657468f7595284";
   check_accept_value ~label:"r5-minimal-call-int-picx-shared" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-call-int-picx-pic9: review r4 B1 control: PIC 9 spelling of the CALL-written name. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 be52f44c68fa2a41064854c1bc654cc1, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4073691fd60c1906eba020b1a631f3d5, asserted below). *)
 let test_r5_minimal_call_int_picx_pic9 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8283,12 +8288,12 @@ let test_r5_minimal_call_int_picx_pic9 _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx-pic9: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"be52f44c68fa2a41064854c1bc654cc1";
+  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"4073691fd60c1906eba020b1a631f3d5";
   check_accept_value ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe picx-int-call-element: review r4 B1: CALL-written PIC X name (map-value-of-key then data-equals) at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2e18d2706195ee91aae8d567bb02f6b3, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 51c4fc3ec60e576037419b04a8060c68, asserted below). *)
 let test_r5_picx_int_call_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8332,12 +8337,12 @@ let test_r5_picx_int_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"2e18d2706195ee91aae8d567bb02f6b3";
+  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"51c4fc3ec60e576037419b04a8060c68";
   check_accept_value ~label:"r5-picx-int-call-element" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe picx-int-call-only-element: review r4 B1: CALL-written PIC X name at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 355307d737e5ab8d6db5e2b8062e2d13, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a1942634fc0ae87f5fe210221909c31d, asserted below). *)
 let test_r5_picx_int_call_only_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8380,12 +8385,12 @@ let test_r5_picx_int_call_only_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-call-only-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"355307d737e5ab8d6db5e2b8062e2d13";
+  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"a1942634fc0ae87f5fe210221909c31d";
   check_accept_value ~label:"r5-picx-int-call-only-element" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe picx-int-map-element: review r4 B1: INTEGER MAP binder shadowing a PIC X name at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 28b9697cdddd5c97cd23fb06edfe71f9, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8e0ad59e604dc4ae078a12c8f4b347c9, asserted below). *)
 let test_r5_picx_int_map_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8430,12 +8435,12 @@ let test_r5_picx_int_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"28b9697cdddd5c97cd23fb06edfe71f9";
+  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"8e0ad59e604dc4ae078a12c8f4b347c9";
   check_accept_value ~label:"r5-picx-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe wsdata-int-map-element: review r4 B2: INTEGER MAP binder shadowing a WS USAGE DATA declaration at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 15849e4f548a8cd7ecccb60a1cddf8d7, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 49417dec8eeb9f77e767ad63db228dda, asserted below). *)
 let test_r5_wsdata_int_map_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8479,12 +8484,12 @@ let test_r5_wsdata_int_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-wsdata-int-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"15849e4f548a8cd7ecccb60a1cddf8d7";
+  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"49417dec8eeb9f77e767ad63db228dda";
   check_accept_value ~label:"r5-wsdata-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-map-int-data: review r4 B2: INTEGER MAP binder shadowing a WS USAGE DATA declaration at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ccda78c39ca2fedca0ab8beb5f96e3f5, asserted below). *)
 let test_r5_minimal_map_int_data _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8523,12 +8528,12 @@ let test_r5_minimal_map_int_data _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"ccda78c39ca2fedca0ab8beb5f96e3f5";
   check_accept_value ~label:"r5-minimal-map-int-data" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-map-int-data-shared: review r4 B2: as above, through a twice-performed paragraph. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 7ddc595d34fff7e6f23e128fd06f3d63, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 9de1a69d3223cb6c3a29c75b8ed7e434, asserted below). *)
 let test_r5_minimal_map_int_data_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8570,12 +8575,12 @@ let test_r5_minimal_map_int_data_shared _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"7ddc595d34fff7e6f23e128fd06f3d63";
+  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"9de1a69d3223cb6c3a29c75b8ed7e434";
   check_accept_value ~label:"r5-minimal-map-int-data-shared" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-map-int-data-pic9: review r4 B2 control: PIC 9 spelling of the shadowed declaration. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ccda78c39ca2fedca0ab8beb5f96e3f5, asserted below). *)
 let test_r5_minimal_map_int_data_pic9 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8614,7 +8619,7 @@ let test_r5_minimal_map_int_data_pic9 _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data-pic9: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"ccda78c39ca2fedca0ab8beb5f96e3f5";
   check_accept_value ~label:"r5-minimal-map-int-data-pic9" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8689,7 +8694,7 @@ let test_r6_counter_data _ =
     | `Child_failed msg ->
         assert_failure ("r6-counter-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"21f00aa2db1976558ffc36f0e3a1f3e7";
+  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"f3e104d03ec01d6a418dc6809ba6a4df";
   check_accept_value ~label:"r6-counter-data" ~uplc ~arg:(spending_arg d_empty)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9358,7 +9363,7 @@ let test_r8_b6_process_isolation _ =
    whose resolution drops the qualifier reads the INTEGER MAP binder, a
    native integer, so the DATA-table store takes BASE's wrapper. BASE
    returns (program 1.1.0 (con integer 1)); HEAD same, byte-identical
-   UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, BASE-provenanced pin
+   UPLC (md5 ccda78c39ca2fedca0ab8beb5f96e3f5, BASE-provenanced pin
    asserted below). *)
 let test_r6_qualified_fallback _ =
   require_pluc ();
@@ -9398,7 +9403,7 @@ let test_r6_qualified_fallback _ =
     | `Child_failed msg ->
         assert_failure ("r6-qualified-fallback: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"ccda78c39ca2fedca0ab8beb5f96e3f5";
   check_accept_value ~label:"r6-qualified-fallback" ~uplc ~arg:(spending_arg d_map_int_i0)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9444,7 +9449,7 @@ let test_r6_occurs_element_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-element-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"cea21c13e190d52797019647cc43507a";
+  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"bf8e1b2f7c9efeb0dccb226b9718dbd0";
   check_accept_value ~label:"r6-occurs-element-bytes" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9489,7 +9494,7 @@ let test_r6_occurs_picx_numeric_init _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-picx-numeric-init: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"edea97508cdd6a39802b771d8cd064e2";
+  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"af809b3a3b2f28e1af750c61bd2dc9e9";
   check_accept_value ~label:"r6-occurs-picx-numeric-init" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
