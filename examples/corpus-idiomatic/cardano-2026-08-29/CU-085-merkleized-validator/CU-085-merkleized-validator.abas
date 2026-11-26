@@ -47,7 +47,7 @@
 '
 ' None of that policy is expressible on this surface. There is no
 ' redeemers list or indexed pair lookup, no script-purpose value or
-' equality test, no spelling for Withdraw(Script(hash)), and no
+' equality test, no spelling for Withdraw(Script(hash)) (probe ABA-20-rewarding.abas), and no
 ' higher-order callbacks (named non-recursive FUNCTIONs spell, probe
 ' ABA-20-function-ok.abas) -- the delegated computation,
 ' the coercers and the validations are all caller-supplied (ABA-20).
@@ -85,7 +85,7 @@ VALIDATOR DelegatedValidation
 
     ' The consumer/staker coupling -- the withdrawal redeemer lookup,
     ' the Withdraw purpose match and the input-identity binding --
-    ' has no locked-surface reading; nothing is authorized without
+    ' has no locked-surface reading (probe ABA-08-ctx-inputs.abas); nothing is authorized without
     ' it.
     REJECT "delegated validation cannot be verified on this surface"
 END VALIDATOR

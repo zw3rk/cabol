@@ -19,7 +19,7 @@
 ' :54-108; validator assert, :113-116).
 '
 ' The six Script constructors (:5-51) - RequireSignature, RequireAllOf,
-' RequireAnyOf, RequireMOf, RequireBefore, RequireAfter - have no
+' RequireAnyOf, RequireMOf, RequireBefore, RequireAfter (probe ABA-20-recursion.abas) - have no
 ' representation on this surface: in-file TYPEs compile on the locked
 ' route (probe ABA-20-infile-type.abas) but cannot supply the tree walk
 ' (no recursion/loop over them); no USES schema module provides the union
@@ -37,7 +37,7 @@
 '   needs constructor dispatch on the tree (SELECT CASE is sanctioned
 '   only over bare REDEEMER, ABA-20), recursion needs functions and
 '   loops (ABA-13, ABA-20), and the arm's closed (>=) versus open (>)
-'   bound split has no single spelling on the effective bound.
+'   bound split has no single spelling on the effective bound (probe ABA-21-validity-end-fence.abas).
 ' - RequireAllOf/RequireAnyOf/RequireMOf (:62-79) need recursion
 '   and threshold counting (AND/OR are attested surface operators,
 '   probe ABA-20-or-and.abas, but the operands live in the unreadable
@@ -69,7 +69,7 @@ VALIDATOR SimpleScript
     SPENDING CONTEXT Ctx
 
     ' The build-time Script parameter (simple_script.py:111-112) is
-    ' the contract's whole policy; no construct on this surface can
+    ' the contract's whole policy (probe ABA-20-recursion.abas); no construct on this surface can
     ' carry or evaluate it (see header). No accept is spelled here;
     ' the REQUIRE below is refused at check (line 76), so it is unreached.
     ' RECORDED GAP (lane 99 r24): the source evaluates the parameter

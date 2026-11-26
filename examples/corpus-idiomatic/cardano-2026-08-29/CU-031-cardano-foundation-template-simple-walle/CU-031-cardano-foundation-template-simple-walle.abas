@@ -47,7 +47,7 @@
 ' The r29 record relocated the owner parameter to the decoded datum
 ' (ABA-24(3)); that relocation is WITHDRAWN in r30 (see below). The
 ' wallet_script_hash parameter is not relocated: its only consumers
-' are the inexpressible intent-mechanics legs. The source ignores its
+' are the inexpressible intent-mechanics legs (probe ABA-08-ctx-inputs.abas). The source ignores its
 ' own spend datum (funds.ak:22 _datum_opt).
 '
 ' Net acceptance relation: RECORDED GAP — this unit ships no
@@ -78,13 +78,12 @@ TYPE Withdraw AS CONSTR 1 ()
 ' The source datum is Constr 0 [] (funds.ak driver locks the unit
 ' datum; spend ignores _datum_opt, funds.ak:22): no fields. The
 ' locked DIM decodes only tag-0 Constr records through USES modules,
-' so the in-file zero-field declaration below has no checked lowering
+' so the in-file zero-field declaration below has no checked lowering (probe ABA-03-zero-field-datum.abas)
 ' (mined-module nullary constructors do decode, probe
 ' ABA-03-zero-field-datum.abas, but no schema here provides one);
 ' the declaration below is
 ' refused with [ABAS-E2279] at the DIM line. The owner key
-' (funds.ak:73-75 validator parameter) has no route (probe
-' ABA-20-param-select.abas pins the placement): PARAMETER with
+' (funds.ak:73-75 validator parameter) has no route (probe ABA-20-param-select.abas): PARAMETER with
 ' SELECT CASE in a SPENDING CONTEXT validator is refused
 ' ([ABAS-CTX-CORE]);
 ' the Withdraw owner-sweep stays unspellable for want of the parameter.
@@ -108,7 +107,7 @@ VALIDATOR Funds
             ' inline PaymentIntent decode, funds.ak:37-38; the marker
             ' re-check, funds.ak:41-48; the exact lovelace payment,
             ' funds.ak:49-67; and the marker burn, funds.ak:62-63)
-            ' are all inexpressible on the locked surface, so the arm
+            ' are all inexpressible on the locked surface (probes ABA-08-ctx-inputs.abas, ABA-20-minting-own.abas), so the arm
             ' fails closed (ABA-22 rung b): accepting on the owner
             ' signature alone would authorize unverified intent
             ' transitions the source rejects (r4 B1).

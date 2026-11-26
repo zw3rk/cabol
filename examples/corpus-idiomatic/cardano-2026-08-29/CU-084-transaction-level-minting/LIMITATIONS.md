@@ -11,16 +11,16 @@ deviation — never a silent simplification.
 - Source is a library of two functions, not a validator: named FUNCTIONs and LET exist, but validate_mint* take mint/redeemer structures with no locked-surface spelling (ABA-08, no indexed access), so the artifact renders the pattern's spending-validator integration point as one SPENDING validator (intentional deviation).
 - MINTING CONTEXT spells (probe ABA-20-minting-own.abas), but the coupled
 minting endpoint's legs (redeemer-pair lookup, policy-id binding) stay
-unreadable, so the endpoint cannot be written; header records spending per the source's primary documented use.
+unreadable, so the endpoint cannot be written (probe ABA-20-minting-own.abas); header records spending per the source's primary documented use.
 - validate_mint's redeemer-pair lookup (list.at + expect Some at mint_redeemer_index) is inexpressible: no redeemers-list context projection is sanctioned (ABA-08) and no indexed list access exists.
-- ScriptPurpose equality (rdmr_pair.1st == Mint(mint_script_hash)) is inexpressible: no script-purpose value or comparison exists on the locked surface.
+- ScriptPurpose equality (rdmr_pair.1st == Mint(mint_script_hash)) is inexpressible: no script-purpose value or comparison exists on the locked surface (probe ABA-20-minting-own.abas).
 - Mint inspection (assets.tokens under the policy; dict.is_empty non-emptiness of validate_mint_minimal) is inexpressible: value/mint predicates spell (probes ABA-20-value-predicate.abas,
 ABA-20-spend-mint-watch.abas) but the policy-scoped token reads and dict
 emptiness do not (ABA-20).
 - No spelling for the script's own policy id (mint_script_hash): no
 self-policy-id accessor is sanctioned (FAM-2 forbids hashing a label to invent an
 identity; the id could relocate to the datum as bytes per ABA-24, but its
-consuming legs stay inexpressible).
+consuming legs stay inexpressible; probe ABA-20-minting-own.abas).
 - The higher-order mint_validator callback (arbitrary per-policy mint logic run once) cannot exist: no closures/higher-order application on the locked surface (named FUNCTIONs exist but cannot receive per-policy logic as arguments); its delegated policy is unrepresented.
 - The validator keeps its unconditional REJECT below the check refusal (unreached; line 20) where the source dynamically verifies the spend/mint coupling — the unit ships nothing, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not a semantic-equivalence claim.
 - Both source functions collapse into one validator's owed-policy comments; validate_mint_minimal gets no separate entry, consistent with the source doc presenting it as a minimal variant of validate_mint.

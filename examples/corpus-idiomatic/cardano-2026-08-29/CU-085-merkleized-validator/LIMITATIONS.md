@@ -48,7 +48,7 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 - Source is a lib module, not a validator: artifact renders the spending-side integration point as vehicle — source states no script purpose of its own (disclosed in header purpose token and comment block)
 - Withdrawal ("computation staking") half of the coupling has no boundary: WITH Ctx.SCRIPT AS SPENDING is sanctioned, but the purpose-specific branches (withdrawals list, ScriptPurpose values, redeemers-list access) are inexpressible (ABA-08), so computation_withdrawal_wrapper/validation_withdrawal_wrapper endpoints are unwritable
 - No redeemers-list access or indexed pair lookup: get_withdraw_scripts_redeemer_at (utils.ak:18-26), including its expect-Some index-range failure, is inexpressible (locked context exposes no redeemers, ABA-08)
-- No script-purpose value or equality test and no Withdraw(Script(hash)) spelling: the purpose-match leg of the pattern is inexpressible
+- No script-purpose value or equality test and no Withdraw(Script(hash)) spelling (probe ABA-20-rewarding.abas): the purpose-match leg of the pattern is inexpressible
 - No higher-order callbacks: the delegated computation, input/output coercers and validations are caller-supplied and unrepresentable (named FUNCTIONs exist but cannot receive caller-supplied logic; ABA-20 FUNCTION row)
 - No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable (simple in-file TYPEs spell, probe ABA-20-infile-type.abas,
 but not parameterised ones); the parameterised declarations are a locked-surface

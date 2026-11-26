@@ -1,4 +1,4 @@
-' RECORDED GAP (lane 99 r30 B3): the source datum carries an Address field (no Address spelling).
+' RECORDED GAP (lane 99 r30 B3): the source datum carries an Address field (no Address spelling; probe ABA-03-address-field.abas).
 ' unit-id: CU-094-mesh-marketplace
 ' corpus-row: CC-0094
 ' source-repo: MeshJS/mesh
@@ -41,7 +41,7 @@
 ' asset-name/address decomposition and quantity pins do not (the CU-047
 ' gap family). An unverified buy
 ' must not accept (it could pay no seller), so Buy fails closed: one
-' REJECT arm (disclosed gap, value legs inexpressible).
+' REJECT arm (disclosed gap, value legs inexpressible; probe ABA-20-value-predicate.abas).
 '
 ' Close was restored in r24 (RECORDED GAP FIX): the mined datum
 ' narrowed the Address-typed seller to a PaymentKeyHash in a relocated
@@ -68,8 +68,8 @@
 ' Schema note: USES MarketplaceDatumV1 is kept for the datum census
 ' (named for the source datum); no DIM resolves through it since the
 ' deficit is the source datum shape itself: Constr 0 [seller Address,
-' price, policy, tokenName] (marketplace.ak:9-16). The surface has no
-' Address field spelling, so the source-declared record below is
+' price, policy, tokenName] (marketplace.ak:9-16). The surface has no Address spelling (probe ABA-03-address-field.abas);
+' the source-declared record below is
 ' refused with [ABAS-E2201] (unknown type "Address") at the field
 ' line. Do not "fix" this with a PaymentKeyHash seller: an address
 ' is not a key hash, and the relocated decode would reject the
@@ -89,14 +89,14 @@ USES MarketplaceDatumV1
 ' Redeemer tags mined from the CABOL translation of this CU
 ' (Buy = Constr 0 [], Close = Constr 1 []). Arm bodies kept as the
 ' unreached policy attempt: Buy fails closed (value legs
-' inexpressible), Close owes the seller signature.
+' inexpressible, probe ABA-20-value-predicate.abas), Close owes the seller signature.
 TYPE Buy AS CONSTR 0 ()
 TYPE Close AS CONSTR 1 ()
 
 ' The source datum (marketplace.ak:9-16): seller Address, price,
 ' policy, tokenName. The declaration below is refused (no Address
-' spelling); Close owes the seller, Buy owes the value legs (all
-' unreached).
+' spelling, probe ABA-03-address-field.abas); Close owes the seller, Buy owes the value legs (all
+' unreached; probe ABA-20-value-predicate.abas).
 TYPE MarketplaceDatum AS RECORD
   seller AS Address
   price AS Integer
@@ -111,14 +111,14 @@ VALIDATOR Marketplace
         CASE Buy
             ' Every check the source Buy arm owes (see header: the
             ' single-script-input guard, the seller proceeds, the
-            ' owner fee) is inexpressible on this surface; fail
+            ' owner fee) is inexpressible on this surface (probe ABA-20-value-predicate.abas); fail
             ' closed rather than authorize an unverified sale.
             REJECT "buy cannot be verified"
         CASE Close
             ' Seller-signed close (marketplace.ak:53-56), unreached
             ' (the datum declaration above refuses): the seller owes
             ' the Address-typed datum field. Buy stays REJECT (value
-            ' legs inexpressible).
+            ' legs inexpressible; probe ABA-20-value-predicate.abas).
             REQUIRE Listing.Seller IN Ctx.Signers
             ACCEPT
         CASE ELSE

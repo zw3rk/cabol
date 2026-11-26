@@ -6,11 +6,11 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B3): the source datum is Constr 0 [] (funds.ak driver locks the unit datum; spend ignores _datum_opt, funds.ak:22). The locked DIM decodes only tag-0 Constr records through USES modules; the in-file zero-field form below has no checked lowering (mined-module
-nullary constructors do decode, probe ABA-03-zero-field-datum.abas), and
+- RECORDED GAP (lane 99 r30 B3): the source datum is Constr 0 [] (funds.ak driver locks the unit datum; spend ignores _datum_opt, funds.ak:22). The locked DIM decodes only tag-0 Constr records through USES modules; the in-file zero-field form below has no checked lowering (probe ABA-03-zero-field-datum.abas; mined-module
+nullary constructors do decode), and
 the source-declared `TYPE UnitDatum AS CONSTR 0 ()` plus `DIM WalletConfig AS UnitDatum = Ctx.Datum` is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 one-field relocation is withdrawn: it decoded Constr 0 [B] datums the source rejects (incl. the relocated-owner accept-diff) and rejected the unit datum the source accepts. The owner key (funds.ak:73-75 validator parameter) has no route either: PARAMETER cannot be combined with SELECT CASE in a SPENDING CONTEXT validator (probe ABA-20-param-select.abas pins the [ABAS-CTX-CORE] refusal), so the Withdraw owner-sweep stays unspellable for want of the parameter.
 - No factory-PARAMETER rewrite: the source strictly decodes its Action redeemer (Action decode, funds.ak:15-18; nullary-with-fields rejected), which a datum/redeemer-blind parameter template would accept (class (c)).
-- ExecuteTx exactly-one intent-input selection (inputs_with + expect [x], funds.ak:35-36), inline PaymentIntent decode (funds.ak:37-38), marker-policy re-check (funds.ak:41-48), exact recipient payment (funds.ak:49-67), and marker burn check (funds.ak:62-63) are all inexpressible on the locked surface (no input enumeration, value flattening, iteration, mint projection); the arm stays fail-closed (unreached).
+- ExecuteTx exactly-one intent-input selection (inputs_with + expect [x], funds.ak:35-36), inline PaymentIntent decode (funds.ak:37-38), marker-policy re-check (funds.ak:41-48), exact recipient payment (funds.ak:49-67), and marker burn check (funds.ak:62-63) are all inexpressible on the locked surface (no input enumeration, value flattening, iteration, mint projection; probes ABA-08-ctx-inputs.abas, ABA-20-minting-own.abas); the arm stays fail-closed (unreached).
 - The Withdraw arm is kept as the unreached policy attempt; the owner key owes a script-parameter spelling. No acceptance is claimed: this unit ships no artifact.
 - Sibling validators intent.ak and wallet.ak of the same template are outside this row's pinned source-path; only funds.ak is translated.
 ## cabol

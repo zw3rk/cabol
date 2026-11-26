@@ -70,7 +70,7 @@ VALIDATOR ValidateWithdraw
     ' None of that policy is expressible on this surface. There is
     ' no redeemers or withdrawals context projection, no indexed
     ' list lookup, no pair projection, no script-purpose value or
-    ' equality test, no spelling for Withdraw(Script(hash)) or
+    ' equality test, no spelling for Withdraw(Script(hash)) (probe ABA-20-rewarding.abas) or
     ' credential equality, and no higher-order callbacks to carry
     ' withdraw_redeemer_validator (named FUNCTIONs exist, probe
     ' ABA-20-function-ok.abas, but none take caller logic; ABA-20).
