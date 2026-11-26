@@ -642,14 +642,14 @@ _R35_MOVES = [
     ("m51", "CU-056", ("header",), "utils.ak:291-313", "utils.ak:321"),
     ("m73", "CU-082", ("header",), "pool.ak:27-28", "pool.ak:21"),
     ("m76", "CU-082", ("lim", "## pascard"), "pool.ak:27-28", "pool.ak:21"),
-    ("m77", "CU-082", ("transpose", "## karda"), "pool.ak:137,139-146,152", "pool.ak:81,139-146,152"),
-    ("m78", "CU-082", ("transpose", "## cardalog"), "pool.ak:137,139-146,150-152", "pool.ak:81,139-146,150-152"),
+    ("m77", "CU-082", ("transpose", "## karda"), "pool.ak:81,139-146,152", "pool.ak:81,139-146,152"),
+    ("m78", "CU-082", ("transpose", "## cardalog"), "pool.ak:81,139-146,150-152", "pool.ak:81,139-146,150-152"),
     ("m79", "CU-092", ("header",), "oneshot.ak:12-17", "oneshot.ak:30"),
-    ("m80", "CU-092", ("transpose", "## karda"), "oneshot.ak:12-17", "oneshot.ak:30"),
+    ("m80", "CU-092", ("transpose", "## karda"), "(oneshot.ak:30)", "(oneshot.ak:30)"),
     ("m86", "CU-107", ("header",), "nft_marketplace_validator.py:14-26", "nft_marketplace_validator.py:8"),
     ("m91", "CU-128", ("header",), "OnChain.hs:172-174", "OnChain.hs:336"),
-    ("m94", "CU-130", ("transpose", "## adabasic"), "PPool.hs:177-184", "PPool.hs:275"),
-    ("m95", "CU-130", ("transpose", "## cardalog"), "PPool.hs:177-184, 275", "PPool.hs:275, 275"),
+    ("m94", "CU-130", ("transpose", "## adabasic"), "PPool.hs:275, :275", "PPool.hs:275, :275"),
+    ("m95", "CU-130", ("transpose", "## cardalog"), "PPool.hs:275, 275", "PPool.hs:275, 275"),
     ("m98", "CU-132", ("lim", "## pascard"), "option.ak:179-184", "option.ak:168"),
     ("m99", "CU-132", ("lim", "## pascard"), "option.ak:314-318", "option.ak:301"),
     ("m113", "CU-172", ("header",), "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221", "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:708"),
@@ -660,8 +660,8 @@ _R35_MOVES = [
     ("m129", "CU-210", ("header",), "makeRawFuncs.js:10695-10708", "makeRawFuncs.js:10602-10603"),
     ("m132", "CU-210", ("lim", "## pascard"), "makeRawFuncs.js:10695-10708, 10845-10903", "makeRawFuncs.js:10602-10603, 10845-10903"),
     ("m134", "CU-212", ("lim", "## pascard"), "index.pebble:95", "index.pebble:37"),
-    ("m145", "CU-225", ("header",), "RuleBasedTreasuryScript.scala:135,145", "RuleBasedTreasuryScript.scala:297,145"),
-    ("m146", "CU-225", ("transpose", "## karda"), "RuleBasedTreasuryScript.scala:135", "RuleBasedTreasuryScript.scala:297"),
+    ("m145", "CU-225", ("header",), "RuleBasedTreasuryScript.scala:135", "RuleBasedTreasuryScript.scala:297"),
+    ("m146", "CU-225", ("transpose", "## karda"), "RuleBasedTreasuryScript.scala:297", "RuleBasedTreasuryScript.scala:297"),
     ("m147", "CU-226", ("header",), "authorizer.ak:48-89", "authorizer.ak:7"),
     ("m148", "CU-226", ("lim", "## pascard"), "authorizer.ak:48-89", "authorizer.ak:7"),
     ("m149", "CU-233", ("header",), "ContextsLib.java:107", "ContextsLib.java:267"),
@@ -714,7 +714,13 @@ def _r35_move(name, short, where, prev, head):
         repin_prefail(t, short)
         regen_pins(t)
     fn.__name__ = name
-    CASES[name] = (short, "r35 B1 wrong-move id %s re-applied (%s -> %s)" % (name[1:], prev, head), fn)
+    if prev == head:
+        desc = ("r35 B1 wrong-cite bullet verbatim transposed into ## pascard "
+                "(%s stands, still unevidenced)" % prev)
+    else:
+        desc = ("r35 B1 wrong-move id %s re-applied (%s -> %s)"
+                % (name[1:], prev, head))
+    CASES[name] = (short, desc, fn)
     FOCUS[name] = short
 
 
