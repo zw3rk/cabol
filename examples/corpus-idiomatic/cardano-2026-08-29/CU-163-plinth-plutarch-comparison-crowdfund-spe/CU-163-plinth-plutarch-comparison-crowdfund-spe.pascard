@@ -61,7 +61,8 @@ Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
     while this surface's StartsAtOrAfter rejects non-finite lower bounds —
     on that corner the artifact is stricter than the source. Open
     validity lower bound: the source helper reads the raw Finite limit t
-    closure-blind (Crowdfund.hs:118-124), so Withdraw/Reclaim accept iff
+    via PFinite against deadline, closure-blind (Crowdfund.hs:118-124),
+    so Withdraw/Reclaim accept iff
     t >= deadline; this surface's StartsAtOrAfter uses the effective
     endpoint (open t → t+1, kernel interval semantics), so at an open
     lower bound with limit exactly deadline-1 the retired form accepted where
