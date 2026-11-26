@@ -14,7 +14,7 @@ Tallies: 4 FAITHFUL / 17 PARTIAL / 134 RECORDED-GAP
 | CU-007-cardano-foundation-template-bet-aiken | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-008-cardano-foundation-template-bet-scalus | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-010-cardano-foundation-template-constant-pro | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
-| CU-011-cardano-foundation-template-crowdfund-ai | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 10 | 4 | 6 | yes |
+| CU-011-cardano-foundation-template-crowdfund-ai | cardano-foundation/cardano-templates@cbc86fc5d5a2 | PARTIAL | 12 | 4 | 8 | yes |
 | CU-012-cardano-foundation-template-crowdfund-sc | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-013-cardano-foundation-template-decentralize | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
 | CU-014-cardano-foundation-template-decentralize | cardano-foundation/cardano-templates@cbc86fc5d5a2 | RECORDED-GAP | 0 | 0 | 0 | refuses |
@@ -164,6 +164,7 @@ Tallies: 4 FAITHFUL / 17 PARTIAL / 134 RECORDED-GAP
 | CU-235-imperator-proof-of-concept-contracts | OpShin/imperator@d9e7464b39f5 | FAITHFUL | 7 | 2 | 5 | yes |
 | CU-236-pyscc-prototype-example | OpShin/pyscc@252a1e091b03 | PARTIAL | 6 | 2 | 4 | yes |
 <!-- KARDA-CORPUS-END -->
+
 
 
 
