@@ -11277,9 +11277,15 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
   in
   let rec repair_joins bound t =
     match t with
-    | TLocated (loc, t) ->
-        let t' = repair_joins bound t in
-        if t' == t then t else TLocated (loc, t')
+    (* Lane 86 r32 (D9 f9): the binder here must not shadow [t] — the
+       unchanged fast path has to return the whole located node, not
+       its inner term. Returning the inner term silently dropped every
+       source-location wrapper repair_joins traversed (notably the
+       PERFORM-site wrappers on marker bounds), so shared calls
+       resolved with no site and fell back to the entry point. *)
+    | (TLocated (loc, inner) as whole) ->
+        let inner' = repair_joins bound inner in
+        if inner' == inner then whole else TLocated (loc, inner')
     | TLet (x, e, body) ->
         let e' = repair_joins bound e in
         let body' = repair_joins (VarSet.add x bound) body in
