@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: resolved in W3 round 1 - the round-1 uncert
 - RECORDED GAP: Fail-open (addAda/mint/burn arms accept on signature alone); located refusal, no artifact ships
 - AddAda honest guard AddAdaLocksThreadTokenAndMintsRewards: single continuing output txOutputs locking the thread token plus ada, donation-rewards rewardsMintVal mint (lcValidator.hl:62-87); no continuing-output/thread-token spelling. [CAP:OUTPUT-SCAN] [CAP:MINT] [CAP:VALUE-SUM]
 - Mint honest guard MintPreservesLockedAdaValue: LCV1 continuing-output gate with locked-value and minted lcMintVal legs (lcValidator.hl:107-108); no locked-value spelling. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:MINT]
-- Burn honest guard BurnPaysMerchantAndPreservesValue: merchant payment legs (lcValidator.hl:125-151); no merchant-payment spelling. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- Burn honest guard BurnPaysMerchantAndPreservesValue: merchant merchOutTxs payment legs (lcValidator.hl:125-151); no merchant-payment spelling. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Battery refs: CU-131.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-131.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.

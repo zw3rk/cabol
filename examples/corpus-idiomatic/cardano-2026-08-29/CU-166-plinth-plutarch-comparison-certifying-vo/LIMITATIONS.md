@@ -17,7 +17,7 @@ Lane uncertainties for the reviewer: 1) REDEEMER OF SCRIPT-CONTEXT as the VALIDA
 - Lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the CertifyingScript cast plus CertKindIs(ctx.TxInfo, 0) or (CertKindIs 1 and StartsAfter(expiration)) renders the kept legs exactly; the expiration rides a typed Integer script parameter. Battery r32-batteries/CU-166.json: 9 rows (7 accept/reject + 1 FC deleg-abstain + 1 purpose twin pair counted). Dropped fail-closed: delegation classes 2/3 (abstain delegatee). Disclosed: other cert kinds dropped.
 - Lane l88 r27 (batch E3, verified centrally):
 - (retired verdict, superseded r32) RECORDED GAP: Vacuous (fail-closed placeholder-signer posture rejects every transaction, including every source-accepted certificate); located refusal, no artifact ships
-- Honest guard CertifyingScriptAuthorizesCertificate (PCertifyingScript match + certificate dispatch, Certifying.hs:84-93); the certifying ScriptInfo view is unexposed (PAS-05).
+- Honest guard CertifyingScriptAuthorizesCertificate (PCertifyingScript match + certificate dispatch, Certifying.hs:83-90); the certifying ScriptInfo view is unexposed (PAS-05).
 - Battery refs: r27 battery CU-166.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: vacuity (two source-accepted certificates, both rejected)) and CU-166.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - (retired form, superseded r32) purpose certifying was claimed to have no surface clause (gap 13, PAS-15(13)) - clauseless shell carried the purpose in the header only, never swapped to spending. The claim was false: `ctx.ScriptInfo as PlutusV3.CertifyingScript` ships (probe/CU-166 compiles and value-checks).
