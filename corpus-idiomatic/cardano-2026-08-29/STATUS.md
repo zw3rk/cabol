@@ -734,12 +734,13 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/adabasic-r28-fetch.jsonl`;
 batteries: `test/adabasic/corpus_batteries/`.
 
-- **Tallies (AdaBasic): 1 FAITHFUL / 8 PARTIAL / 146 RECORDED-GAP.**
+- **Tallies (AdaBasic): 1 FAITHFUL / 13 PARTIAL / 141 RECORDED-GAP.**
 - FAITHFUL (1): 029.
-- PARTIAL (8): 021, 022, 033, 057, 117, 212, 233, 236.
-- RECORDED-GAP (146): refusing with a located check/compile
+- PARTIAL (13): 021, 022, 033, 041, 057, 089, 117, 136, 146, 148, 212, 233, 236.
+- RECORDED-GAP (141): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE99-TALLY-END -->
+
 
 
 
