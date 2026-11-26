@@ -33,7 +33,7 @@ row reject-destroy-high-liquidity              expect=reject default=accept o1=a
   default exit=0 tail: ({cpu: 5292969 | mem: 25322})
   o1 exit=0 tail: ({cpu: 30463475 | mem: 119611})
 row reject-stakechange-no-mint                 expect=reject default=accept o1=accept MISMATCH
-  why: source rejects: ChangeStakingPool without the single head-policy mint (PPool.hs:177-184, :275); artifact bare-accepts arm 4
+  why: source rejects: ChangeStakingPool without the single head-policy phead mint that poolCheckStakeChange enforces (PPool.hs:177-184, :275); artifact bare-accepts arm 4
   default exit=0 tail: ({cpu: 5441302 | mem: 25923})
   o1 exit=0 tail: ({cpu: 30847857 | mem: 121213})
 row reject-undeclared-redeemer                 expect=reject default=reject o1=reject OK

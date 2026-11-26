@@ -38,7 +38,7 @@
   {
    "name": "reject-stakechange-no-mint",
    "expect": "reject",
-   "why": "source rejects: ChangeStakingPool without the single head-policy mint (PPool.hs:177-184, :275); artifact bare-accepts arm 4",
+   "why": "source rejects: ChangeStakingPool without the single head-policy phead mint that poolCheckStakeChange enforces (PPool.hs:177-184, :275); artifact bare-accepts arm 4",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {
