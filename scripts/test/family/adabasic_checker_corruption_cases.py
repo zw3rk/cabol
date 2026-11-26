@@ -486,7 +486,9 @@ def m_partial_to_gap_regen():
 
 # --- gaps compiling / shipping ---
 def m_gap_compiles():
-    p = U + "CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas"
+    # r33: retargeted CU-136 -> CU-031 (CU-136 is PARTIAL since the
+    # CONST-Collect rewrite; CU-031 stays a DIM-refusal RECORDED-GAP).
+    p = U + "CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.abas"
     t = rd(p)
     hdr = "".join(l for l in t.splitlines(True) if l.startswith("'"))
     body = """CONTRACT FamilyCrowd
@@ -995,12 +997,16 @@ def m9a2_log_pointer_other_unit():
 
 
 def m9b_ledger_prose_counts():
+    # r33: retargeted to the current CU-117 prose (33 rows, disclosed 8;
+    # the old "28 rows" string is gone since the N5 stale-count fix, and
+    # 14/14 + all-27 no longer exceed the whole). Each replacement below
+    # breaks the prose-count rule on its own.
     def fix(r):
         r["notes"] = r["notes"].replace(
             "Refund arm 2/2 + all 6 reject rows",
-            "Refund arm 14/14 + all 27 reject rows")
+            "Refund arm 34/34 + all 35 reject rows")
         r["disclosure"] = r["disclosure"].replace(
-            "28 original-shaped rows", "40 original-shaped rows")
+            "33 original-shaped rows", "40 original-shaped rows")
     ledger_edit("CU-117", fix)
 
 
@@ -1158,8 +1164,8 @@ CASES = [
      "check", "dual-faithful", None, True),
     ("class: CU-029 FAITHFUL->RECORDED-GAP with fake diag + regen", m_partial_to_gap_regen,
      "reverify", "reverify-refusal", U029, True),
-    ("gap: CU-136 starts compiling", m_gap_compiles,
-     "reverify", "reverify-refusal", "CU-136-plutus-apps-use-case-crowdfunding", False),
+    ("gap: CU-031 starts compiling", m_gap_compiles,
+     "reverify", "reverify-refusal", "CU-031-cardano-foundation-template-simple-walle", False),
     ("gap: ships a .uplc", m_gap_ships_uplc, "check", "gap-artifact", None, False),
     ("probe: ABA-20-let starts compiling", m_probe_compiles,
      "reverify", "capability-probe", U204, False),
@@ -1276,7 +1282,8 @@ SNAP_FILES = [LED, FETCH, NOTES, STATUS, MAN, BLIB]
 SNAP_GLOBS = [BAT, PRB]
 SNAP_UNITS = [U029, U204, U125,
               "CU-136-plutus-apps-use-case-crowdfunding", U148, U021U,
-              U094, U117U, U112U]
+              U094, U117U, U112U,
+              "CU-031-cardano-foundation-template-simple-walle"]
 
 
 def snapshot():
