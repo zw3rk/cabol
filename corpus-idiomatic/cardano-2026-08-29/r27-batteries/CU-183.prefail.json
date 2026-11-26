@@ -2,7 +2,7 @@
  "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
  "corpus_row": "CC-0183",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.pascard",
- "artifact_sha256": "514c94176b8f5ffc058e3204dad70de4f61d508bff99509edb2efcdc2272e48c",
+ "artifact_sha256": "bec6ac9639342c2c177f75ce66a4ce5ab64746247e0b2828094b1f9031cac2d3",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

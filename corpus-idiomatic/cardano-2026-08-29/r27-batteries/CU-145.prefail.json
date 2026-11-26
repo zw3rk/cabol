@@ -2,7 +2,7 @@
  "unit": "CU-145-plutus-apps-use-case-multisig-state-mach",
  "corpus_row": "CC-0145",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.pascard",
- "artifact_sha256": "ca1fe18214e64f6b75a0c0e066949f66519e28715b9a6abc3ac3ba2460899a71",
+ "artifact_sha256": "6c298b46b92d346ac9a950eddb52b340f4e105f4f5bef0948c76a7814fa8b892",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

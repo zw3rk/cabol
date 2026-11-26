@@ -2,7 +2,7 @@
  "unit": "CU-172-marlowe-example-atomic-swap",
  "corpus_row": "CC-0172",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-172-marlowe-example-atomic-swap/CU-172-marlowe-example-atomic-swap.pascard",
- "artifact_sha256": "110e2fe89f5346f1d16f527edf7bd4bff995581941263f43a033fdb0b9e20373",
+ "artifact_sha256": "023d78873858d4614e249a6c6e4b121b7cff43f3eaab500b8a6b5a9a9ace64b1",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

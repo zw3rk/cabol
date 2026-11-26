@@ -2,7 +2,7 @@
  "unit": "CU-117-vesting-permissioned-oracle",
  "corpus_row": "CC-0117",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.pascard",
- "artifact_sha256": "b09b4d545e7b4cfa3a69a292bab522d833fdbb5d38bcf36d5408ec0c05f23d48",
+ "artifact_sha256": "04cc09911e6c2ee7358f2060889f1f53a3dd5f7d855fa6789e780befad44d755",
  "oracle": {
   "repo": "cardano-apexpool/opshin-smart-contract-examples",
   "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce",
