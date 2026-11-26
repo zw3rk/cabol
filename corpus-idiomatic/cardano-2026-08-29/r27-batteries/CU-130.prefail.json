@@ -44,7 +44,7 @@
   {
    "name": "reject-undeclared-redeemer",
    "expect": "reject",
-   "why": "source rejects: outside 0..3 defaults to ChangeStakingPool (PPool.hs:77-89) whose mint check fails; artifact rejects: no arm matches Constr 9",
+   "why": "source rejects: outside 0..3 defaults to ChangeStakingPool Deposit Redeem Swap Destroy (PPool.hs:77-89) whose mint check fails; artifact rejects: no arm matches Constr 9",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

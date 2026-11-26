@@ -38,7 +38,7 @@
   {
    "name": "accept-open-corner-999",
    "expect": "accept",
-   "why": "DISCLOSED DIFFERENCE: source rejects open lower 999 (compare_lower_bound tie-break, interval.py:65-76); artifact reads open b as b+1 = 1000 and accepts (r27-measured one-tick corner)",
+   "why": "DISCLOSED DIFFERENCE: source rejects open lower 999 (compare_lower_bound tie-break compare_extended get_bool closed limit, interval.py:65-76); artifact reads open b as b+1 = 1000 and accepts (r27-measured one-tick corner)",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "accept"

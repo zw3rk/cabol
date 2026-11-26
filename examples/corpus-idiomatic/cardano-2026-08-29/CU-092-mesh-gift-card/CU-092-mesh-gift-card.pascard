@@ -43,8 +43,8 @@
    supplied; a second own-policy entry rejects,
    residual_sc_fragment.mli:140-152), which is the deployed reading of
    the source's policy_id parameter (an instantiated parameterized
-   policy's id is its own hash; CU-201 precedent). But the third
-   conjunct, the source's asset_name == token_name pin
+   policy's id is its own hash; CU-201 precedent). The third conjunct
+   is the asset_name token_name pin. Burn amount asset_name token_name
    (oneshot.ak:17,41,43), is inexpressible in a case arm: value
    predicates are flat-body guards (PAS-22 DON'T) and value
    predicates in case arms stay refused (PAS-36 DON'T), so no

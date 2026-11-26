@@ -25,9 +25,9 @@ Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/buil
 - RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN at consumer level: it accepted spends with
   overspent index pairs and spends with a missing paired output, both rejected
-  by a consumer built on one_to_one_no_redeemer (multi-utxo-indexer.ak:36,
-  :39) — value-proven by r27 battery CU-087.prefail (reject rows mismatch
-  at -O1: retired form accepted, consumer rejects).
+  by the fail arm (multi-utxo-indexer.ak:36, :39). The consumer is built on
+  one_to_one_no_redeemer — value-proven by r27 battery CU-087.prefail
+  (reject rows mismatch at -O1: retired form accepted, consumer rejects).
 - Every leg is inexpressible: the per-input walk with positional list.at [CAP:LOOPS] [CAP:INPUT-ENUM]
   lookups has no loop or collection access (PAS-15(6),(8)); the
   payment-credential/Script-hash equality reads address internals beyond

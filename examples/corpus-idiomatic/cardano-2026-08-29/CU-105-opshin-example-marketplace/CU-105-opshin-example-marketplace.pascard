@@ -75,7 +75,8 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
     r27 lane-88 C6 refusal: the corpus Buy arm is fail-open (the
-    check_single_utxo_spent guard, marketplace.py:41-47,68, is dropped; a
+    check_single_utxo_spent guard counts txins at addr,
+   marketplace.py:41-47,68, is dropped; a
     double-satisfaction Buy the source rejects is accepted, value-proven by
     r27 battery CU-105.prefail), so the unit refuses instead of shipping the
     weakened Buy: the arm keeps its corpus ValuePaidToAtLeast floor and

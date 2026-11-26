@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: 1) The source's shared tlet bindings (217-2
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (deposit/swap/destroy/stake-change arms bare-accept source-rejects); located refusal, no artifact ships
 - Deposit arm honest guard DepositPreservesPoolSuccessor: exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:165-175, :221); no successor-scan spelling. [CAP:OUTPUT-SCAN]
-- Swap arm honest guard SwapHoldsConstantProductInvariant: fee-adjusted constant-product legs (PPool.hs:263-274); no arithmetic/invariant spelling (PAS-15(11)). [CAP:ARITH]
+- Swap arm honest guard SwapHoldsConstantProductInvariant: fee-adjusted constant-product legs feeNum feeDen zero (PPool.hs:263-274); no arithmetic/invariant spelling (PAS-15(11)). [CAP:ARITH]
 - Destroy arm honest guard DestroyBurnsAboveLockedFloor: burnLqInitial floor on outstanding liquidity with successor burn (PPool.hs:214-215); no liquidity-amount spelling.
 - Stake-change arm honest guard StakeChangeMintsAdminToken: single head-policy mint on transitions outside 0..3 (PPool.hs:77-89, :177-184, :275); no mint-name spelling on this entry. [CAP:MINT]
 - Battery refs: CU-130.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-130.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).

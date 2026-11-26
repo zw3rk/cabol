@@ -55,9 +55,9 @@
    MintsExactlyOne leg is kept, but the oracle gate (input, inline datum
    and oracle datum legs above) is inexpressible: without it a bare or
    singleton-guarded arm would accept non-oracle mints the source
-   rejects, so the arm is closed. On RBurn the source demands
-   check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34) - no
-   positive quantity under the own policy - and no negative-quantity or
+   rejects, so the arm is closed. On RBurn check_policy_only_burn
+   tx.mint policy_id (plutus_nft.ak:34); no positive quantity under
+   the own policy - and no negative-quantity or
    Value-comparison form exists (PAS-15(12)); MintsExactlyOne would
    twist, not translate, the branch (CU-092 wording) - a bare accept
    would let a +1 own-policy mint pass on the RBurn redeemer, so the arm

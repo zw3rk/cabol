@@ -29,7 +29,8 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
 - RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN at consumer level: it accepted spends with
   no list-policy mint and spends minting under a foreign policy only, both
-  rejected by the spend-side gate (linked-list.ak:1197) — value-proven by
+  rejected by the spend-side tokens check (linked-list.ak:1197) —
+  value-proven by
   r27 battery CU-088.prefail (reject rows mismatch at -O1: retired form accepted,
   consumer rejects).
 - Every leg is inexpressible: mint inspection (is_only_mint_under_policy, [CAP:MINT] [CAP:VALUE-SUM] [CAP:LOOPS] [CAP:INPUT-ENUM]
