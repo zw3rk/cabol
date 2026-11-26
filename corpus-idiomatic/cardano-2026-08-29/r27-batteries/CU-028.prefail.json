@@ -2,7 +2,7 @@
  "unit": "CU-028-cardano-foundation-template-price-bet-sc",
  "corpus_row": "CC-028",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.pascard",
- "artifact_sha256": "9078f17232876e608ff59dca15be3bee51e57d28b50bd83bc184c604ef604281",
+ "artifact_sha256": "26390b6b5cf10fee10625e717af8ce84ffc1a2cffa72374f12ef3c4885f80c0a",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

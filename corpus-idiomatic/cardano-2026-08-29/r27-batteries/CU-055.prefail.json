@@ -2,7 +2,7 @@
  "unit": "CU-055-cardano-options",
  "corpus_row": "CC-0055",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.pascard",
- "artifact_sha256": "96fd9e52e974e33aadd7e36cf8665a0f884743d74254b0374b47229060c7abdf",
+ "artifact_sha256": "e68e02b53737480e082099b27508d85e7334fd9a9b7e014fa7a9d1414c87b5c5",
  "oracle": {
   "repo": "fallen-icarus/cardano-options",
   "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8",

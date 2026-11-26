@@ -2,7 +2,7 @@
  "unit": "CU-013-cardano-foundation-template-decentralize",
  "corpus_row": "CC-0013",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.pascard",
- "artifact_sha256": "875a96f542a3168b5b5801c193a72b05986c6fc92c0afceb4daeca9b8b2c9281",
+ "artifact_sha256": "0d0883ceacec68c36b29f027fdea99e7111765f890269ab3b2ceec2d310a7f5d",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

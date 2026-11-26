@@ -2,7 +2,7 @@
  "unit": "CU-046-sundaeswap-yield-farming-v2-freezer",
  "corpus_row": "CC-0046",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard",
- "artifact_sha256": "46ac027db1f839553ebe44ae4130c9e8d088c4a42b548ef6e1681a2212f0bdd6",
+ "artifact_sha256": "ccc766bdfb7ebf3fe6e28ad537b14e4548d8304291e6b4ec3935ba6968873f5b",
  "oracle": {
   "repo": "SundaeSwap-finance/sundae-yield-v2",
   "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",

@@ -2,7 +2,7 @@
  "unit": "CU-152-plutus-apps-use-case-token-account",
  "corpus_row": "CC-0152",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.pascard",
- "artifact_sha256": "337ce4fbfe967417f93af0209a482ddd48544335353148b081f79ab03e72b812",
+ "artifact_sha256": "d252d8bf1f5a98ed4acfe0aa5d3cb32c9e39718e45e0d3355391f8cf9aeaff16",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

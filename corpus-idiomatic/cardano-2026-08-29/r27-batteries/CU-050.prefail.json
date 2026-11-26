@@ -2,7 +2,7 @@
  "unit": "CU-050-projected-nft-whirlpool",
  "corpus_row": "CC-0050",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard",
- "artifact_sha256": "f06ce263c41920294e07386723b86ba8902d49f444aaa007899ad407d1eaddd0",
+ "artifact_sha256": "3846f2ba454520137ebbdcf2c3549bef959bb197ddac71b91dbce0977364aaba",
  "oracle": {
   "repo": "PaimaStudios/projected-nft-whirlpool",
   "commit": "53f8840c25350cbe7509e02e935e801d31ff762e",

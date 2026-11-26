@@ -2,7 +2,7 @@
  "unit": "CU-007-cardano-foundation-template-bet-aiken",
  "corpus_row": "CC-0007",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.pascard",
- "artifact_sha256": "a3a8e4aa1a3793ec056958c4980a31f13430db1e52fdd97611db8f7b7376fc7c",
+ "artifact_sha256": "79153431805c5ae22fa9a5f52f45a0f6bfb20d066d72c37b49cfa110a7d22a12",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

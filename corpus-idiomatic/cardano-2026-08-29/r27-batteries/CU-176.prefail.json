@@ -2,7 +2,7 @@
  "unit": "CU-176-marlowe-example-cfd-with-oracle",
  "corpus_row": "CC-0176",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.pascard",
- "artifact_sha256": "585b01cbf58beecb1052ad4afa20b3113a73f3d344b5ad72a00c547c68eca396",
+ "artifact_sha256": "e98dda7e7f1f25fff0d0d6339adfe1fdbf84374de70fa7baff2c29fdaad0f17a",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

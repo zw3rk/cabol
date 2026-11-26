@@ -2,7 +2,7 @@
  "unit": "CU-139-plutus-apps-use-case-simple-escrow",
  "corpus_row": "CC-139",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.pascard",
- "artifact_sha256": "5fab6425edfbae88f3ec64da18aa53e30d5287f4b87ad6e75b5a86e7c732f851",
+ "artifact_sha256": "ba05773fb1c62317b962fc7d3c6f981fd6a0b8e81e49f10b77d2efca03707ed2",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

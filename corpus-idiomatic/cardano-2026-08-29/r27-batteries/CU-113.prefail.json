@@ -2,7 +2,7 @@
  "unit": "CU-113-opshin-example-wrapped-token",
  "corpus_row": "CC-0113",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard",
- "artifact_sha256": "edf3de7b61c79c5b9b92800153898192fd6df0d3e101a7ca91e6a1ec32bb7576",
+ "artifact_sha256": "ae6bc41eac97c0948955673fda7316e573d3ad865222f5d0183bc1a220bad676",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",

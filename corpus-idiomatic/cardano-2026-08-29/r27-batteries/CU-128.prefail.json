@@ -2,7 +2,7 @@
  "unit": "CU-128-muesliswap-pool-contracts",
  "corpus_row": "CC-0128",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.pascard",
- "artifact_sha256": "7d7f989ea8fd81b1fbe87bbc36796e943b55e262982376d06ad12b476ce27320",
+ "artifact_sha256": "77bb2496233861fe9d808e0ffe83f38ceb2adc780ab4126c2fbbb9836278012b",
  "oracle": {
   "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts",
   "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed",

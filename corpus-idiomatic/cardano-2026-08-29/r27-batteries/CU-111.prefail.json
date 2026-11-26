@@ -2,7 +2,7 @@
  "unit": "CU-111-opshin-example-simple-script",
  "corpus_row": "CC-0111",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard",
- "artifact_sha256": "558e82dd412c81b5e3f166f2ab0c5ba35387bab86ca02bea0e5c58a8bf5c7011",
+ "artifact_sha256": "ba4b7b25645950d3cb6e254a0cd45ce7a4b7d0d9092ae49b0e2641e3b4f6f5b3",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",

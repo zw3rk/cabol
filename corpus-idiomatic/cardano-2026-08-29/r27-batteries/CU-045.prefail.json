@@ -2,7 +2,7 @@
  "unit": "CU-045-minswap-stableswap",
  "corpus_row": "CC-0045",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.pascard",
- "artifact_sha256": "3221c28eab5d75f507458058351eb4cf80fdb289569ec0c2b4e68aa16ef8c1d1",
+ "artifact_sha256": "f4ed1c539128ebd516348c786ed1798629729dda3fdf00026fdc324f825decca",
  "oracle": {
   "repo": "minswap/minswap-stableswap",
   "commit": "0f093d57f158572437f7fb02b967672508867a19",

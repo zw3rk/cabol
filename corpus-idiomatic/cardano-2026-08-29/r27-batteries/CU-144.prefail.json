@@ -2,7 +2,7 @@
  "unit": "CU-144-plutus-apps-use-case-multisig",
  "corpus_row": "CC-0144",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.pascard",
- "artifact_sha256": "26899ed8d498e43dfe5f3ef399514702fb05e8f1e5efe38efee7f435fe7ec378",
+ "artifact_sha256": "4eaf176a27635668760e80fcf889d7d730100aeda825eb0c2459a6d4aa1541be",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
