@@ -19,7 +19,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-collect-in-window                   expect=accept default=accept o1=accept OK
-  why: source accepts: validity [1500,1600) inside [1000,2000), owner-signed (Crowdfunding.hs:155)
+  why: source accepts: validity [1500,1600) inside [1000,2000) under validCollection, owner-signed via txSignedBy (Crowdfunding.hs:155)
 row reject-collect-past-upper                  expect=reject default=accept o1=accept MISMATCH
   why: source rejects: validity lower 2500 past collectionDeadline 2000 though owner-signed; artifact accepts (upper-containment gap)
   default exit=0 tail: ({cpu: 10364888 | mem: 49457})

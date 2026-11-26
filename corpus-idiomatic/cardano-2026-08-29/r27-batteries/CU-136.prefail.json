@@ -14,7 +14,7 @@
   {
    "name": "accept-collect-in-window",
    "expect": "accept",
-   "why": "source accepts: validity [1500,1600) inside [1000,2000), owner-signed (Crowdfunding.hs:155-160)",
+   "why": "source accepts: validity [1500,1600) inside [1000,2000) under validCollection, owner-signed via txSignedBy (Crowdfunding.hs:155-160)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
   },
   {
