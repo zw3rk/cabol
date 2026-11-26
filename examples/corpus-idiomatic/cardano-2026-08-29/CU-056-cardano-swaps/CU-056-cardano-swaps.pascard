@@ -62,7 +62,7 @@
    search, an output at the same address whose inline datum equals
    the input's except prev_input == Some(input_ref)
    (lib/cardano_swaps/two_way_swap/utils.ak:401-477; datum
-   construction utils.ak:500-514), the per-UTxO beacon and
+   construction via InlineDatum utils.ak:500-514), the per-UTxO beacon and
    extraneous-asset value scan (utils.ak:79-212), the rational price
    inequality offer_taken * price.numerator <= ask_given *
    price.denominator, the ask-not-taken and ada-only-deposited flux
