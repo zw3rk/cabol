@@ -26,22 +26,31 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      that exists in the sha-verified originals cache
      (fetch_karda_originals.py) at the cited lines — line counts come
      from the cache, never from self-declared `source_lines` — and
-     every encoder cite names lines containing the encoder's
-     name/constructor (CamelCase names from the cite head and def:
-     quote; generic data-model words count only for library-file
-     cites); every spending row whose context carries a datum states
-     `datum_shape` (tag + top-level field kinds; bare datums state the
-     kind as tag), verified against the spending ScriptInfo's Just datum
-     extracted from the row arg; the unit `wire` (the original's datum
-     type: cite plus tag/field shapes) is derived from the cited
-     original lines read in the sha-verified cache (per-language datum
-     type parsing; unresolvable types fail closed) and battery
+     every encoder cite exists; the encoder field as a whole grounds
+     the encoding in a named constructor (at least one source-file
+     cite carries a CamelCase encoder name; context cites at endpoints
+     and handlers ride along existence-checked; generic data-model words
+     count only for library-file cites); every spending row whose
+     context carries a datum states `datum_shape` (tag + top-level field
+     kinds; bare datums state the kind as tag), verified against the
+     spending ScriptInfo's Just datum extracted from the row arg; the
+     unit `wire` (the original's datum type: cite plus tag/field shapes)
+     is the ORIGINAL's type the unit actually uses — the cite resolves
+     to the unit's own SOURCE-pinned file, or to a file that source
+     uses (its text names the cited declaration), or to a same-stem
+     sibling (human source beside a generated artifact); shapes are
+     derived from the FULL declaration in the pinned source (truncated
+     cites expand; unresolvable types fail closed) and battery
      wire.shapes must equal the derived set exactly; every unit whose
      rows carry datums declares the wire; a datum-carrying row matches
      the derived wire or carries a `non_wire` reason from the fixed
      list (tag-variant, extra-field, fewer-field, field-kind,
      bare-instead-of-constr, constr-instead-of-bare, bare-kind,
-     unwired-probe), each verified against the derived set. Without the
+     unwired-probe), each verified against the derived type: tag-variant
+     is a Constr tag outside the derived set, extra/fewer-field are
+     arity relations (fewer-field additionally requires a
+     kind-compatible shared prefix — a subset claim verified against
+     the original type). Without the
      cache the D2 rule refuses to run. A battery whose rows were
      not generated from the original's encoding fails; tally lines
      parse and add up from ORIGINAL verdicts; every row is
@@ -54,12 +63,16 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      and wire-shape cites; every karda-owned record text (.karda leading
      comment, LIMITATIONS.md ## karda... sections, VERIFICATION.md
      ## karda... sections, ledger disclosure) contains no bare universal
-     acceptance claim by the artifact or its translation (normalised
-     wording: no determiner needed, adverbs skipped, verbs
-     accepts/accept/will-accept/fails-open/accepts-exactly with an
-     every/all/any object), while qualified comparative claims stay
-     benign; the exact fail-closed registration "the artifact accepts
-     nothing and rejects nothing" stays benign unless voided by "but".
+     acceptance claim by the artifact, translation, compiled script, or
+     karda program (normalised wording: no determiner needed, adverbs
+     skipped, verbs accepts/accept/will-accept/fails-open/accepts-exactly
+     with an every/all/any (or N%-of) object, active or passive voice;
+     a benign quantifier between verb and object stays benign), while
+     qualified comparative claims stay benign; the exact fail-closed
+     registration "the artifact accepts nothing and rejects nothing"
+     stays benign unless voided by "but". The header read covers the
+     WHOLE comment block (a bare "/" line continues it) and every
+     VERIFICATION bullet naming the current battery is count-checked.
      Bare "fails OPEN" / "accepts exactly" in the raw text still fail
      (raw, so a comma-qualified "accepts, exactly as the source"
      stays benign).
@@ -78,7 +91,9 @@ Verifies EVERY Karda corpus unit record, no hand-maintained text:
      counts, `<n>-row` / `Rows: <n> tested` the row total. A PARTIAL
      unit with DIFFs states its DIFF count at least once; a PARTIAL
      unit with no DIFFs states its MATCH count. Dated-provenance
-     bullets describe superseded batteries and stay history.
+     bullets describe superseded batteries and stay history — except a
+     dated bullet that names the current battery (newest karda-rNN),
+     which states current counts and is checked like the rest.
 
 Usage:
   check_karda_corpus_records.py [--root R] [--check | --regen]
@@ -164,6 +179,15 @@ BENIGN_FAIL_CLOSED_RE = re.compile(
 VOIDED_FAIL_CLOSED_RE = re.compile(
     r"(the|this|that)\s+artifact\s+accepts\s+nothing\s+and\s+rejects\s+nothing\s+but\b",
     re.IGNORECASE)
+# Lane 90 r40 (review r39 B4, harness r38_gapE_accepts_nothing_but):
+# the short voided form "accepts nothing but every bid" must fail too.
+# The r40 benign-quantifier gap in ACCEPT_CLAIM_RE (which keeps "accepts
+# nothing ... all source ..." benign) refuses "nothing" as a gap word,
+# so the short void never matches there; catch it outright.
+VOIDED_NOTHING_BUT_RE = re.compile(
+    r"\b%s\b(?:\s+\w+){0,3}?\s+(?:accepts?|rejects?)\s+"
+    r"(?:nothing|no\s+\w+|zero\s+\w*|never)(?:\s+\w+){0,2}?\s+but\s+%s\b"
+    % (ARTIFACT_SUBJECT_RE, ARTIFACT_UNIVERSAL_RE))
 BENIGN_ACCEPTS_NOTHING_RE = re.compile(
     r"\b%s\b(?:\s+\w+){0,3}?\s+(?:accepts?|rejects?)\s+"
     r"(?:nothing|no\s+\w+|zero\s+\w*)(?!\s+but\b)" % ARTIFACT_SUBJECT_RE)
@@ -1960,6 +1984,12 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
         if vm:
             i = vm.start()
             fail(u, "gap-text", "%s voids a fail-closed claim with 'but' (...%s...)"
+                 % (name, norm[max(0, i - 60):i + 60]))
+            continue
+        vm = VOIDED_NOTHING_BUT_RE.search(norm)
+        if vm:
+            i = vm.start()
+            fail(u, "gap-text", "%s voids a nothing-claim with 'but' (...%s...)"
                  % (name, norm[max(0, i - 60):i + 60]))
             continue
         # Lane 90 r40 (review r39 B4): test the unscrubbed norm first —
