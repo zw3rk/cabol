@@ -5854,12 +5854,14 @@ let optimize_o3_without_factor term = optimize_o3_term ~factor:false term
 
 (** Nesting-depth guard (lane 91 r9b, R2-B2): the pinned evaluator
     refuses terms nested past 1024 AST levels. The count covers the
-    program wrapper plus every term node including leaves, and
+    program wrapper plus every Apply, Case, Delay, Force, Lambda and
+    constant node (var/builtin/error leaves are transparent), and
     [TLocated] is transparent (omitted from serialization) — calibrated
     against pluc (1022 nested lambdas around a constant parse, 1023 do
-    not; each flat [...] application bracket counts one level however
-    wide, lane 91 r14, since the printer spells a left-nested Apply
-    spine as one bracket).
+    not; the printer spells a left-nested Apply spine as one bracket
+    but the encoder counts every Apply node, lane 94 r31: a 1022-wide
+    flat bracket loads, a 1023-wide one fails "Term nesting too deep
+    in flat encode").
 
     Sub-O2 levels run no depth compression (O1 is identity plus dead
     bindings only), so a long goal chain — a deployed CardaLog clause
@@ -5894,19 +5896,21 @@ let constant_depth = function
       type_tree_nodes (TyPair (left_type, right_type))
   | _ -> 1
 
-(* Lane 91 r12 (N2): variables, builtins and error count 0, exactly
-   as the pinned evaluator counts them (calibrated 2026-11-18: a
-   var/builtin/error leaf under 1023 lambdas loads, under 1024 it
-   fails "Term nesting too deep"). Constants keep their full
-   type-tree count above.
-   Lane 94 r31: the r14 spine-collapse assumption is refuted at the
-   encode stage. A 1022-wide flat application bracket loads and a
-   1023-wide one fails "Term nesting too deep in flat encode": each
-   application argument adds one nesting level, i.e. the encoder
-   counts every Apply node with no spine collapsing (the printed
-   one-bracket spelling does not survive into the encoded AST).
-   The metric therefore counts every Apply node, matching the
-   encoder exactly; the 1022/1023 boundary is the calibration. *)
+(* Lane 94 r31: variables, builtins and error count 0, as the lane
+   91 r12 calibration found (a leaf under 1023 lambdas loads at depth
+   1024; a bound var under 1023 lambdas loads, re-verified 2026-11-26).
+   Constants keep their full type-tree count above.
+   The r14 spine-collapse assumption is refuted at the encode stage.
+   A 1022-wide flat application bracket loads and a 1023-wide one
+   fails "Term nesting too deep in flat encode": each application
+   argument adds one nesting level, i.e. the encoder counts every
+   Apply node with no spine collapsing (the printed one-bracket
+   spelling does not survive into the encoded AST). Case counts one
+   level over the max of scrutinee and branches (1022 nested cases
+   load, 1023 fail). The metric therefore counts every Apply and Case
+   node with constants contributing, matching the encoder exactly;
+   var/builtin/error leaves are transparent; depth 1024 loads, 1025
+   refuses. *)
 let rec term_nesting_depth = function
   | TLocated (_, t) -> term_nesting_depth t
   | Var _ | Error | Builtin _ -> 0
