@@ -26,7 +26,7 @@
   {
    "name": "reject-claim-no-continuation",
    "expect": "reject",
-   "why": "PROBE fail-open: source rejects a 1M claim that consumes without the remainder continuation (index.pebble:81-101); artifact accepts (no output checks)",
+   "why": "PROBE fail-open: source rejects a 1M claim that consumes without the remaining-valued continuation (index.pebble:81-101); artifact accepts (no output checks)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262, B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 2000, I 60000000, I 0]]]]))"
   },
   {

@@ -25,7 +25,7 @@ row reject-claim-fully-claimed                 expect=reject default=accept o1=a
   default exit=0 tail: ({cpu: 13271070 | mem: 62581})
   o1 exit=0 tail: ({cpu: 64051413 | mem: 261426})
 row reject-claim-no-continuation               expect=reject default=accept o1=accept MISMATCH
-  why: PROBE fail-open: source rejects a 1M claim that consumes without the remainder continuation (index.pebble:81-101); artifact accepts (no output checks)
+  why: PROBE fail-open: source rejects a 1M claim that consumes without the remaining-valued continuation (index.pebble:81-101); artifact accepts (no output checks)
   default exit=0 tail: ({cpu: 13271070 | mem: 62581})
   o1 exit=0 tail: ({cpu: 64051413 | mem: 261426})
 row reject-claim-nosig                         expect=reject default=reject o1=reject OK
