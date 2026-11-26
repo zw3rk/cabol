@@ -1558,11 +1558,26 @@ let compile_checked ?requested_optimization ?output_file
       | _ -> ());
       Ok { program; outcome; policy; fail_closed_stub; r1_warning })
   | { Backend.Compile.artifacts = None; diagnostics } ->
+      (* Lane 94 r31: report the first error, not an incidental warning.
+         Warning-first ordering buried the cause (locked-range:51 -O1
+         reported a [pre-opt] unused-binding warning while the refusal
+         was BE-UPLC-DEPTH). Falls back to the head diagnostic when
+         there is no error. *)
       let message =
         match diagnostics with
-        | diagnostic :: _ ->
-            Printf.sprintf "backend: %s" (Backend.Diagnostic.to_string diagnostic)
         | [] -> "backend rejected the lowered program"
+        | diagnostics ->
+            let diagnostic =
+              match
+                List.find_opt
+                  (fun d ->
+                    d.Backend.Diagnostic.severity = Backend.Diagnostic.Error)
+                  diagnostics
+              with
+              | Some error -> error
+              | None -> List.hd diagnostics
+            in
+            Printf.sprintf "backend: %s" (Backend.Diagnostic.to_string diagnostic)
       in
       let span =
         { Syntax.start_pos = { filename; line = 1; column = 1 };

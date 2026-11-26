@@ -186,6 +186,50 @@ let expect_lower_ok source =
             ^ error.LL.code ^ " " ^ error.LL.message))
     [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
+(* Lane 94 r31 (contract correction C1, needs controller ratification):
+   default accepts with a loadable artifact, but -O1 loudly refuses with
+   a located backend depth diagnostic instead of emitting unloadable
+   bytes. The 4-deep inhead chain measures 960 at default/O3 (D2 kind
+   probes drop) but floors at 1036 at -O1 even after full-O3 rescue
+   shaping (d2-off kind probes plus fail-closed sequencing are semantic
+   depth: 188 of 495 deepest-path lambdas are dead yet unremovable).
+   Base r30 "passed" -O1 by emitting bytes pluc cannot load (rc=2); r31
+   refuses instead. Pins the refusal code, the backend diagnostic, the
+   limit, and the 1:1 backend span; the exact measured depth is not
+   pinned (it shifts with lowering). *)
+let expect_lower_ok_default_depth_refuse_o1 source =
+  (match LL.compile ~filename:"range-default.clog" source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("default: expected acceptance, got refusal: " ^ error.LL.code
+       ^ " " ^ error.LL.message));
+  match
+    LL.compile_with
+      ~requested_optimization:Cabol_common.Optimization_level.O1
+      ~filename:"range-o1.clog" source
+  with
+  | Ok _ ->
+      assert_failure
+        "o1: expected CLOG-E3104 depth refusal, got acceptance (an -O1 \
+         artifact pluc cannot load must never be emitted)"
+  | Error error ->
+      assert_equal ~msg:"o1 code" "CLOG-E3104" error.LL.code;
+      let text = error.LL.message in
+      assert_bool
+        ("o1 backend diagnostic: " ^ text)
+        (contains text "BE-UPLC-DEPTH");
+      assert_bool
+        ("o1 limit fragment: " ^ text)
+        (contains text "1024");
+      let span = error.LL.span in
+      let start = span.Cabol_cardalog.Syntax.start_pos in
+      let stop = span.Cabol_cardalog.Syntax.end_pos in
+      assert_equal ~msg:"o1 start line" 1 start.Cabol_cardalog.Syntax.line;
+      assert_equal ~msg:"o1 start col" 1 start.Cabol_cardalog.Syntax.column;
+      assert_equal ~msg:"o1 end line" 1 stop.Cabol_cardalog.Syntax.line;
+      assert_equal ~msg:"o1 end col" 1 stop.Cabol_cardalog.Syntax.column
+
 (* Lane 94 r22 (review r20 N1): a call that binds its unbound variable
    through another argument refuses with the true cause, never the
    caller's later goal. An unbound actual into an `In` position names
@@ -1268,7 +1312,7 @@ r(W) :- p(W), tx_output(W, _).
 (* The bound-early chain keeps compiling: every binder runs before
    its call, so each aggregate reads a bound grouping variable. *)
 let test_inhead_mid_bound_chain_ok _ =
-  expect_lower_ok
+  expect_lower_ok_default_depth_refuse_o1
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
