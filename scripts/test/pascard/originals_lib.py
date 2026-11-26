@@ -517,7 +517,12 @@ _ABOUT_ENF_RX = re.compile(
 _ABOUT_DEF_RX = re.compile(
     r"\b(?:spend|def|let|val)\s+([A-Za-z_][A-Za-z0-9_]*)|"
     r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?!=)|"
-    r"([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*\(|"
+    # Constructor/type openings (Aiken `GUESS {`, records) and field
+    # declarations (`_datum:`) name the line's subject, which an
+    # after-word may evidence on a single cited line.
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*\{|"
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*:")
 # r35 B1: the ABOUT rule. A cite passes only when the cited range
 # contains what the sentence is ABOUT (the named function/check), not
 # any word of the sentence. The ABOUT words are the content words in
@@ -529,38 +534,72 @@ _ABOUT_OK_EXTRA = frozenset("datum data".split())
 
 
 def _about_words(frag, drop):
-    """(before, after): content words around the cite.
+    """(before, after): content words around the cite, with strength.
 
     BEFORE holds the up-to-15 word-positions preceding the cite (the
     claim the cite evidences); AFTER holds up to 4 word-positions after
-    it (a parenthetical naming the cited thing). The cite is the
-    \\x00N\\x00 mask cite_contexts leaves, else a CITE_RX match.
+    it (a parenthetical naming the cited thing). Each entry is a
+    (word, strong) pair: strong marks raw tokens that were capitalized
+    or digit-mixed (names, identifiers such as Claim, DN1), which the
+    sentence is about even when short. cite_contexts keeps the current
+    cite in the fragment, so the CITE_RX branch locates it.
     """
+    def pack(raws):
+        out = []
+        for raw in raws:
+            w = raw.lower().strip("'")
+            if not w:
+                continue
+            strong = (len(raw) >= 2 and not raw.isdigit()
+                      and (any(c.isupper() for c in raw)
+                           or any(c.isdigit() for c in raw)))
+            out.append((w, strong))
+        return out
+
     text = frag or ""
-    marks = [m.start() for m in re.finditer(r"\x00\d+\x00", text)]
-    if marks:
-        pre = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
-                         text[:marks[0]])[-15:]
-        post = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
-                          text.split("\x00", 2)[-1])[:4]
-        return ([w.lower() for w in pre], [w.lower() for w in post])
     m = CITE_RX.search(text)
     if m:
         pre = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
                          text[:m.start()])[-15:]
         post = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
                           text[m.end():m.end() + 60])[:4]
-        return ([w.lower() for w in pre], [w.lower() for w in post])
+        return (pack(pre), pack(post))
     return ([], [])
 
 
-def _about_ok(w, drop):
-    if len(w) < 4 or w in _ABOUT_NONWORDS:
+# Glue and record-location words: never what a sentence is ABOUT. This
+# is deliberately tiny: domain nouns (arm, trace, datum, check, shape,
+# claim, branch) ARE what record sentences are about, so they stay
+# eligible here even though the linkage tier stopwords them. Language
+# names stay excluded via LANG_STOPWORDS.
+_ABOUT_GLUE = frozenset(
+    "the and for with from that this these those which while where also "
+    "only just each every both into over under after before above below "
+    "between through during without within upon out off per via plus yet "
+    "such very more most less least many much some any all another same "
+    "own too there here then than now not are was were been being "
+    "has have had does did will would should could may might must shall "
+    "can cannot but however therefore thus hence since because until "
+    "its our their his her your they them then when what who whom whose "
+    "how why whether either neither nor both one two first second third "
+    "new old other make made makes using used uses use gets got get set "
+    "sets part parts way ways side sides file files line lines range "
+    "ranges list lists tag tags source sources artifact artifacts battery "
+    "batteries row rows unit units lane lanes round rounds surface "
+    "surfaces pascard".split())
+
+
+def _about_ok(wt, drop):
+    w, strong = wt
+    if len(w) < 2 or w in _ABOUT_GLUE or w in LANG_STOPWORDS:
         return False
-    if w in _ABOUT_OK_EXTRA:
-        return w not in drop and stem(w) not in drop
-    return (w not in STOPWORDS and w not in LANG_STOPWORDS
-            and w not in drop and stem(w) not in drop)
+    if w in drop or stem(w) in drop:
+        return False
+    if w.isdigit():
+        return False
+    if len(w) < 4 and not strong:
+        return False
+    return True
 
 
 def _range_quality(rng, hits):
@@ -594,8 +633,8 @@ def about_binds(ctx, rng, drop):
     (binds, reason).
     """
     pre, post = _about_words(ctx, drop)
-    pre = [w for w in pre if _about_ok(w, drop)]
-    post = [w for w in post if _about_ok(w, drop)]
+    pre = [w for (w, _s) in pre if _about_ok((w, _s), drop)]
+    post = [w for (w, _s) in post if _about_ok((w, _s), drop)]
     if not pre and not post:
         return False, "no about words"
     rl = (rng or "").lower()
@@ -607,18 +646,25 @@ def about_binds(ctx, rng, drop):
     ok, why = _range_quality(rng, hits)
     if ok:
         return True, "%s+quality(%s)" % (hits[-1], why)
-    # Single non-enforcement line: a BEFORE word names the claim the
-    # cite evidences, so its presence binds (an import line carries no
-    # defined name yet correctly evidences an import claim). An AFTER
-    # word is incidental to the claim and binds only by exact match on
-    # a defined name (f09: "buy" must not bind a label).
+    # Single non-enforcement line: a BEFORE word binds when it is the
+    # line's defined name (the use names the definition), or when the
+    # line is an import statement (an import line carries no defined
+    # name yet correctly evidences an import claim). A bare incidental
+    # mention on a logic line does not bind (a wrong move to a line
+    # that merely mentions the check). An AFTER word is incidental to
+    # the claim and binds only by exact match on a defined name
+    # (f09: "buy" must not bind a label).
     defined = _defined_names(rng)
-    if prehits:
-        return True, "%s+single-line-before" % prehits[-1]
+    is_import = bool(re.match(r"\s*(import|from)\b", rng or ""))
+    for h in prehits:
+        if any(h == d or h in d or d in h for d in defined):
+            return True, "%s+defines-clause-word" % h
+        if is_import:
+            return True, "%s+import-line" % h
     for h in posthits:
         if h in defined:
             return True, "%s+defines-clause-word" % h
-    return False, "after-only hits %s on single-line label" % hits[-1]
+    return False, "hits %s but single-line label" % hits[-1]
 
 
 def linkage_in_window(why, lines, lohi, drop=(), width=LINK_WINDOW):
