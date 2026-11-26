@@ -91,9 +91,8 @@ VALIDATOR Normalize
     DIM EffectiveLower AS PosixTime = Ctx.ValidityStart
 
     ' Upper-bound resolution, the normalized-range classification,
-    ' and the lower >= upper re-check have no locked-surface reading:
-    ' the tx-end fence direction compiles (probe
-    ' ABA-21-validity-end-fence.abas) but this library source has no
+    ' and the lower >= upper re-check have no locked-surface reading (probe ABA-21-validity-end-fence.abas):
+    ' the tx-end fence direction compiles, but this library source defines no
     ' tx range, so the source-datatype arms stay unexpressed;
     ' nothing is authorized without them.
     REJECT "validity-range normalization cannot be verified"

@@ -1,4 +1,4 @@
-' RECORDED GAP (lane 99 r30 B3): anti-batching/value legs inexpressible; strict unit economics.
+' RECORDED GAP (lane 99 r30 B3): anti-batching/value legs inexpressible (probe ABA-08-ctx-outputs.abas); strict unit economics.
 ' unit-id: CU-035-cardano-foundation-template-token-transf
 ' corpus-row: CC-0035
 ' source-repo: cardano-foundation/cardano-templates
@@ -23,7 +23,7 @@
 ' anchor, refused with [ABAS-E2279] at the DIM line (CU-208
 ' pattern); do not "fix" it by re-adding a USES DIM (that decodes
 ' datums the source ignores while the value legs stay
-' inexpressible).
+' inexpressible; probe ABA-20-value-predicate.abas).
 
 CONTRACT FamilyTokenTransfer
 TARGET PlutusV3
@@ -62,7 +62,7 @@ VALIDATOR TokenTransfer
     ' bounded sanctioned-body scans (probe ABA-13-foreach-ok.abas; ABA-13
     ' supports no general per-output scan), so the asset-presence test,
     ' the target-asset-name check, and the anti-batching scan over the
-    ' outputs are inexpressible here.
+    ' outputs are inexpressible here (probe ABA-08-ctx-outputs.abas).
     ' The Policy and AssetName datum fields record the instance
 ' configuration, but no consuming leg can use them without the output/value machinery above (probe ABA-08-ctx-outputs.abas).
     '

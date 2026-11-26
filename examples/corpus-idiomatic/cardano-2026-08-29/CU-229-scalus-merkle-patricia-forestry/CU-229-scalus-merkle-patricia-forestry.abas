@@ -72,8 +72,8 @@
 ' None of that policy is expressible on this surface. There is no hash
 ' builtin spelling -- crypto predicates are pre-lock (ABA-20; the
 ' CU-086 record) -- and blake2b_256 is the library's core operation.
-' There is no attested byte-string length/index/slice/append primitive beyond
-' ByteString CONSTs (probe ABA-16-const-bytes.abas): no length read (:112), no
+' Byte-string length/index/slice/append stay outside the attested CONST boundary
+' (probe ABA-16-const-bytes.abas covers ByteString CONSTs): no length read (:112), no
 ' byte index (inside every nibble read), no slice (:65,:75-76,
 ' :165-168), no append (:208,:230,:239), no cons (:225,:231), and no
 ' sanctioned constant-literal spelling exists to carry a root, a

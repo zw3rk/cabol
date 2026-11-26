@@ -95,7 +95,7 @@
 ' The parameters -- the factory's usCoin, the pool-state coin c, and
 ' the minting policy's token name tn -- relocate by default into the
 ' decoded datum (ABA-24(3)), but there is no datum position here
-' (no DIM above), every consumer is an inexpressible leg, and no
+' (no DIM above; probe ABA-03-zero-field-datum.abas), every consumer is an inexpressible leg, and no
 ' constant-literal spelling exists to hold them (ABA-16, FAM-2), so
 ' nothing relocates (CU-145/CU-150/CU-152 precedent).
 '

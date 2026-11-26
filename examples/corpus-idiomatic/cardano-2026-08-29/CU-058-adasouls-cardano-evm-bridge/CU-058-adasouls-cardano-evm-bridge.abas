@@ -37,13 +37,13 @@
 ' inlines with no coverage change and no semantics lost).
 '
 ' Inexpressible leg (ABA-22 rung a, the expressible-subset default).
-' The redeemer leg provided_owner_hash == owner cannot be spelled:
+' The redeemer leg provided_owner_hash == owner cannot be spelled (probe ABA-08-redeemer-key-view.abas):
 ' the only sanctioned redeemer access is constructor selection in
 ' SELECT CASE (ABA-12, ABA-20), SpendRedeemer is a single-constructor
 ' struct with no variants to select, so no CASE is written (the
 ' CU-063 posture), and the binding stays unspellable: scalar = over
 ' key hashes spells (probe ABA-20-keyhash-eq.abas), but the
-' redeemer-side operand has no projection (gap below) and the
+' redeemer-side operand has no projection (probe ABA-08-redeemer-key-view.abas; gap below) and the
 ' fixture/authority sanction IN membership and PosixTime comparisons
 ' (the CU-141 grounding). The
 ' signer leg is the authorization boundary and is fully expressible,

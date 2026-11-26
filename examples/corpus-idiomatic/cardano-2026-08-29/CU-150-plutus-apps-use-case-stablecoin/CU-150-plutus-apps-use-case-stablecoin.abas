@@ -47,7 +47,7 @@
 ' State wrapper; the hash field and the wrapper exceed the flat tag-0 DIM
 ' route (ABA-03-zero-field-datum.abas), and no
 ' schema module for BankState resolves at this base -- so the file
-' has no USES and no DIM, and since every leg below is an unshipped
+' has no USES and no DIM (probe ABA-03-zero-field-datum.abas), and since every leg below is an unshipped
 ' REJECT record (record only), nothing reads the datum as a typed
 ' record either; the
 ' reserves/stablecoins/reservecoins bookkeeping that selects the
@@ -65,7 +65,7 @@
 ' script as parameters (liftCode, :369). The surface's default for a
 ' parameter is relocation into the decoded datum (ABA-24(3)), but the
 ' datum position carries the runner's State datum whose own shape is
-' already unspellable, every consumer is an inexpressible leg, and no
+' already unspellable, every consumer is an inexpressible leg (probe ABA-03-zero-field-datum.abas), and no
 ' constant-literal spelling exists to hold them (ABA-16, FAM-2), so
 ' nothing relocates (CU-145/CU-152 precedent).
 '

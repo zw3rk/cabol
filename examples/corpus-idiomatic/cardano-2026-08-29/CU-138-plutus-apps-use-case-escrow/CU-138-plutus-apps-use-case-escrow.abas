@@ -68,7 +68,7 @@
 '   Script.Utils.V2.Contexts), i.e. typed membership in Ctx.Signers
 '   (LD-A3). The source's on-chain Refund constrains neither the
 '   refund destination nor the spent set (that filtering, :341-345,
-'   is off-chain and stays there); the artifact adds no extra leg.
+'   is off-chain and stays there); the artifact adds nothing beyond it.
 '
 ' Net acceptance relation: RECORDED GAP — this unit ships no
 ' artifact and claims no acceptance. The r29 2-field relocation is

@@ -70,7 +70,7 @@
 ' so none is added -- a Ctx.Signers or Ctx.ValidityStart gate
 ' would strengthen the policy (CU-142 same-repo precedent). The
 ' datum is not decoded: the leg postures above are decided on
-' the redeemer alone, so the artifact has no USES and no DIM.
+' the redeemer alone, so the artifact has no USES and no DIM (probe ABA-03-zero-field-datum.abas).
 ' The source's typed datum decode (a datum that does not decode
 ' as a PingPongState never reaches the step table) is
 ' structurally invisible here; rather than accept the undecodable

@@ -47,7 +47,7 @@ Lane uncertainties for the reviewer: Parse gate not executed: the ask forbids pa
 - Token-name construction "i"/"d"/"a" ++ blake2b_224 (:68-80) needs bytestring concatenation and a crypto builtin — both unattested (ABA-20).
 - TransferOwnership new-owner signature (:285-289) inexpressible: redeemer payload binding beyond LD-A4 constructor selection is unattested (ABA-20).
 - TransferOwnership remaining legs — token lookup (:276-277), output-at-index (:292), own-address (:293-296), returned-token quantity (:298-301), inline new datum (:303-305), datum-reflects-new-owner (:307) — need output/value/iteration access (ABA-13/ABA-20); arm fails closed after the one kept leg (ABA-22 rung b).
-- RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed.
+- RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed. (probe ABA-08-ctx-inputs.abas)
 - RevokeAttribute legs (:330, :333, :341-344) same shape as RevokeDelegate; REJECT fail-closed.
 - findTokenWithPrefix (:353-367) and findIdentityOwner (:370-384) need map/list iteration and value access (ABA-13).
 - Three datum shapes share one script address; the single sanctioned typed decode spells IdentityDatum, so delegation-/attribute-datum runs reject at the DIM (instance/trust-model disclosure, CU-012 pattern).

@@ -73,7 +73,7 @@ VALIDATOR Ask
     SELECT CASE REDEEMER
         CASE Buy
             ' Every check the source Buy arm owes (see header) is
-            ' inexpressible on this surface; fail closed rather
+            ' inexpressible on this surface (probe ABA-08-ctx-outputs.abas); fail closed rather
             ' than authorize an unverified purchase.
             REJECT "buy cannot be verified"
         CASE WithdrawOrUpdate

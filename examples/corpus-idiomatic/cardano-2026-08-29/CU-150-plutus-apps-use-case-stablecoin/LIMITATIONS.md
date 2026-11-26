@@ -51,7 +51,7 @@ Lane uncertainties for the reviewer: 1) The W4 r1 correction withdraws the first
 - eight lifted Stablecoin parameters (:193-203, liftCode :369) do not relocate (ABA-24(3) default not applicable: unspellable datum position, inexpressible consumers)
 - no signer gate added: the source transition performs no Ctx.Signers check; a fabricated one would strengthen the policy (CU-142 precedent)
 - posture (record only; nothing ships): unshipped REJECT ladder; source acceptance (record, not a claim): oracle-verified mint/redeem steps passing the reserve-band checks
-- off-chain half (initialise/run-step endpoints :403-409, checkTransition diagnostics :413-429, machineClient :374-380, one-lovelace initial lock :406) has no on-chain counterpart
+- off-chain half (initialise/run-step endpoints :403-409, checkTransition diagnostics :413-429, machineClient :374-380, one-lovelace initial lock :406) stays off-chain here
 - Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 133; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
 - source sha256 verified this session: shasum -a 256 -> 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c (matches controller pre-verification)
 

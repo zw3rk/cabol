@@ -1,5 +1,5 @@
-' RECORDED GAP (lane 99 r32 B5): the source datum's encoder tag has no
-' declaration route on the locked surface.
+' RECORDED GAP (lane 99 r32 B5): the source datum's encoder tag (probe ABA-03-bare-datum.abas) has no
+' declaration route on the locked surface (probe ABA-03-bare-datum.abas).
 ' unit-id: CU-112-opshin-example-vesting
 ' corpus-row: CC-0112
 ' source-repo: OpShin/opshin
