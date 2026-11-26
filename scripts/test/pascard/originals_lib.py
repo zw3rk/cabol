@@ -553,10 +553,16 @@ def _about_words(frag, drop):
             w = raw.lower().strip("'")
             if not w:
                 continue
-            strong = (len(raw) >= 2 and not raw.isdigit()
-                      and (any(c.isupper() for c in raw)
-                           or any(c.isdigit() for c in raw)))
-            out.append((w, strong))
+            # Strength kind: 2 = digit-mixed (a name like DN1 or
+            # Constr-0 wherever it stands), 1 = capitalised (a name
+            # like Mint or NFT, unless sentence-initial grammar).
+            kind = 0
+            if len(raw) >= 2 and not raw.isdigit():
+                if any(c.isdigit() for c in raw):
+                    kind = 2
+                elif any(c.isupper() for c in raw):
+                    kind = 1
+            out.append((w, kind))
         return out
 
     text = frag or ""
@@ -589,7 +595,15 @@ _ABOUT_GLUE = frozenset(
     "sets part parts way ways side sides file files line lines range "
     "ranges list lists tag tags source sources artifact artifacts battery "
     "batteries row rows unit units lane lanes round rounds surface "
-    "surfaces pascard".split())
+    "surfaces pascard "
+    # Record-convention jargon, never the claim: battery row types and
+    # unit/lane cross-references (PROBE, CU-211, PAS-15, FC04, ...).
+    "probe cu pas fc ep dn".split())
+
+
+# Record cross-references are never required names (CU-211 precedent,
+# PAS-15(6), FC04, DN1, E5): the cited code cannot spell them.
+_JARGON_RX = re.compile(r"^[a-z]{1,3}[0-9]+$")
 
 
 def _about_ok(wt, drop):
@@ -620,6 +634,16 @@ def _defined_names(rng):
         for g in m.groups():
             if g:
                 out.add(g.lower())
+    # A function/validator header declares parameters, not subjects:
+    # `token_name` in `validator gift_card(token_name: ...)` is a
+    # parameter the header does not evidence. Field declarations
+    # (`player: Option<...>`) and signatures (`name :: ...`) DO name
+    # their subject, so only header lines are pruned.
+    for ln in (rng or "").splitlines():
+        if re.match(r"\s*(validator|fn|function|def|procedure|"
+                     r"pub\s+fn)\b", ln):
+            for m in re.finditer(r"([A-Za-z_][A-Za-z0-9_]*)\s*:", ln):
+                out.discard(m.group(1).lower())
     return out
 
 
@@ -628,8 +652,19 @@ def _range_kind(rng):
     ls = [ln.strip() for ln in (rng or "").splitlines() if ln.strip()]
     if not ls:
         return "empty"
-    if all(re.match(r"(import|from|require|include|open|use)\b", ln)
-           for ln in ls):
+    # `require(cond)` is an enforcement call (Scala/Aiken), not an
+    # import; only string-form require (`require 'x'`, `require('x')`)
+    # imports. Without this every require-line misclassifies as import
+    # and can never quality-bind.
+    def is_import(ln):
+        if re.match(r"(import|from|include|open|use)\b", ln):
+            return True
+        if re.match(r"require\s+['\"]", ln):
+            return True
+        if re.match(r"require\s*\(\s*['\"]", ln):
+            return True
+        return False
+    if all(is_import(ln) for ln in ls):
         return "import"
     if all(re.match(r"(//|--|#|\*|/\*|\"\"\"|''')", ln) for ln in ls):
         return "comment"
@@ -652,6 +687,39 @@ _KIND_WORDS = frozenset(
     "import imports comment comments type types enum enums variant "
     "variants function functions definition definitions defines defined "
     "declares declared declaration declarations signature signatures".split())
+
+
+def _call_args(rng):
+    """Identifier arguments of lowercase calls on the range's lines.
+
+    `key_signed(extra_signatories, seller)` applies the check to
+    `seller`: a sentence ABOUT seller evidences on this line even
+    though seller is used, not defined. Exact matches only (an
+    argument `token_name` does not evidence a claim about `token`).
+    """
+    out = set()
+    for m in re.finditer(r"[a-z_][A-Za-z0-9_]*\s*\(([^()]*)\)", rng or ""):
+        for a in m.group(1).split(","):
+            a = a.strip()
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", a):
+                out.add(a.lower())
+    return out
+
+
+def _type_names(rng):
+    """Type names in field/param declarations (`name: Type<...>`) .
+
+    `player: Option<VerificationKeyHash>` evidences a claim ABOUT
+    VerificationKeyHash: the line states the field's type. Exact
+    matches only.
+    """
+    out = set()
+    for m in re.finditer(r":\s*([A-Za-z_][A-Za-z0-9_]*)", rng or ""):
+        out.add(m.group(1).lower())
+    for m in re.finditer(r"<([^<>]*)>", rng or ""):
+        for t in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", m.group(1)):
+            out.add(t.lower())
+    return out
 
 
 def _identifiers(ctx, drop):
@@ -678,7 +746,10 @@ def _identifiers(ctx, drop):
 _ACTION_WORDS = frozenset(
     "decode decodes decoded reads checks validates consumes verifies "
     "enforces computes returns parses evaluates runs executes uses used "
-    "feeds demands requires spells spelled ensures".split())
+    "feeds demands requires spells spelled ensures "
+    # A use-site claim ("accepts while X holds") needs logic, not the
+    # bare `name :: Type` declaration line.
+    "accept accepts accepted hold holds reject rejects rejected".split())
 
 
 def _is_bare_decl(rng):
@@ -688,7 +759,10 @@ def _is_bare_decl(rng):
     ln = ls[0]
     if _ABOUT_ENF_RX.search(ln):
         return False
-    if re.search(r"[A-Za-z_][A-Za-z0-9_]*\s*\(", ln):
+    # On a `name :: Type` signature line the parens are type
+    # application (`Term s (PTxInfo ...)`), not a call: the line
+    # declares, it does not evidence a use-site claim.
+    if "::" not in ln and re.search(r"[A-Za-z_][A-Za-z0-9_]*\s*\(", ln):
         return False
     if re.match(r"\s*(import|from)\b", ln):
         return False
@@ -714,16 +788,16 @@ def about_binds(ctx, rng, drop):
     needs logic, not a label). Returns (binds, reason).
     """
     pre, post = _about_words(ctx, drop)
-    pre = [w for (w, _s) in pre if _about_ok((w, _s), drop)]
-    post = [w for (w, _s) in post if _about_ok((w, _s), drop)]
+    pre = [(w, s) for (w, s) in pre if _about_ok((w, s), drop)]
+    post = [(w, s) for (w, s) in post if _about_ok((w, s), drop)]
     if not pre and not post:
         return False, "no about words"
     rl = (rng or "").lower()
-    prehits = [w for w in pre if w in rl]
-    posthits = [w for w in post if w in rl]
+    prehits = [w for (w, _s) in pre if w in rl]
+    posthits = [w for (w, _s) in post if w in rl]
     hits = prehits + posthits
     kind = _range_kind(rng)
-    aws = set(pre + post)
+    aws = set(w for (w, _s) in pre + post)
     if not hits:
         if kind in ("import", "comment", "typedef", "enumlist", "fndef"):
             if not (aws & _KIND_WORDS):
@@ -735,6 +809,73 @@ def about_binds(ctx, rng, drop):
         return True, "vacuous-logic"
     if _is_bare_decl(rng) and (aws & _ACTION_WORDS):
         return False, "action claim on bare declaration"
+    # Declarations name things; they do not evidence claims ABOUT
+    # other things. When the range is declaration-shaped (an arm
+    # header, field, `=`/`::` definition, typedef, fndef, enum list,
+    # or a multi-line range of nothing but such lines), every
+    # non-kind about-word must occur: `Execute { amount }` evidences
+    # `Execute`, not burn/payment legs; `val tokenName = …` evidences
+    # `tokenName`, not `take(4)`. (Logic lines — calls, args, types,
+    # enforcement, multi-line bodies — bind broadly.)
+    def _is_decl_line(ln):
+        s = ln.strip()
+        if not s:
+            return True
+        # Continuation lines (`| arm`, `, field`) inherit the block.
+        s = re.sub(r"^[|,=]\s*", "", s)
+        if not s:
+            return True
+        if re.match(r"(//|--|#|\*|/\*|\"\"\"|''')", s):
+            return True
+        if re.match(r"(import|from|include|open|use)\b", s):
+            return True
+        if re.match(r"(pub\s+)?(fn|def|function|procedure)\b", s):
+            return True
+        if re.match(r"(enum|struct|type|data|newtype)\b", s):
+            return True
+        # `=` defines, but `==` enforces and `=>` maps: only a bare
+        # `=` (not followed by `=` or `>`) declares.
+        if re.match(r"(?:(?:val|def|let|var|const|local|final)\s+)?"
+                    r"[A-Za-z_][A-Za-z0-9_]*\s*(\{|::?|=(?![=>]))", s):
+            return True
+        if re.match(r"[A-Z][A-Za-z0-9_]*\s*\{", s):
+            return True
+        return False
+    if (kind in ("typedef", "fndef", "enumlist")
+            or (kind == "single" and _is_decl_line(
+                (rng or "").strip().splitlines()[0]
+                if (rng or "").strip() else ""))
+            or (kind == "multi" and all(
+                _is_decl_line(ln) for ln in (rng or "").splitlines()
+                if ln.strip()))):
+        missing = [w for w in aws if w not in rl and w not in _KIND_WORDS]
+        if missing:
+            return False, "declaration lacks %s" % missing[-1]
+    # Multi-line quality needs a code hit on a logic line: a name
+    # occurring only in declarations, comments, or string literals
+    # (`type instance …`, `// TimeRange builtins`,
+    # `"__helios__timerange"`) does not evidence a logic claim about
+    # datum fields, bounds, or inclusivity. Declaration-only ranges
+    # fall back to the narrow rule (name-only sentences bind).
+    if kind == "multi":
+        body = []
+        for ln in (rng or "").splitlines():
+            s = ln.strip()
+            if not s or _is_decl_line(ln):
+                continue
+            s = re.sub(r"//.*$|--.*$|#.*$", " ", s)
+            s = re.sub(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'", " ",
+                       s)
+            body.append(s)
+        codel = "\n".join(body).lower()
+        codehits = [w for w in hits if w in codel]
+        if codehits:
+            return True, "%s+quality(multi-line)" % codehits[-1]
+        missing = [w for w in aws
+                   if w not in rl and w not in _KIND_WORDS]
+        if missing:
+            return False, "declaration lacks %s" % missing[-1]
+        return True, "declaration names all"
     ok, why = _range_quality(rng, hits)
     if ok:
         return True, "%s+quality(%s)" % (hits[-1], why)
@@ -742,12 +883,30 @@ def about_binds(ctx, rng, drop):
     is_import = kind == "import"
     if is_import:
         return True, "%s+import-line" % hits[-1]
+    # A BEFORE word binds on the defined thing it names or nests
+    # under (`validator` names `validateCreate`'s subject); a shorter
+    # word is not evidenced by a longer defined name it sits inside
+    # (`datum` is not evidenced by a `datums()` call site).
     for h in prehits:
-        if any(h == d or h in d or d in h for d in defined):
+        if any(h == d or d in h for d in defined):
             return True, "%s+defines-clause-word" % h
     for h in posthits:
         if h in defined:
             return True, "%s+defines-clause-word" % h
+    # A hit applied by a call evidences the claim even when the line
+    # defines something else (`key_signed(..., seller)` is ABOUT
+    # seller); a hit naming the line's stated type evidences a type
+    # claim (`player: Option<VerificationKeyHash>` is ABOUT
+    # VerificationKeyHash). Exact matches only: `token_name` does not
+    # evidence `token`.
+    args = _call_args(rng)
+    for h in hits:
+        if h in args:
+            return True, "%s+call-arg" % h
+    types = _type_names(rng)
+    for h in hits:
+        if h in types:
+            return True, "%s+type-name" % h
     return False, "hits %s but single-line label" % hits[-1]
 
 
