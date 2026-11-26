@@ -79,7 +79,7 @@ Lane uncertainties for the reviewer: Helios .head on an empty outputs_sent_to li
 - Both exact-equality value checks (donation.hl:65,73) weakened to AtLeast lower bounds - no value-equality form on this surface; net acceptance relation strictly weaker (stated in header, PAS-19). [CAP:VALUE-SUM]
 - TxOutput outputs_sent_to outputs (donation.hl:60-61,70). Dropped: head-of-outputs selection outputs_sent_to(pkh).head has no output enumeration or collection head (PAS-15(6)/(8)); AtLeast is recipient-level, not a first-output exact check. [CAP:OUTPUT-SCAN] [CAP:LOOPS]
 - merchantPkh const (donation.hl:15) omitted - its only use is the dropped merchant leg (CU-011 goal precedent); the value remains recoverable from the pinned source at donation.hl:15.
-- Source consts SPLIT=90 (donation.hl:31) and const version (donation.hl:37). Not carried - SPLIT feeds only the dropped arithmetic; version is never read in the source.
+- Source SPLIT=90 Int (donation.hl:31), and const version (donation.hl:37). Not carried - SPLIT feeds only the dropped arithmetic; version is never read in the source.
 - Datum ABI deviation: orderId and adaUsdPrce (ByteArray) fields dropped (ByteArray stays outside the evidenced field-type register, PAS-15(10); CU-005/CU-207 precedent) - record has 1 field where the source has 3.
 - Trace labels DN1..DN5 (donation.hl:63-73) dropped - no trace form on this surface; a failed require aborts silently.
 

@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
 - RECORDED GAP: Fail-open (face arm accepts with no strike deposit, arms fire out of order, fences dropped); located refusal, no artifact ships
-- Issue honest guard InvestorIssueDepositMatchesExactAmount: investor-owned issue leg (Options.hs:148-155); no exact-amount spelling.
+- Issue honest guard InvestorIssueDepositMatchesExactAmount: investor-owned issue leg deposit buyer seller asset Close (Options.hs:148-155); no exact-amount spelling.
 - Face honest guards ProviderFaceDepositEqualsStrikeIntoInvestorAccount and UnderlyingDepositAndStrikeSwapExact: EQUAL strike deposit into the investor account (ZeroCouponBond.hs:62-68); no into-account/amount spelling; arms fire out of order and every arm drops its upper-bound fence. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Exercise honest guard CounterpartyExerciseDecisionIsOne: choice leg stays unwritten (choice values unaddressable).
 - Battery refs: CU-181.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-181.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).

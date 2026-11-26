@@ -13,7 +13,7 @@
     ('6163636f756e74' = "account"). A sum of non-negative input
     quantities holds >= 1 of one asset exactly when some input holds
     >= 1, so SpendsAssetAtLeast(ctx.TxInfo, cur, tok, 1) renders the leg
-    exactly. The spending datum is the unit record (TokenAccount.hs:78),
+    exactly. Source datum DatumType TokenAccount (TokenAccount.hs:77-78),
     strictly decoded; the () redeemer is left unread (disclosed decode
     difference: the source's typed () redeemer rejects non-unit, this
     form accepts (battery row DISCLOSED-nonunit-redeemer).
