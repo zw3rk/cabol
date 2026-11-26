@@ -43,8 +43,9 @@
    with a fix-point membership test (hasElem, :28-36) and admits iff
    the key is found, tracing "beneficiary's sig missing" and Error ()
    otherwise (:58-60). The file's own signature comment (:49) does
-   not fix the argument order; the repo's Haskell twin of the same
-   validator does (Sample/Validator/Haskell.hs:22-29, wrapped with no
+   not fix the argument order; the repo's Haskell twin mkValidator of
+   the same validator does (Sample/Validator/Haskell.hs:22-29, wrapped
+   with no
    parameter application, :32): the first on-chain argument decodes
    to the beneficiary PubKeyHash, the second is ignored, the third is
    the ScriptContext - a spending validator (grab spends it via
