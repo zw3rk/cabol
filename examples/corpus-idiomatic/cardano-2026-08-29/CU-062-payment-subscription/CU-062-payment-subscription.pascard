@@ -87,7 +87,7 @@
    with its is_active gate. Reference is_active (:245-259, types.ak:103),
    the continuing-output
    address/datum/value equality (:261-271), the fee-composition scan
-   calculate_service_fee_in_value (payment-multi-validator/validation.ak:50-93) and the extension-datum arithmetic
+   calculate_service_fee_in_value (payment-multi-validator/validation.ak:50-93) and the extension-datum arithmetic via subscription_end_expected
    (utils.ak:44-103) have no form; the source's Penalty arm returns False
    (:310). MerchantWithdraw (:315-480) additionally dies on the merchant's
    service-owner token possession (:378-385, the branch's authorization), the
