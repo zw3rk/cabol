@@ -1,0 +1,22 @@
+' Capability probe ABA-20/param-select (lane 99 r33 B3): PARAMETER cannot
+' be combined with SELECT CASE in a SPENDING CONTEXT validator.
+' Mirror of the attested SELECT CASE shape with a validator-level
+' PARAMETER added, so every other leg is valid and the only refusal
+' is the PARAMETER placement. Must refuse; if it ever compiles,
+' every PARAMETER-blocked gap claim is false.
+CONTRACT ProbeParamSelect
+TARGET PlutusV3
+TYPE ExecuteTx AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    PARAMETER Owner AS PaymentKeyHash
+    SELECT CASE REDEEMER
+        CASE ExecuteTx
+            REQUIRE Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            REJECT "no"
+    END SELECT
+END VALIDATOR
+END CONTRACT

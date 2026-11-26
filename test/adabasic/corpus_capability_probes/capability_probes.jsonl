@@ -8,3 +8,10 @@
 {"tag": "ABA-08", "probe": "ABA-08-ctx-inputs.abas", "control": "ABA-08-ctx-inputs-control.abas", "refusal": "[ABAS-E2218]", "detail": "unknown ScriptContext field \"TxInputs\""}
 {"tag": "ABA-20", "probe": "ABA-20-bls-pairing.abas", "control": "ABA-20-bls-pairing-control.abas", "refusal": "[ABAS-E2226]", "detail": "unknown function \"BLS12_381_PAIRING_EQ\""}
 {"tag": "ABA-03", "probe": "ABA-03-constr-tag.abas", "control": "ABA-03-constr-tag-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering"}
+{"tag": "ABA-20", "probe": "ABA-20-param-select.abas", "control": "ABA-20-param-select-control.abas", "refusal": "[ABAS-CTX-CORE]", "detail": "CONTEXT validator body must be WITH"}
+{"tag": "ABA-20", "probe": "ABA-20-blake2b-256.abas", "control": "ABA-20-blake2b-256-control.abas", "refusal": "[ABAS-E2226]", "detail": "unknown function \"BLAKE2B_256_EQ\""}
+{"tag": "ABA-08", "probe": "ABA-08-ctx-withdrawals.abas", "control": "ABA-08-ctx-withdrawals-control.abas", "refusal": "[ABAS-E2218]", "detail": "unknown ScriptContext field \"Withdrawals\""}
+{"tag": "ABA-21", "probe": "ABA-21-bound-value.abas", "control": "ABA-21-bound-value-control.abas", "refusal": "[ABAS-E2401]", "detail": "Ctx.ValidityEnd has no supported lowering outside a fence comparison"}
+{"tag": "ABA-03", "probe": "ABA-03-address-field.abas", "control": "ABA-03-address-field-control.abas", "refusal": "[ABAS-E2201]", "detail": "unknown type \"Address\""}
+{"tag": "ABA-03", "probe": "ABA-03-option-field.abas", "control": "ABA-03-option-field-control.abas", "refusal": "[ABAS-E2101]", "detail": "malformed RECORD field declaration"}
+{"tag": "ABA-20", "probe": "ABA-20-rational.abas", "control": "ABA-20-rational-control.abas", "refusal": "[ABAS-E2201]", "detail": "unknown type \"Rational\""}

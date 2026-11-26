@@ -1,0 +1,17 @@
+' Capability probe ABA-20/rational (lane 99 r33 B3): a Rational-typed
+' datum field has no spelling on the locked surface. Mirror of the
+' address probe with the field typed Rational, so every other leg is
+' valid and the only refusal is the Rational type. Must refuse; if it
+' ever compiles, every no-Rational gap claim is false.
+CONTRACT ProbeRational
+TARGET PlutusV3
+TYPE D AS RECORD
+  rate AS Rational
+END TYPE
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -14,5 +14,6 @@
 {"tag": "ABA-20", "probe": "ABA-20-spend-mint-watch.abas", "detail": "Spending-side MINTS_ASSET_EXACTLY with datum operands compiles."}
 {"tag": "ABA-20", "probe": "ABA-20-infile-type.abas", "detail": "In-file TYPE declarations (LIST OF Integer MAX 4) compile on the locked route."}
 {"tag": "ABA-20", "probe": "ABA-20-int-mod.abas", "detail": "Integer MOD operator compiles."}
-{"tag": "ABA-08", "probe": "ABA-08-redeemer-key-view.abas", "detail": "Scalar redeemer key view elaborates in REQUIRE position (REQUIRE Ctx.Redeemer IN Ctx.Signers); record/indexed access does not."}
+{"tag": "ABA-08", "probe": "ABA-08-redeemer-key-view.abas", "detail": "Scalar redeemer key view elaborates in REQUIRE position (REQUIRE Ctx.Redeemer IN Ctx.Signers); record or indexed access does not elaborate there (fields bind only under match-when)."}
 {"tag": "ABA-20", "probe": "ABA-20-rewarding.abas", "detail": "REWARDING CONTEXT + WITH PAYLOAD + REWARD_PAYS_TO_KEY compiles; only the delegated-policy legs are missing."}
+{"tag": "ABA-16", "probe": "ABA-16-empty-sentinel.abas", "detail": "Datum ByteString field compared against a CONST literal in a REQUIRE leg compiles (DIM plus scalar =)."}

@@ -1,0 +1,30 @@
+' Capability probe ABA-21/bound-value (lane 99 r33 B3): the validity
+' upper bound reads only in fence comparisons. Mirror of the attested
+' fence probe (ABA-21-validity-end-fence.abas) with the bound compared
+' for equality against a PosixTime datum field instead of fenced, so
+' every other leg is valid and the only refusal is the bound-as-value
+' use. Must refuse; if it ever compiles, every bound-as-value gap
+' claim is false.
+CONTRACT ProbeBoundValue
+TARGET PlutusV3
+TYPE Claim AS CONSTR 0 (preimage AS ByteString)
+TYPE LockDatum AS RECORD
+  buyer AS PaymentKeyHash
+  deadline AS PosixTime
+END TYPE
+VALIDATOR V SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS LockDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE Ctx.ValidityEnd = deadline
+        REQUIRE TRANSACTION_SIGNED_BY(buyer)
+        ACCEPT
+      WHEN OTHER
+        REJECT "no"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT
