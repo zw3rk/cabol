@@ -37,8 +37,9 @@
    datum is flattened to the one field any expressible guard consumes
    (the CU-142 flattening): upgrade_approval - the upgrade-gate authority the
    UpgradeProtocol leg's check_owner_signed_tx consumes (:541). Its source type is
-   Owner = Union[PubKeyCredential, ScriptCredential] (types.py:4,11-12, field :54),
-   coarsened to PaymentKeyHash: the pubkey arm maps exactly onto SignedBy, the
+   Owner = Union[PubKeyCredential, ScriptCredential] (types.py:4). The stakeholder
+   address and the unique nft (types.py:11-12, field :54). Coarsened to PaymentKeyHash:
+   the pubkey arm maps exactly onto SignedBy, the
    script arm (owner_signed_tx :146-147, StakingHash(owner) in tx_info.wdrl.keys())
    has no withdrawal-map accessor and drops fail-closed (below). Every other datum
    field feeds only inexpressible legs, so none is fabricated or relocated
@@ -105,8 +106,9 @@
    bounds, and the committed-hash deque rotation slice-compare :713-717) has no
    list type or operators on this surface (PAS-15(9)/(11)). The auth-NFT mint gates
    check_mint_one_auth_nft/check_burn_one_auth_nft/check_no_auth_nft_mint
-   (:506-530, via check_mint_exactly_n_with_name steak_protocol/onchain/util.py:20) need mint-map lookup
-   by policy and name - PAS-11 bars invented mint accessors, and the evidenced
+   (:506-530). They run via check_mint_exactly_n_with_name
+   (steak_protocol/onchain/util.py:20); the mint map lookup by policy and name is
+   needed - PAS-11 bars invented mint accessors, and the evidenced
    MintsExactlyOne() (FC04) is deliberately not reused: it is the minting-purpose
    one-shot form and would fabricate quantity and policy conditions under spending
    (the CU-103/CU-104/CU-113 wording). The stake-holder spend counters

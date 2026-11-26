@@ -18,7 +18,9 @@
    into one script UTxO whose datum is a per-donor ledger
    (wallets: Pairs<VerificationKeyHash, Int>); the campaign parameters
    beneficiary/goal/deadline are validator parameters that fix the campaign
-   at script-hash time (crowdfund.ak:15). Redeemer ABI preserved in source
+   at script-hash time. Beneficiary goal deadline are deployment-pinned
+   validator arguments per the source comment (crowdfund.ak:15). Redeemer
+   ABI preserved in source
    constructor order (Donate, Withdraw, Reclaim) so wire positions 0/1/2
    keep their own policies (PAS-18).
 
@@ -62,9 +64,10 @@
    case arms — so the expressed signer-plus-deadline subset would admit
    below-goal drains once instantiated) and Reclaim (donor-filtered
    ledger arithmetic, drain/partial split, anti-replay rebuild all
-   inexpressible). The source's None -> True (datum-less spents accept
-   unconditionally, crowdfund.ak:121) is subsumed: every arm rejects, so
-   datum-less and datumed spends alike reject (fail-closed direction).
+   inexpressible). The source arm None -> True (crowdfund.ak:121).
+   Datum-less spents accept unconditionally there; it is subsumed: every
+   arm rejects, so datum-less and datumed spends alike reject
+   (fail-closed direction).
    nobody is the 56-zero instantiation placeholder const (PAS-21(3);
    CU-063 precedent), not a source value; no real key satisfies it, so
    the arms fail closed as written AND as instantiated with real

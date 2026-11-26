@@ -42,7 +42,7 @@ Lane uncertainties for the reviewer: License recorded as GPL-3.0 exactly as the 
 - PoolDatum Eq quirk recorded: hand-written Eq omits pdSwapFee (Types.hs:34-40) so DirectSwap's continuity leg does not pin the fee while ApplyPool's does; inexpressible either way [CAP:OUTPUT-SCAN]
 - Docstring numbering drift recorded: validateDirectSwap doc (:125-136) orders the ten demands differently than the implemented conjunction (:229-238); implemented conjunction taken as ground truth
 - Dead imports recorded as plumbing: fromJust (:15), calSqrt (:53), hasSwapperLicense (:56) never called in this file
-- Datum decode-rejects (unsafeFromBuiltinData, OnChain.hs:121-123) not carried — no datum binding declared; undeclared-redeemer rejection carried structurally by the exhaustive case [CAP:DATUM-BARE]
+- Datum unsafeFromBuiltinData (OnChain.hs:121-123). Decode-rejects not carried — no datum binding declared; undeclared-redeemer rejection carried structurally by the exhaustive case [CAP:DATUM-BARE]
 - Assert/error strings dropped (no reject channel, PAS-07); net acceptance relation vs source: strictly stronger — accepts nothing, disclosed total pool-liveness loss
 - Parse gate not run (forbidden by ask): controller owns parser verification
 

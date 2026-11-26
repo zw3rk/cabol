@@ -9,7 +9,8 @@
     and an equal split with fee correction, per payee lovelace received
     = their output total minus their input total minus the fee when
     they fund the transaction (payment-splitter.ak:44-86) with every
-    payee's net equal (payment-splitter.ak:87-94). Both legs are wholly
+    payee's net equal over output_values (payment-splitter.ak:87-94).
+    Both legs are wholly
     below the expressive subset: scanning and filtering outputs/inputs
     by payment credential is a manual output scan (forbidden, PAS-12)
     and collection iteration (PAS-15(6)); the lovelace_of sums, the fee
@@ -29,14 +30,15 @@
     each splitter group has its own script hash); the surface has no
     validator-parameter construct, and the artifact neither
     instantiates it nor fabricates payee key hashes (the five-payee
-    instantiation of the source's own test blocks,
-    payment-splitter.ak:226-233 and 335-342, stays source-side). Unlike
+    instantiation of the source's own test blocks stays source-side).
+    Script_hashes list (payment-splitter.ak:226-233 and 335-342). Unlike
     sibling CU-032 the parameter is not relocated into the datum:
     nothing here consults it, and binding a typed datum would tighten
-    the source's accept-anything datum handling. The datum (owner key
+    the source's accept-anything datum handling. _datum Option<Datum>
+    _redeemer Redeemer (payment-splitter.ak:25-26). The datum (owner key
     hash) and the redeemer (message bytes) are declared by the source
-    but never consulted (_datum/_redeemer, payment-splitter.ak:25-26);
-    both absent and present datums pass in the source, so neither gates
+    but never consulted; both absent and present datums pass in the
+    source, so neither gates
     this artifact and no decode is added. The source policy demands no
     signature, deadline, or minimum amount (the tests'
     extra_signatories is transaction construction, not policy); none is

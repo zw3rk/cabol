@@ -36,13 +36,13 @@
    Context.Validity.StartsAfter(Datum.expiration) - STRICT per the pinned
    sidan-lab/vodka 0.1.23 helper the source imports
    (cocktail/vodka_validity_range, bet.ak:10; PAS-16; CU-005/CU-041
-   precedent: settlement strictly after expiry, no early calls). Recorded
-   gaps on this branch: the constructor payload winner (bet.ak:125)
-   binds via `constr 0 (winner: ...)` (CU-022 precedent) - redeemer
-   operands ride bound payload fields and predicates - so winner in
-   {player1, player2} (bet.ak:133-135) spells with = over the bound
-   key hashes (CU-022 precedent); the arm stays dropped with the
-   payout leg below. The joined-state guard player2 != "" (bet.ak:137):
+   precedent: settlement strictly after expiry, no early calls). The arm
+   ANNOUNCE_WINNER { winner } (bet.ak:125). Recorded gaps on this
+   branch: the constructor payload winner binds via `constr 0
+   (winner: ...)` (CU-022 precedent) - redeemer operands ride bound
+   payload fields and predicates - so winner in {player1, player2}
+   (bet.ak:133-135) spells with = over the bound key hashes (CU-022
+   precedent); the arm stays dropped with the payout leg below. The joined-state guard player2 != "" (bet.ak:137):
    disequality ships as not (x = y), but the guard needs an
    empty-bytes literal and none of the evidenced literal forms covers
    one; the payout leg - exactly one output, NoDatum, to
@@ -64,8 +64,9 @@
    the CONTINUING output's datum, not the spent one -
    SignedBy(Datum.player2) is not spelled as a guard: it names the
    pre-join empty sentinel, leaving already-joined bets unguarded; the
-   unchanged-field checks and the conflict-of-interest inequalities
-   (bet.ak:109-113); the exact double
+   unchanged-field checks new_datum == current_datum on oracle/player1
+   and the conflict-of-interest inequalities joining_player !=
+   player1/oracle (bet.ak:109-113); the exact double
    lovelace_of(output_value) == 2 * lovelace_of(input_value) (bet.ak:115;
    no value arithmetic or aggregation, PAS-15(11)/(12)); the bet-token
    identity check - input value carries a token under the script's own

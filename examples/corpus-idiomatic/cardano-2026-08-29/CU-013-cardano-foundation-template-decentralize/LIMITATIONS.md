@@ -39,7 +39,7 @@ Lane uncertainties for the reviewer: Parser not run (lane-forbidden): locked for
 - AddDelegate legs owner-unchanged / no-duplicate / present-in-new / length+1 / delegate != owner (identity.ak:86-93) dropped: iteration [CAP:LOOPS] and length arithmetic [CAP:ARITH] are the missing legs; delegate/expiry payloads bind via constr (CU-022 precedent) with uses needing output-datum traversal [CAP:OUTPUT-SCAN] (PAS-13 noted for the payload ride).
 - AddDelegate valid_before(validity_range, expires) fence (identity.ak:94) dropped: the EndsBefore view ships over per-instance literals (CU-136 precedent); expires rides the redeemer payload, binding via constr, with the fence comparison needing an upper-bound endpoint read outside the evidenced forms — delegates can be anchored at any time.
 - RemoveDelegate membership / length-1 legs (identity.ak:100-106) dropped (same list gaps) — the unrepresented delegate set can be stripped arbitrarily
-- has_delegate helper using list.any (identity.ak:36-38) unmapped: no function declarations (PAS-15(7))
+- fn has_delegate(delegates, key) (identity.ak:36-38) is unmapped: no function declarations (PAS-15(7)). It uses list.any over delegates.
 - Two Aiken test blocks (identity.ak:116-202) out of scope: no test form on this surface
 - VerificationKeyHash coarsened to PaymentKeyHash — the surface's only key-hash type (CU-029/CU-022 precedent)
 - Source inline-datum requirement (expect InlineDatum, identity.ak:54) not distinguishable on this surface: the typed Datum binding carries whatever datum the route provides (inline or hash)

@@ -26,7 +26,7 @@
   {
    "name": "reject-bid-unsigned-low",
    "expect": "reject",
-   "why": "PROBE fail-open: artifact Bid arm bare-accepts; source rejects: bidder sig (Auction.scala:181-184), strictly-higher bid (Auction.scala:193-196), upper fence isEntirelyBefore (Auction.scala:175-178)",
+   "why": "PROBE fail-open: artifact Bid arm bare-accepts; source rejects: bidder sig (Auction.scala:181-184), strictly-higher bidAmount (Auction.scala:193-196), upper fence isEntirelyBefore (Auction.scala:175-178)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
   },
   {

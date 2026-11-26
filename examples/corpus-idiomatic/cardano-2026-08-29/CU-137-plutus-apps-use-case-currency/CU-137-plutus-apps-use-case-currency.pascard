@@ -3,7 +3,7 @@
     Currency.hs:86-113) holds exactly when (C0) the pending transaction
     mints precisely the parameterized expected value and (C1) it spends the
     designated transaction output (refHash, refIdx). Purpose minting
-    preserved. The OneShotCurrency parameter (lifted at Currency.hs:71 and
+    preserved. The OneShotCurrency parameter (lifted at Currency.hs:60-71 and
     Currency.hs:109-113) has no parameterization form on this locked surface
     (PAS-21.3), so leg C1 is spelled with the FC04 idiom (PAS-11),
     require Context.Tx.AuthoritySpent, over an all-zero 64-hex placeholder
@@ -25,8 +25,9 @@
     the missing C0 weakens, C1 pinned to the placeholder reference
     strengthens. The off-chain half (mintContract, mintCurrency and the
     "Create native token" endpoint, Currency.hs:153-193) is wallet code with
-    no on-chain form on this surface and is not translated. The source's
-    traceIfFalse labels "C0"/"C1" (Currency.hs:99,105) have no trace form
+    no on-chain form on this surface and is not translated. The source
+    traceIfFalse "C0" (Currency.hs:99) and traceIfFalse "C1"
+    (Currency.hs:104-105) have no trace form
     here; rejection diagnostics are route-fixed.
 
     unit-id: CU-137-plutus-apps-use-case-currency

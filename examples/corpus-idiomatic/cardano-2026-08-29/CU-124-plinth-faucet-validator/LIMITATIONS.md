@@ -23,13 +23,13 @@ Lane uncertainties for the reviewer: data-equals (src/cps/transform.ml:3601 at t
 ## pascard
 - Lane l88 r27 (batch F1, verified centrally):
 - RECORDED GAP: Fail-open (bare accept admits token-less, no-return and datum-changing drips the source rejects); located refusal, no artifact ships
-- Honest guard SpentInputCarriesAccessToken: inputHasAccessToken (FaucetValidator.hs:122-126) - no value-symbol enumeration (PAS-15(6)/(12)) [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
+- inputHasAccessToken value symbols (FaucetValidator.hs:122-126). Honest guard SpentInputCarriesAccessToken - no value-symbol enumeration (PAS-15(6)/(12)) [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
 - Honest guard SenderReceivesAccessTokenAndFaucetTokens: outputHasAccessToken (:131-132) + outputHasFaucetToken (:134-135) - token-quantity floors, no per-token lookup (PAS-15(12)) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
 - Honest guard RemainingTokensReturnToContinuingOutputWithSameDatum: exactly-one continuing output (:137-146), remaining-tokens equality (:154-157), datum preserved (:159-175) - no output-enumeration or datum-inspection forms (PAS-15(6)/(8)/(11)) [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Battery refs: CU-124.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-124.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
 - Whole source policy below the expressive subset: artifact is a bare accept, documented fail-open (PAS-19(c)); net acceptance relation unconditionally strictly weaker than the source; posture review-set.
-- inputHasAccessToken (FaucetValidator.hs:122-126) dropped: the artifact does not test the input value for the access token (PAS-15(6)/(12)); AuthoritySpent refused (it pins a concrete policy-and-index input the source never pins, CU-104/CU-113 precedent). [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
+- inputHasAccessToken (FaucetValidator.hs:122-126). Dropped: the artifact does not test the input value for the access token (PAS-15(6)/(12)); AuthoritySpent refused (it pins a concrete policy-and-index input the source never pins, CU-104/CU-113 precedent). [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
 - outputHasAccessToken (:131-132) dropped: token-quantity floor to a recipient unexpressible; only evidenced recipient form ValuePaidToAtLeast is a lovelace floor (PAS-12) and would fabricate an unstated lovelace condition; recipient is a redeemer payload (PAS-15(3)).
 - outputHasFaucetToken (:134-135) dropped: same gaps as the access-token output leg.
 - faucetContractGetsRemainingTokens (:148-157) dropped: subtraction and equality unevidenced (only >= evidenced, PAS-15(11)) over per-token value lookups (PAS-15(12)).

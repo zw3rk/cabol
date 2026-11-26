@@ -17,7 +17,8 @@
     surface. The source datum MathBountyDatum carries one Integer target
     (mTarget, MathBounty.hs:49-52; the mDeadline field is commented out in the
     source) and the redeemer is a bare Integer, the proposed solution
-    (RedeemerType MathBounty = Integer, MathBounty.hs:76). The whole on-chain
+    RedeemerType MathBounty Integer. The definition (MathBounty.hs:76).
+    The whole on-chain
     policy is one leg: validateSolution (MathBountyDatum y) x ctx =
     traceIfFalse "Wrong guess" $ x*x == y (MathBounty.hs:60-62) - the spend of
     the bounty output is admitted iff the proposed solution x satisfies

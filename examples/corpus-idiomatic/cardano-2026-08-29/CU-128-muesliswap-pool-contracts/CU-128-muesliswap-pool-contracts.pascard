@@ -22,8 +22,9 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     compile-time NFT policy, poolNFTOf, ConstantProductPoolNFT/Utils.hs:14-20),
     the LP tokens under the liquidity policy and the two reserves; the datum
     PoolDatum [coinA, coinB: (CurrencySymbol, TokenName); totalLiquidity,
-    swapFee: Integer] (ConstantProductPool/Types.hs:24-29) pins the traded pair
-    and the fee (feeNum = swapFee over feeDen = 10000, OnChain.hs:222-224); the
+    swapFee: Integer] (ConstantProductPool/Types.hs:24-29). Fee
+    (feeNum = swapFee over feeDen = 10000, OnChain.hs:222-224). It pins
+    the traded pair and the fee; the
     redeemer PoolRedeemer = ApplyPool(batcherAddress, licenseIndex) |
     DirectSwap(licenseIndex) (Types.hs:41-51) dispatches two legs: DirectSwap
     validates an immediate swap against the fee-adjusted constant-product
@@ -44,9 +45,9 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     a non-spending invocation never reaches a purpose-spending program (the
     CU-110/CU-112 reading). The redeemer dispatch becomes the two-arm case in
     source constructor order (PAS-18); an undeclared redeemer matches no arm
-    and rejects, the structural counterpart of the source's
-    unsafeFromBuiltinData @PoolRedeemer decode (OnChain.hs:122) and its
-    else-error dispatch arm (:113-119).
+    and rejects, the structural counterpart of the source's decode. The
+    redeemer unsafeFromBuiltinData PoolRedeemer definition (OnChain.hs:122).
+    And its else-error dispatch arm (:113-119).
 
     The whole per-branch policy sits below the expressive subset. DirectSwap's
     ten implemented conjunctions (:229-238): (1) validPoolValue =
@@ -105,13 +106,14 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     wire 0/1/2) into validateDeposit (:441-530), validateWithdraw
     (:540-610) and validateOneSideDeposit (:625-698), threading the
     (amountA, amountB, totalLiquidity, liquidityShare) state quadruple to a
-    final equality with the output readings (:364-368); the per-step bodies
-    add calculateDepositAmount's proportional rebalance with Maybe
-    (ConstantProductPool/Utils.hs:57-74), the ADA batcher-fee/outputADA
+    final equality with the output readings (:364-368); the
+    calculateDepositAmount divide min Just
+    (ConstantProductPool/Utils.hs:57-74). The per-step bodies add its
+    proportional rebalance with Maybe. The ADA batcher-fee/outputADA
     adjustments (:483-490, :504-519), the proportional withdraw divides
-    (:582-584), the one-side-deposit closed form calculateSwapAmount +
-    getAmountOut over calSqrt's Newton iteration (:678-680,
-    ConstantProductPool/Utils.hs:33-46, :106-124), receiver and
+    (:582-584). One-side-deposit closed form: calculateSwapAmount +
+    getAmountOut over calSqrt Newton iteration (:678-680). calSqrt divide
+    go (ConstantProductPool/Utils.hs:33-46, :106-124). Receiver and
     receiver-datum-hash gates (:520, :599, :685; validOutDatum
     Utils.hs:126-130) and the minimum floors (:523, :602, :691) - loops and
     recursion (PAS-15(6)/(7)), order-datum decode and variant dispatch
@@ -124,8 +126,9 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     the inexpressible continuity and arithmetic legs; no field would be
     consumed by any expressible guard (the only expressible guard consumes
     no datum), so per the CU-016/CU-110 convention no datum record is
-    declared, and the source's decode-reject of missing or malformed datums
-    (unsafeFromBuiltinData @PoolDatum, OnChain.hs:121) is not carried. The
+    declared. The datum unsafeFromBuiltinData PoolDatum (OnChain.hs:121)
+    from rawDatum. The source decode-reject of missing or malformed datums
+    is not carried. The
     order datum OrderDatum (BatchOrder/Types.hs:46-55 - sender/receiver
     Addresses, a Maybe DatumHash, the OrderStep variant, the pool NFT
     TokenName and the ByteString scriptVersion) has no declarable form and
@@ -135,7 +138,8 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     nothing is fabricated (PAS-21(3); the CU-110 fee_den precedent).
 
     Redeemer ABI: exact wire match - the source pins ApplyPool 0 and
-    DirectSwap 1 (Types.hs:51, makeIsDataIndexed) and the declared order
+    DirectSwap 1. The makeIsDataIndexed ApplyPool DirectSwap (Types.hs:41-51,
+    makeIsDataIndexed) and the declared order
     binds ApplyPool to Constr 0 and DirectSwap to Constr 1: no shift. The
     payloads apBatcherAddress/apLicenseIndex/dsLicenseIndex have no
     constructor-payload form (PAS-15(3); PAS-13) - the batcher-signature and

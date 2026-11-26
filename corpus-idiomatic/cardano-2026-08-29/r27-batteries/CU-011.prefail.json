@@ -32,7 +32,7 @@
   {
    "name": "reject-reclaim-goal-met",
    "expect": "reject",
-   "why": "source rejects: RECLAIM needs goal failed (crowdfund.ak:67,91); artifact rejects (nobody sig)",
+   "why": "source rejects: RECLAIM needs goal failed lovelace_of (crowdfund.ak:67,91); artifact rejects (nobody sig)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   }
  ],

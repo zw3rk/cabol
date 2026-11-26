@@ -30,9 +30,10 @@
 
    Win's expressible subset: the joined player's signature
    list.has(extra_signatories, player) (price_bet.ak:92-94) spelled
-   Context.Tx.SignedBy(Datum.player). The source datum field is
-   Option<VerificationKeyHash> (price_bet.ak:21); Option has no surface
-   form (PAS-15(8)), so the record flattens it to a plain field with
+   Context.Tx.SignedBy(Datum.player). player: Option<VerificationKeyHash>
+   (price_bet.ak:21). The source datum field is that player field; Option
+   has no surface form (PAS-15(8)), so the record flattens it to a plain
+   field with
    the 56-zero hash as the unjoined sentinel - an instantiation
    convention, not a source value (PAS-21(3)): a joined bet
    (source Some(p)) names the real player and the guard is exact; an

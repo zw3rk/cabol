@@ -117,7 +117,8 @@
    expiry fence validRange.isEntirelyAfter(deadline) (:152) spelled
    Context.Validity.StartsAfter(Datum.deadline) - STRICT per the
    by-helper rule (PAS-16), grounded in the corpus-pinned Scalus source
-   (scalus3/scalus ea3f939bdc3b, v1 Contexts.scala:253-259, read by
+   (scalus3/scalus ea3f939bdc3b, v1, isEntirelyAfter fromTime boundType
+   Finite inclusive, Contexts.scala:253-259, read by
    this lane: an inclusive from-bound evaluates time < fromTime, an
    exclusive one evaluates time <= fromTime i.e. fromTime + 1 > time,
    non-finite bounds are false; every finite arm reduces to

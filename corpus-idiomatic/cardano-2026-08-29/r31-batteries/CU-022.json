@@ -102,7 +102,7 @@
   {
    "name": "reject-redeemer-timeout-payload",
    "expect": "reject",
-   "why": "SOURCE ACCEPTS (FromDataMacros.scala:166-171 Timeout ignores args \u2014 cu022_shape.tsv redeemer-timeout-payload-I); artifact rejects (exact-arity case). Decided strict-shape boundary.",
+   "why": "SOURCE ACCEPTS Timeout caseFields isEmpty (FromDataMacros.scala:166-171) \u2014 Timeout ignores args (cu022_shape.tsv redeemer-timeout-payload-I); artifact rejects (exact-arity case). Decided strict-shape boundary.",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 7], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
    "original_verdict": "accept",
    "artifact_verdict": "reject"

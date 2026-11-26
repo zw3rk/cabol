@@ -1,11 +1,12 @@
 (** CU-146 plutus-apps use-case PingPong state machine (spending purpose)
-    PARTIAL rewrite. The kept arm is Stop (Input Constr 2, PingPong.hs:62,
-    91) from state Pinged (PingPongState Constr 0, PingPong.hs:53): the
-    (_, Stop) transition carries mempty constraints to the final Stopped
-    state with zero value, so no further on-chain check applies. The datum
-    Pinged is the zero-field `record constr 0 end` cast, which spells one
-    state constructor exactly; the source declaration order
-    Ping/Pong/Stop = Constr 0/1/2 is preserved (PingPong.hs:62). Ping, Pong,
+    PARTIAL rewrite. The kept arm is Stop Input Constr 2. The state
+    definition (PingPong.hs:62, 91). From state Pinged. PingPongState Pinged
+    Ponged Stopped (PingPong.hs:53): the (_, Stop) transition carries
+    mempty constraints to the final Stopped state with zero value, so no
+    further on-chain check applies. The datum Pinged is the zero-field
+    `record constr 0 end` cast, which spells one state constructor exactly.
+    Input Ping Pong Stop (PingPong.hs:62). The source declaration order
+    Ping/Pong/Stop = Constr 0/1/2 is preserved. Ping, Pong,
     and Stop from Ponged/Stopped are dropped fail-closed (no case branch):
     the continuing-output inline-datum and value checks have no surface
     form. The framework's smCheck is trivially true and the machine carries

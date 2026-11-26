@@ -135,8 +135,8 @@ Lane uncertainties for the reviewer: 1) Module name VestingDatumV1 follows the C
 
 ## pascard
 
-- Owner clawback path (vesting.ak:33) dropped fail-closed: surface has no or (PAS-15(11)), no if/else (PAS-15(5)), one final accept (PAS-07), and the one-artifact work order excludes FC01-style role-named sibling files; only the beneficiary claim path (vesting.ak:35-36) is translated.
-- Redeemer stays unconstrained (source ignores _redeemer: Data, vesting.ak:25): no case dispatch invented — a fabricated OwnerReclaim/BeneficiaryClaim enum would add wire ABI the source lacks (CU-029 precedent); consequence: clawback-only txs reject.
+- Owner clawback path key_signed (vesting.ak:33) dropped fail-closed: surface has no or (PAS-15(11)), no if/else (PAS-15(5)), one final accept (PAS-07), and the one-artifact work order excludes FC01-style role-named sibling files; only the beneficiary claim path (vesting.ak:35-36) is translated.
+- _redeemer: Data (vesting.ak:25). Redeemer stays unconstrained (source ignores it): no case dispatch invented — a fabricated OwnerReclaim/BeneficiaryClaim enum would add wire ABI the source lacks (CU-029 precedent); consequence: clawback-only txs reject.
 - Strictness: StartsAfter per pinned dep sidan-lab/vodka 0.1.23 valid_after closed-bound case (b > lock_until) and source test at lock_until+1 ms; vodka's open-bound case (b >= lock_until) is tightened by this reading.
 - Cross-language note (updated 2026-09-23 per T-17 F-1): the CABOL CU-041 sibling was re-spelled to the strict reading (IS AFTER) after this bullet was written; all five CU-041 cells now read the vodka valid_after fence strictly, consistent with this section's StartsAfter.
 - lock_until POSIX-milliseconds Int -> lockUntil: Integer, no unit conversion; PosixTime type unavailable (PAS-15(10)).

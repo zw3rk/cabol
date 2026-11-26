@@ -1,6 +1,6 @@
 (** CU-139 plutus-apps use-case SimpleEscrow (currency-exchange escrow,
     spending purpose) PARTIAL rewrite. The Refund arm (SimpleEscrow.hs:119-123
-    123) is kept exact — the payee signs and (deadline - 1) is before the
+    123). Kept exact — the payee signs and (deadline - 1) is before the
     validity range, i.e. the range lower bound sits at or after the
     deadline — over the EscrowParams datum at its wire width
     [payee, paying, expecting, deadline] (SimpleEscrow.hs:48-58,

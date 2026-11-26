@@ -8,8 +8,8 @@
     over list positions is spelled as the position-wise boolean
     and/or formula, which equals the source count for n = 3 (duplicate
     entries count per position, like the source filter). Datum () is the
-    UnitDatum record (DatumType MultiSig, MultiSig.hs:69); the redeemer () is unread (CU-148
-    precedent). A non-spending purpose fails the SpendingScript cast. The
+    UnitDatum record DatumType MultiSig. The definition (MultiSig.hs:69);
+    the redeemer () is unread (CU-148 precedent). A non-spending purpose fails the SpendingScript cast. The
     traceIfFalse message string is dropped (a failed require aborts; no
     reject-with-message form). The off-chain endpoints lock/unlock are
     wallet/PAB host effects, not on-chain policy: none is translated. Other

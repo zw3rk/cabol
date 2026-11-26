@@ -22,7 +22,7 @@
   {
    "name": "reject-beneficiary-early",
    "expect": "reject",
-   "why": "source rejects: lower bound 1000 is not strictly after lock_until 1000 (vesting.ak:36); artifact rejects: StartsAfter fails",
+   "why": "source rejects: lower bound 1000 is not strictly after lock_until valid_after (vesting.ak:36); artifact rejects: StartsAfter fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "reject"

@@ -33,7 +33,7 @@
     the queued senior review. Net acceptance relation: strictly WEAKER
     than the source, a recorded deviation, not a silence. The payees are
     a validator parameter (payeesData: Data on a
-    DataParameterizedValidator, PaymentSplitterValidator.scala:37,40,47-49;
+    DataParameterizedValidator, PaymentSplitterValidator.scala:37-49;
     each splitter group bakes its own payee list into the script), the
     surface exposes the validator-parameter construct (params form, CU-148
    precedent; the retired wording denied it (retired form, superseded

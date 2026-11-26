@@ -38,7 +38,7 @@
   {
    "name": "reject-malformed-datum-tag",
    "expect": "reject",
-   "why": "source rejects: AmmDatum decode fails on tag-1 datum (AmmValidator.scala:100); artifact rejects: record decode fails",
+   "why": "source rejects: datum getOrFail pool missing (AmmValidator.scala:100); AmmDatum decode fails on tag-1 datum; artifact rejects: record decode fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 1 [I 1000, I 1000, I 100]]]]))"
   }
  ],

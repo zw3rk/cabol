@@ -12,8 +12,9 @@
     (STRICT, PAS-16), and the source's own comment states the intent:
     "valid_after pins the tx strictly after expiration, so a refund
     and a claim can never both be valid in the same slot" — hence
-    StartsAfter, not StartsAtOrAfter. The source carries secret,
-    expiration, and owner as validator parameters (htlc.ak:17; each
+    StartsAfter, not StartsAtOrAfter. The source carries secret:
+    ByteArray, expiration: Int, and owner: VerificationKeyHash as
+    validator parameters (htlc.ak:17; each
     instance its own script hash; the source keeps the hash out of the
     datum so the secret never appears on-chain pre-reveal).
     expiration and owner are typed script parameters (PAS-26

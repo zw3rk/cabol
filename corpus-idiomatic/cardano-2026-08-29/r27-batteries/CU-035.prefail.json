@@ -20,7 +20,7 @@
   {
    "name": "accept-dust-escape",
    "expect": "accept",
-   "why": "source accepts: no target asset, liberal escape hatch open to anyone (token-transfer.ak:70-73); artifact rejects",
+   "why": "source accepts: liberal escape hatch anyone None True (token-transfer.ak:70-73); no target asset there; artifact rejects",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0202020202020202020202020202020202020202020202020202020202020202, I 0], Constr 0 [Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

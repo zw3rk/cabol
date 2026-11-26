@@ -1,6 +1,7 @@
 (** CU-117 vesting + permissioned oracle (cardano-apexpool
-    opshin-smart-contract-examples, opshin spending validator
-    "validator", vesting_oracle_fee/vesting/contract.py:51-95) under the
+    opshin-smart-contract-examples, opshin spending validator).
+    The "validator" function
+    (vesting_oracle_fee/vesting/contract.py:51-95). It runs under the
     locked PasCard surface. PARTIAL: Refund arm exact
     (contract.py:92-93 datum.source in signatories) over the 6-field
     VestingParams datum in the opshin 0.14.0 / pycardano 0.9 wire shape

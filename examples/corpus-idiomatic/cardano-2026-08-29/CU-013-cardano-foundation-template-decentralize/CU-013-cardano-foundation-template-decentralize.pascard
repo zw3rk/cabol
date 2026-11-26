@@ -19,13 +19,15 @@
    non-terminating UTxO whose inline datum holds the owner key hash and a
    list of time-bounded delegates; all three actions are owner-gated
    state transitions into exactly one continuing output at the script
-   address with the value unchanged ("Value never moves", identity.ak:17).
-   The redeemer ABI is preserved in source constructor order
-   TransferOwner=Constr 0, AddDelegate=Constr 1, RemoveDelegate=Constr 2
-   (identity.ak:30-34; PAS-18). Expressed: the owner signature gate on
-   every arm — the source's key_signed(extra_signatories, owner)
-   (identity.ak:70) — as Context.Tx.SignedBy(Datum.owner) against the
-   state cell's own datum. The surface spelling of the source's
+   address with the value unchanged — "Value never moves". That line is
+   the source comment (identity.ak:17). Action type TransferOwner
+   new_owner AddDelegate delegate expires RemoveDelegate delegate
+   (identity.ak:30-34). The redeemer ABI is preserved in source
+   constructor order TransferOwner=Constr 0, AddDelegate=Constr 1,
+   RemoveDelegate=Constr 2 (PAS-18). The arm owner_signed key_signed
+   extra_signatories owner (identity.ak:70). Expressed: the owner
+   signature gate on every arm — as Context.Tx.SignedBy(Datum.owner)
+   against the state cell's own datum. The surface spelling of the source's
    inline-datum unwrap (`expect InlineDatum... = input_datum`,
    identity.ak:52-55) keeps the owner field datum-carried exactly as
    in the source, so no parameter relocation or placeholder constant
@@ -52,8 +54,9 @@
    fence has no spelling: only StartsAfter/StartsAtOrAfter lower-bound
    predicates are evidenced and no Ends* predicate exists in any fixture
    or example (CU-022 precedent, grep-verified); RemoveDelegate's
-   membership and length-1 legs (identity.ak:100-106); the has_delegate
-   helper (identity.ak:36-38) — no function declarations (PAS-15(7));
+   membership and length-1 legs (identity.ak:100-106); fn
+   has_delegate(delegates, key) (identity.ak:36-38) — no function
+   declarations (PAS-15(7));
    and the two Aiken test blocks (identity.ak:116-202) — no test form.
    VerificationKeyHash is coarsened to PaymentKeyHash, the surface's
    only key-hash type (CU-029 precedent).

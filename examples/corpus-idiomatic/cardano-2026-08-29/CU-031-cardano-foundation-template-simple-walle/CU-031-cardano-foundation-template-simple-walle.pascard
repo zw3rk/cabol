@@ -1,9 +1,10 @@
 (** Family CU-031 funds vault: Withdraw arm exact via the owner
     VerificationKeyHash script parameter (Cardano Foundation Aiken template,
-    spending purpose, funds.ak:15-18,20,75). The source validator
+    spending purpose, funds.ak:15-18,20). The source validator
     funds(owner, wallet_script_hash) gates its Withdraw arm only on
-    key_signed(owner) (funds.ak:75) and ignores the datum
-    (Option<Data>, funds.ak:22); that policy renders here as
+    key_signed(owner). _datum_opt Option<Data> (funds.ak:22). Withdraw
+    arm key_signed owner (funds.ak:75). It ignores the datum; that policy
+    renders here as
     require(SignedBy(ctx.TxInfo, owner)) on constr 1 with the source
     parameter carried as a typed script parameter (PAS-26 `params ...
     owner: PaymentKeyHash`, valued per instance from the deployment
