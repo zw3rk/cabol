@@ -1,6 +1,6 @@
 (** OpShin micropayments channel (examples/smart_contracts/micropayments.py)
     under the locked PasCard surface, spending purpose. PARTIAL:
-    TearDown arm (micropayments.py:85-107) near-exact (12 of 14 rows
+    TearDown arm (micropayments.py:85-107) near-exact (13 of 16 rows
     agree: acc-teardown-distinct-alice-signed,
     acc-teardown-bob-signed-split-outputs,
     acc-teardown-samekey-bob-zero,
