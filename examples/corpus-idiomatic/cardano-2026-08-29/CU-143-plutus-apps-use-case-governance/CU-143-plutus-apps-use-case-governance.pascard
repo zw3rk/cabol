@@ -76,10 +76,10 @@
     - AddVote, only from voting == Just (Voting p oldMap) (:197): the same
       token payment (:200) plus mustValidateInTimeRange (Interval.lessThan
       (votingDeadline p - 1)) (:199, :201): the pinned lessThan s =
-      ValidityInterval Nothing (Just s) is the exclusive upper bound
-      [-inf, s) (plutus-tx-constraints/src/Ledger/Tx/Constraints/
-      ValidityInterval.hs:78-82, open upper bound via toUpperBound :103-105)
-      over deadline - 1 - an upper-bound fence plus arithmetic (PAS-15(11));
+      ValidityInterval Nothing (Just s) (ValidityInterval.hs:78-82), the
+      exclusive upper bound [-inf, s); open upper bound via toUpperBound
+      :103-105 over deadline - 1 - an upper-bound fence plus arithmetic
+      (PAS-15(11));
       no upper-bound Validity predicate exists on this surface (the recorded
       CU-135/CU-136/CU-138/CU-145 gap) and no Starts* spelling may stand in
       for an upper fence (the CU-145 ruling).

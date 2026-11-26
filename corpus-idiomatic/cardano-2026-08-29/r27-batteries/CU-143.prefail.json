@@ -26,7 +26,7 @@
   {
    "name": "reject-check",
    "expect": "reject",
-   "why": "source rejects: Check has no transition arm, falls to the catch-all (Governance.hs:208, S6); artifact rejects: zero placeholder",
+   "why": "source rejects: Check has no transition arm, falls to the catch-all. The Nothing definition (Governance.hs:208, S6); artifact rejects: zero placeholder",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #76767676767676767676767676767676767676767676767676767676], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {
