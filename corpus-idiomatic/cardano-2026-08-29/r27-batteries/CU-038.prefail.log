@@ -19,7 +19,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row reject-Upgrade-no-continuation             expect=reject default=accept o1=accept MISMATCH
-  why: source rejects: no continuation output preserving value and carrying the updated datum (UpgradeableProxyValidator.scala:56-74,86-92); artifact accepts owner-signed
+  why: source rejects: no continuation output preserving value and carrying the updated datum via newLogicHash (UpgradeableProxyValidator.scala:56-74,86-92); artifact accepts owner-signed
   default exit=0 tail: ({cpu: 7627623 | mem: 35864})
   o1 exit=0 tail: ({cpu: 39596692 | mem: 158416})
 row reject-Upgrade-wrong-signer                expect=reject default=reject o1=reject OK

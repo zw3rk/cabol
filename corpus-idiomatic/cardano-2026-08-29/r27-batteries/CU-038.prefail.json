@@ -14,7 +14,7 @@
   {
    "name": "reject-Upgrade-no-continuation",
    "expect": "reject",
-   "why": "source rejects: no continuation output preserving value and carrying the updated datum (UpgradeableProxyValidator.scala:56-74,86-92); artifact accepts owner-signed",
+   "why": "source rejects: no continuation output preserving value and carrying the updated datum via newLogicHash (UpgradeableProxyValidator.scala:56-74,86-92); artifact accepts owner-signed",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]]]))"
   },
   {
