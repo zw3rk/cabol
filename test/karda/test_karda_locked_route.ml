@@ -4162,6 +4162,102 @@ let test_diag_slice_nested_fault_r39 _ =
   assert_check_positive_aux "slice-nested-fault-live-known" live_known;
   ignore (compile_o1 ~label:"slice-nested-fault-live-known" live_known)
 
+(** Lane 90 r40 (review r39 B1): ONE fault rule for every byte/int
+    operator. A faulting slice SUBJECT is itself a fault even when a
+    bound is unknown (r39 dropped r38's [Fault]-operand-first arm); a
+    ledger slice whose KNOWN start is outside Int64 is a fault with the
+    other bound unknown; [at] with a known out-of-range index is a
+    fault. Every row below refuses located (KARD-E2823) at default and
+    -O1; the live twins still compile at both levels. *)
+let test_diag_slice_fault_r40 _ =
+  let a28 = String.make 28 'a' in
+  let a64 = String.make 64 'a' in
+  let huge = "2147483648 * 2147483648 * 2" in
+  let below_min = "-9223372036854775809" in
+  let lenb = "bytes[`len(cred`beneficiary)]" in
+  let fs = "bytes[`slice(\"" ^ a64 ^ "\";" ^ huge ^ ";28)]" in
+  let refuse_both ?(line = 4) ~label src =
+    assert_txid_refusal_at ~label ~line ~expect:"faults at runtime" src;
+    assert_txid_o1_refusal ~label ~line ~expect:"faults at runtime" src
+  in
+  (* Faulting subject with an unknown bound (the r38 rule r39 dropped). *)
+  refuse_both ~label:"slice-fault-r40-subj-sig-unkto"
+    (w32_rewarding_source
+       ("require[\"t\"; bytes[`slice(" ^ fs ^ ";0;" ^ lenb ^ ")] in tx`signatories];"));
+  refuse_both ~label:"slice-fault-r40-subj-sig-unkfrom"
+    (w32_rewarding_source
+       ("require[\"t\"; bytes[`slice(" ^ fs ^ ";" ^ lenb ^ " * 0;28)] in tx`signatories];"));
+  refuse_both ~label:"slice-fault-r40-subj-pkh-unkto"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(" ^ fs ^ ";0;" ^ lenb
+        ^ ")];\n  require[\"t\"; ok];"));
+  refuse_both ~label:"slice-fault-r40-subj-pkh-unkboth"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(" ^ fs ^ ";" ^ lenb ^ " * 0;"
+        ^ lenb ^ ")];\n  require[\"t\"; ok];"));
+  refuse_both ~label:"slice-fault-r40-subj-len-unkto"
+    (w32_rewarding_source
+       ("n: " ^ lenb ^ " = bytes[`len(bytes[`slice(" ^ fs ^ ";0;" ^ lenb
+        ^ ")])];\n  require[\"t\"; n];"));
+  refuse_both ~label:"slice-fault-r40-subj-bound-unkto" ~line:5
+    (w32_rewarding_source
+       ("c: bytes[`slice(" ^ fs ^ ";0;" ^ lenb ^ ")];\n  require[\"t\"; c in tx`signatories];"));
+  refuse_both ~label:"slice-fault-r40-subj-txid-unkto"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(bytes[`slice(\"" ^ a64 ^ "\";"
+        ^ huge ^ ";32)];0;" ^ lenb ^ ")];\n  require[\"t\"; ok];"));
+  (* Ledger operand: known start outside Int64, other bound unknown. *)
+  refuse_both ~label:"slice-fault-r40-ledger-sig-ffrom-unkto"
+    (w32_rewarding_source
+       ("require[\"t\"; bytes[`slice(cred`beneficiary;" ^ huge ^ ";" ^ lenb
+        ^ ")] in tx`signatories];"));
+  refuse_both ~label:"slice-fault-r40-ledger-pkh-ffrom-unkto"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(cred`beneficiary;" ^ huge ^ ";"
+        ^ lenb ^ ")];\n  require[\"t\"; ok];"));
+  refuse_both ~label:"slice-fault-r40-ledger-pkh-belowmin-unkto"
+    (w32_rewarding_source
+       ("ok: cred`beneficiary = bytes[`slice(cred`beneficiary;" ^ below_min
+        ^ ";" ^ lenb ^ ")];\n  require[\"t\"; ok];"));
+  (* [at] with a known out-of-range index on a known-width subject. *)
+  List.iter
+    (fun (tag, idx) ->
+      refuse_both ~label:("slice-fault-r40-at-sig-" ^ tag)
+        (w32_sig_source
+           ("bytes[`slice(\"" ^ a28 ^ "\";0;28 + 0 * bytes[`at(\"" ^ a28
+            ^ "\";" ^ idx ^ ")])]"));
+      refuse_both ~label:("slice-fault-r40-at-len-" ^ tag)
+        (w32_rewarding_source
+           ("n: " ^ lenb ^ " = 28 + 0 * bytes[`at(\"" ^ a28 ^ "\";" ^ idx
+            ^ ")];\n  require[\"t\"; n];")))
+    [ ("oob", "28"); ("neg", "-1"); ("huge", huge) ];
+  (* [at] with a known negative index on an unknown-width subject. *)
+  refuse_both ~label:"slice-fault-r40-at-ledger-neg"
+    (w32_rewarding_source
+       ("n: " ^ lenb ^ " = 28 + 0 * bytes[`at(cred`beneficiary;-1)];\n  require[\"t\"; n];"));
+  (* Live twins: unknown bounds on a live slice, in-range [at]. *)
+  let live_twin =
+    w32_rewarding_source
+      ("ok: cred`beneficiary = bytes[`slice(bytes[`slice(\"" ^ a28
+       ^ "\";-9223372036854775808;-9223372036854775780)];0;" ^ lenb
+       ^ ")];\n  require[\"t\"; ok];")
+  in
+  assert_check_positive_aux "slice-fault-r40-live-twin" live_twin;
+  ignore (compile_o1 ~label:"slice-fault-r40-live-twin" live_twin);
+  let live_ledger =
+    w32_rewarding_source
+      ("ok: cred`beneficiary = bytes[`slice(cred`beneficiary;0;9223372036854775807)];\n  require[\"t\"; ok];")
+  in
+  assert_check_positive_aux "slice-fault-r40-live-ledger" live_ledger;
+  ignore (compile_o1 ~label:"slice-fault-r40-live-ledger" live_ledger);
+  let live_at =
+    w32_sig_source
+      ("bytes[`slice(\"" ^ a28 ^ "\";0;28 + 0 * bytes[`at(\"" ^ a28
+       ^ "\";27)])]")
+  in
+  assert_check_positive_aux "slice-fault-r40-live-at" live_at;
+  ignore (compile_o1 ~label:"slice-fault-r40-live-at" live_at)
+
 (** Lane 90 r38 (review r37 B1): the R1 folder rows — faulting slices
     fold silent and reject under pluc; shadowing lambdas fold as the
     program defines them. *)
@@ -7326,6 +7422,7 @@ let () =
              "slice-corner-table" >:: test_diag_slice_corner_table;
              "slice-overflow-r38" >:: test_diag_slice_overflow_r38;
              "slice-nested-fault-r39" >:: test_diag_slice_nested_fault_r39;
+             "slice-fault-r40" >:: test_diag_slice_fault_r40;
              "r1-slice-fault-and-shadow-r38"
              >:: test_r1_slice_fault_and_shadow_r38;
              "token-name-cap" >:: test_diag_token_name_cap;

@@ -455,7 +455,10 @@ type known_int =
     [bytes[`len(x)]] = 2^63+28] refuses like [... = 29]. Lane 90 r39
     (review r38 B1): [LByteAt] / [LByteInt] of a faulting subject are
     [IFault] (their subject is evaluated first); content-dependent
-    views stay [IUnknown]. *)
+    views stay [IUnknown]. Lane 90 r40 (review r39 B1): a known
+    out-of-range [LByteAt] index is [IFault] too (indexByteString
+    faults: a known negative index whatever the subject, a known index
+    at or past a known-width subject's end). *)
 let rec known_int_of ~env ~(prefix : checked_stmt list ref)
     (seen : string list) ((e', _) : lexpr * ty) : known_int =
   match resolve_origin_typed ~env ~prefix seen (e', TInt) with
@@ -485,6 +488,13 @@ let rec known_int_of ~env ~(prefix : checked_stmt list ref)
           known_int_of ~env ~prefix seen (i, TInt) )
       with
       | Fault, _ | _, IFault -> IFault
+      (* Lane 90 r40 (review r39 B1): ONE fault rule for every byte/int
+         operator — a faulting input faults the view before any other
+         judgement. indexByteString faults on an out-of-range index, so
+         a known negative index faults whatever the subject, and a known
+         index at or past a known-width subject's end is [IFault]. *)
+      | _, IKnown j when Z.lt j Z.zero -> IFault
+      | Known n, IKnown j when Z.geq j n -> IFault
       | _ -> IUnknown)
   | LByteInt s, _ -> (
       match known_byte_len ~env ~prefix seen (s, TBytes) with
@@ -517,23 +527,30 @@ and known_byte_len ~env ~(prefix : checked_stmt list ref)
          (review r37 B1): a bound the checker cannot see is [Unknown]
          (the slice may be live); a bound outside the builtin's integer
          range is [Fault] (pluc rejects, so the slice never matches) —
-         never a wrapped width. *)
-      match
-        ( known_int_of ~env ~prefix seen (f, TInt),
-          known_int_of ~env ~prefix seen (t, TInt) )
-      with
-      | IFault, _ | _, IFault -> Fault
-      | IKnown from, IKnown to_ -> (
-          match known_byte_len ~env ~prefix seen (x, TBytes) with
-          | Fault -> Fault
-          | Known n -> slice_result_len ~n ~from ~to_
-          | Unknown ->
-              let len = Z.sub to_ from in
-              if
-                (not (fits_builtin_int from)) || not (fits_builtin_int len)
-              then Fault
-              else Unknown)
-      | _ -> Unknown)
+         never a wrapped width. Lane 90 r40 (review r39 B1): ONE fault
+         rule for every byte/int operator — the operand is judged FIRST:
+         a faulting subject is itself a fault whatever the bounds are
+         (sliceByteString evaluates its subject before the bounds), and
+         a known start outside the builtin's integer range faults by
+         itself (the [from] argument reaches the builtin directly),
+         whatever the other bound is. *)
+      match known_byte_len ~env ~prefix seen (x, TBytes) with
+      | Fault -> Fault
+      | xw -> (
+          match
+            ( known_int_of ~env ~prefix seen (f, TInt),
+              known_int_of ~env ~prefix seen (t, TInt) )
+          with
+          | IFault, _ | _, IFault -> Fault
+          | IKnown from, _ when not (fits_builtin_int from) -> Fault
+          | IKnown from, IKnown to_ -> (
+              match xw with
+              | Fault -> Fault
+              | Known n -> slice_result_len ~n ~from ~to_
+              | Unknown ->
+                  let len = Z.sub to_ from in
+                  if not (fits_builtin_int len) then Fault else Unknown)
+          | _ -> Unknown))
   | LSha256 x, _ | LSha3_256 x, _ -> (
       match known_byte_len ~env ~prefix seen (x, TBytes) with
       | Known _ -> Known (Z.of_int 32)
