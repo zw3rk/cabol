@@ -420,15 +420,30 @@ def cite_contexts(paragraph):
                  for m in re.finditer(r"\x00(\d+)\x00", s)]
         for i, (idx, _start, end) in enumerate(spans):
             frag = s[spans[i - 1][2] if i else 0:end]
+            # Up to 4 words after the cite, same clause only (stop at
+            # the next cite or a clause boundary): a parenthetical or
+            # check naming the cited thing belongs to this cite; the
+            # next clause's subject does not.
+            after_raw = s[end:spans[i + 1][1]
+                            if i + 1 < len(spans) else len(s)]
+            after_cut = re.split(r"[,;(/]", after_raw, maxsplit=1)[0]
+            after = " ".join(
+                re.findall(r"[A-Za-z_][A-Za-z0-9_']*", after_cut)[:4])
             for j, orig in enumerate(masks):
-                frag = frag.replace("\x00%d\x00" % j, orig)
+                if j != int(idx):
+                    frag = frag.replace("\x00%d\x00" % j, " ")
             # Blank cite strings: a sibling cite's filename in this
             # fragment ("price_bet_test.ak") is location, not an
-            # encoder the cited lines must contain.
-            frag = CITE_RX.sub(" ", frag)
-            frag = " ".join(frag.split())
+            # encoder the cited lines must contain. The CURRENT cite
+            # stays: _about_words locates the claim around it.
+            frag = frag.replace("\x00%s\x00" % idx, masks[int(idx)])
+            frag = " ".join((frag + " " + after).split())
+            # Keep the cite (at the fragment's heart) under the
+            # evidence cap: trim the outer wings, never the middle.
+            if len(frag) > 600:
+                frag = frag[:200] + " [...] " + frag[-350:]
             if frag:
-                out.append((masks[int(idx)], frag[:600]))
+                out.append((masks[int(idx)], frag))
     return out
 
 
@@ -592,14 +607,18 @@ def about_binds(ctx, rng, drop):
     ok, why = _range_quality(rng, hits)
     if ok:
         return True, "%s+quality(%s)" % (hits[-1], why)
+    # Single non-enforcement line: a BEFORE word names the claim the
+    # cite evidences, so its presence binds (an import line carries no
+    # defined name yet correctly evidences an import claim). An AFTER
+    # word is incidental to the claim and binds only by exact match on
+    # a defined name (f09: "buy" must not bind a label).
     defined = _defined_names(rng)
-    for h in prehits:
-        if any(h == d or h in d or d in h for d in defined):
-            return True, "%s+defines-clause-word" % h
+    if prehits:
+        return True, "%s+single-line-before" % prehits[-1]
     for h in posthits:
         if h in defined:
             return True, "%s+defines-clause-word" % h
-    return False, "hits %s but single-line label" % hits[-1]
+    return False, "after-only hits %s on single-line label" % hits[-1]
 
 
 def linkage_in_window(why, lines, lohi, drop=(), width=LINK_WINDOW):
