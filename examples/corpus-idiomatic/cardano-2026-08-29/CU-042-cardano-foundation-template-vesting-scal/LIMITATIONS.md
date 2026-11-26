@@ -10,10 +10,10 @@ deviation — never a silent simplification.
 - Diagnostic-vs-capability note: the diagnostic is a type refusal (`Ctx.Redeemer` has type ScriptContext, not Integer); the gap is the redeemer-payload Action(amount) binding per the header and arm-level RECORDED GAP comment.
 - Recorded gap (ABA-22 rung b): no spend is expressible; the unit ships nothing, so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts correctly-formed vested withdrawals).
 - Redeemer payload Action.amount unreadable (ABA-20 redeemer-binding gap): requestedAmount > 0 (:51) and the vested-amount bound (:78-81) are unenforced and ride in the rejected remainder.
-- Linear-vesting arithmetic (initialAmount*(t-start)/duration, :124-131) has no spelling (no arithmetic on the locked surface): released/availableAmount (:70-72) untranslatable.
-- Single-vesting-input double-satisfaction guard (:59-62, findOwnInputsByCredential length) inexpressible (no input scanning or list length).
-- Beneficiary ada conservation incl. tx fee (:85-97) inexpressible (no output scanning, value, or fee access).
-- Continuing-output legs (:99-121): exactly-one contract output, address pin, whole-value preservation, OutputDatum preservation — all inexpressible (no output/datum/value inspection).
+- Linear-vesting arithmetic (initialAmount*(t-start)/duration, :124-131) has no spelling as a datum-field formula (LET plus Int arithmetic spells over literal operands, probe ABA-20-let-arith.abas): released/availableAmount (:70-72) untranslatable.
+- Single-vesting-input double-satisfaction guard (:59-62, findOwnInputsByCredential length) inexpressible (no input scanning or list length). (probe ABA-08-ctx-inputs.abas)
+- Beneficiary ada conservation incl. tx fee (:85-97) inexpressible (no output scanning, value, or fee access). (probe ABA-13-foreach.abas)
+- Continuing-output legs (:99-121): exactly-one contract output, address pin, whole-value preservation, OutputDatum preservation — all inexpressible (no output/datum/value inspection). (probe ABA-08-ctx-outputs.abas)
 - No standalone time leg spelled: source time enters only via the prorated arithmetic, so no faithful Ctx.ValidityStart comparison exists (spelling one would tighten without grounding — e.g. it would reject the source-accepted withdraw-the-excess-before-start case).
 - Boundary strengthening: source getValidityStartTime maps an unbounded range to BigInt(0) (Contexts.scala:1175-1178); surface Ctx.ValidityStart rejects instead (LD-A3).
 - USES ConfigV1 / type Config / local VestingConfig are campaign datum-module stand-ins (no schema products resolve at this base); deliberately distinct from sibling CU-041's VestingDatumV1.

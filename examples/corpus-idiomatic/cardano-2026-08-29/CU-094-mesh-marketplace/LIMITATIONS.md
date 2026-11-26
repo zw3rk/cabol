@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - RECORDED GAP (lane 99 r30 B3): the source datum is Constr 0 [seller Address, price, policy, tokenName] (marketplace.ak:9-16). The surface has no Address field spelling; the source-declared record is refused with [ABAS-E2201] (unknown type "Address") at the field line (recorded in the ledger diagnostic with the live file:line:col). The r27 6-field relocation is withdrawn: an address is not a key hash, and the relocated decode rejected the source shape.
 - Buy fails closed (unreached): exactly-one script input (:33-39), seller proceeds (:41-45), owner fee (:46-50) need input/output enumeration, address lookup and exact-amount pins;
-lovelace-amount predicates, bounded output scans and Int arithmetic exist
+asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min), bounded output scans and Int arithmetic exist
 (probes ABA-20-value-predicate.abas, ABA-13-foreach-ok.abas,
 ABA-20-let-arith.abas) but the decomposition and pins do not.
 - Close owes the seller signature (marketplace.ak:53-56), unreached; the Address-typed seller field is the deficit.

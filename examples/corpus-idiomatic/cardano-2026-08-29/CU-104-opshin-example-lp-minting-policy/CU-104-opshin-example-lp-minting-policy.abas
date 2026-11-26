@@ -41,10 +41,10 @@ VALIDATOR MintLp
     ' spending validator in its place. There is no mint-value or
     ' transaction-input access, no policy-id projection from the
     ' script purpose, no resolved-output or value lookup, no quantity
-    ' comparison, and no iteration over minted names or inputs. The
+    ' comparison, and no iteration over minted names or inputs. The (probe ABA-13-foreach.abas)
     ' redeemer cannot be bound either: only a variant SELECT CASE
     ' REDEEMER is sanctioned, the redeemer here is a raw policy id,
-    ' and no policy-id literal spelling exists to compare it against.
+    ' and no policy-id literal spelling exists to compare it against. (probe ABA-16-const-bytes.abas)
     ' The source carries no datum schema, so there is no USES and no
     ' DIM; the redeemer is not relocated into a datum because using it
     ' would still need the missing mint, input, and value machinery.

@@ -33,9 +33,12 @@
 ' rejects at the DIM before any policy statement runs, mirroring the
 ' source's typed decode. The redeemer payloads (Cancel's TxId/index pair and
 ' Complete's TxOutId list, with struct TxOutId, EscrowContract.hl:
-' 16-30) are not bindable: only bare REDEEMER selection is
-' sanctioned on the locked surface (ABA-20), and every leg that
-' consumes them is inexpressible anyway (below).
+' 16-30) bind only under MATCH Ctx.REDEEMER WHEN AS (probe
+' ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING
+' CONTEXT + SELECT CASE shape cannot use: only bare REDEEMER selection
+' is sanctioned here (ABA-20), and every leg that consumes them is
+' inexpressible anyway (below; probe ABA-08-redeemer-key-view.abas
+' pins the scalar-view boundary).
 '
 ' now = tx.time_range.start (EscrowContract.hl:70) is read as
 ' Ctx.ValidityStart, the locked checked view of the transaction
@@ -46,10 +49,16 @@
 '
 ' Fail-closed posture (ABA-22 rung b; CU-017 pattern): every source
 ' accept path is guarded by legs this surface cannot express - no
-' transaction input/output/value inspection, no iteration (ABA-13),
-' no functions, arithmetic, or constants, and no value/payment
-' predicates (ABA-20) - so accepting on the expressible prefix
-' would authorize unverified fund movements.
+' transaction input/output field inspection (probes
+' ABA-08-ctx-outputs.abas, ABA-08-ctx-inputs.abas refuse the fields),
+' no general iteration (probe ABA-13-foreach.abas refuses general loop
+' bodies; bounded scans spell, probe ABA-13-foreach-ok.abas), no exact
+' value pins beyond asset thresholds (probe
+' ABA-20-value-predicate.abas). Named FUNCTIONs, Int arithmetic and
+' CONST literals spell (probes ABA-20-function-ok.abas,
+' ABA-20-let-arith.abas, ABA-16-const-bytes.abas) but the legs needing
+' them also need the missing projections above - so accepting on the
+' expressible prefix would authorize unverified fund movements.
 ' - Cancel (EscrowContract.hl:77-106): after the kept window-end
 '   fence, the source locates the spent escrow output by the
 '   redeemer's TxId/index pair (:79-82), gates on cancel-window
@@ -70,7 +79,9 @@
 ' - Recycle (EscrowContract.hl:128-132): the source requires the
 '   treasury key (hard-coded ByteArray constant, :32) to sign and
 '   CreatedAt plus one year of milliseconds (:72) to have passed.
-'   The constant key hash has no sanctioned literal spelling (FAM-2
+'   The constant key hash spells as a literal (probe
+'   ABA-20-keyhash-eq.abas compiles PaymentKeyHash CONSTs), but baking
+'   the instance treasury key is a trust-model change (FAM-2
 '   open decision, ABA-16/ABA-24: moving it into the datum would
 '   hand the treasury role to whoever writes the datum), and Time +
 '   Duration arithmetic is unspelled. Nothing is enforceable.

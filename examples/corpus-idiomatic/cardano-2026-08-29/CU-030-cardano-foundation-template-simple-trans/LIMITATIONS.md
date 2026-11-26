@@ -9,15 +9,15 @@ deviation — never a silent simplification.
 - RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 83 (`DIM OwnInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
 - Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the own-input/output enumeration, amount-payload and value/datum-accounting projection per the line-1 comment.
 - Gap: source guard 'exactly one own input' (SimpleTransferValidator.scala:57) inexpressible — no own-input projection on locked surface (ABA-08/ABA-20); dropped, not approximated.
-- Gap: source guard 'at most one own output' (SimpleTransferValidator.scala:58-61) inexpressible; dropped.
-- Gap: Deposit per-arm 'exactly one own output' (SimpleTransferValidator.scala:68-71) inexpressible; dropped.
+- Gap: source guard 'at most one own output' (SimpleTransferValidator.scala:58-61) inexpressible; dropped. (probe ABA-08-ctx-outputs.abas)
+- Gap: Deposit per-arm 'exactly one own output' (SimpleTransferValidator.scala:68-71) inexpressible; dropped. (probe ABA-08-ctx-outputs.abas)
 - Gap: redeemer payload `amount: Value` unbindable — bare SELECT CASE selection only (ABA-20); `amount.isPositive` checks (:66, :81) therefore uncheckable; dropped.
-- Gap: Deposit output-value equality `value === balance + amount` (SimpleTransferValidator.scala:73-76) inexpressible — no value arithmetic or output access; dropped.
-- Gap: Withdraw partial-residual accounting `value === balance - withdraw` with unchanged datum (SimpleTransferValidator.scala:85-97) inexpressible; dropped.
-- Gap: withdraw-all arm's 'no own output' requirement (SimpleTransferValidator.scala:82-84) inexpressible; dropped.
-- Gap: source's 'Withdraw exceeds balance' failure (SimpleTransferValidator.scala:98) has no artifact counterpart (no amount notion); dropped.
-- Gap: output-datum preservation `datum === OutputDatum(datumData)` (SimpleTransferValidator.scala:77-78, 96-97) inexpressible; dropped.
-- Gap: own-input lookup `findOwnInputOrFail(ownRef)` and balance derivation (SimpleTransferValidator.scala:50-54) have no artifact footprint — they only feed the dropped value/guard legs.
+- Gap: Deposit output-value equality `value === balance + amount` (SimpleTransferValidator.scala:73-76) inexpressible — exact output-value pins and input-derived balances need output/input enumeration (probe ABA-08-ctx-outputs.abas); minimum-amount predicates alone spell (probe ABA-20-value-predicate.abas); dropped.
+- Gap: Withdraw partial-residual accounting `value === balance - withdraw` with unchanged datum (SimpleTransferValidator.scala:85-97) inexpressible — no output/input enumeration (probe ABA-08-ctx-outputs.abas); dropped.
+- Gap: withdraw-all arm's 'no own output' requirement (SimpleTransferValidator.scala:82-84) inexpressible; dropped. (probe ABA-08-ctx-outputs.abas)
+- Gap: source's 'Withdraw exceeds balance' failure (SimpleTransferValidator.scala:98) drops with the value legs; the artifact rejects all spends at the boundary.
+- Gap: output-datum preservation `datum === OutputDatum(datumData)` (SimpleTransferValidator.scala:77-78, 96-97) inexpressible; dropped. (probe ABA-08-ctx-outputs.abas)
+- Gap: own-input lookup `findOwnInputOrFail(ownRef)` and balance derivation (SimpleTransferValidator.scala:50-54) feed only the dropped value/guard legs, so the artifact omits them.
 - Recorded gap (ABA-22, r4 A1): the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. Deposit's gating legs (SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78) and Withdraw's amount leg (:80-81) are inexpressible (see the arm notes); both arms keep REJECT statements below the check refusal (unreached).
 - Deviation: datum type carried by campaign stand-in module PartiesDatumV1 (no schema products resolve at base 2c2700dcc); shape Owner/Recipient PaymentKeyHash per Parties (SimpleTransferValidator.scala:12-16); deliberately distinct from pilot CU-029's SimpleTransferDatumV1 (aiken dialect bakes receiver as parameter, simple-transfer.ak:5-11).
 - Not run: `dune exec adabasic -- parse` — parser/builds are forbidden for this lane (controller verifies); expect accepted-pending-route per style guide at this base.

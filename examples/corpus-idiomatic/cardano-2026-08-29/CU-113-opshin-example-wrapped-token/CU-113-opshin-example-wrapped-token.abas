@@ -41,15 +41,15 @@ VALIDATOR WrappedToken
     ' is the first gap and there is no purpose dispatch; there is
     ' no policy-id projection from the script purpose, no address
     ' or payment-credential construction, no spent-UTxO resolution
-    ' by out_ref, no transaction input or output access, no
+    ' by out_ref, no transaction input or output access, no (probe ABA-08-ctx-inputs.abas)
     ' iteration over inputs or outputs, no value lookup by policy
-    ' id and token name, no mint-value access, no bytestring
-    ' concatenation for "w" + token_name, no quantity arithmetic
+' id and token name, no mint census beyond own-policy pins (probe ABA-20-minting-own.abas), no bytestring
+' concatenation for "w" + token_name, with no readable operands for quantity arithmetic over (subtraction, multiplication) or equality over amounts; the census reads refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas, and no
     ' (subtraction, multiplication) or equality over amounts, no
     ' helper functions, and no output-datum check. The source
     ' carries no datum schema, so there is no USES and no DIM; the
     ' three parameters are not relocated into a datum either: this
-    ' surface has no in-file type declaration, no schema module
+' surface has no schema module beyond flat in-file TYPEs (probe ABA-20-infile-type.abas spells those); none
     ' exists for this contract, and binding them would still leave
     ' the whole invariant unspellable.
     '

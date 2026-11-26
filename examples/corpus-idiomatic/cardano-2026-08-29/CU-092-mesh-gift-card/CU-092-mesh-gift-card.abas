@@ -47,11 +47,11 @@
 ' None of that policy is expressible on this surface: no
 ' minted-value or token-dict access, no exactly-one-pair projection,
 ' no ByteArray literal or token-name equality, no reachable operand
-' for the mint-amount comparisons, no transaction-input access, no
+' for the mint-amount comparisons, no transaction-input access, no (probe ABA-08-ctx-inputs.abas)
 ' iteration (list.find), no output-reference type or equality, and
 ' no in-file type declarations (ABA-08, ABA-13, ABA-20). Only
 ' SPENDING CONTEXT is sanctioned, so the gift_card mint policy
-' cannot be written here at all and stays a recorded capability gap
+' cannot be written from MINTING CONTEXT pins alone (probe ABA-20-minting-own.abas) and stays a recorded capability gap
 ' (ABA-20); only the redeem entry has a boundary, and every one of
 ' its legs consumes the missing mint inspection. The parameters
 ' token_name, policy_id, and utxo_ref are pinned at script-hash time
@@ -86,7 +86,7 @@ VALIDATOR Redeem
     ' (oneshot.ak:13-16) whose amount is -1 and whose name equals
     ' token_name (oneshot.ak:17) (recorded source policy, not shipped).
     ' Mint inspection, the exact-one projection, and the name/amount
-    ' comparisons are all inexpressible here (recorded gap).
+' comparisons exceed per-asset exact pins (probe ABA-20-spend-mint-watch.abas) and are all inexpressible here (recorded gap).
     '
     ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
     ' and compile (default, -O 1) with [ABAS-E2279] at line 77. Needs

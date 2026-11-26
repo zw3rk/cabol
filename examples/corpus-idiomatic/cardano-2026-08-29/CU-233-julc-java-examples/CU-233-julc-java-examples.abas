@@ -55,7 +55,7 @@
 ' where the source would ignore it -- a carrier-typing deviation,
 ' disclosed here rather than silenced.
 '
-' The deadline takes no leg in the policy: validate never reads it,
+' The deadline is absent from the policy legs: validate never reads it,
 ' and the helper isPastDeadline(currentTime, deadline) =
 ' currentTime > deadline (VestingValidator.java:7-9) is dead code --
 ' compiled but never called from the entry point. The artifact adds

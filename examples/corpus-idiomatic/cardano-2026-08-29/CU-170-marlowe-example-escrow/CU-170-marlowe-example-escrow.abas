@@ -62,7 +62,7 @@
 ' in the Marlowe state datum (accounts, choices, bounds); no schema
 ' module resolves for the generic Marlowe state at this base,
 ' in-file type declarations are pre-lock only (ABA-20), and the
-' artifact therefore has no USES and no DIM, so stage discrimination
+' artifact therefore carries neither USES nor DIM (Marlowe-state schema unresolvable; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas), so stage discrimination
 ' is unobservable (CU-141/CU-142/CU-145/CU-146 precedent). Redeemer
 ' payload binding beyond constructor selection is unattested (ABA-20;
 ' LD-A4 sanctions bare REDEEMER selection only): the choice name,
@@ -81,7 +81,7 @@
 ' not partial guards. Value movement -- the deposit credit and both
 ' 50000000-lovelace pays -- needs value predicates (ABA-20 gap).
 ' The redeemer's list-and-merkleization wrapper (MarloweInput,
-' MerkleizedTxInput) has no spelling here; the arms below
+' MerkleizedTxInput, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no spelling here; the arms below
 ' discriminate the InputContent algebra, the level the contract's
 ' own case arms match.
 '
@@ -89,7 +89,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 111
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM EscrowInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, stage/state and
+' has no checked lowering. Per the line-1 guard, stage/state and (probe ABA-03-bare-datum.abas)
 ' the 50000000-ada flows still need Marlowe-state datum and value
 ' legs; the source guard stands. The source conditionally accepts
 ' the scenario's input events at their stages; no acceptance is
@@ -131,7 +131,7 @@ VALIDATOR Escrow
             ' verified (see the provenance notes).
             REJECT "escrow notification cannot be verified"
         CASE ELSE
-            ' InputContent has no other constructors
+' InputContent's constructor list ends here
             ' (Semantics/Types.hs:337-342); this covers the
             ' redeemer-shape class the typed decode rejects.
             REJECT "unsupported redeemer"

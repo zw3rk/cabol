@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - All three redeemer arms fail closed (ABA-22 rung b): every source accept path is guarded by value/input legs this surface cannot express, so the text would reject every spend (unreached -- refuses at :98:33, no
 artifact ships) - strictly stronger than source (net relation stated in artifact
 comments).
-- No transaction input/output/value access on locked surface: repayment legs (Cancel traces 2-6, :91-105), beneficiary payout (:122), treasury fee equality (:125) untranslated; folded into per-arm REJECTs.
+- No transaction input/output field access on the locked surface (probes ABA-08-ctx-outputs.abas, ABA-08-ctx-inputs.abas refuse the fields); value only via asset thresholds (probe ABA-20-value-predicate.abas): repayment legs (Cancel traces 2-6, :91-105), beneficiary payout (:122), treasury fee equality (:125) untranslated; folded into per-arm REJECTs.
 - Iteration gap (ABA-13): inputs.any (:71), inputs.find (:79-82), inputs.filter + fold (:108-115), txOutIds.any (:109-112) need a general per-output scan; bounded sanctioned-body loops spell (probe
 ABA-13-foreach-ok.abas) but not over these operands.
 - Function/arithmetic/constants gap (ABA-20): getServiceFeeAmnt (:41-49) incl. minServiceFeePercent=3 / minServiceFeeLovelace=3000000 and the 2000000 floor (:93) untranslatable over unreadable operands (named FUNCTIONs, Int arithmetic and

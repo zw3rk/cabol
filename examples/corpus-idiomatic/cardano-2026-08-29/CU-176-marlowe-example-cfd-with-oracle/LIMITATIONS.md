@@ -37,7 +37,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids buil
 - Role-token authorization and stage discrimination: no role construct on the surface, stage state rides the unobservable Marlowe datum; signer-leg substitution refused (CU-146 rule, FAM-2/ABA-16).
 - Redeemer payload binding (choice name/number, deposit account/amount/token) beyond LD-A4 bare-REDEEMER selection: recorded gap.
 - Settlement algebra (Lets, scaled multiply/divide by 1e12, choice observations, gt/lt, min-capped pays): needs state/value/output access the surface does not expose (ABA-08/ABA-20).
-- Six POSIX-ms timeout fences: only Ctx.ValidityStart exposed, full validity interval unspelled, no sanctioned constant-literal spelling — recorded gaps, not rendered dead guards (CU-169 rule).
+- Six POSIX-ms timeout fences: only Ctx.ValidityStart exposed, the ValidityEnd<bound fence attests per ABA-21-validity-end-fence.abas but the literal-bound timeout combinations go beyond it, no sanctioned constant-literal spelling for the POSIX-ms bounds (FAM-2) — recorded gaps, not rendered dead guards (CU-169 rule).
 - Role-payout redemptions (the test's Withdraw operations :323,:335) spend the role-payout PlutusV2 validator (marlowe/src/Language/Marlowe/Scripts.hs:12-14; typed as a spending validator in marlowe/test/response-to-audit-report.md:2071-2090) — a second spending boundary outside this single-validator stand-in: recorded gap (ABA-20 capability gap, not a purpose gap). The role-token mint (:25-32) is a minting-purpose gap. Both disclosed in the purpose header.
 - Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 191; no artifact ships (see RECORDED GAP above).
 

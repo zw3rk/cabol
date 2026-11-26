@@ -34,11 +34,10 @@
 ' `after` txInfoValidRange, :211) is an upper-bound test -- pinned
 ' Interval.hs (plutus c3077e3665ff): after h (Interval _ t) =
 ' upperBound h > t (:430-431), i.e. every validity instant strictly
-' before the deadline. The surface reads the upper bound only
-' through the ValidityEnd fence (REQUIRE Ctx.ValidityEnd < bound, probe
-' ABA-21-validity-end-fence.abas); the direction the source needs is the
-' refused mirror, so the after-fence stays inexpressible, as does
-' meetsTarget (:195-204), which requires each
+' before the deadline. The fence direction compiles on the locked
+' surface (REQUIRE Ctx.ValidityEnd < bound, probe
+' ABA-21-validity-end-fence.abas); the after-fence is not the blocker.
+' meetsTarget (:195-204) stays inexpressible, which requires each
 ' target paid at least its amount: to a pubkey via valuePaidTo
 ' (:197-198), or to a script address as its single output with the
 ' matching datum hash via scriptOutputsAt and OutputDatumHash
@@ -103,9 +102,9 @@ VALIDATOR Escrow
 
     SELECT CASE REDEEMER
         CASE Redeem
-            ' The redeem fence needs the upper bound in the source's
-            ' direction (the fenced ValidityEnd read spells only the mirror,
-            ' probe ABA-21-validity-end-fence.abas), and every meetsTarget leg
+            ' The redeem fence direction compiles on the locked surface
+            ' (REQUIRE Ctx.ValidityEnd < bound, probe
+            ' ABA-21-validity-end-fence.abas); every meetsTarget leg
             ' needs output/value decomposition plus target iteration; none of
             ' that is sanctioned on this surface
             ' (grounding above), so the arm fails closed (ABA-22).

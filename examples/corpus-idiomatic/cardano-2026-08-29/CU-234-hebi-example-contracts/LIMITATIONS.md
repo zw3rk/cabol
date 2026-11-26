@@ -32,8 +32,8 @@ Lane uncertainties for the reviewer: One semantic seam, inherited from accepted 
 ## adabasic
 
 - Buy leg fail-closed: check_paid (some output paying >= price lovelace to the vendor Address, marketplace.py:29-36, applied :63) is inexpressible — no output iteration, lovelace-amount predicate, or address comparison (ABA-13/ABA-08/ABA-20); the artifact rejects all buys including correctly paid ones (strictly stronger on this leg).
-- check_single_utxo_spent (exactly one own-address input, :39-48, applied :61) is inexpressible — no input iteration/counting, no own-address projection; as written (unreached — the unit refuses with [ABAS-E2287] at CU-234-hebi-example-contracts.abas:94:20 and ships no artifact) the Unlist leg would accept without the anti-double-spend guard (strictly weaker on this leg as text); intended record, unshipped.
-- CASE ELSE rejects unknown redeemers mirroring the source's own "Wrong redeemer" assert (:66-67); the hebi source has no check_integrity leg to approximate (diff-verified vs the opshin sibling this session).
+- check_single_utxo_spent (exactly one own-address input, :39-48, applied :61) is inexpressible — no input iteration/counting, no own-address projection; as written (unreached — the unit refuses with [ABAS-E2287] at CU-234-hebi-example-contracts.abas:94:20 and ships no artifact) the Unlist leg would accept without the anti-double-spend guard (strictly weaker on this leg as text); intended record, unshipped. (probe ABA-08-ctx-inputs.abas)
+- CASE ELSE rejects unknown redeemers mirroring the source's own "Wrong redeemer" assert (:66-67); the hebi source omits any check_integrity leg to approximate (diff-verified vs the opshin sibling this session).
 - USES ListingDatumV1 is a campaign datum-module stand-in (no resolvable schema product at base 2c2700dcc); shape mirrors Listing: Price Int, Vendor Address, Owner PubKeyHash; controller owns schema provisioning.
 - Datum fields Price and Vendor are decoded but never read — their only consumer, check_paid, is the fail-closed leg.
 - No time fence exists in the source, so no ABA-21 boundary reading was chosen and no deadline statement was written.

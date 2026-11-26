@@ -42,7 +42,7 @@ VALIDATOR Wrapper
     '
     ' None of that is expressible on this surface. There is no hash
     ' builtin spelling (no blake2b_224; crypto predicates are
-    ' pre-lock), no byte-array literal or concatenation form (no
+' pre-lock), no byte-array concatenation or hash-builtin form (hash builtins refuse per probe ABA-20-crypto-sha3.abas; no
     ' sanctioned constant-literal spelling exists at all), no
     ' functions or higher-order callbacks to carry the caller's
     ' validator logic, no generic types, and no record-typed

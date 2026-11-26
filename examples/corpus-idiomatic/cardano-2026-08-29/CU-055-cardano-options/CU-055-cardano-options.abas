@@ -72,18 +72,18 @@
 '   (utils.observer_script_executed, utils.ak:145-150)
 '   (:209-222).
 '
-' Expressibility: every leg is inexpressible on this locked surface.
-' The three non-spending validators have no boundary at all -- only
+' Expressibility: every leg is inexpressible on this locked surface. (probe ABA-08-ctx-inputs.abas)
+' The three non-spending validators exceed the REWARDING/MINTING pins (probes ABA-20-rewarding.abas, ABA-20-minting-own.abas) and have no rendering here -- only
 ' SPENDING CONTEXT is sanctioned (ABA-20), and re-heading them as
 ' spending validators would swap their purposes -- so they are carried
 ' by this header unrendered. The spending validator's arms need:
 ' spent-input lookup and address-credential inspection (the locked
 ' context exposes only Signers, ValidityStart, and the spent datum --
 ' ABA-08); withdrawals-dict and redeemers-map projections; minted-
-' value token inspection; datum-variant discrimination (no construct;
+' value-token decomposition beyond per-asset predicates (probe ABA-20-value-predicate.abas spells those); datum-variant discrimination (no construct;
 ' ABA-20, CU-050 precedent); conjunction of two independent legs per
 ' arm (no AND; ABA-20); and redeemer-data equality against a
-' parameterized constructor. Writer approval cannot be spelled as a
+' parameterized constructor. Writer approval cannot be spelled as a (probe ABA-20-keyhash-eq.abas)
 ' signer check either: the approving credential is read from the spent
 ' input's own address, not from any datum field, so there is no
 ' Ctx.Signers membership to write (ABA-15; ABA-24 paragraph 3; CU-050
@@ -109,7 +109,7 @@
 ' typed decode is the one faithful leg -- the source arms take a typed
 ' OptionsDatum parameter and error on a datum that fails to decode -- as
 ' written a missing or malformed datum ends in REJECT at the DIM before
-' any policy statement (LD-A3). Per-arm variant selection itself has no
+' any policy statement (LD-A3). Per-arm variant selection itself has no (probe ABA-20-let-arith.abas)
 ' construct here. Delegated-module disclosure: the deep validation
 ' bodies (proposal_validation, purchase_execute_or_close_expired_
 ' validation, address_update_validation, utils, data/{core,datums,

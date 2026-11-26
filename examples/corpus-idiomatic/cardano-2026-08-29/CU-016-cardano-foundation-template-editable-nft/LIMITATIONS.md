@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 - Mint endpoint (:58-112) unrenderable: only SPENDING CONTEXT is sanctioned (ABA-20) — one-shot seed guard (:67), paired CIP-68 mint checks (:91-100), burn-may-not-mint arm (:101-110) all dropped as a purpose gap; spend rendered alone, no swap.
 - Own policy id derivation from the spent output's script credential (:126-130) inexpressible: no spelling for the script's own address/policy id (ABA-08).
 - Spend-arm user-token presence check (:137-141) inexpressible: no tx-input, value or quantityOf access (ABA-08, ABA-20).
-- Continuation-output address/quantity checks (:143-148) and continuation inline-datum decode (:150-152) inexpressible: no output access or foreign-datum decode.
+- Continuation-output address/quantity checks (:143-148) and continuation inline-datum decode (:150-152) inexpressible: no output access or foreign-datum decode. (probe ABA-08-ctx-outputs.abas)
 - Sealed whole-datum immutability (:155-157) and unsealed tokenId immutability (:158-160) inexpressible: the continuation datum is unreachable; net acceptance relation is strictly stronger than the source (artifact accepts nothing, stated in-artifact per ABA-22).
 - CIP-68 token names (:175-180) inexpressible: no bytestring literal or concatenation spelling exists (FAM-2 open decision, ABA-16/ABA-20).
 - Redeemer payload binding (userNftInputIndex, refNftOutputIndex) beyond bare constructor selection is unattested (ABA-20); the indices are dropped, constructor selection kept.

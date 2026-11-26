@@ -31,15 +31,19 @@
 ' at the hardcoded marketplace script address carrying the same
 ' inline datum tag and at least the fee approximation
 ' payouts_sum*50/49/50. The locked surface exposes none of this:
-' no per-output decomposition (lovelace-amount predicates spell, probe
+' no per-output decomposition (asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell, probe
 ' ABA-20-value-predicate.abas, but not address/value decomposition); no
 ' blake2b (SHA2_256 spells, probe ABA-20-sha2-ok.abas); no general scan
 ' (bounded scans spell, probe ABA-13-foreach-ok.abas); arithmetic spells
 ' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) but not the fee
 ' pins; key-hash CONSTs spell (probe ABA-20-keyhash-eq.abas) but not
 ' script-credential address literals; scalar redeemer views spell in
-' REQUIRE positions (probe ABA-08-redeemer-key-view.abas) but not record
-' payloads; boolean combinations spell (probe ABA-20-or-and.abas) but not
+' REQUIRE positions (probe ABA-08-redeemer-key-view.abas); record fields
+' bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas
+' reads preimage that way), which this SPENDING CONTEXT + SELECT CASE
+' arm cannot use, so record payloads stay unreadable here; boolean
+' combinations spell (probe ABA-20-or-and.abas) but not
 ' over these operands. An
 ' unverified buy must not accept (it could pay no seller), so the
 ' arm fails closed.

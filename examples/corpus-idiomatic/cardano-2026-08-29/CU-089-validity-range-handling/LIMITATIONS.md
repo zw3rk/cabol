@@ -13,7 +13,7 @@ unspellable upper-bound half; variants named in comments only.
 - Function abstraction (normalize_time_range, resolve_lower, resolve_upper) kept as comments, not helpers: named FUNCTIONs exist, but the helpers range over the untranslated NormalizedTimeRange datatype; only resolve_lower's semantics are re-expressed, via the Ctx.ValidityStart checked view.
 - Upper-bound half: the tx-end fence direction compiles (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`), so no tx fence is missing — what is not expressed is the source-datatype resolution: resolve_upper over the Always/FromNegInf/ToPosInf arms and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) range over the untranslated NormalizedTimeRange datatype (ABA-20).
 - Fail-closed reject-all posture (ABA-22, CU-017 precedent; unreached --
-refuses at :87:5, no artifact ships): single REJECT; no branch points exist on this surface for per-leg messages.
+refuses at :87:5, no artifact ships): single REJECT; IF/ELSE branches compile (probe ABA-16-const-bytes.abas shows the shape), but no branch over the untranslatable datatype arms is spellable, so the single REJECT carries no per-leg messages.
 - Forced fail-closed deviation (unreached): NegativeInfinity-lower ranges,
 valid in source (.ak:41-43), would reject at the DIM because the checked view
 rejects infinite lower bounds (LD-A3).

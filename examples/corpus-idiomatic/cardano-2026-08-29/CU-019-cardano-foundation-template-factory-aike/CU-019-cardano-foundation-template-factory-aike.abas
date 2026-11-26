@@ -24,7 +24,7 @@
 '
 ' The locked AdaBasic surface exposes no transaction input, output,
 ' value or mint inspection, no validator parameters or identity
-' constant spelling, and no redeemer field access, so none of the
+' constant spelling, and no redeemer field access, so none of the (probe ABA-08-redeemer-key-view.abas)
 ' CreateProduct policy can be enforced and the arm fails closed
 ' (REJECT). The source policy each path owes is stated in its
 ' comments and in the lane limitations.

@@ -41,7 +41,7 @@
 '
 ' The locked AdaBasic surface exposes no transaction output,
 ' address, or value inspection, no output-datum decode, no
-' field-equality or enum comparison, and no arithmetic, so every
+' field-equality or enum comparison, and no datum-operand arithmetic (LET plus Int arithmetic spells over literals, probe ABA-20-let-arith.abas), so every
 ' conservation, state-machine, and payout leg of all four arms is
 ' inexpressible (ABA-20). The two signature legs and the Finalize
 ' deadline leg are the only expressible legs, and none of them
@@ -124,7 +124,7 @@ VALIDATOR Vault
             ' Amount (:154-160). The deadline leg is expressible
             ' and exact — Ctx.ValidityStart >
             ' VaultState.FinalizationDeadline, per the pinned
-            ' isEntirelyAfter above — but the source arm has no
+' isEntirelyAfter above — and since owner binding rides on the
             ' signer check: the payout legs are what bind the
             ' spend to the owner, so the deadline alone would let
             ' anyone drain the vault once the deadline has passed.

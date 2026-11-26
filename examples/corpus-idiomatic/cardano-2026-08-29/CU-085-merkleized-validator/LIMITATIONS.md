@@ -53,9 +53,9 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 - No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable (simple in-file TYPEs spell, probe ABA-20-infile-type.abas,
 but not parameterised ones); the parameterised declarations are a locked-surface
 gap (ABA-20)
-- Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unspellable
-(scalar key/time views spell in REQUIRE positions, probe
-ABA-08-redeemer-key-view.abas), so input_arg/result payloads are unreadable; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
+- Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unspellable in this SPENDING CONTEXT shape
+(record fields bind only under MATCH Ctx.REDEEMER WHEN AS, probe ABA-20-sha2-ok.abas reads preimage that way; scalar key/time views spell in REQUIRE positions, probe
+ABA-08-redeemer-key-view.abas), so input_arg/result payloads are unreadable here; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
 - No USES schema declared: source is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-086 posture)
 - Recorded gap (ABA-22 rung b): no leg of the source helpers is expressible; the REJECT sits below the check refusal (unreached; line 81) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not deployable in the source's place
 - Parse route not run by this lane (work order forbids parsers/builds): `dune exec adabasic -- parse <artifact>` and the accepted-pending-route determination remain with the controller

@@ -40,7 +40,7 @@ Lane uncertainties for the reviewer: 1) The Option-flattening of player is the j
 - Timeout open-bound corner (:152, isEntirelyAfter, raw-point strict): the fence is exact on closed lower bounds and one tick wider on open bounds. In short: for a finite open lower bound, which the ledger does not produce, this translation reads t+1 per LD-A3 where the source reads t; for every ledger-built (closed) lower bound the fences agree.
 - Non-finite validity-start class: source's negated isEntirelyAfter accepts (helper yields false), surface rejects at evaluation (LD-A3) — fail-closed tick, CU-138 precedent
 - Parameter oracleScriptHash not relocated (dead payload; ABA-24(3)) — its enforcement legs are the dropped oracle legs
-- Own-input script-credential precondition (:57 findOwnInputOrFail) has no surface spelling
+- Own-input script-credential precondition (:57 findOwnInputOrFail) has no surface spelling (probe ABA-08-ctx-inputs.abas)
 - Inline-datum requirements apply only to continuation/oracle outputs (:82-85, :128-131), both in dropped legs; spent-datum presence+decode is exactly the DIM
 - ExchangeRate Rational carried nominally by the decode; no surface spelling for rational comparison
 - Parse gate NOT run — forbidden by the ask (controller verifies); artifact is accepted-pending-route (A5/A6)

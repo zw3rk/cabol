@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: Buy's seller-amount substitution (remaining
 - RECORDED GAP (lane 99 r30 B3): the source datum is a two-variant union (nebula.ak:14,22,33): Listing { owner: Address, requested_lovelace, private_listing: Option<Address> } | Bid { owner: Address, requested option }. The surface has no union, Address, Option, or nested spelling; the source-declared Listing record is refused with [ABAS-E2201] (unknown type "Address") at the field line (recorded in the ledger diagnostic with the live file:line:col). The r29 single-record relocation is withdrawn: it decoded a flat record the source rejects and rejected every union-shaped datum the source accepts.
 - Sell/Buy fail closed (unreached): royalty-fee schedule (CIP-0067 reference input), protocol-key payment, buyer/seller payments need output/reference-input/value/inline-datum inspection plus datum-variant discrimination — none sanctioned.
 - Cancel owes the variant-owner signature (nebula.ak:48-54; tx_signed_by_address, utils.ak:43-49), unreached; the script-owner arm is additionally inexpressible.
-- Validator parameters protocol_key (Option<PublicKeyHash>) and royalty_token (RoyaltyToken) are unrepresented parameters (no expressible leg consumes them).
+- Validator parameters protocol_key (Option<PublicKeyHash>) and royalty_token (RoyaltyToken) are unrepresented parameters (no expressible leg consumes them). (probe ABA-08-ctx-outputs.abas)
 ## karda
 
 - Net acceptance relation vs source: strictly stronger - every admitted spend is source-admissible via Cancel (the source's Cancel arm, nebula.ak:48-54, carries no other condition); it admits nothing the source rejects (KRD-17 statement, artifact header paragraph 3).

@@ -32,12 +32,12 @@
 ' construction, LD-A3); a wrong purpose or a missing or malformed
 ' datum rejects at the boundary, as the source's match/fail does.
 '
-' BID is inexpressible: redeemer payload binding beyond constructor
+' BID is inexpressible: redeemer payload binding beyond constructor (probe ABA-08-redeemer-key-view.abas)
 ' selection is unattested (ABA-20), so the amount, bidder and three
 ' indices of Action.Bid (:77-83) are unreadable and the input-index
 ' self-guard (:120), the bidder signature (:181-184), the
 ' seller-cannot-bid check (:187-190) and the amount raise (:193-196)
-' cannot be spelled. The continuing-output legs (:199-234: script-
+' cannot be spelled. The continuing-output legs (:199-234: script- (probe ABA-08-ctx-outputs.abas)
 ' address pin, inline-datum equality, NFT preserved, lovelace at
 ' least the bid) and the refund legs (:237-252) need output and value
 ' access, and even the bid time fence (:175-178) rides the validity
@@ -60,7 +60,7 @@
 ' Contexts.scala:1092-1093), exactly IN Ctx.Signers; because the
 ' Option-typed HighestBidder field cannot be inspected (ABA-20), the
 ' artifact tightens it to always (the CU-005 Settle posture). The rest
-' of END is inexpressible: the one-auction-NFT-per-tx guard folds over
+' of END is inexpressible: the one-auction-NFT-per-tx guard needs a general input fold (only IF/SUM reduction spells, probe ABA-13-foreach.abas), over
 ' all inputs (:273-284; no loop, ABA-13), and the winner legs
 ' (:286-315) plus the seller payout legs (:318-340, including the
 ' scriptHash tag datum) need output, value and field-equality access —

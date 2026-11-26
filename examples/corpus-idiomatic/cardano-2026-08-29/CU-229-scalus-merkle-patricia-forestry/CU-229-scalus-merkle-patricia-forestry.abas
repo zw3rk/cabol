@@ -82,7 +82,7 @@
 ' exists (ABA-13), and the walk's trip count is data-derived -- the
 ' proof's own length -- so no constant-bound unrolling spells it
 ' either. The integer cursor arithmetic (cursor + 1 + skip, :131,:136,
-' :141) has no expression home: the surface attests comparison and
+' :141) has no expression home in CONTEXT-arm position (Int arithmetic attests only in legacy SELECT bodies per ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas): the surface attests comparison and
 ' membership only -- the fixture's >= and IN -- and equality is
 ' unattested in code across the accepted artifacts (the CU-085
 ' record), which also strips the root equalities (:52,:57,:66,:77,
@@ -95,7 +95,7 @@
 '
 ' root, key, value, oldValue, newValue and the proof are
 ' caller-supplied arguments, not validator parameters: this surface
-' has no parameter construct, and relocating them into a
+' has no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas), and relocating them into a
 ' spender-supplied datum would move trie configuration into
 ' transaction data -- a trust-model change (ABA-24) -- so they are
 ' recorded, not relocated (the CU-063/CU-085 posture). No USES module
@@ -113,7 +113,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 130
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM TrieInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, the proof walks
+' has no checked lowering. Per the line-1 guard, the proof walks (probe ABA-20-recursion.abas)
 ' still need hash/bytestring ops, equality, and recursion; the
 ' source guard stands. The source's acceptance class (record, not a
 ' claim) is proof walks that recompute the expected root -- membership via
@@ -130,7 +130,7 @@ VALIDATOR VerifyProof
     DIM TrieInputs AS Integer = Ctx.Inputs
 
     ' The blake2b_256 hashing, the nibble-cursor proof walk, the
-    ' 16-way sparse merges and every root equality have no
+' 16-way sparse merges (iteration only per ABA-20-recursion.abas) and every root equality (hash side beyond ABA-20-sha2-ok.abas) have no
     ' locked-surface reading; nothing is authorized without them.
     REJECT "merkle patricia forestry proofs cannot be verified on this surface"
 END VALIDATOR

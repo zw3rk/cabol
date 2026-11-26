@@ -91,7 +91,7 @@
 ' malformed datum rejects before any policy), and SELECT CASE
 ' REDEEMER keeps the three-variant discrimination (:29-58).
 '
-' Every policy leg is inexpressible. There is no transaction
+' Every policy leg is inexpressible. There is no transaction (probe ABA-08-ctx-outputs.abas)
 ' input, output or reference access, no find_input and no indexed
 ' lookup (:28, :151-154, :184-189, :330, :341, :442; ABA-08,
 ' ABA-13), no output inline-datum or datum-map read (:118-128,
@@ -103,7 +103,7 @@
 ' filter/map/zip/indexed-map/reduce/fold or length/uniqueness
 ' checks (throughout; ABA-13), no Option destructuring
 ' (:500-507), no token-name byte-array to integer read (:1197),
-' no full validity-interval access -- the license window needs
+' no whole-interval projection -- the license window reasons over both bounds as one interval object (:156-165); each fence direction alone spells (probe ABA-21-validity-end-fence.abas), and the lower-bound-only note below is superseded --
 ' both bounds (:156-165) and only the effective lower bound is
 ' exposed (ABA-08, ABA-20) -- and no integer arithmetic at all,
 ' so the get_d/get_y/get_y_d stableswap invariant and every
@@ -112,7 +112,7 @@
 ' access here is bare SELECT CASE selection and no field of them
 ' can be read (ABA-12, ABA-20).
 '
-' PoolParams cannot be carried either: this surface has no
+' PoolParams cannot be carried either (string policy literals lack a sanctioned spelling, probe ABA-16-const-key.abas; key-hash and bytestring CONSTs spell, probes ABA-20-keyhash-eq.abas, ABA-16-const-bytes.abas): no
 ' sanctioned constant-literal spelling (ABA-16, ABA-24), and
 ' relocating the ten configuration fields into the mutable pool
 ' datum would change the trust model -- the source pins them at

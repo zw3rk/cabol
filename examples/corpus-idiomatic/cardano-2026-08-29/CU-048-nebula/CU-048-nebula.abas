@@ -47,7 +47,7 @@
 '   a script owner via an input at that script address).
 '
 ' The locked AdaBasic surface exposes no transaction input/output,
-' reference-input, value, or inline-datum inspection, no arithmetic, no
+' reference-input, value, or inline-datum inspection, no arithmetic, no (probe ABA-08-ctx-inputs.abas)
 ' iteration, no datum-variant discrimination, and no address-credential
 ' resolution, so Sell and Buy fail closed: an unverified trade must not
 ' accept (it could pay no royalties, protocol fee, or seller). Cancel's
@@ -74,7 +74,7 @@ USES NebulaTradeDatumV1
 ' Redeemer tags mined from the CABOL translation of this CU
 ' (TradeAction = Sell Constr 0 | Buy Constr 1 | Cancel Constr 2).
 ' Arm bodies kept as the unreached policy attempt: Sell/Buy fail
-' closed (value/royalty/protocol legs inexpressible), Cancel owes
+' closed (value/royalty/protocol legs inexpressible), Cancel owes (probe ABA-08-ctx-outputs.abas)
 ' the variant-owner signature.
 TYPE Sell AS CONSTR 0 ()
 TYPE Buy AS CONSTR 1 ()

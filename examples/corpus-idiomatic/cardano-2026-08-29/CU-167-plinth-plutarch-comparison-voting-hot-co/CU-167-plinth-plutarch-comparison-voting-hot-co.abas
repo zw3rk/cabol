@@ -6,7 +6,7 @@
 ' source-path: src/Voting/Contracts/Voting.hs
 ' source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
 ' license: BSD-3-Clause
-' purpose: voting (source validator has no spending purpose; the hot-credential authorization leg is an unshipped REJECT record on a spending shell; nothing ships)
+' purpose: voting (the source validator is without spending purpose; the hot-credential authorization leg is an unshipped REJECT record on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0167-adabasic
@@ -53,7 +53,7 @@
 '   name (:51) and requiring quantity == 1 (:52).
 '
 ' None of that is expressible on this surface. Only SPENDING
-' CONTEXT is sanctioned and the source has no spending purpose
+' CONTEXT is sanctioned and the source carries no spending purpose
 ' (ABA-20), so this file records the owed policy as unshipped REJECT
 ' records -- record only; nothing ships (see the
 ' lane-99-r27 note above). The
@@ -68,7 +68,7 @@
 '
 ' The credential arguments relocate nowhere (ABA-24(3)): their
 ' only consumers are the input scan and the value-map walk, both
-' gapped above; the surface has no sanctioned constant-literal
+' gapped above; the surface has no sanctioned constant-literal spelling for the NFT identity beyond scalar CONSTs (ABA-20-keyhash-eq.abas),
 ' spelling to pin the NFT identity (ABA-16, FAM-2); and a
 ' stand-in datum module would fabricate a wrapper record with no
 ' source counterpart (ABA-03), so no USES and no DIM are declared

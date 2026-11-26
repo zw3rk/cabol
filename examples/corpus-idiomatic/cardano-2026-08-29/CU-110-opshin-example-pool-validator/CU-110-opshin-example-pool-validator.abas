@@ -45,13 +45,13 @@
 ' stand for its symbolic constants 0/1/2, and no integer CASE label
 ' or redeemer-value comparison exists on this surface (ABA-20).
 '
-' Every policy leg is inexpressible. There is no transaction-output
+' Every policy leg is inexpressible. There is no transaction-output (probe ABA-08-ctx-outputs.abas)
 ' access or iteration to run find_own_output (:51-56, :73; ABA-08,
 ' ABA-13), no output inline-datum read (:82-96), no value quantity
 ' lookup on the input or output value (quantity_of_asset /
-' quantity_of, :18-26, :76-80), no mint-value access for the LP
+' quantity_of, :18-26, :76-80), no mint census beyond per-asset exact pins (probe ABA-20-spend-mint-watch.abas) for the LP
 ' delta (:74), no reference-script projection (:99-100), no datum
-' equality for the five unchanged fields, and no arithmetic for the
+' equality for the five unchanged fields is unprovable here (output datum refuses per probe ABA-08-ctx-outputs.abas), as is arithmetic for the
 ' leg invariants -- every operand comes from the unreadable values
 ' above. Each arm therefore fails closed (ABA-22 rung b): accepting
 ' would authorize an unverified pool-state transition.

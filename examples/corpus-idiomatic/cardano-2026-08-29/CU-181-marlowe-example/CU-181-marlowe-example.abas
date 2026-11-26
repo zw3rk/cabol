@@ -100,7 +100,7 @@
 ' deposit applies only on an exact account/party/token/amount match
 ' (Semantics.hs:684-696); the fixed parties are role tokens whose
 ' holding authorizes the input (the investor party's very form is a
-' constructor parameter), and the surface has no role construct -- its
+' constructor parameter), and the surface has no role construct -- its (probe ABA-20-or-and.abas)
 ' nearest leg, signer membership (ABA-15), is not rendered (a
 ' Ctx.Signers gate would swap the source's role authorization for
 ' signatures and require an invented identity: FAM-2, ABA-16; CU-146
@@ -147,7 +147,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 175
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM BondDeposits AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, bond
+' has no checked lowering. Per the line-1 guard, bond (probe ABA-03-bare-datum.abas)
 ' purchase/redemption and barrier observation still need the
 ' pay/auth scan; the source guard stands. The source
 ' conditionally accepts the purchase, redemption, observation,

@@ -130,7 +130,8 @@
 ' bounded scans spell, probe ABA-13-foreach-ok.abas, but the order list
 ' and its inputs are not projectable); the fee, reserve and count legs
 ' need named intermediates, value flattening and address/credential
-' equality (LET/FUNCTION and lovelace-amount predicates exist -- probes
+' equality (LET/FUNCTION and asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) exist -- probes
 ' ABA-20-let-arith.abas, ABA-20-function-ok.abas,
 ' ABA-20-value-predicate.abas -- but no flattening or credential-equality
 ' operands, ABA-20); the scooper check indexes two lists by redeemer

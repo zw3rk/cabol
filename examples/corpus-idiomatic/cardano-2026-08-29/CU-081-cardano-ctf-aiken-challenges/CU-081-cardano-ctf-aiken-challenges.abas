@@ -38,10 +38,10 @@
 ' None of that policy is expressible on this surface. Only
 ' Ctx.Signers and Ctx.ValidityStart are sanctioned context
 ' projections (ABA-08): there is no reference-input access to find
-' the config datum, no input/output list access or scanning to
+' the config datum, no input/output list access or scanning to (probe ABA-08-ctx-inputs.abas)
 ' single out and count the bank and account UTxOs, no value or mint
-' inspection behind lovelace_of/quantity_of/tokens, no access to
-' another output's datum, and no arithmetic to form fund_difference
+' inspection behind lovelace_of/quantity_of/tokens beyond per-asset predicates (probe ABA-20-value-predicate.abas spells those), no access to
+' another output's datum (output projections refuse per probe ABA-08-ctx-outputs.abas), and arithmetic over unreadable operands cannot form fund_difference
 ' or the balance sums (ABA-20 value/payment predicates, ABA-13
 ' iteration). Dispatch is on transaction shape (the account-input
 ' count), not on the redeemer, and the source redeemer is Void, so
@@ -54,13 +54,13 @@
 ' a stand-in datum module would fabricate a decode with no
 ' own-datum counterpart (ABA-03; CU-083/CU-152 precedent). The
 ' validator parameter config_policy_id is deliberately NOT
-' relocated into a datum: its only consumer is the inexpressible
+' relocated into a datum: its only consumer is the inexpressible (probe ABA-08-ctx-inputs.abas)
 ' reference-input lookup, the artifact never reads it, and a datum
 ' field would be dead payload (ABA-24(3); CU-152 precedent); with
-' no sanctioned constant-literal spelling either, the parameter is
+' policy-id literal spelling either (ByteString CONSTs spell per probe ABA-16-const-bytes.abas), the parameter is
 ' dropped and the loss recorded. The source constants
 ' account_token_name = "A" and config_token_name = "CONFIG"
-' (types.ak:22,25) have no expressible use and are not fabricated
+' (types.ak:22,25) have no expressible use and are not fabricated (probe ABA-16-const-bytes.abas)
 ' into checks.
 
 ' The source's checks are expect-based: they fail the transaction when

@@ -38,10 +38,10 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM ProofInputs AS Integer = Ctx.Inputs); the gap is membership (blake2b_256, bytestring ops, merkleUp walk) per the line-1 header guard.
 - Hashing: blake2b_256 (:31,:52-54) unspellable (SHA2_256 spells, probe
 ABA-20-sha2-ok.abas; other crypto predicates are pre-lock, ABA-20; CU-086 record).
-- Byte-string primitives: lengthOfByteString/indexByteString/sliceByteString/appendByteString (:32,:50-51,:53-54) have no surface spelling — no byte-string type, length read, indexing, slicing, or append exists.
+- Byte-string primitives: lengthOfByteString/indexByteString/sliceByteString/appendByteString (:32,:50-51,:53-54) have no surface spelling — ByteString spells as a type with CONST literals (probe ABA-16-const-bytes.abas), but no length read, indexing, slicing, or append primitive exists.
 - Iteration/recursion: merkleUp is a tail-recursive function (:42-55); no recursion (E2230) and no loop (ABA-13, pinned by ABA-13-foreach.abas which refuses [ABAS-A4G-UNSUPPORTED-BODY] on an otherwise-sanctioned body) -- named non-recursive FUNCTIONs exist (verified compiling on this base, pinned by ABA-20-recursion.abas) but cannot spell the data-derived trip count (proof length), so constant-bound unrolling cannot spell it either. The source's val bindings (:31,:32,:34) need LET-like named intermediates in CONTEXT arms, where only REQUIRE legs are admitted (pinned by ABA-20-let.abas which refuses [ABAS-CTX-CORE]); legacy-body LET exists but not in arms — the arm-LET is the missing form, not FUNCTION.
 - Mod-33 length gate (:33): needs a bytestring length read, unattested on the surface (the modulus spells
-— MOD, probe ABA-20-int-mod.abas, but there is no length to feed it) (comparison >= and membership IN only, per the fixture).
+— MOD, probe ABA-20-int-mod.abas, but there is no length to feed it).
 - Root equality (:35): scalar = spells (probe ABA-20-keyhash-eq.abas); moot here
 — neither side is computable (CU-085 record).
 - Parameters root/element/proof: caller-supplied per-call arguments (PARAMETERs

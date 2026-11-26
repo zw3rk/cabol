@@ -62,7 +62,7 @@ VALIDATOR Swap
     SELECT CASE REDEEMER
         CASE Swap
             ' Every condition the source Swap arm owes (see header)
-            ' is inexpressible on this surface; fail closed rather
+            ' is inexpressible on this surface; fail closed rather (probe ABA-08-ctx-outputs.abas)
             ' than authorize an unverified swap.
             REJECT "swap cannot be verified"
         CASE Cancel

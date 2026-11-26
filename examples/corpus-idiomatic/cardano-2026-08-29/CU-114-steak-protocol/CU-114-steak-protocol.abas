@@ -103,9 +103,9 @@
 ' NFT, rewriting holder weights, or extending the block chain without
 ' a correct producer -- so every such arm rejects.
 '
-' Schema note: USES StakeChainStateV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
-' at this base; CU-103/CU-105 precedent). The source datum
+' Schema note: USES StakeChainStateV1 resolves (mined schema,
+' family_datums_data.ml:1000; fixture VestingDatumV1 pattern;
+' CU-103/CU-105 precedent). The source datum
 ' StakeChainV1State (types.py:140-150) nests params (:35-61:
 ' StakeholderAddress, StakeholderAuthNft, SlotLength, StakeCoin,
 ' FractionPerBlock, AuthNft, GenesisTime, RegisterFee,

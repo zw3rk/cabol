@@ -92,7 +92,7 @@ VALIDATOR ElementSpend
     ' ABA-16); and no Data pattern match - bare SELECT CASE REDEEMER
     ' is the only sanctioned constructor selection and the source
     ' inspects no redeemer (ABA-12, ABA-20). The minting half of the
-    ' boundary has no endpoint here either: only SPENDING CONTEXT is
+' boundary has no endpoint here either beyond MINTING CONTEXT pins (probe ABA-20-minting-own.abas): only SPENDING CONTEXT is
     ' sanctioned (ABA-20).
     '
     ' The source's checks are expect-based aborts on both halves of

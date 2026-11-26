@@ -34,9 +34,9 @@ Lane uncertainties for the reviewer: Parse gate not run: the ask forbids running
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 77 of the .abas. Needs source guard per line-1 comment.
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.mint inspection (amount == -1, redeem leg) per the header.
 - Minting purpose boundary: gift_card (oneshot.ak:30-50) is unwritable (only SPENDING CONTEXT sanctioned, ABA-20); its policy lives in the artifact comment block, not as a validator
-- Minted-value inspection (tx.mint, assets.tokens(policy_id), dict.to_pairs exactly-one-pair expect, oneshot.ak:13-16/33-36) inexpressible — the core leg of both validators is untranslated
+- Minted-value inspection (tx.mint, assets.tokens(policy_id), dict.to_pairs exactly-one-pair expect, oneshot.ak:13-16/33-36) inexpressible — the core leg of both validators is untranslated (probe ABA-20-spend-mint-watch.abas)
 - Token-name ByteArray literal spelling and equality inexpressible (ABA-20 constants/literals open decision), so the asset_name == token_name legs are untranslatable
-- Mint-amount comparisons (== 1 / == -1) have no reachable operand without mint access; untranslatable
+- Mint-amount comparisons (== 1 / == -1) exceed per-asset exact pins without the mint census (probe ABA-20-spend-mint-watch.abas); untranslatable
 - One-shot UTxO guard (list.find over inputs, output_reference == utxo_ref, oneshot.ak:39-40) inexpressible: no transaction-input access (ABA-08), no iteration (ABA-13), no output-reference type/equality spelling
 - Validator parameters token_name/policy_id (redeem) and token_name/utxo_ref (gift_card) have no locked construct (no PARAMETER); deliberately NOT datum-relocated — source datum is an ignored Option<Data> with no schema, and a datum naming its own authorization policy would change the trust model (ABA-24(3), CU-020 precedent)
 - In-file redeemer type 'pub type Action { Mint, Burn }' (oneshot.ak:25-28) not declarable (in-file type declarations pre-lock only, ABA-20); recorded in comments, moot under the unwritable mint endpoint

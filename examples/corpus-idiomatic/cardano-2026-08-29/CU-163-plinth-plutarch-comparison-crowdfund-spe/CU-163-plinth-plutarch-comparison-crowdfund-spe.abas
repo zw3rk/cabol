@@ -89,7 +89,7 @@
 ' stand-in (fixture VestingDatumV1 pattern; no schema products
 ' resolve at this base), named for the source's CrowdfundDatum;
 ' its fields are Recipient, Goal, Deadline, and the Wallets
-' ledger map, all consumed only by inexpressible legs, but the
+' ledger map, all consumed only by inexpressible legs, but the (probe ABA-08-ctx-outputs.abas)
 ' typed decode leg itself is kept and mirrors the source's
 ' PDJust decode (:367-370). CASE labels are the source's own
 ' redeemer constructor names in LD-A4's bare SELECT CASE shape;
@@ -125,7 +125,7 @@ VALIDATOR Crowdfund
             ' post-deadline window, and the goal gate
             ' contractAmount >= goal (:248-260) on top of the
             ' main gate; the goal compare is the
-            ' ownership-transfer gate and is inexpressible
+            ' ownership-transfer gate and is inexpressible (probe ABA-08-ctx-outputs.abas)
             ' (ledger-map sum), so accepting without it would
             ' drain the pot in the goal-failed regime. Fails
             ' closed (ABA-22).

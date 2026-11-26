@@ -78,9 +78,11 @@ VALIDATOR ValidateWithdraw
     ' Ctx.Signers and Ctx.ValidityStart, the surface reads only
     ' datum/redeemer views and fenced bounds (scalar redeemer key view
     ' in REQUIRE positions, probe ABA-08-redeemer-key-view.abas;
-    ' ABA-08); record/indexed redeemer access stays with bare
-    ' SELECT CASE REDEEMER selection (ABA-12, ABA-20), so no
-    ' indexed lookup is spellable; and the withdrawal endpoint of
+    ' ABA-08); in this SPENDING CONTEXT shape record/indexed redeemer
+    ' access stays with bare SELECT CASE REDEEMER selection (ABA-12,
+    ' ABA-20) -- record fields bind only under MATCH Ctx.REDEEMER
+    ' WHEN AS (probe ABA-20-sha2-ok.abas) -- so no indexed lookup is
+    ' spellable; and the withdrawal endpoint of
     ' the trick has no purpose boundary here (ABA-20 non-spending
     ' purposes).
     '

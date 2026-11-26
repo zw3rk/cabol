@@ -68,17 +68,17 @@
 ' for any owed leg, so all four arms fail closed (ABA-22(b)),
 ' one REJECT per leg, the redeemer ladder form.
 '
-' beacon_script has no spending purpose, so it has no entry point
+' beacon_script is a minting policy with no spending entry point here (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the beacon output-scan legs exceed it)
 ' here: only SPENDING CONTEXT is sanctioned (ABA-20). Its policy
 ' is additionally an output scan (beacon_destination_check,
 ' utils.ak:322-396: outputs holding beacons must carry exactly
 ' three beacons, sit at the dapp_hash script address with a
 ' staking credential, and satisfy valid_swap_output's inline
 ' datum, beacon identity, sorted-pair, price, and expiration
-' checks), inexpressible for the same reasons. It is disclosed
+' checks), inexpressible for the same reasons. It is disclosed (probe ABA-08-ctx-outputs.abas)
 ' here rather than rendered as a spending shell. The dapp_hash
 ' validator parameter has no locked spelling (ABA-24(3));
-' relocation into the datum is moot because no leg it serves is
+' relocation into the datum is moot because no leg it serves is (probe ABA-08-ctx-outputs.abas)
 ' expressible.
 '
 ' The DIM mirrors the source's expect-Some typed datum decode: a

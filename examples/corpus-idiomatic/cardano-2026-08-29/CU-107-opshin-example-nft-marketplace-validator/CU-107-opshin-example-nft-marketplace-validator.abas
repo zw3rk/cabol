@@ -42,7 +42,7 @@
 
 ' Redemer-label note: the source redeemer is an int, not a variant
 ' union; the bare SELECT CASE REDEEMER (LD-A4, the only sanctioned
-' redeemer binding) has no attested numeric case label, so the CASE
+' redeemer binding) has no attested numeric case label, so the CASE (probe ABA-20-let-arith.abas)
 ' arms carry the source's own constant names (Buy = 0, Cancel = 1,
 ' :8-9), and CASE ELSE mirrors the source's assert False "Invalid
 ' redeemer" (:46-47) for every other value.

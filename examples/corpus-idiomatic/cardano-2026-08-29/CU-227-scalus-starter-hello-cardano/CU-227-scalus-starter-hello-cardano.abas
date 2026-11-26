@@ -43,9 +43,9 @@ VALIDATOR MintHelloToken
     ' SPENDING CONTEXT boundary exists here; the minting purpose is
     ' the first gap. RECORDED GAP (lane 99 r27): this unit ships no
     ' artifact. Check and compile (default and -O1) refuse with
-    ' [ABAS-E2279] at line 19 ("initialized DIM has no checked
+    ' [ABAS-E2279] at line 19 ("initialized DIM has no checked (probe ABA-03-bare-datum.abas)
     ' lowering for this shape"): the Ctx.Mint projection at line 19
-    ' (DIM MintedTokens AS Integer = Ctx.Mint) has no checked
+    ' (DIM MintedTokens AS Integer = Ctx.Mint) has no checked (probe ABA-03-bare-datum.abas)
     ' lowering. Per the line-1 guard, the mint policy still needs
     ' the tx.mint lookup, the single-token match, and the
     ' upper-bound deadline; the source guard stands. There is no
@@ -53,13 +53,13 @@ VALIDATOR MintHelloToken
     ' id, no list decomposition to enforce the single-entry shape,
     ' and no quantity comparison for the mint/burn split. The
     ' deadline leg reads the validity range's upper bound
-    ' (tx.validRange.to), which has no spelling on this surface
+' (tx.validRange.to), which has no spelling on this surface beyond the attested ValidityEnd<bound fence (ABA-21-validity-end-fence.abas)
     ' (ABA-20): Ctx.ValidityStart is the lower bound, which the
     ' source never reads, so the deadline cannot be restated on the
-    ' bound this surface exposes, and no constant-literal spelling
+' bound this surface exposes, and no sanctioned constant-literal spelling beyond legacy-body integer literals (ABA-20-let-arith.abas, FAM-2)
     ' exists for 1893456000000 either (FAM-2). MintingConfig is a
     ' deployment-time parameter, not a datum: the locked surface
-    ' has no parameter construct, and relocating it into a
+' has no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas), and relocating it into a
     ' spender-supplied datum would move baked-in configuration into
     ' transaction data, changing the policy (ABA-24), so it is not
     ' relocated and no USES/DIM appears; with the admin key thus

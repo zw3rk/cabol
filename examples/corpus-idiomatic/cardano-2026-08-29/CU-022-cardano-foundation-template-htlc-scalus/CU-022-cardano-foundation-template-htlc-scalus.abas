@@ -49,8 +49,9 @@
 ' (ABA-46) and redeemer payload binds (ABA-12 amendment) are
 ' sanctioned spellings since, so neither is the blocker; the
 ' blocker is the sha3_256 preimage check, which has no sanctioned
-' crypto predicate (unsanctioned; even the pre-lock SHA2_256_EQ is
-' a different hash), so the claim cannot be verified; it fails
+' SHA3 predicate (SHA2_256_EQ spells on the locked surface, probe
+' ABA-20-sha2-ok.abas, but it is a different hash), so the claim
+' cannot be verified; it fails
 ' closed (ABA-22 rung b) rather than authorize an unproven
 ' takeover of the locked funds.
 '

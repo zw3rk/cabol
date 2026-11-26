@@ -9,11 +9,11 @@ deviation — never a silent simplification.
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no checked lowering for this shape").
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.Mint projection the policy needs (DIM MintedNft AS Integer = Ctx.Mint); the gap is the one-shot mint boundary (mint-value projection) per the line-1 header guard.
 - Minting purpose unexpressible: only SPENDING CONTEXT is sanctioned (ABA-20/LD-A3); the file carries one all-REJECT spending-boundary validator record - it is not a deployable mint policy (this unit ships no artifact; see RECORDED GAP above) and MINTING CONTEXT was deliberately not invented
-- Minted-value check (tx.minted == exactly 1 of asset class (current policy hash, empty token name), nft.hl:17-23) unenforceable: no minted-value access, no current-policy-hash projection, no Value/AssetClass construction or equality
+- Minted-value check (tx.minted == exactly 1 of asset class (current policy hash, empty token name), nft.hl:17-23) unenforceable on the SPENDING shell: no minted-value access there (MINTING CONTEXT + MINTS_OWN_* inspection spells only on the minting shell per ABA-20-minting-own.abas), no current-policy-hash projection, no Value/AssetClass construction or equality
 - Authority-UTxO check (some input.output_id == TxOutputId::new(TxId::new(#abc123), 0), nft.hl:7-10,24-27) unenforceable: no transaction-input access or iteration (ABA-08/ABA-13), no TxId/TxOutputId spelling
 - ByteArray literal #abc123 (nft.hl:7) has no locked-surface spelling; constant/key-hash literal spellings are an open decision (FAM-2/ABA-16)
 - Boolean && of the two conditions (nft.hl:23-27) unattested on locked surface (ABA-20); ABA-10 two-REQUIRE idiom moot because each condition is separately inexpressible
-- Redeemer enum {Init} (nft.hl:3-5) ignored by main: in-file type declarations are pre-lock only and the policy has no redeemer branch to translate, so no SELECT CASE was written
+- Redeemer enum {Init} (nft.hl:3-5) ignored by main: in-file type declarations exceed the attested LIST-OF-Integer shape (ABA-20-infile-type.abas) and the policy has no redeemer branch to translate (source fact), so no SELECT CASE was written
 - Trace labels "NFT1: "/"NFT2: " (nft.hl:23,25) are diagnostics with no policy effect and have no locked-surface spelling; dropped without semantic change
 - Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships (see RECORDED GAP above)
 

@@ -89,7 +89,7 @@
 '
 ' Expressibility: none of this policy is expressible on the
 ' locked AdaBasic surface. Only SPENDING CONTEXT is sanctioned
-' (LD-A3), so the minting init leg has no boundary here --
+' (LD-A3), so the minting init leg has no boundary here beyond the attested MINTING CONTEXT inspection (ABA-20-minting-own.abas) --
 ' re-heading it as a spending validator would swap its purpose --
 ' and it is carried by this header. The three spending legs
 ' render as one validator whose SELECT CASE mirrors the source
@@ -100,7 +100,7 @@
 ' (RootNft, LeafNode, Nursery); in-file type declarations are a
 ' locked-surface gap and no single campaign datum module can
 ' stand for all three, so no USES/DIM is declared and the datum
-' decode is recorded as a gap. The parameters have no parameter
+' decode is recorded as a gap. The parameters have no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas)
 ' construct and no decoded datum to relocate into (ABA-24(3)),
 ' and this surface fixes no constant-literal spelling (ABA-16,
 ' FAM-2), so stewardshipContractHash, genesisUtxo, and bmpHeader
@@ -126,7 +126,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 149
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM OwnInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, commit/edit/hatch
+' has no checked lowering. Per the line-1 guard, commit/edit/hatch (probe ABA-03-bare-datum.abas)
 ' still need own-input, marker/value, and output-datum legs; the
 ' source guard stands. The source conditionally accepts the genesis
 ' mint, stewardship-covered leaf edits, commits, and hatches; no

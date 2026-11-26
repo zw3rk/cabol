@@ -10,8 +10,8 @@ deviation — never a silent simplification.
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.TxOutputs projection the policy needs (DIM FaucetOutputs AS Integer = Ctx.TxOutputs); the gap is the locked-value/output/datum legs SPV1-SPV6 per the line-1 header guard.
 - Source acceptance (record, not a claim): the source accepts correctly shaped withdrawals. The locked surface lacks the tx input/output/value inspection SPV1-SPV5 need. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Redeemer field access (red.senderPkh, red.accessTokenName): scalar key view
-spells in REQUIRE positions (probe ABA-08-redeemer-key-view.abas) but record fields
-do not (ABA-20) - recipient and access-token legs recorded, not expressible.
+spells in REQUIRE positions (probe ABA-08-redeemer-key-view.abas); record fields
+bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING CONTEXT + SELECT CASE arm cannot use (ABA-20) - recipient and access-token legs recorded, not expressible.
 - MintingPolicyHash::new / AssetClass::new / Value::get have no locked-surface spelling (ABA-20 value predicates) - both asset-class checks are gaps.
 - Inline-datum inspection and struct equality on the continuing output (SPV4, datumOut == datumIn) unattested - gap.
 - Boolean AND combination of the four trace conditions: AND/OR spell (probe
@@ -20,7 +20,7 @@ enforcement would need readable operands even with value access.
 - Const ByteArray literals (#, both symbols empty in source): ByteString CONSTs
 spell (probe ABA-16-const-bytes.abas) but the consuming asset-class legs stay
 inexpressible (ABA-16/FAM-2 open decision); not relocated to the datum per ABA-24(3) - relocation would change the trust model and no check becomes expressible.
-- In-file type declarations exist on this base (verified compiling) but cannot feed the datum-DIM path; datum imported as module FaucetDatumV1 (sibling convention; no real backing schema at base).
+- In-file type declarations exist on this base (verified compiling) but cannot feed the datum-DIM path; datum imported as module FaucetDatumV1 (mined schema, family_datums_data.ml:562; sibling convention). The module resolves — the gap is the wire shape: the source datum is a Helios List, which the Constr-only DIM cannot decode.
 - SPV trace labels survive only as comments; no TRACE construct on the surface.
 - Renames disclosed: struct Datum -> FaucetDatum(FaucetDatumV1), validator faucet -> Faucet, PascalCase fields WithdrawalAmount/FaucetTokenName (ABA-17).
 - Datum wire shape (lane 99 r29 B3): the source struct Datum (faucet.hl:3-6) decodes on-chain as a List [withdrawalAmount, faucetTokenName] (Helios unListData field getters); the sanctioned datum DIM (line 76) decodes Constr 0 only, so a List datum would reject there too - a second gap leg alongside the Ctx.TxOutputs refusal at line 77 (see RECORDED GAP above). Typed datum DIMs exist on this base (the line-76 DIM checks clean; the refusal names the typed datum DIM as the sanctioned form) - the missing pieces are the List wire shape and the TxOutputs projection. Do not "fix" by re-adding a Constr DIM: that accepts Constr datums the source rejects and rejects every List datum the source accepts. No datum-gate behavior beyond the source's own cast failure is claimed.

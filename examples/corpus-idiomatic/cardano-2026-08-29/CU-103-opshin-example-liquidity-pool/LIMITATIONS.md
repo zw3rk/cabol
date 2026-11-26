@@ -47,11 +47,11 @@ Lane uncertainties for the reviewer: Posture: same-day W4 siblings (CU-056 swaps
 
 - All four redeemer arms fail closed (one REJECT per leg, ABA-22(b)); this validator accepts nothing - net acceptance relation is strictly stronger than the source, stated in the artifact header.
 - License leg inexpressible: input-by-index, value lookup under the license policy id, token-name byte slice 16:32 big-endian expiry decode, validity-range upper bound vs expiry - no input/value access (ABA-08), no bytestring ops (ABA-16), no full validity interval spelling (ABA-20).
-- check_change_liquidity inexpressible: fraction arithmetic, value add/>= across policy/token dicts, exact-LP-mint-value check (check_mint_exactly_n_with_name, :35-43), output address equality, output-datum equality with rebuilt PoolState.
-- check_swap inexpressible: fee'd constant-product trade with negative expected-change values and the no-LP-minted mint scan (check_mint_exactly_nothing, :46-55).
-- check_upgrade inexpressible: tally input access, proposal integrity, union dispatch on old_pool_nft/new_pool_params/new_pool_address, output value>=input value, output-datum continuity.
+- check_change_liquidity inexpressible: fraction arithmetic, value add/>= across policy/token dicts, exact-LP-mint-value check (check_mint_exactly_n_with_name, :35-43), output address equality, output-datum equality with rebuilt PoolState. (probe ABA-08-ctx-outputs.abas)
+- check_swap inexpressible: fee'd constant-product trade with negative expected-change values and the no-LP-minted mint scan (check_mint_exactly_nothing, :46-55). (probe ABA-20-spend-mint-watch.abas)
+- check_upgrade inexpressible: tally input access, proposal integrity, union dispatch on old_pool_nft/new_pool_params/new_pool_address, output value>=input value, output-datum continuity. (probe ABA-08-ctx-outputs.abas)
 - Own-input cross-check of redeemer pool_input_index vs purpose out_ref (:620-623) and own-output selection by index (:625) unrenderable; SPENDING CONTEXT binds the actually-spent UTxO instead.
-- check_integrity(redeemer) (:617) has no equivalent; CASE ELSE rejects malformed redeemers instead (CU-105 precedent).
+- check_integrity(redeemer) (:617) has no equivalent; CASE ELSE rejects malformed redeemers instead (CU-105 precedent). (probe ABA-20-recursion.abas)
 - No signer leg exists anywhere in the source (license-token auth), so Ctx.Signers/Ctx.ValidityStart are unused and no expressible per-arm accept exists.
 - USES PoolStateDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); datum fields retained but unread (CU-105/CU-107 precedent).
 - PoolUpgrade carries no license gate in the source (no license_input_index) - rendered identically fail-closed as the other arms.

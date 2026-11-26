@@ -77,7 +77,7 @@
 ' Buy leg is strictly stronger (the artifact rejects all buys; the
 ' source accepts correctly paid ones, :29-36 and :62-63). The Unlist
 ' leg cannot ship: the single-contract-UTxO guard (:39-48 and :61)
-' the source enforces is inexpressible, so the Unlist projection
+' the source enforces is inexpressible, so the Unlist projection (probe ABA-08-ctx-inputs.abas)
 ' stays refused; no artifact ships. CASE ELSE matches the
 ' source's "Wrong redeemer" assert (:66-67); the SPENDING CONTEXT
 ' purpose gate matches the "Wrong script purpose" assert (:68-69).

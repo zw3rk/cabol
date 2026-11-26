@@ -42,8 +42,11 @@
 '   and threshold counting (AND/OR are attested surface operators,
 '   probe ABA-20-or-and.abas, but the operands live in the unreadable
 '   tree walk); RequireBefore
-'   (:80-92) reads the validity upper bound, which has no locked
-'   spelling at all (ABA-20). The NegInf/PosInf arms of both fences
+'   (:80-92): the tx-end fence direction compiles (probe
+'   ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd <
+'   Deadline`); the arm's bound is a build-time tree parameter, and
+'   the tree is unreadable (ABA-20) -- so the arm stays unspellable.
+'   The NegInf/PosInf arms of both fences
 '   (:89-92, :102-105) are unreachable with them.
 ' - The source's own else-arm "assert False, Invalid simple script
 '   passed" (:106-107) fails the malformed-tree class; below, every
@@ -71,8 +74,10 @@ VALIDATOR SimpleScript
     ' the REQUIRE below is refused at check (line 76), so it is unreached.
     ' RECORDED GAP (lane 99 r24): the source evaluates the parameter
     ' Script tree recursively over signatories and validity range
-    ' (validate_script, simple_script.py:54-108; applied :113-116). No
-    ' function, recursion, or tree-carrying form exists on this surface.
+    ' (validate_script, simple_script.py:54-108; applied :113-116). Named
+    ' non-recursive FUNCTIONs spell (probe ABA-20-function-ok.abas),
+    ' but no recursion (probe ABA-20-recursion.abas refuses
+    ' recursive calls) or tree-carrying form exists on this surface.
     REQUIRE Ctx.ValidateTreeResult >= 1
     REJECT "simple script policy cannot be verified"
 END VALIDATOR

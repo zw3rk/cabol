@@ -74,7 +74,7 @@
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-696); every
 ' party in this contract is a role token whose holding authorizes the
-' input, and the surface has no role construct -- its nearest leg,
+' input, and the surface has no role construct -- its nearest leg, (probe ABA-20-or-and.abas)
 ' signer membership (ABA-15), is not rendered: a Ctx.Signers gate would
 ' swap the source's role authorization for signatures and require an
 ' invented identity (FAM-2, ABA-16; CU-146 rule). The stage that
@@ -103,7 +103,7 @@
 ' posture). The redeemer's list-and-merkleization wrapper (MarloweInput
 ' with MarloweTxInput = Input InputContent | MerkleizedTxInput
 ' InputContent BuiltinByteString, marlowe/src/Language/Marlowe/Scripts/
-' Types.hs:85-90) has no spelling here; the arms below discriminate the
+' Types.hs:85-90, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no spelling here; the arms below discriminate the
 ' InputContent algebra (Semantics/Types.hs:338-341), the level the
 ' contract's own case arms match.
 '
@@ -124,7 +124,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 152
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM CouponDeposits AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, the
+' has no checked lowering. Per the line-1 guard, the (probe ABA-03-bare-datum.abas)
 ' guarantee/fund/coupon/repay stages still need the deposit scan;
 ' the source guard stands. The source conditionally accepts the
 ' five deposit classes in their live windows plus the timeout

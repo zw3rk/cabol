@@ -37,7 +37,7 @@
 ' buy would let the listing be consumed without payment, so Buy
 ' rejects. check_single_utxo_spent needs input iteration and counting
 ' (ABA-13) plus an own-address projection (ABA-08); it is a recorded
-' gap on both legs. check_integrity(redeemer) (:61) has no equivalent;
+' gap on both legs. check_integrity(redeemer) (:61) has no equivalent; (probe ABA-20-recursion.abas)
 ' constructor dispatch (CASE ELSE) rejects malformed redeemers instead.
 '
 ' Schema note: USES ListingDatumV1 is a campaign datum-module stand-in
@@ -53,7 +53,7 @@
 ' rejects all buys; the source accepts correctly paid ones, :32-38,
 ' :70-71). The Unlist leg
 ' cannot ship: the single-contract-UTxO guard (:41-47 and :68)
-' and redeemer integrity (:61) the source enforces are inexpressible,
+' and redeemer integrity (:61) the source enforces are inexpressible, (probe ABA-20-recursion.abas)
 ' so the Unlist projection stays refused; no artifact ships. CASE ELSE mirrors the source's assert False "Wrong redeemer"
 ' (:74-75) for redeemers outside the two-variant union.
 

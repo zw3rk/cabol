@@ -31,7 +31,7 @@
 ' released/vested bound (:64-72, :78-81), and the beneficiary
 ' conservation (:85-97) — and the continuing-output legs (:99-121:
 ' exactly one output, address pinned, whole value preserved, datum
-' preserved) are all inexpressible. Only the datum decode (:47-48,
+' preserved) are all inexpressible. Only the datum decode (:47-48, (probe ABA-08-ctx-outputs.abas)
 ' carried by the DIM below) and the beneficiary signature (:74-77)
 ' are expressible, and neither bounds a withdrawal. The withdrawal keeps
 ' its REJECT below (unreached — check refuses at line 90); the source

@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - Swap arm fails closed: script-input value >= datum.to_provide (get_all_value_from + value_geq, swap.ak:51-53) - no value predicates/algebra (ABA-20).
 - Swap arm fails closed: outputs-to-initiator value >= datum.to_receive (get_all_value_to + value_geq, swap.ak:48-50) - no output/value access (ABA-08/ABA-20).
 - Cancel leg datum field narrowed from Address to PaymentKeyHash (swap.ak:21,57) - matches the source's address_pub_key expect-Some restriction; script-address initiators reject at datum decode instead of at the expect (documented deviation, not silent).
-- MValue = Pairs<PolicyId, Pairs<AssetName, Int>> (swap.ak:17-18) has no locked-surface type or algebra; bundle fields are carried by the presumed SwapDatumV1 schema module and never inspected here.
+- MValue = Pairs<PolicyId, Pairs<AssetName, Int>> (swap.ak:17-18) exceeds the manifested in-file TYPE pin (flat types spell per probe ABA-20-infile-type.abas); bundle fields are carried by the presumed SwapDatumV1 schema module and never inspected here.
 - Redeemer selection is bare-name SELECT CASE per LD-A4; constructor indices (Cancel=0, Swap=1, declaration order swap.ak:24-27) are pinned only in the presumed schema module.
 - Non-spend else(_) { fail } (swap.ak:63-65) is realized by the SPENDING purpose constraint plus CASE ELSE (CU-005 precedent).
 - Aiken use imports (swap.ak:1-15) and pub type declarations (swap.ak:17-27) not translated; datum type comes from USES SwapDatumV1 (A3 single-surface law).

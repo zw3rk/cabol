@@ -31,11 +31,11 @@
 ' continuation output lookup -- none sanctioned here.
 '
 ' The spending endpoint keeps its expressible shell: the pool datum
-' decode and the redeemer dispatch. Every policy leg is inexpressible.
+' decode and the redeemer dispatch. Every policy leg is inexpressible. (probe ABA-08-ctx-outputs.abas)
 ' The redeemer payloads (x0/x1, lp, t0In/amountIn/minAmountOut) are
 ' unreadable beyond constructor selection (ABA-20). The continuing
 ' pool output is the unique output at the pool address, found by
-' filtering all outputs (:57-63, :101); no output access or iteration
+' filtering all outputs (:57-63, :101); no output access or iteration (probe ABA-13-foreach.abas)
 ' exists (ABA-13), and neither does a second datum decode from that
 ' output (:51-54) or a value quantityOf(t0/t1) probe on it (:116-123).
 ' The three handlers (:126-208) are integer arithmetic over payloads
@@ -52,7 +52,7 @@
 ' fail-closed by it; nothing here may be deployed in the source's place.
 '
 ' AmmParams is not relocated into the datum (ABA-24(3) default set
-' aside, CU-113 posture): no leg could consume the pair or the fee
+' aside, CU-113 posture): no leg could consume the pair or the fee (probe ABA-08-ctx-outputs.abas)
 ' fraction even if bound -- every consuming leg already needs the
 ' output, value and arithmetic machinery above -- so relocation would
 ' only distort the datum shape and the trust model.

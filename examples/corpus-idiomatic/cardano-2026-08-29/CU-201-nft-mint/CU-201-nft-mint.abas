@@ -35,16 +35,16 @@ VALIDATOR MintNft
     ' SPENDING CONTEXT boundary exists here; the minting purpose is
     ' the first and largest gap. RECORDED GAP (lane 99 r27): this
     ' unit ships no artifact. Check and compile (default and -O1)
-    ' refuse with [ABAS-E2279] at line 20 ("initialized DIM has no
+    ' (probe ABA-03-bare-datum.abas pins the refused shape) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no
     ' checked lowering for this shape"): the Ctx.Mint projection
-    ' at line 20 (DIM MintedNft AS Integer = Ctx.Mint) has no checked
+    ' at line 20 (DIM MintedNft AS Integer = Ctx.Mint) has no checked (probe ABA-03-bare-datum.abas)
     ' lowering. Per the line-1 guard, the one-shot mint boundary
     ' still needs the mint-value projection; the source guard
     ' stands. There is no
     ' minted-value or transaction-input access, no current-policy-hash
     ' projection, no asset-class or value construction and equality,
-    ' no TxId or TxOutputId spelling, no bytestring literal for
-    ' #abc123, and no iteration over inputs. With every policy
+' no TxId or TxOutputId spelling (input projections refuse per ABA-08-ctx-inputs.abas), no bytestring literal use for the token-name bytes beyond ByteString CONSTs (ABA-16-const-bytes.abas) for
+    ' #abc123, and no iteration over inputs. With every policy (probe ABA-20-recursion.abas)
     ' condition unverifiable here, no acceptance is claimed (see
     ' the RECORDED GAP note above).
     REJECT "one-shot nft mint policy cannot be verified on this surface"

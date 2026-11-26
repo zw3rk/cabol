@@ -46,7 +46,7 @@
 ' remainder fails closed (ABA-22): an unverifiable transition would
 ' let an unproven new identity state stand. The Delegates datum
 ' field is decoded but never read here -- every leg that consumes
-' it is inexpressible.
+' it is inexpressible. (probe ABA-08-ctx-outputs.abas)
 
 ' Schema note: USES IdentityDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products
@@ -84,7 +84,7 @@ VALIDATOR Identity
             ' The remaining legs -- the new owner taken from the
             ' redeemer, the delegate list carried over, and value
             ' preservation, all judged on the single continuing
-            ' output's datum and value -- are inexpressible on this
+            ' output's datum and value -- are inexpressible on this (probe ABA-08-ctx-outputs.abas)
             ' surface; fail closed rather than authorize an
             ' unverified ownership rotation.
             REJECT "transfer ownership cannot be verified"
@@ -93,13 +93,13 @@ VALIDATOR Identity
             ' the old/new lists, the length+1 delta, delegate != owner,
             ' valid_before(validity_range, expires) against the
             ' validity upper bound, and value preservation -- are
-            ' inexpressible on this surface; fail closed rather than
+' inexpressible here as a full leg (output-datum/value legs need ABA-08-ctx-outputs.abas; the ValidityEnd fence direction alone spells per ABA-21-validity-end-fence.abas); fail closed rather than
             ' anchor an unverifiable delegate.
             REJECT "add delegate cannot be verified"
         CASE RemoveDelegate
             ' The remaining legs -- delegate presence/absence on the
             ' old/new lists, the length-1 delta, and value
-            ' preservation -- are inexpressible on this surface; fail
+' preservation -- are inexpressible here as a full leg (output-datum/value legs need ABA-08-ctx-outputs.abas); fail
             ' closed rather than authorize an unverified strip of
             ' delegates.
             REJECT "remove delegate cannot be verified"

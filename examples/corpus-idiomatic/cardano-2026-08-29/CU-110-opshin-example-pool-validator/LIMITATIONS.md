@@ -42,12 +42,12 @@ Lane uncertainties for the reviewer: Three items await the senior review: (1) th
 ## adabasic
 
 - find_own_output needs output iteration/access (:51-56, :73) — no loop or output projection on the locked surface (ABA-08/ABA-13); 'Missing own output' unenforceable.
-- Output inline datum read (SomeOutputDatum, 6-field out_* unpack, :82-96) inexpressible — no output-datum access.
-- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible — no value inspection.
-- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible — no mint-value access.
-- Own-input holds-exactly-1-pool-NFT assert (:98) inexpressible (needs value access).
-- NoScriptHash reference-script assert on own output (:99-100) inexpressible — no reference-script projection.
-- Five unchanged-field datum equalities token_a/token_b/pool_nft/lp_token/swap_fee (:101-105) inexpressible — need output datum plus datum equality.
+- Output inline datum read (SomeOutputDatum, 6-field out_* unpack, :82-96) inexpressible — no output-datum access. (probe ABA-08-ctx-outputs.abas)
+- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible - exact quantity read-backs, not per-asset predicates (probe ABA-20-value-predicate.abas).
+- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible - no mint census beyond per-asset exact pins (probe ABA-20-spend-mint-watch.abas).
+- Own-input holds-exactly-1-pool-NFT assert (:98) inexpressible (per-asset at-least predicates spell per probe ABA-20-value-predicate.abas; exact-1 plus own-input scoping do not).
+- NoScriptHash reference-script assert on own output (:99-100) inexpressible — no reference-script projection. (probe ABA-08-ctx-outputs.abas)
+- Five unchanged-field datum equalities token_a/token_b/pool_nft/lp_token/swap_fee (:101-105) inexpressible — need output datum plus datum equality. (probe ABA-08-ctx-outputs.abas)
 - All leg arithmetic unspellable (CU-010 posture): LP-supply equality and out_lp^2 <= out_a*out_b (:107-118); check_swap fee invariant with get_diff max(0,new-old) and fee_den=1000 (:29-48, :122-128) — operands unreadable regardless.
 - Raw-int redeemer: CASE labels are name stand-ins for 0/1/2; no integer CASE-label or redeemer-value comparison spelling exists (ABA-20 redeemer row).
 - USES PoolDatumV1 / DIM type PoolDatum is a campaign datum-module stand-in for the source's anonymous 6-tuple; AssetClass nested (PolicyId, TokenName) pair disclosed in comments only — no in-file TYPE (ABA-20).

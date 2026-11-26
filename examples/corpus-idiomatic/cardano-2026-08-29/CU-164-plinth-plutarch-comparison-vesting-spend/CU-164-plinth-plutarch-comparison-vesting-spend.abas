@@ -38,8 +38,8 @@
 ' rides in the Release payload), no transaction input/output
 ' inspection (the own-input lookup, the per-beneficiary ada
 ' sums over inputs and outputs, the continuation-output
-' search and its exactly-one count), no value or fee access,
-' no integer arithmetic for the schedule vested(t) = total *
+' search and its exactly-one count), no value or fee access beyond threshold predicates (ABA-20-value-predicate.abas),
+' no integer arithmetic for the schedule vested(t) = total * beyond legacy SELECT bodies (ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas)
 ' (t - start) / duration clamped to [0, total]
 ' (Vesting.hs:143-153), and no inline-datum decode of a
 ' continuation output. Rendering the beneficiary signature

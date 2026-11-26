@@ -39,7 +39,7 @@
 ' list fold, and no ledger arithmetic (ABA-08, ABA-13, ABA-20).
 ' Every balance, output-count, conservation, and
 ' datum-preservation leg of all three arms is therefore
-' inexpressible. Each arm's one signature leg is the only
+' inexpressible. Each arm's one signature leg is the only (probe ABA-08-ctx-outputs.abas)
 ' expressible leg, and alone it would let the signing party
 ' consume the escrow and keep the funds the arm must move —
 ' deposit lets the buyer pocket the seller's initialization

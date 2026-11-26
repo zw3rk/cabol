@@ -46,26 +46,30 @@
 '   :41, FromNegInf :42-43), but the checked ValidityStart view
 '   rejects infinite lower bounds when evaluated (LD-A3), so those
 '   ranges reject here as well.
-' - The validity interval reads only through fenced projections
-'   (Ctx.ValidityStart; Ctx.ValidityEnd in REQUIRE Ctx.ValidityEnd <
-'   bound form, probe ABA-21-validity-end-fence.abas), so the
-'   upper-bound half resolve_upper needs stays unreadable:
-'   resolve_upper, the Always/FromNegInf/ToPosInf arms, and the
-'   lower >= upper InvalidRange re-check (:50-54) cannot be
-'   evaluated. Named FUNCTIONs and in-file TYPEs exist on the surface
-'   (probes ABA-20-function-ok.abas, ABA-20-infile-type.abas), but the
-'   datatype and the abstraction range over the unspellable upper-bound
-'   half, so no helper over them is spellable here.
+' - The tx-end fence direction compiles (Ctx.ValidityStart reads the
+'   lower bound; REQUIRE Ctx.ValidityEnd < bound form, probe
+'   ABA-21-validity-end-fence.abas), but this pure-library source has
+'   no tx range to fence, so the fence expresses no source semantic.
+'   What stays unevaluated is the source-datatype resolution:
+'   resolve_upper over the Always/FromNegInf/ToPosInf arms and the
+'   lower >= upper InvalidRange re-check (:50-54), which range over the
+'   untranslated NormalizedTimeRange datatype (ABA-20). Named FUNCTIONs
+'   and in-file TYPEs exist on the surface (probes
+'   ABA-20-function-ok.abas, ABA-20-infile-type.abas), but no helper
+'   over the untranslated datatype arms is spellable here.
 ' - Because the module's one hard policy - rejecting InvalidRange
 '   shapes - cannot be enforced on the upper-bound side, accepting
 '   after the probe would authorize ranges the source itself calls
 '   invalid. The artifact therefore fails closed with a single
-'   REJECT (CU-017 posture); there are no branch points on this
-'   surface over which per-leg messages could hang.
-' - The probe does not widen the accept set (nothing is accepted);
-'   it carries the one range semantic this surface can spell, and
-'   fires the source's InvalidRange-class failure for bad lower
-'   bounds at the corresponding statement.
+'   REJECT (CU-017 posture); IF/ELSE branches compile (probe
+'   ABA-16-const-bytes.abas shows the shape), but no branch over the
+'   untranslatable datatype arms is spellable, so the single REJECT
+'   carries no per-leg messages.
+' - The DIM probe is unreached (the file refuses at :87:5): it would
+'   carry the one range semantic this surface can spell -- the
+'   lower-bound read -- and fire the source's InvalidRange-class
+'   failure for bad lower bounds at the corresponding statement. It
+'   widens no accept set (nothing is accepted).
 '
 ' Net acceptance relation (unreached: the file refuses at :87:5 with
 ' [ABAS-E2279], so no artifact ships): as written, the text would
@@ -87,9 +91,10 @@ VALIDATOR Normalize
     DIM EffectiveLower AS PosixTime = Ctx.ValidityStart
 
     ' Upper-bound resolution, the normalized-range classification,
-    ' and the lower >= upper re-check have no locked-surface reading
-    ' in the direction the source needs (the ValidityEnd fence spells
-    ' only the mirror, probe ABA-21-validity-end-fence.abas);
+    ' and the lower >= upper re-check have no locked-surface reading:
+    ' the tx-end fence direction compiles (probe
+    ' ABA-21-validity-end-fence.abas) but this library source has no
+    ' tx range, so the source-datatype arms stay unexpressed;
     ' nothing is authorized without them.
     REJECT "validity-range normalization cannot be verified"
 END VALIDATOR

@@ -40,14 +40,14 @@
 ' effective LOWER bound (Ctx.ValidityStart, LD-A3) and UPPER-bound
 ' fences (Ctx.ValidityEnd, ABA-46), the typed value predicates
 ' (ABA-25), and continuation output-datum reads (ABA-45); there is
-' still no transaction input/output inspection or census, and no
+' still no transaction input/output inspection or census (ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), and no
 ' output inline-datum decode beyond the continuation scan. The
-' accept arm therefore still owes inexpressible legs beside its
+' accept arm therefore still owes legs inexpressible on the input/value side (ABA-08-ctx-inputs.abas, ABA-20-value-predicate.abas) beside its
 ' signer leg: exactly one escrow input counted by payment
-' credential (index.pebble:54-56), which no census spelling
+' credential (index.pebble:54-56), which no census spelling beyond input iteration (ABA-08-ctx-inputs.abas, ABA-20-recursion.abas)
 ' counts, and the payment output's inline datum tagging it with
 ' the spent UTxO's own ref (index.pebble:66-69), whose own-ref
-' operand has no sanctioned spelling. The upper-bound fence
+' operand has no sanctioned spelling (own-ref needs the input projection per ABA-08-ctx-inputs.abas). The upper-bound fence
 ' (index.pebble:49-50) and the seller-payment floor
 ' (index.pebble:61-64) have sanctioned spellings now (ABA-46,
 ' ABA-25) but are not rendered while the arm's remaining legs
@@ -76,7 +76,7 @@
 ' Buyer and seller are typed PARAMETERs (lane 99 r30 B3 rewrite of
 ' the r27 relocation): the instance keys travel in the --params
 ' deployment sidecar, never in source text and never in the datum.
-' Price is consumed only by the inexpressible accept arm and is not
+' Price is consumed only by the accept arm inexpressible on the input/value side (ABA-08-ctx-inputs.abas, ABA-20-value-predicate.abas) and is not
 ' declared. The r27 four-field relocation is withdrawn: the datum is
 ' the source's one-field deadline again, so refund/settle fire on
 ' source-shaped deposits and the script address proves the pair.
@@ -88,7 +88,7 @@
 ' wherever a datum is present (buyer signature plus the
 ' strictly-past-deadline fence, index.pebble:73-82); settle matches
 ' wherever a datum is present (both signatures, :85-89). Accept
-' fails closed (value/input/output legs inexpressible, :41-70).
+' fails closed (value/input/output legs inexpressible beyond attested predicates/projections (ABA-20-value-predicate.abas, ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), :41-70).
 ' Recover's malformed/missing-datum sweeps reject at the datum gate
 ' (:92-95). Refund accepts the open-bound-at-deadline tick the
 ' source's raw-point strict > rejects (decided LD-A3 corner,
@@ -149,7 +149,7 @@ VALIDATOR TwoPartyEscrow
                 ' one: index.pebble:41-70,92-95; escrow.ts:13,16-17)
                 ' is deliberately unrouted: the accept legs
                 ' (upper-bound fence, input census, seller payment,
-                ' inline-datum tag) are inexpressible, and MATCH arms
+' inline-datum tag) are inexpressible beyond the attested fence/predicate shapes (ABA-21-validity-end-fence.abas, ABA-20-value-predicate.abas; input projections refuse per ABA-08-ctx-inputs.abas), and MATCH arms
                 ' must end with ACCEPT, so no honest WHEN AS
                 ' AcceptTrade arm exists. Do not add one. Tag-0
                 ' spends reject here; the source's accept path would

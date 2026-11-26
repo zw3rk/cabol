@@ -48,13 +48,16 @@
 ' None of that policy is expressible on this surface. There is no
 ' redeemers list or indexed pair lookup, no script-purpose value or
 ' equality test, no spelling for Withdraw(Script(hash)), and no
-' functions or higher-order callbacks -- the delegated computation,
+' higher-order callbacks (named non-recursive FUNCTIONs spell, probe
+' ABA-20-function-ok.abas) -- the delegated computation,
 ' the coercers and the validations are all caller-supplied (ABA-20).
 ' The redeemer shapes are generic record declarations; generics are
 ' unsanctioned (simple in-file TYPEs spell, probe ABA-20-infile-type.abas)
 ' and record-typed redeemer access beyond bare SELECT CASE REDEEMER
-' selection does not exist (scalar views spell in REQUIRE positions,
-' probe ABA-08-redeemer-key-view.abas; ABA-20). The source
+' selection does not exist in this SPENDING CONTEXT shape (record fields
+' bind only under MATCH Ctx.REDEEMER WHEN AS, probe ABA-20-sha2-ok.abas;
+' scalar views spell in REQUIRE positions, probe
+' ABA-08-redeemer-key-view.abas; ABA-20). The source
 ' carries no datum, so no USES schema is declared -- a stand-in
 ' would fabricate a construct with no source counterpart (ABA-03;
 ' CU-086 posture).

@@ -48,8 +48,8 @@ Lane uncertainties for the reviewer: License recorded verbatim as the row states
 ## adabasic
 
 - ApplyPool fully inexpressible (pool UTxO continuity, NFT/value shape, license window, order walk, stableswap invariant, mint equality) — fail-closed REJECT (ABA-22 rung b); net relation: accepts nothing, strictly stronger than source
-- WithdrawAdminFee fully inexpressible (single-script check, datum unchanged, surplus withdrawal to fee_to_index, admin asset, no-mint) — fail-closed REJECT
-- UpdateAmpOrStakeCredential fully inexpressible (only-amp-changes, value balances unchanged, admin asset, no-mint) — fail-closed REJECT
+- WithdrawAdminFee fully inexpressible (single-script check, datum unchanged, surplus withdrawal to fee_to_index, admin asset, no-mint) — fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
+- UpdateAmpOrStakeCredential fully inexpressible (only-amp-changes, value balances unchanged, admin asset, no-mint) — fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
 - CASE ELSE REJECT "invalid pool redeemer" added for surface totality (ABA-12); the source covers the same shapes via its total when plus typed redeemer decode failure
 - PoolParams (10 config fields) not carried: no sanctioned constant-literal spelling (ABA-16/ABA-24) and datum relocation would change the trust model (params pinned at deployment vs spend datum rewritten by every ApplyPool) — recorded gap
 - Redeemer payload fields (input_indexes, license_index, admin_index, fee_to_index) unreadable — locked surface sanctions only bare SELECT CASE REDEEMER selection (ABA-20)

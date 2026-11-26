@@ -45,7 +45,7 @@
 ' (ABA-22 reject-all posture); the policy each spend owes is
 ' stated above and in the lane limitations.
 '
-' The payees parameter has no validator-parameter construct on
+' The payees parameter has no faithful deployment-time pinning on (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas)
 ' this surface and relocates to the decoded datum by campaign
 ' default (ABA-24(3), CU-029 pattern): payee selection moves to
 ' output-datum configuration, so one script address can host many

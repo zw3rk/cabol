@@ -10,11 +10,11 @@ deviation — never a silent simplification.
 - Net acceptance relation: the artifact rejects every spend — strictly stronger than the source, which accepts its four action shapes.
 - Expressible legs (Owner/RecoveryKey IN Ctx.Signers; Finalize deadline Ctx.ValidityStart > FinalizationDeadline) are documented in owe-comments, not spelled — a spelled REQUIRE could not lead to ACCEPT and would not change the net relation (CU-022 Reveal-arm precedent).
 - InitiateWithdrawal's requestTime requires the validity-range upper bound (:136); only the lower-bound validity start is exposed, and substituting it would reintroduce the backdating attack the source rules out (:132-135).
-- requestTime + waitTime arithmetic (:137) has no spelling on the locked surface.
+- requestTime + waitTime arithmetic (:137) needs datum-operand addition, unattested (LET plus Int arithmetic spells over literal operands, probe ABA-20-let-arith.abas).
 - Status Idle/Pending comparisons (:106-109, :139, :147, :172, :182) have no enum-equality or constructor-literal spelling (ABA-16/ABA-20).
 - Datum Owner/RecoveryKey are ByteStrings in the source, lifted to PubKeyHash at :113/:168; the stand-in schema presents them as key hashes (same policy, recorded type presentation).
 - USES StateV1 is a campaign datum-module stand-in (no schema products resolve at this base), deliberately distinct from sibling CU-039's WithdrawDatumV1.
-- The source's ~30 inline error strings collapse to one REJECT message per arm plus owe-comments (the surface has no per-failure message channel).
+- The source's ~30 inline error strings collapse to one REJECT message per arm plus owe-comments (one message per arm keeps the record readable; each arm still rejects where the source fails).
 - Not run: dune exec adabasic -- parse (lane forbids compiler runs; locked-surface artifacts verify accepted-pending-route per checklist A5/A6 at this base) — controller owns verification.
 
 Lane uncertainties for the reviewer: Boundary mappings are grounded in the corpus-pinned scalus copy repositories/scalus3/scalus/ea3f939bdc3b, read this session (v1 Contexts.scala:141-145,253-260; v3 Contexts.scala:1093-1094) — the same pin CU-022 cites. The exclusive-bound exactness of Ctx.ValidityStart > deadline rests on LD-A3's integer-millisecond t+1ms reading. USES StateV1 is a stand-in; whether the controller's schema registry ships a product for it is outside this lane. Finalize's expressible deadline leg is deliberately documented, not spelled as a REQUIRE (it could not lead to ACCEPT); if the controller prefers spelled-but-dead legs, that is a one-line edit. Parse route not run — lane rules forbid compiler runs; controller verifies.

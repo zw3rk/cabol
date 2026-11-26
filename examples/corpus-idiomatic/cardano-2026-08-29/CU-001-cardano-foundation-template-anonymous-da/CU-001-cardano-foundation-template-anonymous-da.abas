@@ -26,7 +26,7 @@
 '
 ' Only the spending (reveal) half has a boundary on this surface:
 ' the locked grammar sanctions SPENDING CONTEXT alone, so the
-' mint/commit policy cannot be written here at all.
+' mint/commit policy is not expressible as a full leg here (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas; the commit output/datum pins need ABA-08-ctx-outputs.abas access).
 
 CONTRACT FamilyAnonymousData
 TARGET PlutusV3
@@ -45,7 +45,7 @@ VALIDATOR Reveal
     ' signer pkh with blake2b_256(pkh || nonce) equal to the
     ' committed id, scanned over the transaction's signatories.
     ' None is expressible here: no own-input or value/token
-    ' projection, no typed redeemer binding, no iteration over
+' projection and no typed redeemer binding (record access unattested, probe ABA-08-redeemer-key-view.abas); no signer-set iteration over
     ' Ctx.Signers, no byte concatenation, and no blake2b-256
     ' hashing. As written the reveal path ends in REJECT, but the unit
     ' ships nothing (see the gap note at the DIM above), so no fail-closed

@@ -25,12 +25,16 @@
 ' The locked AdaBasic surface exposes no transaction output or
 ' value inspection, so the three exact-payout legs (the head
 ' output sent to a party equals an exact lovelace-only value,
-' donation.hl:58-65,69-73) cannot be spelled; there is no
-' function, constant, or arithmetic statement for the split
-' helper (donation.hl:31-47); key-hash CONST literals spell (probe
+' donation.hl:58-65,69-73) cannot be spelled (asset predicates spell
+' but not exact pins, probe ABA-20-value-predicate.abas); the split helper
+' (donation.hl:31-47) spells its bindings (named FUNCTIONs, key-hash
+' CONSTs and Int arithmetic compile -- probes ABA-20-function-ok.abas,
+' ABA-20-keyhash-eq.abas, ABA-20-let-arith.abas) but has no expressible
+' consumer; key-hash CONST literals spell (probe
 ' ABA-20-keyhash-eq.abas), but baking instance keys into them is a
 ' trust-model change (ABA-16, FAM-2), and the consuming payout legs
-' are inexpressible. The one expressible
+' are inexpressible (probe ABA-20-value-predicate.abas pins the
+' asset-predicate boundary; exact pins stay missing). The one expressible
 ' leg, the admin signature, is kept: the baked admin key hash
 ' (donation.hl:27-28) travels in the decoded datum (ABA-24(3)
 ' relocation, CU-029 pattern) and is checked against Ctx.Signers.

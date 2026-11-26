@@ -34,7 +34,8 @@
 
 ' Buy owes per-output decomposition the locked surface cannot supply:
 ' no input/output enumeration, no address lookup, no exact-amount pins.
-' Lovelace-amount predicates (probe ABA-20-value-predicate.abas), bounded
+' Asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+' (probe ABA-20-value-predicate.abas), bounded
 ' output scans (probe ABA-13-foreach-ok.abas) and Int arithmetic incl. MOD
 ' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) exist, but the
 ' asset-name/address decomposition and quantity pins do not (the CU-047
@@ -53,10 +54,12 @@
 
 ' The validator parameters owner (Address) and fee_percentage_basis_point
 ' (Int) are pinned at script-hash time (marketplace.ak:23). The mined
-' MarketplaceDatumV1 schema relocates them first (owner PaymentKeyHash,
-' fee Int, then seller, price, policy, tokenName — CU-094 karda banner);
-' neither arm reads them (Buy fails closed; Close checks only the
-' seller), so they are inert payload here. Key selection for Close
+' MarketplaceDatumV1 schema is kept for the datum census only (no DIM
+' resolves through it, :66-67); the r27 relocation that moved them first
+' (owner PaymentKeyHash, fee Int, then seller, price, policy, tokenName)
+' is withdrawn -- an address is not a key hash (LIM:9). Neither arm reads
+' the validator parameters (Buy fails closed; Close checks only the
+' seller). Key selection for Close
 ' moves from the source's embedded datum Address to the relocated
 ' datum key hash; the source's stake-carrying and script seller
 ' addresses are unrepresentable (seller is narrowed Address ->

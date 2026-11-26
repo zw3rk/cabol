@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: vodka helper bodies (only_minted_token, che
 - Minting purpose inexpressible: only SPENDING CONTEXT is sanctioned (ABA-20/LD-A3); the file is an unreached record under the spending boundary (check refuses; the unit ships nothing), not deployable as a replacement (CU-201 pattern); nothing is accepted, rejected, or fail-closed by it.
 - Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. The source accepts the RMint and RBurn legs under their authorizations.
 - RMint leg wholly inexpressible (no transaction-input scan, no cross-input inline-datum read, no bytestring concat/count rendering, no mint-value inspection): per-leg REJECT, ABA-22 rung (b).
-- RBurn leg wholly inexpressible (no mint-map/value access): per-leg REJECT.
+- RBurn leg wholly inexpressible (mint census beyond own-policy exact pins per probe ABA-20-minting-own.abas, plus input-scan/datum-decode coupling): per-leg REJECT.
 - Validator parameters collection_name/oracle_nft have no locked spelling (FAM-2/ABA-16); ABA-24(3) datum relocation inapplicable because the policy has no script datum of its own - recorded gap, described in comments only.
 - OracleDatum not decodable here: no USES schema module exists for it on the locked surface; its lovelace_price/fee_address fields are policy-irrelevant to this validator.
 - CASE ELSE 'unsupported redeemer' arm added per the LD-A4 totality form; rejects-only, so no acceptance deviation from the source's exhaustive when.

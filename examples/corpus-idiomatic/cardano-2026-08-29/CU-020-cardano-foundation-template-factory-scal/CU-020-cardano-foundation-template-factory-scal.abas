@@ -51,9 +51,9 @@
 ' token name is burned, mint quantity -1 (:189-190). Own-input token
 ' inspection and mint inspection are not exposed on the locked
 ' surface (ABA-20), and the factory policy id and spending script
-' hash are validator parameters with no locked spelling and no safe
+' hash are validator parameters with no faithful deployment-time pinning (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and no safe
 ' datum relocation (ABA-24(3): the datum must not name its own
-' authorization policy), so the burn leg cannot be spelled; it keeps
+' authorization policy); exact pins spell only with datum operands (probe ABA-20-spend-mint-watch.abas), so the burn leg cannot be spelled; it keeps
 ' its REJECT statement below (unreached — check refuses at line 76).
 ' The source accepts creator-signed spends that burn the product NFT;
 ' this unit ships nothing, so no fail-closed posture is deployed and

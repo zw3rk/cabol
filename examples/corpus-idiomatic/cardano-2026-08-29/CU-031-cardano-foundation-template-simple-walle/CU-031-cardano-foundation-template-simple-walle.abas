@@ -82,7 +82,13 @@ TYPE Withdraw AS CONSTR 1 ()
 ' (mined-module nullary constructors do decode, probe
 ' ABA-03-zero-field-datum.abas, but no schema here provides one);
 ' the declaration below is
-' refused with [ABAS-E2279] at the DIM line. Do not "fix" this by
+' refused with [ABAS-E2279] at the DIM line. The owner key
+' (funds.ak:73-75 validator parameter) has no route (probe
+' ABA-20-param-select.abas pins the placement): PARAMETER with
+' SELECT CASE in a SPENDING CONTEXT validator is refused
+' ([ABAS-CTX-CORE]);
+' the Withdraw owner-sweep stays unspellable for want of the parameter.
+' Do not "fix" this by
 ' re-adding the one-field DIM (that decodes Constr 0 [B] datums the
 ' source rejects and rejects the unit datum the source accepts), by a
 ' factory-PARAMETER template (which would ignore the strictly-decoded

@@ -141,9 +141,9 @@
 ' token name; no address, credential or script-hash identity (the
 ' source derives own_hash from the spent input's payment
 ' credential, :228-230, and compares output addresses, :29);
-' no Option handling; no list iteration, indexing or ordering
-' check; no rational arithmetic (median, IQR fences, fee-rate
-' conversion); no byte-string or key-hash literal spelling; and of
+' no Option handling; no list iteration, indexing or ordering (probe ABA-13-foreach.abas)
+' check; no ordering/median over lists (Int arithmetic incl. / spells per probe ABA-20-let-arith.abas; median, IQR fences, fee-rate
+' conversion); no byte-string ordering or key-hash comparison beyond CONST equality (literals spell per probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas); and of
 ' the validity range only Ctx.ValidityStart is exposed, while
 ' every source time fence here is a whole-range entirely-after
 ' test over a datum-carried time plus a configuration length
@@ -152,7 +152,7 @@
 ' ManageSettings payload (which action), the RedeemRewards payload
 ' (who collects, which output index) and the OdvAggregate message
 ' are unreadable, and the (redeemer, datum) pairing that selects
-' the source's legs cannot be spelled -- each arm below rejects
+' the source's legs cannot be spelled -- each arm below rejects (probe ABA-20-recursion.abas)
 ' for every datum variant. Signer membership in Ctx.Signers is the
 ' one membership form this surface has (ABA-15), but neither
 ' source signer leg can use it: the multisig needs a threshold
@@ -169,7 +169,7 @@
 ' The nfts_config and oracle_conf parameters (the anchor utxo_ref,
 ' the oracle script hash, the platform auth NFT, the pause and
 ' dismissing period lengths, the fee token) cannot be carried:
-' this surface has no parameter construct and no sanctioned
+' this surface has no parameter construct and no sanctioned (probe ABA-13-foreach-ok.abas)
 ' constant-literal spelling (ABA-16, FAM-2, ABA-24), and
 ' relocating deployment-time configuration into a spender-supplied
 ' datum would move trusted protocol selection into transaction
@@ -183,7 +183,7 @@
 ' the source's legs and none of whose variants is record-shaped in
 ' a way a stand-in schema could carry; no schema module resolves at
 ' this base, in-file type declarations are pre-lock only (ABA-20),
-' and since no leg is expressible nothing reads the datum as a
+' and since every arm below rejects without datum tests, the datum stays undecoded as a
 ' typed record, so a stand-in module would fabricate a construct
 ' with no source counterpart (ABA-03; CU-142/CU-060 posture).
 '
@@ -192,7 +192,7 @@
 ' accepts a spending execution exactly when the selected (redeemer,
 ' datum) leg's checks above all hold, and a minting execution exactly
 ' when the MintToken / ScaleToken / BurnToken gates hold. On any shared
-' spending input the source accepts strictly more; this file has no
+' spending input the source accepts strictly more; MINTING CONTEXT pins (probe ABA-20-minting-own.abas) cover no minting leg here, so this file has no
 ' minting boundary at all. Nothing here may be deployed in the
 ' source's place.
 
@@ -255,7 +255,7 @@ VALIDATOR OracleManager
             REJECT "reward dismissal cannot be verified"
         CASE ELSE
             ' The source fails @"E3" on any other (redeemer, datum)
-            ' pairing (:534); the typed redeemer has no further
+' pairing (:534); the typed redeemer adds nothing beyond these
             ' variants (core/redeemer.ak:35-42).
             REJECT "unsupported redeemer"
     END SELECT

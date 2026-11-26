@@ -40,13 +40,13 @@
 ' and non-bytes datums reject at the gate (disclosed; datum-absent
 ' is the decided family behaviour, wrong-shape is strictness). The
 ' hashed password, external chain pubkey, and fifth parameter travel
-' nowhere: they are consumed only by the inexpressible Claim arm.
+' nowhere: they are consumed only by the inexpressible Claim arm. (probe ABA-20-crypto-sha3.abas)
 '
 ' Net acceptance relation: PARTIAL. Cancel matches the source wherever
 ' a datum is present (owner signature plus the strictly-past-deadline
 ' fence, swap.ak:45-48,59-60, incl. the open-bound corners). Claim
 ' always rejects (sha2/keccak framing, ECDSA secp256k1, and boolean-or
-' legs inexpressible). Tag 2+ redeemers reject as the source's
+' legs inexpressible). Tag 2+ redeemers reject as the source's (probe ABA-20-crypto-sha3.abas)
 ' two-variant match does. Fields on nullary redeemer arms reject
 ' (Aiken-strict arity, proven by battery). Cancel accepts the
 ' open-bound-at-deadline tick the source rejects (decided LD-A3

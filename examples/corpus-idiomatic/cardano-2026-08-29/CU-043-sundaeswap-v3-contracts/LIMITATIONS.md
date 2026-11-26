@@ -65,7 +65,7 @@ be deployed in the source's place (ABA-22)
 - All PoolScoop conjuncts inexpressible: context projections beyond Ctx.Signers/Ctx.ValidityStart (outputs, reference inputs, mint, withdrawals, datums, extra signatories, input-by-outref) unspellable (ABA-08, pinned by ABA-08-ctx-outputs.abas which refuses [ABAS-E2218] naming the absent TxOutputs field)
 - count_orders and the process_orders batch recursion inexpressible: no general per-output scan on the locked surface (bounded sanctioned-body loops
 spell, probe ABA-13-foreach-ok.abas; ABA-13, pinned by ABA-13-foreach.abas which refuses [ABAS-A4G-UNSUPPORTED-BODY] on an otherwise-sanctioned body)
-- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: LET-bound intermediates, named FUNCTIONs and lovelace-amount predicates exist
+- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: LET-bound intermediates, named FUNCTIONs and asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) exist
 (probes ABA-20-let-arith.abas, ABA-20-function-ok.abas,
 ABA-20-value-predicate.abas), but no flattening or address/credential-equality
 operands are sanctioned (ABA-20, arm restriction pinned by ABA-20-let.abas which refuses [ABAS-CTX-CORE]); the legs need predicates+flattening

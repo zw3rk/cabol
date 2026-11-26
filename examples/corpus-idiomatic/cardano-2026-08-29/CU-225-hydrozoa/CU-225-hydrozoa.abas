@@ -43,7 +43,7 @@
 ' commitment byte string; no schema module for VoteDatum resolves at
 ' this base, in-file type declarations are pre-lock only (ABA-20), and
 ' constructor payloads cannot be carried by a stand-in record (CU-142/
-' CU-145 precedent), so the file has no USES and its only DIM is the
+' CU-145 precedent), so the file carries no USES module (schema unresolvable at this base; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas) and its only DIM is the
 ' refused Ctx.Inputs projection below. Since every leg below is a
 ' REJECT record, nothing reads the datum as a typed record, and
 ' the AwaitingVote / Voted / Abstain posture ladder (:188-206) is
@@ -114,7 +114,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 140
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM BallotBoxInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, vote/tally/resolve/
+' has no checked lowering. Per the line-1 guard, vote/tally/resolve/ (probe ABA-03-bare-datum.abas)
 ' abstain still need reference inputs, commitment multisigs, value
 ' identity, and output datums; the source guard stands. The source
 ' accepts a Vote that ratchets a ballot box, a Tally that contracts

@@ -37,7 +37,7 @@
 ' script-credential requirement (:266-274, :296-307, :335-346). The DIM
 ' below reads the same spent-output inline datum through Ctx.Datum (the
 ' Spending ScriptInfo construction, LD-A3); as written a missing or malformed
-' datum ends in REJECT there; the (CU-011) sibling lacks this wrinkle:
+' datum ends in REJECT there; unlike the (CU-011) sibling, this unit re-runs per spent donation UTxO (:402-406).
 ' donation UTxOs sit at the same script address (:402-406), so a
 ' Withdraw or Reclaim transaction also runs this validator once per
 ' spent donation UTxO, with a DonationDatum (:60-64) in hand; those runs
@@ -59,7 +59,7 @@
 ' hence > and not >= (the ABA-21 helper-pinning method). On the
 ' non-finite class the source's false and the surface's evaluation
 ' reject both reject the transaction. isEntirelyBefore (:264-270)
-' constrains the validity upper bound, which has no spelling on this
+' constrains the validity upper bound; the fence spells (probe ABA-21-validity-end-fence.abas) but the arm is unverifiable on this
 ' surface.
 '
 ' The source accepts correctly formed Donate, Withdraw and Reclaim
@@ -109,7 +109,7 @@ VALIDATOR Crowdfunding
 
     SELECT CASE REDEEMER
         CASE Donate
-            ' Every Donate leg is inexpressible: the input-index
+' Every Donate leg is inexpressible as a full leg (input-index and output co-legs need ABA-08-ctx-inputs.abas / ABA-08-ctx-outputs.abas): the input-index
             ' self-guard (:263-264), the donation time fence —
             ' isEntirelyBefore rides the validity upper bound
             ' (:376-379; grounding above) — the positive amount

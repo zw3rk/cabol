@@ -1,4 +1,4 @@
-' RECORDED GAP (lane 99 r24): pinned 4-byte woop key unnameable (no key-literal spelling FAM-2) and rejected by the 28-byte pkh DIM; byte-equality scan needs raw signatories (Validator.purs:39-48); the surface refuses the projection below.
+' RECORDED GAP (lane 99 r24): pinned 4-byte woop key unnameable beyond the attested 28-byte PaymentKeyHash CONSTs (ABA-20-keyhash-eq.abas; FAM-2) and rejected by the 28-byte pkh DIM; byte-equality scan needs raw signatories (Validator.purs:39-48); the surface refuses the projection below.
 ' unit-id: CU-232-purus-example-contracts
 ' corpus-row: CC-0232
 ' source-repo: mlabs-haskell/purus
@@ -36,7 +36,7 @@
 '
 ' Key relocation (ABA-24(3), CU-148 pubkey precedent): the source pins
 ' the required key in the module (:53) -- a validator parameter applied
-' at the entry point -- and this surface has no sanctioned
+' at the entry point -- and this surface offers no sanctioned key spelling beyond 28-byte PaymentKeyHash CONSTs (ABA-20-keyhash-eq.abas);
 ' constant-literal key spelling (FAM-2 leaves the AdaBasic spelling an
 ' open decision; the compiler never hashes a label to invent an
 ' identity), so the key travels in the decoded datum instead: field

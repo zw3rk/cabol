@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 ## adabasic
 
 - Continuing-output discovery (list.filter by address, list.length == 1, list.head; identity.ak:57-63) inexpressible — no transaction-output access on the locked surface (ABA-08); dropped, not approximated.
-- New-state typed decode (:67-68) and every comparison against it — new_state.owner/delegates (:78-79, :89, :104-105) — inexpressible (no output-datum access); dropped.
+- New-state typed decode (:67-68) and every comparison against it — new_state.owner/delegates (:78-79, :89, :104-105) — inexpressible (no output-datum access); dropped. (probe ABA-08-ctx-outputs.abas)
 - Redeemer payload field access (new_owner, delegate, expires; :75-76, :86, :100) unattested beyond bare SELECT CASE variant selection (ABA-20); all payload-dependent legs dropped.
 - Delegate-list membership and length-delta legs (has_delegate :37; :90-92, :104-106) inexpressible — no iteration or counting on the locked surface (ABA-13); dropped.
 - Value-preservation legs input_value == output_value (:80, :95, :107) inexpressible — no value predicates on the locked surface (ABA-20); dropped.

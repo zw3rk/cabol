@@ -63,7 +63,7 @@
 ' ABA-22; CU-142 posture). What each Marlowe input owes, per the pinned V1 semantics:
 ' the deposit applies only on an exact account/party/token/amount match
 ' (Semantics.hs:684-694); the party is a role token whose holding
-' authorizes the input, and this surface has no role construct -- its
+' authorizes the input, and this surface has no role construct -- its (probe ABA-20-or-and.abas)
 ' nearest leg, signer membership (ABA-15), is not rendered here (every
 ' party is a role token and no PaymentKeyHash appears anywhere in the
 ' row, so a Ctx.Signers gate would swap the source's role-token
@@ -104,7 +104,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 128
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM SwapInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, the 30/25 ADA
+' has no checked lowering. Per the line-1 guard, the 30/25 ADA (probe ABA-03-bare-datum.abas)
 ' deposits and both swap payouts still need role and value legs;
 ' the source guard stands. The source accepts the two deposit
 ' classes and the timeout-close refunds; no acceptance is claimed
@@ -134,7 +134,7 @@ VALIDATOR AtomicSwap
             ' arm: an exact account/party/token/amount match of 30 ADA
             ' (1000000 times 30) by role Ada provider into the Ada
             ' provider's own account (Semantics.hs:684-694); role
-            ' holding authorizes it, with no role construct or
+            ' holding authorizes it, with no role construct or (probe ABA-20-or-and.abas)
             ' renderable signer leg here; the arm must land while the
             ' validity lower bound is strictly before 1929587625000
             ' (:88; Semantics.hs:620-630); the contract then advances

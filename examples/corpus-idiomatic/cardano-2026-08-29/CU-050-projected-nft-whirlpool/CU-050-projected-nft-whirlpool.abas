@@ -61,7 +61,7 @@
 ' - Unlocking (:189-196): the validity lower bound must be finite and
 '   the wait must have passed: for_how_long <= lower (:195).
 '
-' Every leg is inexpressible on this surface. Datum-variant
+' Every leg is inexpressible on this surface: datum-variant/field decode plus input/output/value projections are missing (probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas). Datum-variant
 ' discrimination over Owner and Status has no construct (ABA-20), so
 ' which arm applies cannot even be tested. The redeemer is a record,
 ' and redeemer access beyond bare REDEEMER constructor selection is
@@ -72,7 +72,7 @@
 ' Ctx.Signers spelling (ABA-15); no such field exists in any source
 ' variant, and re-typing the sum into a key-typed datum field would
 ' misstate the source datum for zero relational gain (the status
-' branches stay inexpressible), so no signer REQUIRE is written
+' branches stay inexpressible), so no signer REQUIRE is written (probe ABA-20-keyhash-eq.abas)
 ' (ABA-24 paragraph 3). The NFT arm needs input lookup by output
 ' reference and a value quantity check (:123-130) -- no input or value
 ' access (ABA-08). The Receipt arm needs the script's own credential
@@ -86,7 +86,7 @@
 ' ada_policy and ada_token_name have no CONST spelling either (ABA-16,
 ' FAM-2). The Unlocking claim compares a slot count against a slot
 ' bound (:195); the surface exposes only PosixTime Ctx.ValidityStart
-' (LD-A3), so the comparison cannot be spelled without misstating its
+' (LD-A3; tx-end fences spell per probe ABA-21-validity-end-fence.abas, but slot-unit bounds do not), so the comparison cannot be spelled without misstating its
 ' units, on top of the variant-field decode gap. Every leg therefore
 ' fails closed (ABA-22 rung b): accepting would authorize an
 ' unverified unlock, withdrawal or owner rotation.
@@ -135,7 +135,7 @@ VALIDATOR Hololocker
 
     ' Every policy leg -- owner-arm resolution, the Locked-to-
     ' Unlocking transition with its output and value conservation
-    ' checks, and the Unlocking claim -- is inexpressible on this
+    ' checks, and the Unlocking claim -- is inexpressible on this (probe ABA-08-ctx-outputs.abas)
     ' surface (gaps itemized in the header); fail closed rather than
     ' authorize an unverified unlock or withdrawal (ABA-22 rung b).
     REJECT "hololocker unlock cannot be verified"

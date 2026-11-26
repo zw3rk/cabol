@@ -47,16 +47,16 @@
 '
 ' Only the spending half has a boundary on this surface: the locked
 ' grammar sanctions SPENDING CONTEXT alone, so the mint policy
-' (bootstrap and burn-down) cannot be written here at all; the
+' (bootstrap and burn-down) exceed MINTING CONTEXT pins (probe ABA-20-minting-own.abas) and cannot be written here at all; the
 ' purpose constraint rejects mint executions, mirroring the
 ' source's else(_) fail catch-all. Each spend leg fails closed: the
 ' threshold rule needs list traversal, counting, and threshold
-' logic, and this surface has no loop, no list count or element
+' logic, and this surface has no general loop (bounded output scans spell per probe ABA-13-foreach-ok.abas), no list count or element
 ' access, and no AND/OR combination, so even a single-signer
-' weakening cannot be spelled; continuation output, inline-datum
+' weakening over the signer list cannot be spelled (bare signer gates spell per probe ABA-20-keyhash-eq.abas); continuation output, inline-datum
 ' equality, mint, value, and token-quantity inspection are not
 ' exposed (the context offers only Ctx.Signers and
-' Ctx.ValidityStart), and the script's own policy id has no
+' Ctx.ValidityStart), and the script's own policy id has no (probe ABA-20-keyhash-eq.abas)
 ' spelling. Accepting on a partial check would authorize unverified
 ' spends and state rotations, so every leg rejects. Net relation:
 ' strictly stronger than the source -- it accepts nothing -- while

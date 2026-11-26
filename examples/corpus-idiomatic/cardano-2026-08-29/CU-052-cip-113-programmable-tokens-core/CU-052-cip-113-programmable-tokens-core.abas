@@ -58,12 +58,12 @@
 '   local custody - fail-safe (:216-221). The unfracking validator is
 '   deliberately not a delegate (:79, :339-342): it never mints.
 '
-' Every leg is inexpressible on this surface. The minting purpose has
-' no boundary construct at all - only SPENDING CONTEXT is sanctioned
+' Every leg is inexpressible on this surface. The minting purpose exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the custody legs) and has
+' no rendering beyond that boundary here (probe ABA-20-minting-own.abas) - the registry-node custody and delegate-proof legs are unprojectable
 ' (ABA-20) - so this validator is an unreached record of the owed
 ' policy (check refuses at line 105; the unit ships nothing; nothing is
 ' accepted, rejected, or fail-closed by it). Further gapped, per leg:
-' the four script parameters have no construct and no sanctioned
+' the four script parameters have no construct and no sanctioned (probe ABA-13-foreach-ok.abas)
 ' constant-literal spelling, and the mint purpose reads no script
 ' datum they could relocate into (ABA-16, ABA-20, ABA-24; no
 ' placeholder consts, no fabricated hashes); the withdrawal proof
@@ -75,7 +75,7 @@
 ' into RegistryNode / TransferRedeemer / ThirdPartyRedeemer needs
 ' in-file type declarations and datum-variant discrimination beyond
 ' bare CASE labels (ABA-20); the delegate-redeemer lookup with
-' Withdraw-purpose and credential equality has no redeemers-map
+' Withdraw-purpose and credential equality has no redeemers-map (E2218 refusal class per probe ABA-08-ctx-inputs.abas)
 ' projection (ABA-08). No USES schema is declared: the mint endpoint
 ' reads no script datum, and the CASE labels below are the source's
 ' own constructor names in LD-A4's bare SELECT CASE REDEEMER shape.
@@ -110,7 +110,7 @@ VALIDATOR IssuanceMint
 
     ' The source's shared conjunct - a withdrawal carrying
     ' minting_logic_cred (:45-51) ANDed with the arm's custody check
-    ' (:128-135) - gates both arms below and is itself inexpressible
+    ' (:128-135) - gates both arms below and is itself inexpressible (probe ABA-13-foreach.abas)
     ' (iteration plus a withdrawals projection; ABA-13, ABA-08), so as
     ' written each arm ends in REJECT carrying that proof as owed.
     SELECT CASE REDEEMER

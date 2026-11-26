@@ -34,7 +34,8 @@
 '
 ' SPV1-SPV5 need per-output decomposition, asset-class construction,
 ' struct equality and joint enforcement the locked surface cannot supply:
-' lovelace-amount predicates (probe ABA-20-value-predicate.abas), MINTING
+' asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+' (probe ABA-20-value-predicate.abas), MINTING
 ' inspection (probe ABA-20-minting-own.abas), scalar redeemer views (probe
 ' ABA-08-redeemer-key-view.abas) and AND/OR (probe ABA-20-or-and.abas)
 ' spell, but not over these operands, so none of SPV1-SPV5 can be
@@ -53,9 +54,10 @@
 ' Datum wire shape (lane 99 r29 B3): the source struct Datum
 ' (contracts/faucet.hl:3-6) decodes on-chain as a List
 ' [withdrawalAmount, faucetTokenName] (Helios unListData field
-' getters); the sanctioned DIM at line 76 decodes Constr 0 only, so a
-' List datum would reject there too - a second gap leg alongside the
-' line-74 TxOutputs refusal. Do not "fix" this unit by re-adding a
+' getters); the refused DIM at line 77 declares a Constr-0 record, so a
+' List datum would reject there too -- and the unreached line-78
+' TxOutputs projection is a second gap leg. Do not "fix" this unit
+' by re-adding a
 ' Constr DIM: that accepts Constr datums the source rejects and
 ' rejects every List datum the source accepts.
 
@@ -86,7 +88,9 @@ VALIDATOR Faucet
             ' tokens (SPV2) and exactly one access token (SPV3),
             ' and an inline continuing datum equal to the input
             ' datum (SPV4). Output, value, asset-class,
-            ' redeemer-field, and datum-equality access is not
+            ' redeemer-field in this SPENDING CONTEXT + SELECT CASE shape
+            ' (record fields bind only under MATCH Ctx.REDEEMER WHEN AS,
+            ' probe ABA-20-sha2-ok.abas), and datum-equality access is not
             ' exposed on the locked surface, so the withdrawal
             ' cannot be verified.
             REJECT "withdraw cannot be verified"

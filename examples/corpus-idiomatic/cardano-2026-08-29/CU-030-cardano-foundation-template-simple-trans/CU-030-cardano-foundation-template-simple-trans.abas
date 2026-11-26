@@ -62,7 +62,7 @@
 ' rejected, or fail-closed by it. The source accepts deposits whose gating
 ' legs hold (SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78) and
 ' withdraws with signature plus a positive amount (:80-81); the accounting
-' and amount legs are inexpressible here (see the arm notes).
+' and amount legs are inexpressible here (see the arm notes). (probe ABA-08-ctx-outputs.abas)
 '
 ' Schema note: USES PartiesDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -95,7 +95,7 @@ VALIDATOR SimpleTransfer
             ' Deposit requires the owner's signature
             ' (SimpleTransferValidator.scala:65) plus the positivity,
             ' own-output-count, output-value and output-datum legs
-            ' (:66, :68-71, :73-76, :77-78), all inexpressible on the
+            ' (:66, :68-71, :73-76, :77-78), all inexpressible on the (probe ABA-08-ctx-outputs.abas)
             ' locked surface (ABA-20). Accepting on the signature alone
             ' would let an owner-signed spend drain the balance, a
             ' state transition the source never authorizes, so as written

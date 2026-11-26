@@ -102,7 +102,7 @@
 ' arithmetic (ABA-13, ABA-20). Each leg decodes other UTxOs' inline data
 ' into ServiceDatum / PaymentDatum / PenaltyDatum records; in-file type
 ' declarations are pre-lock only (ABA-20) and no schema module resolves at
-' this base, so as written the artifact has no USES and no DIM, and the
+' this base, so as written the artifact declares neither USES nor DIM, and the
 ' Payment-vs-Penalty split across MerchantWithdraw/Unsubscribe/
 ' SubscriberWithdraw is unobservable because as written every leg ends
 ' in REJECT (CU-142, CU-150 precedent). The redeemer payloads (the
@@ -112,7 +112,7 @@
 '
 ' The two validator parameters service_policy_id and account_policy_id
 ' (:13) do not relocate into a datum (ABA-24(3)): there is no decoded
-' datum position to receive them, no sanctioned constant-literal spelling
+' datum position to receive them; policy-id literal spelling is unattested (ByteString/key-hash CONSTs spell per probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas)
 ' (ABA-16, FAM-2), and every consumer is an inexpressible leg (CU-150
 ' precedent).
 '

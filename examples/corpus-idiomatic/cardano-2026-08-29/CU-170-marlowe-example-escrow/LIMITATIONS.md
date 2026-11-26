@@ -41,7 +41,7 @@ Lane uncertainties for the reviewer: Payout-timing judgment call for the reviewe
 - Role-token authorization unmappable: parties are Role TokenName (Types.hs:122-127), no PaymentKeyHash anywhere in the row; no Ctx.Signers gate added (would swap the authorization model and invent an identity: FAM-2/ABA-16; CU-146 rule).
 - Four timeout fences (POSIX-ms constants vs interval end/start, Semantics.hs:620-629) unspellable: full validity interval unspelled (ABA-20); no constant-literal spelling (ABA-16/FAM-2 open decision; no corpus artifact compares ValidityStart against a literal) — recorded gaps, not partial guards.
 - Value movement (50000000-ada deposit credit escrow.yaml:45-47; pays :71-79 and :110-118) needs value predicates — ABA-20 gap.
-- Redeemer list-and-merkleization wrapper (MarloweInput = [MarloweTxInput], MerkleizedTxInput) has no surface spelling; arms use the InputContent algebra instead.
+- Redeemer list-and-merkleization wrapper (MarloweInput = [MarloweTxInput], MerkleizedTxInput) has no surface spelling beyond the scalar key view (ABA-08-redeemer-key-view.abas); arms use the InputContent algebra instead.
 - Off-chain scenario plumbing (wallets, mint, balance checks, AutoRun/Withdraw) untranslated — no on-chain counterpart; purpose: spending grounded in the contract-UTxO apply boundary (YAML :140/:181/:221-223).
 - Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 111; no artifact ships (see RECORDED GAP above).
 

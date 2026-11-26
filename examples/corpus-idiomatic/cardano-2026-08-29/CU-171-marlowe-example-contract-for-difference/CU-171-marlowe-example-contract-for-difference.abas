@@ -85,14 +85,14 @@
 ' 0 and 1000000000, the settlement caps 30000000 and 20000000, and the six
 ' POSIX-millisecond timeout constants) therefore stay source literals
 ' documented here instead of relocating into a datum (ABA-24(3) not
-' triggered: no leg reads a datum).
+' triggered: every leg below is datum-free).
 '
 ' Leg records (ABA-22): every leg below is a REJECT record -- the CU-145
 ' reject-all record, as in CU-169/CU-170. What each Marlowe input owes,
 ' per the pinned
 ' V1 semantics: a deposit applies only on an exact account/party/token/amount
 ' match (Semantics.hs:684-694); the party is a role token whose holding
-' authorizes the input, and this surface has no role construct -- its nearest
+' authorizes the input, and this surface has no role construct -- its nearest (probe ABA-20-or-and.abas)
 ' leg, signer membership (ABA-15), is not rendered (CU-146 rule): every party
 ' is a role token and no PaymentKeyHash appears anywhere in the row, so a
 ' Ctx.Signers gate would both swap the source's role-token authorization for
@@ -130,7 +130,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 153
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM CfdInputs AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, margins, prices,
+' has no checked lowering. Per the line-1 guard, margins, prices, (probe ABA-03-bare-datum.abas)
 ' and settlement still need state, value, and output legs; the
 ' source guard stands. The source conditionally accepts the
 ' scenario's input events at their stages; no acceptance is
@@ -173,7 +173,7 @@ VALIDATOR ContractForDifference
             ' (Semantics.hs:620-630), not by notify.
             REJECT "contract for difference notification cannot be verified"
         CASE ELSE
-            ' InputContent has no other constructors
+' InputContent's constructor list ends here
             ' (Semantics/Types.hs:337-340); this covers the redeemer-shape
             ' class the typed decode rejects, including the timeout-close
             ' refunds (Semantics.hs:594-598).

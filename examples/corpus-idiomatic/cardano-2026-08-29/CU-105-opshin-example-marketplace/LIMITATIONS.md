@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Buy leg fail-closed: check_paid (some output paying >= price lovelace to vendor address) is inexpressible — no output iteration, value predicate, or address comparison; artifact rejects all buys including correctly paid ones (strictly stronger on this leg).
-- check_single_utxo_spent (exactly one contract-UTxO input) is inexpressible (no input iteration/counting, no own-address projection); as written (unreached — the unit refuses with [ABAS-E2287] at CU-105-opshin-example-marketplace.abas:69:20 and ships no artifact) Unlist would accept without the anti-double-spend guard (strictly weaker on this leg as text); intended record, unshipped.
-- check_integrity(redeemer) has no equivalent; CASE ELSE constructor dispatch rejects malformed/unknown redeemers instead.
+- Buy leg fail-closed: check_paid (some output paying >= price lovelace to vendor address) is inexpressible - no general output iteration (probe ABA-13-foreach.abas); per-asset predicates spell (probe ABA-20-value-predicate.abas) but decomposition and address pins do not; artifact rejects all buys including correctly paid ones (strictly stronger on this leg).
+- check_single_utxo_spent (exactly one contract-UTxO input) is inexpressible (no input iteration/counting, no own-address projection); as written (unreached — the unit refuses with [ABAS-E2287] at CU-105-opshin-example-marketplace.abas:69:20 and ships no artifact) Unlist would accept without the anti-double-spend guard (strictly weaker on this leg as text); intended record, unshipped. (probe ABA-08-ctx-inputs.abas)
+- check_integrity(redeemer) has no equivalent; CASE ELSE constructor dispatch rejects malformed/unknown redeemers instead. (probe ABA-20-recursion.abas)
 - check_integrity(datum) is approximated by the typed DIM decode (missing/malformed datum rejects at DIM); recursive OpShin schema-integrity parity is not claimed.
 - USES ListingDatumV1 is a campaign datum-module stand-in with no resolvable schema product at this base (fixture VestingDatumV1 parity); controller owns schema provisioning.
 - Datum fields Price and Vendor are decoded but never read — their only consumer, check_paid, is the fail-closed leg.

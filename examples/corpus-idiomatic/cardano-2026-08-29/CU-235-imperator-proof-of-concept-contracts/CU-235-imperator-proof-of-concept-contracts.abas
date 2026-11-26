@@ -40,7 +40,7 @@
 ' Recorded deviations: the source passes the key hash positionally
 ' as the bare datum itself (function(pkh, _, ctx) at
 ' validator.pluto:1); the locked DIM decodes only tag-0 Constr
-' records through USES modules, so the bare positional datum has no
+' records through USES modules, so the bare positional datum has no (probe ABA-03-bare-datum.abas)
 ' checked lowering (refused at the DIM below). The counting loop
 ' (validator.imp:6-12) and the four trace statements have no
 ' locked-surface constructs (no loop, ABA-13; no trace statement);
@@ -66,7 +66,7 @@ VALIDATOR SigCheck
     ' The source passes the key hash positionally as the bare datum
     ' (function(pkh, _, ctx), validator.pluto:1): bytes, not a Constr
     ' record. The locked DIM decodes only tag-0 Constr records
-    ' through USES modules; a bare-bytes DIM has no checked lowering
+    ' through USES modules; a bare-bytes DIM has no checked lowering (probe ABA-03-bare-datum.abas)
     ' and is refused with [ABAS-E2279] at the line below. Do not
     ' "fix" this by re-adding the one-field DIM: that decodes Constr
     ' 0 datums the source rejects and rejects every positional datum

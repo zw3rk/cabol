@@ -82,8 +82,9 @@
 ' decode and bare redeemer constructor selection. None of the policy
 ' is expressible on this surface: no transaction input, output,
 ' value or tx-datums access, no address or payment-credential
-' inspection, no per-output quantity lookup (lovelace-amount predicates
-' and Int arithmetic spell, probes ABA-20-value-predicate.abas and
+' inspection, no per-output quantity lookup (asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) and Int
+' arithmetic spell, probes ABA-20-value-predicate.abas and
 ' ABA-20-let-arith.abas, but not exact per-output pins) for the oil
 ' and fee legs, no sha3_256 for the share class name, no hash or
 ' datum-variant equality (DatumHash/NoDatum: no such values on the surface;
@@ -98,11 +99,12 @@
 ' bounds (probes ABA-08-redeemer-key-view.abas, ABA-21-validity-end-fence.abas),
 ' not the inputs/outputs this policy needs (ABA-08); the gap table is
 ' ABA-20. The deadline gate
-' reads the validity END (:57-58, :169); the upper bound reads only
-' through the ValidityEnd fence (REQUIRE Ctx.ValidityEnd < bound, probe
-' ABA-21-validity-end-fence.abas), whose direction cannot spell this gate --
-' comparing the deadline against ValidityStart would swap the bound, so no
-' deadline REQUIRE is written here. Scalar redeemer views spell in REQUIRE
+' reads the validity END (:57-58, :169); the fence direction spells this
+' gate (REQUIRE Ctx.ValidityEnd < bound, probe
+' ABA-21-validity-end-fence.abas) -- comparing the deadline against
+' ValidityStart would swap the bound, so the fence reads END, not START.
+' No deadline REQUIRE is written here because the arm is fail-closed at
+' dispatch on the input/output/iteration legs above. Scalar redeemer views spell in REQUIRE
 ' positions (probe ABA-08-redeemer-key-view.abas) but record payloads do
 ' not, so the request_indices payload cannot be read (ABA-12, ABA-20).
 '

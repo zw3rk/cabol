@@ -47,7 +47,7 @@
 '   (ABA-20).
 '
 ' None of that policy is expressible here. There is no byte-array
-' take/drop or big-endian integer read, no hash builtin spelling
+' take/drop or big-endian integer read, no hash builtin spelling (probe ABA-20-crypto-sha3.abas)
 ' (crypto predicates are pre-lock, ABA-20), and no record-typed
 ' redeemer access beyond bare SELECT CASE REDEEMER selection - this
 ' redeemer is a struct with no variants to select (ABA-20). The
@@ -59,12 +59,12 @@
 ' view rejects when evaluated (LD-A3; the CU-089 record). No
 ' zero-knowledge or Groth16 verification exists on this surface,
 ' and the embedded verification key would need a byte-array
-' constant-literal spelling - no sanctioned constant spelling
+' constant-literal spelling (ByteString CONSTs spell per probe ABA-16-const-bytes.abas) - no Groth16 verifier spelling
 ' exists at all (FAM-2, ABA-16). There is no list head or iteration
 ' (ABA-13) and no functions to carry zk_verify_or_fail (ABA-20).
 '
 ' zk_login_id is deployment-time configuration: part of the script
-' hash and a bound Groth16 public input. The locked surface has no
+' hash and a bound Groth16 public input. The locked surface has no (probe ABA-13-foreach-ok.abas)
 ' parameter construct, and relocating it into a spender-supplied
 ' datum would move the identity the proof must bind into
 ' transaction data, changing the policy (ABA-24); it is recorded,
@@ -96,7 +96,7 @@ VALIDATOR ZkLogin
     DIM ZkLoginInputs AS Integer = Ctx.Inputs
 
     ' The key split, the ephemeral-signature membership, the epoch
-    ' fence, and the Groth16 proof all have no locked-surface
+    ' fence, and the Groth16 proof all have no locked-surface (probe ABA-20-bls-pairing.abas)
     ' reading; nothing is authorized without them.
     REJECT "zk login cannot be verified on this surface"
 END VALIDATOR

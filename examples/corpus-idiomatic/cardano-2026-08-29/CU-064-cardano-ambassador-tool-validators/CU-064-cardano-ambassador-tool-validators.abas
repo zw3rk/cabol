@@ -58,18 +58,18 @@
 ' No USES module is declared and no DIM is written: the source binds
 ' its spending datum as _datum (spend.ak:9) and never reads it, so a
 ' stand-in ProposalDatumV1 record would add a reject condition the
-' source lacks (a None-datum spend is accepted upstream) and fabricate
+' source never imposes (a None-datum spend is accepted upstream) and fabricate
 ' policy content with no exercised counterpart (ABA-03; the
 ' CU-085/CU-087/CU-060 no-USES posture). The oracle_nft parameter is
-' deployment-time configuration: the surface has no parameter
-' construct and no sanctioned constant-literal spelling (FAM-2,
+' deployment-time configuration: the CONTEXT surface offers no parameter form (legacy PARAMETER spells per probe ABA-13-foreach-ok.abas); no
+' construct for it and no policy-id literal spelling (ByteString CONSTs spell per probe ABA-16-const-bytes.abas; FAM-2,
 ' ABA-16), and relocating it into a spender-supplied datum would move
 ' trusted oracle selection into transaction data, changing the policy
 ' (ABA-24); it is recorded, not relocated (CU-227/CU-060 precedent).
 '
 ' The source's checks are expect-based gates: a spend whose oracle
 ' reference input is missing or malformed, whose own input cannot be
-' resolved, whose value lacks the proposal token, or whose mint is not
+' resolved, whose value misses the proposal token, or whose mint is not
 ' the single-token burn aborts (recorded source policy, not shipped).
 ' The source accepts the spend when a reference input carries exactly
 ' one oracle-NFT token under the parameter policy with an inline

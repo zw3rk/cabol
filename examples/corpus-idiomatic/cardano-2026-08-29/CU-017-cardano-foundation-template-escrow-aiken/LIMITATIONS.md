@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - RecipientDeposit: source requires exactly one input and one output at the script address; no transaction input/output access on the locked surface (ABA-08) — gap; arm rejects.
-- RecipientDeposit: inline-datum decode of the input and output UTxOs (Initiation -> ActiveEscrow with initiator/recipient/bundle continuity) has no locked-surface spelling — gap; arm rejects.
+- RecipientDeposit: inline-datum decode of the input and output UTxOs (Initiation -> ActiveEscrow with initiator/recipient/bundle continuity) has no locked-surface spelling — gap; arm rejects. (probe ABA-08-ctx-outputs.abas)
 - RecipientDeposit: output value >= input value + recipient deposit with extra ada allowed (value_geq/merge/from_asset_list over PolicyId x AssetName x Int) — value predicates unattested (ABA-20) — gap.
 - CancelTrade Initiation regime (initiator signature alone reclaims) needs address_pub_key derivation from a datum Address; no Address->PaymentKeyHash spelling exists (FAM-2 forbids inventing identity) — gap.
 - CancelTrade ActiveEscrow regime: either-party signature (one_of_keys_signed) is a disjunction; boolean OR is unattested on the locked surface (ABA-20) — gap.

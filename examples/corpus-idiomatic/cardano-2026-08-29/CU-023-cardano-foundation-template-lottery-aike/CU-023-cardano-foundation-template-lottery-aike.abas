@@ -28,7 +28,7 @@
 ' surface. The locked surface exposes no bytestring literal or
 ' equality spelling (the source's empty-bytes reveal sentinels,
 ' lottery.ak:22-24), no redeemer payload binding, no blake2b_256 or
-' other crypto predicate, no mint/burn inspection (only_minted_token
+' other crypto predicate, no exact mint/burn pins without datum operands (exact pins spell with datum operands, probe ABA-20-spend-mint-watch.abas; only_minted_token
 ' ... -1, lottery.ak:100-105, 114-119, 137-142), no output/address
 ' inspection (script_utxo_consumed, lottery.ak:71-76), and no integer
 ' arithmetic (end_reveal + delta, lottery.ak:111; the
@@ -37,7 +37,7 @@
 ' keeps its REJECT below (unreached — check refuses at line 73);
 ' the unit ships nothing: nothing is accepted, rejected, or fail-closed by it.
 '
-' The validator parameters policy_id and _game_index have no
+' The validator parameters policy_id and _game_index have no faithful deployment-time pinning (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas); the record keeps the
 ' locked construct (ABA-24(3)). policy_id selects the spent input
 ' by token presence (lottery.ak:52-53) and gates the burn;
 ' relocating it into the datum would change the policy, so it is
@@ -112,10 +112,10 @@ VALIDATOR Lottery
         CASE Timeout2
             ' P1 revealed, P2 silent past the +delta grace: n2
             ' still unrevealed, validity after end_reveal + delta
-            ' (arithmetic has no spelling on this surface),
+' (datum-operand addition unattested, probe ABA-20-let-arith.abas),
             ' player1 signs, close, burn (lottery.ak:110-119).
             ' Both the deadline and the unrevealed precondition
-            ' are inexpressible; player1-signed alone would let
+' are unprovable together; player1-signed alone would let
             ' P1 claim the pot mid-game, so as written it ends in REJECT.
             REJECT "timeout 2 cannot be verified"
         CASE Settle
@@ -123,7 +123,7 @@ VALIDATOR Lottery
             ' the winner and only the winner may sign, then the
             ' state UTxO closes and the token burns
             ' (lottery.ak:124-143). Decoding the numbers and
-            ' computing parity (int.from_utf8, mod 2) has no
+' computing parity (int.from_utf8 decode plus mod 2; MOD spells, probe ABA-20-int-mod.abas, but the int-decode step has no
             ' spelling here, so the winner-only-signer
             ' requirement, the leg's entire point, cannot be
             ' enforced; as written it ends in REJECT.

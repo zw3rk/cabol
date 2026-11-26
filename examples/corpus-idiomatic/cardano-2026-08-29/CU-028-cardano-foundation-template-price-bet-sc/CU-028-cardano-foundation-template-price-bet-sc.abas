@@ -70,16 +70,16 @@
 '   test). Accepting a join would authorize an unverified state
 '   transition.
 ' - Win's oracle authentication (:110-145) is entirely
-'   inexpressible: no reference-input access (:110
+'   inexpressible: no reference-input access (:110 (probe ABA-08-ctx-inputs.abas)
 '   tx.referenceInputs.at(index); the Win index payload bind is
 '   sanctioned since (ABA-12 amendment) but unrendered while the
-'   reference-input co-legs stay inexpressible), no address
+'   reference-input co-legs stay inexpressible), no address (probe ABA-08-ctx-inputs.abas)
 '   credential projection or bytestring equality against
 '   oracleScriptHash (:111-115), no reference-input value probe
 '   for the one-shot beacon quantityOf(oracleScriptHash, "ORACLE")
 '   (spent/own-context value predicates are sanctioned since,
 '   ABA-25, but no ABA-25-family probe reads reference inputs)
-'   (:117-126; the beacon-name constant also has no
+'   (:117-126; the beacon-name constant also has no (probe ABA-16-const-key.abas)
 '   constant-literal spelling, ABA-16), no oracle-datum read
 '   (:128-131, pricebet.OracleState — a type defined outside this
 '   file), hence no oracle-timestamp-in-range check (:133-138)
@@ -106,7 +106,7 @@
 '
 ' The validator parameter oracleScriptHash is deliberately NOT
 ' relocated into the datum: its only consumers are the
-' inexpressible oracle-authentication legs, the artifact never
+' inexpressible oracle-authentication legs, the artifact never (probe ABA-08-ctx-inputs.abas)
 ' reads it, and a datum field would be dead payload (ABA-24(3);
 ' CU-031 wallet_script_hash, CU-094 owner/fee, CU-152 Account
 ' precedent).
@@ -123,7 +123,7 @@
 ' distinct from sibling CU-027's aiken price-bet shape and from
 ' CU-008's Bet ConfigV1. The spend entry's own-input precondition
 ' (:57 findOwnInputOrFail) and datum presence (:54 getOrFail)
-' have no distinct surface spelling: the typed DIM below carries
+' are covered by the typed DIM below, which carries
 ' the required decode, and a missing or malformed datum rejects
 ' there.
 

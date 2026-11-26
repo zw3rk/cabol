@@ -56,8 +56,9 @@ VALIDATOR TokenTransfer
     ' lacking the expected policy are spendable by anyone (dust
     ' escape hatch).
     '
-    ' Value inspection is limited to the sanctioned lovelace-amount
-    ' predicates (probe ABA-20-value-predicate.abas) and iteration to
+    ' Value inspection is limited to the sanctioned asset predicates
+    ' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+    ' (probe ABA-20-value-predicate.abas) and iteration to
     ' bounded sanctioned-body scans (probe ABA-13-foreach-ok.abas; ABA-13
     ' supports no general per-output scan), so the asset-presence test,
     ' the target-asset-name check, and the anti-batching scan over the

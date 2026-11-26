@@ -8,18 +8,18 @@ deviation — never a silent simplification.
 
 - Minting arm not rendered (Start-mint + burn, Auction.scala:367-466): only SPENDING CONTEXT is sanctioned (ABA-20); the 'purpose: spending' header reflects the rendered arm only.
 - Redeemer payload binding unattested (ABA-20): Action.Bid amount/bidder/indices (:77-83) unreadable, so the whole Bid leg fails closed (REJECT, ABA-22 rung b) — source accepts formed bids, artifact accepts none.
-- Bid time fence isEntirelyBefore (:175-178) reads the validity upper bound (pinned copy v1 Contexts.scala:264-270); no upper-bound spelling exists (LD-A3) — not translated.
-- Input-index self-guard input.outRef === txOutRef (:120) inexpressible (redeemer indices unreadable).
-- Bidder-signature (:181-184) and seller-cannot-bid (:187-190) checks inexpressible (bidder unreadable).
-- Bid amount-raise check (:193-196) inexpressible (amount unreadable).
+- Bid time fence isEntirelyBefore (:175-178) spells as a ValidityEnd fence (probe ABA-21-validity-end-fence.abas); the Bid leg stays untranslated on its redeemer-payload and continuing-output co-legs (probes ABA-08-redeemer-key-view.abas, ABA-08-ctx-outputs.abas) — recorded gap.
+- Input-index self-guard input.outRef === txOutRef (:120) inexpressible (redeemer indices unreadable). (probe ABA-08-redeemer-key-view.abas)
+- Bidder-signature (:181-184) and seller-cannot-bid (:187-190) checks inexpressible (bidder unreadable). (probe ABA-08-redeemer-key-view.abas)
+- Bid amount-raise check (:193-196) inexpressible (amount unreadable). (probe ABA-08-redeemer-key-view.abas)
 - Continuing-output legs (:199-234: address pin, datum equality, NFT preserved, lovelace >= bid) inexpressible — no output/value access on surface (ABA-08).
-- Refund-to-previous-bidder legs (:237-252) inexpressible (outputs unreadable).
+- Refund-to-previous-bidder legs (:237-252) inexpressible (outputs unreadable). (probe ABA-08-ctx-outputs.abas)
 - One-auction-NFT-per-tx fold (:273-284) inexpressible (no loop, ABA-13; no input access).
 - HighestBidder Option field uninspectable: seller-signature leg (:345-348) tightened to always-required — a strengthening vs source, which requires it only when no bids exist.
-- Winner != seller check (:289-292) inexpressible (field-to-field equality unattested).
-- Winner output legs (:295-315) and no-bid NFT-reclaim outputs (:350-365) inexpressible (no output/value access).
-- Seller payout legs (:318-340), including the scriptHash tag-datum requirement, inexpressible.
-- One-shot TxOutRef validator parameter not rendered: spend() binds it unused (:109-114); it is consumed only by the inexpressible mint arm (:392-396) — no datum relocation needed.
+- Winner != seller check (:289-292) inexpressible (field-to-field equality unattested). (probe ABA-20-keyhash-eq.abas)
+- Winner output legs (:295-315) and no-bid NFT-reclaim outputs (:350-365) inexpressible (no output/value access). (probe ABA-08-ctx-outputs.abas)
+- Seller payout legs (:318-340), including the scriptHash tag-datum requirement, inexpressible. (probe ABA-08-ctx-outputs.abas)
+- One-shot TxOutRef validator parameter not relocated: spend() binds it unused (:109-114); it is consumed only by the mint arm (:392-396), which the record leaves unwritten — no datum relocation needed.
 - Script-credential requirement on the auction input (:119-130) carried only implicitly by the SPENDING purpose constraint.
 - Net acceptance relation: the artifact rejects every spend — strictly stronger than the source (artifact comments state this in place).
 - USES DatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); named for the source case class Datum, deliberately distinct from sibling CU-005's AuctionDatumV1 (aiken shape, auction.ak:21-30).

@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - m-of-n threshold signature rule (signed_within_threshold, utils.ak:56-81) inexpressible: no loop, no list count or element access, no AND/OR (ABA-13/ABA-20); even a 1-of-m weakening cannot be spelled (datum.signers is a list) — all three spend legs fail closed (CU-144 precedent).
 - Continuation-output access (same-credential check, inline-datum equality/datum rewrite) unexposed: context offers only Ctx.Signers and Ctx.ValidityStart (ABA-08) — Sign/Update legs cannot verify state continuity.
 - Value/mint/token-quantity inspection (quantity_of, tokens, spending_limit headroom, burn -1) unexposed on the locked surface — Sign's limit, Update's value continuity, Remove's burn unverifiable.
-- The script's own policy id (own_policy) has no spelling on this surface (CU-084 precedent).
+- The script's own policy id (own_policy) has no spelling on this surface (CU-084 precedent). (probe ABA-20-keyhash-eq.abas)
 - USES MultisigDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at this base — disclosed in artifact schema note.
 - Required typed decode mirrors `expect Some(d) = datum_option` but is a moot tightening under reject-all — disclosed in artifact.
 - Net acceptance relation (ABA-22): strictly stronger than the source — the artifact rejects every spend; the source accepts qualifying init/end mints and sign/update/remove spends.

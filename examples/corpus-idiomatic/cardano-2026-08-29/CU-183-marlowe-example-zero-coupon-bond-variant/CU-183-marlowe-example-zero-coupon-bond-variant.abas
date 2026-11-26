@@ -83,7 +83,7 @@
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-694); the
 ' party is a role token whose holding authorizes the input, and this
-' surface has no role construct -- its nearest leg, signer membership
+' surface has no role construct -- its nearest leg, signer membership (probe ABA-20-or-and.abas)
 ' (ABA-15), is not rendered here; the pay moves value out of the
 ' account to a role payout (Semantics.hs:599-616, giveMoney :576-581),
 ' which needs output/value access the surface does not expose (ABA-08,
@@ -118,7 +118,7 @@
 ' compile (default and -O1) refuse with [ABAS-E2279] at line 144
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM LoanDeposits AS Integer = Ctx.Inputs)
-' has no checked lowering. Per the line-1 guard, lend/repay and
+' has no checked lowering. Per the line-1 guard, lend/repay and (probe ABA-03-bare-datum.abas)
 ' the relative +240s fences still need the deposit scan; the
 ' source guard stands. The source accepts the lend, repay, and
 ' timeout-close refund classes; no acceptance is claimed here.
@@ -150,7 +150,7 @@ VALIDATOR ZeroCouponBondVariant
             ' owes this arm: the deposit applies on an exact
             ' account/party/token/amount match of 50 ADA by role
             ' LenderRoleToken (Semantics.hs:684-694); role holding
-            ' authorizes it, with no role construct or renderable signer
+            ' authorizes it, with no role construct or renderable signer (probe ABA-20-or-and.abas)
             ' leg here; the arm must land while the validity lower bound
             ' is strictly before creation+240 s (:85-86;
             ' Semantics.hs:620-630); the contract then pays the 50 ADA

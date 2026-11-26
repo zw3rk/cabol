@@ -27,15 +27,15 @@
 ' not part of the pinned file) and data (opaque Data). The source's own
 ' note records the intended content of data as a Delegation record --
 ' program (String), pool_ident (ByteArray), weight (Int) -- but the
-' type is unused in this file (:14-19) and no leg reads data. The
+' type is declared but never referenced in this file (:14-19); the satisfaction leg reads only the datum fields it enforces. The
 ' source's test is commented out upstream behind a TODO compiler-bug
 ' note (:36-67); its scaffolding nonetheless pins the Spend purpose
 ' (:66).
 '
-' Expressibility. The satisfaction leg is wholly inexpressible. It is
+' Expressibility. The satisfaction leg is wholly inexpressible. It is (probe ABA-20-recursion.abas)
 ' data-driven script evaluation: the policy to enforce is a value
-' inside the datum, and this surface has no MultisigScript counterpart
-' type, no traversal of a carried script tree, and no destructuring of
+' inside the datum; carrying the script as data needs recursive traversal, which refuses (probe ABA-20-recursion.abas), so the counterpart
+' type, no traversal of a carried script tree, and no destructuring of (probe ABA-20-recursion.abas)
 ' an opaque datum field to reach an operand (ABA-20); only Ctx.Signers
 ' and Ctx.ValidityStart are sanctioned context projections (ABA-08),
 ' and there is no AND/OR or threshold combination to reassemble the
@@ -82,7 +82,7 @@ VALIDATOR Unlock
     ' The source's one leg is multisig.satisfied(datum.owner,
     ' extra_signatories, validity_range) (freezer.ak:27-31): the owner
     ' script carried in the datum, evaluated over the signatories and
-    ' the range. Data-driven script evaluation has no spelling here
+    ' the range. Data-driven script evaluation has no spelling here (probe ABA-20-recursion.abas)
     ' (ABA-08, ABA-20 -- see the provenance notes), and an unverified
     ' unlock of a frozen position must not accept (ABA-22).
     REJECT "freezer unlock cannot be verified on this surface"
