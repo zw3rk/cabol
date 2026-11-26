@@ -6,7 +6,7 @@
 ' source-path: src/Constitution/Contracts/ConstitutionSorted.hs
 ' source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
 ' license: BSD-3-Clause
-' purpose: proposing (source validator has no spending purpose; the guardrail leg is an unshipped REJECT record on a spending shell; nothing ships)
+' purpose: proposing (the source validator's purpose lies outside spending; the guardrail leg is an unshipped REJECT record on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0162-adabasic
@@ -56,8 +56,8 @@
 '   (:265).
 '
 ' None of that is expressible on this surface. Only
-' SPENDING CONTEXT is sanctioned and the source has no spending
-' purpose (ABA-20), so this file records the owed policy as unshipped
+' SPENDING CONTEXT is sanctioned and the source's purpose lies outside
+' spending (ABA-20), so this file records the owed policy as unshipped
 ' REJECT records -- record only; nothing ships (see the
 ' lane-99-r27 note above).
 ' The script-info projection that carries the proposing envelope
@@ -66,7 +66,7 @@
 ' the script-argument position of the source's two-argument shape
 ' (the repo's own harness applies [config, ctx] directly,
 ' test/Constitution/Test/ConstitutionSorted.hs:232-239); the
-' source has no spending datum and no schema module resolves for
+' source defines no spending datum and no schema module resolves for
 ' the entry types, and a stand-in datum module would fabricate a
 ' construct with no source counterpart (ABA-03), so no USES and
 ' no DIM are declared (CU-060/CU-085/CU-086/CU-087 posture).

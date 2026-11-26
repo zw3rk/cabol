@@ -42,7 +42,7 @@ Lane uncertainties for the reviewer: Placeholder posture: I kept leg C1 as an in
 - Leg C1 inexpressible: no transaction-input/spendsOutput access, no output-reference literals or field access (artifact :46-47). (probe ABA-20-minting-own.abas)
 - Conjunction mintOK && txOutputSpent (Currency.hs:107) inexpressible: boolean AND/OR combinations unattested on the locked surface (ABA-20).
 - OneShotCurrency parameter (Currency.hs:60-67, lifted at :109-113) has no carrier: no parameter construct, no in-file record declarations, no USES schema module exists; ABA-24(3) datum relocation declined and disclosed (artifact :49-52).
-- Trace labels "C0"/"C1" (Currency.hs:99,105) have no carrier on this surface; preserved by name in comments only (artifact :53-54).
+- Trace labels "C0"/"C1" (Currency.hs:99,105) ride along by name in comments only (artifact :53-54; diagnostics with no policy effect); trace emission is unmanifested.
 - Off-chain wallet code (mintContract, mintCurrency, SimpleMPS/CurrencySchema, currencySymbol/currencyPolicyId/mintedValue helpers, Currency.hs:128-193) excluded from the on-chain artifact and recorded (artifact :55-57).
 - Source acceptance (record, not a claim; this unit ships no artifact): the source's accepted set is exactly the one-shot mint satisfying C0 and C1 (recorded gap, ABA-22).
 - Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 26; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.

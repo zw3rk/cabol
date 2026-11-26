@@ -177,7 +177,7 @@ VALIDATOR Uniswap
             ' (intended record).
             REJECT "liquidity addition cannot be verified"
         CASE ELSE
-            ' UniswapAction has no other constructors
+            ' UniswapAction's constructor list ends here
             ' (Types.hs:126-133); this covers the redeemer-shape
             ' class the typed decode rejects, mirroring the source's
             ' False fall-through for unmatched pairs (:303).

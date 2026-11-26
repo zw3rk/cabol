@@ -109,7 +109,7 @@
 '   builtinListLengthFast :108-120).
 '
 ' None of that is expressible on this surface. Only SPENDING
-' CONTEXT is sanctioned and the source has no spending purpose
+' CONTEXT is sanctioned and the source's purpose lies outside spending
 ' (ABA-20), so this file records the owed policy as unshipped REJECT
 ' records (CU-201 precedent) -- record only; nothing ships
 ' (see the lane-99-r27 note above). Every leg needs context

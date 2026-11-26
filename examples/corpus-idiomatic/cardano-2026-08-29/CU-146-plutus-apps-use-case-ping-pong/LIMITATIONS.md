@@ -36,7 +36,7 @@ Lane uncertainties for the reviewer: three fix-lane judgment calls, all reversib
 - RECORDED GAP (lane 99 r30 B3): the on-chain datum is the state-machine state (PingPongState, PingPong.hs:47-55): Pinged = Constr 0 [], Ponged = Constr 1 [], Stopped = Constr 2 []. The locked DIM decodes only tag-0 Constr records through USES modules; no multi-tag nullary datum spelling exists, and the source-declared `TYPE PingPongStateDatum AS CONSTR 0 ()` plus `DIM State AS PingPongStateDatum = Ctx.Datum` is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r4 A1 fail-closed arms are kept as the unreached policy attempt: every original-shaped accept (S1 Stop, T1 Ping transition) is rejected at the DIM. (probe ABA-03-bare-datum.abas)
 - Turn legs need datum discrimination (Pinged vs Ponged) plus the S5 runner checks (continuing output with inline datum and preserved value, OnChain.hs:132-139) — none sanctioned (ABA-08/13/20; ABA-22 rung b), unreached.
 - A datum-blind validator would accept spends over states the source rejects, so the DIM is load-bearing and must refuse rather than be deleted.
-- Off-chain half (endpoints, run drivers, combined service loop, simplePingPongAuto/simplePingPong, 1-/2-lovelace initial lock values) has no on-chain counterpart on this surface and is not translated.
+- Off-chain half (endpoints, run drivers, combined service loop, simplePingPongAuto/simplePingPong, 1-/2-lovelace initial lock values) stays off-chain here and is not translated.
 ## karda
 
 - No redeemer carrier on the locked surface: Ping/Pong/Stop dispatch (source :62, :90-94) is unstatable (KRD-15(4)/KRD-15(6); CU-135/CU-138/CU-142/CU-149 precedent).

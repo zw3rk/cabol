@@ -60,8 +60,8 @@ VALIDATOR MintCurrency
     ' in-file record declarations are sanctioned, and even with the
     ' amounts and reference output in a datum both legs would still
     ' need the missing mint and input machinery. The trace labels
-    ' "C0"/"C1" have no carrier on this surface; they are preserved
-    ' here by name only. The off-chain driver (mintContract,
+    ' "C0"/"C1" ride along by name only (diagnostics with no policy
+    ' effect); trace emission is unmanifested. The off-chain driver (mintContract,
     ' mintCurrency, SimpleMPS, Currency.hs:148-193) is wallet code,
     ' out of scope for an on-chain artifact.
     '

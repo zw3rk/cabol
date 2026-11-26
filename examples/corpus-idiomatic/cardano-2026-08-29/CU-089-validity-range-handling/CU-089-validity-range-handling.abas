@@ -24,12 +24,12 @@
 ' it re-performs even though Cardano phase one already does, to keep
 ' the helper generic for ranges from any source.
 '
-' The source has no validator, redeemer, datum, or script purpose.
+' The source defines no validator, redeemer, datum, or script purpose.
 ' The locked surface renders validators only, and sanctions only
 ' SPENDING CONTEXT (ABA-20), so the SPENDING validator below is the
 ' artifact vehicle for the pattern - not a purpose swap; the source
 ' states no purpose to preserve. No USES module is declared: the
-' source has no datum, and a stand-in datum schema would fabricate a
+' source defines no datum, and a stand-in datum schema would fabricate a
 ' construct with no source counterpart (ABA-03).
 '
 ' Expressible subset, mapped:

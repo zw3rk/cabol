@@ -139,7 +139,7 @@ VALIDATOR PingPong
             ' bare tag (ABA-22 rung b, r4 A1).
             REJECT "stop state decode cannot be verified"
         CASE ELSE
-            ' Input has no other constructors (PingPong.hs:62);
+            ' Input's constructor list is complete with Ping/Pong (PingPong.hs:62);
             ' this covers the redeemer-shape class the typed
             ' decode rejects before the step table runs.
             REJECT "unsupported redeemer"

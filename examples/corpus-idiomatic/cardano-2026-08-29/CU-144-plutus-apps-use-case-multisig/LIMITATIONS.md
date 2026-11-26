@@ -13,7 +13,7 @@ deviation — never a silent simplification.
 - ABA-24(3) parameter relocation not taken: signatories/minNumSignatures remain validator parameters, datum left unit as in source; relocation recovers no expressiveness because the consuming policy needs list traversal and counting.
 - 1-of-m weakening alternative (datum key IN Ctx.Signers, CU-148 pattern) deliberately not taken: it would accept spends the source rejects (fail-open on the threshold).
 - Off-chain lock/unlock endpoints (MultiSig.hs:80-100) dropped: client tx-builder code with no on-chain counterpart on this surface.
-- traceIfFalse trace 'not enough signatures' has no separate on-chain trace spelling here; subsumed by the single REJECT message.
+- traceIfFalse trace 'not enough signatures' rides on the single REJECT message (diagnostics with no policy effect); trace emission is unmanifested.
 - Contract name `FamilyMultiSig` per round-1 reviewer adjudication (F-3; ABA-17 literal Family shape; CU-112 r1→r2 rename precedent); the CU-148 `PlutusApps*` naming ruling is in conflict and is referred to controller cross-unit reconciliation.
 - Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 35; no artifact is produced. The earlier "parse route not run" expectation is superseded.
 

@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - Redeem stays fail-closed (unreached): the after-fence direction (validity END strictly before deadline) compiles on the locked surface (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`); meetsTarget still needs output/value decomposition plus target iteration — none sanctioned (ABA-13/20/22 rung b) — so the arm stays unspellable for its output/oracle legs, not for the fence.
 - The r29 Refund fence and signer legs are kept as the unreached policy attempt; what the arm owes (the EscrowParams instance deadline) is stated in comments. No acceptance is claimed: this unit ships no artifact.
 - EscrowParams target list is not carried: it feeds only the inexpressible Redeem legs. (probe ABA-13-foreach.abas)
-- Off-chain client code (pay/redeem/refund endpoints, payRedeemRefund, UTxO filtering and adjustment, Escrow.hs:217-378) has no on-chain counterpart on this surface and is untranslated.
+- Off-chain client code (pay/redeem/refund endpoints, payRedeemRefund, UTxO filtering and adjustment, Escrow.hs:217-378) stays off-chain here and is untranslated.
 ## cabol
 
 - ScriptTarget datum-hash equality (Escrow.hs:199-204) is inexpressible - no shipped probe reads an output datum hash; the arm fails closed (keyed REJECT) after the singleton-output and value prefix, so a source instance containing a script target can never redeem on this surface (net relation: strictly stronger there, stated in the banner).

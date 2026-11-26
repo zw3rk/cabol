@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: The UnlockPayment datum check is absent in 
 - Source defect preserved: UnlockPayment's promised '(5)' datum-equality assert is absent upstream (contract.py:106-116); recorded, not repaired.
 - USES SubscriptionDatumV1 is a stand-in module name (no schema resolves at base 2c2700dc); datum-module stand-in convention per prior waves.
 - CASE order follows the source's branch order (Update, Unlock, PauseResume), not CONSTR_ID order; cosmetic, disclosed for the reviewer.
-- Parse route not run — prohibited for this lane; text-level conformance checks only (header tokens, skeleton, no invented syntax, no tabs/trailing whitespace all passed).
+- Parse route not run — prohibited for this lane; text-level conformance checks only (header tokens, skeleton, invented-syntax scan, tabs/trailing-whitespace scan — all passed).
 
 Lane uncertainties for the reviewer: License: corpus row is copyleft (GPL-3.0) under the W7 user-ruling promotion; recorded exactly as given in the header, promotion disclosed here per the ask. Source defect found, preserved not repaired: the UnlockPayment branch computes the rolled-forward datum and output datum (contract.py:106-116) but never asserts their equality, unlike PauseResume :170 — translated as-found and disclosed. The strict `>` pinning for after_ext is grounded in the helper's own definition (utils.py:11-17) plus LD-A3's effective-bound rule; the REQUIRE is rendered but bounds nothing since the leg rejects. Parse route NOT run (lane prohibition; controller verifies per A5/A6 accepted-pending-route).
 

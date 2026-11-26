@@ -102,7 +102,7 @@
 '   count and the state rewrite are all gapped; accepting would
 '   flip the law without the tally.
 ' The Check constructor (:109) is defined but never constructed in
-' the module and has no transition leg: the catch-all (:208)
+' the module, leaving the transition table without a Check row: the catch-all (:208)
 ' refuses it on every state, so the artifact's Check arm matches
 ' the source's own rejection rather than tightening it.
 '
@@ -160,8 +160,8 @@ VALIDATOR Machine
             ' rewrite are unspellable here (see the provenance notes).
             REJECT "vote tally cannot be verified"
         CASE Check
-            ' Check (:109) is never constructed in the module and has
-            ' no transition leg: the source's catch-all (:208) refuses
+            ' Check (:109) is never constructed in the module, leaving
+            ' the transition table without a Check row: the source's catch-all (:208) refuses
             ' it on every state; the unconditional REJECT below coincides
             ' with the source's own rejection (intended record).
             REJECT "check is not a machine input"

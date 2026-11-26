@@ -43,7 +43,7 @@ VALIDATOR TokenTransfer
     ' validator is parameterised on (receiver, policy, assetName) so
     ' each script address corresponds to one specific token. Validator
     ' PARAMETERs exist (probe ABA-13-foreach-ok.abas binds three and
-    ' compiles), so the record claims no unspellable construct; the triple
+    ' compiles), so every construct in the record is spelled; the triple
     ' travels in the decoded datum instead (ABA-24
     ' relocation; instance/trust-model change: parameter selection
     ' moves to output-datum configuration).

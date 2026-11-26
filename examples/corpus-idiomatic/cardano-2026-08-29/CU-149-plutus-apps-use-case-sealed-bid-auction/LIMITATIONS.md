@@ -16,7 +16,7 @@ deviation — never a silent simplification.
 - apAsset (multi-asset Value, :83) has no Value-typed field spelling (value reasoning spells only through scalar-field at-least predicates, ABA-20-value-predicate.abas); not carried, feeds only gapped payout legs.
 - AuctionState sum flattened into stand-in record (no in-file type declarations, ABA-20); HighestBid/HighestBidder carried for datum-shape faithfulness but read by no expressible leg; [SealedBid] hash list not carried (no bytestring/list-of-record types).
 - USES SealedBidAuctionStateV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema products resolve at base 2c2700dcc.
-- Off-chain surface (SecretArgument bid with escape_sha2_256 :66/:156-158/:289-293, reveal/payout endpoints, startAuction, seller/bidder drivers :277-310) has no on-chain counterpart on this surface.
+- Off-chain surface (SecretArgument bid with escape_sha2_256 :66/:156-158/:289-293, reveal/payout endpoints, startAuction, seller/bidder drivers :277-310) stays off-chain here.
 - Source requires no signatures; none added (intentional non-addition per source :178-237).
 - Parse route not run — prohibited by the ask (no parsers/builds); artifact is accepted-pending-route pending controller checklist A5/A6.
 - Net acceptance relation: artifact accepts no spends at all while the source accepts well-formed PlaceBid before apEndTime, RevealBid inside the reveal windows and Payout at/after apPayoutTime — artifact strictly stronger than the source.

@@ -6,7 +6,7 @@
 ' source-path: src/Certifying/Contracts/Certifying.hs
 ' source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
 ' license: BSD-3-Clause
-' purpose: certifying (source validator has no spending purpose; the certificate policy is an unshipped REJECT record on a spending shell; nothing ships)
+' purpose: certifying (the source validator's purpose lies outside spending; the certificate policy is an unshipped REJECT record on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0166-adabasic
@@ -53,7 +53,7 @@
 '   and resign negatives, driver :121-187).
 '
 ' None of that is expressible on this surface. Only SPENDING
-' CONTEXT is sanctioned and the source has no spending purpose
+' CONTEXT is sanctioned and the source's purpose lies outside spending
 ' (ABA-20), so this file records the owed policy as unshipped REJECT
 ' records -- record only; nothing ships (see the
 ' lane-99-r27 note above).
@@ -88,8 +88,8 @@
 ' always range whose lower bound is -infinite; driver
 ' :44-51, :247-251); -infinite fails in both.
 '
-' No USES module is declared: the source has no spending datum
-' (it has no spending purpose). A stand-in datum module would
+' No USES module is declared: the source defines no spending datum
+' (its purpose lies outside spending). A stand-in datum module would
 ' fabricate a construct with no source counterpart (ABA-03),
 ' per the CU-085/CU-086/CU-087 posture. The expiration is
 ' deployment-time configuration in the script-argument

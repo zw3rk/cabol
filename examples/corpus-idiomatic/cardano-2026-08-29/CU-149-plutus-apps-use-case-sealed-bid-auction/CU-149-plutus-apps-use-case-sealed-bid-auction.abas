@@ -76,7 +76,7 @@
 ' every artifact leg rejects unconditionally, so that class is covered
 ' by the net relation.
 '
-' The off-chain surface has no on-chain counterpart here: the
+' The off-chain surface stays off-chain here (client drivers out of scope): the
 ' SecretArgument bid endpoint with escape_sha2_256 secret hashing
 ' (:66, :156-158, :289-293), the reveal and payout endpoints
 ' (:295-302), startAuction (:283-287) and the seller and bidder
