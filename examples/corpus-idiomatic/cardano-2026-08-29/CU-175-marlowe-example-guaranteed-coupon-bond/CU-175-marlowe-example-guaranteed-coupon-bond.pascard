@@ -113,7 +113,8 @@
    (PAS-12, AtLeast kept, never tightened to equality):
    GuarantorDeposit SignedBy(guarantor) - a pure deposit arm: the
    source matches an EQUAL 62000000 deposit into the lender's role
-   account (yaml:38-52; Semantics.hs:683-694: equal account, party,
+   account (yaml:38-52; applyAction matches IDeposit to Deposit on
+   evalValue (Semantics.hs:683-694): equal account, party,
    token and amount, exact not at-least), and this surface has no
    value-received-by-script accessor (PAS-12 bars output scans), so
    the arm is fail-open on amount and into-account (the CU-170/CU-172/
