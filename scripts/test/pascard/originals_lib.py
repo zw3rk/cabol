@@ -864,6 +864,10 @@ def about_binds(ctx, rng, drop):
             return True
         if re.match(r"[A-Z][A-Za-z0-9_]*\s*\{", s):
             return True
+        # A case arm maps its subject (`None -> True`): the arm header
+        # names the mapping, not the legs around it.
+        if re.match(r"(\|\s*)?[A-Za-z_][A-Za-z0-9_]*\s*->", s):
+            return True
         return False
     if (kind in ("typedef", "fndef", "enumlist")
             or (kind == "single" and _is_decl_line(
@@ -910,6 +914,12 @@ def about_binds(ctx, rng, drop):
         if missing:
             return False, "declaration lacks %s" % missing[-1]
         return True, "declaration names all"
+    # A case-arm hit binds once narrow passed: `None -> True` shows
+    # the mapping the sentence names (rich leg-claims failed above).
+    if kind == "single" and re.match(
+            r"\s*(\|\s*)?[A-Za-z_][A-Za-z0-9_]*\s*->", rng or ""):
+        if hits:
+            return True, "%s+case-arm" % hits[-1]
     ok, why = _range_quality(rng, hits)
     if ok:
         return True, "%s+quality(%s)" % (hits[-1], why)
