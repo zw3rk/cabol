@@ -69,10 +69,11 @@
       signature-collection step is an unverified state transition).
     - (CollectingSignatures, Cancel) (:214-221):
       Constraints.mustValidateInTimeRange (ValidityInterval.from
-      (paymentDeadline payment)) - from ValidityInterval Just Nothing
-      (ValidityInterval.hs:72-76, closed
-      lower bound :98-101); ValidityInterval.from is the inclusive fence
-      [deadline, unbounded], the inclusive reading pinned by PAS-16 and by
+      (paymentDeadline payment)) is the range from ValidityInterval
+      Just Nothing that includes all values greater than or equal
+      (ValidityInterval.hs:72-76). ValidityInterval.from is the
+      inclusive fence [deadline, unbounded], closed lower bound
+      :98-101, the inclusive reading pinned by PAS-16 and by
       the CU-136 Refund precedent in this same source family - renders as
       Context.Validity.StartsAtOrAfter(Datum.deadline) (PAS-19(a)
       expressible-subset); the dropped substrate (state discriminator,
