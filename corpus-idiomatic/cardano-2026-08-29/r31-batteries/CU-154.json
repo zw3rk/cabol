@@ -31,7 +31,7 @@
   {
    "name": "accept-unconstrained-redeemer-int",
    "expect": "accept",
-   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts \u2014 redeemer unread",
+   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "accept"
@@ -39,7 +39,7 @@
   {
    "name": "accept-unconstrained-redeemer-constr1",
    "expect": "accept",
-   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts \u2014 redeemer unread",
+   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "accept"
@@ -47,7 +47,7 @@
   {
    "name": "reject-before-t2",
    "expect": "reject",
-   "why": "source rejects: remainingExpected (tranche2 100 ADA) > locked 10 ADA (Vesting.hs:140); artifact time gate fails",
+   "why": "source rejects: remainingExpected (tranche2 100 ADA) above locked (Vesting.hs:139-140); artifact time gate fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "reject"
@@ -102,6 +102,6 @@
   }
  ],
  "claim": "PARTIAL",
- "disclosure": "Stated subset: owner-signature + both-tranche time gates on unit-datum spends, exact vs source Vesting.hs:131-145 in the fully-vested region (remainingExpected zero). DISCLOSED DIFFERENCES: the value-conservation leg is a fail-closed time-gate approximation (a value-covered between-date spend the source accepts is rejected here \u2014 row reject-partial-value-covered); any redeemer accepted here, rejected by the source V2 () decoder (review r30 N3). Compared instance amounts 100 ADA/tranche. V2 source runs the V3 context. See unit header + LIMITATIONS.md pascard section (lane l88 r31). DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r31 B2(a)): the source ACCEPTS Constr 0 [I 1] as the () datum (plutus-tx TH nullary-constructor decoder checks only the index and ignores fields); the artifact's exact-arity UnitDatum decode rejects (battery row reject-malformed-datum-field). DISCLOSED V2-TO-V3 DIFFERENCE (review r31 N5): the mint-purpose twin is notionally source-accept (V1/V2 3-argument validator at minting returns a lambda) and artifact-reject (SpendingScript cast).",
+ "disclosure": "Stated subset: owner-signature + both-tranche time gates on unit-datum spends, exact vs source Vesting.hs:131-145 in the fully-vested region (remainingExpected zero). DISCLOSED DIFFERENCES: the value-conservation leg is a fail-closed time-gate approximation (a value-covered between-date spend the source accepts is rejected here — row reject-partial-value-covered); any redeemer accepted here, rejected by the source V2 () decoder (review r30 N3). Compared instance amounts 100 ADA/tranche. V2 source runs the V3 context. See unit header + LIMITATIONS.md pascard section (lane l88 r31). DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r31 B2(a)): the source ACCEPTS Constr 0 [I 1] as the () datum (plutus-tx TH nullary-constructor decoder checks only the index and ignores fields); the artifact's exact-arity UnitDatum decode rejects (battery row reject-malformed-datum-field). DISCLOSED V2-TO-V3 DIFFERENCE (review r31 N5): the mint-purpose twin is notionally source-accept (V1/V2 3-argument validator at minting returns a lambda) and artifact-reject (SpendingScript cast).",
  "reason": "vesting gates exact on original-shaped unit-datum rows in the fully-vested region; value-leg and any-redeemer differences disclosed"
 }

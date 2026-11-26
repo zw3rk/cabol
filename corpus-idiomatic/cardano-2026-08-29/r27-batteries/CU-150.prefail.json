@@ -14,7 +14,7 @@
   {
    "name": "accept-mint-stablecoin",
    "expect": "accept",
-   "why": "source accepts: oracle-signed rate + valid state, MintStablecoin mints + date fence (Stablecoin.hs:293-298,305); artifact accepts (bare arm)",
+   "why": "source accepts: oracle-signed rate with valid state. MintStablecoin mints rate (Stablecoin.hs:293-298). The date fence holds on valid state. dateConstraints mustValidateInTimeRange Interval.from obsTime (Stablecoin.hs:305); artifact accepts (bare arm)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, I 500, I 200, B #70707070707070707070707070707070707070707070707070707070]]]]))"
   },
   {
