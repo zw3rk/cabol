@@ -59,7 +59,7 @@ row FAILCLOSED-accept-arm-dropped            expect=reject default=reject o1=rej
 row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
   why: original=reject (pebble spend contract; non-spend purpose fails); artifact=reject
 row FAILCLOSED-recover-malformed-datum-constr0 expect=reject default=reject o1=reject FAIL-CLOSED
-  why: original=accept (DISCLOSED fail-closed: datum Constr 1 [] does not parse as Escrow -> bare recover {} accepts (index.pebble:95, escrow.ts:16-17); probe typed decode rejects); artifact=reject
+  why: original=accept (DISCLOSED fail-closed: datum Constr 1 [] does not parse into the contract state -> bare recover {} accepts (index.pebble:95, escrow.ts:16-17); probe typed decode rejects); artifact=reject
 row rej-refund-datum-wrong-tag               expect=reject default=reject o1=reject OK
   why: original=reject (datum Constr 1 [I 1000] is not state Escrow; refund not reached; recover only on Constr 0 redeemer (escrow.ts:16-17) -- assumed reject); artifact=reject
 
