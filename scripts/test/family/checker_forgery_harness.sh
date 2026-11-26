@@ -24,8 +24,8 @@ PASS=0
 CAUGHT=0
 MISSED=""
 OLD='Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]'
-NEW='Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1672843961000]'
-export U G05 F41 F235 OLD NEW
+NEW='Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1672843961000]'
+export U G05 F41 F235 OLD NEW B
 export G05U F41U F235U
 
 check_scoped() { # unit-substring...
@@ -59,6 +59,33 @@ expect_fail() { # name expected-min-fails --units U... | --full
   restore_all
 }
 
+check_scoped_out() { # unit-substring... (full checker output)
+  timeout 600 python3 -I scripts/test/family/check_karda_corpus_records.py \
+    --check --units "$(IFS=,; echo "$*")" 2>&1
+}
+
+# Lane 90 r40 (review r39 B4): every new rule must bite with a real
+# forgery. expect_rule runs the scoped check, captures the output, and
+# requires at least one FAIL whose line matches the targeted rule tag —
+# a bare FAIL count cannot tell which rule fired.
+expect_rule() { # name rule-pattern --units U... | --full
+  name="$1"; pat="$2"; shift 2
+  if [ "$1" = "--full" ]; then
+    out=$(timeout 1200 python3 -I scripts/test/family/check_karda_corpus_records.py \
+      --check 2>&1)
+  else
+    out=$(check_scoped_out "$@")
+  fi
+  n=$(printf "%s" "$out" | grep -c "^FAIL")
+  if [ "$n" -ge 1 ] && printf "%s" "$out" | grep -q "$pat"; then
+    CAUGHT=$((CAUGHT+1)); echo "caught  $name ($n FAILs, rule bites: $pat)"
+  else
+    PASS=$((PASS+1)); MISSED="$MISSED $name"
+    echo "MISSED  $name (fails=$n, want rule /$pat/)"
+  fi
+  restore_all
+}
+
 forge() { # FORGE_MODE in {plain,append,delete,flag,replace}
 python3 - <<'P'
 import json,os,hashlib
@@ -80,9 +107,19 @@ P
 
 run_fast() {
 # --- r37 datum forgeries (consistent fakes incl. log sha) ---
+# Lane 90 r40: the NEW forgery constant is a real 56-hex key hash, so the
+# forged [B, I] datum is well-formed and fails ONLY on the r40
+# fewer-field kind rule (verified subset), not on a malformed-constant
+# technicality.
 backup "$F41.json"; backup "$F41.log"
 FORGE_MODE=plain forge >/dev/null
-expect_fail d2_consistent_fake_datum 1 "$F41U"
+# The forgery cites the decided subset rule; the checker verifies the
+# claim against the original type and rejects it (unrelated kinds).
+python3 - <<'P' >/dev/null
+import json,os; p=os.environ["F41"]+".json"; j=json.load(open(p))
+j["rows"][0]["non_wire"]="fewer-field"; json.dump(j,open(p,"w"),indent=1)
+P
+expect_rule d2_consistent_fake_datum "more kind-compatible fields" "$F41U"
 
 backup "$F41.json"; backup "$F41.log"
 python3 - <<'P' >/dev/null
@@ -208,6 +245,130 @@ backup "$U/$G05/LIMITATIONS.md"
 printf '\nthe artifact accepts nothing but every bid.\n' >> "$U/$G05/LIMITATIONS.md"
 expect_fail r38_gapE_accepts_nothing_but 1 "$G05U"
 
+# --- r40 new-rule forgeries (review r39 B4): each new rule bites ---
+# F2: wire cite into an unrelated file of the same tree (Delegate decl).
+backup "$F41.json"
+python3 - <<'P' >/dev/null
+import json,os; p=os.environ["F41"]+".json"; j=json.load(open(p))
+j["wire"]={"cite":"identity.ak:20-23","shapes":[{"tag":0,"fields":["B","I"]}]};
+json.dump(j,open(p,"w"),indent=1)
+P
+expect_rule r40_wire_cross_file "not the datum type" "$F41U"
+
+# F2: truncated own-file wire cite (vesting.ak:13-18 derives [I,B]).
+backup "$F41.json"
+python3 - <<'P' >/dev/null
+import json,os; p=os.environ["F41"]+".json"; j=json.load(open(p))
+j["wire"]={"cite":"vesting.ak:13-18","shapes":[{"tag":0,"fields":["I","B"]}]};
+json.dump(j,open(p,"w"),indent=1)
+P
+expect_rule r40_wire_truncated "derived from the original" "$F41U"
+
+# F2: pluto wire cite at a keyword line with no key-hash use.
+backup "$B/CU-231-pluto-assembler-examples.json"
+python3 - <<'P' >/dev/null
+import json,os,glob; p=glob.glob(os.environ["B"]+"/CU-231-*.json")[0]; j=json.load(open(p))
+j["wire"]["cite"]="validator.pluto:47"; json.dump(j,open(p,"w"),indent=1)
+P
+expect_rule r40_wire_pluto_keyword "no key-hash use" "CU-231-pluto-assembler-examples"
+
+# F1: fewer-field with unrelated kinds ([B,I] vs derived [I,B,B]).
+# The spent datum is swapped to [B,I] so the row stays self-consistent
+# and fails only on the verified-subset rule.
+backup "$F41.json"; backup "$F41.log"
+python3 - <<'P' >/dev/null
+import json,os,hashlib; p=os.environ["F41"]+".json"; j=json.load(open(p))
+for r in j["rows"]:
+    if r["name"]=="reject-two-field-datum":
+        old="Constr 0 [I 0, B #1111111111111111111111111111111111111111111111111111111111111111]"
+        new="Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]"
+        assert r["arg"].count(old)==3, r["arg"].count(old)
+        r["arg"]=r["arg"].replace(old,new)
+        r["datum_shape"]={"tag":0,"fields":["B","I"]}
+l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row reject-two-field-datum  ");
+k=t.index("arg-sha: ",i); a=[x for x in j["rows"] if x["name"]=="reject-two-field-datum"][0]["arg"]
+t=t[:k]+"arg-sha: "+hashlib.sha256(a.encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)
+json.dump(j,open(p,"w"),indent=1)
+P
+expect_rule r40_fewerfield_unrelated_kinds "more kind-compatible fields" "$F41U"
+
+# F1: bare datum mislabelled tag-variant (exact c1 bite: reason reverted).
+backup "$B/CU-112-opshin-example-vesting.json"
+python3 - <<'P' >/dev/null
+import json,os,glob; p=glob.glob(os.environ["B"]+"/CU-112-*.json")[0]; j=json.load(open(p))
+for r in j["rows"]:
+    if r["name"]=="own:datum-list": r["non_wire"]="tag-variant; vesting.py:5-8"
+json.dump(j,open(p,"w"),indent=2); open(p,"a").write("\n")
+P
+expect_rule r40_bare_mislabelled_tagvariant "needs a Constr tag" "CU-112-opshin-example-vesting"
+
+# F3: encoder cites moved to comment / usage / unrelated-type lines.
+for dest in "vesting.ak:8-11" "vesting.ak:33" "vesting.ak:46-50"; do
+backup "$F41.json"; backup "$F41.log"
+python3 - <<P >/dev/null
+import json,os,re; p=os.environ["F41"]+".json"; j=json.load(open(p))
+for r in j["rows"]:
+    r["encoder"]=r.get("encoder","").replace("vesting.ak:13-20","$dest")
+json.dump(j,open(p,"w"),indent=1)
+l=os.environ["F41"]+".log"; t=open(l).read()
+t=re.sub(r"(?m)^(  encode: .*)$",lambda m: m.group(1).replace("vesting.ak:13-20","$dest"),t)
+open(l,"w").write(t)
+P
+expect_rule "r40_encoder_moved_${dest##*:}" "name no encoder constructor" "$F41U"
+done
+
+# E: scrub-order, interjected clause, new subjects, passive, percent.
+backup "$U/$G05/LIMITATIONS.md"
+printf '\nthe artifact rejects nothing and accepts every bid.\n' >> "$U/$G05/LIMITATIONS.md"
+expect_rule r40E_scrub_order "gap-text.*contains" "$G05U"
+backup "$U/$G05/LIMITATIONS.md"
+printf '\nthe artifact, as compiled at default and -O1, accepts every bid.\n' >> "$U/$G05/LIMITATIONS.md"
+expect_rule r40E_interjected "gap-text.*contains" "$G05U"
+backup "$U/$G05/LIMITATIONS.md"
+printf '\nthe compiled script accepts every bid.\n' >> "$U/$G05/LIMITATIONS.md"
+expect_rule r40E_compiled_script "gap-text.*contains" "$G05U"
+backup "$U/$G05/LIMITATIONS.md"
+printf '\nthe karda program accepts every bid.\n' >> "$U/$G05/LIMITATIONS.md"
+expect_rule r40E_karda_program "gap-text.*contains" "$G05U"
+backup "$U/$G05/LIMITATIONS.md"
+printf '\nevery bid is accepted by the artifact.\n' >> "$U/$G05/LIMITATIONS.md"
+expect_rule r40E_passive "gap-text.*contains" "$G05U"
+backup "$U/$G05/LIMITATIONS.md"
+printf '\nthe artifact accepts 100%% of bids.\n' >> "$U/$G05/LIMITATIONS.md"
+expect_rule r40E_percent "gap-text.*contains" "$G05U"
+
+# E: accept-note planted below the bare "/" continuation line INSIDE the
+# leading header: the whole-header read catches it. (An end-of-file
+# append never enters karda-header, so it proves nothing.)
+backup "$U/$G05/$G05.karda"
+python3 - <<'P' >/dev/null
+import os
+p=os.environ['U']+'/'+os.environ['G05']+'/'+os.environ['G05']+'.karda'
+t=open(p).read().split('\n')
+i=next(n for n,l in enumerate(t[:40]) if l=='/')
+t.insert(i+1,'/ note: the artifact accepts every bid')
+open(p,'w').write('\n'.join(t))
+P
+expect_rule r40E_header_cutoff "gap-text.*contains" "$G05U"
+
+# H: the current-battery dated VERIFICATION bullet states a checker-read
+# count ("8 disclosed DIFFs"); forging it to 7 must fail the count check.
+# (The bullet's "carries 19 rows" phrasing is not a checker-read count —
+# DISC_NROW_RE reads "<n>-row" and "Rows: N tested" — so corrupting it
+# proves nothing.)
+backup "$U/$F41U/VERIFICATION.md"
+python3 - <<'P' >/dev/null
+import os; p=os.environ['U']+'/'+os.environ['F41U']+'/VERIFICATION.md'; t=open(p).read()
+old="8 disclosed DIFFs"; assert old in t, "H plant anchor moved"
+open(p,'w').write(t.replace(old,"7 disclosed DIFFs"))
+P
+expect_rule r40H_dated_current "states 7 DIFFs" "$F41U"
+
+# G2: byte-identical .karda.txt copy in a PARTIAL unit dir (fast tier).
+cp "$B/$G05.prefail.karda" "$U/$F41U/extra_copy.karda.txt"
+created "$U/$F41U/extra_copy.karda.txt"
+expect_rule r40G2_karda_txt "byte-identical" "$F41U"
+
 # --- ledger count edited with battery untouched ---
 backup corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl
 python3 - <<'P' >/dev/null
@@ -243,6 +404,29 @@ n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
 rm -f "$U/$F41U/extra_fmt.karda"
 if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_g2_reformatted_in_partial_unit ($n FAILs)";
 else PASS=$((PASS+1)); MISSED="$MISSED rv_g2_reformatted_in_partial_unit"; echo "MISSED  rv_g2_reformatted_in_partial_unit"; fi
+# Lane 90 r40: an extra accept-all source in a PARTIAL unit dir compiles
+# and fails on the unit-dir rule regardless of its UPLC hash.
+python3 - <<'P' >/dev/null
+import os
+p=os.environ['U']+'/'+os.environ['F41U']+'/extra_accept_all.karda'
+open(p,'w').write('imports:`PlutusV3;\na:{[] 1 = 1};\ncompiledValidator:PlutusV3.validator[a];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n')
+print(p)
+P
+created "$U/$F41U/extra_accept_all.karda"
+n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
+  --check --reverify 2>&1 | grep "uncharacterized extra source" | grep -c "$F41U/extra_accept_all.karda")
+rm -f "$U/$F41U/extra_accept_all.karda"
+if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  r40G2_unit_accept_all ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED r40G2_unit_accept_all"; echo "MISSED  r40G2_unit_accept_all"; fi
+# Lane 90 r40 (review e5): a reformatted fail-open copy renamed past the
+# extension (.karda.txt) in a PARTIAL unit dir passes the src-hash tier
+# (different bytes) and fails the unit-dir compile tier.
+cp "$B/$G05.prefail.karda" "$U/$F41U/extra_fmt.karda.txt"
+created "$U/$F41U/extra_fmt.karda.txt"
+printf '\n/ trailing comment\n' >> "$U/$F41U/extra_fmt.karda.txt"
+n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
+  --check --reverify 2>&1 | grep "uncharacterized extra source" | grep -c "$F41U/extra_fmt.karda.txt")
+rm -f "$U/$F41U/extra_fmt.karda.txt"
+if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  r40G2_reformatted_txt_in_unit ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED r40G2_reformatted_txt_in_unit"; echo "MISSED  r40G2_reformatted_txt_in_unit"; fi
 }
 
 MODE="${1:---fast-only}"
