@@ -2,7 +2,7 @@
  "unit": "CU-225-hydrozoa",
  "corpus_row": "CC-0225",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard",
- "artifact_sha256": "be09e67ac21993d1d1f62958aa5792ffcc9f3205ebfe828d216b81d56cc4af7d",
+ "artifact_sha256": "4fa8e630886e99f20db2650e07a0148d6eb1f7732f5b1f9d619f43eb71685c83",
  "oracle": {
   "repo": "cardano-hydrozoa/hydrozoa",
   "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d",

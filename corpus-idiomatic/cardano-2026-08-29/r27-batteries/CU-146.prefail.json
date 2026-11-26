@@ -2,7 +2,7 @@
  "unit": "CU-146-plutus-apps-use-case-ping-pong",
  "corpus_row": "CC-0146",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.pascard",
- "artifact_sha256": "7700a0557f6a03a9e54adadbde277cf984bea5ea8d8c0e917dfbf53bb3f8c6ba",
+ "artifact_sha256": "8b3c46ad3d3cf252d4425cc175607f22d3e97ad4a7ef72f4217c141590607e98",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",

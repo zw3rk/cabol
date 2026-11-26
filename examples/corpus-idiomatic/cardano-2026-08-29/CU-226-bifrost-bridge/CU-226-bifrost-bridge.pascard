@@ -40,7 +40,7 @@
    Context.Tx.SignedBy(Datum.owner_auth) (the CU-037
    key_signed-to-SignedBy mapping). The other four AuthorizationMethod arms
    - spend-script input presence, withdrawal presence, non-zero mint, NFT
-   ownership (authorizer.ak:7) - have no rendering and reject here
+   ownership (authorizer.ak:48-89) - have no rendering and reject here
    (fail-closed on those methods). Fail-open remainder, recorded: every
    load-bearing Close gate is inexpressible - the never-swept timeout
    (validity entirely after created + peg_in_close_timeout_ms =

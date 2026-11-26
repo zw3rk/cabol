@@ -3,8 +3,9 @@
 
 Two pin sets, both enforced by scripts/test/pascard/check_corpus_records.py:
 
-1. Line cites. Every ``path:lines`` source cite in a unit .pascard header
-   and in any battery row ``why`` is pinned in
+1. Line cites. Every ``path:lines`` source cite in a unit .pascard header,
+   in the unit's own LIMITATIONS.md ## pascard section, and in any
+   battery row ``why`` is pinned in
    scripts/test/pascard/checker_cite_pins.txt. A cite edit (c09: a row
    cite interval.py:NNN rewritten; c10: a header cite pointed at a
    nonexistent line) changes the extracted set and fails the checker
@@ -46,6 +47,15 @@ def extract_cites(root: Path) -> list[str]:
     for f in sorted((root / UNITS).glob("*/*.pascard")):
         head = f.read_text(encoding="utf-8").split("*)")[0]
         cites.update(CITE_RX.findall(head))
+    # r35 B1: the unit's own LIMITATIONS.md ## pascard section is part
+    # of the cite universe (linkage-checked); other languages'
+    # sections are never read.
+    for f in sorted((root / UNITS).glob("*/LIMITATIONS.md")):
+        m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)",
+                      f.read_text(encoding="utf-8", errors="replace"),
+                      re.S | re.M)
+        if m:
+            cites.update(CITE_RX.findall(m.group(1)))
     for b in sorted((root / CORPUS).glob("r*-batteries/CU-*.json")):
         if b.name.endswith(".params.json"):
             continue

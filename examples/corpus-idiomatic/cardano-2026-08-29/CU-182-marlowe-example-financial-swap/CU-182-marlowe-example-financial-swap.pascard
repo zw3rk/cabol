@@ -133,7 +133,7 @@
    pay from Other provider's role account to Ada provider,
    :74-84) - a disclosed payout-timing deviation: the source
    realizes role payouts at the payout validator
-   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:708) and
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221) and
    the driver's later Withdraw
    operations (:165-185), for which this single-program surface
    has no second program (PAS-01) and no script-address accessor

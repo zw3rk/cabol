@@ -2,7 +2,7 @@
  "unit": "CU-228-scalus-merkle-tree",
  "corpus_row": "CC-0228",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard",
- "artifact_sha256": "6a76db17f32e8b74fa3d80cfe709de97e7f7ec4d9b5c07fadb52a24ee4c63c35",
+ "artifact_sha256": "e5191f29526afbe5749e94c109878bbcffb4894a0e56c34aa577d30bb6d41da4",
  "oracle": {
   "repo": "scalus3/scalus",
   "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",

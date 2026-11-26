@@ -42,7 +42,7 @@
    PosixTime type on this surface, PAS-15(10); no unit conversion).
    A typing seam is recorded, not silently smoothed: the example
    passes the PlutusData datum field to the byte[]-parameterized
-   stdlib helper (ContextsLib.java:267 is the only signedBy
+   stdlib helper (ContextsLib.java:107 is the only signedBy
    overload); the stdlib's own comment (:103-106) and body fix the
    intended semantics as byte-string-equality membership, which is
    the reading translated here.

@@ -20,13 +20,13 @@
   {
    "name": "reject-execute-unfunded",
    "expect": "reject",
-   "why": "source rejects: Execute without option-token burn, price payment or NFT retention (option.ak:168); artifact accepts on lower-bound leg alone",
+   "why": "source rejects: Execute without option-token burn, price payment or NFT retention (option.ak:179-184); artifact accepts on lower-bound leg alone",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 2100], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
   },
   {
    "name": "reject-cancelearly-noburn",
    "expect": "reject",
-   "why": "source rejects: CancelEarly without deposit/NFT burns though seller-signed (option.ak:301); artifact accepts on signature alone",
+   "why": "source rejects: CancelEarly without deposit/NFT burns though seller-signed (option.ak:314-318); artifact accepts on signature alone",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
   },
   {

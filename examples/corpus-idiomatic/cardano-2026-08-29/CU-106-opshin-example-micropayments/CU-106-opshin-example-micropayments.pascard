@@ -1,12 +1,14 @@
 (** OpShin micropayments channel (examples/smart_contracts/micropayments.py)
     under the locked PasCard surface, spending purpose. PARTIAL:
-    TearDown arm (micropayments.py:65-85) near-exact (9 of 12 rows
+    TearDown arm (micropayments.py:85-107) near-exact (12 of 14 rows
     agree: acc-teardown-distinct-alice-signed,
     acc-teardown-bob-signed-split-outputs,
     acc-teardown-samekey-bob-zero,
     acc-teardown-alice-output-with-token, rej-teardown-bob-underpaid,
     rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
-    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field;
+    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field,
+    rej-teardown-datum-wrong-arity, rej-teardown-datum-nonce-bytes,
+    rej-teardown-datum-nonce-bytes-neginf;
     FAILCLOSED-teardown-negative-bob-balance and
     FAILCLOSED-teardown-script-cred-output fail closed) with the source's
     if/elif per-key crediting: alice != bob -> both payout floors,
@@ -78,6 +80,12 @@ begin
     Spend.Datum as PaymentChannel;
   case ctx.Redeemer of
     constr 1:
+      (* Shape gate for the source's check_integrity(datum)
+         (micropayments.py:76): forces the Integer decode of the
+         PaymentChannel nonce field (micropayments.py:21), so a
+         malformed bytes nonce rejects exactly as the original.
+         True for every well-typed nonce; no well-formed verdict moves. *)
+      require(D.nonce = D.nonce);
       require(SignedBy(ctx.TxInfo, D.alice) or SignedBy(ctx.TxInfo, D.bob));
       if D.alice = D.bob then
         require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and (D.balanceBob <= 0));

@@ -2,7 +2,7 @@
  "unit": "CU-020-cardano-foundation-template-factory-scal",
  "corpus_row": "CC-0020",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard",
- "artifact_sha256": "e2589d56c4e4fa9d41146d8c4424819643c7a341fb0a3644396718050d552fa0",
+ "artifact_sha256": "ce7c75eca53db682df97bd3854fdb1eb91e3c5bdd54c46bac2a9f64d2c0717d6",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

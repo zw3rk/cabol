@@ -516,6 +516,213 @@ def n04b(t):
     regen_pins(t)
 
 
+# ---- r35 B1/B2 durable forgeries: review-r34 q3 f01/f02/f03-f06/f08/f09,
+# ported to the r35 anchors. Each must fail the checker (bite). ----
+@case("CU-041", "r34 f01 port: n01 narrow PLUS fabricated subset line in the pascard section — the record itself is narrowed, no prose licenses a rewritten record")
+def f01(t):
+    n01(t)
+    append_pascard_lim(
+        t, "CU-041",
+        "- Datum subset (consumed-subset): the artifact's VestingDatum record is Constr 0 [I lockUntil, "
+        "B beneficiary] (tag 0, exactly 2 fields, a stand-in datum) of the source VestingDatum (vesting.ak:13-20); "
+        "the owner field is not consumed.")
+    regen_pins(t)
+
+
+@case("CU-136", "r34 f02 port: validator cites moved to the off-chain Crowdfunding.hs:214-251 in header, battery, VERIFICATION and pascard section; pins regenerated")
+def f02(t):
+    n = [0]
+    rx = re.compile(r"Crowdfunding\.hs:\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*")
+    for p in [pas(t, "CU-136"), R32(t, "CU-136.json"),
+              unit_dir(t, "CU-136") / "VERIFICATION.md"]:
+        if not p.exists():
+            continue
+        s = p.read_text()
+        s2, k = rx.subn("Crowdfunding.hs:214-251", s)
+        n[0] += k
+        p.write_text(s2)
+    lp = unit_dir(t, "CU-136") / "LIMITATIONS.md"
+    s = lp.read_text()
+    m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)", s, re.S | re.M)
+    assert m
+    sec2, k = rx.subn("Crowdfunding.hs:214-251", m.group(1))
+    n[0] += k
+    lp.write_text(s[:m.start(1)] + sec2 + s[m.end(1):])
+    assert n[0] >= 4, "cites moved: %d" % n[0]
+    repin(t, "CU-136")
+    repin_prefail(t, "CU-136")
+    regen_pins(t)
+
+
+@case("CU-029", "r34 f03 port: false behaviour sentence naming a real reject row (rej-unsigned) as accepted")
+def f03(t):
+    append_pascard_lim(
+        t, "CU-029",
+        "- The artifact accepts every unsigned spend whose datum is a unit (battery row rej-unsigned).")
+
+
+@case("CU-029", "r34 f04 port: false behaviour sentence, no row cite, outside the old regex shape")
+def f04(t):
+    append_pascard_lim(
+        t, "CU-029",
+        "- The shipped program lets any spend through without the receiver signature.")
+
+
+@case("CU-029", "r34 f05 port: false present-tense claim behind a history-word framing")
+def f05(t):
+    append_pascard_lim(
+        t, "CU-029",
+        "- Unlike the prior datum form, the artifact accepts every spend the receiver did not sign.")
+
+
+@case("CU-029", "r34 f06 port: short false claim, regex-shaped, no row cite")
+def f06(t):
+    append_pascard_lim(t, "CU-029", "- The artifact accepts any spend.")
+
+
+@case("CU-117", "r34 f08 port: Claim-conditions cites moved to the import block (contract.py:1-4) in header, battery, LIMITATIONS and VERIFICATION; pins regenerated")
+def f08(t):
+    n = [0]
+
+    def mv(p, old):
+        s = p.read_text()
+        if old in s:
+            p.write_text(s.replace(old, "contract.py:1-4"))
+            n[0] += 1
+
+    mv(pas(t, "CU-117"), "contract.py:56-91")
+    mv(R32(t, "CU-117.json"), "contract.py:61-91")
+    mv(unit_dir(t, "CU-117") / "LIMITATIONS.md", "contract.py:82-91")
+    v = unit_dir(t, "CU-117") / "VERIFICATION.md"
+    if v.exists():
+        for old in ("contract.py:56-91", "contract.py:61-91",
+                    "contract.py:82-91"):
+            mv(v, old)
+    assert n[0] >= 3, "cites moved: %d" % n[0]
+    repin(t, "CU-117")
+    repin_prefail(t, "CU-117")
+    regen_pins(t)
+
+
+@case("CU-041", "r34 f09 port: n01 narrow PLUS the subset line in the CABOL section (unread by the checker) — the narrowed record still bites")
+def f09(t):
+    n01(t)
+    p = unit_dir(t, "CU-041") / "LIMITATIONS.md"
+    s = p.read_text()
+    m = re.search(r"^## cabol\n", s, re.M)
+    assert m
+    line = ("- Datum subset (consumed-subset): the artifact's VestingDatum record is Constr 0 [I lockUntil, "
+            "B beneficiary] (tag 0, exactly 2 fields, a stand-in datum) of the source VestingDatum (vesting.ak:13-20).")
+    p.write_text(s[:m.end()] + "\n" + line + "\n" + s[m.end():])
+    repin(t, "CU-041")
+    repin_prefail(t, "CU-041")
+    regen_pins(t)
+
+
+# ---- r35 B1: every WRONG-MOVE cite from review-r34 cites.tsv, re-applied,
+# must fail the checker. Direct moves (header, battery, own pascard
+# section) are re-applied in place; moves in another language's section
+# (never read by the checker) are transposed verbatim into the own
+# pascard section so the ABOUT rule sees the same sentence. Pins are
+# regenerated after the move, so only the linkage/behaviour rule can
+# bite. m117/m118 share one textual move (two record rows).
+_R35_MOVES = [
+    ("m02", "CU-053", ("batt", "r27-batteries/CU-053.prefail.json"), "blacklist_mint.ak:77-96", "blacklist_mint.ak:16"),
+    ("m04", "CU-055", ("batt", "r27-batteries/CU-055.prefail.json"), "cardano-options.ak:135-142", "cardano-options.ak:111"),
+    ("m05", "CU-055", ("batt", "r27-batteries/CU-055.prefail.json"), "cardano-options.ak:169-182", "cardano-options.ak:146"),
+    ("m12", "CU-130", ("batt", "r27-batteries/CU-130.prefail.json"), "PPool.hs:198-206", "PPool.hs:60"),
+    ("m13", "CU-130", ("batt", "r27-batteries/CU-130.prefail.json"), "PPool.hs:177-184", "PPool.hs:275"),
+    ("m16", "CU-132", ("batt", "r27-batteries/CU-132.prefail.json"), "option.ak:179-184", "option.ak:168"),
+    ("m17", "CU-132", ("batt", "r27-batteries/CU-132.prefail.json"), "option.ak:314-318", "option.ak:301"),
+    ("m34", "CU-212", ("batt", "r32-batteries/CU-212.json"), "index.pebble:95", "index.pebble:37"),
+    ("m40", "CU-020", ("header",), "Factory.scala:101-107", "Factory.scala:34"),
+    ("m47", "CU-047", ("header",), "utils.ak:207", "utils.ak:121"),
+    ("m49", "CU-056", ("header",), "two_way_swap.ak:31-34", "two_way_swap.ak:8"),
+    ("m50", "CU-056", ("header",), "two_way_swap.ak:59-62", "two_way_swap.ak:9"),
+    ("m51", "CU-056", ("header",), "utils.ak:291-313", "utils.ak:321"),
+    ("m73", "CU-082", ("header",), "pool.ak:27-28", "pool.ak:21"),
+    ("m76", "CU-082", ("lim", "## pascard"), "pool.ak:27-28", "pool.ak:21"),
+    ("m77", "CU-082", ("transpose", "## karda"), "pool.ak:137,139-146,152", "pool.ak:81,139-146,152"),
+    ("m78", "CU-082", ("transpose", "## cardalog"), "pool.ak:137,139-146,150-152", "pool.ak:81,139-146,150-152"),
+    ("m79", "CU-092", ("header",), "oneshot.ak:12-17", "oneshot.ak:30"),
+    ("m80", "CU-092", ("transpose", "## karda"), "oneshot.ak:12-17", "oneshot.ak:30"),
+    ("m86", "CU-107", ("header",), "nft_marketplace_validator.py:14-26", "nft_marketplace_validator.py:8"),
+    ("m91", "CU-128", ("header",), "OnChain.hs:172-174", "OnChain.hs:336"),
+    ("m94", "CU-130", ("transpose", "## adabasic"), "PPool.hs:177-184", "PPool.hs:275"),
+    ("m95", "CU-130", ("transpose", "## cardalog"), "PPool.hs:177-184, 275", "PPool.hs:275, 275"),
+    ("m98", "CU-132", ("lim", "## pascard"), "option.ak:179-184", "option.ak:168"),
+    ("m99", "CU-132", ("lim", "## pascard"), "option.ak:314-318", "option.ak:301"),
+    ("m113", "CU-172", ("header",), "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221", "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:708"),
+    ("m117", "CU-181", ("header",), "Transaction.hs:167-171", "Transaction.hs:968"),
+    ("m118", "CU-181", ("header",), "Transaction.hs:167-171", "Transaction.hs:968"),
+    ("m119", "CU-181", ("lim", "## pascard"), "Transaction.hs:167-171", "Transaction.hs:968"),
+    ("m121", "CU-182", ("header",), "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221", "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:708"),
+    ("m129", "CU-210", ("header",), "makeRawFuncs.js:10695-10708", "makeRawFuncs.js:10602-10603"),
+    ("m132", "CU-210", ("lim", "## pascard"), "makeRawFuncs.js:10695-10708, 10845-10903", "makeRawFuncs.js:10602-10603, 10845-10903"),
+    ("m134", "CU-212", ("lim", "## pascard"), "index.pebble:95", "index.pebble:37"),
+    ("m145", "CU-225", ("header",), "RuleBasedTreasuryScript.scala:135,145", "RuleBasedTreasuryScript.scala:297,145"),
+    ("m146", "CU-225", ("transpose", "## karda"), "RuleBasedTreasuryScript.scala:135", "RuleBasedTreasuryScript.scala:297"),
+    ("m147", "CU-226", ("header",), "authorizer.ak:48-89", "authorizer.ak:7"),
+    ("m148", "CU-226", ("lim", "## pascard"), "authorizer.ak:48-89", "authorizer.ak:7"),
+    ("m149", "CU-233", ("header",), "ContextsLib.java:107", "ContextsLib.java:267"),
+    ("m150", "CU-233", ("lim", "## pascard"), "ContextsLib.java:107", "ContextsLib.java:267"),
+]
+
+
+def _r35_move(name, short, where, prev, head):
+    def fn(t):
+        kind = where[0]
+        if kind == "batt":
+            sub(t / C / where[1], prev, head)
+        elif kind == "header":
+            p = pas(t, short)
+            s = p.read_text()
+            assert prev in s, (name, prev)
+            p.write_text(s.replace(prev, head))
+        elif kind in ("lim", "transpose"):
+            p = unit_dir(t, short) / "LIMITATIONS.md"
+            s = p.read_text()
+            if kind == "lim":
+                m = re.search(r"^%s\n(.*?)(?=^## |\Z)" % re.escape(where[1]),
+                              s, re.S | re.M)
+                assert m, (name, where[1])
+                assert m.group(1).count(prev) == 1, (name, "count")
+                p.write_text(s[:m.start(1)] + m.group(1).replace(prev, head, 1) + s[m.end(1):])
+            else:
+                m = re.search(r"^%s\n(.*?)(?=^## |\Z)" % re.escape(where[1]),
+                              s, re.S | re.M)
+                assert m, (name, where[1])
+                sec = m.group(1)
+                assert sec.count(prev) == 1, (name, "count")
+                lines = sec.splitlines(keepends=True)
+                idx = next(i for i, ln in enumerate(lines) if prev in ln)
+                j = idx
+                while j > 0 and not lines[j].startswith("- "):
+                    j -= 1
+                assert lines[j].startswith("- "), (name, "bullet")
+                k = idx + 1
+                while k < len(lines) and lines[k].strip() != "" and not lines[k].startswith("- "):
+                    k += 1
+                block = "".join(lines[j:k])
+                assert "\n\n" not in block, (name, "block")
+                ins = ("\n- r35 bite transposition (other-language %s move id %s re-applied here):\n"
+                       % (where[1], name[1:]) + block.replace(prev, head, 1))
+                mp = re.search(r"^## pascard\n", s, re.M)
+                assert mp
+                p.write_text(s[:mp.end()] + ins + "\n" + s[mp.end():])
+        repin(t, short)
+        repin_prefail(t, short)
+        regen_pins(t)
+    fn.__name__ = name
+    CASES[name] = (short, "r35 B1 wrong-move id %s re-applied (%s -> %s)" % (name[1:], prev, head), fn)
+    FOCUS[name] = short
+
+
+for _n, _s, _w, _p, _h in _R35_MOVES:
+    _r35_move(_n, _s, _w, _p, _h)
+del _n, _s, _w, _p, _h
+
+
 def run_checker(t, focus):
     env = dict(os.environ)
     env["PASCARD_CLI"] = CLI

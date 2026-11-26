@@ -35,7 +35,7 @@
    has no reject form (PAS-15(4)). The window lower half
    cancelWindowStart <= now is spelled StartsAtOrAfter (inclusive;
    grounded in the pinned HeliosLang compiler: TimeRange::new builds
-   closed bounds, makeRawFuncs.js:10602-10603, and contains is
+   closed bounds, makeRawFuncs.js:10695-10708, and contains is
    inclusive on them, :10845-10903; PAS-16 inclusive family). The outer
    conjunct cancelWindowEnd > now (:84), the containment upper half,
    and with them all upper-bound time policy are dropped — no

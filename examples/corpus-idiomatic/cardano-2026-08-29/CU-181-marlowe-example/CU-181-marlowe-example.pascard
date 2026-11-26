@@ -50,10 +50,10 @@
    - a pay leg transfers exactly the stated amount capped by the
    account balance (paidAmount = min balance amountToPay :607,
    ReducePartialPay :612); Semantics.hs:695-704 - a Choice case
-   matches the choice id and inBounds; Transaction.hs:145-153 - party
+   matches the choice id and inBounds; Safety/Transaction.hs:145-153 - party
    payments are paid out directly to the party address (:145-146) and
    role payments settle at a role-payout address carrying the
-   (rolesCurrency, role) datum (:147-153); Transaction.hs:968 -
+   (rolesCurrency, role) datum (:147-153); Safety/Transaction.hs:167-171 -
    each role-party input carries one role token.
 
    The rendered composition, expanded through Common.hs `both` (:12-21),
@@ -89,7 +89,7 @@
    (:100) and Role "OptionCounterparty" (:111) literals - relocate to
    datum PaymentKeyHash fields investor/bondProvider/optionCounterparty
    in first-mention order (PAS-21(3)): authorization changes from
-   Marlowe role-token presentation (Transaction.hs:968) to the tx
+   Marlowe role-token presentation (Safety/Transaction.hs:167-171) to the tx
    signature of the datum-named party - a disclosed trust-model change,
    incommensurable (neither subsumes the other; the CU-169 wording).
    The amounts issuePrice/strike/ratio relocate to datum Integer fields
@@ -149,7 +149,7 @@
    widening, never a silent tighten (PAS-12). A disclosed
    payout-realization deviation: the two role-literal payees'
    payments settle at the role-payout address for later withdrawal
-   (Transaction.hs:147-153), for which this single-program surface
+   (Safety/Transaction.hs:147-153), for which this single-program surface
    has no second program (PAS-01) and no script-address accessor;
    the artifact demands the payouts in the input-applying tx instead
    (the investor parameter's party could be either kind).
@@ -194,7 +194,7 @@
    the artifact demands the payout in the input-applying tx to the
    party key at the stated amount at least, where the source settles
    exact, balance-capped amounts at the role-payout address for later
-   withdrawal (Transaction.hs:147-153) - a source-built
+   withdrawal (Safety/Transaction.hs:147-153) - a source-built
    role-settlement tx is rejected here; the `timeout <= startTime`
    gate alone weakens nothing the source allows (Semantics.hs:627).
    Incommensurable (neither subsumes

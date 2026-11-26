@@ -22,7 +22,7 @@
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-233-julc-java-examples: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
 - lane l88 r27 (FAITHFUL, ADDENDUM 13(3)): r27 battery CU-233.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects) on the pinned original (bloxbean/julc:julc-playground/src/main/resources/examples/VestingValidator.java). R27 CLAIM-VERIFIED FAITHFUL.
-- lane l88 r31 (FAITHFUL, ADDENDUM 16, review r30 B1 audit): the 6 battery rows are original-shaped (2-field VestingDatum, beneficiary signature + deadline gates); no rebuild. Oracle note fixed: the original is on disk at the pin (sha256 == SOURCE.md), not "fetch failed" (review r30 N4). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
+- lane l88 r31 (FAITHFUL, ADDENDUM 16, review r30 B1 audit): the 6 battery rows are original-shaped (2-field VestingDatum, beneficiary signature gate; no deadline gate on either side — the past-deadline accept row accept-beneficiary-signed-past-deadline is original-shaped); no rebuild. Oracle note fixed: the original is on disk at the pin (sha256 == SOURCE.md), not "fetch failed" (review r30 N4). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## adabasic
 

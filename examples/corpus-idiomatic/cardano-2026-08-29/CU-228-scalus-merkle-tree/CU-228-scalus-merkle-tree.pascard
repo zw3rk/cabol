@@ -60,14 +60,14 @@
     failed require aborts silently here (PAS-07; the CU-227
     error-string-drop precedent). No leg survives, so the whole policy
     is inexpressible; per PAS-19 this record says so and review sets the
-    posture: this artifact carries the accepted cross-repo pascard
+    posture: this r27 artifact carried the accepted cross-repo pascard
     precedent (CU-085/CU-089), bare accept, documented fail-open
     (PAS-19(c)) - a recorded deviation, not a silence. Net acceptance relation: the source module defines no
     acceptance relation of its own (it is a function library, never a
-    transaction gate), so the artifact is neither stronger nor weaker
-    against the module itself, and strictly weaker (accepts a strict
+    transaction gate), so the artifact was neither stronger nor weaker
+    against the module itself, and strictly weaker (accepted a strict
     superset) against any validator that would call verifyMembership,
-    whose membership transactions pass here with no check at all. The
+    whose membership transactions passed here with no check at all. The
     source has no signers, deadlines, amounts, hash literals, or mint
     logic - the 32-byte root, the element, and the D * 33-byte proof are
     function parameters with no literal values in the source, recorded
@@ -92,7 +92,7 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-228-scalus-merkle-tree
     (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepts every well-formed spending context while the source aborts on malformed proof length (MerkleTree.scala:33) and on root mismatch (:35); value-proven fail-open at default and -O1 (r27 battery CU-228.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-228.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-228.json (refusal, CLAIM-VERIFIED).
+    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepted every well-formed spending context while the source aborts on malformed proof length (MerkleTree.scala:33) and on root mismatch (:35); value-proven fail-open at default and -O1 (r27 battery CU-228.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-228.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-228.json (refusal, CLAIM-VERIFIED).
 
 *)
 program ScalusMerkleTree;

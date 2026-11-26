@@ -2,7 +2,7 @@
  "unit": "CU-010-cardano-foundation-template-constant-pro",
  "corpus_row": "CC-0010",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard",
- "artifact_sha256": "3a0ab232d421aaa36456719943249fff5f7c7f83f484ecb5f134cd32541ce435",
+ "artifact_sha256": "fdd4e135a9af4b217aaee86e2542c37715b25e2b95ff50b477e43faef57310e6",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

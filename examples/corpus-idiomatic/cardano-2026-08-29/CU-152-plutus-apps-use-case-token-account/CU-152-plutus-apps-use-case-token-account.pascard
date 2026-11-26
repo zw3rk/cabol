@@ -16,7 +16,7 @@
     exactly. The spending datum is the unit record (TokenAccount.hs:78),
     strictly decoded; the () redeemer is left unread (disclosed decode
     difference: the source's typed () redeemer rejects non-unit, this
-    form accepts — 1 DISCLOSED row).
+    form accepts (battery row DISCLOSED-nonunit-redeemer).
 
     unit-id: CU-152-plutus-apps-use-case-token-account
     corpus-row: CC-0152

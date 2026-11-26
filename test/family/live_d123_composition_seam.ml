@@ -826,17 +826,35 @@ let require_invalid_exit observation =
 let stderr_is_warnings_only stderr =
   let text = Bytes.to_string stderr in
   let lines = String.split_on_char '\n' text in
-  let tag = "warning:" in
-  let contains_tag line =
-    let n = String.length line and m = String.length tag in
-    let rec scan i =
-      if i + m > n then false
-      else if String.sub line i m = tag then true
-      else scan (i + 1)
-    in
-    scan 0
+  let has_prefix prefix s =
+    let n = String.length s and m = String.length prefix in
+    n >= m && String.sub s 0 m = prefix
   in
-  List.for_all (fun line -> String.length line = 0 || contains_tag line) lines
+  let rec all_digits s i =
+    if i >= String.length s then true
+    else
+      let c = String.get s i in
+      (c >= '0' && c <= '9') && all_digits s (i + 1)
+  in
+  let is_digits s =
+    let s = String.trim s in
+    String.length s > 0 && all_digits s 0
+  in
+  (* A diagnostic line prefix: either the summary [warning: ...] line
+     shape or the located [<path>:<line>:<col>: warning: ...] shape
+     (lane 88 r35 B1: "warning:" anywhere in a line is not enough). *)
+  let is_warning_line line =
+    if has_prefix "warning:" line then true
+    else
+      match String.split_on_char ':' line with
+      | _ :: ln :: col :: rest ->
+          is_digits ln && is_digits col
+          && (match rest with
+             | w :: _ -> has_prefix " warning:" w
+             | [] -> false)
+      | _ -> false
+  in
+  List.for_all (fun line -> String.length line = 0 || is_warning_line line) lines
 
 let require_silence observation label =
   if Bytes.length (D2.Snapshot.Observation.stdout observation) <> 0 then

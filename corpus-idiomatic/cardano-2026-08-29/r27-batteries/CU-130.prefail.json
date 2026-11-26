@@ -14,7 +14,7 @@
   {
    "name": "accept-deposit-valid",
    "expect": "accept",
-   "why": "source accepts: self-identified Deposit with exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:60, :221, :246, :256, :261, :276-279)",
+   "why": "source accepts: self-identified Deposit with exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:198-206, :221, :246, :256, :261, :276-279)",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, Map [(B #706f6f6c6e6674, I 1)]), (B #, Map [(B #, I 3000000)])], Constr 2 [B #636667], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {
@@ -38,7 +38,7 @@
   {
    "name": "reject-stakechange-no-mint",
    "expect": "reject",
-   "why": "source rejects: ChangeStakingPool without the single head-policy mint (PPool.hs:275, :275); artifact bare-accepts arm 4",
+   "why": "source rejects: ChangeStakingPool without the single head-policy mint (PPool.hs:177-184, :275); artifact bare-accepts arm 4",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

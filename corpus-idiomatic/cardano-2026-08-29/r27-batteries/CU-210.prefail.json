@@ -2,7 +2,7 @@
  "unit": "CU-210-helios-escrow",
  "corpus_row": "CC-0210",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.pascard",
- "artifact_sha256": "f398cbb46002454f0e680d2db722b7d4aa6e56b87e643adac09b02be902714a8",
+ "artifact_sha256": "a46b5e947d89adcb3a606999a50259251d0a149a339bae1c8ef2760af96023e7",
  "oracle": {
   "repo": "PiotrNap/escrow-smart-contract",
   "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7",

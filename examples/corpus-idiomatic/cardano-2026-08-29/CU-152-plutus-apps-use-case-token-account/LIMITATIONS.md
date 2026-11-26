@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: Cross-language posture divergence inside th
 ## cabol
 
 - Validator parameter Account::AssetClass (TokenAccount.hs:69,124-125) relocated into the spending datum (Constr 0 [currencySymbol, tokenName]) per CBL-30(3) default — disclosed instance/trust-model change: parameter selection moves to output-datum configuration.
-- A source-shaped unit datum (Constr 0 []) rejects at the boundary decode (missing fields); the artifact accepts only the relocated-datum configuration (consumed-subset: the (0,0) stand-in datum is a strict subset of the source 1-field Account, TokenAccount.hs:69,124-125).
+- A source-shaped unit datum (Constr 0 []) rejects at the boundary decode (missing fields); the artifact accepts only the relocated-datum configuration.
 - Off-chain endpoints redeem/pay/new-account, balance and tokenAccountContract (TokenAccount.hs:106-121,145-228) are wallet-side tx assembly with no on-chain expression; only validate (128-129) is translated.
 - CURRENCY-SYMBOL typed PIC X(28) USAGE BYTE-STRING enforces the 28-byte policy-id width at decode where the source AssetClass admits arbitrary byte strings (fail-closed narrowing corner).
 - TOKEN-NAME carried as opaque USAGE DATA (variable-length bytes), byte width not enforced at decode — matches the source's arbitrary TokenName.

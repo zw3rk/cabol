@@ -43,7 +43,7 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-212: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
 - lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-212.params.json, artifacts to /tmp. Batteries r32-batteries/CU-212.json (11 rows) + spec2 recover rows (2 rows). The r27 refusal and fail-open history stays recorded below (superseded).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3), superseded r32): r27 battery CU-212.prefail value-proves the pre-r27 form fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:15), no artifact. R27 battery CU-212.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded r32) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-212.prefail value-proves the pre-r27 form fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:15), no artifact. R27 battery CU-212.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 K3 provenance
 

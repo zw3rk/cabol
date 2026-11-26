@@ -41,18 +41,18 @@
     validator-parameter form on this surface (PAS-21(3)); feeNumerator and
     feeDenominator are unconsumed and nothing is fabricated for them.
 
-    Posture: all three branches are bare accept - documented fail-open
+    (retired form, r27) Posture: all three branches were bare accept - documented fail-open
     (PAS-19(c), the CU-084 spending-leg precedent for a validator whose
     checks are wholly below the expressive subset); this surface has no
     reject channel (PAS-07). Net acceptance relation vs the source spending
-    validator: weaker. Every source-valid Deposit, Redeem, and Swap is
-    accepted, and so is every source-invalid one: forged output datums,
+    validator: weaker. Every source-valid Deposit, Redeem, and Swap was
+    accepted, and so was every source-invalid one: forged output datums,
     zero-amount and supply-exceeding redeems, deposit ratio mismatches,
     slippage and k-invariant violations, and reserve-draining outputs all
-    pass; the artifact rejects nothing the source rejects and adds nothing
+    passed; the artifact rejected nothing the source rejects and added nothing
     the source omits (the source has no signers or time fences; none is
     added). The datum record and the action enum type the wire ABI but
-    enforce nothing: beyond the redeemer label, acceptance is datum- and
+    enforce nothing: beyond the redeemer label, acceptance was datum- and
     payload-independent. The source's error strings (:210-211) are dropped
     - a failed require would abort silently and no require is expressible.
     The off-chain driver and tests are host scaffolding, not translated.

@@ -13,7 +13,8 @@
     arithmetic, constructed datums, and output equalities have no surface
     form. The final assert False (contract.py:178-179) is the case
     exhaustiveness: an undeclared redeemer constructor matches no branch
-    and rejects, as the source does. CAVEAT: the datum tag is assumed 0 —
+    and rejects, as the source does (battery row rej-redeemer-constr3).
+    CAVEAT: the datum tag is assumed 0 —
     requirements.txt pins no opshin version (r30 SOURCE SHAPE recorded tag
     0; a modern opshin default hash would differ).
 

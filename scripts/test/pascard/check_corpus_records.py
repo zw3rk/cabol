@@ -825,6 +825,80 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
     # --- cite/encoder half, over the live cite universe.
     units = sorted(ud.name for ud in (root / UNITS).iterdir()
                    if ud.is_dir() and list(ud.glob("*.pascard")))
+
+    def check_cite(unit, entry, cite, contexts, strict):
+        # Returns True when the ABOUT rule bites (failure recorded).
+        r = L.resolve_cite(entry, cite, cache)
+        if r[0] is None:
+            if strict:
+                fail("originals[%s]: cite %s %s" % (unit, cite, r[1]))
+                return True
+            return False
+        _kind, repo, com, path, want = r
+        if _kind == "self":
+            fp = root / path
+            if not fp.is_file():
+                if strict:
+                    fail("originals[%s]: self-cite %s missing"
+                         % (unit, cite))
+                    return True
+                return False
+            lines = fp.read_text(encoding="utf-8",
+                                 errors="replace").splitlines()
+        else:
+            fp = cache / repo / com / path
+            if not fp.is_file():
+                if strict:
+                    fail("originals[%s]: cached file %s missing"
+                         % (unit, path))
+                    return True
+                return False
+            raw = fp.read_bytes()
+            if want and hashlib.sha256(raw).hexdigest() != want:
+                fail("originals[%s]: %s sha256 mismatch" % (unit, path))
+                return True
+            lines = raw.decode("utf-8", errors="replace").splitlines()
+        _fn, lohi = L.cite_file_and_spec(cite)
+        if any(b > len(lines) for _, b in lohi):
+            if strict:
+                fail("originals[%s]: cite %s beyond EOF (%d lines)"
+                     % (unit, cite, len(lines)))
+                return True
+            return False
+        fn0 = cite.split(":")[0]
+        stem = fn0.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
+        drop = {stem} | set(re.split(r"[_.-]+", stem))
+        # r35 B1 (the ABOUT rule): the cited range must contain the
+        # token the sentence is ABOUT (the named function/check),
+        # not any word of the sentence. A context naming no ABOUT
+        # word makes no linkable claim (existence+range suffices),
+        # but it must not excuse a sibling context that DOES name
+        # ABOUT words the range lacks. EVERY cited sub-range must
+        # bind (a mixed cite with one good half still misattributes
+        # the bad half). A cite fails when it carries at least one
+        # ABOUT claim and none of its ABOUT claims bind.
+        claimed = []
+        for ctx in contexts:
+            pre, post = L._about_words(ctx, drop)
+            if [w for w in pre + post if L._about_ok(w, drop)]:
+                claimed.append(ctx)
+        bound = False
+        for ctx in claimed:
+            ok_all = True
+            for lo1, hi1 in lohi:
+                rng = "\n".join(lines[max(0, lo1 - 1):hi1])
+                if not L.about_binds(ctx, rng, drop)[0]:
+                    ok_all = False
+                    break
+            if ok_all:
+                bound = True
+                break
+        if claimed and not bound:
+            fail("originals[%s]: cite %s names no encoder at cited lines"
+                 % (unit, cite))
+            return True
+        return False
+
     for unit in units:
         if unit in ff:
             continue
@@ -833,50 +907,16 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
             fail("originals[%s]: no manifest entry" % unit)
             continue
         for cite, contexts in sorted(L.unit_cites(unit, root).items()):
-            r = L.resolve_cite(entry, cite, cache)
-            if r[0] is None:
-                fail("originals[%s]: cite %s %s" % (unit, cite, r[1]))
-                continue
-            _kind, repo, com, path, want = r
-            if _kind == "self":
-                fp = root / path
-                if not fp.is_file():
-                    fail("originals[%s]: self-cite %s missing" % (unit, cite))
-                    continue
-                lines = fp.read_text(encoding="utf-8",
-                                     errors="replace").splitlines()
-            else:
-                fp = cache / repo / com / path
-                if not fp.is_file():
-                    fail("originals[%s]: cached file %s missing" % (unit, path))
-                    continue
-                raw = fp.read_bytes()
-                if want and hashlib.sha256(raw).hexdigest() != want:
-                    fail("originals[%s]: %s sha256 mismatch" % (unit, path))
-                    continue
-                lines = raw.decode("utf-8", errors="replace").splitlines()
-            _fn, lohi = L.cite_file_and_spec(cite)
-            if any(b > len(lines) for _, b in lohi):
-                fail("originals[%s]: cite %s beyond EOF (%d lines)"
-                     % (unit, cite, len(lines)))
-                continue
-            fn0 = cite.split(":")[0]
-            stem = fn0.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
-            drop = {stem} | set(re.split(r"[_.-]+", stem))
-            # r34 B6: a context naming no encoder makes no linkable
-            # claim (existence+range suffices), but it must not excuse a
-            # sibling context that DOES name an encoder the range lacks
-            # (reviewer n04b: the moved Collect claim shared its cite
-            # string with tokenless prefail fragments). A cite fails
-            # when it carries at least one encoder claim and none of
-            # its encoder claims bind in the cited range itself.
-            tokened = [ctx for ctx in contexts
-                       if L.code_tokens(ctx, drop)]
-            if tokened and not any(
-                    L.linkage_in_range(ctx, lines, lohi, drop)[0]
-                    for ctx in tokened):
-                fail("originals[%s]: cite %s names no encoder at cited lines"
-                     % (unit, cite))
+            check_cite(unit, entry, cite, contexts, True)
+        # r35 B1: the unit's own ## pascard LIMITATIONS section is
+        # linkage-checked too (other languages' sections are never
+        # read), but leniently: prose there legitimately cites
+        # unenforceable artifacts (lockfiles, selection docs) that the
+        # cache does not carry, so unresolvable cites are skipped, not
+        # failed. The pins still cover every extracted string.
+        for cite, contexts in sorted(
+                L.lim_pascard_cites(unit, root).items()):
+            check_cite(unit, entry, cite, contexts, False)
     # --- datum-shape half, over live keeper batteries.
     for unit, _bp, bj in keepers:
         if unit in ff:
@@ -888,7 +928,7 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
             continue
         srcs = [(p, m) for p, m in entry.get("files", {}).items()
                 if m.get("via") == "SOURCE"]
-        shapes, _bound = L.unit_datum_records(udir)
+        shapes, bound = L.unit_datum_records(udir)
         dlines = L.disclosure_lines(udir)
         dshapes = L.disclosure_shapes(dlines)
         dual = [ln.strip()[:160] for ln in dlines
@@ -924,6 +964,23 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
                     except OSError:
                         pass
                 got = L.datum_type_of(src, ext, sibs)
+        # r35 B2: a BOUND datum record must carry the original's shape.
+        # Narrowing the record itself (r33 n01 / r34 f01-f09: a 2-field
+        # record against a 3-field original) is not the consumed-subset
+        # stand-in convention — the stand-in licenses narrowed ROWS
+        # against an exact record, never a rewritten record. Unknown or
+        # non-concrete originals cannot be compared and are skipped; a
+        # None original tag matches any record tag (compiler-assigned).
+        if bound and got[0] == "concrete":
+            for b in sorted(bound):
+                if b not in shapes:
+                    continue
+                bt, ba = shapes[b]
+                if not any((t is None or t == bt) and a == ba
+                           for t, _n, a in got[1]):
+                    fail("originals[%s]: bound datum record %s %s != "
+                         "original %s" % (unit, b, shapes[b], got[1]))
+                    break
         for row in bj.get("rows", []):
             if row.get("expect") != "accept":
                 continue
@@ -953,7 +1010,9 @@ def check_behavior_cites(root: Path,
     for unit, _bp, bj in keepers:
         udir = root / UNITS / unit
         names = [r.get("name", "") for r in bj.get("rows", [])]
-        for origin, sent in L.behavior_violations(udir, names):
+        verdicts = {r.get("name", ""): r.get("artifact_verdict", "")
+                    for r in bj.get("rows", [])}
+        for origin, sent in L.behavior_violations(udir, names, verdicts):
             fail("behavior[%s]: %s claims behaviour but cites no "
                  "battery row: %r" % (unit, origin, sent))
 

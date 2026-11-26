@@ -129,7 +129,7 @@ plus the 13 hand-verified loose-spelling INs, all adjudications in the
 lane report):
 
 - cabol #3: - Init arm: service-token membership in the reference input's value (validation.ak 141-146) has no reference-input value probe — covered by the rung-b reject.
-- pascard #9: - Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value payment-multi-validator/validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans.
+- pascard #9: - Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans.
 - adabasic #4: - Indexed input/output/reference-input access and spent-UTxO resolution by output reference have no context projections (ABA-08) — every leg's transaction inspection is gapped.
 - karda #5: - Inputs/reference_inputs/outputs views, positional list.at under expect, and quantity_of value inspection unexpressible (KRD-15(5)) — all token-count and value-fold legs kept as contract.
 - karda #6: - Another utxo's inline datum (service reference input, continuation outputs) unexpressible (KRD-15(3)/(5)).

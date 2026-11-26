@@ -1,6 +1,6 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-106.json
 unit: CU-106-opshin-example-micropayments  corpus-row: CC-0106
-oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/micropayments.py", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"}
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/micropayments.py", "note": "r32 PARTIAL rewrite + r35 nonce shape gate (require D.nonce = D.nonce forces the Integer decode); rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"}
 claim: PARTIAL
 cli: _build/install/default/bin/pascard
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
@@ -13,13 +13,13 @@ compile default exit=0
   stamp=[RESIDUAL-SC] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x128 (post-opt x53, pre-opt x75); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x139 (post-opt x58, pre-opt x81); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[RESIDUAL-SC] ok
-  CPS optimizations: 16 substitutions
+  CPS optimizations: 17 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x533 (post-opt x266, pre-opt x267); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x569 (post-opt x284, pre-opt x285); rerun with --verbose for the full list
 row acc-teardown-distinct-alice-signed       expect=accept default=accept o1=accept OK
   why: original=accept (TearDown: alice signed, amount_alice>=5M, amount_bob>=3M (micropayments.py:85-106)); artifact=accept
 row acc-teardown-bob-signed-split-outputs    expect=accept default=accept o1=accept OK
@@ -48,7 +48,11 @@ row rej-datum-wrong-arity                    expect=reject default=reject o1=rej
   why: original=reject (check_integrity(datum) (:76)); artifact=reject
 row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
   why: original=reject (assert isinstance(purpose, Spending) (:73)); artifact=reject
+row rej-teardown-datum-nonce-bytes           expect=reject default=reject o1=reject OK
+  why: original=reject (check_integrity(datum) rejects bytes nonce, nonce: int (micropayments.py:21, :76)); artifact=reject
+row rej-teardown-datum-nonce-bytes-neginf    expect=reject default=reject o1=reject OK
+  why: original=reject (check_integrity(datum) rejects bytes nonce at NegInf lower bound (micropayments.py:21, :76)); artifact=reject
 
-rows_tested=14 accepts_matched=4 rejects_matched=7
+rows_tested=16 accepts_matched=4 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED PARTIAL

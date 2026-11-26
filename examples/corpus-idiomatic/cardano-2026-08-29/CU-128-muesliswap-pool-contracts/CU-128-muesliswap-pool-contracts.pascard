@@ -39,7 +39,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     (:89-95) whose own-input resolution pattern-matches the Spending purpose -
     findOwnInputV2 (ConstantProductPool/Utils.hs:94-102) matches
     V2.Spending txOutRef and yields Nothing otherwise, which both branches
-    turn into error () (OnChain.hs:336, :295-297); the declared
+    turn into error () (OnChain.hs:172-174, :295-297); the declared
     `purpose spending` clause is this surface's structural form of that leg -
     a non-spending invocation never reaches a purpose-spending program (the
     CU-110/CU-112 reading). The redeemer dispatch becomes the two-arm case in

@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: 1) Lane id uses the short form w5-cu-0162-c
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Vacuous (fail-closed placeholder-signer posture rejects every transaction, including every source-accepted governance action); located refusal, no artifact ships
 - Honest guard ProposingScriptAuthorizesParameterChange (PProposingScript gate + ParameterChange rule run, ConstitutionSorted.hs:246-265); proposing-context narrowing stays below the expressive subset (PAS-05), and the gate renders without a purpose clause, the purpose traveling in the header only (gap 13).
-- Battery refs: r27 battery CU-162.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: vacuity (two source-accepted governance actions, both rejected)) and CU-162.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Battery refs: r27 battery CU-162.prefail.json (gap proof vs the compiling form, runner reports CLAIM-NOT-VERIFIED: vacuity (two source-accepted governance actions, both rejected)) and CU-162.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
 - Proposing purpose: clauseless shell 1 carries the purpose in the header only (purpose casts ship; the body wires zero clauses to it), never swapped to spending (PAS-03, gap 13); the artifact is accepted-pending any future proposing route.
 - Whole source policy inexpressible: proposing-context narrowing (only evidenced `as` downcast is SpendingScript, PAS-05), governance-action constr read left unmapped, merge-join and predicate-list walks (gaps 6/7), bounds spell through >=, = and not (x = y) combinations (gap 11); rational cross-multiplication stays unspelled (gap 11) [CAP:ARITH].

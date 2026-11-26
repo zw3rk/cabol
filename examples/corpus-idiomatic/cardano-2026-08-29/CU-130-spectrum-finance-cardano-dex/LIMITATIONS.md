@@ -55,7 +55,7 @@ Lane uncertainties for the reviewer: Redeemer wire shape: the source redeemer is
 - Destroy threshold lq0 <= burnLqInitial = 1000 (PPool.hs:214-215; Contracts/Pool.hs:72) unenforceable: operand is a value read, and no constant-literal spelling exists (ABA-16, FAM-2).
 - Successor continuity unexpressible: findPoolOutput NFT==1 output scan (:165-175), config-datum equality (:235-246), script-address equality (:258-261), value token-count equality (:249-256), swapAllowed lqBound <= reservesX*2 (:247) -- no output scan (ABA-13), no datum/address/value comparison. The config-datum/script-address/token-count equalities bind Swap and Deposit/Redeem (:246, :256, :261, :274, :279); ChangeStakingPool's conjunct is only the mint check (:275) with the preamble's forced NFT scan and datum matches.
 - Swap fee'd constant-product invariant (feeNum from config, feeDen=1000 per PApi.hs:42, dlq==0; PPool.hs:263-274) unexpressible: arithmetic and even boolean conjunction (AND/OR) are unattested gaps (ABA-20).
-- ChangeStakingPool mint check (exactly one token under head(stakeAdminPolicy), token name 746e; PPool.hs:275, :275; PConstants.hs:32-39) unexpressible: no mint or list access.
+- ChangeStakingPool mint check (exactly one token under head(stakeAdminPolicy), token name 746e; PPool.hs:177-184, :275; PConstants.hs:32-39) unexpressible: no mint or list access.
 - Deposit/Redeem proportional-share inequalities dlq*rx0 <= dx*lq0 and dlq*ry0 <= dy*lq0 (PPool.hs:276-279) unexpressible: no arithmetic over readable operands.
 - USES PoolConfigDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); PoolConfig maps directly to the spent datum slot, so no ABA-24(3) parameter relocation was needed.
 - VERIFICATION.md/LIMITATIONS.md/SOURCE.md not written by this lane (controller-owned per the ask); parse route not run by the lane (forbidden by the ask) -- reported as not run.
@@ -95,7 +95,7 @@ Lane uncertainties for the reviewer: PoolConfigV1 is referenced, not present in 
 - Deposit/redeem proportionality dlq*rx0 <= dx*lq0 && dlq*ry0 <= dy*lq0 (PPool.hs:278) unexpressible: arithmetic.
 - confPreserved output-datum equality via POutputDatum unwraps (PPool.hs:235-246) unexpressible: no output-datum relation (CU-018/CU-050).
 - scriptPreserved address equality (PPool.hs:258-261) unexpressible: addresses unexposed on this surface.
-- Stake-change mint check (PPool.hs:275, 275) unexpressible: tx mint field unexposed (CU-084/CU-104/CU-108/CU-113 disposition).
+- Stake-change mint check (PPool.hs:177-184, 275) unexpressible: tx mint field unexposed (CU-084/CU-104/CU-108/CU-113 disposition).
 - Applied parameter PoolConfig (PPool.hs:34-48) not relocated: deployment-fixed disclosure, no hex literal fabricated (CLG-10, CLG-19.3); source constants maxLqCap/burnLqInitial/feeDen/'746e' recorded in header facts-free.
 - Accepted-pending-route per A6: locked forms uncheckable by today's pre-lock route (HARNESS.md baseline 2026-09-22); controller verifies.
 - No datum module imported (no clause references datum shape; CU-104/CU-113 skeleton precedent); no traversal_bound (source reads no signatories or validity interval).

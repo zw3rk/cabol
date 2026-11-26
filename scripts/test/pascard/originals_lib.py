@@ -113,6 +113,25 @@ def unit_cites(unit, root):
     return cites
 
 
+def lim_pascard_cites(unit, root):
+    """Cite universe of the unit's OWN LIMITATIONS.md ## pascard
+    section: {cite: [contexts]}. Other languages' sections are never
+    read (lane 88 r35 B1). Bullet blocks, like behavior_paragraphs."""
+    cites = {}
+    lim = root / UNITS / unit / "LIMITATIONS.md"
+    if not lim.is_file():
+        return cites
+    m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)",
+                  lim.read_text(encoding="utf-8", errors="replace"),
+                  re.S | re.M)
+    if not m:
+        return cites
+    for b in _bullet_blocks(m.group(1)):
+        for c, sent in cite_contexts(b):
+            cites.setdefault(c, []).append(sent)
+    return cites
+
+
 def explicit_repo_pin(contexts):
     for ctx in contexts or []:
         m = REPO_PIN_RX.search(ctx or "")
@@ -469,6 +488,118 @@ def linkage_in_range(why, lines, lohi, drop=()):
         if good:
             return True, "in-range encoder: " + ",".join(good[:3])
     return False, "no named encoder in the cited range itself"
+
+
+# Words that prove nothing about a cited range even as ABOUT overlap:
+# vacuous quantifiers a reanchored cite can always match.
+_ABOUT_NONWORDS = frozenset(
+    "nothing something anything everything".split())
+
+_ABOUT_ENF_RX = re.compile(
+    r"expect|require|assert|trace_if_false|trace_if\b|must[A-Z]|ensure|"
+    r"error|fail|==|>=|<=|&&|\|\||\bcheck\b|\bverify\b|throw|\breject\b|"
+    r"perror")
+_ABOUT_DEF_RX = re.compile(
+    r"\b(?:spend|def|let|val)\s+([A-Za-z_][A-Za-z0-9_]*)|"
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?!=)|"
+    r"([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+# r35 B1: the ABOUT rule. A cite passes only when the cited range
+# contains what the sentence is ABOUT (the named function/check), not
+# any word of the sentence. The ABOUT words are the content words in
+# the 15 word-positions before the cite (the claim the cite evidences)
+# plus up to 4 after it (a parenthetical naming the cited thing), with
+# the lane's glue stopwords plus vacuous quantifiers removed; "datum"
+# and "data" count (they are the subject matter of datum cites).
+_ABOUT_OK_EXTRA = frozenset("datum data".split())
+
+
+def _about_words(frag, drop):
+    """(before, after): content words around the cite.
+
+    BEFORE holds the up-to-15 word-positions preceding the cite (the
+    claim the cite evidences); AFTER holds up to 4 word-positions after
+    it (a parenthetical naming the cited thing). The cite is the
+    \\x00N\\x00 mask cite_contexts leaves, else a CITE_RX match.
+    """
+    text = frag or ""
+    marks = [m.start() for m in re.finditer(r"\x00\d+\x00", text)]
+    if marks:
+        pre = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
+                         text[:marks[0]])[-15:]
+        post = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
+                          text.split("\x00", 2)[-1])[:4]
+        return ([w.lower() for w in pre], [w.lower() for w in post])
+    m = CITE_RX.search(text)
+    if m:
+        pre = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
+                         text[:m.start()])[-15:]
+        post = re.findall(r"[A-Za-z_][A-Za-z0-9_']*",
+                          text[m.end():m.end() + 60])[:4]
+        return ([w.lower() for w in pre], [w.lower() for w in post])
+    return ([], [])
+
+
+def _about_ok(w, drop):
+    if len(w) < 4 or w in _ABOUT_NONWORDS:
+        return False
+    if w in _ABOUT_OK_EXTRA:
+        return w not in drop and stem(w) not in drop
+    return (w not in STOPWORDS and w not in LANG_STOPWORDS
+            and w not in drop and stem(w) not in drop)
+
+
+def _range_quality(rng, hits):
+    lines = (rng or "").splitlines()
+    if len(lines) >= 2:
+        return True, "multi-line"
+    if _ABOUT_ENF_RX.search(rng or ""):
+        return True, "enforcement"
+    return False, ""
+
+
+def _defined_names(rng):
+    out = set()
+    for m in _ABOUT_DEF_RX.finditer(rng or ""):
+        for g in m.groups():
+            if g:
+                out.add(g.lower())
+    return out
+
+
+def about_binds(ctx, rng, drop):
+    """Does the cited range contain what this context is ABOUT?
+
+    hits: ABOUT words of the context occurring in the range. A hit
+    binds on a multi-line range or an enforcement line. On a
+    single-line label the hit must be the defined thing: a BEFORE
+    word matching a defined name by substring (the use names the
+    definition, e.g. "payout" for `payoutHash = ... payoutValidator`),
+    an AFTER word only by exact match (incidental after-words such as
+    "buy" must not bind `NftMarketplaceRedeemerBuy = 0`). Returns
+    (binds, reason).
+    """
+    pre, post = _about_words(ctx, drop)
+    pre = [w for w in pre if _about_ok(w, drop)]
+    post = [w for w in post if _about_ok(w, drop)]
+    if not pre and not post:
+        return False, "no about words"
+    rl = (rng or "").lower()
+    prehits = [w for w in pre if w in rl]
+    posthits = [w for w in post if w in rl]
+    hits = prehits + posthits
+    if not hits:
+        return False, "no about word in range"
+    ok, why = _range_quality(rng, hits)
+    if ok:
+        return True, "%s+quality(%s)" % (hits[-1], why)
+    defined = _defined_names(rng)
+    for h in prehits:
+        if any(h == d or h in d or d in h for d in defined):
+            return True, "%s+defines-clause-word" % h
+    for h in posthits:
+        if h in defined:
+            return True, "%s+defines-clause-word" % h
+    return False, "hits %s but single-line label" % hits[-1]
 
 
 def linkage_in_window(why, lines, lohi, drop=(), width=LINK_WINDOW):
@@ -944,6 +1075,20 @@ def datum_type_of(text, ext, siblings=()):
         _merge_types(types, sib_types)
         for alias, sm in sib_machines.items():
             machines.setdefault(alias, sm)
+    # Anchor 0 (r35 B2): the on-chain DatumType instance. A plutus-apps
+    # typed validator's datum is `DatumType X` by construction, not the
+    # validator's first parameter. Unit () is Constr 0 [] exactly.
+    # Names with no local constructor table (imported-opaque newtypes
+    # such as PaymentPubKeyHash) fall through to the older anchors.
+    if ext == "hs":
+        im = re.search(
+            r"type\s+(?:instance\s+)?DatumType\s+\w+\s*=\s*(\S+)", text)
+        if im:
+            dtn = im.group(1)
+            if dtn == "()":
+                return ("concrete", [(0, "()", 0)])
+            if dtn in types:
+                return ("concrete", types[dtn])
     # Anchor 1: a spending entry point's datum-typed parameter. Prefer a
     # datum-named parameter; fall back to a generic-typed one. Entry
     # paren blocks are balanced-scanned so every parameter is seen.
@@ -1135,7 +1280,14 @@ BEHAV_RX = re.compile(
     # redeemers reject", "the artifact accepts ...").
     r"|\b(redeemers?|arms?|branch(?:es)?|legs?)\b[^.]{0,30}?\brejects?\b"
     r"|\b(artifacts?|programs?|branch(?:es)?|arms?|legs?)\b\s+"
-    r"[^.]{0,30}?\baccepts?\b",
+    r"[^.]{0,30}?\baccepts?\b"
+    # r35 B2: keeper wording at least as wide as the gap rule's
+    # (review f04 "lets any spend through" and gap "lets every X
+    # through"; allows/admits-every parity).
+    r"|lets?\s+(any|every|all)\b[^.]{0,40}?\bthrough\b"
+    r"|allows?\s+(any|every|all)\b[^.]{0,40}?\bthrough\b"
+    r"|\b(artifacts?|programs?|units?|this\s+unit)\s+admits?\b"
+    r"|admits?\s+(every|any)\b",
     re.IGNORECASE)
 BEHAV_HISTORY_RX = re.compile(
     r"(retired form|retired verdict|superseded|pre-conversion|"
@@ -1197,11 +1349,27 @@ def behavior_paragraphs(unit_dir):
     return out
 
 
-def behavior_violations(unit_dir, row_names):
+_BEHAV_ACCEPT_RX = re.compile(
+    r"\baccepts?|admit(?:s|ted)?|allows?|lets?|fail-?open|guard-free|"
+    r"bare\s+accept\b",
+    re.IGNORECASE)
+_BEHAV_REJECT_RX = re.compile(
+    r"\brejects?|\bden(?:y|ies|ied)\b|fail-?closed|\bblocked?\b",
+    re.IGNORECASE)
+
+
+def behavior_violations(unit_dir, row_names, verdicts=None):
     """Paragraphs carrying a behavioural sentence that cites no live
     battery row. Returns [(origin, sentence)]. A paragraph is covered
-    when it names at least one row of the unit's live battery."""
+    only by a row of matching polarity: an accept-claim needs a named
+    accept row, a reject-claim a named reject row (review r34 f03
+    names a reject row for an accept claim). There is no minimum match
+    length (a short "accepts any spend" is a claim) and no mid-sentence
+    history exemption: only a bullet-leading retired marker exempts
+    (mixed bullets still fall through to sentence scrutiny).
+    verdicts maps row name to artifact verdict."""
     out = []
+    verdicts = verdicts or {}
     for origin, para in behavior_paragraphs(unit_dir):
         # A bullet explicitly marked retired at its start is fully
         # retired history. (Mixed bullets — retired premise plus a live
@@ -1212,18 +1380,24 @@ def behavior_violations(unit_dir, row_names):
                 re.I):
             continue
         for m in BEHAV_RX.finditer(para):
-            if len(m.group(0)) < 25:
+            # Surface-capability statements ("no reject channel") are
+            # not behaviour claims about rows.
+            window = para[max(0, m.start() - 20):m.end() + 20]
+            if re.search(r"\bno\s+\w+\s+channel\b", window, re.I):
                 continue
-            # History exempts only the match's own sentence: a retired
-            # marker elsewhere in the paragraph (e.g. a withdrawn-wording
-            # note) must not cover a live claim. The window covers the
-            # match plus the sentence framing before it.
-            window = para[max(0, m.start() - 160):m.end()]
-            if BEHAV_HISTORY_RX.search(window):
-                continue
-            if not (set(BEHAV_ROW_RX.findall(para)) & set(row_names)):
-                out.append((origin, m.group(0).strip()[:200]))
-                break
+            rows = [n for n in BEHAV_ROW_RX.findall(para)
+                    if n in set(row_names)]
+            if rows:
+                acc = _BEHAV_ACCEPT_RX.search(para) is not None
+                rej = _BEHAV_REJECT_RX.search(para) is not None
+                if not acc and not rej:
+                    continue
+                arts = [verdicts.get(n, "") for n in rows]
+                if ((acc and "accept" in arts)
+                        or (rej and "reject" in arts)):
+                    continue
+            out.append((origin, m.group(0).strip()[:200]))
+            break
     return out
 
 

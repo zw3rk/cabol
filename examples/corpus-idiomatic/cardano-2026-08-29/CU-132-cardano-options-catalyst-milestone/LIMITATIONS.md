@@ -24,9 +24,9 @@ Lane uncertainties for the reviewer: Subject choice: CU-055 (same repo family) r
 ## pascard
 - Lane l88 r27 (batch E1, verified centrally):
 - RECORDED GAP: Fail-open (execute/cancelEarly arms accept on lower-bound/signature alone); located refusal, no artifact ships
-- Execute honest guard ExecuteBurnsOptionTokensAndPaysPrice: option-token burn, price payment, NFT retention (option.ak:168); no burn/payment-amount spelling on this entry. [CAP:MINT] [CAP:VALUE-SUM]
+- Execute honest guard ExecuteBurnsOptionTokensAndPaysPrice: option-token burn, price payment, NFT retention (option.ak:179-184); no burn/payment-amount spelling on this entry. [CAP:MINT] [CAP:VALUE-SUM]
 - Retrieve honest guard RetrieveBurnsNftAndPaysSeller: NFT burn, seller signature, lower bound 6000 at/after end 5000, payment to seller key (option.ak:270-288); no NFT-burn spelling. [CAP:MINT] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
-- CancelEarly honest guard CancelEarlyBurnsDepositBeforeCutoff: deposit/NFT burns before the cutoff (option.ak:301); no burn spelling.
+- CancelEarly honest guard CancelEarlyBurnsDepositBeforeCutoff: deposit/NFT burns before the cutoff (option.ak:314-318); no burn spelling.
 - Battery refs: CU-132.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-132.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
 - `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.

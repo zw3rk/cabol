@@ -115,7 +115,7 @@
    field types beyond PaymentKeyHash and Integer (PAS-15(10)). No
    expressible guard consumes any field, so per the
    CU-110/CU-044/CU-016 convention no datum record is declared and
-   the Option<Data> spent-datum decode (pool.ak:21) drops with it
+   the Option<Data> spent-datum decode (pool.ak:27-28) drops with it
    (the CU-112 reading).
 
    Parameters: the four PoolConfig fields are recorded, not relocated

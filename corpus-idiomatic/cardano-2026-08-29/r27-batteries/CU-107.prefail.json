@@ -2,7 +2,7 @@
  "unit": "CU-107-opshin-example-nft-marketplace-validator",
  "corpus_row": "CC-0107",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.pascard",
- "artifact_sha256": "7f06653f639df1dd508cf93f6606dba8240bf3f5131d4640d6197135d3e15873",
+ "artifact_sha256": "bb3dfb0661c06c34b9a34729a3707a52d59b17405ed8f58c0ee7270783425e28",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
