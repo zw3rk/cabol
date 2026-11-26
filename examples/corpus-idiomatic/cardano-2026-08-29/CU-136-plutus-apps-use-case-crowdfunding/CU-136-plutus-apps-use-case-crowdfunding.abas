@@ -1,4 +1,4 @@
-' RECORDED GAP (lane 99 r30 B2): the source datum is a bare key hash (bytes, not a Constr record).
+' PARTIAL (lane 99 r33 B3, ADDENDUM 16 CONST-Collect rewrite): fully parallel crowdfunding over a bare-bytes contributor datum with Collect|Refund redeemers; this file renders the Collect leg of the applied campaign instance (owner, deadline, collectionDeadline as CONSTs, mirroring the source's applied script PlutusTx.applyCode, Crowdfunding.hs:163-169), accepting exactly when the owner signed and the validity range sits inside the half-open campaign window [deadline, collectionDeadline). The Refund leg needs the contributor key, which lives only in the bare-bytes datum the DIM cannot read (probe ABA-03-bare-datum.abas), so every Refund redeemer rejects (stricter than the source, disclosed).
 ' unit-id: CU-136-plutus-apps-use-case-crowdfunding
 ' corpus-row: CC-0136
 ' source-repo: IntersectMBO/plutus-apps
@@ -10,96 +10,69 @@
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-24
 ' lane: w2-cu-136-adabasic
-' reviewer: queued
-
-' Fully parallel crowdfunding (plutus-apps use case Crowdfunding.hs):
-' one script UTxO per contribution. The on-chain datum is the
-' contributor's payment key hash (Crowdfunding.hs:137) and the
-' redeemer is CampaignAction = Collect | Refund (:99,136);
-' mkValidator (:162-175) dispatches to validRefund (:146-152) and
-' validCollection (:154-160).
+' reviewer: queued (a senior review is pending; you never self-accept)
+' Crowdfunding (plutus-apps use case): one script UTxO per contribution;
+' the on-chain datum is the contributor's payment key hash (Crowdfunding.hs:137)
+' and the redeemer is CampaignAction = Collect | Refund (:99,136), so
+' Collect is tag 0 and Refund tag 1 by declaration order. mkValidator
+' (:162-175) dispatches to validRefund (:146-152) and validCollection
+' (:154-160) over the campaign parameters (campaignDeadline,
+' campaignCollectionDeadline, campaignOwner, :83-93) applied into the
+' script address (:163-169). The r29 4-field Campaign relocation is
+' withdrawn (it decoded Constr 0 datums the source rejects and rejected
+' every bare-bytes datum the source accepts).
 '
-' The validator is parameterized by Campaign {campaignDeadline,
-' campaignCollectionDeadline, campaignOwner} (:83-93, lifted at :93),
-' applied with PlutusTx.applyCode so the campaign is part of the
-' script address (:163-169). The r29 record relocated the three
-' fields into the decoded datum (campaign default, ABA-24(3)) and
-' the bare key-hash datum became a four-field flat record; that
-' relocation is WITHDRAWN in r30 (see the net-relation note below).
+' COLLECT (validCollection :154-160) needs the owner's signature (:160)
+' and the range inside the half-open window [campaignDeadline,
+' campaignCollectionDeadline) (:124-127,158): lower effective bound at
+' or past the deadline, normalized upper bound strictly before the
+' collection deadline (closed t unchanged, open t-1 ms; containment
+' compares inclusive endpoints, so a closed upper at the deadline is
+' outside the window). The fences below spell exactly that; the only
+' corner is the LD-A3 open-lower t+1ms shift (an open lower bound one
+' millisecond before the deadline reads as the deadline and accepts
+' where the source rejects: decided allowance, disclosed).
 '
-' REFUND (dispatch :171-173, validRefund :146-152): UNREACHED
-' (the DIM below refuses). The source needs the contributor's
-' signature (:152) and the whole validity range inside
-' Interval.from collectionDeadline (:130-132,150).
+' REFUND (validRefund :146-152) needs the contributor's signature (:152)
+' and the range inside Interval.from collectionDeadline (:130-132,150).
+' The contributor key is readable only from the bare-bytes datum, which
+' has no checked lowering (probe ABA-03-bare-datum.abas), so the Refund
+' arm rejects every Refund redeemer, including spends the source accepts
+' (stricter, disclosed). The file reads no datum field at all: the
+' datum-blindness row below is the witnessed divergence (decided
+' allowance, disclosed); other datum shapes behave the same, stated here
+' and not battery-witnessed.
 '
-' COLLECT (dispatch :171-175, validCollection :154-160):
-' UNREACHED (the DIM below refuses). The source needs the owner's
-' signature (:160) and the range inside
-' [campaignDeadline, campaignCollectionDeadline) (:124-127,158).
-'
-' The contribute endpoint (contribution payment :203-212, refund
-' claim :214-230), the scheduleCollection endpoint (:235-254), the
-' theCampaign sample parameters (:192-197) and the emulator traces
-' (:258-279) are off-chain client code with no on-chain counterpart
-' on this surface.
-'
-' Net acceptance relation: RECORDED GAP — this unit ships no
-' artifact and claims no acceptance. The r29 4-field Campaign
-' relocation is withdrawn: it decoded Constr 0 datums the source
-' rejects and rejected every bare-bytes datum the source accepts.
-' The policy each arm owes is stated in its comments and in the
-' lane limitations.
-'
-' Schema note: USES CampaignV1 is kept for the datum census
-' (named for the source's lifted parameter record Campaign,
-' deliberately distinct from sibling CU-011's CrowdfundDatumV1 and
-' CU-012's CampaignDatumV1); no DIM resolves through it since the
-' deficit is the bare-bytes datum shape, not the module.
-
-CONTRACT FamilyPlutusAppsCrowdfunding
+' Battery: test/adabasic/corpus_batteries/CU-136-plutus-apps-use-case-crowdfunding_battery.py
+' (19 original-shaped rows; 15 agree, 4 disclosed: 1 open-lower corner,
+' 2 valid-Refund rows the source accepts, 1 datum-less Collect row).
+CONTRACT CrowdfundCollectSlice
 TARGET PlutusV3
-USES CampaignV1
-
-' Redeemer tags mined from the CABOL translation of this CU
-' (CampaignAction, declaration order: Collect = Constr 0,
-' Refund = Constr 1). Arm bodies unchanged.
-TYPE Collect AS CONSTR 0 ()
-TYPE Refund AS CONSTR 1 ()
-
-VALIDATOR Crowdfunding
+' CampaignAction redeemer (Crowdfunding.hs:99): Collect | Refund.
+TYPE CollectR AS CONSTR 0 ()
+TYPE RefundR AS CONSTR 1 ()
+VALIDATOR Collect
     SPENDING CONTEXT Ctx
-    ' The on-chain datum is the bare contributor payment key hash
-    ' (DatumType Crowdfunding = PaymentPubKeyHash, Crowdfunding.hs:137):
-    ' bytes, not a Constr record. The locked DIM decodes only tag-0
-    ' Constr records through USES modules; a bare-bytes DIM (probe ABA-03-bare-datum.abas) has no
-    ' checked lowering and is refused with [ABAS-E2279] at the line
-    ' below. Do not "fix" this by re-adding the 4-field Campaign DIM:
-    ' that decodes Constr 0 datums the source rejects (a bare-bytes
-    ' decode fails on a Constr) and rejects every bare-bytes datum the
-    ' source accepts (lane 99 r29 B2).
-    DIM Contributor AS ByteString = Ctx.Datum
-
+    ' Applied campaign instance (mirrors the source's applied script).
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3")
+    CONST Deadline AS PosixTime = 1700000000000
+    CONST CollectionDeadline AS PosixTime = 1700086400000
     SELECT CASE REDEEMER
-        CASE Refund
-            ' Source: validRefund (Crowdfunding.hs:146-152), unreached
-            ' (the DIM above refuses): the contributor signs and the
-            ' whole validity range lies inside [collectionDeadline,
-            ' +inf) (:130-132,150). First gate kept as the policy
-            ' attempt; the fence owes the relocated deadline fields.
-            REQUIRE Contributor IN Ctx.Signers
+        CASE CollectR
+            ' Source: owner-signed (:160) with the range inside
+            ' [campaignDeadline, campaignCollectionDeadline) (:124-127).
+            REQUIRE Owner IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart >= Deadline
+            REQUIRE Ctx.ValidityEnd < CollectionDeadline
             ACCEPT
-        CASE Collect
-            ' Source: validCollection (Crowdfunding.hs:154-160),
-            ' unreached: the owner signs and the range lies inside
-            ' [deadline, collectionDeadline) (:124-127,158). First
-            ' gate kept as the policy attempt; owner and fences owe
-            ' the relocated campaign fields.
-            REQUIRE Contributor IN Ctx.Signers
-            ACCEPT
+        CASE RefundR
+            ' Source validRefund (:146-152) needs the contributor key from
+            ' the bare-bytes datum: no checked lowering
+            ' (probe ABA-03-bare-datum.abas), so the leg rejects.
+            REJECT "refund needs contributor datum"
         CASE ELSE
-            ' The source's untyped redeemer decode fails on any
-            ' other data (CampaignAction, :99,136).
-            REJECT "unsupported redeemer"
+            ' Not the source's Collect/Refund redeemer (:99,171-173).
+            REJECT "unknown campaign action"
     END SELECT
 END VALIDATOR
 END CONTRACT
