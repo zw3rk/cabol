@@ -6,6 +6,7 @@
     (contract.py:92-93 datum.source in signatories) over the 6-field
     VestingParams datum in the opshin 0.14.0 / pycardano 0.9 wire shape
     (CONSTR_ID default 0; contract.py:4-22); Claim arm
+    with its signatories and fee checks
     (contract.py:56-91) dropped fail-closed — no case branch for
     constr 0, so every Claim rejects, including the source-accepted
     full-valid claim (beneficiary-signed, after deadline, fee paid,
