@@ -78,7 +78,7 @@
    "expect": "reject",
    "name": "reject-record-datum-signer",
    "why": "record Constr 0 [B A] datum, A signs: Constr ==d bytes is False; validator.imp:8 -> :13-16 (orig_eval_v1=reject)",
-   "non_wire": "tag-variant; validator.imp:1-5"
+   "non_wire": "constr-instead-of-bare; validator.imp:1-5"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
@@ -93,7 +93,7 @@
    "expect": "reject",
    "name": "reject-record-datum-stranger",
    "why": "record Constr 0 [B A] datum, X signs: no ==d match; validator.imp:13-16 (orig_eval_v1=reject)",
-   "non_wire": "tag-variant; validator.imp:1-5"
+   "non_wire": "constr-instead-of-bare; validator.imp:1-5"
   },
   {
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 7], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 7]]]))",
@@ -106,7 +106,7 @@
     "tag": "I",
     "fields": []
    },
-   "non_wire": "tag-variant; validator.imp:1-5"
+   "non_wire": "bare-kind; validator.imp:1-5"
   }
  ],
  "unit": "CU-235-imperator-proof-of-concept-contracts",

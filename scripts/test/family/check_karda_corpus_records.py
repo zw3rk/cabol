@@ -135,13 +135,28 @@ MEASURE = "fidelity on source-shaped data"
 # bid", "the artifact accepts nothing but every bid") all fail. The
 # fail-closed registration stays benign only when its "nothing/no X"
 # object is NOT continued with "but"; a voided registration fails.
-ARTIFACT_SUBJECT_RE = r"(?:artifact|translation)"
+ARTIFACT_SUBJECT_RE = (r"(?:artifact|translation|compiled script|"
+                         r"karda program)")
 ARTIFACT_VERB_RE = (r"(?:accepts?|will\s+(?:\w+\s+)?accept|"
                     r"fails?\s+open|accepts?\s+exactly)")
-ARTIFACT_UNIVERSAL_RE = r"(?:every|all|any)\s+\w+"
+# Lane 90 r40 (review r39 B4): the universal also covers "100% of bids"
+# (normalisation blanks the percent sign) and the passive voice ("every
+# bid is accepted by the artifact"); the subject-verb gap covers the
+# reviewer's interjected-clause paraphrases. The verb-to-universal gap
+# refuses a benign quantifier (nothing/no/zero/never): in "accepts
+# nothing ... all source ..." the universal belongs to another clause,
+# while in "rejects nothing and accepts every bid" it is the claim
+# verb's own object.
+_BENIGN_Q = r"(?:nothing|no|zero|never)"
+ARTIFACT_UNIVERSAL_RE = r"(?:(?:every|all|any)\s+\w+|\d+\s+of\s+\w+)"
+ARTIFACT_GAP_RE = r"(?:\s+(?!%s\b)\w+){0,4}?" % _BENIGN_Q
 ACCEPT_CLAIM_RE = re.compile(
-    r"\b%s\b(?:\s+\w+){0,3}?\s+%s\b(?:\s+\w+){0,4}?\s+%s\b"
-    % (ARTIFACT_SUBJECT_RE, ARTIFACT_VERB_RE, ARTIFACT_UNIVERSAL_RE))
+    r"\b%s\b(?:\s+\w+){0,6}?\s+%s\b%s\s+%s\b"
+    % (ARTIFACT_SUBJECT_RE, ARTIFACT_VERB_RE, ARTIFACT_GAP_RE,
+       ARTIFACT_UNIVERSAL_RE))
+PASSIVE_CLAIM_RE = re.compile(
+    r"\b%s\b(?:\s+(?!%s\b)\w+){0,6}?\s+accepted\s+by\s+(?:the\s+)?%s\b"
+    % (ARTIFACT_UNIVERSAL_RE, _BENIGN_Q, ARTIFACT_SUBJECT_RE))
 BENIGN_FAIL_CLOSED_RE = re.compile(
     r"\b%s\b(?:\s+\w+){0,3}?\s+(?:accepts?|rejects?)\s+"
     r"nothing\s+and\s+(?:rejects?|accepts?)\s+nothing(?!\s+but\b)"
@@ -189,7 +204,9 @@ def parse_header(abspath):
     try:
         with open(abspath) as f:
             for line in f:
-                if line.strip() == "":
+                # Lane 90 r40 (review r39 B4): a bare "/" line continues
+                # the comment block; stopping there truncated the header.
+                if line.strip() in ("", "/"):
                     continue
                 if not line.startswith("/ "):
                     break
@@ -274,7 +291,11 @@ def karda_texts(root, unit, row):
     if os.path.exists(karda):
         comment = []
         for line in open(karda, errors="replace"):
-            if line.strip() == "":
+            if line.strip() in ("", "/"):
+                # Lane 90 r40 (review r39 B4): a bare "/" line continues
+                # the comment block (comment("..."..."...") spans split a
+                # long header line); stopping there truncated the header
+                # read and hid accept-language and counts below the split.
                 continue
             if not line.startswith("/ "):
                 break
@@ -827,9 +848,14 @@ def derive_datum_shapes(cited, ext):
     # 10. Plutus-core text (.pluto) and imperator (.imp): there is no datum
     # type definition; a bare key-hash use (no Constr construction) is a
     # bare-bytes datum. Any Constr token fails closed to manual review.
+    # Lane 90 r40 (review r39 B4): the bare-bytes reading is evidence for
+    # a key-hash use — a cite at an unrelated line (a keyword, a comment,
+    # a different binding) evidences nothing and fails.
     if ext in (".pluto", ".imp"):
         if "Constr" in text:
             return (False, "pluto/imp cited lines construct Constr")
+        if not re.search(r"PubKeyHash|\bpkh\b|[0-9a-fA-F]{40,}", text):
+            return (False, "pluto/imp cited lines show no key-hash use")
         return (True, [{"tag": "B", "fields": []}])
     # 11. PureScript: BuiltinData datum position with no data declaration
     # and no Constr literal is an ignored/opaque datum.
@@ -842,6 +868,156 @@ def derive_datum_shapes(cited, ext):
             return (True, [])
         return (False, "no purs datum evidence in cited lines")
     return (False, "unsupported wire extension %s" % ext)
+
+
+def wire_decl_span(full, frag, ext):
+    """Expand the wire-cited fragment to the FULL declaration it derives.
+
+    Lane 90 r40 (review r39 B4): the wire is the ORIGINAL's type the
+    unit actually uses — battery wire.shapes must equal the shapes
+    derived from the complete declaration, never from lines the battery
+    chooses. Returns the expanded declaration text, or None when the
+    fragment carries no expandable declaration (ignored-datum validators,
+    unit-datum type instances, pluto/imp key-use cites, purs evidence):
+    those keep the cited-lines derivation. A truncated cite expands to
+    the true (larger) declaration, so a battery rewritten to the
+    truncated shapes fails the equality check."""
+    if ext == ".ak":
+        m = re.search(r"pub\s+type\s+(\w+)\s*\{", frag)
+        if not m:
+            return None
+        m2 = re.search(r"pub\s+type\s+%s\s*\{" % re.escape(m.group(1)),
+                        full)
+        if not m2:
+            return None
+        end = _brace_match(full, m2.end() - 1)
+        if end is None:
+            return None
+        return full[m2.start():end]
+    if ext == ".hs":
+        m = re.search(r"\bdata\s+(\w+)\s*=", frag)
+        if not m:
+            return None
+        m2 = re.search(r"\bdata\s+%s\s*=" % re.escape(m.group(1)), full)
+        if not m2:
+            return None
+        lines = full[m2.end():].splitlines()
+        decl = [lines[0]] if lines else []
+        for ln in lines[1:]:
+            if ln.strip() != "" and ln[:1] not in (" ", "\t"):
+                break
+            decl.append(ln)
+        return full[m2.start():m2.end()] + "\n".join(decl)
+    if ext in (".scala", ".java"):
+        kw = r"case\s+class|record"
+        m = re.search(r"(?:%s)\s+(\w+)\s*\(" % kw, frag)
+        if not m:
+            return None
+        m2 = re.search(r"(?:%s)\s+%s\s*\(" % (kw, re.escape(m.group(1))),
+                        full)
+        if not m2:
+            return None
+        start = m2.end() - 1
+        depth = 0
+        for j, ch in enumerate(full[start:]):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    span = full[m2.start():start + j + 1]
+                    if ext == ".scala":
+                        aliases = "\n".join(
+                            re.findall(r"^type\s+\w+\s*=\s*\w+.*$",
+                                       full, re.M))
+                        if aliases:
+                            span = aliases + "\n" + span
+                    return span
+        return None
+    if ext == ".py":
+        names = [m.group(1) for m in
+                 re.finditer(r"^class\s+(\w+)\s*[\(:]", frag, re.M)]
+        if not names:
+            return None
+        lines = full.splitlines()
+        spans = []
+        for i, ln in enumerate(lines):
+            mm = re.match(r"^class\s+(\w+)\s*[\(:]", ln)
+            if mm and mm.group(1) in names:
+                e = i + 1
+                while e < len(lines) and \
+                        (lines[e].strip() == "" or
+                         lines[e][:1] in (" ", "\t")):
+                    e += 1
+                spans.append("\n".join(lines[i:e]))
+        if not spans:
+            return None
+        return "\n\n".join(spans)
+    if ext == ".pebble":
+        m = re.search(r"state\s+(\w+)\s*\{", frag)
+        if not m:
+            return None
+        m2 = re.search(r"state\s+%s\s*\{" % re.escape(m.group(1)), full)
+        if not m2:
+            return None
+        end = _brace_match(full, m2.end() - 1)
+        if end is None:
+            return None
+        return full[m2.start():end]
+    return None
+
+
+def wire_decl_names(frag):
+    """Type/constructor names declared by a wire-cited fragment."""
+    names = []
+    for pat in (r"pub\s+type\s+(\w+)", r"case\s+class\s+(\w+)",
+                r"record\s+(\w+)", r"\bdata\s+(\w+)",
+                r"^class\s+(\w+)", r"state\s+(\w+)"):
+        names.extend(m.group(1) for m in re.finditer(pat, frag, re.M))
+    return names
+
+
+def wire_cite_justified(tree, spath, wfile, frag):
+    """A wire cite outside the unit's own pinned source file is justified
+    only when the pinned source uses the cited declaration (its text
+    names it: import or type annotation) or the cited file is a
+    same-stem sibling of the pinned source (the human source beside a
+    generated artifact). A battery that derives its wire from an
+    unrelated file of the cached tree fails."""
+    if not (tree and spath and wfile):
+        return False
+    if os.path.normpath(wfile) == \
+            os.path.normpath(os.path.join(tree, spath)):
+        return True
+    try:
+        with open(os.path.join(tree, spath), errors="replace") as f:
+            sptext = f.read()
+    except OSError:
+        return False
+    for n in wire_decl_names(frag):
+        if re.search(r"\b%s\b" % re.escape(n), sptext):
+            return True
+    if os.path.splitext(os.path.basename(wfile))[0] == \
+            os.path.splitext(os.path.basename(spath))[0]:
+        return True
+    return False
+
+
+def wire_shapes_anchored(wfile, frag, ext):
+    """Wire shapes from the FULL declaration (see wire_decl_span).
+
+    Falls back to the cited-lines derivation when the fragment carries
+    no expandable declaration. Returns (True, shapes) or
+    (False, reason)."""
+    try:
+        with open(wfile, errors="replace") as f:
+            full = f.read()
+    except OSError as e:
+        return (False, "cannot read cited file: %s" % e)
+    exp = wire_decl_span(full, frag, ext)
+    if exp is None:
+        return derive_datum_shapes(frag, ext)
+    return derive_datum_shapes(exp, ext)
 
 
 NON_WIRE_REASONS = ("tag-variant", "extra-field", "fewer-field",
@@ -858,7 +1034,15 @@ def _kinds_match(a, b):
 def check_non_wire_reason(reason, shape, derived):
     """Verify a non_wire reason against the DERIVED (original) shapes.
 
-    Returns None when the reason holds, else an error string."""
+    Returns None when the reason holds, else an error string. Lane 90
+    r40 (review r39 B4): the enum only forces a label, so a forged row
+    passes with any label — the reasons below are verified against the
+    original type. `tag-variant` is a Constr tag outside the derived
+    set (a bare shape against a Constr wire is `bare-instead-of-constr`
+    and a Constr shape against a bare wire is `constr-instead-of-bare`,
+    never `tag-variant`); `extra-field` / `fewer-field` require the
+    shared prefix to be kind-compatible with the derived shape (a forged
+    fewer-field row with unrelated kinds fails)."""
     if derived == [] and reason != "unwired-probe":
         return "an empty original wire takes only unwired-probe"
     tag = shape.get("tag")
@@ -869,6 +1053,13 @@ def check_non_wire_reason(reason, shape, derived):
             return None
         return "unwired-probe needs an empty original wire"
     if reason == "tag-variant":
+        if not isinstance(tag, int):
+            return "tag-variant needs a Constr tag, not %r (bare shapes "\
+                "against a Constr wire are bare-instead-of-constr)" % (tag,)
+        if not all(isinstance(t, int) for t in dtags):
+            return "tag-variant needs Constr derived tags, not %r (Constr "\
+                "shapes against a bare wire are constr-instead-of-bare)" \
+                % (dtags,)
         if tag not in dtags:
             return None
         return "tag %r is a derived tag" % (tag,)
@@ -878,9 +1069,17 @@ def check_non_wire_reason(reason, shape, derived):
             return None
         return "no derived tag-%r shape with fewer fields" % (tag,)
     if reason == "fewer-field":
-        if any(len(fields) < len(s.get("fields", [])) for s in sametag):
+        # Lane 90 r40 (review r39 B4): a subset claim is verified against
+        # the original type — the shared prefix must be kind-compatible
+        # with the derived shape. A row with fewer fields but unrelated
+        # kinds is not a subset and fails.
+        if any(len(fields) < len(s.get("fields", [])) and
+               _kinds_match(list(fields),
+                            list(s.get("fields", []))[:len(fields)])
+               for s in sametag):
             return None
-        return "no derived tag-%r shape with more fields" % (tag,)
+        return "no derived tag-%r shape with more kind-compatible fields" \
+            % (tag,)
     if reason == "field-kind":
         if any(len(fields) == len(s.get("fields", [])) and
                not _kinds_match(fields, s.get("fields", []))
@@ -941,20 +1140,25 @@ ENCODER_LOWER_STOP = ("datum", "data", "state", "valid", "spend", "spending",
 
 
 def encoder_cite_names(encoder):
-    """(strict names, generic names) from an encoder field.
+    """(strict names, generic names, CamelCase names) from an encoder field.
 
     file:lines spans are stripped first so the file's own basename
     (e.g. vesting in vesting.ak:13-20) never counts as a name, then
     CamelCase matches are blanked before lowercase extraction so
-    fragments of a CamelCase word (onstr from Constr) never count."""
+    fragments of a CamelCase word (onstr from Constr) never count.
+    Lane 90 r40 (review r39 B4): a cite at a comment, usage, or
+    unrelated-type line passes through a shared field word (owner,
+    beneficiary), so source-file cites are name-checked with the
+    CamelCase names only."""
     text = CITE_RE.sub(" ", encoder or "")
-    words = [w.lower() for w in ENCODER_NAME_RE.findall(text)]
+    camel = [w.lower() for w in ENCODER_NAME_RE.findall(text)]
+    words = list(camel)
     text = ENCODER_NAME_RE.sub(" ", text)
     words += [w for w in ENCODER_LOWER_RE.findall(text)
               if w not in ENCODER_LOWER_STOP]
     words = list(dict.fromkeys(words))
     strict = [w for w in words if w not in ENCODER_GENERIC_NAMES]
-    return (strict, words)
+    return (strict, words, camel)
 
 
 def encoder_cite_ok(path, cite, names):
@@ -1160,9 +1364,21 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             ok, frag = cited_lines_ok(wfile, wcite)
             if not ok:
                 fail(u, "battery", "wire cite %s: %s" % (wcite, frag))
+            # Lane 90 r40 (review r39 B4): the wire is the ORIGINAL's
+            # datum type the unit actually uses, resolved from the unit's
+            # own SOURCE pin — never a file the battery chooses. A cite
+            # into an unrelated file of the cached tree fails, even when
+            # the derived shapes happen to match the battery's wire.
+            elif not wire_cite_justified(tree, spath, wfile, frag):
+                fail(u, "battery", "wire cite %r names %s, not the datum "
+                     "type the unit's pinned source %s uses"
+                     % (wcite,
+                        os.path.relpath(wfile, tree)
+                        if (tree and wfile and wfile.startswith(tree))
+                        else wfile, spath))
             else:
-                dok, dshapes = derive_datum_shapes(
-                    frag, os.path.splitext(wfile)[1])
+                dok, dshapes = wire_shapes_anchored(
+                    wfile, frag, os.path.splitext(wfile)[1])
                 if not dok:
                     fail(u, "battery", "wire cite %s derives no shapes: %s"
                          % (wcite, dshapes))
@@ -1197,7 +1413,7 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             fail(u, "battery", "spec row %s lacks encoder cite <%s>:<lines>"
                  % (name, base))
         cites_ok = tree is not None
-        strict_names, all_names = encoder_cite_names(enc)
+        strict_names, all_names, camel_names = encoder_cite_names(enc)
         for cite in all_cites(enc) if cites_ok else []:
             fp = find_cited_file(tree, cite.split(":")[0],
                                  oracle_path=spath)
@@ -1209,18 +1425,45 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
             if not ok:
                 fail(u, "battery", "spec row %s encoder cite %s: %s"
                      % (name, cite, frag))
-            # Lane 90 r39 (review r38 B3): a datum-carrying row's cites
-            # must name the encoder. Library-file cites (the generic
-            # PlutusData machinery, not the unit source) may use the
-            # generic names. Datum-less rows test purpose/redeemer paths;
-            # their cites are context cites, existence-checked only.
-            if brow.get("datum_shape") is not None:
-                library = os.path.basename(cite.split(":")[0]) != base
-                ok, why = encoder_cite_ok(
-                    fp, cite, all_names if library else strict_names)
+            # Lane 90 r39 (review r38 B3): library-file cites (the
+            # generic PlutusData machinery, not the unit source) must
+            # name the encoder with the generic names. Datum-less rows
+            # test purpose/redeemer paths; their cites are context cites,
+            # existence-checked only.
+            if brow.get("datum_shape") is not None and \
+                    os.path.basename(cite.split(":")[0]) != base:
+                ok, why = encoder_cite_ok(fp, cite, all_names)
                 if not ok:
                     fail(u, "battery", "spec row %s encoder cite %s: %s"
                          % (name, cite, why))
+        if brow.get("datum_shape") is not None:
+            src_cites = [c for c in all_cites(enc) if cites_ok and
+                         os.path.basename(c.split(":")[0]) == base]
+            anchored = False
+            for cite in src_cites:
+                fp = find_cited_file(tree, cite.split(":")[0],
+                                     oracle_path=spath)
+                if fp is None:
+                    continue
+                ok, frag = cited_lines_ok(fp, cite)
+                if not ok:
+                    continue
+                # Lane 90 r40 (review r39 B4): the encoder field must
+                # ground the encoding in a named constructor — one
+                # source-file cite carrying a CamelCase encoder name. A
+                # cite at a comment, usage, or unrelated-type line
+                # carries no constructor name even though a field word
+                # matches; a field whose every cite moved off the
+                # constructors fails. Context cites (endpoints, handlers)
+                # ride along existence-checked.
+                ok, _why = encoder_cite_ok(fp, cite, camel_names)
+                if ok:
+                    anchored = True
+                    break
+            if src_cites and not anchored:
+                fail(u, "battery",
+                     "spec row %s encoder cites name no encoder "
+                     "constructor" % name)
         if not def_quote_ok(enc):
             fail(u, "battery", "spec row %s encoder lacks a def: quote"
                  % name)
@@ -1396,12 +1639,19 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
     if len(encodes) != len(rows):
         fail(u, "battery", "log has %d encode lines for %d rows"
              % (len(encodes), len(rows)))
+    spec_by_name = dict((r.get("name"), r)
+                        for r in ((spec.get("rows") or [])
+                                  if isinstance(spec, dict) else [])
+                        if isinstance(r, dict))
     for (name, expect, artifact, why, sha, l1, g1, l2, g2, verdict), enc in \
             zip(rows, encodes + [""] * max(0, len(rows) - len(encodes))):
         if not re.search(re.escape(base) + r":\d+(?:-\d+)?", enc):
             fail(u, "battery", "row %s encode line lacks <%s>:<lines> cite"
                  % (name, base))
         if tree is not None:
+            brow = spec_by_name.get(name) or {}
+            _, log_all, log_camel = encoder_cite_names(
+                brow.get("encoder", ""))
             for cite in all_cites(enc):
                 fp = find_cited_file(tree, cite.split(":")[0],
                                      oracle_path=spath)
@@ -1413,6 +1663,39 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
                 if not ok:
                     fail(u, "battery", "row %s encode cite %s: %s"
                          % (name, cite, frag))
+                # Lane 90 r39 (review r38 B3): library log cites name the
+                # encoder with the generic names.
+                if brow.get("datum_shape") is not None and \
+                        os.path.basename(cite.split(":")[0]) != base:
+                    ok, why = encoder_cite_ok(fp, cite, log_all)
+                    if not ok:
+                        fail(u, "battery",
+                             "row %s log encode cite %s: %s"
+                             % (name, cite, why))
+            # Lane 90 r40 (review r39 B4): the log encode: field must
+            # ground the encoding like the spec field — one source-file
+            # cite carrying a CamelCase encoder name. A log line moved to
+            # an else branch or unrelated lines fails.
+            if brow.get("datum_shape") is not None:
+                anchored = False
+                for cite in all_cites(enc):
+                    if os.path.basename(cite.split(":")[0]) != base:
+                        continue
+                    fp = find_cited_file(tree, cite.split(":")[0],
+                                         oracle_path=spath)
+                    if fp is None:
+                        continue
+                    ok, frag = cited_lines_ok(fp, cite)
+                    if not ok:
+                        continue
+                    ok, _why = encoder_cite_ok(fp, cite, log_camel)
+                    if ok:
+                        anchored = True
+                        break
+                if not anchored:
+                    fail(u, "battery",
+                         "row %s log encode cites name no encoder "
+                         "constructor" % name)
         if not def_quote_ok(enc):
             fail(u, "battery", "row %s encode line lacks a def: quote"
                  % name)
@@ -1464,7 +1747,11 @@ def check_disclosure_counts(root, row, u, jsonp, rt, am, rm):
     if os.path.exists(karda):
         comment = []
         for line in open(karda, errors="replace"):
-            if line.strip() == "":
+            if line.strip() in ("", "/"):
+                # Lane 90 r40 (review r39 B4): a bare "/" line continues
+                # the comment block (comment("..."..."...") spans split a
+                # long header line); stopping there truncated the header
+                # read and hid accept-language and counts below the split.
                 continue
             if not line.startswith("/ "):
                 break
@@ -1493,11 +1780,17 @@ def check_disclosure_counts(root, row, u, jsonp, rt, am, rm):
             if m.group(1).split()[0] == "karda":
                 # Dated-provenance bullets describe superseded batteries and
                 # stay history; a wrapped bullet's continuation lines (not
-                # starting a new bullet) inherit the skip.
+                # starting a new bullet) inherit the skip. Lane 90 r40
+                # (review r39 B4): a dated bullet that names the current
+                # battery (the newest karda-rNN section, best_n) still
+                # states current counts and is checked.
                 kept, skipping = [], False
                 for ln in m.group(2).splitlines(keepends=True):
                     if re.match(r"\s*-\s+", ln):
-                        skipping = bool(DISC_DATED_RE.match(ln))
+                        current = best_n > 0 and bool(
+                            re.search(r"(?:karda-)?r%d\b" % best_n, ln))
+                        skipping = bool(DISC_DATED_RE.match(ln)) \
+                            and not current
                         if not skipping:
                             kept.append(ln)
                     elif skipping and re.match(r"\s+\S", ln):
@@ -1669,9 +1962,20 @@ def check_gap(root, row, u, udir, srepo, scommit, ssha, spath):
             fail(u, "gap-text", "%s voids a fail-closed claim with 'but' (...%s...)"
                  % (name, norm[max(0, i - 60):i + 60]))
             continue
+        # Lane 90 r40 (review r39 B4): test the unscrubbed norm first —
+        # scrubbing "rejects nothing" out of "rejects nothing and
+        # accepts every bid" removes the subject the claim needs.
+        m = ACCEPT_CLAIM_RE.search(norm) or PASSIVE_CLAIM_RE.search(norm)
+        if m:
+            i = m.start()
+            fail(u, "gap-text", "%s contains %r (...%s...)"
+                 % (name, m.group(0),
+                    norm[max(0, i - 60):i + 60]))
+            continue
         scrubbed = BENIGN_FAIL_CLOSED_RE.sub(
             "", BENIGN_ACCEPTS_NOTHING_RE.sub("", norm))
-        m = ACCEPT_CLAIM_RE.search(scrubbed)
+        m = ACCEPT_CLAIM_RE.search(scrubbed) or \
+            PASSIVE_CLAIM_RE.search(scrubbed)
         if m:
             i = m.start()
             fail(u, "gap-text", "%s contains %r (...%s...)"
@@ -1823,8 +2127,11 @@ def check_failopen_content(root, do_reverify):
             dirnames[:] = []
             continue
         for f in files:
-            if f.lower().endswith(".karda") and \
-               not f.lower().endswith(".prefail.karda"):
+            # Lane 90 r40 (review r39 B4): a fail-open copy renamed past
+            # the extension (extra.karda.txt) is still a candidate —
+            # match any .karda* name, not just the bare extension.
+            if (f.lower().endswith(".karda") or ".karda." in f.lower()) \
+               and not f.lower().endswith(".prefail.karda"):
                 candidates.append(os.path.join(dirpath, f))
     for cand in sorted(candidates):
         rel = os.path.relpath(cand, root)
@@ -1887,6 +2194,7 @@ def check_failopen_content(root, do_reverify):
         except (OSError, ValueError):
             pass
         scoped_out = ("examples/family/", "test/", "lode/")
+        unit_dirs = set(os.path.dirname(s) for s in own_source)
         for cand in sorted(candidates):
             rel = os.path.relpath(cand, root)
             if rel.startswith(scoped_out):
@@ -1909,6 +2217,15 @@ def check_failopen_content(root, do_reverify):
                      "candidate compile timed out: %s" % rel)
                 continue
             if p.returncode != 0 or not os.path.isfile(out):
+                continue
+            # Lane 90 r40 (review r39 B4): any other file in a
+            # FAITHFUL/PARTIAL unit dir that compiles is uncharacterized
+            # and fails — regardless of its UPLC hash. The battery
+            # characterizes the unit's own source only.
+            if os.path.dirname(rel) in unit_dirs:
+                fail("-", "failopen-content",
+                     "%s compiles inside FAITHFUL/PARTIAL unit dir "
+                     "(uncharacterized extra source)" % rel)
                 continue
             with open(out, "rb") as f:
                 got = hashlib.sha256(f.read()).hexdigest()

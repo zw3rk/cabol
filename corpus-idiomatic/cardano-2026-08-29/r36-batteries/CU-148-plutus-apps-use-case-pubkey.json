@@ -174,7 +174,7 @@
         "tag": "I",
         "fields": []
       },
-      "non_wire": "tag-variant; PubKey.hs:43-45"
+      "non_wire": "bare-instead-of-constr; PubKey.hs:43-45"
     },
     {
       "name": "datum-bytes",
@@ -187,7 +187,7 @@
         "tag": "B",
         "fields": []
       },
-      "non_wire": "tag-variant; PubKey.hs:43-45"
+      "non_wire": "bare-instead-of-constr; PubKey.hs:43-45"
     },
     {
       "name": "no-datum",

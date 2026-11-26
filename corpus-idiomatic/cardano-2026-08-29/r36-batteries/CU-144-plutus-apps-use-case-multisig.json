@@ -251,7 +251,7 @@
         "tag": "I",
         "fields": []
       },
-      "non_wire": "tag-variant; MultiSig.hs:67-69"
+      "non_wire": "bare-instead-of-constr; MultiSig.hs:67-69"
     },
     {
       "name": "own:datum-unit-original-shape",
