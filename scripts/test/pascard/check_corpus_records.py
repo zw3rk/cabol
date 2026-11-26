@@ -880,7 +880,7 @@ def check_originals_cache(root: Path, keepers: list[tuple[str, Path, dict]]) -> 
         claimed = []
         for ctx in contexts:
             pre, post = L._about_words(ctx, drop)
-            if [w for w in pre + post if L._about_ok(w, drop)]:
+            if [w for (w, _s) in pre + post if L._about_ok((w, _s), drop)]:
                 claimed.append(ctx)
         bound = False
         for ctx in claimed:
