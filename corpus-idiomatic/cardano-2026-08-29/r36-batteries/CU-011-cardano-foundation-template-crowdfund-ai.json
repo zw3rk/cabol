@@ -13,7 +13,7 @@
   "claim": "PARTIAL",
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.karda",
   "expect_compiles": true,
-  "reason": "dust route (ADDENDUM 16): probe states the datum-less rescue arm (crowdfund.ak:119-121) exactly and fail-closes datum-bearing arms; 9/10 rows MATCH the source at default and -O1 (agree); the 1 DIFF (SRC/withdraw-goal-met-ben-signs) needs script params (beneficiary/goal/deadline) unavailable on the locked surface and is disclosed",
+  "reason": "dust route (ADDENDUM 16): probe states the datum-less rescue arm (crowdfund.ak:119-121) exactly and fail-closes datum-bearing arms; 11/12 rows MATCH the source at default and -O1 (agree); the 1 DIFF (SRC/withdraw-goal-met-ben-signs) needs script params (beneficiary/goal/deadline) unavailable on the locked surface and is disclosed",
   "rows": [
     {
       "name": "DUST/donate-nosig",
@@ -54,6 +54,22 @@
       "why": "non-Action redeemer Constr 3 rejected by the handler argument cast; crowdfund.ak:34",
       "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
       "encoder": "dust arm over Action redeemer Constr 3, crowdfund.ak:34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
+    },
+    {
+      "name": "DUST/redeemer-Constr0-with-field",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Action DONATE redeemer Constr 0 carrying a field rejected by the handler argument cast; crowdfund.ak:17-21,34",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
+      "encoder": "dust arm over Action DONATE redeemer Constr 0 with field, crowdfund.ak:17-21,34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
+    },
+    {
+      "name": "DUST/redeemer-Constr2-with-field",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Action RECLAIM redeemer Constr 2 carrying a field rejected by the handler argument cast; crowdfund.ak:17-21,34",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
+      "encoder": "dust arm over Action RECLAIM redeemer Constr 2 with field, crowdfund.ak:17-21,34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
     },
     {
       "name": "SRC/withdraw-goal-met-ben-signs",

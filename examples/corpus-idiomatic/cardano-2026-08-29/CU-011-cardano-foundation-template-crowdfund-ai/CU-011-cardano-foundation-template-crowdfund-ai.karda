@@ -15,11 +15,12 @@
 / (crowdfund.ak:119-121). Every datum-bearing spend (DONATE/WITHDRAW/
 / RECLAIM, crowdfund.ak:41-117) fail-closes (no value/output traversal on
 / this surface), and non-spend purposes are rejected (else(_) fail,
-/ crowdfund.ak:125-127). The redeemer must be an Action constructor tag
-/ (0..2, crowdfund.ak:17-21), as Aiken handler argument validation is
-/ expected to require (reasoned, not executed).
-/
-/ CLAIM: PARTIAL. Battery (10 rows): probe matches the source on 9/10 at
+/ crowdfund.ak:125-127). The redeemer must be a field-less Action
+/ constructor tag (0..2 with no fields, crowdfund.ak:17-21) -- the probe
+/ checks the arity on-chain (&(0=count constrFields ctx`redeemer)),
+/ and a field-carrying Action redeemer rejects exactly as the executed
+/ original does.
+/ CLAIM: PARTIAL. Battery (12 rows): probe matches the source on 11/12 at
 / both default and -O1 -- accepts the 3 datum-less dust rescues
 / (crowdfund.ak:119-121) and rejects the rest; the 1 DIFF is
 / SRC/withdraw-goal-met-ben-signs (source accepts per crowdfund.ak:46-50
@@ -32,14 +33,14 @@
 / "None -> True" (crowdfund.ak:119-121) -- with every datum-bearing spend
 / (DONATE/WITHDRAW/RECLAIM, crowdfund.ak:41-117) fail-closed, and non-spend
 / purposes rejected (else(_) fail, crowdfund.ak:125-127). The redeemer must be
-/ an Action constructor tag (0..2, crowdfund.ak:17-21), as Aiken handler
-/ argument validation is expected to require (reasoned, not executed).
+/ a field-less Action constructor tag (0..2 with no fields,
+/ crowdfund.ak:17-21), checked on-chain (0=count constrFields ctx`redeemer).
 imports:`PlutusV3;
 p:{[ctx]
   s: Spending $ ctx`scriptInfo;
   md: s`datum;
   rt: constrTag[ctx`redeemer];
-  require["datum-bearing arms need value/output traversal (fail-closed)";(constrTag[md]=1)&(rt<3)];
+  require["datum-bearing arms fail closed; redeemer must be a field-less Action";(constrTag[md]=1)&(rt<3)&(0=count constrFields ctx`redeemer)];
   1b
  };
 compiledValidator:PlutusV3.anyValidator[p];

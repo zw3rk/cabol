@@ -33,7 +33,7 @@
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
 - mechanical state: compiled-clean
 - diagnostic: clean (dust-route translation decides; prior PotMeetsGoal gap refusal superseded)
-- battery: 10 original-shaped rows via pluc, 4 original accepts, 6 original rejects, 9 MATCH + 1 disclosed DIFF (SRC/withdraw-goal-met-ben-signs), 0 wrong-accepts at default and -O1
+- battery: 12 original-shaped rows via pluc, 4 original accepts, 8 original rejects, 11 MATCH + 1 disclosed DIFF (SRC/withdraw-goal-met-ben-signs), 0 wrong-accepts at default and -O1
 
 ## pascard
 
