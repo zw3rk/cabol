@@ -4,8 +4,8 @@
     {campaignDeadline, campaignCollectionDeadline, campaignOwner} and
     dispatches on the CampaignAction redeemer; the source constructor
     order Collect=0 / Refund=1 is kept. PARTIAL: the Collect arm is exact
-    over the Campaign script parameters (PAS-26): collectionRange =
-    interval deadline collectionDeadline contains the tx range
+    over the script parameters (PAS-26): the ValidityInterval window
+    from deadline to collectionDeadline contains the tx range
     (Crowdfunding.hs:126-127, 155-160) and the owner signs (:160). The
     upper fence is the literal EndsBefore(ctx.TxInfo, 2000) — EndsBefore
     refuses an Integer param (the stored probe with the

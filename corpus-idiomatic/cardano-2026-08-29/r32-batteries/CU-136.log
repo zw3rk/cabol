@@ -23,7 +23,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x486 (post-opt x242, pre-opt x244); rerun with --verbose for the full list
 row acc-collect-in-window-owner              expect=accept default=accept o1=accept OK
-  why: original=accept (Collect: [1000,2000] contains [1000,2000) in collectionRange and owner signs (Crowdfunding.hs:126-127,155-160)); artifact=accept
+  why: original=accept ([1000,2000] contains [1000,2000) in the ValidityInterval window and owner signs (Crowdfunding.hs:126-127,155-160)); artifact=accept
 row acc-collect-inner-window                 expect=accept default=accept o1=accept OK
   why: original=accept ([1500,1800) inside the collection range (:158)); artifact=accept
 row rej-collect-early-lower                  expect=reject default=reject o1=reject OK

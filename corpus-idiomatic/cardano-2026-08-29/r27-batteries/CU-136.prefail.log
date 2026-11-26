@@ -25,7 +25,7 @@ row reject-collect-past-upper                  expect=reject default=accept o1=a
   default exit=0 tail: ({cpu: 10364888 | mem: 49457})
   o1 exit=0 tail: ({cpu: 55464836 | mem: 221757})
 row accept-refund                              expect=accept default=accept o1=accept OK
-  why: source accepts: validity from 2500, contributor-signed (Crowdfunding.hs:147-150)
+  why: source accepts: validity from 2500, holding under validRefund (Crowdfunding.hs:147-150)
 row reject-refund-early                        expect=reject default=reject o1=reject OK
   why: source rejects: validity [1500,1600) before collectionDeadline 2000; artifact rejects: StartsAtOrAfter fails
 row reject-collect-unsigned                    expect=reject default=reject o1=reject OK
