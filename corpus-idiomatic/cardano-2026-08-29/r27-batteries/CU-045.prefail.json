@@ -14,7 +14,7 @@
   {
    "name": "accept-licensed-apply",
    "expect": "accept",
-   "why": "source accepts: licensed, correctly priced ApplyPool with well-formed remainder (pool_validator.ak:30-40,140-165,241-255)",
+   "why": "source accepts: the valid apply (pool_validator.ak:30-40,140-165,241-255). Licensed, correctly priced ApplyPool with well-formed remainder",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

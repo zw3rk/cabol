@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: Parser/compile verification is controller-o
 ## pascard
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. All three blacklist arms demand an unsatisfiable zero-key signature: the unit rejects every source-shaped input (CU-053.prefail.json logs the two accept-mismatches). 28-byte key checks, lexicographic ordering, node input/output scans, burn quantities and merge validation are inexpressible.
-- Honest guard: per-arm require(BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid (ctx.TxInfo)), naming blacklist_mint.ak:28-130. Expressible prefix kept: AuthoritySpent one-shot pin, MintsExactlyOne, manager SignedBy.
+- Honest guard: per-arm require(BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid (ctx.TxInfo)). Guard naming validate_blacklist_init, manager_signed, just_single_mint, has_nft (blacklist_mint.ak:28-130), expressible prefix kept: AuthoritySpent one-shot pin, MintsExactlyOne, manager SignedBy.
 - Measured refusal: proposed-CU-053.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 99:15; no artifact is written. See CU-053.verification.md for commands, exits and the runner logs.
 - Batteries: CU-053.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-053.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 
@@ -33,7 +33,7 @@ Lane uncertainties for the reviewer: Parser/compile verification is controller-o
 - Insert: 28-byte key length check (builtin.length_of_bytearray == 28, blacklist_mint.ak:77): bytearray length lies outside the evidenced operands, so the fixed-length key gate stays dropped.
 - Insert: covering-node lexicographic order bytearray_lt(covering.key, key) and bytearray_lt(key, covering.next) (blacklist_mint.ak:81-82): lexicographic bytearray order lies outside the evidenced comparison, so the ordered-insert gate stays dropped (PAS-15(11) family).
 - Insert: exactly-two validated node outputs with updated/inserted datum identities (list.length == 2, blacklist_mint.ak:84; is_updated/is_inserted_blacklist_node, linked_list.ak:195-210) inexpressible - no output scans, arbitrary-output datum reads, or record equality (PAS-15(6), (3)) [CAP:OUTPUT-SCAN].
-- Insert: per-key single mint has_nft(mint, policy, key) (blacklist_mint.ak:51) mapped to tx-global Context.Tx.MintsExactlyOne() - stronger on other minted assets, cannot pin the token name; recorded deviation.
+- Insert: per-key single mint. Has_nft mint policy key (blacklist_mint.ak:51), mapped to tx-global Context.Tx.MintsExactlyOne() - stronger on other minted assets, cannot pin the token name; recorded deviation.
 - Remove: burn-exactly-one quantity_of(mint, policy, key) == -1 (blacklist_mint.ak:117) inexpressible - no burn/negative-mint guard evidenced (PAS-11 forbids invented mint accessors).
 - Remove: exactly-two node inputs (expect [node_a, node_b], blacklist_mint.ak:108, 136), single merged output and merge validation (blacklist_mint.ak:111-130) inexpressible - no list destructuring/length or non-own-output datum reads on the surface [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN].
 - Init: validate_blacklist_init origin-node structure (no node inputs, empty key, next = 30 bytes 0xff, ordered node, token name/qty - linked_list.ak:136-155 with 47-74) inexpressible - Value operations and collection scans (PAS-15(12), (6)) [CAP:VALUE-SUM] [CAP:LOOPS].

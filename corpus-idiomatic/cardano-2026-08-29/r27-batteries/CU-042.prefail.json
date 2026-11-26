@@ -26,7 +26,7 @@
   {
    "name": "reject-early-claim",
    "expect": "reject",
-   "why": "source rejects: t=500<=start so linearVesting=0 and the cap rejects in the normal state (VestingValidator.scala:72,78-81,124-131)",
+   "why": "source rejects: the amount (VestingValidator.scala:72,78-81,124-131). At t=500<=start linearVesting returns 0, so the availableAmount cap rejects the request in the normal state",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 5000, I 1000000]]]]))"
   }
  ],

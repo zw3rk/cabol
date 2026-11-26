@@ -41,7 +41,7 @@
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source: owner signature missing (bridge.ak:17,20) // artifact: rejects",
+   "why": "source: owner must_be_signed_by_owner (bridge.ak:17,20) // artifact: rejects, owner signature missing",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
   },
   {
@@ -49,7 +49,7 @@
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source: signer X is not owner (bridge.ak:17) // artifact: rejects",
+   "why": "source: owner must_be_signed_by_owner (bridge.ak:17) // artifact: rejects, signer X is not owner",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
   },
   {
@@ -97,7 +97,7 @@
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source: provided_owner_hash must decode as ByteArray (types.ak:9) // artifact: rejects",
+   "why": "source: provided_owner_hash VerificationKeyHash (types.ak:9) // artifact: rejects, provided_owner_hash must decode as ByteArray",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
   }
  ],

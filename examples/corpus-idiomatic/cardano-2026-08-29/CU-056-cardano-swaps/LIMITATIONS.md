@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: Parser/build not run (the ask prohibits run
 ## pascard
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. All four swap arms accept unconditionally: each accepts source-rejected transactions (CU-056.prefail.json logs three mismatches). Staking-credential approval, beacon mint/stake execution and valid_swap terms are inexpressible (PAS-10/11/12).
-- Honest guard: per-arm require(SwapStakingMintApproved / SwapStakingStakeApproved / SwapTakeAsset1Valid / SwapTakeAsset2Valid (ctx.TxInfo)), naming two_way_swap.ak:21-196.
+- Honest guard: per-arm require(SwapStakingMintApproved / SwapStakingStakeApproved / SwapTakeAsset1Valid / SwapTakeAsset2Valid (ctx.TxInfo)), naming staking_credential_approves and valid_swap (two_way_swap.ak:21-196).
 - Measured refusal: proposed-CU-056.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 132:15; no artifact is written. See CU-056.verification.md for commands, exits and the runner logs.
 - Batteries: CU-056.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-056.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 

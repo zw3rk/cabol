@@ -28,7 +28,7 @@ Lane uncertainties for the reviewer: Aiken tuple-to-Constr 0 Data encoding is as
 ## pascard
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. cond1 verify_ed25519_signature(verifierPKH, sha2_256(serialise_data((params,input,proofHash)))) is replaced by a tx-witness stand-in plus an unsatisfiable zero-key const: the unit rejects every source-shaped input (CU-051.prefail.json logs the two accept-mismatches). No source literal exists for verifierPKH; nothing is fabricated.
-- Honest guard: require(EncoinsProofSignatureValid(ctx.TxInfo)), naming the redeemer-bound ed25519 check (encoins.ak:40-43,88). Expressible prefix kept: MintsExactlyOne.
+- Honest guard: require(EncoinsProofSignatureValid(ctx.TxInfo)), naming the redeemer-bound ed25519 check. HashRedeemer redeemer hash (encoins.ak:40-43,88), expressible prefix kept: MintsExactlyOne.
 - Measured refusal: proposed-CU-051.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 133:11; no artifact is written. See CU-051.verification.md for commands, exits and the runner logs.
 - Batteries: CU-051.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-051.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 

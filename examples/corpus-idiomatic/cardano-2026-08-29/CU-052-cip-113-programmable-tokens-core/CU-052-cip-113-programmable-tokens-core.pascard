@@ -17,7 +17,8 @@
    style-guide PAS-17 (params before purpose, no era clause; the FC04
    minting clause order, the CU-048 shell-2 type-declaration arrangement)
    with the CU-005 dead-branch case dispatch. The source is the mint
-   endpoint of validator issuance_mint (issuance_mint.ak:39-136), whose
+   endpoint of validator issuance_mint with custody_ok and no_escape
+   (issuance_mint.ak:39-136), whose
    else(_) { fail } (issuance_mint.ak:138-140) pins every other purpose -
    that else branch is the purpose pinning of this artifact (CU-019
    wording).
@@ -43,15 +44,17 @@
    issuance_mint.ak:343-350; third_party carries registry_node_idx,
    issuance_mint.ak:273-283), with the LIVE delegate credentials read from
    the params coordination UTxO datum located by NFT protocol_params_token
-   = "ProtocolParams" (params.ak:9; accessors params.ak:131,138; the
+   = "ProtocolParams" (params.ak:9; accessor functions
+   params.ak:131,138; the
    validator's own comment fixes them at datum fields 2 and 3,
    issuance_mint.ak:28-36); every None case falls back to local custody.
 
    Expressed subset: the redeemer ABI only. type MintingRegistryProof =
    (RefInput, OutputIndex) follows the source's DECLARATION order
    (lib/types.ak:115-118: RefInput Constr 0, OutputIndex Constr 1); the
-   validator's match arms run OutputIndex-then-RefInput
-   (issuance_mint.ak:88,107), but match order is not wire order (PAS-18).
+   validator's match arms run OutputIndex-then-RefInput. OutputIndex
+   index definition (issuance_mint.ak:88,107-110), but match order is
+   not wire order (PAS-18).
    Both branches carry no policy - every conjunct of every proof mode sits
    below the surface - so each branch carries an unsatisfiable
    SignedBy(nobody) require and fails closed (PAS-19(b); the CU-063

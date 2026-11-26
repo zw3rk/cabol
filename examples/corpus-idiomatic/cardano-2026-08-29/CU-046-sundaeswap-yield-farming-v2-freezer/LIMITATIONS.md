@@ -23,7 +23,7 @@ Lane uncertainties for the reviewer: Helper semantics authority: the freezer's a
 
 ## pascard
 - Lane l88 r27 (batch C3, verified centrally):
-- RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The r22 SignedBy(Datum.owner) body compiles but is VACUOUS on source-shaped data: the declared record is 1-wide while the source StakeDatum is always 2-wide (owner, data — freezer.ak:9-12), so every source-shaped datum rejects at the B1 tag-and-arity boundary, including the source-accepted Signature-leaf unlocks (value-proven, CU-046.prefail). The header's prior equal-on-Signature-class claim is withdrawn: no source-shaped datum reaches a leg.
+- RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The r22 SignedBy(Datum.owner) body compiles but is VACUOUS on source-shaped data: the declared record is 1-wide while the source is 2-wide. Source StakeDatum declares owner and data (freezer.ak:9-12), so every source-shaped datum rejects at the B1 tag-and-arity boundary, including the source-accepted Signature-leaf unlocks (value-proven, CU-046.prefail). The header's prior equal-on-Signature-class claim is withdrawn: no source-shaped datum reaches a leg.
 - Datum-supplied MultisigScript tree has no carrier (PAS-15(3)); AllOf/AnyOf/AtLeast evaluation needs recursion/loops (PAS-15(6)/(7)); Before/After fence legs have no carrier and no artifact-side fence is invented (PAS-10).
 - Honest guard: require(MultisigSatisfied(ctx.TxInfo, D.owner)) spells the source's multisig.satisfied(datum.owner, extra_signatories, validity_range) call (freezer.ak:27-31). It has no surface predicate, so check/compile refuse located [PASC-EP-E008] naming it (the datum owner stands in as a shape placeholder; the FC03 const-set threshold form stays barred — no fabricated key hashes or tree shapes, A7/PAS-21(3)).
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is composite-owner and Signature-leaf unlock liveness alike. Review sets the posture (PAS-19).
@@ -33,8 +33,8 @@ Lane uncertainties for the reviewer: Helper semantics authority: the freezer's a
 - Before/After validity-range fence legs of the datum tree unexpressible (no carrier; PAS-15(10) field types): fenced configurations reject at the datum binding; no artifact-side fence invented — the source validator states no own fence (PAS-10).
 - FC03 const-set threshold form barred: rendering a concrete m-of-n would fabricate signatory key hashes and invent a tree shape the source leaves to the datum producer (A7/PAS-21(3); the CU-144 reasoning).
 - StakeDatum.data field dropped: opaque Data never read on-chain (freezer.ak:14 NOTE); Data stays outside the evidenced field-type register (PAS-15(10)).
-- Delegation record (program/pool_ident/weight, freezer.ak:15-19) dropped: declared-but-unused intended payload; String/ByteArray field types non-declarable (PAS-15(10)).
-- Redeemer left unconstrained: source types it Void and never reads it (freezer.ak:24); no redeemer dispatch on this artifact (CU-144 precedent).
+- Delegation program/pool_ident/weight declared but unused (freezer.ak:14-19); dropped: intended payload with String/ByteArray field types non-declarable (PAS-15(10)).
+- Void type (freezer.ak:24); redeemer left unconstrained, source types it Void and never reads it, no redeemer dispatch on this artifact (CU-144 precedent).
 - Commented-out test scaffold and compiler-bug TODO (freezer.ak:35-69) untranslated: test scaffolding, not on-chain policy.
 - Net acceptance relation: equal on the Signature-leaf datum class (same signatories field, same membership); strictly stronger on composite/fenced configurations (typed datum binding rejects them) — every source-accepted Signature-class transaction passes.
 

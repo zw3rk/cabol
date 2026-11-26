@@ -1,6 +1,6 @@
 (** Family CU-104 OpShin LP minting policy: a liquidity-provider token
-    policy parameterized on the pool NFT's PolicyId (pool_nft_cs_raw:
-    Anything, bound to PolicyId, lp_minting_policy.py:20-21). At the
+    policy parameterized on the pool NFT's PolicyId, bound to PolicyId.
+    pool_nft_cs_raw Anything PolicyId (lp_minting_policy.py:20-21). At the
     Minting purpose own_symbol = purpose.policy_id (:24-25); any other
     purpose asserts False ("Invalid purpose", :27). For every token name
     minted under the own symbol (tx.mint[own_symbol].keys(), :29) some

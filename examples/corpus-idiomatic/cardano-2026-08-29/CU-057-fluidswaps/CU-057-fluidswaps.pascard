@@ -60,8 +60,9 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     owner: PaymentKeyHash`, valued per instance from the deployment
     sidecar) — instance configuration stays at script configuration,
     exactly like the source instance, and the source's unused
-    Option<Data> datum (_datum, swap.ak:20) stays unread, so every datum
-    shape the source accepts is accepted here too (lane l88 r31, review
+    Option<Data> datum. _datum (swap.ak:20). Stays unread, so every
+    datum shape the source accepts is accepted here too (lane l88 r31,
+    review
     r30 B1; the retired r27 form relocated them into the datum and
     rejected every source-shaped transaction — superseded).
     hashed_password cannot relocate — no ByteArray or digest

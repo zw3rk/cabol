@@ -81,7 +81,9 @@
    Option<Int> (types.ak:5-20, common/types.ak:11-14; PAS-15(10)) -
    and none feeds an expressible guard (the prices' only
    comparison-shaped use, the >0 checks, lives in the unmapped
-   beacon_destination_check path, utils.ak:291-313), so no datum
+   beacon_destination_check path: trace_if_false offer_beacon
+   ask_beacon swap_price denominator numerator, utils.ak:291-313),
+   so no datum
    record is declared and nothing is fabricated (PAS-21(3); CU-104/
    CU-113 wording). The source's expect Some(SwapDatum) binding in
    every arm (two_way_swap.ak:28/50/94-107/160-173) rejects missing

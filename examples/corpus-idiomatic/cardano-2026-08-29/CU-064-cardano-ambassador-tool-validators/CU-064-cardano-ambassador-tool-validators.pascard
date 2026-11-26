@@ -4,15 +4,17 @@
     among its eight validator pairs). A parameterized Aiken spending
     validator, `validator proposal(oracle_nft: PolicyId)` (spend.ak:7),
     whose single spend arm ignores both its datum and its redeemer
-    (`_datum: Option<ProposalDatum>`, `_`, spend.ak:9-12) and implements
-    exactly the spec's sole user action, "Approve Sign-off Proposal -
+    (`_datum: Option<ProposalDatum>`, `_`). _datum Option ProposalDatum
+    (spend.ak:9-12), and implements exactly the spec's sole user action,
+    "Approve Sign-off Proposal -
     `Proposal` token in own input is burnt" (spec/5_proposal/spend.md:16-18).
     In source trace order: the transaction's reference inputs must contain
     the oracle UTxO - the one holding quantity 1 of the oracle_nft policy -
     carrying its datum inline, decoded as OracleDatum (pinned lib/utils.ak:13-33
     get_oracle_nft_datum, the `""` asset-name quantity_of test at utils.ak:21);
-    `proposal_token: PolicyId` is read out of that oracle datum
-    (lib/types.ak:33); the spent own input is located by its output
+    `proposal_token: PolicyId` is read out of that oracle datum.
+    proposal_token PolicyId (lib/types.ak:33); the spent own input is
+    located by its output
     reference (spend.ak:19 find_input); its value is scanned for the
     proposal_token policy to recover the concrete (policy_id, asset_name)
     (spend.ak:21-22 value_policy_info); and the mint field must burn

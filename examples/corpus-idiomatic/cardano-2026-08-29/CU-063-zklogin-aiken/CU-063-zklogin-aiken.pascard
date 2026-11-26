@@ -27,9 +27,9 @@
     (application identity moves from deploy-time script configuration
     to output-datum configuration); the redeemer payload moves to the
     datum as maxEpoch/ephemeralKeyHash - the source spend datum is
-    Option<Data>, unused (_datum, zk_login.ak:17), so the datum record
-    here is the relocation home, not a rendering of the source datum (a
-    datum-shape change). Multiword fields are camelCased maxEpoch /
+    Option<Data>, unused _datum. Datum Option Data (_datum, zk_login.ak:17),
+    so the datum record here is the relocation home, not a rendering of
+    the source datum (a datum-shape change). Multiword fields are camelCased maxEpoch /
     ephemeralKeyHash (PAS-14 snake_case ban; the CU-031/CU-038/CU-132/
     CU-210 rename precedent); ephemeral_public_key's 32-byte
     VerificationKey is coarsened to a 28-byte PaymentKeyHash datum
@@ -136,9 +136,9 @@
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-063-zklogin-aiken
     (pinned pluc, default and -O1).
     r27 lane-88-c5 refusal: replaced the vacuous nobody-key fail-closed
-    leg with the honest Groth16 proof gate (zk_login.ak:33, zk_verify_or_fail
-    :43-84 over public inputs [eph_pk_high, eph_pk_low, zk_login_id,
-    max_epoch]); no zk/SNARK primitive exists on the surface. parse stays
+    leg with the honest Groth16 proof gate. Groth16 zk_verify_or_fail
+    (zk_login.ak:32-33), :43-84 over public inputs [eph_pk_high, eph_pk_low,
+    zk_login_id, max_epoch]); no zk/SNARK primitive exists on the surface. parse stays
     exit 0, check/compile refuse located PASC-EP-E008, no artifact ships;
     batteries CU-063.prefail (vacuity proof) and CU-063 (refusal).
 *)

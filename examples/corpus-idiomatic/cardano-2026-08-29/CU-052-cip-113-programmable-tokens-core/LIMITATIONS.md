@@ -21,7 +21,7 @@ Lane uncertainties for the reviewer: Constructor tags for MintingRegistryProof w
 ## pascard
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. Both issuance arms demand an unsatisfiable zero-key signature: the unit rejects every source-shaped input (CU-052.prefail.json logs the two accept-mismatches). OutputIndex/RefInput registry proofs, delegate cover and no_escape custody are inexpressible (PAS-11/12/13).
-- Honest guard: per-arm require(RegistryNodeOutputAndCustodyValid(ctx.TxInfo)) (OutputIndex) and require(RegistryNodeDelegateCoverValid(ctx.TxInfo)) (RefInput), naming issuance_mint.ak:88-155.
+- Honest guard: per-arm require(RegistryNodeOutputAndCustodyValid(ctx.TxInfo)) (OutputIndex) and require(RegistryNodeDelegateCoverValid(ctx.TxInfo)) (RefInput), naming verify_registry_node and custody_ok (issuance_mint.ak:88-155).
 - Measured refusal: proposed-CU-052.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 122:15; no artifact is written. See CU-052.verification.md for commands, exits and the runner logs.
 - Batteries: CU-052.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-052.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 

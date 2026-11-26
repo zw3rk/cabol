@@ -32,7 +32,7 @@
   {
    "name": "reject-fee-sharing-no-auth",
    "expect": "reject",
-   "why": "source rejects: unauthorized WithdrawFeeSharing fails the fee_sharing_taker leg (pool_validator.ak:94-136)",
+   "why": "source rejects: unauthorized WithdrawFeeSharing against the authorize_pool_license fee_sharing_taker leg (pool_validator.ak:94-136)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

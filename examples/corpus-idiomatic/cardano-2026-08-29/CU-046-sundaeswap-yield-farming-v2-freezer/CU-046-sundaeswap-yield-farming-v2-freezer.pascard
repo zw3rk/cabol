@@ -12,8 +12,9 @@
    redeemer is Void and never read. RECORDED GAP (lane 88 r27): the unit
    ships no artifact. The r22 form requires SignedBy(Datum.owner) and
    compiles, but it is VACUOUS on source-shaped data: the declared
-   record is 1-wide while the source StakeDatum is always 2-wide
-   (owner, data — freezer.ak:9-12), so every source-shaped datum rejects
+   record is 1-wide while the source is 2-wide. Source StakeDatum
+   declares owner and data (freezer.ak:9-12), so every source-shaped
+   datum rejects
    at the B1 tag-and-arity boundary, including the source-accepted
    Signature-leaf unlocks (owner Signature key present in
    extra_signatories, freezer.ak:27-31 with the test scaffold's Spend

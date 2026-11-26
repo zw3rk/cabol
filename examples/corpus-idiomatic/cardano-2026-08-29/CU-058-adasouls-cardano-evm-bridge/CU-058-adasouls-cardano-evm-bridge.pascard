@@ -7,7 +7,8 @@
     form on this surface (PAS-15(8)), so the BridgeDatum record below is
     the datum carrier and the typed Datum binding rejects a missing or
     mismatched spending datum — the same fail posture as the expect,
-    not a relaxation. The policy is two conjoined legs (bridge.ak:20,
+    not a relaxation. The policy is two conjoined legs, equality plus
+    must_be_signed_by over transaction extra_signatories (bridge.ak:20,
     28-30): the redeemer's provided_owner_hash must equal the datum
     owner, and the owner's key must sign. The equality is spelled as
     require(provided = D.owner): '=' between two byte-string reads

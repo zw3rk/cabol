@@ -45,7 +45,8 @@
    stronger on that leg because the fee subtraction is uncomputable here (no
    arithmetic, PAS-15(11)); Cancel keeps the owner-signature leg as
    SignedBy(Datum.owner), matching the source's VerificationKeyCredential arm
-   (list.has extra_signatories, utils.ak:46). Sell keeps no policy leg and
+   (list.has checks keyhash over extra_signatories, utils.ak:46). Sell keeps
+   no policy leg and
    accepts - every Sell condition sits below the surface (the own-input value
    read, the royalty fee trail, the protocol-output scan, the buyer value
    checks), so it is recorded fail-open exactly like CU-047's Buy - adding
@@ -59,9 +60,9 @@
    validator parameter over an output scan, PAS-15(6)/(8)). The
    payment-datum tagging is dropped on every paid leg: the source pays only
    outputs that carry the inline PaymentDatum { output_reference of the
-   spent input } and are the unique such output for the address
-   (nebula.ak:16-18, utils.ak:91-107); ValuePaidToAtLeast checks address and
-   amount only.
+   spent input } and are the unique such output for the address. The own
+   input payment_datum output_reference (nebula.ak:16-18, utils.ak:91-107);
+   ValuePaidToAtLeast checks address and amount only.
 
    Datum ABI: the two-variant TradeDatum flattens to one record (variant
    payloads are PAS-15(3)); it keeps owner (field 0 in both source variants)

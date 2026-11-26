@@ -18,7 +18,8 @@
     below the expressive subset: no reference-input access, token-quantity
     predicate, or output scanning/counting form exists (PAS-15(6)/(8)/(12);
     PAS-12 forbids manual output scans); lovelace arithmetic
-    (bank_output_value - bank_input_value, bank.ak:63) and balance sums have
+    bank_output_value bank_input_value. fund_difference
+    bank_output_value bank_input_value (bank.ak:63), and balance sums have
     no operator (only the >= comparison is evidenced, PAS-15(11)); the
     account datums sit on other outputs, so the evidenced own-datum access
     (PAS-05) cannot read them, and the source ignores the bank's own datum;

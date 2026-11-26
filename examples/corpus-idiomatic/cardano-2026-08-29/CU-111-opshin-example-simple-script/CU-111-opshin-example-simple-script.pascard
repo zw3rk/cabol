@@ -1,6 +1,7 @@
 (** OpShin example simple script (examples/smart_contracts/simple_script.py)
     under the locked PasCard surface. PARTIAL: one static tree instance
-    (the script parameter fixes the tree, simple_script.py:111-116):
+    (the script parameter fixes the tree via validate_script,
+    simple_script.py:111-116):
       RequireAllOf([RequireMOf(2, [Sig a, Sig b, Sig c]),
                     RequireAnyOf([RequireAfter(t), Sig d])])
     with the leaves as typed script parameters

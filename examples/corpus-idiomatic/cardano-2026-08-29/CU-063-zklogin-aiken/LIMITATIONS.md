@@ -26,12 +26,11 @@ Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned 
   CU-063.prefail names (value-proven on source-shaped data at default
   and -O1).
 - Groth16 proof verification (groth_verify via zk_verify_or_fail,
-  zk_login.ak:33, :43-84, over public inputs [eph_pk_high, eph_pk_low,
+  zk_login.ak:32-33, :43-84, over public inputs [eph_pk_high, eph_pk_low,
   zk_login_id, max_epoch] against the hardcoded SnarkVerificationKey
   :48-63) is inexpressible — no zk/SNARK primitive or proof/vkey type
   on the surface.
-- The blake2b_224 ephemeral-key-hash derivation (ephemeral_auth.ak:7)
-  stays coarsened to the datum field (unchanged); the
+- The blake2b_224 ephemeral-key-hash derivation stays coarsened to the datum field (unchanged). blake2b_224 ephemeral hash redeemer public (ephemeral_auth.ak:7); the
   validity == entirely_before(max_epoch) fence (:31) stays unrendered
   (no upper-endpoint read, PAS-10 — unchanged).
 - Honest guard: require(GrothProofValid(ctx.TxInfo, D.maxEpoch,
@@ -44,9 +43,9 @@ Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned 
   the posture (PAS-19).
 
 - Groth16 proof verification (zk_verify_or_fail zk_login.ak:43-84, hardcoded SnarkVerificationKey :48-63, public inputs :32, proofs list): no zk/SNARK primitive or proof/vkey type on the surface (gap beyond PAS-15) — rendered as fail-closed SignedBy(nobody) per PAS-19(b). [CAP:SECP] [CAP:LOOPS]
-- blake2b_224 signer-hash derivation (ephemeral_auth.ak:7): blake2b family not evidenced (PAS-13; CU-001 record) and no hash-of-field form — the hash is carried as a datum field instead; binding to the proof-committed key is lost with the proof. [CAP:HASH-BLAKE]
-- Validity fence validity_range == entirely_before(max_epoch) (zk_login.ak:30): whole-interval equality over the validity endpoints with the upper endpoint read from the range; the surface evidences StartsAfter/StartsAtOrAfter lower-bound fences only (CU-007/CU-008/CU-027/CU-028 upper-fence record) — guard written never; the source's unbounded-lower/strictly-before-upper shape is recorded in the header.
-- Byte-split field elements take/drop(pubkey,16) + to_int_big_endian (zk_login.ak:22-26): bytestring slicing and big-endian decode stay outside the evidenced forms (beyond PAS-15) — dropped; moot under the key-hash coarsening.
+- blake2b_224 signer-hash derivation: blake2b family not evidenced. blake2b_224 ephemeral hash redeemer public (ephemeral_auth.ak:7), blake2b family not evidenced (PAS-13; CU-001 record) and no hash-of-field form — the hash is carried as a datum field instead; binding to the proof-committed key is lost with the proof. [CAP:HASH-BLAKE]
+- Validity fence validity_range == entirely_before(max_epoch). validity_range entirely_before max_epoch (zk_login.ak:30), whole-interval equality over the validity endpoints with the upper endpoint read from the range; the surface evidences StartsAfter/StartsAtOrAfter lower-bound fences only (CU-007/CU-008/CU-027/CU-028 upper-fence record) — guard written never; the source's unbounded-lower/strictly-before-upper shape is recorded in the header.
+- Byte-split field elements take/drop(pubkey,16) + to_int_big_endian. take drop to_int_big_endian (zk_login.ak:22-26), bytestring slicing and big-endian decode stay outside the evidenced forms (beyond PAS-15) — dropped; moot under the key-hash coarsening.
 - Validator parameter zk_login_id and redeemer payload relocate to the datum (PAS-21(3)) — disclosed instance/trust-model change; the unused source datum Option<Data> (:17) gains a load-bearing relocation role it did not have (datum-shape change, disclosed).
 - ZK<ZkLoginRedeemer> generic wrapper and proofs: List<Proof>: generics and list-of-proof types undeclarable (PAS-04; PAS-15(9)) — unrendered.
 - ZKInputType Single/Many variant (:38-41), list.flat_map (:67-72), expect Some/list.head (:65), trace statements (:73,:76), the helper function itself, !negation (:75) and the source's explicit fail (:77): PAS-15(3)/(7)/(8)/(11)/(14) and no reject channel (PAS-15(4); failed require aborts silently, PAS-07) — recorded, not translated.

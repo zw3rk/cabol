@@ -27,7 +27,7 @@ Lane uncertainties for the reviewer: Parse/compile not run (lane interlock; cont
 - parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
 - Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
-- Redeemer operand initial_spend: TxOutRef (nft_minting_policy.py:17) binds without a consuming predicate (PAS-13 predicate-only redeemer; TxOutRef stays outside the PAS-15(10) nominal-type register); unconsumed - acceptance identical for every redeemer value.
+- Redeemer initial_spend TxOutRef redeemer (nft_minting_policy.py:17). Operand binds without a consuming predicate (PAS-13 predicate-only redeemer; TxOutRef stays outside the PAS-15(10) nominal-type register); unconsumed - acceptance identical for every redeemer value.
 - No datum exists on a minting endpoint to relocate the redeemer parameter to (PAS-21(3)); nothing fabricated.
 - derive_nft_name (:5-7): ref.id + bytes([ref.idx]) with assert idx < 256 untranslatable - no function declarations (PAS-15(7)), no byte concatenation or arithmetic (PAS-15(11)). [CAP:CONCAT] [CAP:ARITH]
 - Minted-name == derived-name equality (:24-26) dropped - no computed-byte-string comparison form on the surface. [CAP:CONCAT]

@@ -73,8 +73,9 @@
    source declaration order (oneshot.ak:25-28) - Mint binds Constr 0,
    Burn binds Constr 1 (PAS-18). The Burn branch carries an
    unsatisfiable SignedBy(nobody) require and fails closed (PAS-19(b);
-   the CU-063 precedent): the source demands amount == -1 and the name
-   pin (oneshot.ak:43), no negative-quantity form exists, and
+   the CU-063 precedent). Burn amount asset_name token_name
+   (oneshot.ak:43). The source demands amount == -1 and the name pin;
+   no negative-quantity form exists, and
    MintsExactlyOne would twist, not translate, the branch (it demands a
    mint on a burn; CU-052 wording) - a bare accept would let a +1
    own-policy mint pass on the Burn redeemer. nobody is the 56-zero

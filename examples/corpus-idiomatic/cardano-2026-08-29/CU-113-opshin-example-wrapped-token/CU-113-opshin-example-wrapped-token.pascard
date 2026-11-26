@@ -1,7 +1,8 @@
 (** Family CU-113 OpShin wrapped token: a parameterized dual-purpose
-    validator (wrapped_token.py:67-72; compile-time parameters
-    token_policy_id: bytes, token_name: bytes, wrapping_factor: int plus
-    ctx, --force-three-params) whose single invariant spans the spend and
+    validator. token_policy_id token_name wrapping_factor validator
+    (wrapped_token.py:67-72; compile-time parameters token_policy_id:
+    bytes, token_name: bytes, wrapping_factor: int plus ctx,
+    --force-three-params) whose single invariant spans the spend and
     mint endpoints: the quantity of b"w" + token_name minted under the
     own policy must equal the change in base tokens held at the own
     contract address times the wrapping factor, i.e.

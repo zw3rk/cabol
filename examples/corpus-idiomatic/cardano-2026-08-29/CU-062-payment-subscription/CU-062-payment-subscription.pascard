@@ -16,10 +16,11 @@
    under the locked PasCard surface, spending purpose, shell 2 of style-guide
    PAS-17 (params before purpose, no era clause; the CU-103/CU-157 sibling
    shape: const + action enum + case dispatch). The source is one Aiken
-   multi-validator parameterized by two policy ids (payment-multi-validator.ak:13,
+   multi-validator parameterized by two policy ids ByteArray
+   (payment-multi-validator.ak:13,
    service_policy_id and account_policy_id, both ByteArray) with two purpose
-   arms: mint (:14-46, redeemers InitSubscripton - the source's own spelling,
-   types.ak:57, preserved - and TerminateSubscription) and spend (:48-144,
+   arms: mint (:14-46, redeemers InitSubscripton - the source's own spelling.
+   InitSubscripton (types.ak:57), preserved - and TerminateSubscription) and spend (:48-144,
    redeemers Extend, MerchantWithdraw, Unsubscribe, SubscriberWithdraw),
    closing with else(_) fail (:146-148). The policy logic lives in the same
    pinned tree at lib/payment-subscription/payment-multi-validator/validation.ak
@@ -46,10 +47,10 @@
    Datum ABI: the spend endpoint's datum is PaymentValidatorDatum
    (types.ak:51-54), the two-variant sum Payment(PaymentDatum) |
    Penalty(PenaltyDatum) with constructor payloads - undeclarable here
-   (PAS-15(3)). It is not declared: of PaymentDatum's six fields
-   (types.ak:37-44) only the three Integers (subscription_start,
-   subscription_end, original_subscription_end) have a declarable type, and
-   they feed only the Extend/MerchantWithdraw continuing-output datum-equality
+   (PAS-15(3)). It is not declared: of PaymentDatum's six fields only the
+   three Integers have a declarable type. PaymentDatum subscription_start
+   subscription_end original_subscription_end Int (types.ak:37-44),
+   and they feed only the Extend/MerchantWithdraw continuing-output datum-equality
    legs, themselves inexpressible; the two reference token names are
    AssetNames and installments is a List of an Installment record
    (PAS-15(9)/(10)) with no carrier (the CU-103 no-landing-place wording). A
@@ -77,12 +78,14 @@
    = where the operands are comparable Integers or key hashes
    (CU-022/CU-058) - the spent-input identity and own-credential legs stay
    dropped on token possession and index-addressed access (PAS-15(12)/(6)/
-   (8)); quantity and fee arithmetic is barred (PAS-15(11)/(12)). Extend validate_extend_subscription
-   (validation.ak:223-312) dies on these: the
+   (8)); quantity and fee arithmetic is barred (PAS-15(11)/(12)). Extend
+   validate_extend_subscription reference_correct service_token_correct
+   is_active (validation.ak:223-312) dies on these: the
    spent-input identity and own-credential conjuncts (:241-243) are the
    spending boundary itself, structural here (the CU-112/CU-113 own-input
    reading); the service-token leg (:253-258), the service reference datum
-   with its is_active gate (:245-259, types.ak:103), the continuing-output
+   with its is_active gate. Reference is_active (:245-259, types.ak:103),
+   the continuing-output
    address/datum/value equality (:261-271), the fee-composition scan
    calculate_service_fee_in_value (payment-multi-validator/validation.ak:50-93) and the extension-datum arithmetic
    (utils.ak:44-103) have no form; the source's Penalty arm returns False

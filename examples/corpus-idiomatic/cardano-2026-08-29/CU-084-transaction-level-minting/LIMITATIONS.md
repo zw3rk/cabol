@@ -66,8 +66,9 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
 - RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
   bare-accept shell was fail-OPEN at consumer level: it accepted spends with
   an empty mint and spends minting under a foreign policy only, both rejected
-  by a consumer built on validate_mint_minimal (tx-level-minter.ak:54-56) —
-  value-proven by r27 battery CU-084.prefail (reject rows mismatch at -O1:
+  by a consumer built on validate_mint_minimal's mint-tokens gate
+  (tx-level-minter.ak:45-47) — value-proven by r27 battery
+  CU-084.prefail (reject rows mismatch at -O1:
   retired form accepted, consumer rejects).
 - Every leg is inexpressible: the mint-field token lookup and non-emptiness [CAP:MINT]
   check need negation and Value operations (PAS-15(11)/(12); PAS-11 bars
@@ -77,7 +78,7 @@ Lane uncertainties for the reviewer: Purpose token: chose spending because both 
   function over generic types (PAS-15(7)/(9)).
 - Honest guard: require(OwnPolicyMintPresent(ctx.TxInfo, ctx.Redeemer))
   spells the minimal helper's gate — a non-zero amount of the policy's asset
-  is minted/burnt (tx-level-minter.ak:50-56). OwnPolicyMintPresent has no
+  is minted/burnt (tx-level-minter.ak:45-47). OwnPolicyMintPresent has no
   surface predicate, so check/compile refuse located [PASC-EP-E008] naming
   it (mint_script_hash is a parameter, none fabricated, A7; the
   mint-adjacent MintsExactlyOne form would overconstrain the source and is

@@ -44,7 +44,7 @@
   {
    "name": "accept-source-shaped-unlocking",
    "expect": "accept",
-   "why": "source accepts: byte-exact Unlocking datum with PKH owner, owner-signed, fence satisfied (hololocker.ak:113-115,189-196); artifact State record expects Integer at field 1, hits the Unlocking Constr and errors (fail-closed on source wire schema)",
+   "why": "source accepts: byte-exact Unlocking datum with PKH owner, owner-signed, fence satisfied. Both expect (hololocker.ak:113-115,189-196); artifact State record expects Integer at field 1, hits the Unlocking Constr and errors (fail-closed on source wire schema)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], I 1000]]]]]))"
   },
   {
