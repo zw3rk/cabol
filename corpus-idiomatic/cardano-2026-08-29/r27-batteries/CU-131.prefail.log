@@ -27,11 +27,11 @@ row reject-mint-owner-nosuccessor              expect=reject default=accept o1=a
   default exit=0 tail: ({cpu: 7421048 | mem: 35121})
   o1 exit=0 tail: ({cpu: 38048161 | mem: 151606})
 row reject-burn-owner-nomerchant               expect=reject default=accept o1=accept MISMATCH
-  why: source rejects: Burn demands merchant payment legs though owner-signed (lcValidator.hl:130,149-151); artifact accepts on signature alone
+  why: source rejects: Burn demands merchant merchOutTxs payment legs though owner-signed (lcValidator.hl:125-151); artifact accepts on signature alone
   default exit=0 tail: ({cpu: 7569381 | mem: 35722})
   o1 exit=0 tail: ({cpu: 38432543 | mem: 153208})
 row reject-mint-unsigned                       expect=reject default=reject o1=reject OK
-  why: source rejects: Mint owner signature leg fails LCV9 (lcValidator.hl:108); artifact rejects: SignedBy fails
+  why: source rejects: Mint owner signature leg fails LCV9 via is_signed_by(ownerPkh) (lcValidator.hl:107-108); artifact rejects: SignedBy fails
 row reject-undeclared-redeemer                 expect=reject default=reject o1=reject OK
   why: source rejects: redeemer decode fails outside AddAda/Mint/Burn; artifact rejects: no arm matches Constr 9
 rows_tested=5 accepts_matched=-1 rejects_matched=-1

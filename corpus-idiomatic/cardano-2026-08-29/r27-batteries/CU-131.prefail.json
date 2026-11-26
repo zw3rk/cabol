@@ -26,13 +26,13 @@
   {
    "name": "reject-burn-owner-nomerchant",
    "expect": "reject",
-   "why": "source rejects: Burn demands merchant payment legs though owner-signed (lcValidator.hl:125-151); artifact accepts on signature alone",
+   "why": "source rejects: Burn demands merchant merchOutTxs payment legs though owner-signed (lcValidator.hl:125-151); artifact accepts on signature alone",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
   },
   {
    "name": "reject-mint-unsigned",
    "expect": "reject",
-   "why": "source rejects: Mint owner signature leg fails LCV9 (lcValidator.hl:107-108); artifact rejects: SignedBy fails",
+   "why": "source rejects: Mint owner signature leg fails LCV9 via is_signed_by(ownerPkh) (lcValidator.hl:107-108); artifact rejects: SignedBy fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
   },
   {
