@@ -14,7 +14,7 @@
   {
    "name": "accept-directswap-shaped",
    "expect": "accept",
-   "why": "PROBE vacuous: well-formed DirectSwap-shaped invocation; source accepts a correctly licensed/priced swap (OnChain.hs:229-238); artifact rejects (fail-closed nobody)",
+   "why": "PROBE vacuous: well-formed DirectSwap-shaped invocation; source accepts a correctly licensed/priced swap via constantProduct and licenseDeadline (OnChain.hs:229-238); artifact rejects (fail-closed nobody)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
   },
   {

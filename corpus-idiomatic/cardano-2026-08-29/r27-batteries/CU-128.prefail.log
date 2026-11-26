@@ -19,7 +19,7 @@ compile -O1 exit=0
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-directswap-shaped                   expect=accept default=reject o1=reject MISMATCH
-  why: PROBE vacuous: well-formed DirectSwap-shaped invocation; source accepts a correctly licensed/priced swap (OnChain.hs:229-238); artifact rejects (fail-closed nobody)
+  why: PROBE vacuous: well-formed DirectSwap-shaped invocation; source accepts a correctly licensed/priced swap via constantProduct and licenseDeadline (OnChain.hs:229-238); artifact rejects (fail-closed nobody)
   default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-128.prefail/prog-default.uplc:101:137: Evaluation error: Encountered error term
   o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-128.prefail/prog-o1.uplc:387:459: Evaluation error: Encountered error term
 row accept-applypool-shaped                    expect=accept default=reject o1=reject MISMATCH
