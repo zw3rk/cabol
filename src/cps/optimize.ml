@@ -84,6 +84,7 @@ let is_simple_value term =
   | _ -> false
 
 module SSet = Set.Make (String)
+module VarMap = Map.Make (String)
 
 (** Free term variables of a CPS term. Continuation names live in a
     separate namespace and are not tracked here — [substitute] only
@@ -521,38 +522,73 @@ let scalar_substitution_uses x producer term =
     scalar RHS values; already located replacements and variable aliases
     retain their existing substitution behavior. *)
 let optimize_term term =
-  let rec optimize origin term =
+  (* Lane 86 r32 (review r30 B4): environment for closed simple values.
+     A [TLet] whose value optimizes to a closed value ([TValue], or a
+     [TVar] alias resolving through [env] to one) is bound in [env]
+     instead of being substituted afterwards: uses resolve in place
+     during the single traversal, so a chain of N simple lets costs
+     one pass instead of N substitute walks plus N re-optimizations.
+     Decisions are unchanged: closed values always pass
+     [substitution_is_safe] ([would_capture] is vacuous for them), the
+     stats count one firing per binding exactly as the eager inline
+     did, and shadowing (term lets, cont params, lambda binders)
+     mirrors [substitute] by removing the rebound name. Aliases to
+     free variables keep the eager path (capture needs the whole-body
+     check). *)
+  let rec resolve env = function
+    | TValue _ as v -> Some v
+    | TVar y -> (
+        try resolve env (VarMap.find y env) with Not_found -> None)
+    | _ -> None
+  in
+  let rec optimize origin env term =
   match term with
   | TLocated (loc, term) ->
       let origin = if loc.Cabol_common.Ast.filename = "" then origin else Some loc in
-      TLocated (loc, optimize origin term)
-  | TValue _ | TVar _ | TError _ -> term
+      TLocated (loc, optimize origin env term)
+  | TValue _ | TError _ -> term
+  | TVar x as var -> (try VarMap.find x env with Not_found -> var)
   | TLet (x, t1, t2) ->
-      let t1' = optimize origin t1 in
+      let t1' = optimize origin env t1 in
       let t2 = match origin, t1' with
         | Some loc, TValue (VInt _ | VInteger _ | VString _ | VByteString _ | VBool _ | VUnit)
           when loc.Cabol_common.Ast.filename <> "" -> scalar_substitution_uses x loc t2
         | _ -> t2
       in
-      let t2' = optimize origin t2 in
-      (* If t1 is a simple value, substitute it directly — but only when
-         that cannot capture a free variable of t1' under a binder in
-         t2' (substitute does not alpha-rename). *)
-      if is_simple_value t1' && substitution_is_safe x t1' t2' then (
-        stats.substitutions <- stats.substitutions + 1;
-        optimize origin (substitute x t1' t2')
-      ) else TLet (x, t1', t2')
+      (match resolve env t1' with
+       | Some v ->
+           stats.substitutions <- stats.substitutions + 1;
+           optimize origin (VarMap.add x v env) t2
+       | None ->
+           let env' = VarMap.remove x env in
+           let t2' = optimize origin env' t2 in
+           (* If t1 is a simple value, substitute it directly — but only when
+              that cannot capture a free variable of t1' under a binder in
+              t2' (substitute does not alpha-rename). *)
+           if is_simple_value t1' && substitution_is_safe x t1' t2' then (
+             stats.substitutions <- stats.substitutions + 1;
+             optimize origin env' (substitute x t1' t2')
+           ) else TLet (x, t1', t2'))
   | TLetCont (k, params, cont_body, body) ->
-      TLetCont (k, params, optimize origin cont_body, optimize origin body)
-  | TApp (f, args) -> TApp (optimize origin f, List.map (optimize origin) args)
-  | TContApp (k, args) -> TContApp (k, List.map (optimize origin) args)
-  | TPrimApp (op, args, k) -> TPrimApp (op, List.map (optimize origin) args, k)
+      let env_cb =
+        List.fold_left (fun e p -> VarMap.remove p e) env params
+      in
+      TLetCont (k, params, optimize origin env_cb cont_body, optimize origin env body)
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (param, param_term, body) ->
+          TApp
+            ( optimize origin env f,
+              [ param_term; optimize origin (VarMap.remove param env) body ] )
+      | None -> TApp (optimize origin env f, List.map (optimize origin env) args))
+  | TContApp (k, args) -> TContApp (k, List.map (optimize origin env) args)
+  | TPrimApp (op, args, k) -> TPrimApp (op, List.map (optimize origin env) args, k)
   | TIf (cond, t, e) ->
-      TIf (optimize origin cond, optimize origin t, optimize origin e)
-  | TSelect (record, field) -> TSelect (optimize origin record, field)
-  | THalt t -> THalt (optimize origin t)
+      TIf (optimize origin env cond, optimize origin env t, optimize origin env e)
+  | TSelect (record, field) -> TSelect (optimize origin env record, field)
+  | THalt t -> THalt (optimize origin env t)
   in
-  optimize None term
+  optimize None VarMap.empty term
 
 (** Optimize a complete program *)
 let optimize_program prog = { prog with body = optimize_term prog.body }
@@ -566,6 +602,7 @@ let optimize_all_passes term =
   |> optimize_array_accesses (* Array access optimization *)
 
 (** Run multiple optimization passes until fixed point *)
+
 let optimize_fixpoint ?(tag = "fixpoint") term =
   let rec go round term =
     note_cps_pass tag round term;
@@ -669,6 +706,107 @@ let rec count_primapp_uses k = function
       count_primapp_uses k cond + count_primapp_uses k t + count_primapp_uses k e
   | TSelect (record, _) -> count_primapp_uses k record
   | THalt t -> count_primapp_uses k t
+
+(** Capped use counters (lane 86 r32 B4): exact 0/1/Many verdicts with
+    early exit. Order-independent (addition commutes); shadowing skips are
+    structural, so stopping after the 2nd hit returns the same verdict the
+    full walk would for every [= 0], [= 1] and [> 0] test. *)
+exception Many_uses
+let rec count_contapp_capped k found = function
+  | TLocated (_, term) -> count_contapp_capped k found term
+  | TValue _ | TVar _ | TError _ -> found
+  | TLet (_, t1, t2) ->
+      let f = count_contapp_capped k found t1 in
+      if f >= 2 then raise Many_uses else count_contapp_capped k f t2
+  | TLetCont (k', _, t1, _) when k' = k -> count_contapp_capped k found t1
+  | TLetCont (_, _, t1, t2) ->
+      let f = count_contapp_capped k found t1 in
+      if f >= 2 then raise Many_uses else count_contapp_capped k f t2
+  | TApp (f, args) ->
+      let fnd = count_contapp_capped k found f in
+      if fnd >= 2 then raise Many_uses
+      else
+        List.fold_left
+          (fun acc a ->
+            if acc >= 2 then raise Many_uses
+            else count_contapp_capped k acc a)
+          fnd args
+  | TContApp (k', args) ->
+      let fnd = found + (if k' = k then 1 else 0) in
+      if fnd >= 2 then raise Many_uses
+      else
+        List.fold_left
+          (fun acc a ->
+            if acc >= 2 then raise Many_uses
+            else count_contapp_capped k acc a)
+          fnd args
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_contapp_capped k acc a)
+        found args
+  | TIf (cond, t, e) ->
+      let f = count_contapp_capped k found cond in
+      if f >= 2 then raise Many_uses
+      else
+        let f = count_contapp_capped k f t in
+        if f >= 2 then raise Many_uses else count_contapp_capped k f e
+  | TSelect (record, _) -> count_contapp_capped k found record
+  | THalt t -> count_contapp_capped k found t
+
+let count_contapp_01 k body =
+  try
+    let n = count_contapp_capped k 0 body in
+    if n >= 2 then `Many else if n = 1 then `One else `Zero
+  with Many_uses -> `Many
+
+let rec count_occ_capped x found = function
+  | TLocated (_, term) -> count_occ_capped x found term
+  | TValue _ -> found
+  | TVar y -> if y = x then (if found >= 1 then raise Many_uses else 1) else found
+  | TLet (y, t1, t2) ->
+      let f = count_occ_capped x found t1 in
+      if y = x then f else count_occ_capped x f t2
+  | TLetCont (_, params, t1, t2) ->
+      let f = (if List.mem x params then found else count_occ_capped x found t1) in
+      count_occ_capped x f t2
+  | TApp (f, args) -> (
+      match lambda_parts f args with
+      | Some (param, _, body) ->
+          if param = x then found else count_occ_capped x found body
+      | None ->
+          let fnd = count_occ_capped x found f in
+          List.fold_left
+            (fun acc a ->
+              if acc >= 2 then raise Many_uses
+              else count_occ_capped x acc a)
+            fnd args)
+  | TContApp (_, args) ->
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_occ_capped x acc a)
+        found args
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc a ->
+          if acc >= 2 then raise Many_uses
+          else count_occ_capped x acc a)
+        found args
+  | TIf (c, t, e) ->
+      let f = count_occ_capped x found c in
+      let f = count_occ_capped x f t in
+      count_occ_capped x f e
+  | TSelect (record, _) -> count_occ_capped x found record
+  | THalt t -> count_occ_capped x found t
+  | TError _ -> found
+
+let count_occ_01 x body =
+  try
+    let n = count_occ_capped x 0 body in
+    if n >= 2 then `Many else if n = 1 then `One else `Zero
+  with Many_uses -> `Many
 
 (** NOT elimination peephole.
     Detects the CPS pattern generated by CondNot where a negated boolean
@@ -1196,19 +1334,17 @@ let rec shrink_term term =
      ([cps_may_fail], shared with rule 2D), except the single sound
      shape of a failing argument used exactly once as the halted value
      itself (see [args_total_or_strict_halt_use]). *)
-  | TLetCont (k, params, cont_body, body) ->
-      let contapp_uses = count_contapp_uses k body in
-      let primapp_uses = count_primapp_uses k body in
-      if contapp_uses = 1 && primapp_uses = 0
-         && cont_inline_is_safe k params cont_body body then
-        (* Inline: replace TContApp(k, args) with cont_body[params:=args].
-           Guarded by cont_inline_is_safe so inlining can neither capture
-           a call-site argument's free variable under a cont_body binder
-           nor drop or relocate a failing argument. *)
-        let inlined = inline_cont k params cont_body body in
-        shrink_term inlined
-      else
-        TLetCont (k, params, shrink_term cont_body, shrink_term body)
+  | TLetCont (k, params, cont_body, body) -> (
+      match count_contapp_01 k body with
+      | `Many | `Zero ->
+          TLetCont (k, params, shrink_term cont_body, shrink_term body)
+      | `One ->
+          let primapp_uses = count_primapp_uses k body in
+          if primapp_uses = 0
+             && cont_inline_is_safe k params cont_body body then (
+            let inlined = inline_cont k params cont_body body in
+            shrink_term inlined)
+          else TLetCont (k, params, shrink_term cont_body, shrink_term body))
   (* 2C: Dead code after error.
      TLet(x, TError msg, rest) — rest is unreachable, truncate. Sound:
      codegen [codegen_textual.ml:278-285] lowers the [TLet] to
@@ -1234,7 +1370,12 @@ let rec shrink_term term =
       | _ ->
           let t1' = shrink_term t1 in
           let t2' = shrink_term t2 in
-          let uses = count_occurrences x t2' in
+          (* Lane 86 r32 B4: capped count first — a 2+-use binding keeps
+             its TLet without the may_fail/safety walks below. *)
+          (match count_occ_01 x t2' with
+          | `Many -> TLet (x, t1', t2')
+          | (`Zero | `One) as occ ->
+          let uses = (match occ with `Zero -> 0 | `One -> 1 | `Many -> 2) in
           let droppable = not (cps_may_fail t1') in
           if uses = 0 && droppable then
             t2'  (* Dead binding, provably total — safe to drop *)
@@ -1253,7 +1394,7 @@ let rec shrink_term term =
             stats.substitutions <- stats.substitutions + 1;
             shrink_term (substitute x t1' t2')
           ) else
-            TLet (x, t1', t2'))
+            TLet (x, t1', t2')))
   (* Recursive descent for all other forms *)
   | TApp (f, args) -> TApp (shrink_term f, List.map shrink_term args)
   | TContApp (k, args) -> TContApp (k, List.map shrink_term args)
@@ -1458,5 +1599,6 @@ let optimize_at_level level prog =
         |> gate "notelim" eliminate_not (* Eliminate NOT patterns before shrinking *)
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
         |> optimize_fixpoint ~tag:"o3-post"    (* Re-run O2 to clean up after shrinking *)
+
       in
       { prog with body })

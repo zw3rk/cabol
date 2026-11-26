@@ -2395,6 +2395,22 @@ let check_cbl84_flow_scope ctx body =
       let writes = !Utils.cbl84_unbound_writes in
       let callargs = !Utils.cbl84_callarg_uses in
       let searchrefs = !Utils.cbl84_search_refs in
+      (* Lane 86 r32 (review r30 B4): index the record tables by
+         lowering sequence number. Every entry carries a globally
+         unique sequence ([find_*] below scanned the whole list per
+         occurrence — quadratic on big programs). Unique keys make
+         the hash lookup exactly the old first match. *)
+      let index_by_q proj tbl =
+        let h = Hashtbl.create (max 16 (List.length tbl)) in
+        List.iter (fun e -> Hashtbl.add h (proj e) e) tbl;
+        h
+      in
+      let install_by_q = index_by_q (fun (_, _, _, qq) -> qq) installs in
+      let use_by_q = index_by_q (fun (_, _, _, qq) -> qq) uses in
+      let callarg_by_q =
+        index_by_q (fun (_, _, _, _, _, _, qq) -> qq) callargs
+      in
+      let write_by_q = index_by_q (fun (_, _, _, qq) -> qq) writes in
       (* Structural equality on source spans (names aside): two
          wrappers around one statement share every field. *)
       let loc_equal (a : loc) (b : loc) =
@@ -2414,18 +2430,10 @@ let check_cbl84_flow_scope ctx body =
          ([Utils.cbl84_tag_binder]/[cbl84_tag_occ], propagated
          through rebuilt spines by the [cbl84_carry_*] calls at each
          copy site). No spelling or span search anywhere below. *)
-      let find_install q =
-        List.find_opt (fun (_, _, _, qq) -> qq = q) installs
-      in
-      let find_use q =
-        List.find_opt (fun (_, _, _, qq) -> qq = q) uses
-      in
-      let find_callarg q =
-        List.find_opt (fun (_, _, _, _, _, _, qq) -> qq = q) callargs
-      in
-      let find_write q =
-        List.find_opt (fun (_, _, _, qq) -> qq = q) writes
-      in
+      let find_install q = Hashtbl.find_opt install_by_q q in
+      let find_use q = Hashtbl.find_opt use_by_q q in
+      let find_callarg q = Hashtbl.find_opt callarg_by_q q in
+      let find_write q = Hashtbl.find_opt write_by_q q in
       (* Lane 69 r9, rule 2: a missing identity never refuses — it
          is counted here for the report. *)
       let gap kind at detail = Utils.cbl84_record_gap kind at detail in
@@ -2848,9 +2856,12 @@ let check_cbl84_flow_scope ctx body =
       (* Lane 69 r11: whether a lowering sequence is a SEARCH
          record sequence (anchor tags only — occurrence tags are
          uses, arguments and writes). *)
-      let is_search_seq q =
-        List.exists (fun (_, _, _, qq, _) -> qq = q) searchrefs
+      let searchref_by_q =
+        let h = Hashtbl.create (max 16 (List.length searchrefs)) in
+        List.iter (fun (_, _, _, qq, _) -> Hashtbl.add h qq ()) searchrefs;
+        h
       in
+      let is_search_seq q = Hashtbl.mem searchref_by_q q in
       (* Lane 69 r13 (review r12 B1): post-loop reaching
          installations. The lowering records, per loop, the
          (name, installation-seq) pairs its body establishes for
@@ -3046,9 +3057,7 @@ let check_cbl84_flow_scope ctx body =
                   (* Lane 69 r21: this write emission is visited (see
                      [seen_writes]). *)
                   Hashtbl.replace seen_writes wq ();
-                  match
-                    List.find_opt (fun (_, _, _, q) -> q = wq) writes
-                  with
+                  match Hashtbl.find_opt write_by_q wq with
                   | Some (name, op, _, _) ->
                       ignore
                         (consider ~is_write:true ~first_wins:true wq name
