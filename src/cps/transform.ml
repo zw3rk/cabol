@@ -8880,8 +8880,34 @@ and primop_call ~arity primop kname ctx call =
         prepare call.using_params arg_terms [] (fun unwrapped ->
           let k = fresh_cont (kname ^ "_cont") in
           let r = fresh_var (kname ^ "_result") in
+          (* Lane 86 r33 (ADDENDUM 17(1) completion): a V-scaled
+             RETURNING variable stores the builtin integer at its own
+             scale (truncate toward zero, absolute value into unsigned
+             receivers — COBOL MOVE rules); integer receivers keep the
+             historical bind byte-for-byte. Non-integer builtin
+             results into a V receiver fault at the conversion, as
+             they faulted downstream before. *)
+          let result_slots_tens =
+            match Transform_expr.lane86_receiver_rounding ctx result with
+            | None -> (0, 0)
+            | Some (s, u) -> (s, u)
+          in
+          let result_unsigned =
+            match size_bound_of_dest ctx result with
+            | Some b -> not b.size_signed
+            | None -> false
+          in
+          let store_result =
+            match result_slots_tens with
+            | (0, 0) -> TLet (result, TVar r, mk_value VUnit)
+            | (slots, tens) ->
+                let rv = fresh_var "cret" in
+                Transform_expr.lane86_convert_scale ~abs:result_unsigned
+                  (TVar r) 0 slots tens rv (fun v ->
+                    TLet (result, TVar v, mk_value VUnit))
+          in
           TLetCont (k, [r],
-            (let t = TLet (result, TVar r, mk_value VUnit) in
+            (let t = store_result in
              (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its
                 own installation. *)
              Transform_expr.tag_plain_write_binder ctx ~target:0 result

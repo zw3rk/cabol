@@ -13478,6 +13478,38 @@ and transform_operand ?(whole = None) ?loc ctx op =
       in
       let unary_fn op kname  = primop_term op kname 1 in
       let binary_fn op kname = primop_term op kname 2 in
+      (* Lane 86 r33 (ADDENDUM 17(1) completion): the *-INTEGER
+         builtins read integer values — a V-scaled operand truncates
+         toward zero (COBOL MOVE rules), exactly like a subscript or
+         a TIMES count, instead of feeding the raw storage to the
+         primop. Integer operands pass through unchanged. *)
+      let int_primop_term primop kname expected_arity =
+        if List.length arg_terms <> expected_arity then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
+               fname expected_arity))
+        else
+          prepare_native_args (fun unwrapped_terms ->
+            let rec align ops terms k =
+              match ops, terms with
+              | [], [] -> k []
+              | op :: ops', t :: terms' ->
+                  let s = lane86_operand_scale ctx op in
+                  if s = 0 then align ops' terms' (fun ts -> k (t :: ts))
+                  else
+                    let cv = fresh_var "intarg" in
+                    lane86_convert_scale ~abs:false t s 0 0 cv
+                      (fun v ->
+                        align ops' terms' (fun ts -> k (TVar v :: ts)))
+              | _ -> k terms (* length mismatch — caller checks *)
+            in
+            align args unwrapped_terms (fun int_terms ->
+              let k = fresh_cont kname in
+              let r = fresh_var (kname ^ "_result") in
+              TLetCont (k, [r], TVar r,
+                TPrimApp (primop, int_terms, k))))
+      in
+      let int_binary_fn op kname = int_primop_term op kname 2 in
       let ternary_fn op kname = primop_term op kname 3 in
       let lift_data_arg ?(whole = None) op =
         (* CBL-62: [lift_data_arg] call sites are KData FUNCTION
@@ -13895,25 +13927,25 @@ and transform_operand ?(whole = None) ?loc ctx op =
        | "BYTESTRING-TO-INTEGER"
                               -> binary_fn PByteStringToInteger  "bs2i"
        | "ADD-INTEGER"
-                              -> binary_fn PAdd "add_integer"
+                              -> int_binary_fn PAdd "add_integer"
        | "SUBTRACT-INTEGER"
-                              -> binary_fn PSub "subtract_integer"
+                              -> int_binary_fn PSub "subtract_integer"
        | "MULTIPLY-INTEGER"
-                              -> binary_fn PMul "multiply_integer"
+                              -> int_binary_fn PMul "multiply_integer"
        | "DIVIDE-INTEGER"
-                              -> binary_fn PDiv "divide_integer"
+                              -> int_binary_fn PDiv "divide_integer"
        | "QUOTIENT-INTEGER"
-                              -> binary_fn PQuotient "quotient_integer"
+                              -> int_binary_fn PQuotient "quotient_integer"
        | "REMAINDER-INTEGER"
-                              -> binary_fn PRemainder "remainder_integer"
+                              -> int_binary_fn PRemainder "remainder_integer"
        | "MOD-INTEGER"
-                              -> binary_fn PMod "mod_integer"
+                              -> int_binary_fn PMod "mod_integer"
        | "EQ-INTEGER"
-                              -> binary_fn PEq "eq_integer"
+                              -> int_binary_fn PEq "eq_integer"
        | "LESS-THAN-INTEGER"
-                              -> binary_fn PLt "lt_integer"
+                              -> int_binary_fn PLt "lt_integer"
        | "LE-INTEGER"
-                              -> binary_fn PLte "le_integer"
+                              -> int_binary_fn PLte "le_integer"
        | "EQ-DATA" ->
            expect_args "EQ-DATA" 2 (fun () ->
              match args with
