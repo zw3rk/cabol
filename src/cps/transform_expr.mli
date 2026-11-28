@@ -1061,6 +1061,9 @@ val lane86_expr_max_scale :
   Transform_context.context ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> int
 
+val lane86_expr_has_divide :
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> bool
+
 val lane86_exact :
   Transform_context.context ->
   statement:string ->

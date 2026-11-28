@@ -5441,10 +5441,19 @@ and transform_stmt_body ctx stmt =
          a statement through the exact intermediate whenever any scale
          is involved — a ROUNDED receiver, a V/.-edited receiver, a
          V/.-edited or decimal operand; pure-integer statements keep
-         the classic lowering byte-for-byte. *)
+         the classic lowering byte-for-byte.
+         Lane 86 r33 (ADDENDUM 18): a division anywhere in the
+         expression also routes through the exact intermediate, even
+         over all-integer receivers — per-operation truncation can
+         only change the stored value across a division, so the whole
+         expression evaluates exactly and truncates (or rounds) once
+         at the store. Addition/subtraction/multiplication-only
+         integer statements keep the classic lowering
+         byte-for-byte. *)
       let expr_scale = Transform_expr.lane86_expr_max_scale ctx expr in
+      let expr_has_divide = Transform_expr.lane86_expr_has_divide expr in
       let need_exact =
-        has_rounded || expr_scale > 0
+        has_rounded || expr_scale > 0 || expr_has_divide
         || List.exists
              (fun d ->
                match Transform_expr.lane86_receiver_rounding ctx d with
@@ -5474,7 +5483,12 @@ and transform_stmt_body ctx stmt =
               match Transform_expr.lane86_receiver_rounding ctx d with
               | None -> None
               | Some _ ->
-                  if slots = 0 && tens = 0 && expr_scale = 0 then None
+                  (* Lane 86 r33 (ADDENDUM 18): integer receivers over a
+                     division-containing expression truncate the exact
+                     intermediate once at the store (no per-operation
+                     truncation). Division-free all-integer statements
+                     keep the classic value byte-for-byte. *)
+                  if slots = 0 && tens = 0 && expr_scale = 0 && not expr_has_divide then None
                   else
                     let abs_unsigned =
                       match size_bound_of_dest ctx d with

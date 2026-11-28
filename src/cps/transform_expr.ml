@@ -15292,6 +15292,21 @@ let rec lane86_expr_max_scale ctx expr =
   | AEBinary (l, _, r) ->
       max (lane86_expr_max_scale ctx l) (lane86_expr_max_scale ctx r)
 
+(** Lane 86 r33 (ADDENDUM 18): whether an arithmetic expression
+    contains a division. Per-operation truncation can only change the
+    stored value across a division (addition, subtraction and
+    multiplication of integers are exact), so an all-integer
+    expression needs the exact intermediate exactly when it divides.
+    Callers keep the classic lowering byte-for-byte when this is
+    false and no scale is involved. *)
+let rec lane86_expr_has_divide expr =
+  match expr.node with
+  | AEOperand _ -> false
+  | AELengthOf _ -> false
+  | AEBinary (_, Divide, _) -> true
+  | AEBinary (l, _, r) ->
+      lane86_expr_has_divide l || lane86_expr_has_divide r
+
 (** Lane 86 r29 (ADDENDUM 17(1)): bind [vvar] to [src_term] (a raw
     integer at fraction scale [s]) converted to receiver
     [(slots, tens)] by truncation toward zero; [abs] takes the
