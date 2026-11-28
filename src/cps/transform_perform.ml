@@ -6119,31 +6119,36 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     && ((not counter_unsigned) || from_nonneg)
   in
   let by_verbatim = by_scale = counter_slots && counter_tens = 0 in
-  let from_var = fresh_var "vryfrom" in
-  let by_var = fresh_var "vryby" in
-  let from_inner = fresh_var "vryfrom_v" in
-  let by_inner = fresh_var "vryby_v" in
-  let from_wrap t =
-    if from_verbatim then t
+  (* Fresh names mint only on a converting site, so integer loops
+     lower byte-for-byte (names included). *)
+  let from_wrap, from_init =
+    if from_verbatim then ((fun t -> t), from_term)
     else
-      TLet
-        ( from_var,
-          Transform_expr.lane86_convert_scale ~abs:counter_unsigned from_term
-            from_scale counter_slots counter_tens from_inner (fun v ->
-              TVar v),
-          t )
+      let from_var = fresh_var "vryfrom" in
+      let from_inner = fresh_var "vryfrom_v" in
+      ( (fun t ->
+          TLet
+            ( from_var,
+              Transform_expr.lane86_convert_scale ~abs:counter_unsigned
+                from_term from_scale counter_slots counter_tens
+                from_inner (fun v -> TVar v),
+              t )),
+        TVar from_var )
   in
-  let by_wrap t =
-    if by_verbatim then t
+  let by_wrap, by_step =
+    if by_verbatim then ((fun t -> t), by_term)
     else
-      TLet
-        ( by_var,
-          Transform_expr.lane86_convert_scale ~abs:false by_term by_scale
-            counter_slots counter_tens by_inner (fun v -> TVar v),
-          t )
+      let by_var = fresh_var "vryby" in
+      let by_inner = fresh_var "vryby_v" in
+      ( (fun t ->
+          TLet
+            ( by_var,
+              Transform_expr.lane86_convert_scale ~abs:false by_term
+                by_scale counter_slots counter_tens by_inner (fun v ->
+                  TVar v),
+              t )),
+        TVar by_var )
   in
-  let from_init = if from_verbatim then from_term else TVar from_var in
-  let by_step = if by_verbatim then by_term else TVar by_var in
 
   (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
      values like any other write. *)
