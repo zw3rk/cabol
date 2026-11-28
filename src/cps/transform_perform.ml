@@ -6055,6 +6055,95 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
   let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
   let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
+  (* Lane 86 r33 (ADDENDUM 17(1)): the counter's working scale from
+     its declaration (fraction slots and P tens; a Data usage, a
+     missing picture, and undeclared or linkage counters keep the
+     historical raw domain). FROM converts into it (truncate toward
+     zero, absolute value into an unsigned counter — COBOL MOVE
+     rules) and BY converts into it (truncate toward zero, steps
+     keep their sign), so the stepped counter and the scale-aware
+     UNTIL test observe the same values. Operands already at the
+     counter scale bind verbatim, so integer loops lower
+     byte-for-byte. *)
+  let counter_slots, counter_tens, counter_unsigned =
+    match Transform_expr.find_data_desc ctx counter_var with
+    | None -> (0, 0, false)
+    | Some d -> (
+        match d.usage with
+        | Some Data -> (0, 0, false)
+        | _ -> (
+            match d.picture with
+            | None -> (0, 0, false)
+            | Some pic ->
+                let upper = String.uppercase_ascii pic in
+                let is_numeric =
+                  not
+                    (String.contains upper 'X' || String.contains upper 'A')
+                in
+                let slots, tens =
+                  match Transform_perf.pic_decimal_slots pic with
+                  | None -> (0, 0)
+                  | Some (s, t) -> (s, t)
+                in
+                ( slots,
+                  tens,
+                  is_numeric && not (String.contains upper 'S') )))
+  in
+  let from_scale = Transform_expr.lane86_operand_scale ctx from.node in
+  let by_scale = Transform_expr.lane86_operand_scale ctx by.node in
+  let from_nonneg =
+    match from.node with
+    | OpInteger n -> n >= 0
+    | OpDecimal (v, _) -> v >= 0
+    | OpIdentifier sid -> (
+        match Transform_expr.find_data_desc ctx sid with
+        | Some d -> (
+            match d.picture with
+            | Some pic ->
+                not (String.contains (String.uppercase_ascii pic) 'S')
+            | None -> false)
+        | None -> false)
+    | _ -> false
+  in
+  (* Hoist the FROM and BY conversions out of the fix spine: the
+     loop-entry application stays a bare [TApp] over trivial
+     arguments (the shape the completion-point threading analyses),
+     and the per-iteration step keeps its historical [PAdd] form
+     over a variable. Conversion binds run at most once per site,
+     and only when the operand scale differs from the counter scale
+     (or an unsigned counter needs the absolute value); a fully
+     integer loop binds nothing new. Hoisting also evaluates BY once
+     at loop entry. *)
+  let from_verbatim =
+    from_scale = counter_slots && counter_tens = 0
+    && ((not counter_unsigned) || from_nonneg)
+  in
+  let by_verbatim = by_scale = counter_slots && counter_tens = 0 in
+  let from_var = fresh_var "vryfrom" in
+  let by_var = fresh_var "vryby" in
+  let from_inner = fresh_var "vryfrom_v" in
+  let by_inner = fresh_var "vryby_v" in
+  let from_wrap t =
+    if from_verbatim then t
+    else
+      TLet
+        ( from_var,
+          Transform_expr.lane86_convert_scale ~abs:counter_unsigned from_term
+            from_scale counter_slots counter_tens from_inner (fun v ->
+              TVar v),
+          t )
+  in
+  let by_wrap t =
+    if by_verbatim then t
+    else
+      TLet
+        ( by_var,
+          Transform_expr.lane86_convert_scale ~abs:false by_term by_scale
+            counter_slots counter_tens by_inner (fun v -> TVar v),
+          t )
+  in
+  let from_init = if from_verbatim then from_term else TVar from_var in
+  let by_step = if by_verbatim then by_term else TVar by_var in
 
   (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
      values like any other write. *)
@@ -6307,7 +6396,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       let t =
         TLet (counter_var,
           TLetCont (k_inc, [inc_result], TVar inc_result,
-            TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
+            TPrimApp (PAdd, [mk_var counter_var; by_step], k_inc)),
           recurse)
       in
       tag_counter t;
@@ -6610,21 +6699,23 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      Lane 69 r17 (review r15 B1): the accumulator list is recorded
      with the body's installs above; no second record is needed. *)
   Utils.cbl84_record_loop_exit_var loop_var loop_exits;
-  let loop_app = TApp (mk_var loop_var, from_term :: accumulator_inits) in
-  wrap_with_exit_join
-    (TLet (loop_var,
-      TApp (mk_value (VBuiltin "fix"), [
-        TApp (mk_value (VBuiltin "lambda"), [
-          mk_var self_v;
-          TApp (mk_value (VBuiltin "lambda"), [
-            (let cv = mk_var counter_var in
-             tag_counter cv;
-             cv);
-            wrapped_body
-          ])
-        ])
-      ]),
-      loop_app))
+  let loop_app = TApp (mk_var loop_var, from_init :: accumulator_inits) in
+  from_wrap
+    (by_wrap
+       (wrap_with_exit_join
+          (TLet (loop_var,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                mk_var self_v;
+                TApp (mk_value (VBuiltin "lambda"), [
+                  (let cv = mk_var counter_var in
+                   tag_counter cv;
+                   cv);
+                  wrapped_body
+                ])
+              ])
+            ]),
+            loop_app))))
 
 (** Transform PERFORM UNTIL: condition-based loop (no counter).
     Like PERFORM VARYING, threads mutated variables through the fix
@@ -7772,6 +7863,22 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
     Transform_expr.transform_operand ~loc:count.loc ctx count.node
   in
   let count_raw_var = fresh_var "times_n" in
+  (* Lane 86 r33 (ADDENDUM 17(1)): a V-scaled count converts to the
+     integer domain (truncate toward zero) before the bind, so the
+     synthesized counter comparison observes the COBOL iteration
+     count instead of the raw storage. Integer counts bind verbatim,
+     so integer TIMES loops lower byte-for-byte. *)
+  let count_scale = Transform_expr.lane86_operand_scale ctx count.node in
+  let count_bind k =
+    if count_scale = 0 then TLet (count_raw_var, count_term, k)
+    else
+      let cv = fresh_var "times_c" in
+      TLet
+        ( count_raw_var,
+          Transform_expr.lane86_convert_scale ~abs:false count_term
+            count_scale 0 0 cv (fun v -> TVar v),
+          k )
+  in
   (* A LINKAGE count item reads as Data (like any LINKAGE read);
      WS items and literals already read as integers. Detect the
      Data case exactly as the comparison lowerings do, so the
@@ -8083,11 +8190,11 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
         TApp (mk_var loop_var,
           int_term 1 :: accumulator_inits)))
   in
-  TLet (count_raw_var, count_term,
+  count_bind
     (if count_is_data then
        Transform_expr.bind_primop PUnIData [ mk_var count_raw_var ]
          count_int_var loop_term
-     else loop_term))
+     else loop_term)
 
 (** Lane 76 r8 (rule 2): a PERFORM of paragraphs applies the
     performed code's effect to the caller's state. Every name the
