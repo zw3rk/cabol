@@ -6403,7 +6403,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       t
     in
     if test_after then (
-      let t = TIf (until_cond, !until_exit_ref, step recurse) in
+      (* Lane 86 r33 (ADDENDUM 17(1) completion): COBOL tests the
+         stepped counter — body, step, test — so the exit observes
+         the post-step value and an initially-false condition runs
+         the same bodies as TEST BEFORE (which differs only by
+         testing before the first body). The previous
+         body-test-step order ran one body too many (review r30
+         y12: 330 where COBOL gives 230). *)
+      let t = step (TIf (until_cond, !until_exit_ref, recurse)) in
       Utils.cbl84_record_loop_exit t !loop_exits_slot;
       t)
     else step recurse

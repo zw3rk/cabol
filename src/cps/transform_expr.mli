@@ -1046,6 +1046,13 @@ val lane86_exact_combine :
 val lane86_operand_scale :
   Transform_context.context -> Cabol_common.Ast.operand -> int
 
+val lane86_align_subscript :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  Cps_ast.term ->
+  (Cps_ast.term -> Cps_ast.term) ->
+  Cps_ast.term
+
 val lane86_convert_scale :
   abs:bool ->
   Cps_ast.term ->

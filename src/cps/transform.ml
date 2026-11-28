@@ -4051,21 +4051,30 @@ and transform_stmt_body ctx stmt =
                 in
                 let idx_term = Transform_expr.transform_operand ctx idx in
                 (* Q1 (lane 36 R10): CBL-68 is the LAST step — after the
-                   arm's complete ListUpdate term is built. *)
+                   arm's complete ListUpdate term is built.
+                   Lane 86 r33 (ADDENDUM 17(1)): the stored value
+                   aligns to the element picture (see
+                   [with_aligned_value] over the array name) and a
+                   V-scaled dynamic subscript converts to the integer
+                   domain; decimal-literal subscripts keep the located
+                   refusal, integer stores keep the historical terms. *)
                 let t =
-                  (match idx with
-                   | OpInteger n ->
-                       ListUpdate.update_at_index ~wrap_data
-                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                         ~raw:raw_store
-                         arr_term n
-                         src_term arr (mk_value VUnit)
-                   | _ ->
-                       ListUpdate.update_at_dynamic_index ~wrap_data
-                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                         ~raw:raw_store
-                         arr_term
-                         idx_term src_term arr (mk_value VUnit))
+                  with_aligned_value arr src_term (fun aligned_src ->
+                    Transform_expr.lane86_align_subscript ctx idx idx_term
+                      (fun aligned_idx ->
+                        (match idx with
+                         | OpInteger n ->
+                             ListUpdate.update_at_index ~wrap_data
+                               ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                               ~raw:raw_store
+                               arr_term n
+                               aligned_src arr (mk_value VUnit)
+                         | _ ->
+                             ListUpdate.update_at_dynamic_index ~wrap_data
+                               ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                               ~raw:raw_store
+                               arr_term
+                               aligned_idx aligned_src arr (mk_value VUnit))))
                 in
                 (* Lane 80: record the stored element's
                    representation for the typed-FUNCTION-argument
@@ -4564,10 +4573,16 @@ and transform_stmt_body ctx stmt =
                          arr_term n (TVar res_var) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index
-                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                         arr_term idx_term (TVar res_var) arr
-                         (mk_value VUnit)
+                       (* Lane 86 r33 (ADDENDUM 17(1)): a V-scaled
+                          dynamic subscript converts to the integer
+                          domain; the value side already aligns
+                          through the exact chain above. *)
+                       Transform_expr.lane86_align_subscript ctx idx
+                         idx_term (fun aligned_idx ->
+                         ListUpdate.update_at_dynamic_index
+                           ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                           arr_term aligned_idx (TVar res_var) arr
+                           (mk_value VUnit))
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
                    (fun current_val ->
@@ -5134,10 +5149,16 @@ and transform_stmt_body ctx stmt =
                          arr_term n (TVar res_var) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index
-                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
-                         arr_term idx_term (TVar res_var) arr
-                         (mk_value VUnit)
+                       (* Lane 86 r33 (ADDENDUM 17(1)): a V-scaled
+                          dynamic subscript converts to the integer
+                          domain; the value side already aligns
+                          through the exact chain above. *)
+                       Transform_expr.lane86_align_subscript ctx idx
+                         idx_term (fun aligned_idx ->
+                         ListUpdate.update_at_dynamic_index
+                           ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                           arr_term aligned_idx (TVar res_var) arr
+                           (mk_value VUnit))
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
                    (fun current_val ->
