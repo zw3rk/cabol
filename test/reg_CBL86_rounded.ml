@@ -668,9 +668,10 @@ let compute_mixed_scales _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "403")
 
-(* Oracle: the unrounded receiver in a mixed statement keeps today's
-   truncation exactly: B in `A ROUNDED B = 7/2*2` stores the
-   per-operation truncation 6 (exact would be 7); A stores 7. *)
+(* Lane 86 r33 (ADDENDUM 18, user decision 2026-11-26): the whole
+   expression evaluates with an exact intermediate (`7 / 2 * 2`
+   is 7 exact) and truncates once at the store: B stores 7 (was
+   the per-operation truncation 6); A ROUNDED stores 7. *)
 let compute_mixed_trunc_kept _ =
   check_value ~label:"compute-mixed-trunc-kept"
     ~source:
@@ -682,7 +683,7 @@ let compute_mixed_trunc_kept _ =
          \           COMPUTE WS-A ROUNDED WS-B = 7 / 2 * 2.\n\
          \           COMPUTE WS-L = WS-A * 10 + WS-B.\n\
          \           GOBACK RETURNING WS-L.")
-    ~expected:(int_result "76")
+    ~expected:(int_result "77")
 
 (* Oracle: ADD aligns the source at the receiver scale: M (9V9) is 0,
    ADD 1 (1.00) stores 10, i.e. 1.0. *)

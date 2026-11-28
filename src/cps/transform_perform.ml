@@ -5965,10 +5965,110 @@ let lane76_loop_exit_writes ctx body mutated =
   List.sort_uniq String.compare
     (mutated @ collect_repr_exit_writes ctx body)
 
+(** Lane 86 r33: whether a TEST AFTER VARYING body writes the loop
+    counter through a checked arithmetic arm — ADD/SUBTRACT to the
+    counter with an ON/NOT ON SIZE ERROR clause, or a COMPUTE to
+    the counter with a clause whose expression reads the counter.
+    That shape mis-threads the counter in the arm exit pack (the
+    post-test wrapper observes the pre-body counter, so an
+    entry-true UNTIL exits after the first bodies with a spurious
+    value instead of diverging as COBOL does; open lane-86 r8 B1
+    arm-counter class). Sibling shapes are unaffected and stay
+    allowed: unchecked counter writes (diverge correctly), checked
+    writes that do not read the counter (diverge correctly), and
+    TEST BEFORE loops. Nested loops are their own scope (each
+    TEST AFTER loop checks its own body): the scan descends
+    through same-iteration control flow (IF, EVALUATE, SEARCH and
+    checked-statement arms) but stops at nested loop statements,
+    so a nested loop writing an outer counter through arms stays
+    a known gap. *)
+let lane86_test_after_arm_counter_hit varying body =
+  let is_counter id = Transform_expr.same_ident id varying in
+  let rec operand_reads = function
+    | Cabol_common.Ast.OpIdentifier id -> is_counter id
+    | Cabol_common.Ast.OpQualified (f, r) -> is_counter f || is_counter r
+    | Cabol_common.Ast.OpQualifiedMulti (f, rest) ->
+        is_counter f || List.exists is_counter rest
+    | Cabol_common.Ast.OpArrayAccess (id, subs) ->
+        is_counter id || List.exists operand_reads subs
+    | Cabol_common.Ast.OpQualifiedArray (f, r, subs) ->
+        is_counter f || is_counter r || List.exists operand_reads subs
+    | Cabol_common.Ast.OpFunctionCall (_, args) ->
+        List.exists operand_reads args
+    | Cabol_common.Ast.OpLiteral _ | Cabol_common.Ast.OpInteger _
+    | Cabol_common.Ast.OpDecimal _ | Cabol_common.Ast.OpBool _ ->
+        false
+  and expr_reads = function
+    | Cabol_common.Ast.AEOperand op -> operand_reads op
+    | Cabol_common.Ast.AEBinary (l, _, r) ->
+        expr_node_reads l || expr_node_reads r
+    | Cabol_common.Ast.AELengthOf id -> is_counter id
+  and expr_node_reads enode = expr_reads enode.node
+  and dest_is_counter = function
+    | Cabol_common.Ast.OpIdentifier id -> is_counter id
+    | Cabol_common.Ast.OpArrayAccess (id, _) -> is_counter id
+    | _ -> false
+  and arms_hit = function
+    | None -> false
+    | Some ss -> stmts_hit ss
+  and stmts_hit = function
+    | [] -> false
+    | s :: rest -> stmt_hit s || stmts_hit rest
+  and stmt_hit s =
+    match s.node with
+    | Cabol_common.Ast.PerformStmt _ -> false
+    | Cabol_common.Ast.AddStmt { dest; on_size_error; not_on_size_error; _ }
+    | Cabol_common.Ast.SubtractStmt { dest; on_size_error; not_on_size_error; _ }
+      ->
+        (dest_is_counter dest
+        && (on_size_error <> None || not_on_size_error <> None))
+        || arms_hit on_size_error
+        || arms_hit not_on_size_error
+    | Cabol_common.Ast.ComputeStmt
+        { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
+        ((is_counter dest || List.exists is_counter extra_dests)
+        && (on_size_error <> None || not_on_size_error <> None)
+        && expr_node_reads expr)
+        || arms_hit on_size_error
+        || arms_hit not_on_size_error
+    | Cabol_common.Ast.IfStmt { then_stmts; else_stmts; _ } ->
+        stmts_hit then_stmts
+        || (match else_stmts with None -> false | Some ss -> stmts_hit ss)
+    | Cabol_common.Ast.EvaluateStmt { when_clauses; when_other; _ } ->
+        List.exists (fun (_, ss) -> stmts_hit ss) when_clauses
+        || (match when_other with None -> false | Some ss -> stmts_hit ss)
+    | Cabol_common.Ast.EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.exists (fun arm -> stmts_hit arm.arm_stmts) arms
+        || (match when_other with None -> false | Some ss -> stmts_hit ss)
+    | Cabol_common.Ast.SearchStmt
+        (Cabol_common.Ast.SearchBasic { at_end; when_clauses; _ }) ->
+        stmts_hit at_end
+        || List.exists (fun (_, ss) -> stmts_hit ss) when_clauses
+    | Cabol_common.Ast.SearchStmt
+        (Cabol_common.Ast.SearchAll { at_end; when_clause = (_, ss); _ }) ->
+        stmts_hit at_end || stmts_hit ss
+    | _ -> false
+  in
+  stmts_hit body
+
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
     ?(test_after = false)
     ctx ~rest_stmts ?cps_rest varying from by until body =
+  (* Lane 86 r33: a TEST AFTER body that writes the loop counter
+     through a checked arithmetic arm mis-threads the counter in
+     the arm exit pack (the post-test wrapper observes the
+     pre-body counter, so an entry-true UNTIL exits spuriously
+     instead of diverging as COBOL does). Refuse loudly rather
+     than silently miscompile; the open lane-86 r8 B1 arm-counter
+     class stays on the backlog. *)
+  if test_after && lane86_test_after_arm_counter_hit varying body then
+    Error.raise_located !Utils.current_stmt_loc
+      ("error: [CBL-86] WITH TEST AFTER VARYING " ^ varying
+     ^ " writes its own counter through an ON/NOT ON SIZE ERROR arm: \
+        the arm exit pack cannot thread the counter reads (open \
+        lane-86 r8 B1 arm-counter class); restructure the loop to step \
+        the counter outside checked statements");
   let rest_stmts_fn =
     match tail_stmts with Some f -> f | None -> transform_stmts
   in
@@ -6379,14 +6479,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      forming the continue-join body. [recurse] is the self
      application inside the kernel, or the whole-loop application
      ([loop_var]) in the continue join outside the fix spine.
-     BEFORE: step then recurse. AFTER (lane 44 r9, review R5 B1):
-     test the CURRENT counter, then exit-or-step-and-recurse — the
-     COBOL body-test-step order (the body runs, the condition is
-     tested, the counter increments only if the test is false), so
-     the body still runs before the first test. The r7 shape tested
-     the stepped counter (one body short, or an infinite loop when
-     the initial counter already satisfies the test). This one site
-     serves both normal completion and the CYCLE continue join. *)
+     BEFORE: step then recurse. AFTER (lane 86 r33): step the
+     counter, then test the stepped value and exit-or-recurse —
+     the COBOL body-step-test order (review r30 y12: 230), so an
+     initially-false condition runs the same bodies as TEST
+     BEFORE. The lane 44 r9 shape tested the pre-step counter
+     (one body too many, and entry-true UNTILs terminated instead
+     of diverging). This one site serves both normal completion
+     and the CYCLE continue join. *)
   (* Lane 69 r13 (review r12 B1): the test-after exit arm runs
      after the loop — tag it with the body's reaching
      installations. The body is lowered after this closure is

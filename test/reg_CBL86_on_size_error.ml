@@ -3599,8 +3599,11 @@ let f6_r11_n1_array_checked_add _ =
           \           GOBACK RETURNING WS-R.")
     ~expected:(int_result "900")
 
-(** Lane 86 r11 (review r9 N1): MOVE into an array element keeps the
-    historical raw store. *)
+(** Lane 86 r33 (ADDENDUM 17(1) completion; closes the GAPS r29
+    MOVE gap): MOVE into an array element aligns to the element
+    picture — MOVE 949 into 9PP stores 900 (was the 949 raw
+    store). DATA, alphanumeric and group destinations keep the
+    historical store. *)
 let f6_r11_n1_array_move_raw _ =
   check_value_budgets ~label:"f6-r11-n1-array-move-raw"
     ~source:
@@ -3611,7 +3614,7 @@ let f6_r11_n1_array_move_raw _ =
           \           MOVE 949 TO WS-A (1).\n\
           \           COMPUTE WS-R = WS-A (1).\n\
           \           GOBACK RETURNING WS-R.")
-    ~expected:(int_result "949")
+    ~expected:(int_result "900")
 
 let suite =
   "cbl86-on-size-error"
