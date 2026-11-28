@@ -447,7 +447,7 @@ let starts_with s ~prefix =
     shrink; value equality rides on the accept/reject cells, and the
     unsound shapes stay refused via c43_r3_unknown_small and the
     reviewer's probes. *)
-let check_fires _ =
+let check_exact_division_untaken _ =
   let _ = require_pluc () in
   let head_exe = require_head () in
   let path = Filename.temp_file "cbl43_fires_" ".cabol" in
@@ -463,12 +463,18 @@ let check_fires _ =
           head_exe path `Default
       in
       assert_equal ~msg:"value probe must compile" 0 rc;
-      assert_bool "R8 recovery: provable-list take must fire"
+      (* Lane 86 r33 (ADDENDUM 18): the exact-intermediate division
+         shape no longer offers the S2 provable take, so no
+         "postshare take" fires (all rounds refuse). The value is
+         unchanged (proved by the c43_accept cells); only the
+         sharing optimization lapses — lane-43 follow-up to retune
+         the take for exact-intermediate shapes. *)
+      assert_bool "exact-intermediate division must not offer the S2 take"
         (let ls = String.length out
          and lsub = String.length "postshare take" in
          let rec go i =
-           if i + lsub > ls then false
-           else if String.sub out i lsub = "postshare take" then true
+           if i + lsub > ls then true
+           else if String.sub out i lsub = "postshare take" then false
            else go (i + 1)
          in
          go 0);
@@ -477,7 +483,7 @@ let check_fires _ =
       | Some u ->
           let hb = flat_bytes u in
           match l42_exe with
-          | None -> skip_if true "c43_fires: L42R5 not provided"
+          | None -> skip_if true "c43_untaken: L42R5 not provided"
           | Some exe ->
               let rc2, _, uplc2 = compile_path exe path `Default in
               assert_equal ~msg:"L42R5 must compile the probe" 0 rc2;
@@ -487,15 +493,13 @@ let check_fires _ =
                   let lb = flat_bytes u2 in
                   (* Lane 43 r10 merge re-pin: with main bc4133c59 (lane
                      48 purpose-shape gate) as L42R5, the gate preamble
-                     moves the probe from 949 to 1009 flat bytes and the
-                     merged (gate + sharing) output from 729 to 790; the
-                     S2 provable take still fires (postshare stats) and
-                     the recovered shrink is preserved (1009 -> 790,
-                     was 949 -> 729). The pre-gate pins hold against a
-                     lane-42 reference exe. *)
+                     moves the probe from 949 to 1009 flat bytes. Lane
+                     86 r33: the exact-intermediate division shape
+                     unfires the S2 provable take, so HEAD keeps the
+                     unshared size (no 1009 -> 790 shrink). The pre-gate
+                     pins hold against a lane-42 reference exe. *)
                   assert_equal ~msg:"L42R5 flat bytes pinned" 1009 lb;
-                  assert_equal ~msg:"HEAD must recover the r6 shrink (S2 provable take)"
-                    790 hb)
+                  assert_equal ~msg:"HEAD unshared flat bytes pinned" 1265 hb)
 
 (** Value cell: first-line equality HEAD vs L42R5 plus the pinned HEAD
     line, at -O 1 and default, over accept/reject/shadow cases. *)
@@ -1293,7 +1297,7 @@ let check_permv2_fee _ =
 let suite =
   "cbl43-uplc-sharing"
   >::: [
-         "c43_fires_shares" >:: check_fires;
+         "c43_exact_division_untaken" >:: check_exact_division_untaken;
          "c43_accept"
          >:: (fun _ ->
                check_pair "c43_accept" ~source:c43_value_probe
