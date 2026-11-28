@@ -8305,6 +8305,31 @@ and transform_set_stmt ctx = function
                 mk_value (VInt 0)
               with Failure _ -> mk_value (VByteString (Bytes.of_string ""))
           in
+          (* Lane 86 r33 (ADDENDUM 17(1)): the parent's fraction-digit
+             scale. SET <88> TO TRUE stores the condition VALUE as the
+             parent's COBOL value, so at a V-scaled parent the integer
+             scales up by 10^slots at run time (P-scaled parents store
+             raw, like the 88 comparison). SET TO FALSE stores 0 and
+             bytestring values and scale-free parents keep the
+             historical store byte-for-byte. *)
+          let parent_slots =
+            let slots_of_pic = function
+              | None -> 0
+              | Some pic -> (
+                  match Transform_perf.pic_decimal_slots pic with
+                  | None -> 0
+                  | Some (s, _) -> s)
+            in
+            match parent_chain with
+            | Some chain -> (
+                match List.rev chain with
+                | last :: _ -> slots_of_pic last.picture
+                | [] -> 0)
+            | None -> (
+                match Transform_expr.find_data_desc ctx var_name with
+                | Some d -> slots_of_pic d.picture
+                | None -> 0)
+          in
           let write_name =
             match parent_chain with
             | None -> var_name
@@ -8327,7 +8352,17 @@ and transform_set_stmt ctx = function
           (* Lane 76 r7: an 88 write merges into its parent flag —
              unproven for the reaching record. *)
           Transform_context.lane76_invalidate_repr ctx write_name;
-          let t = TLet (write_name, value_term, mk_value VUnit) in
+          let t =
+            match value_term with
+            | TValue (VInt n) when bool_val && parent_slots > 0 ->
+                let d = fresh_var "set88_scale" in
+                let scaled = fresh_var "set88_scaled" in
+                Transform_expr.lane86_bind_pow10 parent_slots d
+                  (Transform_expr.lane86_binop PMul (mk_value (VInt n))
+                     (TVar d) scaled
+                     (TLet (write_name, TVar scaled, mk_value VUnit)))
+            | _ -> TLet (write_name, value_term, mk_value VUnit)
+          in
           (* Lane 69 r10 (R9-B3): the 88 write binds under the 88
              occurrence's installation (the binder tag matches only
              same-spelled binders; otherwise this is today's silent

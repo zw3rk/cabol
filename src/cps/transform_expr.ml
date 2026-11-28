@@ -16519,6 +16519,21 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                operand_check_kind ctx (OpLiteral "")
            | _ -> KUnknown
          in
+         (* Lane 86 r33 (ADDENDUM 17(1)): the parent's fraction-digit
+            scale. An 88 VALUE integer compares against the parent's
+            COBOL value, so at a V-scaled parent the literal scales up
+            by 10^slots at run time (a P-scaled parent stores its
+            COBOL value raw, so slots — fraction digits only — is the
+            whole factor). Scale-free parents keep the historical
+            constant byte-for-byte. *)
+         let parent_slots =
+           match parent_info.pic with
+           | None -> 0
+           | Some pic -> (
+               match Transform_perf.pic_decimal_slots pic with
+               | None -> 0
+               | Some (s, _) -> s)
+         in
          (* M1 (lane 36 R7): the condition name is an implicit
             comparison of its parent with this VALUE — refuse a proven
             kind mismatch with CBL-67 at the condition-name
@@ -16539,9 +16554,24 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
          let cc_result = fresh_var "cond_check_result" in
          let primop = if value_is_bytestring then PEqualsByteString else PEq in
          let unwrap = if value_is_bytestring then PUnBData else PUnIData in
+         (* Lane 86 r33 (ADDENDUM 17(1)): at a V-scaled parent the
+            integer VALUE scales up by 10^slots at run time (see
+            [parent_slots] above); the scaled comparison binds two
+            fresh variables, so it runs only on that path.
+            Bytestring values and scale-free parents keep the
+            historical comparison byte-for-byte. *)
          let body unwrapped_term =
-           TLetCont (k, [cc_result], TVar cc_result,
-             TPrimApp (primop, [unwrapped_term; value_term], k))
+           match value_term with
+           | TValue (VInt n) when (not value_is_bytestring) && parent_slots > 0 ->
+               let d = fresh_var "cc_scale" in
+               let scaled = fresh_var "cc_scaled" in
+               lane86_bind_pow10 parent_slots d
+                 (lane86_binop PMul (mk_value (VInt n)) (TVar d) scaled
+                    (TLetCont (k, [cc_result], TVar cc_result,
+                       TPrimApp (primop, [unwrapped_term; TVar scaled], k))))
+           | _ ->
+               TLetCont (k, [cc_result], TVar cc_result,
+                 TPrimApp (primop, [unwrapped_term; value_term], k))
          in
          if var_is_linkage then
            let holder = fresh_var "cc_var" in
