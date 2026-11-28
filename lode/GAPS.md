@@ -9739,18 +9739,49 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 
 ## 2026-11-25 lane 86 r29 (ADDENDUM 17(1)): array-element MOVE keeps the raw store
 
-- **OPEN: `MOVE` into a subscripted array element does not align on the
-  decimal point (scalar `MOVE` does).** `MOVE 949 TO WS-E (2)` with
-  `05 WS-E PIC 99PP` stores raw `949` (read back `949`); COBOL aligns
-  to `900`. The scalar `MOVE` path routes through decimal conversion;
-  the `OpArrayAccess` destination arm (`ListUpdate`) stores the raw
-  source term. Evidence: scratch probe `arrmove2` (returns 949; scalar
-  twin returns the aligned value). No oracle-matrix group covers array
-  destinations, and the r28 USAGE text blessed the raw array store, so
-  this stays raw in r29 pending a controller decision on scope. If
-  aligned later, gate on scalar-shaped numeric non-`DATA` elements
-  (`lane37_element_desc` + picture scale) and keep `DATA`/alphanumeric/
-  group destinations verbatim.
+- **CLOSED lane 86 r33: `MOVE` into a subscripted array element now
+  aligns to the element picture.** `MOVE 949 TO WS-A (1)` with
+  `01 WS-A PIC 9PP OCCURS 2 TIMES` stores `900` (was raw `949`).
+  Evidence: `test/reg_CBL86_on_size_error.ml` cell
+  `f6-r11-n1-array-move-raw` re-pinned 949 -> 900; `DATA`,
+  alphanumeric and group destinations keep the historical store.
+  (Historical note: r29 kept the raw store pending scope; the scalar
+  `MOVE` path always aligned.)
+
+## 2026-11-28 lane 86 r33: TEST AFTER arm-counter write refused (interim containment)
+
+- **OPEN (lane-86 r8 B1 arm-counter class): a `WITH TEST AFTER
+  VARYING` body that writes its own counter through a checked
+  arithmetic arm mis-threads the counter in the arm exit pack.**
+  `PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 ADD 1
+  TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD` exits after the
+  first bodies with `(42, 1)` (10+ probes: the post-test wrapper
+  observes the pre-body counter, so an entry-true `UNTIL` exits
+  instead of diverging as COBOL does; entry-false `UNTIL`s behave
+  correctly, as do unchecked counter writes and checked writes
+  that do not read the counter). Lane 86 r33 refuses the shape
+  loudly with a located `[CBL-86]` diagnostic (never a silent
+  wrong value) and pins six `reg_CBL85_move_data_to_group`
+  refusal cells; zero tracked corpus sources use `TEST AFTER`.
+  The deep fix (thread the counter through the arm exit pack so
+  these loops diverge observably) stays on the lane-86 r8 B1
+  backlog. Probes preserved under
+  `T/l86-sizeerr/r33/probes/repin33/` (`handler_*.cabol`,
+  `compute_incr.cabol`, `count_once.cabol`, `arm_present.cabol`).
+
+## 2026-11-28 lane 86 r33: S2 provable take lapses on exact-intermediate division (lane-43 follow-up)
+
+- **OPEN (missed optimization, values unaffected): the lane-43 S2
+  provable sharing take no longer fires on the `SUM-OUTPUT-VALUE`
+  division probe.** ADDENDUM 18 routes division `COMPUTE`s through
+  the exact intermediate, changing the UPLC shape the take proves;
+  all rounds now refuse (`saving-below-margin`, `unbounded-path`)
+  and the probe keeps its unshared size (1265 flat bytes, was the
+  790-byte shrunk form). Evidence:
+  `test/reg_CBL43_uplc_sharing.ml` cell
+  `c43_exact_division_untaken`; the value is proved by the
+  `c43_accept` cells. Lane-43 follow-up: retune the take for
+  exact-intermediate shapes.
 
 ## 2026-11-25 lane 86 r29: recursive ON SIZE ERROR PERFORM cycle refused (pre-existing)
 

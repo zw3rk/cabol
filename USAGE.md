@@ -1835,7 +1835,7 @@ otherwise keep the historical truncation), mirroring the `ON SIZE
 ERROR` `MIDNIGHT-ARITH-001` refusal.
 The checked lowering, the sign/width rules, and the `ZZZ`/`***`
 integer-zero initialisation change codegen only where the review
-found defects: all 803 tracked CABOL sources compile to
+found defects: all 810 tracked CABOL sources compile to
 byte-identical UPLC at default and `-O1` against the parent commit
 except the units the lane report lists as moved (each value-checked
 against its COBOL oracle or corpus original), and the changed
@@ -1891,8 +1891,11 @@ holds raw `15`; `MOVE 1.59` truncates right to raw `15`; `MOVE 949`
 into `PIC 9PP` stores `900`); checked
 arithmetic into an array element scales exactly like the scalar
 case (checked `ADD 949` into `PIC 9PP` stores `900`), while `MOVE`
-into an array element keeps the raw store (`949`, a `MOVE` gap
-tracked in `lode/GAPS.md`, not a lane regression). `COMP-5` fields are bounded by their `PIC` digits (no
+into an array element aligns to the element picture exactly like
+the scalar and checked cases (`MOVE 949` into `PIC 9PP` stores
+`900`; lane 86 r33 closes the `MOVE` gap tracked in `lode/GAPS.md`).
+`DATA`, alphanumeric and group destinations keep the historical
+store. `COMP-5` fields are bounded by their `PIC` digits (no
 binary storage). A with-clause division nested inside inline loops lowers
 in every swept shape, including `Data`-holding receivers and live
 zero divisors (the `ON` body runs and receivers keep their values,
@@ -1955,7 +1958,12 @@ budget runs out), never at compile time. Compile time stays bounded
 for every cycle shape. A `GOBACK` inside a live cycle cannot abandon
 the `PERFORM` stack, so it is a located compile refusal naming the
 cycle (paragraph names and `PERFORM` spans), never an unlocated
-diagnostic. Non-recursive programs lower byte-identically to before.
+diagnostic. Pure-integer straight-line statements without division
+lower byte-identically to before; loop lowerings (`VARYING` hoist,
+`TEST AFTER` step-before-test order), `MOVE`-into-array alignment,
+88/`SET` scaling, and the exact intermediate for division change
+UPLC bytes where they apply (values per the COBOL oracles; every
+moved unit is listed in the lane report with its value check).
 
 ## Subcommands
 
