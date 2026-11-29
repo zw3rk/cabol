@@ -330,6 +330,13 @@ other unbound head variable, bind it with a positive body literal.
 clause whose head arguments are all ground literals is accepted as a fact,
 unless a literal joins a payment-key position (the key rule below).
 
+A program can pass `cardalog check` yet be refused by `compile -O1`
+with located `CLOG-E3104`: the depth guard fires only at compile time,
+after optimization, when the backend rejects the lowered program
+(e.g. `locked-range:51` checks clean but `-O1` refuses `CLOG-E3104`
+because the optimized program exceeds the encodable depth). `check`
+acceptance therefore never implies `-O1` acceptance.
+
 On the same route, an aggregate grouping variable or negation argument
 that is shared with the rest of the clause must already be bound at
 that goal (user decision 2026-11-23, ADDENDUM 11). A variable bound

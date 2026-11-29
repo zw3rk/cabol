@@ -1,3 +1,19 @@
+## 2026-11-29 lane 94 r32 CardaLog review-r31 N1: per-Apply depth metric fix (branch family/cardalog-count-20261114)
+
+- **FIXED (review r31 N1, lane 94 r32):** the r14 spine-collapse
+  assumption is refuted at the encode stage — a 1022-wide flat
+  application bracket loads and a 1023-wide one fails pluc
+  "Term nesting too deep in flat encode", i.e. the encoder counts
+  every `Apply` node with no spine collapsing (the printer's
+  one-bracket spelling does not survive into the encoded AST).
+  `term_nesting_depth` (src/uplc/optimize.ml:5908-5925; docs
+  src/uplc/optimize.mli:242-252) now counts 1 per `Apply` node;
+  `Case` counts 1 over the max of scrutinee and branches (1022
+  nested cases load, 1023 fail); constants keep the full type-tree
+  count; var/builtin/error leaves stay transparent; depth 1024
+  loads, 1025 refuses. CABOL CU-059 `-O1` improves under the fixed
+  metric (guard no longer overcounts wide spines).
+
 ## 2026-11-26 lane 94 r30 CardaLog review-r28 REVISE width-rule close-out (branch family/cardalog-count-20261114)
 
 - **FIXED (review r28 B1, ADDENDUM 12(1)/12(8), lane 94 r30):** every
