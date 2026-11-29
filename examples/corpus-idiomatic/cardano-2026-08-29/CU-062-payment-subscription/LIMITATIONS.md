@@ -23,6 +23,7 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Subject choice (minting entry) follows CU-092's dual-purpose rule and the CBL-28 ladder: a spending render would fail closed in all four arms (party-token names are runtime CIP-68 prefix swaps with no bytestring drop/concat; no reference-input value probe; no list traversal), while the minting render decides TerminateSubscription exactly — but the same-repo sibling CU-061 chose the spending entry, so a reviewer may weigh the choice differently; the drop is disclosed in the banner, not silent. CURRENT-POLICY-ID as a (policy,name) probe operand, PIC X(12) VALUE "subscription" as a probe operand, and multi-line COMPUTE/WHEN-binds are compositions of attested forms not verbatim in a single prior artifact (flagged for review). No parse/compile was run (forbidden; controller verifies) — surface conformance was checked statically only.
 
 ## pascard
+
 - Lane l88 r27 (batch C5, verified centrally):
 - RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22 four-arm
   fail-closed body was vacuous: it rejected every source-shaped spend,
@@ -58,7 +59,7 @@ Lane uncertainties for the reviewer: Subject choice (minting entry) follows CU-0
 - All token-possession legs (subscriber user token, service-owner token, payment token, service token quantity == 1) inexpressible — no token-membership predicate (PAS-15(12)) [CAP:MINT].
 - Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value payment-multi-validator/validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans. [CAP:INPUT-ENUM] [CAP:REF-INPUT] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:ARITH] [CAP:LOOPS]
 - Mint/burn value inspections (mint == one "subscription" token validation.ak:199-200; exact -1 burn :214-220) inexpressible — MintsExactlyOne/AuthoritySpent deliberately not reused (would fabricate or twist; PAS-11; CU-092/CU-103 wording); no negative-quantity form. — R4MV (2026-10-13): the exact-quantity form landed (Context.Tx.MintsAssetExactly(symbol, token, quantity), PAS-27 — any sign, the exact -1 burn included, quoted-hex token spelling); the row's standing blockers are the mint arm's purpose split (PAS-01: the mint arm is a second program) and the spend branches' token-possession legs (PAS-15(12)), so the artifact's fail-closed posture is unchanged.
-- Init’s subscription_start >= validity-upper-bound fence stays unrendered against the datum start (PAS-10); payment_tokenname const “subscription” function (validation.ak:22) stays outside the evidenced AssetName carrier register [CAP:MINT]
+- Init’s subscription_start >= validity-upper-bound fence stays unrendered against the datum start (PAS-10). The payment_tokenname const is “subscription” (payment-multi-validator/validation.ak:22). It stays outside the evidenced AssetName carrier register [CAP:MINT]
 - Source Penalty-datum arms Extend and Unsubscribe return False have no datum-variant dispatch to mirror. source arms (validation.ak:310), Unsubscribe :602 return False has no datum-variant dispatch either; their rejection is subsumed by the fail-closed posture. [CAP:DATUM-NESTED]
 - Source constructor spelling InitSubscripton (sic). InitSubscripton (sic, types.ak:57), preserved in citations, not corrected.
 - Parse gate (dune exec pascard -- parse) not run — barred for this lane (no parsers/compilers); the controller verifies.
@@ -129,7 +130,7 @@ plus the 13 hand-verified loose-spelling INs, all adjudications in the
 lane report):
 
 - cabol #3: - Init arm: service-token membership in the reference input's value (validation.ak 141-146) has no reference-input value probe — covered by the rung-b reject.
-- pascard #9: - Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value payment-multi-validator/validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans.
+- pascard #9: - Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans.
 - adabasic #4: - Indexed input/output/reference-input access and spent-UTxO resolution by output reference have no context projections (ABA-08) — every leg's transaction inspection is gapped.
 - karda #5: - Inputs/reference_inputs/outputs views, positional list.at under expect, and quantity_of value inspection unexpressible (KRD-15(5)) — all token-count and value-fold legs kept as contract.
 - karda #6: - Another utxo's inline datum (service reference input, continuation outputs) unexpressible (KRD-15(3)/(5)).

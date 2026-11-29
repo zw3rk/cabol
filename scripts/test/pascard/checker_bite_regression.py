@@ -407,6 +407,53 @@ def c32(t):
     assert r.returncode == 0, r.stderr[-500:]
 
 
+@case("CU-056", "r36 ambiguous bare basename in header (types.ak:5-20 matches 3 swap files) must fail resolution")
+def a01(t):
+    sub(pas(t, "CU-056"), "two_way_swap/types.ak:5-20",
+        "types.ak:5-20")
+    regen_pins(t)
+
+
+@case("CU-128", "r36 ambiguous bare basename in battery why (Utils.hs:94-102 matches 2 pool files) must fail resolution")
+def a02(t):
+    def fn(j):
+        hit = [r for r in j["rows"]
+               if "ConstantProductPool/Utils.hs:94-102" in r.get("why", "")]
+        assert hit, "anchor row missing"
+        hit[0]["why"] = hit[0]["why"].replace(
+            "ConstantProductPool/Utils.hs:94-102", "Utils.hs:94-102")
+    jedit(B27(t, "CU-128.prefail.json"), fn)
+    regen_pins(t)
+
+
+@case("CU-029", "r36 phantom battery row name in pascard bullet must fail the behavior rule")
+def a03(t):
+    append_pascard_lim(
+        t, "CU-029",
+        "- The artifact accepts every unsigned spend (battery row rej-phantom-xyz).")
+
+
+@case("CU-082", "r36 non-pascard LIMITATIONS section edit must fail the main-match gate")
+def a04(t):
+    import subprocess as sp
+    p = unit_dir(t, "CU-082") / "LIMITATIONS.md"
+    rel = p.relative_to(t).as_posix()
+    sp.run(["git", "init", "-q", str(t)], check=True)
+    sp.run(["git", "-C", str(t), "add", rel], check=True)
+    sp.run(["git", "-C", str(t), "-c", "user.email=bite@t",
+            "-c", "user.name=bite", "commit", "-qm", "pristine base"],
+           check=True)
+    base = sp.run(["git", "-C", str(t), "rev-parse", "HEAD"],
+                  capture_output=True, text=True, check=True
+                  ).stdout.strip()
+    os.environ["CABOL_LIMITATIONS_BASE"] = base
+    s = p.read_text()
+    m = re.search(r"^## cabol\n", s, re.M)
+    assert m, "CU-082 LIMITATIONS has no ## cabol section"
+    p.write_text(s[:m.end()] + "BITE: non-pascard section edited.\n"
+                 + s[m.end():])
+
+
 @case("CU-118", "swapped datum shape: row arg datum gains a ninth field, beyond the original arity (datum rule fires first; re-run secondarily mismatches)")
 def c33(t):
     # Widen ONLY the row arg's datum (artifact untouched: coverage stays
@@ -773,6 +820,7 @@ def main() -> int:
                                 dir=os.environ.get("BITETMP", "/tmp")))
     outs = []
     for n in want:
+        saved_lim_base = os.environ.pop("CABOL_LIMITATIONS_BASE", None)
         t = tmp / n
         if t.exists():
             shutil.rmtree(t)
@@ -804,6 +852,8 @@ def main() -> int:
             extra = "gap-refusal rc=%d %s" % (grc, gout)
         outs.append((n, desc, rc, first[:220], extra, grc))
         shutil.rmtree(t, ignore_errors=True)
+        if saved_lim_base is not None:
+            os.environ["CABOL_LIMITATIONS_BASE"] = saved_lim_base
     with open(OUT, "w") as out:
         out.write("case\tdescription\tchecker_rc\tfirst_failure\textra\n")
         for n, desc, rc, first, extra, _ in outs:

@@ -39,10 +39,10 @@
    tx.votes.lookup(expectedVoter)!.lookup(this.govActionId): the
    transaction's governance-votes map, keyed by the datum's expected
    voter, must carry a vote on the parameterized gov action (the !
-   unwrap and the assert reject absence; wrongUserVote.ts:68-77 builds
+   unwrap and the assert reject absence); wrongUserVote.ts:68-77 builds
    the source's own failing probe - redeemer 0 with a different voter's
-   vote. The cited command runs the failing probe (README.md:107
-   "should fail"). No votes accessor, map lookup, or
+   vote. The cited command runs the failing probe (README.md:67,107).
+   No votes accessor, map lookup, or
    TxInfo view beyond the evidenced SignedBy/value/validity/mint forms
    exists on this surface (grep census of the 12 route examples, the
    locked fixture and all accepted corpus artifacts; confirmed against
@@ -57,9 +57,9 @@
    too, and the arm's datum-presence leg is subsumed by the reject-all).
    recoverExpired (index.pebble:18-24) keeps its expressible leg: the
    time fence tx.validityInterval.from.boundary.finite() > expiry
-   (index.pebble:21; README.md:50 states the endpoint fence in prose;
-   the driver sets invalidBefore to now via posixToSlot. invalidBefore
-   via posixToSlot and totalBatches via ceil (recoverExpired.ts:58-63)).
+   (index.pebble:21; README.md:50 states the endpoint fence in prose.
+   invalidBefore is set via posixToSlot (recoverExpired.ts:58-63:
+   posixToSlot(Date.now()) - 10000).
    The leg is a strict raw-bound reading of
    "tx.validityInterval.from > expiry", spelled StartsAfter(Datum.expiry)
    per the pinned strict helper mapping (PAS-16). Pebble reads the RAW finite

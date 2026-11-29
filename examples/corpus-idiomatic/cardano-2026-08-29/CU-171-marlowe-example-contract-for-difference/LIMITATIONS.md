@@ -15,6 +15,7 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: The parser/compiler was NOT run (the ask forbids builds/parsers/compilers; the controller verifies) - grammar-level acceptance of COMPUTE with +, nested EVALUATE MATCHING on REDEEMER and USAGE-DATA bind targets, and the nominal PIC X(14)/X(15)/X(21)/X(22) unwrap widths is argued from precedent (CU-169/CU-027/FC05, verified in-session) and flagged for review in the banner. The CU-169 cabol sibling cell appeared mid-task and is itself reviewer-queued, so its conventions (model tag numbering, NormalInput wrapper flattening, role-token authorization mapping) are followed but not yet review-blessed. State-tag, payout-pin and refund-pin gaps are classified CBL-28(b) on CU-169's ruling; a reviewer could plausibly demand a different rung for the S2/S3 continuation-tag gap (its forgery leads to a stranded state rather than extraction).
 
 ## pascard
+
 - Lane l88 r27 (batch E3, verified centrally):
 - RECORDED GAP: Fail-open (oracle reports and settlement fire with no prior margin; price and timeout legs dropped); located refusal, no artifact ships
 - Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin case, contract-for-differences.yaml:39-50): the upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); the gap rests on state threading, choice values and settlement arithmetic [CAP:VALUE-SUM] [CAP:ARITH].
@@ -48,7 +49,7 @@ Lane uncertainties for the reviewer: Parse route not run — prohibited by the w
 ## karda
 
 - No redeemer/action dispatch on the locked surface (KRD-15(4)) - one body serves all arms, redeemer-blind soundness rule applied
-- Upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); this unit renders only the lower-bound checks, so every arm stays fail-open past its upper fence (KRD-15(5)/(6))
+- No upper-bound validity view; only the effective lower bound is documented (KRD-15(5)/(6)) - all six timeout fences inexpressible and datum-carried
 - A minting combinator is sanctioned (KRD-27, R3-MK lane merged 2026-10-08) - role-token mint disclosed, no entry registered for it (recorded gap stands, CU-084/CU-201 posture); re-derivation against the landed boundary is open, not pursued in this lane.
 - No identity-literal spelling (KRD-12/KRD-15(1)) - roles-currency MarloweParams parameter recorded as gap, not relocated, not fabricated (KRD-19(3)). — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's subjects are identity-valued (policy ids / key hashes / credentials / script hashes) and remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged — identity arrives only from the script context). The recorded decision stands as history (goal §0.7); no artifact byte changes.
 - Datum field types beyond PubKeyHash/POSIXTime have no attested locked spelling; MarloweDataV1 field types are the product datum library's implementation contract

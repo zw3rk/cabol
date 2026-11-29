@@ -47,9 +47,10 @@
    the same validator does (Sample/Validator/Haskell.hs:22-29, wrapped
    with no
    parameter application, :32): the first on-chain argument decodes
-   to the beneficiary PubKeyHash, the second is ignored, the third is
-   the ScriptContext - a spending validator (grab spends it via
-   mustSpendScriptOutput, Offchain.hs:61). The driver fixes the datum
+   to the beneficiary PubKeyHash, the second is ignored. The third is
+   the ScriptContext, decoded via unsafeFromBuiltinData
+   (Sample/Validator/Haskell.hs:22-29). A spending validator grab
+   spends via mustSpendScriptOutput. The driver fixes the datum
    position: give locks Datum (toBuiltinData beneficiary)
    (Offchain.hs:45-48) and grab spends the unit redeemer.
    mustSpendScriptOutput oref redeemer (Offchain.hs:61). The beneficiary

@@ -19,11 +19,11 @@ compile -O1 exit=0
   CPS optimizations: 20 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row accept-extend-valid                        expect=accept default=reject o1=reject MISMATCH
-  why: source accepts a well-formed Extend with valid service token, continuing output and extension datum (payment-multi-validator.ak:62-83, validation.ak:223-312); artifact rejects every spend via the nobody key
+  why: source accepts a well-formed Extend with valid service token, continuing output and extension datum (payment-multi-validator.ak:62-83, payment-multi-validator/validation.ak:223-312); artifact rejects every spend via the nobody key
   default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-062.prefail/prog-default.uplc:61:135: Evaluation error: Encountered error term
   o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-062.prefail/prog-o1.uplc:352:189: Evaluation error: Encountered error term
 row accept-merchant-withdraw-valid             expect=accept default=reject o1=reject MISMATCH
-  why: source accepts a well-formed MerchantWithdraw with merchant service-owner token and claimable installments (payment-multi-validator.ak:84-99, validation.ak:315-480); artifact rejects every spend via the nobody key
+  why: source accepts a well-formed MerchantWithdraw with merchant service-owner token and claimable installments (payment-multi-validator.ak:84-99, payment-multi-validator/validation.ak:315-480); artifact rejects every spend via the nobody key
   default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-062.prefail/prog-default.uplc:61:135: Evaluation error: Encountered error term
   o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-062.prefail/prog-o1.uplc:405:193: Evaluation error: Encountered error term
 row reject-bad-redeemer-tag                    expect=reject default=reject o1=reject OK

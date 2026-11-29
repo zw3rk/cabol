@@ -45,9 +45,9 @@
    (no value-equality form; only the AtLeast payment form exists, and
    silently tightening to exact equality is forbidden, PAS-12); the
    TxOutput outputs_sent_to outputs (donation.hl:60-61,70). The
-   head-of-outputs selection tx.outputs_sent_to(pkh).head has no output
-   enumeration or collection head (PAS-15(6)/(8)); the AtLeast form is a
-   recipient-level lower bound,
+   head-of-outputs selection tx.outputs_sent_to(pkh).head is dropped
+   — no output enumeration or collection head on this surface
+   (PAS-15(6)/(8)); the AtLeast form is a recipient-level lower bound,
    not a first-output exact check; the datum fields orderId and
    adaUsdPrce (ByteArray) — no ByteArray field type on this surface
    (PAS-15(10); CU-005/CU-207 precedent), so the record ABI becomes one

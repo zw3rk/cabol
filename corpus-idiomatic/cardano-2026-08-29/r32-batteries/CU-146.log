@@ -35,7 +35,7 @@ row rej-stop-malformed-datum                 expect=reject default=reject o1=rej
 row rej-stop-nodatum                         expect=reject default=reject o1=reject OK
   why: original=reject (no datum: the V2 typed wrapper cannot decode a state); artifact=reject
 row rej-redeemer-constr3                     expect=reject default=reject o1=reject OK
-  why: original=reject (Input has no constr 3 (PingPong.hs:62)); artifact=reject
+  why: original=reject (Input data is Ping, Pong, Stop (PingPong.hs:62)); artifact=reject
 row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
   why: original=reject (spending validator only (mkTypedValidator)); artifact=reject
 

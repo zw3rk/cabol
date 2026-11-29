@@ -36,9 +36,9 @@
    the spent_for reference. This surface spells datums only as flat records, so the
    datum is flattened to the one field any expressible guard consumes
    (the CU-142 flattening): upgrade_approval - the upgrade-gate authority the
-   UpgradeProtocol leg's check_owner_signed_tx consumes (:541). Its source type is
-   Owner = Union[PubKeyCredential, ScriptCredential] (types.py:4). The stakeholder
-   address and the unique nft (types.py:11-12, field :54). Coarsened to PaymentKeyHash:
+   UpgradeProtocol leg's check_owner_signed_tx consumes (:541). The upgrade_approval
+   Owner (types.py:54). Its source type is Owner = Union[PubKeyCredential,
+   ScriptCredential] (types.py:4). Coarsened to PaymentKeyHash:
    the pubkey arm maps exactly onto SignedBy, the
    script arm (owner_signed_tx :146-147, StakingHash(owner) in tx_info.wdrl.keys())
    has no withdrawal-map accessor and drops fail-closed (below). Every other datum
@@ -83,7 +83,8 @@
    Recorded capability gaps, not silences - every remaining policy leg of the four
    stake branches is below the expressive subset. The linear state thread
    resolve_linear_input/resolve_linear_output at redeemer-payload indices
-   (:546-556; util.py:78-131), the continuing-output datum resolution (:554-556)
+   (:546-556; steak_protocol/onchain/util.py:78-131), the continuing-output
+   datum resolution (:554-556)
    and the whole-datum state equalities (:343, :384, :421, :477) have no
    input/output-by-index accessor and no datum construction or equality form
    (PAS-12, PAS-15(3)/(11)); check_output_reasonably_sized (:558) has no output

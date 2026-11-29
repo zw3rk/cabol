@@ -25,7 +25,7 @@ Lane uncertainties for the reviewer: Parser/compile verification is controller-o
 ## pascard
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. All three blacklist arms demand an unsatisfiable zero-key signature: the unit rejects every source-shaped input (CU-053.prefail.json logs the two accept-mismatches). 28-byte key checks, lexicographic ordering, node input/output scans, burn quantities and merge validation are inexpressible.
-- Honest guard: per-arm require(BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid (ctx.TxInfo)). Guard naming validate_blacklist_init, manager_signed, just_single_mint, has_nft (blacklist_mint.ak:28-130), expressible prefix kept: AuthoritySpent one-shot pin, MintsExactlyOne, manager SignedBy.
+- Honest guard: per-arm require(BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid (ctx.TxInfo)). Expressible prefix kept: AuthoritySpent one-shot pin, MintsExactlyOne, manager SignedBy.
 - Measured refusal: proposed-CU-053.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 99:15; no artifact is written. See CU-053.verification.md for commands, exits and the runner logs.
 - Batteries: CU-053.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-053.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 

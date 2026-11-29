@@ -16,6 +16,7 @@ Lane uncertainties for the reviewer: cocktail's own source (policy_only_minted_t
 
 ## pascard
 
+
 - Whole source policy stays off-surface on the locked pascard surface; expressible subset is the spending program shell alone (header records this per PAS-19).
 - Oracle leg dropped: no reference-input accessor, no find-with-predicate scan, no Option handling (PAS-15(6), (8)); no Value quantity lookup (PAS-15(12)); no inline-datum decode form. [CAP:REF-INPUT] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
 - Own-input lookup by output reference (find_input, spend.ak:19) dropped: inputs scan + Option (PAS-15(6), (8)).
@@ -39,7 +40,7 @@ Lane uncertainties for the reviewer: 1) The cocktail dependency (value_policy_in
 - No USES/DIM: source binds _datum unused (spend.ak:9); a stand-in ProposalDatumV1 decode would add a reject condition the source lacks (CU-085/CU-087/CU-060 posture).
 - oracle_nft PolicyId parameter recorded, not relocated: no parameter construct, no constant-literal spelling (FAM-2/ABA-16), no placeholder-const alternative (ABA-24); datum relocation would move trusted oracle selection into transaction data.
 - cocktail helper body unavailable in snapshot (aiken.lock: stdlib v2.2.0, vodka 0.1.13 only); burn-gate semantics from call site spend.ak:23 alone.
-- Source else(_) { fail } (spend.ak:23-28) realized by the SPENDING CONTEXT boundary (ABA-20: only spending sanctioned).
+- Source else(_) { fail } (spend.ak:26-28) realized by the SPENDING CONTEXT boundary (ABA-20: only spending sanctioned).
 - No SELECT CASE/REQUIRE added: source has no redeemer or datum condition; adding either would strengthen the policy beyond the source.
 - Header line 6 (source-sha256) is 81 columns - comment-only over-width, CU-041 header precedent.
 - Parse route NOT run (work order forbids parsers/builds; controller verifies): expect accepted-pending-route (A5/A6) at base 2c2700dcc; checks I ran were hash (shasum -a 256, matched twice), citation verification against source lines, and artifact structure greps (tabs, statement forms, indent).

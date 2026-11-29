@@ -20,7 +20,7 @@ Lane uncertainties for the reviewer: Cross-language posture divergence inside th
 ## cabol
 
 - Validator parameter Account::AssetClass (TokenAccount.hs:69,124-125) relocated into the spending datum (Constr 0 [currencySymbol, tokenName]) per CBL-30(3) default — disclosed instance/trust-model change: parameter selection moves to output-datum configuration.
-- A source-shaped unit datum (Constr 0 []) rejects at the boundary decode (missing fields); the artifact accepts only the relocated-datum configuration (consumed-subset: the (0,0) stand-in datum is a strict subset of the source 1-field Account, TokenAccount.hs:69,124-125).
+- A source-shaped unit datum (Constr 0 []) rejects at the boundary decode (missing fields); the artifact accepts only the relocated-datum configuration.
 - Off-chain endpoints redeem/pay/new-account, balance and tokenAccountContract (TokenAccount.hs:106-121,145-228) are wallet-side tx assembly with no on-chain expression; only validate (128-129) is translated.
 - CURRENCY-SYMBOL typed PIC X(28) USAGE BYTE-STRING enforces the 28-byte policy-id width at decode where the source AssetClass admits arbitrary byte strings (fail-closed narrowing corner).
 - TOKEN-NAME carried as opaque USAGE DATA (variable-length bytes), byte width not enforced at decode — matches the source's arbitrary TokenName.
@@ -55,6 +55,7 @@ Lane uncertainties for the reviewer: Two judgment calls flagged for the senior r
 Lane uncertainties for the reviewer: Syntax route check NOT run: the ask forbids parsers/compilers, and the style guide's verification note records that the campaign-base route rejects the locked fixture; artifact stands as accepted-pending-route (A6), re-verified at the wave integration gate. AccountDatumV1's module body follows the CU-148/CU-149 described-in-header convention (no datum-module files exist in-tree); the exact module text, whose AssetClass field type is unspellable on this surface, is deferred to the controller's module resolution. Pinned-source citations for the gate use plutus-ledger-api V1 definitions (V1/Contexts.hs:267-269, V1/Value.hs:410-411, 485-500) which the V2 Contexts the source imports re-exports; I verified the V2 re-export line exists (V2/Contexts.hs:38) but read the semantics in V1. Value.geq's vacuous-true empty-value edge is unreachable here (right operand is a nonzero singleton).
 
 ## pascard
+
 - Lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): SpendsAssetAtLeast over the PaymentKeyHash currency parameter plus the per-instance 'account' token literal renders the valueSpent >= assetClassValue gate exactly; the () datum is strictly decoded and the () redeemer is left unread (disclosed). Battery r32-batteries/CU-152.json: 10 rows (9 accept/reject + 1 DISCLOSED redeemer-unread). Disclosed: per-instance token literal; redeemer unread.
 - Lane l88 r27 (batch E2, verified centrally):
 - (retired verdict, superseded r32) RECORDED GAP: Fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable, valueSpent gate inexpressible; located refusal, no artifact ships

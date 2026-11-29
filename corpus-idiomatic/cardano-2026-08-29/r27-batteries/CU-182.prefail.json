@@ -2,7 +2,7 @@
  "unit": "CU-182-marlowe-example-financial-swap",
  "corpus_row": "CC-0182",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.pascard",
- "artifact_sha256": "b5db1923d42a46d99a3ed13efe487bed19933e471fc0d83bfdd394edf8b5bded",
+ "artifact_sha256": "4c948afa6eaa2383573cadf06a85bf3ad0e0e363cadc3e5c3e70fa3992e0376d",
  "oracle": {
   "repo": "marlowe-lang/marlowe-cardano",
   "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",

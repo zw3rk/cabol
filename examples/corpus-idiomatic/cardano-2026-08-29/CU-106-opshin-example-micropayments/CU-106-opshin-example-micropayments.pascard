@@ -7,7 +7,7 @@
     acc-teardown-alice-output-with-token, rej-teardown-bob-underpaid,
     rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
     rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field,
-    rej-teardown-datum-wrong-arity, rej-teardown-datum-nonce-bytes,
+    rej-datum-wrong-arity, rej-mint-purpose-twin, rej-teardown-datum-nonce-bytes,
     rej-teardown-datum-nonce-bytes-neginf;
     FAILCLOSED-teardown-negative-bob-balance and
     FAILCLOSED-teardown-script-cred-output fail closed) with the source's

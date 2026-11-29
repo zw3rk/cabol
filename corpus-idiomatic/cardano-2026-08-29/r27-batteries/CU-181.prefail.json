@@ -32,7 +32,7 @@
   {
    "name": "reject-issue-arm-wrongparty",
    "expect": "reject",
-   "why": "source rejects the investor-owned issue leg (StructuredProducts.hs:100); the depositAndPay leg (Options.hs:148-155) authorizes the bond provider role; artifact rejects: SignedBy(investor) fails",
+   "why": "source accepts the investor-owned issue leg (ZeroCouponBond.hs:60-61 transfer investor issuer); the put depositAndPay leg (Options.hs:148-155) moves buyer funds; artifact rejects: SignedBy(investor) fails",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #66666666666666666666666666666666666666666666666666666666], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #69696969696969696969696969696969696969696969696969696969, B #66666666666666666666666666666666666666666666666666666666, B #65656565656565656565656565656565656565656565656565656565, I 100, I 110, I 10, I 5000]]]]))"
   }
  ],

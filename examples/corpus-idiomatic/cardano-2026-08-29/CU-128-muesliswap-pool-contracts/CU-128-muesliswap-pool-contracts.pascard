@@ -26,7 +26,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     (feeNum = swapFee over feeDen = 10000, OnChain.hs:222-224). It pins
     the traded pair and the fee; the
     redeemer PoolRedeemer = ApplyPool(batcherAddress, licenseIndex) |
-    DirectSwap(licenseIndex) (Types.hs:41-51) dispatches two legs: DirectSwap
+    DirectSwap(licenseIndex) (ConstantProductPool/Types.hs:41-51) dispatches two legs: DirectSwap
     validates an immediate swap against the fee-adjusted constant-product
     bound (validateDirectSwap :137-238) and ApplyPool validates a
     batcher-executed application of user orders - deposit, withdraw, one-side
@@ -115,7 +115,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     getAmountOut over calSqrt Newton iteration (:678-680). calSqrt divide
     go (ConstantProductPool/Utils.hs:33-46, :106-124). Receiver and
     receiver-datum-hash gates (:520, :599, :685; validOutDatum
-    Utils.hs:126-130) and the minimum floors (:523, :602, :691) - loops and
+    ConstantProductPool/Utils.hs:126-130) and the minimum floors (:523, :602, :691) - loops and
     recursion (PAS-15(6)/(7)), order-datum decode and variant dispatch
     (PAS-15(3)/(8)/(10)), address comparisons and every arithmetical step
     are below the surface.
@@ -138,7 +138,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     nothing is fabricated (PAS-21(3); the CU-110 fee_den precedent).
 
     Redeemer ABI: exact wire match - the source pins ApplyPool 0 and
-    DirectSwap 1. The makeIsDataIndexed ApplyPool DirectSwap (Types.hs:41-51,
+    DirectSwap 1. The makeIsDataIndexed ApplyPool DirectSwap (ConstantProductPool/Types.hs:41-51,
     makeIsDataIndexed) and the declared order
     binds ApplyPool to Constr 0 and DirectSwap to Constr 1: no shift. The
     payloads apBatcherAddress/apLicenseIndex/dsLicenseIndex have no
@@ -175,7 +175,7 @@ Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
     from orderbook V2" is implemented as conjunction 10,
     hasNoInputFromBatcher); the implemented conjunction is ground truth and
     is what is recorded above. (b) The hand-written PoolDatum Eq
-    (Types.hs:34-40) compares only coinA/coinB/totalLiquidity and omits
+    (ConstantProductPool/Types.hs:34-40) compares only coinA/coinB/totalLiquidity and omits
     pdSwapFee, so DirectSwap's datum-continuity leg (:236) does not pin the
     fee while ApplyPool's untamperedDatum (:380) checks it explicitly; both
     legs are inexpressible here and the asymmetry is recorded. (c)

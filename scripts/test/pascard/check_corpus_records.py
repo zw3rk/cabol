@@ -1043,6 +1043,52 @@ def check_cite_pins(root: Path) -> None:
                 len(set(want) - set(got)), removed))
 
 
+LIM_BASE = os.environ.get("CABOL_LIMITATIONS_BASE", "53da77f9cf")
+
+
+def check_limitations_main_match(root: Path, unit_dirs: list) -> None:
+    """Review r36 B1: every non-PasCard section of every unit
+    LIMITATIONS.md must be byte-identical to the lane base commit
+    (53da77f9cf; CABOL_LIMITATIONS_BASE overrides). Lane 88 owns only
+    the `## pascard` section; r35 spliced 19 files to the wrong base
+    and silently rewrote 26 non-PasCard sections. Only the pascard
+    section may differ. Files absent from the base are new units and
+    are skipped; worktrees without git history skip loudly."""
+    import subprocess
+    if subprocess.run(["git", "-C", str(root), "rev-parse", "--git-dir"],
+                       capture_output=True, text=True).returncode != 0:
+        print("limitations-main-match SKIP: %s is not a git worktree" % root)
+        return
+
+    def sections(text):
+        parts = re.split(r"(?m)^(##\s.*)$", text)
+        out = [("@preamble", parts[0])]
+        for i in range(1, len(parts), 2):
+            out.append((parts[i].strip(), parts[i + 1]))
+        return out
+
+    for d in unit_dirs:
+        for lim in sorted(d.glob("LIMITATIONS.md")):
+            rel = lim.relative_to(root).as_posix()
+            p = subprocess.run(
+                ["git", "-C", str(root), "show", "%s:%s" % (LIM_BASE, rel)],
+                capture_output=True, text=True)
+            if p.returncode != 0:
+                continue  # new file, nothing to drift from
+            want = dict(sections(p.stdout))
+            got = dict(sections(lim.read_text(encoding="utf-8",
+                                              errors="replace")))
+            if [k for k in want if k != "## pascard"] != \
+                    [k for k in got if k != "## pascard"]:
+                fail("LIMITATIONS %s: non-pascard section list differs "
+                     "from base %s" % (rel, LIM_BASE))
+                continue
+            for k, v in want.items():
+                if k != "## pascard" and got.get(k) != v:
+                    fail("LIMITATIONS %s: section %r differs from base %s "
+                         "(lane owns only ## pascard)" % (rel, k, LIM_BASE))
+
+
 def check_status_table(corpus: Path, root: Path) -> None:
     """N1: the STATUS.md release table must equal the generator output
     byte-for-byte. Any hand edit inside the generated block fails."""
@@ -1141,6 +1187,7 @@ def main() -> int:
             check_battery(bj, units, live, root)
     check_capability_tags([d.name for d in unit_dirs], live, root)
     check_cite_pins(root)
+    check_limitations_main_match(root, unit_dirs)
     check_status_table(corpus, root)
     focus = {s.strip() for s in args.rerun_focus.split(",") if s.strip()}
 

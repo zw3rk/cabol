@@ -30,7 +30,7 @@ Lane uncertainties for the reviewer: License recorded AGPL-3.0-only exactly as t
 ## pascard
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. All six oracle arms demand an unsatisfiable zero-key signature: the unit rejects every source-shaped input (CU-059.prefail.json logs the two accept-mismatches). Node-multisig checks, median consensus, fee accounting and value conservation are inexpressible.
-- Honest guard: per-arm require(OracleAggregatePublished / OracleNodeMedianAccepted / RewardsRedemptionValid / OracleSettingsManaged / OracleScaleDownRewardsValid / OracleScaleDownAggStateValid (ctx.TxInfo)), each arm an expect block naming oracle.ak:252-541.
+- Honest guard: per-arm require(OracleAggregatePublished / OracleNodeMedianAccepted / RewardsRedemptionValid / OracleSettingsManaged / OracleScaleDownRewardsValid / OracleScaleDownAggStateValid (ctx.TxInfo)), each arm a gated block of expect bindings and and-combined checks (oracle.ak:252-541).
 - Measured refusal: proposed-CU-059.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 207:15; no artifact is written. See CU-059.verification.md for commands, exits and the runner logs.
 - Batteries: CU-059.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-059.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
 

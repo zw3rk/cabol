@@ -13,25 +13,23 @@
    reviewer: queued (a senior review is pending; you never self-accept)
 
    Self-sovereign identity state cell (Cardano Foundation Aiken template,
-   spend validator) under the locked PasCard surface, route-register
-   shell 2 of PAS-17 (params-before-purpose; CU-029/CU-022 shape; CU-039
-   is the same-template sibling treatment). The source models one
-   non-terminating UTxO whose inline datum holds the owner key hash and a
-   list of time-bounded delegates; all three actions are owner-gated
-   state transitions into exactly one continuing output at the script
-   address with the value unchanged — "Value never moves". That line is
-   the source comment (identity.ak:17). Action type TransferOwner
-   new_owner AddDelegate delegate expires RemoveDelegate delegate
-   (identity.ak:30-34). The redeemer ABI is preserved in source
-   constructor order TransferOwner=Constr 0, AddDelegate=Constr 1,
-   RemoveDelegate=Constr 2 (PAS-18). The arm owner_signed key_signed
-   extra_signatories owner (identity.ak:70). Expressed: the owner
-   signature gate on every arm — as Context.Tx.SignedBy(Datum.owner)
-   against the state cell's own datum. The surface spelling of the source's
-   inline-datum unwrap (`expect InlineDatum... = input_datum`,
-   identity.ak:52-55) keeps the owner field datum-carried exactly as
-   in the source, so no parameter relocation or placeholder constant
-   is needed (PAS-21.3 not triggered).
+   spend validator) under the locked PasCard surface, route-register shell 2
+   of PAS-17 (params-before-purpose; CU-029/CU-022 shape; CU-039 is the
+   same-template sibling treatment). The source models one non-terminating
+   UTxO whose inline datum holds the owner key hash and a list of time-bounded
+   delegates; all three actions are owner-gated state transitions into exactly
+   one continuing output at the script address with the value unchanged —
+   "Value never moves". That line is the source comment (identity.ak:17).
+   Action type TransferOwner new_owner AddDelegate delegate expires
+   RemoveDelegate delegate (identity.ak:30-34). The redeemer ABI is preserved
+   in source constructor order TransferOwner=Constr 0, AddDelegate=Constr 1,
+   RemoveDelegate=Constr 2 (PAS-18). The arm key_signed extra_signatories
+   owner (identity.ak:70). Expressed: the owner signature gate on every arm —
+   as Context.Tx.SignedBy(Datum.owner) against the state cell's own datum. The
+   surface spelling of the source's inline-datum unwrap (`expect
+   InlineDatum... = input_datum`, identity.ak:52-55) keeps the owner field
+   datum-carried exactly as in the source, so no parameter relocation or
+   placeholder constant is needed (PAS-21.3 not triggered).
 
    Dropped as capability gaps: the delegates list itself —
    List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no

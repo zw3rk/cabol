@@ -6,7 +6,7 @@
    source-path: onchain/validators/bitcoin/peg-in.ak
    source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
    license: unknown
-   purpose: minting/rewarding/spending (one Aiken multi-purpose peg_in_validator, peg-in.ak:95-524; this artifact renders the withdraw handler - the rewarding script whose CompletePegIn leg mints the bridged token and whose Close leg burns dead requests - under the clauseless shell with the purpose in this header only, gap 13, never swapped to spending; the mint and spend handlers are the disclosed dropped alternative)
+   purpose: minting/rewarding/spending (one Aiken multi-purpose peg_in_validator, validators/bitcoin/peg-in.ak:95-524; this artifact renders the withdraw handler - the rewarding script whose CompletePegIn leg mints the bridged token and whose Close leg burns dead requests - under the clauseless shell with the purpose in this header only, gap 13, never swapped to spending; the mint and spend handlers are the disclosed dropped alternative)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-30
    lane: w7-cu-0226-pascard
@@ -15,7 +15,7 @@
    Family CU-226 Bifrost bridge: the FluidTokens ft-bifrost-bridge Bitcoin
    peg-in validator (onchain/validators/bitcoin/peg-in.ak) under the locked
    PasCard surface. The source is ONE Aiken multi-purpose validator,
-   peg_in_validator(oracle_policy_id, config_nft_policy_id) (peg-in.ak:95-98),
+   peg_in_validator(oracle_policy_id, config_nft_policy_id) (validators/bitcoin/peg-in.ak:95-98),
    exposing three handlers: mint (the permissionless PegInRequest NFT mint,
    :99-212), withdraw (the staking-reward script carrying the whole
    completion/close policy, :214-497) and spend (a short route-forcing
@@ -30,7 +30,7 @@
    convention); the mint and spend handlers are the disclosed dropped
    alternative (the CU-037 two-leg convention; one program per file, PAS-01).
 
-   Close (peg-in.ak:237-337; ActionType Close = wire 0). Expressible subset:
+   Close (validators/bitcoin/peg-in.ak:237-337; ActionType Close = wire 0). Expressible subset:
    the CardanoSignature arm of the owner authorization. The source closes
    only through authorize_action(create_auth(datum.owner_auth, ...))
    (:243-252); for the CardanoSignature method create_auth packs the
@@ -53,7 +53,7 @@
    CLR-11). An owner-signed close of a live request, unburned, with fBTC
    moved, passes this artifact and fails the source.
 
-   CompletePegIn (peg-in.ak:338-495; wire 1) has no expressible leg: the
+   CompletePegIn (validators/bitcoin/peg-in.ak:338-495; wire 1) has no expressible leg: the
    single-PIR-NFT input authentication and its burn (:362-367, spec CPI-8),
    the NFT-anchored bridge-state singleton reference input
    (read_bridge_state, :50-77, called at :373-378; specs CPI-10/LIB-1/

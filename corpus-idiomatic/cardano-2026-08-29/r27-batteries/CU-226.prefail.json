@@ -2,7 +2,7 @@
  "unit": "CU-226-bifrost-bridge",
  "corpus_row": "CC-0226",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.pascard",
- "artifact_sha256": "cadf8d1278d861f1024b14dc37cc7b9e4ce254702ca3800f7a6810375b78ad4d",
+ "artifact_sha256": "036f1605b1f99f9d82f9f63751cfb5da82b296a0f465f96b704e60b5fb65e685",
  "oracle": {
   "repo": "FluidTokens/ft-bifrost-bridge",
   "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e",

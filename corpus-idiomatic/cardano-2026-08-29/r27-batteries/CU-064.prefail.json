@@ -2,7 +2,7 @@
  "unit": "CU-064-cardano-ambassador-tool-validators",
  "corpus_row": "CC-0064",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard",
- "artifact_sha256": "087c82c1f2b31dadf8d5a7a8754a2d589682e95c4f540b4783c625021c493b48",
+ "artifact_sha256": "83841f881ad5bb59358db7e2b9c37e64b8bd8652aff0e38c79b8b1bcaca12215",
  "oracle": {
   "repo": "cardano-foundation/cardano-ambassador-tool",
   "commit": "77297436704b93ba53887a0284203a4b264e64ad",

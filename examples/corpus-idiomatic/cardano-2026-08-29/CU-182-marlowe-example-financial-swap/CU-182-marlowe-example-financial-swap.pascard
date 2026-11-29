@@ -64,11 +64,11 @@
    over once timeout <= interval start, and a straddling interval
    is an AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 -
    a pay leg transfers exactly min(balance, amountToPay)
-   (ReducePartialPay). hashScript selectAsset selectLovelace
-   (Transaction.hs:147-156) - a role-party payment settles at the
-   payout address carrying the (rolesCurrency, role) datum, and
-   :167-171 - a role-party input carries one (rolesCurrency, role)
-   token among the tx inputs.
+   (ReducePartialPay). makePayment role-payout
+   (Safety/Transaction.hs:147-153) - a role-party payment settles at
+   the payout address carrying the (rolesCurrency, role) datum, and
+   findRole (Safety/Transaction.hs:167-171) - a role-party input
+   carries one (rolesCurrency, role) token among the tx inputs.
 
    Time legs: the contract's only time content is the two
    upper-bound arm fences - the outer deposit window and the inner

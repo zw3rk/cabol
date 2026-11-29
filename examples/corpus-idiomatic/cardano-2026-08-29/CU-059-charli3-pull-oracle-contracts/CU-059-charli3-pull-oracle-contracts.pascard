@@ -102,7 +102,7 @@
    barred (A7/PAS-21(3))); consensus.median (lib/core/consensus.ak:10) and
    the fee and reward arithmetic. Function validate_message_and_count_nodes
    (core/checks.ak:557), calculate_minimum_fee_amount :405,
-   convert_reward_prices :357, check_reward_distribution :475 with its IQR
+   convert_reward_prices :363, check_reward_distribution :475 with its IQR
    fences - PAS-15(11)); get_current_time (lib/services/time.ak:11-25, the
    validity midpoint (end + start) / 2 under a bounded-size expect -
    arithmetic, PAS-15(11)); and must_have_correct_datum's

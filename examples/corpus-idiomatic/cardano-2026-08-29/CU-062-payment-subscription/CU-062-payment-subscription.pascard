@@ -80,7 +80,7 @@
    dropped on token possession and index-addressed access (PAS-15(12)/(6)/
    (8)); quantity and fee arithmetic is barred (PAS-15(11)/(12)). Extend
    validate_extend_subscription reference_correct service_token_correct
-   is_active (validation.ak:223-312) dies on these: the
+   is_active (payment-multi-validator/validation.ak:223-312) dies on these: the
    spent-input identity and own-credential conjuncts (:241-243) are the
    spending boundary itself, structural here (the CU-112/CU-113 own-input
    reading); the service-token leg (:253-258), the service reference datum
@@ -89,7 +89,7 @@
    address/datum/value equality (:261-271), the fee-composition scan
    calculate_service_fee_in_value (payment-multi-validator/validation.ak:50-93) and the extension-datum arithmetic via subscription_end_expected
    (utils.ak:44-103) have no form; the source's Penalty arm returns False
-   (:310). MerchantWithdraw (:315-480) additionally dies on the merchant's
+   (:310). MerchantWithdraw (payment-multi-validator/validation.ak:315-480) dies on reference_correct with companion token checks, the merchant's
    service-owner token possession (:378-385, the branch's authorization), the
    installments drop (:415-423), the per-installment fence expect
    claimable_at < current_time (:425-434 - the strict StartsAfter family
@@ -137,7 +137,7 @@
    lifecycle's entire liveness on this artifact: no extend, no merchant
    installment withdrawal, no unsubscribe with or without penalty, and no
    final subscriber withdrawal is reachable. The unmapped mint arm carried
-   the issuance gate validate_initial_subscription (validation.ak:96-211:
+   the issuance gate validate_initial_subscription (payment-multi-validator/validation.ak:96-211:
    the subscriber/service token quantities :130-146, the schedule validation
    utils.ak:3-42 with subscription_start >= the validity upper bound - no
    upper-bound validity comparator is evidenced on this surface (PAS-10) -

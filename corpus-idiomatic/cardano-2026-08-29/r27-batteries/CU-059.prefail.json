@@ -2,7 +2,7 @@
  "unit": "CU-059-charli3-pull-oracle-contracts",
  "corpus_row": "CC-0059",
  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-059.head.pascard",
- "artifact_sha256": "8249e57786960beabb61f2d3d8a6c49a3031070c3d4273b411e765863c82501d",
+ "artifact_sha256": "2c517ad720499aa2ead467fdbbc7922a306f368d3b92fd82bf2061c7be64e343",
  "oracle": {
   "repo": "Charli3-Official/charli3-pull-oracle-contracts",
   "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335",

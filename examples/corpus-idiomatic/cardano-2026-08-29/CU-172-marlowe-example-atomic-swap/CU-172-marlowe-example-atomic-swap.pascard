@@ -56,11 +56,11 @@
    timeout <= interval start, and a straddling interval is an
    AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 - a pay
    leg transfers exactly min(balance, amountToPay)
-   (ReducePartialPay), with the role-party payout settling via selectAsset
-   and lovelaceToValue (Transaction.hs:147-156) at the payout address
-   carrying the (rolesCurrency, role) datum, and
-   :167-171 - a role-party input carries one (rolesCurrency, role)
-   token among the tx inputs.
+   (ReducePartialPay), with the role-party payout settling at the
+   payout address carrying the (rolesCurrency, role) datum via
+   makePayment (Safety/Transaction.hs:147-153), and a role-party
+   input carrying one (rolesCurrency, role) token among the tx
+   inputs per findRole (Safety/Transaction.hs:167-171).
 
    Time legs: the contract's only time content is the two upper-bound
    arm fences - the outer deposit window 1929587625000 (:88-89) and
@@ -80,16 +80,15 @@
    no zero-consumption fields).
 
    Roles: the two role tokens (currency RoleTokenCurrency, minted and
-   distributed by the driver at :21-27; role names "Ada provider",
-   "Other provider" of RoleTokenCurrency) relocate to datum PaymentKeyHash fields
+   distributed by the driver at :21-27; role names "Ada provider", "Other
+   provider" of RoleTokenCurrency) relocate to datum PaymentKeyHash fields
    adaProvider/otherProvider (PAS-21(3)): authorization changes from
-   role-token presentation (mint to Ada provider Other provider, swap-of-ada-for-ada.yaml:21-27) to the tx
-   signature of the datum-named party - a disclosed trust-model
-   change, incommensurable (neither subsumes the other); no key
-   literals are invented (the source fixes no keys; the wallets are
-   created at test time, :5-19). The ADA token identity
-   (currency_symbol "" / token_name "", :43-45, :56-58) has no
-   token-identity form on this surface and stays implicit.
+   role-token presentation (swap-of-ada-for-ada.yaml:21-27) to the tx
+   signature of the datum-named party - a disclosed trust-model change,
+   incommensurable (neither subsumes the other); no key literals are invented
+   (the source fixes no keys; the wallets are created at test time, :5-19).
+   The ADA token identity (currency_symbol "" / token_name "", :43-45, :56-58)
+   has no token-identity form on this surface and stays implicit.
 
    Amounts: the deposit/pay amounts are contract literals, not
    parameters, and stay typed consts - adaAmount = 30000000

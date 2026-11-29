@@ -263,6 +263,14 @@ def resolve_cite(entry, cite, cache):
     directory); reviewed SELF: entries; the exact `via` cite; then a
     basename match disambiguated by cited-line coverage over cached
     lengths, same-dir preference, then shortest-lexical path.
+
+    r36: a bare basename (no directory) matching more than one
+    manifest path is ambiguous and FAILS resolution outright (it
+    silently resolved to the wrong file before: marlowe-cli
+    Transaction.hs for Safety claims, one_way_swap for two_way_swap
+    claims, role-based template swap.yaml for the inline template).
+    Such cites must be path-qualified (Safety/Transaction.hs,
+    two_way_swap/utils.ak).
     """
     fn, lohi = cite_file_and_spec(cite)
     files = entry.get("files", {})
@@ -286,6 +294,10 @@ def resolve_cite(entry, cite, cache):
              if not p.startswith("SELF:")
              and (p == fn or p.endswith("/" + fn)
                   or p.rsplit("/", 1)[-1] == base)]
+    if "/" not in fn and len(cands) > 1:
+        return (None, "ambiguous bare basename %r matches %d manifest "
+                "paths (%s); qualify with directory"
+                % (fn, len(cands), ", ".join(sorted(cands))))
     if "/" in fn:
         exact = [p for p in cands
                  if p == fn or p.endswith("/" + fn)]

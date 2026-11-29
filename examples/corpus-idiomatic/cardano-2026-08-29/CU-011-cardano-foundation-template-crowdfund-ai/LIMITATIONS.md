@@ -67,7 +67,7 @@ Lane uncertainties for the reviewer: 1) goal and wallets are declared in the Cro
 - RECORDED GAP: Vacuous (rejects every source-shaped input incl. valid donates/withdraws); located refusal, no artifact ships
 - Donate arm honest guard DonateRebuildsScriptOutputWithLedgerSum: continuing script output with grown pot and datum-sum == balance (crowdfund.ak:100-116).
 - Withdraw arm honest guard WithdrawAfterDeadlineWithGoalMet: valid_after, lovelace >= goal, beneficiary sig (crowdfund.ak:46-50).
-- Reclaim arm honest guard ReclaimReturnsStakesAfterFailedGoal: signer-filtered stakes lovelace_in_script goal valid_after deadline, full/partial reclaim (crowdfund.ak:53-94).
+- Reclaim arm honest guard ReclaimReturnsStakesAfterFailedGoal: signer-filtered stakes, full/partial reclaim (crowdfund.ak:53-94).
 - The invented beneficiary/nobody keys are removed with the vacuous arms (PAS-21(3) cleanup).
 - Battery refs: CU-011.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-011.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 

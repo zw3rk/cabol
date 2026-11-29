@@ -62,18 +62,15 @@
    empty, not instantiated: the dropped legs are their only uses
    (CU-048 precedent).
 
-   Datum ABI. State with owner and status (hololocker.ak:18-24),
-   flattens to one record (variant payloads are PAS-15(3)); it keeps
-   owner spelled as the surface's PaymentKeyHash
-   (the source PKH(ByteArray) key hash; no ByteArray or sum field
-   type, PAS-15(10) - the CU-041/CU-048 nominal coarsening) and hoists
-   the Unlocking payload field for_how_long. Unlocking for_how_long
-   (hololocker.ak:33-39), to a top-level Integer; status and out_ref
-   are dropped - status has no
-   form the artifact could branch on (no if/else, PAS-15(5)) and
-   out_ref is an OutputReference with no form. Against the byte-exact
-   source wire schema (variant constructors at both fields) no datum
-   decodes, so the acceptance relation is stated on the artifact's
+   Datum ABI. State with owner and status (hololocker.ak:18-24), flattens to
+   one record (variant payloads are PAS-15(3)); it keeps owner spelled as the
+   surface's PaymentKeyHash (the source PKH(ByteArray) key hash; no ByteArray
+   or sum field type, PAS-15(10) - the CU-041/CU-048 nominal coarsening) and
+   the Unlocking payload field for_how_long (hololocker.ak:33-39) to a
+   top-level Integer; - status has no form the artifact could branch on (no
+   if/else, PAS-15(5)) and out_ref is an OutputReference with no form. Against
+   the byte-exact source wire schema (variant constructors at both fields) no
+   datum decodes, so the acceptance relation is stated on the artifact's
    re-spelled ABI (CU-048 wording).
 
    Source Redeem declares { partial_withdraw: Bool,

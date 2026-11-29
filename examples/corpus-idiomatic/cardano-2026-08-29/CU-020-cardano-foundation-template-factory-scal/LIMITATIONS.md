@@ -21,6 +21,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/bui
 
 
 ## pascard
+
 - Lane l88 r27 (batch B2, verified centrally):
 - RECORDED GAP: Fail-open (any single qty-1 mint accepted: wrong name, no seed/sig); located refusal, no artifact ships
 - Mint arm keeps MintsExactlyOne (single qty-1 under own policy) and adds MintedNameIsBlake2bOfConsumedSeed: seed consumed, name == blake2b_256(serialiseData(seed)), product output with datum, creator sig (Factory.scala:96-125). blake2b has no surface predicate. [CAP:HASH-BLAKE] [CAP:INPUT-ENUM]
@@ -81,7 +82,7 @@ Lane uncertainties for the reviewer: purpose token: source file carries BOTH end
 - validateCreate product-output search at spendingScriptHash with NFT qty 1 (Factory.scala:110-116) untranslated: no output-enumeration/script-credential relation.
 - validateCreate inline-datum decode + tag match (Factory.scala:121-124) untranslated: continuing-output datum unreachable.
 - validateCreate creator-signs (Factory.scala:125) untranslated as written: tx_signer/2 is attested but its operand (creator from the gapped output-datum decode) is unreachable.
-- validateDestroy exactly-one-burn qty -1 (Factory.scala:145-154) untranslated: no mint relation.
+- validateDestroy exactly-one-burn qty -1 (Factory.scala:150-154) untranslated: no mint relation.
 - validateSpend own-input exactly-one-factory-token extraction (Factory.scala:182-186) untranslated: no own-input value relation.
 - validateSpend burn qty -1 of the extracted token name (Factory.scala:189-190) untranslated: no mint relation.
 - factoryPolicyId/spendingScriptHash validator parameters have no locked spelling; they feed only gapped checks so they have no call site and no literal is fabricated (CU-019 precedent, CLG-19.3).

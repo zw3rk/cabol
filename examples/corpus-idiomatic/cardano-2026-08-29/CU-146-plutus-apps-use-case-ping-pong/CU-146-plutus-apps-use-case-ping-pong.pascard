@@ -1,17 +1,19 @@
 (** CU-146 plutus-apps use-case PingPong state machine (spending purpose)
-    PARTIAL rewrite. The kept arm is Stop Input Constr 2. The state
-    definition (PingPong.hs:62, 91). From state Pinged. PingPongState Pinged
-    Ponged Stopped (PingPong.hs:53): the (_, Stop) transition carries
-    mempty constraints to the final Stopped state with zero value, so no
-    further on-chain check applies. The datum Pinged is the zero-field
-    `record constr 0 end` cast, which spells one state constructor exactly.
-    Input Ping Pong Stop (PingPong.hs:62). The source declaration order
-    Ping/Pong/Stop = Constr 0/1/2 is preserved. Ping, Pong,
+    PARTIAL rewrite: only the (Pinged, Stop) transition is kept, with
+    Stop as Constr 2 (PingPong.hs:88-94). The state type PingPongState
+    (PingPong.hs:53) declares Pinged, Ponged and Stopped; from state
+    Pinged, the (_, Stop) transition carries mempty constraints to the
+    final Stopped state with zero value, so no further on-chain check
+    applies. The datum Pinged is the zero-field `record constr 0 end`
+    cast, which spells one state constructor exactly. The source Input
+    data is Ping/Pong/Stop (PingPong.hs:62); the artifact preserves
+    their order as Constr 0/1/2. Ping, Pong,
     and Stop from Ponged/Stopped are dropped fail-closed (no case branch):
     the continuing-output inline-datum and value checks have no surface
-    form. The framework's smCheck is trivially true and the machine carries
-    no thread token (SM.mkStateMachine Nothing, PingPong.hs:98), so no
-    further leg exists. The off-chain endpoints and runPing/runPong
+    form. The framework's smCheck is trivially true. The machine is built
+    with SM.mkStateMachine Nothing transition (PingPong.hs:97-100),
+    carrying no thread token, so no further leg exists. The off-chain
+    endpoints and runPing/runPong
     run drivers (PingPong.hs:120-181) are wallet/PAB host plumbing,
     not on-chain
     policy: none is translated.

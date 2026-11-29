@@ -33,7 +33,7 @@
 
    Redeemer ABI: type SwapAction = (SpendWithMint, SpendWithStake,
    TakeAsset1, TakeAsset2) preserves the source declaration order
-   (types.ak:22-27) - SpendWithMint binds Constr 0, SpendWithStake
+   (two_way_swap/types.ak:22-27) - SpendWithMint binds Constr 0, SpendWithStake
    Constr 1, TakeAsset1 Constr 2, TakeAsset2 Constr 3 (PAS-18); the
    exhaustive case mirrors the source's total `when redeemer is`
    dispatch (two_way_swap.ak:20-196; no else arm, PAS-06).
@@ -62,12 +62,13 @@
    search, an output at the same address whose inline datum equals
    the input's except prev_input == Some(input_ref)
    (lib/cardano_swaps/two_way_swap/utils.ak:401-477; datum
-   construction via InlineDatum utils.ak:500-514), the per-UTxO beacon and
-   extraneous-asset value scan (utils.ak:79-212), the rational price
+   construction via InlineDatum two_way_swap/utils.ak:500-514), the
+   per-UTxO beacon and extraneous-asset value scan
+   (two_way_swap/utils.ak:79-212), the rational price
    inequality offer_taken * price.numerator <= ask_given *
    price.denominator, the ask-not-taken and ada-only-deposited flux
-   checks (utils.ak:563-591), and the expiration fence
-   invalid-hereafter <= expiration (utils.ak:517-522). Output
+   checks (two_way_swap/utils.ak:563-591), and the expiration fence
+   invalid-hereafter <= expiration (two_way_swap/utils.ak:517-522). Output
    iteration, recursion, Value operations, arithmetic, Option and
    datum construction, address equality, and any upper-bound
    validity predicate are all absent (PAS-15(5)/(6)/(7)/(8)/(11)/(12);
@@ -75,16 +76,18 @@
    surface, PAS-10 - CU-050 wording); the Aiken trace strings are
    dropped with the reject channel (PAS-07).
 
-   Datum SwapDatum beacon_id pair_beacon offer_id offer_name
-   offer_beacon ask_id ask_name ask_beacon swap_price prev_input
-   expiration PolicyId AssetName Rational Option OutputReference Int
-   (types.ak:5-20, common/types.ak:11-14; All twelve SwapDatum fields
+   Datum SwapDatum beacon_id pair_beacon asset1_id asset1_name
+   asset1_beacon asset2_id asset2_name asset2_beacon asset1_price
+   asset2_price prev_input expiration PolicyId AssetName Rational
+   Option OutputReference Int
+   (two_way_swap/types.ak:5-20, common/types.ak:11-14; All twelve
+   SwapDatum fields
    are typed outside the evidenced {PaymentKeyHash, Integer} set.
    PAS-15(10)) -
    and none feeds an expressible guard (the prices' only
    comparison-shaped use, the >0 checks, lives in the unmapped
-   beacon_destination_check path: trace_if_false offer_beacon
-   ask_beacon swap_price denominator numerator, utils.ak:291-313),
+   beacon_destination_check path: trace_if_false asset1_price_
+   asset2_price_ denominator numerator, two_way_swap/utils.ak:291-313),
    so no datum
    record is declared and nothing is fabricated (PAS-21(3); CU-104/
    CU-113 wording). The source's expect Some(SwapDatum) binding in
@@ -93,7 +96,7 @@
    beacon_script's dapp_hash: ScriptHash parameter has no
    script-parameter form and feeds only dropped legs - recorded
    here, not instantiated (CU-047 precedent). The 1-minute
-   expiration-interval discipline (utils.ak:256-262, expir % 60000
+   expiration-interval discipline (two_way_swap/utils.ak:256-262, expir % 60000
    == 0) sits in the same unmapped path. The source pins no signer,
    deadline, or amount literal; none is added.
 

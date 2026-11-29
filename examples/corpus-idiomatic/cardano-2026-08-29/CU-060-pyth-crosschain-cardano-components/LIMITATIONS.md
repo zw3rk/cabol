@@ -10,7 +10,7 @@ deviation — never a silent simplification.
 - state.find reference-input scan (pyth_price.ak:23-24; state.ak:17-33) unrenderable: no reference-input probe in the shipped registry (CU-213 recorded it genuinely absent); Pyth datum unreachable.
 - is_active_withdraw_script (pyth_price.ak:26, 47-58) unrenderable: unreachable datum fields + no range-containment verb for interval.includes (CBL-18; CU-027 gap class).
 - is_trusted (pyth/message.ak:15-30, 55) unrenderable: trusted_signers live in the unreachable datum; spelled signature legs attest self-consistency only since the key rides in the message.
-- Certifying publish branch (pyth_price.ak:14-20) dropped at the LD-C3 single-ScriptInfo boundary; its RegisterCredential expect is unattested at the pin (CBL-09 no-guess).
+- Certifying publish branch (pyth_price.ak:17-20) dropped at the LD-C3 single-ScriptInfo boundary; its RegisterCredential expect is unattested at the pin (CBL-09 no-guess).
 - Validator parameter pyth_id (pyth_price.ak:16) not relocated — its only consumers are gapped legs (CU-016/CU-048 convention); no policy-id literal fabricated.
 - Updates walk bound WS-MAX-UPDATES=16 is an artifact bound, not source policy (source list unbounded); exceeding rejects, never truncates (CU-213 idiom).
 - Aiken test blocks and helpers (pyth_price.ak:60-214) not translated — test scaffolding, not on-chain policy (CU-041 test-block disposition).
@@ -19,6 +19,7 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) REWARDING-INFO TAG 2: ScriptInfo position 2 (Rewarding) follows the Plutus V3/Aiken ledger encoding and the attested TAG 0 (Minting, CU-051) / TAG 1 (Spending, LOCK) siblings, but TAG 2 itself is a first use on this surface — reviewer should confirm. 2) Credential arm order (PubKey Constr 0 / Script Constr 1) rests on CU-117's accepted banner reading, not a primary encoding source. 3) The RegisterCredential tag inside Aiken's Certificate sum type was NOT verifiable at the pin (stdlib not mirrored in the corpus) — one reason publish is dropped, not guessed. 4) Dependency pin cited as corpus mirror dir 217b5917228b + aiken.lock etag 5b972db4…; the full dependency commit hash was not derivable from the mirror. 5) Per the work order this lane ran NO parser/build — layout checks were awk/grep text inspections only; artifact is accepted-pending-route per A6 and the controller verifies.
 
 ## pascard
+
 - Lane l88 r27 (batch C4, verified centrally):
 - RECORDED GAP: this unit ships no artifact. The refused parse-only body accepts every spending-shaped input (the source has no spend arm: else fail) and rejects every gov-shaped input by construction (SpendingScript cast): r27-batteries/CU-060.prefail.json (rows reject-spend-anything, reject-spend-withdraw-shaped, accept-withdraw-valid, accept-publish-valid) logs mismatches in both directions. Wormhole signature verification and reference-input state reads are inexpressible.
 - Honest guard: require(PythPriceUpdatesVerified(ctx.TxInfo)), naming the withdraw publish/verify rule (pyth_price.ak withdraw).
@@ -41,7 +42,7 @@ Lane uncertainties for the reviewer: 1) The corpus row (units.jsonl row 48, CC-0
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
-- Purpose gap: only SPENDING CONTEXT is sanctioned (ABA-20 row 1); the source's certifying (publish, pyth_price.ak:14-20) and rewarding (withdraw, :22-39) legs are unspellable - both recorded fail-closed; artifact must not be deployed in the source's place.
+- Purpose gap: only SPENDING CONTEXT is sanctioned (ABA-20 row 1); the source's certifying (publish, pyth_price.ak:17-20) and rewarding (withdraw, :22-39) legs are unspellable - both recorded fail-closed; artifact must not be deployed in the source's place.
 - Reference-input access and value/NFT predicates unexposed (ABA-08/ABA-20): the state.find lookup leg (pyth_price.ak:23-24, state.ak:17-33) cannot be stated.
 - Credential inspection and script-hash equality unexposed (ABA-20; no ScriptHash values or Script construction): the self-credential leg (pyth_price.ak:25-26, :47-58) cannot be stated.
 - Iteration gap (ABA-13): traversal of the updates redeemer list and deprecated_withdraw_scripts list (:27-38, :52-57) has no locked form.

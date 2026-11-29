@@ -17,9 +17,9 @@
    (CU-019 typed const, CU-039 const + case shape). Donors accumulate ada
    into one script UTxO whose datum is a per-donor ledger
    (wallets: Pairs<VerificationKeyHash, Int>); the campaign parameters
-   beneficiary/goal/deadline are validator parameters that fix the campaign
-   at script-hash time. Beneficiary goal deadline are deployment-pinned
-   validator arguments per the source comment (crowdfund.ak:15). Redeemer
+   beneficiary, goal and deadline are fixed at script-hash time. The
+   crowdfund validator declares beneficiary, goal, deadline
+   (crowdfund.ak:27-30). Redeemer
    ABI preserved in source
    constructor order (Donate, Withdraw, Reclaim) so wire positions 0/1/2
    keep their own policies (PAS-18).

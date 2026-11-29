@@ -12,23 +12,23 @@
    lane: w7-cu-0160-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-Family CU-160 WSC programmable-token proof of concept (input-output-hk
-    wsc-poc, Plutarch/Haskell, module SmartTokens.Contracts.ProgrammableLogicBase)
-    under the locked PasCard surface, spending purpose, shell 2 of style-guide
-    PAS-17 (params before purpose, no era clause; the CU-052 CIP-113
-    programmable-tokens same-domain arrangement) with the FC05 case dispatch
-    and the CU-005 dead-branch accepts. The pinned module exports THREE
-    validators: the namesake base spend mkProgrammableLogicBase witnessTag
-    claimed witnessed (ProgrammableLogicBase.hs:793-821) and the two
-    withdraw-zero stake
-    validators mkProgrammableLogicGlobal (:1283-1389) and mkProgrammableSeize
-    (:1405-1446). One program per file (PAS-01) plus the one-artifact lane
-    rule pin the artifact to the base spend - the module's own docstring
-    names it "Base spending validator for programmable-token UTxOs" (:754) -
-    and the stake validators' rewarding purpose is itself unexercised on
-    this surface (PAS-15(13)); their policies are preserved below in
-    narrative, never swapped in (the CU-083 withdraw-zero wording: the
-    withdrawal is the delegation target, not the subject).
+   Family CU-160 WSC programmable-token proof of concept (input-output-hk
+   wsc-poc, Plutarch/Haskell, module
+   SmartTokens.Contracts.ProgrammableLogicBase) under the locked PasCard
+   surface, spending purpose, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-052 CIP-113 programmable-tokens same-domain
+   arrangement) with the FC05 case dispatch and the CU-005 dead-branch
+   accepts. The pinned module exports THREE validators: validators: the
+   namesake base spend mkProgrammableLogicBase
+   (ProgrammableLogicBase.hs:793-821) and the two withdraw-zero stake
+   validators mkProgrammableLogicGlobal (:1283-1389) and mkProgrammableSeize
+   (:1405-1446). One program per file (PAS-01) plus the one-artifact lane rule
+   pin the artifact to the base spend - the module's own docstring names it
+   "Base spending validator for programmable-token UTxOs" (:754) - and the
+   stake validators' rewarding purpose is itself unexercised on this surface
+   (PAS-15(13)); their policies are preserved below in narrative, never
+   swapped in (the CU-083 withdraw-zero wording: the withdrawal is the
+   delegation target, not the subject).
 
     Base-spend policy: redeemer BaseSpendRedeemer = SpendViaGlobal Integer |
     SpendViaSeize Integer, constructor indices 0/1 (:786-791). The validator

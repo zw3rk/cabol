@@ -36,9 +36,10 @@
    LenderDeposit = Constr 0 and BorrowerRepay = Constr 1, preserving
    the when-tree arm order (PAS-18); the contract declares no other
    input constructor (no IChoice/INotify arms exist to protect). The
-   driver's empty-input close is Marlowe's no-input reduction once endTime
-   reaches timeout (Semantics.hs:620-630, NotReduced otherwise), not an
-   input constructor,
+   driver's empty-input close is Marlowe's no-input reduction when the
+   timeout is past (timeout <= startTime reduces, endTime < timeout
+   stays NotReduced, a straddling interval errors, Semantics.hs:620-630),
+   not an input constructor,
    and has no surface form here - the fence is unenforceable (recorded
    below), so the artifact has no arm matching that path.
 

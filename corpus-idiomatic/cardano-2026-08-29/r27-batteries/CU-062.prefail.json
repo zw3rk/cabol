@@ -2,7 +2,7 @@
  "unit": "CU-062-payment-subscription",
  "corpus_row": "CC-0062",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard",
- "artifact_sha256": "e0f34fdb2fec6958fd9651ccc87174666879641f2853b5567ddf68d370aeeac9",
+ "artifact_sha256": "f528f5ea216e0dbd8b614eb0e5e93c5ea5b45fb6fc8be35019f017a0dc9f0da8",
  "oracle": {
   "repo": "Anastasia-Labs/payment-subscription",
   "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47",
@@ -14,13 +14,13 @@
   {
    "name": "accept-extend-valid",
    "expect": "accept",
-   "why": "source accepts a well-formed Extend with valid service token, continuing output and extension datum (payment-multi-validator.ak:62-83, validation.ak:223-312); artifact rejects every spend via the nobody key",
+   "why": "source accepts a well-formed Extend with valid service token, continuing output and extension datum (payment-multi-validator.ak:62-83, payment-multi-validator/validation.ak:223-312); artifact rejects every spend via the nobody key",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
   },
   {
    "name": "accept-merchant-withdraw-valid",
    "expect": "accept",
-   "why": "source accepts a well-formed MerchantWithdraw with merchant service-owner token and claimable installments (payment-multi-validator.ak:83-99, validation.ak:315-480); artifact rejects every spend via the nobody key",
+   "why": "source accepts a well-formed MerchantWithdraw with merchant service-owner token and claimable installments (payment-multi-validator.ak:83-99, payment-multi-validator/validation.ak:315-480); artifact rejects every spend via the nobody key",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
   },
   {
