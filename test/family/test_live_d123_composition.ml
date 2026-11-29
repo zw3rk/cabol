@@ -1284,6 +1284,45 @@ let test_adabasic_invalid_oracle_is_unsupported_char _ =
             2 column_end)
     ada_routes
 
+let test_pascard_invalid_oracle_is_ep_e001 _ =
+  let loaded = loaded_census () in
+  let pascard_routes =
+    List.filter
+      (fun route -> String.equal (Runner.Route.language_id route) "pascard")
+      (Runner.routes loaded)
+  in
+  assert_equal 10 (List.length pascard_routes);
+  List.iter
+    (fun route ->
+      let cell = String.lowercase_ascii (Runner.Route.policy route) in
+      let variant = Runner.Route.variant route in
+      let positive = Runner.Source.bytes (Runner.Route.compile_source route) in
+      match
+        Seam.expected_invalid_diagnostic ~language:"pascard" ~cell ~variant
+          ~positive_source:positive
+      with
+      | Error error ->
+          assert_failure
+            (Runner.Route.route_profile_id route ^ ": "
+           ^ Seam.error_code error ^ ": " ^ Seam.error_message error)
+      | Ok (code, line_start, column_start, line_end, column_end) ->
+          let newlines =
+            Bytes.fold_left
+              (fun count character ->
+                if character = '\n' then count + 1 else count)
+              0 positive
+          in
+          let mutation_line = newlines + 2 in
+          assert_equal ~msg:(Runner.Route.route_profile_id route ^ " code")
+            "PASC-EP-E001" code;
+          assert_equal ~msg:(Runner.Route.route_profile_id route ^ " line")
+            mutation_line line_start;
+          assert_equal mutation_line line_end;
+          assert_equal 1 column_start;
+          assert_equal ~msg:(Runner.Route.route_profile_id route ^ " column_end")
+            2 column_end)
+    pascard_routes
+
 let read_file path = In_channel.with_open_bin path In_channel.input_all
 
 let find_on_path name =
@@ -1578,7 +1617,12 @@ type canonical_invalid_case = {
 
 (* Native family-diagnostic JSON after appending "\n@@@\n".
    CardaLog FC01 claim and FC07 gift are typed Syntax/Horn after D123, so
-   the trailing mutant is CLOG-LC2-E-PARSE, not CLOG-SC-NARROW. *)
+   the trailing mutant is CLOG-LC2-E-PARSE, not CLOG-SC-NARROW.
+   Implementation rows 5 (FC01 PasCard port), 14 (FC01 CardaLog port),
+   and 28 (FC05 PasCard vault action-dispatch) pin the same mutant shape:
+   PasCard dies in the locked lexer (PASC-EP-E001 at (line,1,line,2)),
+   CardaLog port dies in LC2 parse (CLOG-LC2-E-PARSE at (line,1,line,1)).
+   Probed at HEAD via the installed executables before repinning. *)
 let canonical_named_bindings_invalid_cases =
   [
     {
@@ -1588,9 +1632,42 @@ let canonical_named_bindings_invalid_cases =
       source_path =
         "examples/family/contracts/FC07-gift-simple/pascard/port.pascard";
       executable_name = "pascard";
-      native_code = "PASC-E1001";
-      native_column_start = 2;
-      native_column_end = 3;
+      native_code = "PASC-EP-E001";
+      native_column_start = 1;
+      native_column_end = 2;
+    };
+    {
+      language = "pascard";
+      cell = "fc01";
+      variant = "port";
+      source_path =
+        "examples/family/contracts/FC01-vesting/pascard/port.pascard";
+      executable_name = "pascard";
+      native_code = "PASC-EP-E001";
+      native_column_start = 1;
+      native_column_end = 2;
+    };
+    {
+      language = "cardalog";
+      cell = "fc01";
+      variant = "port";
+      source_path =
+        "examples/family/contracts/FC01-vesting/cardalog/port.clog";
+      executable_name = "cardalog";
+      native_code = "CLOG-LC2-E-PARSE";
+      native_column_start = 1;
+      native_column_end = 1;
+    };
+    {
+      language = "pascard";
+      cell = "fc05";
+      variant = "vault-claim-cancel";
+      source_path =
+        "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard";
+      executable_name = "pascard";
+      native_code = "PASC-EP-E001";
+      native_column_start = 1;
+      native_column_end = 2;
     };
     {
       language = "cardalog";
@@ -2412,6 +2489,8 @@ let suite =
          "private candidate exports exact accepted pair"
          >:: test_private_candidate_core;
          "private candidate finalization outcomes" >:: test_private_candidate_finalization;
+         "pascard invalid oracle is ep-e001"
+         >:: test_pascard_invalid_oracle_is_ep_e001;
        ]
 
 let () =
