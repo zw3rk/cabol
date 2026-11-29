@@ -192,11 +192,16 @@ synced funded wallet with spendable DUST) are in `USAGE.md`
 qualification binds its recorded source/package/tool/executable
 identities (see the Midnight product record in `lode/STATE.md`); those
 receipts qualify that build only, not later combined-source builds.
-No mainnet claim. Option B audit (flake-release R2, 2026-11-29):
-the 5-compiler release build verifies (all five binaries run) but the
-Midnight wrapper env lands on `cabol` only — wrap-loop restoration over
-all five frontends lands with the release lane.
-Final unified-release gate: `[PENDING PHASE 3/3.5 LANDING]`.
+No mainnet claim. Option B flake-release staging (R2 audit 2026-11-29,
+fix staged at `a1e54fa17`): the 5-compiler release build verifies (all
+five binaries run); `a1e54fa17` restores the `wrapProgram` loop so the
+Midnight wrapper env ships on all five frontends (`cabol adabasic
+pascard karda cardalog`, `--profile release` retained, symlink views
+inherit it), corrects the stale "cabol-only" `flake.nix` comment, and
+restores the `rust-overlay` input + `midnight-proof-adapter` devShell
+(`flake.lock` pinned; `nix flake check --no-build` passes including
+that devShell). Staged but unlanded — final unified-release gate:
+`[PENDING PHASE 3/3.5 LANDING]`.
 
 ## Integrated gate results
 
@@ -209,7 +214,14 @@ unit×lang (155 corpus units × pascard/abas/karda: 373 OK, 92 named
 refusals, 0 flat FAIL, 0 timeouts); PasCard lane 88 r36 senior ACCEPT
 (both r35 blockers closed); AdaBasic lane 99 r35 senior ACCEPT
 (release gate exit 0, `PASS: 155 units, 15 batteries`); Option B
-5-compiler Midnight wrapper alignment audited, wrap-loop fix pending.
+5-compiler Midnight wrapper alignment staged at `a1e54fa17` (wrap loop
+over all five frontends + `midnight-proof-adapter` devShell restored)
+`[PENDING PHASE 3/3.5 LANDING]`; family repins staged: R5 v1
+reproducibility golden `548c1d56` (`086216a77`, two sequential
+`test_receipt_r5.exe` runs agree; portfolio/d123 context per
+`b1ef78660`) and CBL-88 txid-width UPLC repins (`743047c77`:
+adabasic-human-source 11125/70529 B; 4/4 audits)
+`[PENDING PHASE 3/3.5 LANDING]`.
 Other interim reference: 775-row boundary sweep HOLD at the verified
 base (Lane 88 r19); Blaster registry 0/24 product-closed
 (`formal proofs: none current`, `lode/BLASTER_STATUS.json` generated
