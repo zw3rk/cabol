@@ -250,7 +250,23 @@ as public):
 | Blaster | **No** (walks CABOL AST + UPLC) |
 | Midnight | **No** as UPLC substrate; it is a **second backend for CABOL AST**, not for CPS |
 
+> **Release boundary (2026-11-29, ADDENDUM 15):** the reuse table above
+> is in-tree engineering guidance, not a release guarantee. The OCaml
+> libraries are internal; the release surface is the CLI plus the UPLC
+> artifacts it writes.
+
 ### 5.2 What is not clean today
+
+> **Correction (2026-11-29):** the backend extraction this section
+> presumed missing has since landed. `cabol.backend`
+> (`src/backend/compile.ml`) `Compile.compile_from_cps` is the single
+> lowering path shared by `src/cabol.ml`, `src/batch_compile.ml`,
+> `src/lsp/compile_helper.ml`, and the family FEs. The "no library
+> module / CLI-orchestrated / duplicated" account below is the
+> pre-extraction state; the remaining friction list (un-curated
+> `.mli`s, `cabol.common` split, `Ast.program`-shaped field analysis,
+> global fresh-name counters, no in-tree CEK) still stands. See
+> [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 There is **no** `compile_cps_to_uplc : Cps_ast.program → string` library
 module. The pipeline is **library-shaped but CLI-orchestrated**,
@@ -302,7 +318,7 @@ reset counters
 
 ### 5.4 Recommended refactors if this becomes a product surface
 
-1. Extract `cabol.backend` / `compile_from_cps` shared by CLI/LSP/alt FE.
+1. ~~Extract `cabol.backend` / `compile_from_cps` shared by CLI/LSP/alt FE.~~ **Done** (2026-11-29; see the §5.2 correction).
 2. Language-neutral `field_info` (or document “no TSelect” contract).
 3. Split `cabol.common`: `loc` + opt levels + plutus_v3 vs COBOL `Ast`.
 4. Optional reusable `wrap_v3_script_context : purpose → term → term` helper.
@@ -375,7 +391,11 @@ properties of **compiled UPLC**, not of CABOL source.
 Regenerate status: `make blaster-status` / `make test-blaster-status`.
 Do not hand-edit `BLASTER_STATUS.*`. Snapshot at survey time: 24
 fixtures, ~17 product-closed; residual banks pattern-only / Mode B CEK
-work. Generator `blaster_gen.ml` is isolated from the deploy UPLC path.
+work. **Update (2026-11-29, ADDENDUM 13(3)):** the live registry
+(`lode/BLASTER_STATUS.json`, generated 2026-09-30) reads **0/24
+product-closed** — `formal proofs: none current`; all prior receipts
+are stale historical evidence. Generator `blaster_gen.ml` is isolated
+from the deploy UPLC path.
 
 ### 6.6 Comparison harness
 
@@ -502,7 +522,8 @@ goals).
    `compile` path; re-read `run_command` / `batch_compile` before
    assuming every entry point re-validates after UPLC opt.
 6. **Second frontend is feasible but not productized** — friction is
-   real (`field_info`, common AST package, missing backend library).
+   real (`field_info`, common AST package; the backend library itself
+   now exists as `cabol.backend`, see the §5.2 correction).
    Expect a thin adapter layer, not “link and go.”
 7. **Performance / cost optimization** is instrumented (bench baselines,
    pluc costs) but may not be the primary recent focus when formal +
@@ -539,8 +560,9 @@ make test      # baseline green?
 
 **Do not** start from the Menhir grammar unless you want CABOL itself.  
 **Do not** assume Midnight or Blaster come for free with the UPLC substrate.  
-**Do** treat CPS as the stable semantic hinge and plan a thin extracted
-`compile_from_cps` if this becomes multi-frontend for real.
+**Do** treat CPS as the stable semantic hinge and call the extracted
+`Cabol_backend.Compile.compile_from_cps` (see the §5.2 correction)
+rather than re-mirroring `compile_command`.
 
 ---
 
